@@ -26,6 +26,7 @@ public sealed class InMemoryJira : IIssueTracker
       IReadOnlyList<Issue> issues = _issues
         .Where(i => ProjectOf(i.Key) == projectKey)
         .OrderBy(i => NumberOf(i.Key))
+        .Select(i => i with { Comments = [] })
         .ToList();
       return Task.FromResult(issues);
     }

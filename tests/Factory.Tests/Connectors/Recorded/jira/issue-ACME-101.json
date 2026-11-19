@@ -1,0 +1,13 @@
+{
+  "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+  "id": "10101",
+  "self": "https://jira.example.test/rest/api/2/issue/10101",
+  "key": "ACME-101",
+  "fields": {
+    "summary": "Night mode lowers the target temperature",
+    "description": "At night the thermostat should save energy by heating less.",
+    "status": { "id": "10000", "name": "To Do" },
+    "issuetype": { "id": "10001", "name": "Story", "subtask": false },
+    "customfield_10200": "1. Between 22:00 and 06:00 the effective target is 3 °C below the set target\n2. Outside those hours the set target applies\n"
+  }
+}

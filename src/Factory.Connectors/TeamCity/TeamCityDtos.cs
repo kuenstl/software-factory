@@ -1,0 +1,20 @@
+namespace Factory.Connectors.TeamCity;
+
+// Wire shapes of the TeamCity REST API, only the fields the factory reads.
+// Source: TeamCity REST API reference 2026.2 (docs/api-notes.md).
+
+internal sealed record TeamCityBuild(long Id, string? BuildTypeId, string? BranchName, string? State, string? Status, string? StatusText);
+
+internal sealed record TeamCityBuildTypeRef(string Id);
+
+internal sealed record TeamCityProperty(string Name, string Value);
+
+internal sealed record TeamCityProperties(List<TeamCityProperty> Property);
+
+internal sealed record TeamCityQueueRequest(TeamCityBuildTypeRef BuildType, string BranchName, TeamCityProperties Properties);
+
+internal sealed record TeamCityHref(string? Href);
+
+internal sealed record TeamCityFile(string Name, string? FullName, long? Size, TeamCityHref? Content, TeamCityHref? Children);
+
+internal sealed record TeamCityFiles(int? Count, List<TeamCityFile>? File);

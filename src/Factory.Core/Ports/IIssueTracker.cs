@@ -7,12 +7,14 @@ namespace Factory.Core.Ports;
 /// </summary>
 public interface IIssueTracker
 {
-  /// <summary>Issues of one project, by key.</summary>
+  /// <summary>Issues of one project in key order, without comments (<see cref="Issue.Comments"/> is empty).</summary>
   Task<IReadOnlyList<Issue>> ListIssuesAsync(string projectKey, CancellationToken ct = default);
 
+  /// <summary>One issue with its comments, or <c>null</c> when it does not exist.</summary>
   Task<Issue?> GetIssueAsync(string key, CancellationToken ct = default);
 
   /// <summary>Outbound write: call only through the orchestrator's audited write path.</summary>
+  /// <exception cref="KeyNotFoundException">The issue does not exist.</exception>
   Task<IssueComment> AddCommentAsync(string issueKey, string body, CancellationToken ct = default);
 
   /// <summary>Outbound write: creates a sub-task under <paramref name="parentKey"/>.</summary>

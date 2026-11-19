@@ -24,7 +24,7 @@ and signs in a fixed dev user.
 | Milestone | State |
 | --- | --- |
 | 1. Skeleton and demo mode | Done |
-| 2. Connectors | Not started |
+| 2. Connectors | Done |
 | 3. Factory configuration and context bundle | Not started |
 | 4. Copilot SDK executor | Not started |
 | 5. Refinement chat | Not started |

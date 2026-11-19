@@ -13,20 +13,27 @@ public interface ISourceControl
   /// Outbound write: creates <paramref name="branch"/> from <paramref name="baseBranch"/> with one
   /// commit that applies <paramref name="patch"/>. Only the orchestrator pushes.
   /// </summary>
+  /// <exception cref="InvalidOperationException">The branch already exists (it is never overwritten), the base branch does not exist, or the patch does not apply.</exception>
   Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, CancellationToken ct = default);
 
   /// <summary>Open pull requests, newest first.</summary>
   Task<IReadOnlyList<PullRequest>> ListPullRequestsAsync(RepositoryRef repo, CancellationToken ct = default);
 
+  /// <summary>The pull request, or <c>null</c> when it does not exist.</summary>
   Task<PullRequest?> GetPullRequestAsync(RepositoryRef repo, int id, CancellationToken ct = default);
 
   /// <summary>Outbound write.</summary>
   Task<PullRequest> CreatePullRequestAsync(RepositoryRef repo, NewPullRequest pullRequest, CancellationToken ct = default);
 
   /// <summary>The pull request's changes as a unified diff.</summary>
+  /// <exception cref="KeyNotFoundException">The pull request does not exist.</exception>
   Task<string> GetPullRequestDiffAsync(RepositoryRef repo, int id, CancellationToken ct = default);
 
-  /// <summary>Outbound write: a general comment, or a line comment when <paramref name="anchor"/> is set.</summary>
+  /// <summary>
+  /// Outbound write: a general comment, or a line comment when <paramref name="anchor"/> is set.
+  /// An anchor points at an added line in the new version of the file.
+  /// </summary>
+  /// <exception cref="KeyNotFoundException">The pull request does not exist.</exception>
   Task<PullRequestComment> AddPullRequestCommentAsync(RepositoryRef repo, int id, string text, CommentAnchor? anchor, CancellationToken ct = default);
 }
 

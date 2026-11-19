@@ -1,8 +1,13 @@
+using Factory.Connectors.Bitbucket;
 using Factory.Connectors.Fakes;
+using Factory.Connectors.Http;
+using Factory.Connectors.Jira;
+using Factory.Connectors.TeamCity;
 using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Execution;
 using Factory.Core.Ports;
+using Factory.Core.Secrets;
 using Factory.Executors.Fake;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -43,4 +48,44 @@ public static class FactoryServiceCollectionExtensions
       .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DemoAuthenticationHandler>(DemoAuthenticationHandler.SchemeName, null);
     return services;
   }
+
+  /// <summary>
+  /// The real Jira DC, Bitbucket DC and TeamCity clients (REQ-015), configured
+  /// from <c>Factory:Jira</c>, <c>Factory:Bitbucket</c> and <c>Factory:TeamCity</c>.
+  /// Tokens come from the registered <see cref="ISecretProvider"/> through
+  /// <see cref="BearerTokenHandler"/>; base URLs must be HTTPS.
+  /// </summary>
+  public static IServiceCollection AddFactoryConnectors(this IServiceCollection services, IConfiguration configuration)
+  {
+    var jira = Bind<JiraOptions>(configuration, JiraOptions.Section);
+    var bitbucket = Bind<BitbucketOptions>(configuration, BitbucketOptions.Section);
+    var teamCity = Bind<TeamCityOptions>(configuration, TeamCityOptions.Section);
+    // Validated now, so a wrong or non-HTTPS URL stops the start instead of the first night run.
+    var jiraUri = jira.BaseUri("Jira");
+    var bitbucketUri = bitbucket.BaseUri("Bitbucket");
+    var teamCityUri = teamCity.BaseUri("TeamCity");
+    services.AddSingleton(jira);
+    services.AddSingleton(bitbucket);
+    services.AddSingleton(teamCity);
+    services.AddSingleton<IGitPusher, GitCliPusher>();
+
+    services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
+      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
+      .RedactLoggedHeaders(_ => true);
+    services.AddHttpClient<BitbucketClient>(http => http.BaseAddress = bitbucketUri)
+      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), bitbucket.TokenSecret))
+      .RedactLoggedHeaders(_ => true);
+    services.AddHttpClient<TeamCityClient>(http => http.BaseAddress = teamCityUri)
+      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), teamCity.TokenSecret))
+      .RedactLoggedHeaders(_ => true);
+
+    services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
+    services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<BitbucketClient>());
+    services.AddTransient<IBuildServer>(sp => sp.GetRequiredService<TeamCityClient>());
+    return services;
+  }
+
+  private static T Bind<T>(IConfiguration configuration, string section)
+    where T : new() =>
+    configuration.GetSection(section).Get<T>() ?? new T();
 }

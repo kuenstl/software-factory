@@ -1,0 +1,10 @@
+{
+  "id": 2001,
+  "buildTypeId": "SoftwareFactory_AiRun",
+  "state": "queued",
+  "branchName": "factory/ACME-101-1",
+  "href": "/app/rest/buildQueue/id:2001",
+  "webUrl": "https://teamcity.example.test/viewQueued.html?itemId=2001",
+  "buildType": { "id": "SoftwareFactory_AiRun", "name": "AI run", "projectId": "SoftwareFactory" },
+  "waitReason": "Waiting for a compatible agent"
+}

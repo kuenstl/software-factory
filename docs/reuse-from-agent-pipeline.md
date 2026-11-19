@@ -26,6 +26,12 @@ Artifactory and the deterministic agent mocks stay behind.
 | `scripts/check-requirements-traceability.sh`, `scripts/check-adr-index.sh` | `tests/Factory.Tests/Documentation/DocumentationTests.cs` | Same checks (one row per requirement in index and matrix, same status everywhere, known `@REQ` tags, ADR index) as xUnit tests, so they run on Windows with `dotnet test` (ADR-0005). Added: every `Implemented` requirement has a tagged feature. |
 | `tests/architecture/layering.test.ts` | `tests/Factory.Tests/Architecture/ArchitectureTests.cs` | Checks project references and compiled assembly references; the key rule is now "Executors never reference Connectors". |
 
+## Milestone 2
+
+| From (agent-pipeline) | To (software-factory) | What changed |
+| --- | --- | --- |
+| `src/lib/server/tool-api.ts` (simulated Jira REST API 2, Bitbucket and TeamCity shapes) | `Factory.Connectors/Jira`, `Bitbucket`, `TeamCity` DTOs and `tests/.../Connectors/Recorded/*.json` | Not copied: the shapes were re-derived from the vendors' OpenAPI specs and references (docs/api-notes.md). They agree with tool-api.ts on the basics (`key`, `fields.summary`, `fields.status.name`, Bitbucket `fromRef`/`toRef`, TeamCity `state`), and Jira's timestamp format `…T09:00:00.000+0000` matches. tool-api.ts served read-only GETs; the clients also write. |
+
 ## Planned for later milestones
 
 | From | To | Milestone |
@@ -33,4 +39,3 @@ Artifactory and the deterministic agent mocks stay behind.
 | `src/lib/application/refinement-chat.ts` (steps idea → benefit → rules → examples → plan) | Refinement state machine; a real agent fills each step | 5 |
 | `src/lib/domain/gherkin.ts` (`parseExample`, `featureFileNames`, `validateSpecification`, `buildStories`) | Spec and hidden-scenario format in Core | 5 |
 | `src/lib/domain/rules.ts` (`definitionOfReady`, `definitionOfDone`, `mergeChecks`, `slugify`) | Spec approval gate, review-board advisory checks, branch naming | 5–7 |
-| `src/lib/server/tool-api.ts` (REST shapes of Jira, Bitbucket, TeamCity) | Starting point for recorded responses, checked against the real API docs | 2 |

@@ -1,26 +1,113 @@
 # API notes
 
-What was verified about each external API, and where. Code that relies on
-anything not listed here is marked `// UNVERIFIED:` (AGENTS.md rule 2).
+What was verified about each external API, where, and when. Code that relies
+on anything not confirmed here is marked `// UNVERIFIED:` (AGENTS.md rule 2).
+Verified on 2026-11-19 by reading the vendors' published documentation; no
+customer system was reachable, so nothing here was tried against a live server.
 
-## Milestone 1
+## Sources
 
-No external API is called yet. The ports in `src/Factory.Core/Ports/` are
-the factory's own abstractions; the fakes implement those, not the wire
-format. Field names in the fakes (e.g. issue `key`, `summary`, `status`,
-pull request `fromRef`/`toRef` as `FromBranch`/`ToBranch`, TeamCity build
-`state` queued/running/finished) follow agent-pipeline's simulated shapes
-and are **not yet checked** against the real APIs.
-
-To verify in milestone 2 (with a link to the documentation for each):
-
-| System | Calls needed | Port method |
+| System | Document (version) | Link |
 | --- | --- | --- |
-| Jira DC REST API 2 | search issues of a project; get issue; add comment; create sub-task | `IIssueTracker` |
-| Bitbucket DC REST API 1.0 | list branches; list/get/create pull requests; get PR diff; add (line) comment | `ISourceControl` |
-| Bitbucket DC (git) | push a branch with one commit (git over HTTPS with the orchestrator's token, not REST) | `ISourceControl.PushBranchAsync` |
-| TeamCity REST | trigger build with parameters; get build; list and download artifacts | `IBuildServer` |
-| Jira DC | where acceptance criteria live (custom field vs. description section) — customer-specific | `Issue.AcceptanceCriteria` |
+| Jira DC | OpenAPI spec, Jira Software Data Center 11.2.1 (includes the platform `/rest/api/2` resources) | https://developer.atlassian.com/server/jira/platform/jira_software_dc_11002_swagger.v3.json |
+| Jira DC | REST reference 9.12.0 (examples of issue JSON) | https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/ |
+| Jira DC | Personal access tokens | https://confluence.atlassian.com/enterprise/using-personal-access-tokens-1026032365.html |
+| Bitbucket DC | OpenAPI spec, Bitbucket Data Center 10.5 | https://developer.atlassian.com/server/bitbucket/10.5.swagger.v3.json |
+| Bitbucket DC | REST intro 10.5 | https://developer.atlassian.com/server/bitbucket/rest/v1005/intro/ |
+| Bitbucket DC | HTTP access tokens (REST and git over HTTPS) | https://confluence.atlassian.com/bitbucketserver/http-access-tokens-939515499.html |
+| TeamCity | REST API reference 2026.2: start builds, build details, finished builds (artifacts), authentication, Build/Files/File entities | https://www.jetbrains.com/help/teamcity/rest/start-and-cancel-builds.html, …/get-build-details.html, …/manage-finished-builds.html, …/teamcity-rest-api-documentation.html, …/build.html, …/files.html, …/file.html |
+| git | 2.43 (installed): `GIT_CONFIG_COUNT`/`KEY_n`/`VALUE_n`, `--force-with-lease=<ref>:` with empty expectation | tried locally (see "git" below) |
+
+## Jira Data Center — REST API 2 (`JiraClient`)
+
+Auth: personal access token as `Authorization: Bearer <token>`, Jira 8.14 and
+later ("you have to pass it as a bearer token in the Authorization header").
+
+| Port method | Call | Verified | Documentation |
+| --- | --- | --- | --- |
+| `ListIssuesAsync` | `GET /rest/api/2/search?jql=…&startAt=…&maxResults=…&fields=…` → `{startAt, maxResults, total, issues[{id, key, fields}]}`; 400 on bad JQL. Paged until `startAt >= total`. | spec `search_1` | [9.12 #api/2/search-search](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/search-search) |
+| `GetIssueAsync` | `GET /rest/api/2/issue/{key}?fields=…` → `{id, key, fields}`; 404 → `null` | spec `getIssue` | [9.12 #api/2/issue-getIssue](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-getIssue) |
+| `GetIssueAsync` (comments) | `GET /rest/api/2/issue/{key}/comment?startAt=…&maxResults=…` → `{startAt, maxResults, total, comments[CommentJsonBean]}` | spec `CommentsWithPaginationJsonBean` | [9.12 #api/2/issue-getComments](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-getComments) |
+| `AddCommentAsync` | `POST /rest/api/2/issue/{key}/comment` body `{"body": …}` → 201 `CommentJsonBean{id, author{name, displayName}, body, created}` | spec `addComment` | [9.12 #api/2/issue-addComment](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-addComment) |
+| `CreateSubTaskAsync` | `POST /rest/api/2/issue` body `{fields:{project:{key}, parent:{key}, summary, description, issuetype:{name}}}` → 201 `{id, key, self}`; then `GetIssueAsync(key)` | spec `createIssue` ("the issueType field must correspond to a sub-task issue type … you must provide a parent field … containing the id or key of the parent issue") | [9.12 #api/2/issue-createIssue](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-createIssue) |
+
+Field shapes used: `summary`, `description` (string), `status` (StatusJsonBean,
+`name`), `issuetype` (IssueTypeJsonBean, `name`, `subtask`). Timestamps look
+like `2012-07-06T18:30:00.000+0000` (CommentJsonBean example). Error bodies:
+`{"errorMessages": [...], "errors": {field: message}}`.
+
+Decisions and gaps:
+- **Comments come from the comment resource**, not from `fields.comment`: the
+  9.12 example shows `fields.comment` as an array, while Jira returns an object
+  with `comments[]`; the comment resource's shape is defined in the spec.
+- **UNVERIFIED:** the read shape of `fields.parent` (`{id, key}`) is not shown
+  in the docs; `JiraClient` reads `parent.key`.
+- **Acceptance criteria** are not a standard field. `Factory:Jira:AcceptanceCriteriaField`
+  names a custom text field (one criterion per line; `*`, `-`, `#`, `1.` markers are stripped).
+- The sub-task issue type name is configurable (`Factory:Jira:SubTaskIssueType`, default `Sub-task`).
+- The search is `project = "KEY" ORDER BY key ASC`; the key must match
+  `^[A-Z][A-Z0-9_]*$`, so nothing can be injected into the JQL.
+
+## Bitbucket Data Center — REST API 1.0 (`/rest/api/latest`, `BitbucketClient`)
+
+Auth: HTTP access token as `Authorization: Bearer <token>`. "In Git and API
+calls, you can use the project and repository level token only with Bearer
+authentication." Paging: `start`, `limit` (default 25) → `{values[], isLastPage, nextPageStart}`.
+Errors: `{"errors": [{"message", "exceptionName", "context"}]}`.
+
+| Port method | Call | Spec operation | Notes |
+| --- | --- | --- | --- |
+| `ListBranchesAsync` | `GET …/projects/{p}/repos/{r}/branches?orderBy=ALPHABETICAL&start&limit` → `values[{id: refs/heads/…, displayId, latestCommit}]` | `getBranches` | sorted ordinally client-side, like the fake |
+| `ListPullRequestsAsync` | `GET …/pull-requests?state=OPEN&order=NEWEST&start&limit` | `getPage` | `state` defaults to OPEN, `order` to NEWEST; sent explicitly |
+| `GetPullRequestAsync` | `GET …/pull-requests/{id}` → 404 → `null` | `get_2` | |
+| `CreatePullRequestAsync` | `POST …/pull-requests` body `{title, description, fromRef:{id, repository:{slug, project:{key}}}, toRef:{…}}` → 201 | `create` | state enum `OPEN`, `MERGED`, `DECLINED` |
+| `GetPullRequestDiffAsync` | `GET …/pull-requests/{id}.diff` → `text/plain` raw diff; 404 if missing | `streamRawDiff_2` | |
+| `AddPullRequestCommentAsync` | `POST …/pull-requests/{id}/comments` body `{text}` or `{text, anchor:{path, line, lineType: ADDED, fileType: TO}}` → 201 `{id, text, author, createdDate}` | `createComment_2` | "if no diffType is provided and no fromHash/toHash pair is provided the diffType will be resolved to 'EFFECTIVE'"; `path` is a string in the documented example |
+
+Gaps:
+- **UNVERIFIED:** `createdDate` is typed int64 without a unit in the spec;
+  epoch milliseconds are assumed (Bitbucket documents its other timestamps that way).
+- The returned comment's `anchor` is not parsed; the client returns the anchor it sent.
+
+### Pushing a branch (git over HTTPS, `GitCliPusher`)
+
+Bitbucket's REST API cannot create a commit from a patch, so the orchestrator
+pushes with git. Documented: clone URL `https://{host}/scm/{project}/{repo}.git`
+and "Bearer Auth example for HTTP Git operations: `git clone -c http.extraHeader='Authorization: Bearer …'`".
+
+- The header is passed as `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=http.extraHeader`,
+  `GIT_CONFIG_VALUE_0=Authorization: Bearer …` (equivalent to `-c`, but not
+  visible in the process list); `GIT_TERMINAL_PROMPT=0`.
+- Steps: `git init`, `git fetch --depth=1 <url> refs/heads/<base>`, `git checkout FETCH_HEAD`,
+  `git apply --index`, `git commit`, `git push --force-with-lease=refs/heads/<branch>: <url> HEAD:refs/heads/<branch>`.
+  An empty lease value means "the branch must not exist": an existing branch is refused (`stale info`), never overwritten.
+- Tried locally with git 2.43 against a bare repository; requires git on the orchestrator VM.
+- The project key is lower-cased in the clone URL, as in the documentation's example.
+
+## TeamCity — REST API (`/app/rest`, JSON, `TeamCityClient`)
+
+Auth: access token as `Authorization: Bearer <token>` ("The preferred way to
+access REST API is by using the token-based HTTP authentication"). JSON needs
+`Content-Type`/`Accept: application/json` (XML is the default).
+
+| Port method | Call | Documentation |
+| --- | --- | --- |
+| `TriggerBuildAsync` | `POST /app/rest/buildQueue` body `{buildType:{id}, branchName, properties:{property:[{name, value}]}}` → Build | [start-and-cancel-builds](https://www.jetbrains.com/help/teamcity/rest/start-and-cancel-builds.html) |
+| `GetBuildAsync` | `GET /app/rest/builds/id:{id}`, on 404 `GET /app/rest/buildQueue/id:{id}`; Build fields `id`, `buildTypeId`, `branchName`, `state` (queued/running/finished), `status` (SUCCESS/FAILURE/UNKNOWN), `statusText` | [get-build-details](https://www.jetbrains.com/help/teamcity/rest/get-build-details.html), [build](https://www.jetbrains.com/help/teamcity/rest/build.html) |
+| `ListArtifactsAsync` | `GET /app/rest/builds/id:{id}/artifacts/children/{path}` → Files `{count, file[{name, fullName, size, content?, children?}]}`; folders (with `children`) are walked | [manage-finished-builds](https://www.jetbrains.com/help/teamcity/rest/manage-finished-builds.html), [files](https://www.jetbrains.com/help/teamcity/rest/files.html), [file](https://www.jetbrains.com/help/teamcity/rest/file.html) |
+| `DownloadArtifactAsync` | `GET /app/rest/builds/id:{id}/artifacts/content/{path}` | [manage-finished-builds](https://www.jetbrains.com/help/teamcity/rest/manage-finished-builds.html) |
+
+Notes for milestone 8:
+- A queued build can carry a **password parameter**: `{"name": "env.password", "value": "…", "type": {"rawValue": "password"}}` (start-and-cancel-builds). This is how the Copilot token will be passed.
+- No recursive artifact locator is documented; `ListArtifactsAsync` walks folders.
+- **UNVERIFIED:** the status code for an unknown build configuration on `POST /app/rest/buildQueue`; 404 is mapped to `KeyNotFoundException`, anything else to `ConnectorException`.
+- CSRF: the docs say CSRF tokens only affect integrations that enabled `rest.cors.origins`; the orchestrator does not use CORS.
+
+## Common behaviour (all clients)
+
+- Base URLs come from `Factory:Jira|Bitbucket|TeamCity:BaseUrl`, must be absolute `https://` (checked at startup) and may contain a context path.
+- Tokens come from `ISecretProvider` by name (`jira-token`, `bitbucket-token`, `teamcity-token`), added by `BearerTokenHandler` per request. Each client is registered with `RedactLoggedHeaders(_ => true)`, so `IHttpClientFactory`'s request logging never writes a header value.
+- 404 → `null` for reads documented to return "nothing", `KeyNotFoundException` otherwise; other errors → `ConnectorException` with the server's messages, never a token.
 
 ## GitHub Copilot SDK
 
@@ -33,3 +120,7 @@ written against them.
 
 Not used yet. Flags (`-p`, `--no-ask-user`, `--allow-tool`, `--deny-tool`)
 are verified against the installed CLI in milestone 8.
+
+## Jira PAT expiry (for milestone 9)
+
+The PAT page documents `/rest/pat/latest/tokens` for creating and listing tokens; the health page's expiry warning can build on it. Not yet checked in detail.

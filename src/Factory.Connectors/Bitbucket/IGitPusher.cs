@@ -1,0 +1,15 @@
+namespace Factory.Connectors.Bitbucket;
+
+/// <summary>
+/// Extension point: puts one commit with a patch on a new branch of a remote
+/// repository. Bitbucket's REST API cannot create commits from a patch, so
+/// the orchestrator pushes with git (docs/api-notes.md).
+/// </summary>
+public interface IGitPusher
+{
+  /// <param name="remoteUrl">The clone URL, e.g. <c>https://bitbucket.example.com/scm/acme/thermostat.git</c>.</param>
+  /// <param name="token">Sent as bearer header to HTTPS remotes; never placed on a command line or in a message.</param>
+  /// <returns>The id of the pushed commit.</returns>
+  /// <exception cref="InvalidOperationException">The base branch cannot be fetched, the patch does not apply, or the branch exists.</exception>
+  Task<string> PushAsync(string remoteUrl, string? token, string branch, string baseBranch, string patch, string commitMessage, CancellationToken ct);
+}
