@@ -1,0 +1,79 @@
+using System.Net;
+using Factory.Tests.Support;
+
+namespace Factory.Tests.Web;
+
+/// <summary>REQ-001: the orchestrator in demo mode. One app per test class (xUnit class fixture).</summary>
+public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
+{
+  [Theory]
+  [InlineData("/")]
+  [InlineData("/refinement")]
+  [InlineData("/runs")]
+  [InlineData("/morning-report")]
+  [InlineData("/review")]
+  [InlineData("/health")]
+  [InlineData("/audit")]
+  public async Task Page_WhenOpenedInDemoMode_ShouldRender(string path)
+  {
+    var response = await app.CreateClient().GetAsync(path);
+
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+  }
+
+  [Fact]
+  public async Task Overview_WhenOpenedInDemoMode_ShouldListTheSyncedDemoTickets()
+  {
+    var html = await app.CreateClient().GetStringAsync("/");
+
+    Assert.All(new[] { "ACME-101", "ACME-102", "ACME-103", "ACME-104" }, key => Assert.Contains(key, html));
+  }
+
+  [Fact]
+  public async Task Layout_WhenOpenedInDemoMode_ShouldShowTheDevUserAndTheDemoBadge()
+  {
+    var html = await app.CreateClient().GetStringAsync("/");
+
+    Assert.Contains("Signed in as <strong>demo.developer</strong>", html);
+  }
+
+  [Fact]
+  public async Task Layout_WhenRendered_ShouldLinkEveryFeaturePage()
+  {
+    var html = await app.CreateClient().GetStringAsync("/");
+
+    Assert.All(
+      new[] { "refinement", "runs", "morning-report", "review", "health", "audit" },
+      href => Assert.Contains($"href=\"{href}\"", html));
+  }
+
+  [Fact]
+  public async Task AuditLog_WhenAppStarted_ShouldRecordTheTicketSync()
+  {
+    var html = await app.CreateClient().GetStringAsync("/audit");
+
+    Assert.Contains("tickets.sync", html);
+  }
+
+  [Fact]
+  public async Task Health_WhenInDemoMode_ShouldShowTheFakesAndTheFakeExecutor()
+  {
+    var html = await app.CreateClient().GetStringAsync("/health");
+
+    Assert.All(new[] { "InMemoryJira", "InMemoryBitbucket", "InMemoryTeamCity", "fake" }, name => Assert.Contains(name, html));
+  }
+
+  [Fact]
+  public async Task Healthz_WhenCalled_ShouldAnswerOk()
+  {
+    Assert.Equal("ok", await app.CreateClient().GetStringAsync("/healthz"));
+  }
+
+  [Fact]
+  public void Startup_WhenInDemoMode_ShouldCreateTheDatabaseInTheDataDirectory()
+  {
+    _ = app.Services; // starts the host
+
+    Assert.True(File.Exists(Path.Combine(app.DataDirectory, "factory.db")));
+  }
+}

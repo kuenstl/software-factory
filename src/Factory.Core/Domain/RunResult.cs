@@ -1,0 +1,61 @@
+using Factory.Core.Execution;
+
+namespace Factory.Core.Domain;
+
+/// <summary>Why a run failed, as shown in the morning report (REQ-006).</summary>
+public enum FailureCategory
+{
+  Context,
+  Prompt,
+  Spec,
+  MissingTests,
+  Infrastructure,
+}
+
+/// <summary>
+/// The stored outcome of a run: what the executor returned plus what the
+/// orchestrator found when it verified the result.
+/// </summary>
+public class RunResult
+{
+  public int Id { get; set; }
+
+  public int RunId { get; set; }
+
+  public ExecutionStatus Status { get; set; }
+
+  /// <summary>Unified diff produced by the executor.</summary>
+  public string Patch { get; set; } = "";
+
+  public int TestsPassed { get; set; }
+
+  public int TestsFailed { get; set; }
+
+  public string Summary { get; set; } = "";
+
+  public List<string> OpenQuestions { get; set; } = [];
+
+  public List<string> StepsTaken { get; set; } = [];
+
+  public List<TokenUsage> TokenUsage { get; set; } = [];
+
+  /// <summary>File holding the trajectory (JSON lines). Sensitive: restricted permissions.</summary>
+  public string? TrajectoryPath { get; set; }
+
+  public TimeSpan Duration { get; set; }
+
+  /// <summary>Hidden scenarios passed, out of <see cref="ScenariosTotal"/>.</summary>
+  public int? ScenariosPassed { get; set; }
+
+  public int? ScenariosTotal { get; set; }
+
+  public FailureCategory? FailureCategory { get; set; }
+
+  /// <summary>Reasons the patch guard rejected or flagged the patch.</summary>
+  public List<string> GuardFindings { get; set; } = [];
+
+  /// <summary>The pushed branch, e.g. <c>factory/ACME-101-7</c>.</summary>
+  public string? Branch { get; set; }
+
+  public int? PullRequestId { get; set; }
+}

@@ -1,0 +1,63 @@
+using Factory.Core.Execution;
+using Factory.Executors.Fake;
+using Factory.Tests.Support;
+
+namespace Factory.Tests.Executors;
+
+public class FakeExecutorTests
+{
+  private static readonly WorkspaceInfo Workspace = new("unused", "main", "base");
+  private readonly FakeExecutor _executor = new();
+
+  [Fact]
+  public void CannedTickets_WhenLoaded_ShouldListTheDemoTicketsWithPatches()
+  {
+    Assert.Equal(["ACME-101", "ACME-102"], FakeExecutor.CannedTickets);
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTicketHasACannedPatch_ShouldSucceedWithThatPatch()
+  {
+    var result = await _executor.ExecuteAsync(Bundles.For("ACME-101"), Workspace, CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Succeeded, FakeExecutor.LoadPatch("ACME-101")), (result.Status, result.Patch));
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTicketHasNoCannedPatch_ShouldBlockWithAnOpenQuestion()
+  {
+    var result = await _executor.ExecuteAsync(Bundles.For("ACME-103"), Workspace, CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Blocked, "", 1), (result.Status, result.Patch, result.Report.OpenQuestions.Count));
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenRun_ShouldReportTokensPerContextSource()
+  {
+    var result = await _executor.ExecuteAsync(Bundles.For("ACME-101"), Workspace, CancellationToken.None);
+
+    Assert.Equal(["prompt", "spec", "repository", "tool-output"], result.TokenUsage.Select(t => t.Source));
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenCancelled_ShouldThrow()
+  {
+    await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+      _executor.ExecuteAsync(Bundles.For("ACME-101"), Workspace, new CancellationToken(canceled: true)));
+  }
+
+  [Theory]
+  [InlineData("ACME-101")]
+  [InlineData("ACME-102")]
+  public async Task LoadPatch_WhenAppliedToTheDemoRepository_ShouldApplyCleanly(string ticketKey)
+  {
+    using var temp = new TempDirectory();
+    Git.CopyDemoRepo(temp.Path);
+    var patchFile = Path.Combine(temp.Path, "change.diff");
+    await File.WriteAllTextAsync(patchFile, FakeExecutor.LoadPatch(ticketKey));
+
+    var (exitCode, output) = await Git.RunAsync(temp.Path, "apply", "--check", patchFile);
+
+    Assert.True(exitCode == 0, output);
+  }
+}

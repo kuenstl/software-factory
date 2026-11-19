@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Domain model and ports. References no other Factory project and no
+       infrastructure package (enforced by ArchitectureTests). -->
+</Project>

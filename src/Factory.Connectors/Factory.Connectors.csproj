@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Jira, Bitbucket and TeamCity clients and their in-memory fakes.
+       Only the orchestrator (Factory.Web) wires these up; executors never
+       reference this project (QUAL-001, enforced by ArchitectureTests). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Factory.Core\Factory.Core.csproj" />
+  </ItemGroup>
+</Project>

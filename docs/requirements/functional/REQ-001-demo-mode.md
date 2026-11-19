@@ -1,0 +1,27 @@
+## REQ-001: Demo mode
+
+- **Status:** Implemented
+- **Milestone:** 1
+- **Rationale:** Everything must run without customer systems, so the workshop and development work on a laptop.
+
+### User story
+
+As a workshop participant, I want to run the whole factory on my laptop with `dotnet run`, so that I can learn and extend it without Jira, Bitbucket, TeamCity or a Copilot login.
+
+### Acceptance criteria
+
+1. With `Factory:Mode = Demo` (the default), `dotnet run --project src/Factory.Web` starts the UI without any external system, token or login.
+2. In demo mode Jira, Bitbucket and TeamCity are in-memory fakes seeded with demo data (Jira project `ACME`, repository `ACME/thermostat` = `samples/demo-repo`). At startup the tickets of the configured Jira project are synced into the factory database and listed on the overview page.
+3. In demo mode a fixed dev user (`Factory:DemoUser`, default `demo.developer`) is signed in and shown in the header, together with a "Demo mode" badge.
+4. In demo mode the only executor is the FakeExecutor. For a demo ticket with a canned patch it returns that patch and a run report; the patch applies to `samples/demo-repo`. For any other ticket it ends `Blocked` with an open question in the report.
+5. The UI shell links the pages of features 1–8: refinement, run planner, morning report, review board, health and settings, audit log.
+6. The ticket sync at startup is recorded in the audit log as `tickets.sync` by `factory`.
+
+### Out of scope
+
+- Real connectors (REQ-015), production authentication (REQ-008, milestone 9).
+- Seeding runs, refinements or findings into the database; later milestones add demo flows through the use cases.
+
+### Open questions
+
+- None.

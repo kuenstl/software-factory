@@ -1,0 +1,13 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+TestResults/
+# Runtime data of a local orchestrator (database, bundles, workspaces, keys)
+App_Data/
+*.db
+*.db-shm
+*.db-wal
+# Reqnroll code-behind is generated at build time
+*.feature.cs

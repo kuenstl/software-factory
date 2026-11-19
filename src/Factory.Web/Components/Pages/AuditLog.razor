@@ -1,0 +1,40 @@
+@page "/audit"
+@inject Factory.Core.Audit.IAuditLog Audit
+
+<PageTitle>Audit log · Software Factory</PageTitle>
+
+<h1>Audit log</h1>
+<p class="lead">Who started, approved or posted what, and when. Newest first.</p>
+
+@if (_entries is null)
+{
+  <p>Loading…</p>
+}
+else if (_entries.Count == 0)
+{
+  <p>No entries yet.</p>
+}
+else
+{
+  <table class="table" id="audit">
+    <thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+    <tbody>
+      @foreach (var entry in _entries)
+      {
+        <tr>
+          <td>@entry.At.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+          <td>@entry.Actor</td>
+          <td><code>@entry.Action</code></td>
+          <td>@entry.Target</td>
+          <td>@entry.Details</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
+
+@code {
+  private IReadOnlyList<AuditEntry>? _entries;
+
+  protected override async Task OnInitializedAsync() => _entries = await Audit.ListAsync(200);
+}

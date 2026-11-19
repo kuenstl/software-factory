@@ -1,0 +1,22 @@
+@page "/health"
+@inject Microsoft.Extensions.Options.IOptions<FactoryOptions> Options
+@inject IEnumerable<Factory.Core.Execution.IExecutor> Executors
+@inject Factory.Core.Ports.IIssueTracker Jira
+@inject Factory.Core.Ports.ISourceControl Bitbucket
+@inject Factory.Core.Ports.IBuildServer TeamCity
+
+<PageTitle>Health &amp; settings · Software Factory</PageTitle>
+
+<h1>Health &amp; settings</h1>
+<MilestoneNotice Feature="Connectivity checks and token expiry" Milestone="9" Requirement="REQ-008" />
+
+<h2>Wiring</h2>
+<table class="table" id="wiring">
+  <tbody>
+    <tr><th>Mode</th><td>@Options.Value.Mode</td></tr>
+    <tr><th>Jira</th><td>@Jira.GetType().Name (project @Options.Value.JiraProjectKey)</td></tr>
+    <tr><th>Bitbucket</th><td>@Bitbucket.GetType().Name (@Options.Value.BitbucketProjectKey/@Options.Value.BitbucketRepositorySlug)</td></tr>
+    <tr><th>TeamCity</th><td>@TeamCity.GetType().Name</td></tr>
+    <tr><th>Executors</th><td>@string.Join(", ", Executors.Select(e => e.Name))</td></tr>
+  </tbody>
+</table>

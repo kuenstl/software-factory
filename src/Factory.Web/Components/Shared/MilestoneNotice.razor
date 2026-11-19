@@ -1,0 +1,10 @@
+@* Marks a page whose feature is planned for a later milestone (docs/IMPLEMENTATION.md). *@
+<p class="notice">
+  <strong>Not built yet:</strong> @Feature, planned for milestone @Milestone (@Requirement).
+</p>
+
+@code {
+  [Parameter, EditorRequired] public string Feature { get; set; } = "";
+  [Parameter, EditorRequired] public int Milestone { get; set; }
+  [Parameter, EditorRequired] public string Requirement { get; set; } = "";
+}

@@ -1,1 +1,37 @@
-# software-factory
+# Software Factory
+
+A small self-hosted orchestrator with a web UI that runs AI coding agents
+against a team's on-prem stack (Jira Data Center, Bitbucket Data Center,
+TeamCity). It is the hands-on framework of the workshop *Die eigene Software
+Factory*: refine tickets into specs, plan unattended overnight agent runs,
+and review the resulting pull requests by risk.
+
+## Try it (demo mode, no external systems)
+
+Requires the .NET 10 SDK and git.
+
+```bash
+dotnet run --project src/Factory.Web       # http://localhost:5114
+dotnet test SoftwareFactory.sln
+```
+
+Demo mode wires in-memory fakes for Jira, Bitbucket and TeamCity, a
+FakeExecutor with canned patches for [`samples/demo-repo`](samples/demo-repo),
+and signs in a fixed dev user.
+
+## Status
+
+| Milestone | State |
+| --- | --- |
+| 1. Skeleton and demo mode | Done |
+| 2. Connectors | Not started |
+| 3. Factory configuration and context bundle | Not started |
+| 4. Copilot SDK executor | Not started |
+| 5. Refinement chat | Not started |
+| 6. Planner, scheduler, patch guard, verification, results, morning report | Not started |
+| 7. Risk-based review | Not started |
+| 8. TeamCity executor | Not started |
+| 9. Hardening | Not started |
+
+The plan is in [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md); rules for
+contributors and agents in [AGENTS.md](AGENTS.md).

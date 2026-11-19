@@ -1,0 +1,29 @@
+@inherits LayoutComponentBase
+@inject Microsoft.Extensions.Options.IOptions<FactoryOptions> Options
+
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="">Software Factory</a>
+    <NavMenu />
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      @if (Options.Value.Mode == FactoryMode.Demo)
+      {
+        <span class="badge demo" title="All external systems are in-memory fakes">Demo mode</span>
+      }
+      <AuthorizeView>
+        <span class="user">Signed in as <strong>@context.User.Identity?.Name</strong></span>
+      </AuthorizeView>
+    </header>
+    <main class="content">
+      @Body
+    </main>
+  </div>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+  An unhandled error has occurred.
+  <a href="." class="reload">Reload</a>
+  <span class="dismiss">🗙</span>
+</div>

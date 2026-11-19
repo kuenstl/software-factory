@@ -1,0 +1,53 @@
+@page "/"
+@inject IDbContextFactory<FactoryDbContext> Contexts
+
+<PageTitle>Overview · Software Factory</PageTitle>
+
+<h1>Overview</h1>
+<p class="lead">Refine tickets into specs, plan unattended agent runs, review the resulting pull requests by risk.</p>
+
+@if (_tickets is null)
+{
+  <p>Loading…</p>
+}
+else
+{
+  <section class="stats" aria-label="Counts">
+    <div class="stat"><span class="value">@_tickets.Count</span><span class="label">Tickets</span></div>
+    <div class="stat"><span class="value">@_refinements</span><span class="label">Refinements</span></div>
+    <div class="stat"><span class="value">@_runs</span><span class="label">Runs</span></div>
+    <div class="stat"><span class="value">@_openFindings</span><span class="label">Open findings</span></div>
+  </section>
+
+  <h2>Tickets</h2>
+  <table class="table" id="tickets">
+    <thead><tr><th>Key</th><th>Summary</th><th>Status</th><th>Acceptance criteria</th></tr></thead>
+    <tbody>
+      @foreach (var ticket in _tickets)
+      {
+        <tr>
+          <td class="key">@ticket.Key</td>
+          <td>@ticket.Summary</td>
+          <td>@ticket.Status</td>
+          <td>@ticket.AcceptanceCriteria.Count</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
+
+@code {
+  private List<Ticket>? _tickets;
+  private int _refinements;
+  private int _runs;
+  private int _openFindings;
+
+  protected override async Task OnInitializedAsync()
+  {
+    await using var db = await Contexts.CreateDbContextAsync();
+    _tickets = await db.Tickets.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
+    _refinements = await db.Refinements.CountAsync();
+    _runs = await db.Runs.CountAsync();
+    _openFindings = await db.ReviewFindings.CountAsync(f => f.Status == FindingStatus.Open);
+  }
+}

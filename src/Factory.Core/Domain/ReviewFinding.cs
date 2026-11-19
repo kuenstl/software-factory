@@ -1,0 +1,58 @@
+namespace Factory.Core.Domain;
+
+/// <summary>Risk tier of a hunk. A tier from <c>risk-zones.yaml</c> always wins over the AI's.</summary>
+public enum RiskTier
+{
+  Low,
+  Medium,
+  High,
+}
+
+public enum FindingSeverity
+{
+  Info,
+  Minor,
+  Major,
+  Critical,
+}
+
+public enum FindingStatus
+{
+  Open,
+  Accepted,
+  Dismissed,
+
+  /// <summary>Posted to Bitbucket as a line comment.</summary>
+  Posted,
+}
+
+/// <summary>A finding of the risk-based review on one line of a pull request (REQ-007).</summary>
+public class ReviewFinding
+{
+  public int Id { get; set; }
+
+  public string ProjectKey { get; set; } = "";
+
+  public string RepositorySlug { get; set; } = "";
+
+  public int PullRequestId { get; set; }
+
+  public string FilePath { get; set; } = "";
+
+  public int Line { get; set; }
+
+  public RiskTier Tier { get; set; }
+
+  public FindingSeverity Severity { get; set; }
+
+  public string Reason { get; set; } = "";
+
+  public FindingStatus Status { get; set; }
+
+  /// <summary>The Bitbucket comment id once posted.</summary>
+  public long? PostedCommentId { get; set; }
+
+  public string? DecidedBy { get; set; }
+
+  public DateTimeOffset CreatedAt { get; set; }
+}
