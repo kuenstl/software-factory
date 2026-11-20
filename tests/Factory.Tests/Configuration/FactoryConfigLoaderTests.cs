@@ -1,0 +1,221 @@
+using Factory.Core.Configuration;
+using Factory.Tests.Support;
+
+namespace Factory.Tests.Configuration;
+
+/// <summary>REQ-010: loading and validating factory/. Each test works on its own copy.</summary>
+public sealed class FactoryConfigLoaderTests : IDisposable
+{
+  private readonly FactoryConfigCopy _copy = new();
+
+  public void Dispose() => _copy.Dispose();
+
+  [Fact]
+  public async Task LoadAsync_WhenGivenThisRepositorysFolder_ShouldFindNoProblems()
+  {
+    var result = await new FactoryConfigLoader(new FixedVersion()).LoadAsync(RepositoryRoot.Combine("factory"));
+
+    Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Problems));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenValid_ShouldReadRunTypesWithTheirTemplates()
+  {
+    var config = (await _copy.LoadAsync()).RequireValid();
+
+    var runType = config.RunType("implement-ticket");
+    Assert.Equal(("v2", "dotnet test"), (runType.DefaultPromptVersion, runType.TestCommand));
+    Assert.Equal(["v1", "v2"], runType.PromptTemplates.Keys.Order());
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenRunTypeOverridesPartOfTheBudget_ShouldTakeTheRestFromTheDefaults()
+  {
+    var config = (await _copy.LoadAsync()).RequireValid();
+
+    var budget = config.RunType("implement-ticket").Budget;
+    Assert.Equal((400_000, 30, TimeSpan.FromMinutes(45)), (budget.MaxTokens, budget.MaxPremiumRequests, budget.Timeout));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenValid_ShouldReadTheNightWindowAndRiskZones()
+  {
+    var config = (await _copy.LoadAsync()).RequireValid();
+
+    Assert.Equal((new TimeOnly(22, 0), new TimeOnly(6, 0), ZoneTier.High), (config.Budgets.Night.Start, config.Budgets.Night.End, config.RiskZones[0].Tier));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenValid_ShouldRecordTheConfigurationVersion()
+  {
+    Assert.Equal(FixedVersion.Commit, (await _copy.LoadAsync()).RequireValid().Version);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenRequiredFileIsMissing_ShouldNameIt()
+  {
+    File.Delete(_copy.PathOf("budgets.yaml"));
+    File.Delete(_copy.PathOf("review/reviewer.md"));
+
+    var problems = (await _copy.LoadAsync()).Problems;
+
+    Assert.Equal(["budgets.yaml", "review/reviewer.md"], problems.Where(p => p.Message == "required file is missing").Select(p => p.File).Order());
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenYamlHasASyntaxError_ShouldNameFileAndLine()
+  {
+    _copy.Write("budgets.yaml", "night:\n  start: \"22:00\"\n  end: [unclosed\n");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal(("budgets.yaml", 3), (problem.File, problem.Line));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenAKeyIsMisspelled_ShouldReportIt()
+  {
+    _copy.Replace("budgets.yaml", "maxParallelRuns: 2", "maxParalelRuns: 2");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal("budgets.yaml", problem.File);
+  }
+
+  [Theory]
+  [InlineData("budgets.yaml", "maxParallelRuns: 2", "maxParalelRuns: 2", "unknown key 'maxParalelRuns' under night")]
+  [InlineData("budgets.yaml", "defaultRunBudget:", "defaultBudget:", "unknown key 'defaultBudget'")]
+  [InlineData("run-types.yaml", "    maxPatchLines: 600", "    maxPatchLine: 600", "unknown key 'maxPatchLine' in a run type")]
+  [InlineData("risk-zones.yaml", "    reason: Production code.", "    reasons: Production code.", "unknown key 'reasons' in a zone")]
+  public async Task LoadAsync_WhenAKeyIsMisspelled_ShouldNameTheKeyAndWhereItIs(string file, string oldText, string newText, string message)
+  {
+    _copy.Replace(file, oldText, newText);
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal((file, message), (problem.File, problem.Message));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenTierIsUnknown_ShouldReportTheZone()
+  {
+    _copy.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal(("risk-zones.yaml", "zone 1: tier \"critical\" must be high, medium or low"), (problem.File, problem.Message));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenTierIsANumber_ShouldReportIt()
+  {
+    _copy.Replace("risk-zones.yaml", "tier: high", "tier: 2");
+
+    Assert.Contains((await _copy.LoadAsync()).Problems, p => p.Message.Contains("tier \"2\""));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenPromptFolderIsMissing_ShouldReportTheRunType()
+  {
+    _copy.Replace("run-types.yaml", "prompt: add-tests", "prompt: add-more-tests");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal("run type add-tests: prompt folder prompts/add-more-tests does not exist", problem.Message);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenPromptPointsOutsideFactory_ShouldReportIt()
+  {
+    _copy.Replace("run-types.yaml", "prompt: add-tests", "prompt: ../../etc");
+
+    Assert.Contains((await _copy.LoadAsync()).Problems, p => p.Message.Contains("prompt folder prompts/../../etc does not exist"));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenDefaultPromptVersionIsMissing_ShouldListTheVersionsThatExist()
+  {
+    _copy.Replace("run-types.yaml", "defaultPromptVersion: v2", "defaultPromptVersion: v3");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal("run type implement-ticket: defaultPromptVersion 'v3' is not one of v1, v2", problem.Message);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenSkillIsMissing_ShouldReportIt()
+  {
+    File.Delete(_copy.PathOf("skills/csharp-conventions.md"));
+
+    var problems = (await _copy.LoadAsync()).Problems;
+
+    Assert.Equal(3, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
+  }
+
+  [Theory]
+  [InlineData("maxRunsPerNight: 12", "maxRunsPerNight: 0", "night.maxRunsPerNight must be greater than 0 (is 0)")]
+  [InlineData("timeoutMinutes: 40", "timeoutMinutes: -5", "defaultRunBudget.timeoutMinutes must be greater than 0 (is -5)")]
+  [InlineData("start: \"22:00\"", "start: \"10pm\"", "night.start \"10pm\" must be a time HH:mm")]
+  public async Task LoadAsync_WhenABudgetValueIsInvalid_ShouldReportIt(string oldText, string newText, string message)
+  {
+    _copy.Replace("budgets.yaml", oldText, newText);
+
+    Assert.Contains((await _copy.LoadAsync()).Problems, p => p.File == "budgets.yaml" && p.Message == message);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenTemplateLacksASection_ShouldNameTemplateAndSection()
+  {
+    _copy.Replace("prompts/implement-ticket/v2.md", "## When blocked", "## If stuck");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal(("prompts/implement-ticket/v2.md", "missing section \"## When blocked\""), (problem.File, problem.Message));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenTemplateUsesAnUnknownPlaceholder_ShouldReportIt()
+  {
+    _copy.Replace("prompts/add-tests/v1.md", "{{spec}}", "{{specification}}");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal("unknown placeholder {{specification}}", problem.Message);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenSeveralFilesAreWrong_ShouldReportEveryProblemAtOnce()
+  {
+    _copy.Replace("run-types.yaml", "prompt: add-tests", "prompt: nope");
+    _copy.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    _copy.Replace("prompts/implement-ticket/v2.md", "## When blocked", "## If stuck");
+
+    var result = await _copy.LoadAsync();
+
+    Assert.Equal(["prompts/implement-ticket/v2.md", "risk-zones.yaml", "run-types.yaml"], result.Problems.Select(p => p.File).Distinct().Order());
+    Assert.Null(result.Config);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenAFileChangesBetweenLoads_ShouldReadTheNewContent()
+  {
+    var before = (await _copy.LoadAsync()).RequireValid();
+    _copy.Replace("run-types.yaml", "defaultPromptVersion: v2", "defaultPromptVersion: v1");
+
+    var after = (await _copy.LoadAsync()).RequireValid();
+
+    Assert.Equal(("v2", "v1"), (before.RunType("implement-ticket").DefaultPromptVersion, after.RunType("implement-ticket").DefaultPromptVersion));
+  }
+
+  [Fact]
+  public async Task RequireValid_WhenThereAreProblems_ShouldThrowListingThem()
+  {
+    _copy.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+
+    var result = await _copy.LoadAsync();
+
+    var error = Assert.Throws<InvalidFactoryConfigException>(() => result.RequireValid());
+
+    Assert.Contains("risk-zones.yaml: zone 1", error.Message);
+  }
+}

@@ -1,0 +1,58 @@
+namespace Factory.Core.Configuration;
+
+// The YAML shapes of factory/*.yaml. Every property is nullable so a missing
+// value becomes a validation problem instead of a silent default. Unknown keys
+// are rejected by the deserializer (typos surface as problems).
+
+internal sealed class RunTypesFile
+{
+  public Dictionary<string, RunTypeEntry?>? RunTypes { get; set; }
+}
+
+internal sealed class RunTypeEntry
+{
+  public string? Description { get; set; }
+  public string? Prompt { get; set; }
+  public string? DefaultPromptVersion { get; set; }
+  public string? TestCommand { get; set; }
+  public List<string>? DefinitionOfDone { get; set; }
+  public List<string>? AllowedTools { get; set; }
+  public List<string>? DeniedTools { get; set; }
+  public List<string>? ProtectedPaths { get; set; }
+  public int? MaxPatchLines { get; set; }
+  public List<string>? Skills { get; set; }
+  public BudgetEntry? Budget { get; set; }
+}
+
+internal sealed class BudgetEntry
+{
+  public int? MaxTokens { get; set; }
+  public int? MaxPremiumRequests { get; set; }
+  public int? TimeoutMinutes { get; set; }
+}
+
+internal sealed class BudgetsFile
+{
+  public NightEntry? Night { get; set; }
+  public BudgetEntry? DefaultRunBudget { get; set; }
+}
+
+internal sealed class NightEntry
+{
+  public string? Start { get; set; }
+  public string? End { get; set; }
+  public int? MaxRunsPerNight { get; set; }
+  public int? MaxParallelRuns { get; set; }
+}
+
+internal sealed class RiskZonesFile
+{
+  public List<RiskZoneEntry?>? Zones { get; set; }
+}
+
+internal sealed class RiskZoneEntry
+{
+  public List<string>? Paths { get; set; }
+  public string? Tier { get; set; }
+  public string? Reason { get; set; }
+}

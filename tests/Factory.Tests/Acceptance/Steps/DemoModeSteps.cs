@@ -15,12 +15,51 @@ namespace Factory.Tests.Acceptance.Steps;
 public sealed class DemoModeSteps : IDisposable
 {
   private DemoApp? _app;
+  private FactoryConfigCopy? _brokenConfig;
   private string _html = "";
   private ContextBundle? _bundle;
   private ExecutionResult? _result;
 
   [Given("the factory runs in demo mode")]
   public void GivenTheFactoryRunsInDemoMode() => _app = new DemoApp();
+
+  [Given("the factory runs in demo mode with a broken factory configuration")]
+  public void GivenDemoModeWithABrokenConfiguration()
+  {
+    _brokenConfig = new FactoryConfigCopy();
+    _brokenConfig.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    _app = new DemoApp { ConfigDirectory = _brokenConfig.Directory };
+  }
+
+  [Then(@"^""Refine"" is listed for (ACME-\d+), (ACME-\d+), (ACME-\d+) and (ACME-\d+) in stage I$")]
+  public void ThenRefineIsListedFor(string a, string b, string c, string d)
+  {
+    var subjects = InboxRows().Where(r => r.Contains("data-kind=\"Refine\"") && r.Contains(">I</span>") && r.Contains(">Refine</a>"))
+      .Select(r => System.Text.RegularExpressions.Regex.Match(r, "class=\"subject\">([^<]+)<").Groups[1].Value);
+    Assert.Equal([a, b, c, d], subjects);
+  }
+
+  [Then("the navigation shows {int} items for I Refine")]
+  public void ThenTheNavigationShowsTheCount(int count) =>
+    Assert.Matches($"<span>Refine</span>\\s*<span class=\"count[^\"]*\" aria-label=\"{count} open\">{count}</span>", _html);
+
+  [Then("the first item is {string} with {int} problem")]
+  public void ThenTheFirstItemIs(string action, int problems)
+  {
+    var first = InboxRows().First();
+    Assert.Contains($">{action}</a>", first);
+    Assert.Contains($"<span class=\"detail\">{problems} problem</span>", first);
+  }
+
+  [Then(@"^the ticket list shows (ACME-\d+) ""(.+)"" as ""(.+)""$")]
+  public void ThenTheTicketListShows(string key, string summary, string state)
+  {
+    var table = _html[_html.IndexOf("id=\"tickets\"", StringComparison.Ordinal)..];
+    var row = table[table.IndexOf($"<td class=\"key\">{key}</td>", StringComparison.Ordinal)..];
+    row = row[..row.IndexOf("</tr>", StringComparison.Ordinal)];
+    Assert.Contains($"<td>{summary}</td>", row);
+    Assert.Contains($">{state}</span>", row);
+  }
 
   [When("I open the overview page")]
   public Task WhenIOpenTheOverviewPage() => OpenAsync("/");
@@ -43,12 +82,15 @@ public sealed class DemoModeSteps : IDisposable
   [Then("the page shows that demo mode is active")]
   public void ThenThePageShowsThatDemoModeIsActive() => Assert.Contains("Demo mode</span>", _html);
 
-  [Then("I can navigate to Refinement, Run planner, Morning report, Review board, Health & settings, Audit log")]
+  [Then("I can navigate to Needs you, Refine, Plan, Morning report, Review, Health & settings, Audit log")]
   public void ThenICanNavigateToEveryFeaturePage()
   {
-    foreach (var label in new[] { "Refinement", "Run planner", "Morning report", "Review board", "Health &amp; settings", "Audit log" })
+    var nav = _html[_html.IndexOf("<nav class=\"nav\"", StringComparison.Ordinal)..];
+    nav = nav[..nav.IndexOf("</nav>", StringComparison.Ordinal)];
+    foreach (var (label, href) in new[] { ("Needs you", ""), ("Refine", "refinement"), ("Plan", "runs"), ("Morning report", "morning-report"), ("Review", "review"), ("Health &amp; settings", "health"), ("Audit log", "audit") })
     {
-      Assert.Contains($">{label}</a>", _html);
+      Assert.Contains($"href=\"{href}\"", nav);
+      Assert.Contains($"<span>{label}</span>", nav);
     }
   }
 
@@ -56,11 +98,11 @@ public sealed class DemoModeSteps : IDisposable
   public void ThenISeeAnEntryBy(string action, string actor)
   {
     Assert.Contains($"<code>{action}</code>", _html);
-    Assert.Contains($"<td>{actor}</td>", _html);
+    Assert.Matches($"<td data-label=\"Who\">{actor}</td>", _html);
   }
 
   [Given("a context bundle for the demo ticket {word}")]
-  public void GivenAContextBundleForTheDemoTicket(string key) => _bundle = Bundles.For(key);
+  public void GivenAContextBundleForTheDemoTicket(string key) => _bundle = TestBundles.For(key);
 
   [When("the FakeExecutor runs it")]
   public async Task WhenTheFakeExecutorRunsIt() =>
@@ -92,7 +134,18 @@ public sealed class DemoModeSteps : IDisposable
   [Then("there is no patch")]
   public void ThenThereIsNoPatch() => Assert.Equal("", _result!.Patch);
 
-  public void Dispose() => _app?.Dispose();
+  public void Dispose()
+  {
+    _app?.Dispose();
+    _brokenConfig?.Dispose();
+  }
+
+  private IEnumerable<string> InboxRows()
+  {
+    var inbox = _html[_html.IndexOf("id=\"inbox\"", StringComparison.Ordinal)..];
+    inbox = inbox[..inbox.IndexOf("</ol>", StringComparison.Ordinal)];
+    return inbox.Split("<li", StringSplitOptions.RemoveEmptyEntries).Skip(1);
+  }
 
   private async Task OpenAsync(string path)
   {

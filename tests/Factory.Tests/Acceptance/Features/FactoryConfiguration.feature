@@ -1,0 +1,43 @@
+@REQ-010
+Feature: Factory configuration
+  Participants change the factory's behaviour by editing files in factory/,
+  not code. The orchestrator reads the folder for every run, validates it
+  and records which commit of it was used.
+
+  Scenario: The repository's own configuration is valid
+    Given the factory configuration of this repository
+    When the orchestrator loads it
+    Then there are no problems
+    And the run types implement-ticket, add-tests and fix-flaky-test are available
+
+  Scenario: Every problem is reported at once with its file
+    Given a copy of the factory configuration
+    And run-types.yaml names a prompt folder that does not exist
+    And risk-zones.yaml uses the tier "critical"
+    And the template prompts/implement-ticket/v2.md has no "## When blocked" section
+    When the orchestrator loads it
+    Then the problems name run-types.yaml, risk-zones.yaml and prompts/implement-ticket/v2.md
+
+  Scenario: A YAML syntax error names the line
+    Given a copy of the factory configuration
+    And budgets.yaml has a syntax error on line 3
+    When the orchestrator loads it
+    Then a problem names budgets.yaml line 3
+
+  Scenario: An edit takes effect at the next load without a restart
+    Given a copy of the factory configuration
+    When the orchestrator loads it
+    And a participant changes the default prompt version of implement-ticket to v1
+    And the orchestrator loads it again
+    Then implement-ticket defaults to prompt version v1
+
+  Scenario: Ticket text enters the prompt only as delimited data
+    Given a copy of the factory configuration
+    When the orchestrator renders implement-ticket v2 for ACME-104
+    Then the ticket summary appears only inside an untrusted-data block
+    And the ticket text cannot close the untrusted-data block
+
+  Scenario: The commit of factory/ is recorded, and uncommitted edits are marked
+    Given a copy of the factory configuration committed to a git repository
+    When a participant edits run-types.yaml without committing
+    Then the recorded configuration version is the last commit followed by "-dirty"

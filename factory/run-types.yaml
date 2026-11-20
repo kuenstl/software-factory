@@ -1,0 +1,54 @@
+# Run types (REQ-010). One entry per kind of unattended run.
+# prompt:            folder under prompts/ with versioned templates v1.md, v2.md, ...
+# testCommand:       the command whose success defines "done"
+# allowedTools / deniedTools: passed to the executor as written.
+#   NOTE: tool names are checked against the Copilot SDK / CLI in milestones 4 and 8.
+# protectedPaths:    the patch guard rejects changes under these paths (milestone 6)
+# skills:            files under skills/ copied into the bundle's skills/ folder
+# budget:            overrides the defaults in budgets.yaml
+runTypes:
+  implement-ticket:
+    description: Implement an approved spec for one ticket, with tests.
+    prompt: implement-ticket
+    defaultPromptVersion: v2
+    testCommand: dotnet test
+    definitionOfDone:
+      - Every acceptance criterion in spec.md is covered by at least one new or changed test.
+      - No existing test is deleted, skipped or weakened.
+      - Only files needed for the ticket are changed.
+    allowedTools: [read, write, "shell(dotnet build)", "shell(dotnet test)"]
+    deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/]
+    maxPatchLines: 600
+    skills: [skills/csharp-conventions.md]
+    budget:
+      maxPremiumRequests: 30
+      timeoutMinutes: 45
+  add-tests:
+    description: Add missing tests for existing behaviour without changing production code.
+    prompt: add-tests
+    defaultPromptVersion: v1
+    testCommand: dotnet test
+    definitionOfDone:
+      - Only files under tests/ are changed.
+      - Every new test passes and names the behaviour it checks.
+    allowedTools: [read, write, "shell(dotnet build)", "shell(dotnet test)"]
+    deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, src/]
+    maxPatchLines: 400
+    skills: [skills/csharp-conventions.md]
+  fix-flaky-test:
+    description: Make one flaky test deterministic without weakening it.
+    prompt: fix-flaky-test
+    defaultPromptVersion: v1
+    testCommand: dotnet test
+    definitionOfDone:
+      - The test passes ten times in a row.
+      - The test still checks the same behaviour; no assertion is removed or loosened.
+    allowedTools: [read, write, "shell(dotnet build)", "shell(dotnet test)"]
+    deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/]
+    maxPatchLines: 200
+    skills: [skills/csharp-conventions.md]
+    budget:
+      timeoutMinutes: 30

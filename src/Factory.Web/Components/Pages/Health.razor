@@ -4,14 +4,20 @@
 @inject Factory.Core.Ports.IIssueTracker Jira
 @inject Factory.Core.Ports.ISourceControl Bitbucket
 @inject Factory.Core.Ports.IBuildServer TeamCity
+@inject Factory.Web.Hosting.FactoryConfigSource ConfigSource
 
 <PageTitle>Health &amp; settings · Software Factory</PageTitle>
 
-<h1>Health &amp; settings</h1>
+<header class="page-head">
+  <h1>Health &amp; settings</h1>
+  <p class="lead">How the factory is wired, and whether its configuration in <code>factory/</code> is valid.</p>
+</header>
 <MilestoneNotice Feature="Connectivity checks and token expiry" Milestone="9" Requirement="REQ-008" />
 
-<h2>Wiring</h2>
-<table class="table" id="wiring">
+<section aria-labelledby="wiring-heading">
+<h2 id="wiring-heading">Wiring</h2>
+<div class="table-wrap">
+<table class="table keyed" id="wiring">
   <tbody>
     <tr><th>Mode</th><td>@Options.Value.Mode</td></tr>
     <tr><th>Jira</th><td>@Jira.GetType().Name (project @Options.Value.JiraProjectKey)</td></tr>
@@ -20,3 +26,45 @@
     <tr><th>Executors</th><td>@string.Join(", ", Executors.Select(e => e.Name))</td></tr>
   </tbody>
 </table>
+</div>
+</section>
+
+<section aria-labelledby="config-heading">
+<h2 id="config-heading">Factory configuration</h2>
+@if (_config is null)
+{
+  <p>Loading…</p>
+}
+else
+{
+  <div class="table-wrap">
+  <table class="table keyed" id="factory-config">
+    <tbody>
+      <tr><th>Folder</th><td><code>@ConfigSource.Directory</code></td></tr>
+      <tr><th>Commit</th><td><code>@(_config.Config?.Version ?? "—")</code></td></tr>
+      <tr><th>Status</th><td>@if (_config.IsValid) { <span class="state filled">Valid</span> } else { <span class="state bad">@(_config.Problems.Count == 1 ? "1 problem" : $"{_config.Problems.Count} problems")</span> }</td></tr>
+      @if (_config.Config is { } config)
+      {
+        <tr><th>Run types</th><td>@string.Join(", ", config.RunTypes.Keys)</td></tr>
+        <tr><th>Night</th><td>@config.Budgets.Night.Start–@config.Budgets.Night.End, at most @config.Budgets.Night.MaxRunsPerNight runs, @config.Budgets.Night.MaxParallelRuns in parallel</td></tr>
+      }
+    </tbody>
+  </table>
+  </div>
+  @if (!_config.IsValid)
+  {
+    <ul class="problems" id="config-problems">
+      @foreach (var problem in _config.Problems)
+      {
+        <li><code>@problem</code></li>
+      }
+    </ul>
+  }
+}
+</section>
+
+@code {
+  private Factory.Core.Configuration.ConfigLoadResult? _config;
+
+  protected override async Task OnInitializedAsync() => _config = await ConfigSource.LoadAsync();
+}

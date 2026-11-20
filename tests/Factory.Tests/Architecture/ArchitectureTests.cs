@@ -30,6 +30,15 @@ public class ArchitectureTests
   }
 
   [Fact]
+  public void Core_WhenCompiled_ShouldDependOnlyOnTheBaseLibraryAndYamlDotNet()
+  {
+    // YamlDotNet reads factory/*.yaml (ADR-0008); anything else belongs outside Core.
+    var others = References(Core).Where(n => !n.StartsWith("System", StringComparison.Ordinal) && n is not ("netstandard" or "YamlDotNet"));
+
+    Assert.Empty(others);
+  }
+
+  [Fact]
   public void Executors_WhenCompiled_ShouldNotReferenceConnectorsOrPersistence()
   {
     // An executor never holds Jira, Bitbucket or TeamCity tokens, so it never sees a connector (QUAL-001).

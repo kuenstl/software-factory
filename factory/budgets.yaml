@@ -1,0 +1,10 @@
+# Budgets (REQ-010). The scheduler uses them from milestone 6.
+night:
+  start: "22:00"           # local time of the orchestrator, HH:mm
+  end: "06:00"
+  maxRunsPerNight: 12
+  maxParallelRuns: 2
+defaultRunBudget:          # per run; a run type's budget overrides it field by field
+  maxTokens: 400000
+  maxPremiumRequests: 20
+  timeoutMinutes: 40

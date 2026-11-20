@@ -1,6 +1,6 @@
 ## REQ-010: Factory configuration
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Milestone:** 3
 - **Rationale:** Participants change behaviour through versioned files, not code.
 
@@ -13,10 +13,25 @@ As a workshop participant, I want to change prompts, run types, risk zones and b
 1. The orchestrator loads and validates `factory/` (prompts, refinement, review, `risk-zones.yaml`, `run-types.yaml`, `budgets.yaml`) per run.
 2. It stores the git commit of `factory/` with every run.
 3. Prompt templates use placeholders (`{{ticket.key}}`, `{{spec}}`, `{{definitionOfDone}}`, `{{impactFiles}}`); each template states goal, constraints, definition of done and what to do when blocked (write an open question into the run report, do not guess).
+4. The folder is read again for every bundle (`Factory:ConfigDirectory`); an edit takes effect without a restart.
+5. Validation reports every problem at once, with the file (and the line for YAML syntax errors): a missing required file, invalid YAML or an unknown key, a risk tier other than `high`, `medium`, `low`, a run type whose prompt folder, default prompt version or skill file does not exist, a budget that is not positive, a night window that is not `HH:mm`, a template without one of the sections `## Goal`, `## Constraints`, `## Definition of done`, `## When blocked`, and a placeholder the renderer does not know. No bundle is built from an invalid configuration.
+6. The recorded commit is the last commit that touched `factory/`; when `factory/` has uncommitted changes the commit is suffixed `-dirty`, and when the folder is not in a git repository it is `unversioned`.
+7. The health page shows the configuration folder, its commit and the validation result.
+8. The repository's own `factory/` passes validation.
+
+### Business rules
+
+- Placeholders: `{{ticket.key}}`, `{{ticket.summary}}`, `{{spec}}`, `{{impactFiles}}`, `{{definitionOfDone}}`, `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}`.
+- Values that come from tickets, specs or the repository (`ticket.summary`, `spec`, `impactFiles`) are inserted as delimited untrusted data (QUAL-004); the others come from the configuration itself.
+- `{{definitionOfDone}}` lists the run type's test command first, then its `definitionOfDone` items.
+- A run type's budget overrides the defaults in `budgets.yaml` field by field.
+- Skills of a run type are files under `factory/skills/`, listed in `run-types.yaml` (the bundle's `skills/` folder needs a source; the brief's layout lists only the reviewer's skills).
 
 ### Out of scope
 
 - A plugin system.
+- Using `risk-zones.yaml` (milestone 7) or the night window (milestone 6); they are only loaded and validated here.
+- Tool names are passed through as written; whether an executor understands them is checked in milestones 4 and 8.
 
 ### Open questions
 

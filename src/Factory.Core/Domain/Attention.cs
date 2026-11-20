@@ -1,0 +1,152 @@
+using Factory.Core.Execution;
+
+namespace Factory.Core.Domain;
+
+/// <summary>The four stages of the factory's workflow (REQ-016), in workflow order.</summary>
+public enum Stage
+{
+  Refine = 1,
+  Plan = 2,
+  MorningReport = 3,
+  Review = 4,
+}
+
+/// <summary>Why something waits for a person (REQ-016 AC2).</summary>
+public enum AttentionKind
+{
+  FixConfiguration,
+  Refine,
+  ApproveSpec,
+  PlanRun,
+  ReadReport,
+  DecideFindings,
+}
+
+/// <summary>One thing that waits for a person.</summary>
+/// <param name="Stage">The workflow stage, or <c>null</c> for the factory configuration.</param>
+/// <param name="Subject">What it is about: a ticket key, <c>run 7</c>, <c>PR #12</c> or <c>factory/</c>.</param>
+/// <param name="Detail">One line of context, e.g. the ticket summary.</param>
+/// <param name="Action">The action that clears it, e.g. <c>Approve spec</c>.</param>
+/// <param name="TicketKey">The ticket it belongs to, when there is one.</param>
+/// <param name="RunId">The run it belongs to, when there is one.</param>
+public sealed record AttentionItem(
+  AttentionKind Kind,
+  Stage? Stage,
+  string Subject,
+  string Detail,
+  string Action,
+  string? TicketKey = null,
+  int? RunId = null);
+
+/// <summary>
+/// Collects what waits for a person from the factory's records (REQ-016).
+/// Pure: the caller loads the records, this decides.
+/// </summary>
+public static class Attention
+{
+  /// <summary>Roman numeral and name of a stage, as the navigation shows it.</summary>
+  public static (string Numeral, string Name) Label(Stage stage) => stage switch
+  {
+    Stage.Refine => ("I", "Refine"),
+    Stage.Plan => ("II", "Plan"),
+    Stage.MorningReport => ("III", "Morning report"),
+    Stage.Review => ("IV", "Review"),
+    _ => throw new ArgumentOutOfRangeException(nameof(stage)),
+  };
+
+  /// <param name="runs">Runs with their <see cref="Run.Result"/> loaded.</param>
+  /// <param name="configProblems">Problems of the factory configuration; 0 when it is valid.</param>
+  public static IReadOnlyList<AttentionItem> Collect(
+    IEnumerable<Ticket> tickets,
+    IEnumerable<Refinement> refinements,
+    IEnumerable<Run> runs,
+    IEnumerable<ReviewFinding> findings,
+    int configProblems)
+  {
+    var items = new List<AttentionItem>();
+    if (configProblems > 0)
+    {
+      items.Add(new AttentionItem(
+        AttentionKind.FixConfiguration, null, "factory/",
+        configProblems == 1 ? "1 problem" : $"{configProblems} problems", "Fix factory/"));
+    }
+
+    var runList = runs.ToList();
+    var latest = refinements
+      .GroupBy(r => r.TicketKey)
+      .ToDictionary(g => g.Key, g => g.MaxBy(r => r.Id)!);
+
+    foreach (var ticket in tickets.OrderBy(t => t.Key, TicketKeyOrder.Instance))
+    {
+      if (!latest.TryGetValue(ticket.Key, out var refinement))
+      {
+        items.Add(new AttentionItem(AttentionKind.Refine, Stage.Refine, ticket.Key, ticket.Summary, "Refine", ticket.Key));
+      }
+      else if (refinement.State == RefinementState.Drafted)
+      {
+        items.Add(new AttentionItem(AttentionKind.ApproveSpec, Stage.Refine, ticket.Key, ticket.Summary, "Approve spec", ticket.Key));
+      }
+      else if (refinement.State == RefinementState.Approved && runList.All(r => r.TicketKey != ticket.Key))
+      {
+        items.Add(new AttentionItem(AttentionKind.PlanRun, Stage.Plan, ticket.Key, ticket.Summary, "Plan a run", ticket.Key));
+      }
+    }
+
+    foreach (var run in runList.Where(NeedsReading).OrderBy(r => r.Id))
+    {
+      var why = run.Result?.Status == ExecutionStatus.Blocked ? "Blocked with open questions" : $"Ended {run.Status.ToString().ToLowerInvariant()}";
+      items.Add(new AttentionItem(AttentionKind.ReadReport, Stage.MorningReport, $"run {run.Id}", $"{run.TicketKey} · {why}", "Read the report", run.TicketKey, run.Id));
+    }
+
+    foreach (var pullRequest in findings
+      .Where(f => f.Status == FindingStatus.Open)
+      .GroupBy(f => (f.ProjectKey, f.RepositorySlug, f.PullRequestId))
+      .OrderBy(g => g.Key.PullRequestId))
+    {
+      var count = pullRequest.Count();
+      items.Add(new AttentionItem(
+        AttentionKind.DecideFindings, Stage.Review, $"PR #{pullRequest.Key.PullRequestId}",
+        $"{pullRequest.Key.ProjectKey}/{pullRequest.Key.RepositorySlug}",
+        count == 1 ? "Decide on 1 finding" : $"Decide on {count} findings"));
+    }
+
+    // Configuration first, then stage I to IV. OrderBy is stable, so items keep
+    // their key or id order within a stage (REQ-016 AC3).
+    return items.OrderBy(i => i.Stage is null ? 0 : (int)i.Stage.Value).ToList();
+  }
+
+  /// <summary>Items per stage, every stage present (REQ-016 AC4).</summary>
+  public static IReadOnlyDictionary<Stage, int> CountByStage(IEnumerable<AttentionItem> items)
+  {
+    var counts = Enum.GetValues<Stage>().ToDictionary(s => s, _ => 0);
+    foreach (var item in items.Where(i => i.Stage is not null))
+    {
+      counts[item.Stage!.Value]++;
+    }
+
+    return counts;
+  }
+
+  private static bool NeedsReading(Run run) =>
+    run.Status is RunStatus.Failed or RunStatus.Rejected || run.Result?.Status == ExecutionStatus.Blocked;
+
+  // ACME-9 before ACME-10: project, then number.
+  private sealed class TicketKeyOrder : IComparer<string>
+  {
+    public static readonly TicketKeyOrder Instance = new();
+
+    public int Compare(string? x, string? y)
+    {
+      var (px, nx) = Split(x ?? "");
+      var (py, ny) = Split(y ?? "");
+      var byProject = string.CompareOrdinal(px, py);
+      return byProject != 0 ? byProject : nx.CompareTo(ny);
+    }
+
+    private static (string, long) Split(string key)
+    {
+      var dash = key.LastIndexOf('-');
+      return dash > 0 && long.TryParse(key[(dash + 1)..], out var n) ? (key[..dash], n) : (key, 0);
+    }
+  }
+}

@@ -18,7 +18,7 @@ public class FakeExecutorTests
   [Fact]
   public async Task ExecuteAsync_WhenTicketHasACannedPatch_ShouldSucceedWithThatPatch()
   {
-    var result = await _executor.ExecuteAsync(Bundles.For("ACME-101"), Workspace, CancellationToken.None);
+    var result = await _executor.ExecuteAsync(TestBundles.For("ACME-101"), Workspace, CancellationToken.None);
 
     Assert.Equal((ExecutionStatus.Succeeded, FakeExecutor.LoadPatch("ACME-101")), (result.Status, result.Patch));
   }
@@ -26,7 +26,7 @@ public class FakeExecutorTests
   [Fact]
   public async Task ExecuteAsync_WhenTicketHasNoCannedPatch_ShouldBlockWithAnOpenQuestion()
   {
-    var result = await _executor.ExecuteAsync(Bundles.For("ACME-103"), Workspace, CancellationToken.None);
+    var result = await _executor.ExecuteAsync(TestBundles.For("ACME-103"), Workspace, CancellationToken.None);
 
     Assert.Equal((ExecutionStatus.Blocked, "", 1), (result.Status, result.Patch, result.Report.OpenQuestions.Count));
   }
@@ -34,7 +34,7 @@ public class FakeExecutorTests
   [Fact]
   public async Task ExecuteAsync_WhenRun_ShouldReportTokensPerContextSource()
   {
-    var result = await _executor.ExecuteAsync(Bundles.For("ACME-101"), Workspace, CancellationToken.None);
+    var result = await _executor.ExecuteAsync(TestBundles.For("ACME-101"), Workspace, CancellationToken.None);
 
     Assert.Equal(["prompt", "spec", "repository", "tool-output"], result.TokenUsage.Select(t => t.Source));
   }
@@ -43,7 +43,7 @@ public class FakeExecutorTests
   public async Task ExecuteAsync_WhenCancelled_ShouldThrow()
   {
     await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-      _executor.ExecuteAsync(Bundles.For("ACME-101"), Workspace, new CancellationToken(canceled: true)));
+      _executor.ExecuteAsync(TestBundles.For("ACME-101"), Workspace, new CancellationToken(canceled: true)));
   }
 
   [Theory]

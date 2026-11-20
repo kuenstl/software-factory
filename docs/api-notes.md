@@ -109,12 +109,49 @@ Notes for milestone 8:
 - Tokens come from `ISecretProvider` by name (`jira-token`, `bitbucket-token`, `teamcity-token`), added by `BearerTokenHandler` per request. Each client is registered with `RedactLoggedHeaders(_ => true)`, so `IHttpClientFactory`'s request logging never writes a header value.
 - 404 → `null` for reads documented to return "nothing", `KeyNotFoundException` otherwise; other errors → `ConnectorException` with the server's messages, never a token.
 
-## GitHub Copilot SDK
+## YamlDotNet (milestone 3)
 
-Not used yet. A NuGet package `GitHub.Copilot.SDK` exists (latest stable seen
-on nuget.org on 2026-11-19: 1.0.34). Its types, session API, hooks and
-permission callbacks are verified in the milestone 4 spike before any code is
-written against them.
+`YamlDotNet` 18.1.0 (MIT, published 2026-06-26, targets net10.0), used only in
+`FactoryConfigLoader`: `new DeserializerBuilder().WithNamingConvention(CamelCaseNamingConvention.Instance).Build().Deserialize<T>(text)`.
+Checked by the tests: unknown keys throw `YamlException` (no `IgnoreUnmatchedProperties`),
+and `YamlException.Start.Line` is 1-based (a syntax error on line 3 reports 3).
+
+## GitHub Copilot SDK (milestone 4)
+
+Package `GitHub.Copilot.SDK` **1.0.34** (MIT, nuget.org, project
+https://github.com/github/copilot-sdk), net10.0 build, which drives the
+**Copilot CLI runtime 1.0.112** over JSON-RPC (stdio). Verified from the
+package's README and its XML API documentation, by compiling
+`CopilotSdkRuntime` against it, and by one live run here (below).
+
+| Used in `CopilotSdkRuntime` | What the package documents |
+| --- | --- |
+| `new CopilotClient(new CopilotClientOptions { Connection, GitHubToken, UseLoggedInUser })`, `StartAsync()` | `Connection = RuntimeConnection.ForStdio(path)` spawns a given CLI; `null` uses the bundled runtime. `GitHubToken` takes priority; `UseLoggedInUser` uses stored OAuth or `gh` auth. |
+| `CreateSessionAsync(new SessionConfig { Model, WorkingDirectory, EnableSessionStore = false, OnPermissionRequest, Hooks })` | Members of `SessionConfigBase`. `OnPermissionRequest` is "called before each tool execution (file writes, shell commands, custom tools, etc.)". |
+| Permission request union | `PermissionRequestShell` (`FullCommandText`, `Commands`, `PossibleUrls[].Url`, `PossiblePaths`), `PermissionRequestWrite` (`FileName`, `Diff`), `PermissionRequestRead` (`Path`), `PermissionRequestUrl` (`Url`), `PermissionRequestMcp`, and more kinds (memory, custom tool, hook, workflow, extension …), all mapped to "other" and denied. |
+| `PermissionDecision.ApproveOnce()` / `.Reject(reason)` (`GitHub.Copilot.Rpc`, experimental `GHCP001`) | "Deny the request, optionally forwarding feedback to the LLM". |
+| `SessionHooks.OnPreToolUse` → `PreToolUseHookOutput { PermissionDecision = "ask" }` | `"allow"`, `"deny"` or `"ask"` ("fall through to the normal permission" flow); used only to record tool starts. |
+| `session.On<SessionEvent>`: `AssistantUsageEvent` (`Data.InputTokens`, `Data.OutputTokens`, `Data.Cost`), `AssistantMessageEvent` (`Data.Content`), `SessionErrorEvent` (`Data.ErrorType`, `Data.Message`), `SessionIdleEvent` | Event types listed in the README; usage fields in the XML docs. |
+| `SendAsync(new MessageOptions { Prompt })`, `AbortAsync()` | "Abort the currently processing message in this session." |
+
+Build: the package's MSBuild targets download the CLI runtime from
+`github.com/github/copilot-cli/releases` and verify it against the release's
+`SHA256SUMS.txt`. The factory sets `CopilotSkipCliDownload=true` by default so
+builds and tests stay offline; `-p:CopilotSkipCliDownload=false` bundles the
+runtime, or `Factory:Executors:CopilotSdk:CliPath` points at an installed CLI.
+
+Live run in this environment (2026-11-20, `tools/Factory.CopilotCheck spike`,
+runtime downloaded): client start, session creation with this configuration,
+`SendAsync` and the error event all worked; the session failed only on
+authentication: `SessionErrorEvent` with `ErrorType = "query"`, message
+"Execution failed: InvalidArg, No GitHub OAuth token or Copilot HMAC key
+provided". A run with a Copilot login is the manual check in
+[copilot-executor.md](copilot-executor.md).
+
+UNVERIFIED (need a logged-in run):
+- that every built-in tool that touches files or the shell raises a permission request (tools that do not are not covered by the policy);
+- that `AssistantUsageData.Cost` is the premium-request multiplier the budget should count;
+- the built-in tool names (the docs name `bash`, `grep`, `str_replace_editor`, `apply_patch`); the factory does not depend on them.
 
 ## Copilot CLI
 

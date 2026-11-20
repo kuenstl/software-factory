@@ -1,0 +1,52 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Factory.Core.Bundles;
+
+/// <summary>File names inside a bundle and how <c>run.json</c> is written and read.</summary>
+public static class BundleFiles
+{
+  public const string Task = "task.md";
+  public const string Spec = "spec.md";
+  public const string Prompt = "prompt.md";
+  public const string ImpactFiles = "impact-files.txt";
+  public const string Manifest = "run.json";
+  public const string Skills = "skills";
+
+  public static readonly IReadOnlyList<string> RequiredFiles = [Task, Spec, Prompt, ImpactFiles, Manifest];
+
+  public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+  {
+    WriteIndented = true,
+    DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+  };
+
+  /// <summary>Reads a bundle folder back into a <see cref="ContextBundle"/>.</summary>
+  /// <exception cref="InvalidDataException">A file is missing or run.json cannot be read.</exception>
+  public static ContextBundle Read(string directory)
+  {
+    foreach (var file in RequiredFiles.Where(f => !File.Exists(Path.Combine(directory, f))))
+    {
+      throw new InvalidDataException($"Bundle {directory} has no {file}");
+    }
+
+    RunManifest manifest;
+    try
+    {
+      manifest = JsonSerializer.Deserialize<RunManifest>(File.ReadAllText(Path.Combine(directory, Manifest)), Json)
+        ?? throw new InvalidDataException($"{Manifest} is empty");
+    }
+    catch (JsonException e)
+    {
+      throw new InvalidDataException($"{Manifest} cannot be read: {e.Message}", e);
+    }
+
+    return new ContextBundle(
+      directory,
+      File.ReadAllText(Path.Combine(directory, Task)),
+      File.ReadAllText(Path.Combine(directory, Spec)),
+      File.ReadAllText(Path.Combine(directory, Prompt)),
+      File.ReadAllLines(Path.Combine(directory, ImpactFiles)).Where(l => l.Length > 0).ToList(),
+      manifest);
+  }
+}

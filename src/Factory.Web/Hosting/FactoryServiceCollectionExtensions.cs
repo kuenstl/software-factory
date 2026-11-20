@@ -5,9 +5,12 @@ using Factory.Connectors.Jira;
 using Factory.Connectors.TeamCity;
 using Factory.Core;
 using Factory.Core.Audit;
+using Factory.Core.Bundles;
+using Factory.Core.Configuration;
 using Factory.Core.Execution;
 using Factory.Core.Ports;
 using Factory.Core.Secrets;
+using Factory.Executors.Copilot;
 using Factory.Executors.Fake;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +33,23 @@ public static class FactoryServiceCollectionExtensions
     services.AddDbContextFactory<FactoryDbContext>(db => db.UseSqlite($"Data Source={database}"));
     services.AddSingleton<IAuditLog, EfAuditLog>();
     services.AddSingleton<TicketSync>();
+
+    // Factory configuration and context bundles (REQ-010, REQ-011).
+    services.AddSingleton<IConfigVersionSource, GitConfigVersionSource>();
+    services.AddSingleton<FactoryConfigLoader>();
+    services.AddSingleton<FactoryConfigSource>();
+    services.AddSingleton<AttentionSource>();
+    services.AddSingleton(new BundleStore(Path.Combine(dataDirectory, "bundles")));
+
+    // The Copilot SDK executor (REQ-014), in any mode, when configured. It gets the secret
+    // provider only for the Copilot token; it never sees Jira, Bitbucket or TeamCity tokens.
+    var copilot = configuration.GetSection(CopilotSdkOptions.Section).Get<CopilotSdkOptions>() ?? new CopilotSdkOptions();
+    if (copilot.Enabled)
+    {
+      services.AddSingleton(copilot);
+      services.AddSingleton<IAgentRuntime, CopilotSdkRuntime>();
+      services.AddSingleton<IExecutor, CopilotSdkExecutor>();
+    }
     return services;
   }
 
@@ -43,6 +63,7 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<ISourceControl>(sp => DemoData.CreateBitbucket(sp.GetRequiredService<TimeProvider>()));
     services.AddSingleton<IBuildServer>(_ => DemoData.CreateTeamCity());
     services.AddSingleton<IExecutor, FakeExecutor>();
+    services.AddSingleton<ISecretProvider, EnvironmentSecretProvider>();
 
     services.AddAuthentication(DemoAuthenticationHandler.SchemeName)
       .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DemoAuthenticationHandler>(DemoAuthenticationHandler.SchemeName, null);

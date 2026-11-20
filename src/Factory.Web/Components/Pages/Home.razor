@@ -1,53 +1,93 @@
 @page "/"
+@using Factory.Web.Hosting
+@inject AttentionSource Attention
 @inject IDbContextFactory<FactoryDbContext> Contexts
 
-<PageTitle>Overview · Software Factory</PageTitle>
+<PageTitle>Needs you · Software Factory</PageTitle>
 
-<h1>Overview</h1>
-<p class="lead">Refine tickets into specs, plan unattended agent runs, review the resulting pull requests by risk.</p>
+<header class="page-head">
+  <div class="page-title">
+    <h1>Needs you</h1>
+    @if (_items is not null)
+    {
+      <span class="tally">@(_items.Count == 1 ? "1 open" : $"{_items.Count} open")</span>
+    }
+  </div>
+  <p class="lead">What waits for a person, in the order of the factory's work: refine, plan, read the morning report, review.</p>
+</header>
 
-@if (_tickets is null)
+@if (_items is null)
 {
   <p>Loading…</p>
 }
 else
 {
-  <section class="stats" aria-label="Counts">
-    <div class="stat"><span class="value">@_tickets.Count</span><span class="label">Tickets</span></div>
-    <div class="stat"><span class="value">@_refinements</span><span class="label">Refinements</span></div>
-    <div class="stat"><span class="value">@_runs</span><span class="label">Runs</span></div>
-    <div class="stat"><span class="value">@_openFindings</span><span class="label">Open findings</span></div>
-  </section>
-
-  <h2>Tickets</h2>
-  <table class="table" id="tickets">
-    <thead><tr><th>Key</th><th>Summary</th><th>Status</th><th>Acceptance criteria</th></tr></thead>
-    <tbody>
-      @foreach (var ticket in _tickets)
+  @if (_items.Count == 0)
+  {
+    <p class="empty">Nothing needs you right now.</p>
+  }
+  else
+  {
+    <ol class="inbox" id="inbox">
+      @foreach (var item in _items)
       {
-        <tr>
-          <td class="key">@ticket.Key</td>
-          <td>@ticket.Summary</td>
-          <td>@ticket.Status</td>
-          <td>@ticket.AcceptanceCriteria.Count</td>
-        </tr>
+        var numeral = item.Stage is { } stage ? Factory.Core.Domain.Attention.Label(stage).Numeral : "!";
+        <li class="@(item.Kind == AttentionKind.FixConfiguration ? "config" : "")" data-kind="@item.Kind">
+          <span class="numeral" title="@(item.Stage is { } s ? $"Stage {Factory.Core.Domain.Attention.Label(s).Numeral}, {Factory.Core.Domain.Attention.Label(s).Name}" : "Factory configuration")">@numeral</span>
+          <span class="what">
+            <span class="subject">@item.Subject</span>
+            <span class="detail">@item.Detail</span>
+          </span>
+          <a class="button @(item.Kind == AttentionKind.FixConfiguration ? "primary" : "")" href="@AttentionSource.PageOf(item)">@item.Action</a>
+        </li>
       }
-    </tbody>
-  </table>
+    </ol>
+  }
+
+  <section aria-labelledby="tickets-heading">
+    <h2 id="tickets-heading">Tickets</h2>
+    <div class="table-wrap">
+      <table class="table stack" id="tickets">
+        <thead><tr><th>Key</th><th>Summary</th><th>Jira status</th><th>Refinement</th><th class="num">Criteria</th></tr></thead>
+        <tbody>
+          @foreach (var ticket in _tickets)
+          {
+            RefinementState? state = _states.TryGetValue(ticket.Key, out var known) ? known : null;
+            <tr>
+              <td class="key">@ticket.Key</td>
+              <td>@ticket.Summary</td>
+              <td data-label="Jira">@ticket.Status</td>
+              <td><span class="state @(state == RefinementState.Approved ? "filled" : "")">@StateName(state)</span></td>
+              <td class="num" data-label="Criteria">@ticket.AcceptanceCriteria.Count</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
 }
 
 @code {
-  private List<Ticket>? _tickets;
-  private int _refinements;
-  private int _runs;
-  private int _openFindings;
+  private IReadOnlyList<AttentionItem>? _items;
+  private List<Ticket> _tickets = [];
+  private Dictionary<string, RefinementState> _states = [];
 
   protected override async Task OnInitializedAsync()
   {
+    _items = await Attention.LoadAsync();
     await using var db = await Contexts.CreateDbContextAsync();
     _tickets = await db.Tickets.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
-    _refinements = await db.Refinements.CountAsync();
-    _runs = await db.Runs.CountAsync();
-    _openFindings = await db.ReviewFindings.CountAsync(f => f.Status == FindingStatus.Open);
+    _states = (await db.Refinements.AsNoTracking().ToListAsync())
+      .GroupBy(r => r.TicketKey)
+      .ToDictionary(g => g.Key, g => g.MaxBy(r => r.Id)!.State);
   }
+
+  private static string StateName(RefinementState? state) => state switch
+  {
+    null => "Not refined",
+    RefinementState.Grilling => "Grilling",
+    RefinementState.Drafted => "Drafted",
+    RefinementState.Approved => "Approved",
+    _ => state.ToString()!,
+  };
 }

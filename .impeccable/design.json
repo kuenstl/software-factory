@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-20T13:00:00Z",
+  "title": "Design System: Software Factory",
+  "extensions": {
+    "colorMeta": {
+      "green": {
+        "role": "primary",
+        "displayName": "Künstl green",
+        "canonical": "#1f4d3a",
+        "tonalRamp": [
+          "#163729",
+          "#255b44",
+          "#337f60",
+          "#42a47b",
+          "#6ec4a1",
+          "#a4dac4",
+          "#d0ece0",
+          "#edf8f3"
+        ]
+      },
+      "green-deep": {
+        "role": "primary",
+        "displayName": "Green deep",
+        "canonical": "#163a2b",
+        "tonalRamp": [
+          "#153729",
+          "#235c45",
+          "#318160",
+          "#3fa67b",
+          "#6bc7a1",
+          "#a3dcc4",
+          "#cfede0",
+          "#edf8f3"
+        ]
+      },
+      "mist": {
+        "role": "secondary",
+        "displayName": "Mist",
+        "canonical": "#cfe0d6",
+        "tonalRamp": [
+          "#1e2e25",
+          "#324d3d",
+          "#466c56",
+          "#5a8b6e",
+          "#83af95",
+          "#b2cdbd",
+          "#d7e5dd",
+          "#f0f5f2"
+        ]
+      },
+      "tint": {
+        "role": "secondary",
+        "displayName": "Tint",
+        "canonical": "#e9efeb",
+        "tonalRamp": [
+          "#202c24",
+          "#364a3c",
+          "#4b6755",
+          "#61856d",
+          "#89a994",
+          "#b5c9bc",
+          "#d9e3dc",
+          "#f0f4f2"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#141414",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#999999",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "stone": {
+        "role": "neutral",
+        "displayName": "Stone",
+        "canonical": "#575c58",
+        "tonalRamp": [
+          "#252726",
+          "#3e423f",
+          "#575c58",
+          "#707671",
+          "#969c97",
+          "#bdc1be",
+          "#dddfdd",
+          "#f2f3f2"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#999999",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "critical": {
+        "role": "state",
+        "displayName": "Critical",
+        "canonical": "#a8261d",
+        "tonalRamp": [
+          "#410f0b",
+          "#6d1913",
+          "#98221a",
+          "#c42c22",
+          "#e15a51",
+          "#ec9892",
+          "#f5c9c6",
+          "#fbeae9"
+        ]
+      },
+      "warning": {
+        "role": "state",
+        "displayName": "Warning",
+        "canonical": "#8a5a00",
+        "tonalRamp": [
+          "#4c3200",
+          "#805300",
+          "#b27400",
+          "#e69600",
+          "#ffb833",
+          "#ffd380",
+          "#ffe8bd",
+          "#fff6e5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Section titles, inbox subjects, keys."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase tracked labels: table headers, buttons, tallies."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text at 17px for desk and projector."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Paths, commit ids, audit actions."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "button-fill",
+        "value": "150ms ease-out",
+        "purpose": "Background and colour change on button hover."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "rail-to-band",
+        "value": "860px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Outlined action, e.g. Refine.",
+      "html": "<a class=\"ds-btn\" href=\"#\">Refine</a>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;min-height:44px;padding:9px 18px 6px;border:2px solid var(--rule,#141414);color:var(--text,#141414);font-family:'Josefin Sans',sans-serif;font-weight:600;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;transition:background-color 150ms ease-out,color 150ms ease-out}.ds-btn:hover{background:#141414;color:#fff}.ds-btn:focus-visible{outline:2px solid #1f4d3a;outline-offset:3px}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action that unblocks everything, e.g. Fix factory/.",
+      "html": "<a class=\"ds-btn-primary\" href=\"#\">Fix factory/</a>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;min-height:44px;padding:9px 18px 6px;border:2px solid #1f4d3a;background:#1f4d3a;color:#fff;font-family:'Josefin Sans',sans-serif;font-weight:600;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none}.ds-btn-primary:hover{background:#163a2b;border-color:#163a2b}.ds-btn-primary:focus-visible{outline:2px solid #1f4d3a;outline-offset:3px}"
+    },
+    {
+      "name": "Rail navigation",
+      "kind": "nav",
+      "refersTo": "rail",
+      "description": "Stages I–IV with counts on green.",
+      "html": "<nav class=\"ds-rail\"><a class=\"active\" href=\"#\"><span class=\"n\">I</span><span>Refine</span><span class=\"c\">4</span></a><a href=\"#\"><span class=\"n\">II</span><span>Plan</span><span class=\"c z\">0</span></a></nav>",
+      "css": ".ds-rail{background:#1f4d3a;padding:12px;display:flex;flex-direction:column;gap:2px;width:248px}.ds-rail a{display:grid;grid-template-columns:36px 1fr auto;gap:11px;align-items:center;min-height:46px;padding:5px 8px;color:#cfe0d6;text-decoration:none;font-family:'Josefin Sans',sans-serif;font-weight:600}.ds-rail a:hover,.ds-rail a.active{background:#163a2b;color:#fff}.ds-rail .n{display:grid;place-items:center;width:36px;height:36px;border:2px solid currentColor;font-size:.85rem;font-weight:700}.ds-rail a.active .n{background:#fff;border-color:#fff;color:#1f4d3a}.ds-rail .c{background:#fff;color:#1f4d3a;padding:2px 6px 1px;font-size:.85rem}.ds-rail .c.z{background:transparent;color:#cfe0d6;opacity:.7}"
+    },
+    {
+      "name": "Inbox row",
+      "kind": "custom",
+      "refersTo": "stage-numeral",
+      "description": "One thing that needs a person.",
+      "html": "<div class=\"ds-row\"><span class=\"n\">I</span><span><b>ACME-101</b><br><span class=\"d\">Night mode lowers the target temperature</span></span><a href=\"#\">Refine</a></div>",
+      "css": ".ds-row{display:grid;grid-template-columns:42px 1fr auto;gap:20px;align-items:center;padding:16px 0;border-top:2px solid #141414;border-bottom:2px solid #141414;font-family:'Source Sans 3',sans-serif}.ds-row b{font-family:'Josefin Sans',sans-serif;font-size:1.1rem}.ds-row .d{color:#575c58}.ds-row .n{display:grid;place-items:center;width:42px;height:42px;border:2px solid #141414;font-family:'Josefin Sans',sans-serif;font-weight:700}.ds-row a{border:2px solid #141414;padding:9px 18px 6px;color:#141414;text-decoration:none;font-family:'Josefin Sans',sans-serif;font-weight:600;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase}.ds-row a:hover{background:#141414;color:#fff}"
+    },
+    {
+      "name": "State marker",
+      "kind": "chip",
+      "refersTo": "count",
+      "description": "Square plus name; never colour alone.",
+      "html": "<span class=\"ds-state\">Not refined</span> <span class=\"ds-state f\">Approved</span>",
+      "css": ".ds-state{display:inline-flex;align-items:center;gap:8px;font-family:'Source Sans 3',sans-serif}.ds-state::before{content:'';width:10px;height:10px;border:2px solid #1f4d3a}.ds-state.f::before{background:#1f4d3a}"
+    },
+    {
+      "name": "Notice",
+      "kind": "card",
+      "refersTo": "notice",
+      "description": "Information band, e.g. Not built yet.",
+      "html": "<p class=\"ds-notice\"><span><b>Not built yet:</b> the morning report, planned for milestone 6.</span></p>",
+      "css": ".ds-notice{display:flex;gap:14px;background:#e9efeb;padding:16px 18px;margin:0;font-family:'Source Sans 3',sans-serif}.ds-notice::before{content:'';flex-shrink:0;width:11px;height:11px;margin-top:.45em;background:#1f4d3a}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The rail holds the stages; the column holds the work.",
+    "overview": "The Software Factory's operator UI in the Künstl brand: a green rail with the four stages of the factory's work, and a paper working column that leads with what needs a person. Square forms, 2px ink rules, Josefin Sans labels and Source Sans 3 text.",
+    "keyCharacteristics": [
+      "Square corners only",
+      "2px ink rules around lists and tables",
+      "Roman numerals I–IV for stages",
+      "Self-hosted Josefin Sans and Source Sans 3",
+      "17px body text for projectors"
+    ],
+    "rules": [
+      {
+        "name": "The Rail Owns the Green",
+        "body": "Large green fields are the rail and primary actions; the working column stays paper.",
+        "section": "colors"
+      },
+      {
+        "name": "No State by Colour Alone",
+        "body": "Every marker is a square plus its name.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do open and close lists and tables with 2px ink rules.",
+      "Do name every state in words next to its square.",
+      "Do use roman numerals only for the four stages."
+    ],
+    "donts": [
+      "Don't add rounded corners, shadows or gradients.",
+      "Don't use glyphs or emoji as icons.",
+      "Don't spread green fields into the working column beyond buttons and markers."
+    ]
+  }
+}

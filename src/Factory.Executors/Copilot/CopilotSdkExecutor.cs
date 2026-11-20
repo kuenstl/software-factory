@@ -1,0 +1,178 @@
+using System.Text.Json;
+using Factory.Core.Bundles;
+using Factory.Core.Execution;
+
+namespace Factory.Executors.Copilot;
+
+/// <summary>
+/// Runs an agent on the orchestrator VM (REQ-014 AC1, AC4–AC9): clones a clean
+/// workspace from the local source repository, copies in the bundle, lets the
+/// agent work under the run's <see cref="ToolPolicy"/>, budget and timeout,
+/// collects the patch, runs the test command and reads the run report.
+/// Holds no Jira, Bitbucket or TeamCity token and never pushes (QUAL-001).
+/// </summary>
+public sealed class CopilotSdkExecutor(IAgentRuntime runtime, CopilotSdkOptions options, TimeProvider time) : IExecutor
+{
+  public const string ExecutorName = "copilot-sdk";
+
+  public string Name => ExecutorName;
+
+  public async Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
+  {
+    var started = time.GetUtcNow();
+    var manifest = bundle.Manifest;
+    await PrepareWorkspaceAsync(bundle, workspace, ct);
+
+    var host = new Host(new ToolPolicy(workspace.Path, manifest), manifest.Budget, time);
+    using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    stop.CancelAfter(manifest.Budget.Timeout);
+    host.OverBudget += stop.Cancel;
+
+    var status = ExecutionStatus.Succeeded;
+    try
+    {
+      await runtime.RunAsync(new AgentRequest(workspace.Path, bundle.Prompt + RunReportFile.Protocol, options.Model), host, stop.Token);
+    }
+    catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+    {
+      status = host.BudgetExceeded ? ExecutionStatus.BudgetExceeded : ExecutionStatus.TimedOut;
+      host.Record("stopped", status.ToString());
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      status = ExecutionStatus.Failed;
+      host.Record("error", e.Message);
+    }
+
+    var patch = await CollectPatchAsync(workspace, ct);
+    var (summary, questions, steps) = RunReportFile.Read(workspace.Path);
+    var tests = new TestResults(manifest.TestCommand, 0, 0, 0, "Not run");
+    if (status == ExecutionStatus.Succeeded)
+    {
+      tests = await TestCommand.RunAsync(workspace.Path, manifest.TestCommand, options.TestTimeout, ct);
+      status = patch.Length == 0 && questions.Count > 0 ? ExecutionStatus.Blocked
+        : tests.Failed > 0 || patch.Length == 0 ? ExecutionStatus.Failed
+        : ExecutionStatus.Succeeded;
+    }
+
+    return new ExecutionResult(
+      status,
+      patch,
+      tests,
+      new RunReport(summary, questions, steps),
+      [new TokenUsage { Source = "model", Tokens = host.Tokens }],
+      host.Trajectory,
+      time.GetUtcNow() - started);
+  }
+
+  private static async Task PrepareWorkspaceAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
+  {
+    if (Directory.Exists(workspace.Path) && Directory.EnumerateFileSystemEntries(workspace.Path).Any())
+    {
+      throw new InvalidOperationException($"Workspace {workspace.Path} is not empty; every run gets a fresh one");
+    }
+
+    if (string.IsNullOrWhiteSpace(workspace.SourceRepository))
+    {
+      throw new InvalidOperationException("The workspace has no source repository to clone from");
+    }
+
+    var parent = Path.GetDirectoryName(Path.GetFullPath(workspace.Path))!;
+    Directory.CreateDirectory(parent);
+    await ProcessRunner.GitAsync(parent, ct, "clone", "--quiet", "--no-hardlinks", "--", workspace.SourceRepository, workspace.Path);
+    await ProcessRunner.GitAsync(workspace.Path, ct, "checkout", "--quiet", "--detach", workspace.BaseCommit);
+
+    // The bundle and the run report live in .factory/, which git ignores locally, so they never reach the patch.
+    await File.AppendAllTextAsync(Path.Combine(workspace.Path, ".git", "info", "exclude"), "\n/" + ToolPolicy.FactoryFolder + "/\n", ct);
+    CopyFolder(bundle.Directory, Path.Combine(workspace.Path, ToolPolicy.FactoryFolder, "bundle"));
+  }
+
+  private static async Task<string> CollectPatchAsync(WorkspaceInfo workspace, CancellationToken ct)
+  {
+    await ProcessRunner.GitAsync(workspace.Path, ct, "add", "--all");
+    return await ProcessRunner.GitAsync(workspace.Path, ct, "diff", "--cached", "--binary", workspace.BaseCommit);
+  }
+
+  private static void CopyFolder(string source, string target)
+  {
+    foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+    {
+      var destination = Path.Combine(target, Path.GetRelativePath(source, file));
+      Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+      File.Copy(file, destination);
+    }
+  }
+
+  /// <summary>The executor's side of one session: policy, budget, trajectory.</summary>
+  private sealed class Host(ToolPolicy policy, RunBudget budget, TimeProvider time) : IAgentHost
+  {
+    private readonly object _gate = new();
+    private readonly List<string> _trajectory = [];
+    private double _premiumRequests;
+
+    public event Action? OverBudget;
+
+    public long Tokens { get; private set; }
+
+    public bool BudgetExceeded { get; private set; }
+
+    public IReadOnlyList<string> Trajectory
+    {
+      get
+      {
+        lock (_gate)
+        {
+          return _trajectory.ToList();
+        }
+      }
+    }
+
+    public ToolDecision Decide(ToolRequest request)
+    {
+      var decision = policy.Decide(request);
+      Append(new
+      {
+        kind = "tool",
+        tool = request.Name,
+        request = request.Kind.ToString().ToLowerInvariant(),
+        command = request.Command,
+        path = request.Path,
+        allowed = decision.Allowed,
+        reason = decision.Reason,
+      });
+      return decision;
+    }
+
+    public void ReportUsage(long inputTokens, long outputTokens, double premiumRequests)
+    {
+      bool over;
+      lock (_gate)
+      {
+        Tokens += inputTokens + outputTokens;
+        _premiumRequests += premiumRequests;
+        over = budget.MaxTokens is { } maxTokens && Tokens > maxTokens
+          || budget.MaxPremiumRequests is { } maxRequests && _premiumRequests > maxRequests;
+        BudgetExceeded |= over;
+      }
+
+      Append(new { kind = "usage", inputTokens, outputTokens, premiumRequests, total = Tokens });
+      if (over)
+      {
+        OverBudget?.Invoke();
+      }
+    }
+
+    public void Record(string kind, string text) => Append(new { kind, text });
+
+    private void Append(object entry)
+    {
+      lock (_gate)
+      {
+        var line = JsonSerializer.SerializeToNode(entry)!.AsObject();
+        line.Insert(0, "seq", _trajectory.Count + 1);
+        line.Insert(1, "at", time.GetUtcNow().ToString("O"));
+        _trajectory.Add(line.ToJsonString());
+      }
+    }
+  }
+}

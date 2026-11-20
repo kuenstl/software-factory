@@ -1,17 +1,28 @@
 # factory/ — the team's factory configuration
 
-Participants change the factory's behaviour here, not in code. The
-orchestrator reloads these files per run and stores the git commit of this
-folder with every run (REQ-010, QUAL-007).
+Participants change the factory's behaviour here, not in code (REQ-010). The
+orchestrator reads this folder for every run, validates it and stores the git
+commit of this folder with every run (`-dirty` when there are uncommitted
+edits). The health page shows the validation result.
 
-Planned content (milestone 3):
+| File | What it does |
+| --- | --- |
+| `run-types.yaml` | Run types: prompt, test command, definition of done, tools, protected paths, patch size, skills, budget |
+| `budgets.yaml` | Night window, max runs per night, max parallel runs, default budget per run |
+| `risk-zones.yaml` | Path globs → review tier (`high`, `medium`, `low`) |
+| `prompts/<run type>/vN.md` | Versioned run prompt templates |
+| `skills/` | Skill files copied into a run's bundle |
+| `refinement/` | Refinement agent instructions and the spec template (milestone 5) |
+| `review/` | Reviewer instructions and review skills (milestone 7) |
 
-```
-prompts/<run type>/v1.md, v2.md   versioned run prompt templates
-refinement/system.md              refinement agent instructions ("grilling")
-refinement/spec-template.md
-review/reviewer.md, review/skills/
-risk-zones.yaml                   path globs -> tier (high, medium, low)
-run-types.yaml                    per run type: prompt, allowed tools, protected paths, budgets
-budgets.yaml                      max runs per night, budget per run, timeout
-```
+Every prompt template needs the sections `## Goal`, `## Constraints`,
+`## Definition of done` and `## When blocked`. Placeholders:
+
+| Placeholder | Value |
+| --- | --- |
+| `{{ticket.key}}` | e.g. `ACME-101` |
+| `{{ticket.summary}}` | ticket summary, as untrusted data |
+| `{{spec}}` | the approved spec, as untrusted data |
+| `{{impactFiles}}` | files from the impact analysis, as untrusted data |
+| `{{definitionOfDone}}` | the run type's test command and `definitionOfDone` items |
+| `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}` | from the run type |

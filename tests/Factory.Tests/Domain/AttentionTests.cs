@@ -1,0 +1,109 @@
+using Factory.Core.Domain;
+using Factory.Core.Execution;
+
+namespace Factory.Tests.Domain;
+
+/// <summary>REQ-016: what waits for a person.</summary>
+public class AttentionTests
+{
+  private static Ticket T(string key) => new() { Key = key, Summary = $"Summary of {key}" };
+
+  private static Refinement R(int id, string key, RefinementState state) => new() { Id = id, TicketKey = key, State = state };
+
+  private static IReadOnlyList<AttentionItem> Collect(
+    IEnumerable<Ticket>? tickets = null, IEnumerable<Refinement>? refinements = null,
+    IEnumerable<Run>? runs = null, IEnumerable<ReviewFinding>? findings = null, int problems = 0) =>
+    Attention.Collect(tickets ?? [], refinements ?? [], runs ?? [], findings ?? [], problems);
+
+  [Fact]
+  public void Collect_WhenATicketHasNoRefinement_ShouldAskToRefineIt()
+  {
+    var item = Assert.Single(Collect([T("ACME-101")]));
+
+    Assert.Equal((AttentionKind.Refine, Stage.Refine, "ACME-101", "Refine"), (item.Kind, item.Stage, item.Subject, item.Action));
+  }
+
+  [Fact]
+  public void Collect_WhenTheLatestRefinementIsDrafted_ShouldAskToApproveTheSpec()
+  {
+    var item = Assert.Single(Collect([T("ACME-101")], [R(1, "ACME-101", RefinementState.Approved), R(2, "ACME-101", RefinementState.Drafted)]));
+
+    Assert.Equal("Approve spec", item.Action);
+  }
+
+  [Fact]
+  public void Collect_WhenARefinementIsStillGrilling_ShouldListNothing()
+  {
+    Assert.Empty(Collect([T("ACME-101")], [R(1, "ACME-101", RefinementState.Grilling)]));
+  }
+
+  [Fact]
+  public void Collect_WhenAnApprovedTicketHasNoRun_ShouldAskToPlanOne()
+  {
+    var item = Assert.Single(Collect([T("ACME-101")], [R(1, "ACME-101", RefinementState.Approved)]));
+
+    Assert.Equal((Stage.Plan, "Plan a run"), (item.Stage!.Value, item.Action));
+  }
+
+  [Fact]
+  public void Collect_WhenAnApprovedTicketHasARun_ShouldNotAskToPlanAgain()
+  {
+    Assert.Empty(Collect([T("ACME-101")], [R(1, "ACME-101", RefinementState.Approved)], [new Run { Id = 7, TicketKey = "ACME-101", Status = RunStatus.Planned }]));
+  }
+
+  [Theory]
+  [InlineData(RunStatus.Failed, null, "Ended failed")]
+  [InlineData(RunStatus.Rejected, null, "Ended rejected")]
+  [InlineData(RunStatus.Succeeded, ExecutionStatus.Blocked, "Blocked with open questions")]
+  public void Collect_WhenARunNeedsReading_ShouldAskToReadTheReport(RunStatus status, ExecutionStatus? result, string why)
+  {
+    var run = new Run { Id = 7, TicketKey = "ACME-101", Status = status, Result = result is null ? null : new RunResult { Status = result.Value } };
+
+    var item = Assert.Single(Collect(runs: [run]));
+
+    Assert.Equal((Stage.MorningReport, "run 7", $"ACME-101 · {why}", 7), (item.Stage!.Value, item.Subject, item.Detail, item.RunId!.Value));
+  }
+
+  [Fact]
+  public void Collect_WhenARunSucceeded_ShouldListNothing()
+  {
+    Assert.Empty(Collect(runs: [new Run { Id = 7, Status = RunStatus.Succeeded, Result = new RunResult { Status = ExecutionStatus.Succeeded } }]));
+  }
+
+  [Fact]
+  public void Collect_WhenAPullRequestHasOpenFindings_ShouldListItOnceWithTheCount()
+  {
+    ReviewFinding F(FindingStatus status) => new() { ProjectKey = "ACME", RepositorySlug = "thermostat", PullRequestId = 12, Status = status };
+
+    var item = Assert.Single(Collect(findings: [F(FindingStatus.Open), F(FindingStatus.Open), F(FindingStatus.Dismissed)]));
+
+    Assert.Equal((Stage.Review, "PR #12", "Decide on 2 findings"), (item.Stage!.Value, item.Subject, item.Action));
+  }
+
+  [Fact]
+  public void Collect_WhenTheConfigurationIsInvalid_ShouldListItFirst()
+  {
+    var items = Collect([T("ACME-101")], problems: 2);
+
+    Assert.Equal((AttentionKind.FixConfiguration, "2 problems"), (items[0].Kind, items[0].Detail));
+  }
+
+  [Fact]
+  public void Collect_WhenItemsSpanStages_ShouldOrderByStageThenKey()
+  {
+    var items = Collect(
+      [T("ACME-10"), T("ACME-9"), T("ACME-2")],
+      [R(1, "ACME-2", RefinementState.Approved)],
+      [new Run { Id = 3, TicketKey = "ACME-1", Status = RunStatus.Failed }]);
+
+    Assert.Equal(["ACME-9", "ACME-10", "ACME-2", "run 3"], items.Select(i => i.Subject));
+  }
+
+  [Fact]
+  public void CountByStage_WhenSomeStagesAreEmpty_ShouldStillListEveryStage()
+  {
+    var counts = Attention.CountByStage(Collect([T("ACME-1"), T("ACME-2")], problems: 1));
+
+    Assert.Equal([2, 0, 0, 0], counts.OrderBy(c => c.Key).Select(c => c.Value));
+  }
+}

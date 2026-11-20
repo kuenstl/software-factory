@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Domain model and ports. References no other Factory project and no
-       infrastructure package (enforced by ArchitectureTests). -->
+  <!-- Domain model, ports, factory configuration and context bundles. References
+       no other Factory project and no infrastructure package; YamlDotNet is the
+       one allowed dependency, for reading factory/*.yaml (ADR-0008, ArchitectureTests). -->
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
 </Project>

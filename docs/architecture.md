@@ -14,11 +14,13 @@ Short on purpose; decisions and their alternatives are in [adr/](adr/).
 
 - **Factory.Core** — entities (`Ticket`, `Refinement`, `Run`, `RunResult`,
   `ReviewFinding`, `AuditEntry`), ports (`Ports/`, `Execution/IExecutor`,
-  `Audit/IAuditLog`) and the context bundle shape. No references.
+  `Audit/IAuditLog`, `Secrets/`, `Configuration/IConfigVersionSource`), the
+  factory configuration (`Configuration/`) and context bundles (`Bundles/`).
+  No project references; YamlDotNet is its only package (ADR-0008).
 - **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog`.
 - **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/`, `TeamCity/`, shared `Http/`) and the fakes in `Fakes/` (ADR-0007).
-- **Factory.Executors** — `FakeExecutor` now; Copilot SDK (milestone 4) and TeamCity (milestone 8) later.
-- **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`.
+- **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010); TeamCity in milestone 8. `tools/Factory.CopilotCheck` is the manual check.
+- **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`. The UI follows `DESIGN.md` (ADR-0009).
 
 Enforced by `tests/Factory.Tests/Architecture/ArchitectureTests.cs`:
 Core references nothing; Connectors and Executors reference only Core;
@@ -64,6 +66,18 @@ ADR-0003). The connectors themselves are wired and tested.
 In development, secrets come from environment variables
 `FACTORY_SECRET_<NAME>` (e.g. `FACTORY_SECRET_JIRA_TOKEN`). Tokens are never
 put in `appsettings.json`. The orchestrator needs `git` on its `PATH`.
+
+## Factory configuration and bundles
+
+```
+factory/ ──FactoryConfigLoader──> FactoryConfig ─┐            (read for every bundle)
+                                                 ├─BundleStore.Create─> bundles/run-<id>/ + .zip + .zip.sha256
+Ticket + approved spec + impact files ───────────┘   (build in staging, validate, store)
+                                     hidden scenarios ──> only to the validator
+```
+
+`Factory:ConfigDirectory` names the folder (default `../../factory` from the
+content root). The health page shows its commit and validation result.
 
 ## Startup
 

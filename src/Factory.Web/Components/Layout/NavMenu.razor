@@ -1,9 +1,60 @@
+@using Factory.Web.Hosting
+@implements IDisposable
+@inject AttentionSource Attention
+@inject NavigationManager Navigation
+
 <nav class="nav" aria-label="Main">
-  <NavLink href="" Match="NavLinkMatch.All">Overview</NavLink>
-  <NavLink href="refinement">Refinement</NavLink>
-  <NavLink href="runs">Run planner</NavLink>
-  <NavLink href="morning-report">Morning report</NavLink>
-  <NavLink href="review">Review board</NavLink>
-  <NavLink href="health">Health &amp; settings</NavLink>
-  <NavLink href="audit">Audit log</NavLink>
+  <NavLink href="" Match="NavLinkMatch.All">
+    <span class="numeral mark" aria-hidden="true"></span><span>Needs you</span>
+    <span class="count @(Total == 0 ? "zero" : "")" aria-label="@Total open">@Total</span>
+  </NavLink>
+  @foreach (var (stage, href) in Stages)
+  {
+    var (numeral, name) = Factory.Core.Domain.Attention.Label(stage);
+    var count = _counts.GetValueOrDefault(stage);
+    <NavLink href="@href">
+      <span class="numeral" aria-hidden="true">@numeral</span><span>@name</span>
+      <span class="count @(count == 0 ? "zero" : "")" aria-label="@count open">@count</span>
+    </NavLink>
+  }
+  <div class="nav-rule" aria-hidden="true"></div>
+  <NavLink href="health" class="utility"><span class="numeral" aria-hidden="true"></span><span>Health &amp; settings</span></NavLink>
+  <NavLink href="audit" class="utility"><span class="numeral" aria-hidden="true"></span><span>Audit log</span></NavLink>
 </nav>
+
+@code {
+  private static readonly (Stage Stage, string Href)[] Stages =
+  [
+    (Stage.Refine, "refinement"),
+    (Stage.Plan, "runs"),
+    (Stage.MorningReport, "morning-report"),
+    (Stage.Review, "review"),
+  ];
+
+  private IReadOnlyDictionary<Stage, int> _counts = new Dictionary<Stage, int>();
+
+  private int Total { get; set; }
+
+  protected override async Task OnInitializedAsync()
+  {
+    Navigation.LocationChanged += OnLocationChanged;
+    await RefreshAsync();
+  }
+
+  // The layout stays alive across page changes, so the counts are read again on every navigation.
+  private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+    _ = InvokeAsync(async () =>
+    {
+      await RefreshAsync();
+      StateHasChanged();
+    });
+
+  private async Task RefreshAsync()
+  {
+    var items = await Attention.LoadAsync();
+    _counts = Factory.Core.Domain.Attention.CountByStage(items);
+    Total = items.Count;
+  }
+
+  public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

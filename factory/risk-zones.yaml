@@ -1,0 +1,13 @@
+# Risk zones (REQ-010, used by the review in milestone 7).
+# A path glob's tier always wins over the AI's classification.
+# Tiers: high, medium, low. The first matching zone applies.
+zones:
+  - paths: ["src/**/Safety/**", "src/**/*Heating*.cs"]
+    tier: high
+    reason: Controls the boiler; a wrong decision heats or freezes a room.
+  - paths: ["src/**/*.cs"]
+    tier: medium
+    reason: Production code.
+  - paths: ["tests/**", "docs/**", "**/*.md"]
+    tier: low
+    reason: Tests and documentation.
