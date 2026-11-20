@@ -1,0 +1,156 @@
+/* Software Factory: one small stylesheet, no framework. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1d2330;
+  --muted: #5b6475;
+  --border: #dfe3ea;
+  --accent: #2f5bd3;
+  --accent-soft: #e8eefc;
+  --warn-bg: #fff6e0;
+  --warn-border: #e9c46a;
+  --sidebar: #1d2330;
+  --sidebar-text: #c9d1e0;
+  --radius: 8px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151c;
+    --surface: #1a1f29;
+    --text: #e4e8f0;
+    --muted: #9aa4b6;
+    --border: #2c3341;
+    --accent: #7d9cf0;
+    --accent-soft: #232c40;
+    --warn-bg: #2d2615;
+    --warn-border: #8a6d1f;
+    --sidebar: #0d1016;
+    --sidebar-text: #aab3c5;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+}
+
+a { color: var(--accent); }
+h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+h1:focus { outline: none; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .75rem; }
+.lead { color: var(--muted); margin: 0 0 1.5rem; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em; }
+
+.shell { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background: var(--sidebar);
+  color: var(--sidebar-text);
+  padding: 1.25rem .75rem;
+}
+
+.brand {
+  display: block;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  padding: 0 .75rem 1.25rem;
+}
+
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav a {
+  color: var(--sidebar-text);
+  text-decoration: none;
+  padding: .45rem .75rem;
+  border-radius: 6px;
+}
+.nav a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.nav a.active { background: rgba(255, 255, 255, .12); color: #fff; }
+
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.topbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1rem;
+  padding: .6rem 2rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.badge {
+  padding: .1rem .6rem;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 600;
+}
+.badge.demo { background: var(--accent-soft); color: var(--accent); }
+
+.content { padding: 2rem; max-width: 1100px; }
+
+.notice {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius);
+  padding: .75rem 1rem;
+}
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; }
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+}
+.stat .value { font-size: 1.6rem; font-weight: 700; }
+.stat .label { color: var(--muted); font-size: .85rem; }
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.table th, .table td { text-align: left; padding: .55rem .8rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.table thead th { font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+.table tbody tr:last-child td, .table tbody tr:last-child th { border-bottom: none; }
+.table .key { font-weight: 600; white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .shell { flex-direction: column; }
+  .sidebar { width: auto; }
+  .nav { flex-direction: row; flex-wrap: wrap; }
+  .content { padding: 1rem; }
+  .topbar { padding: .6rem 1rem; }
+}
+
+#blazor-error-ui {
+  background: var(--warn-bg);
+  bottom: 0;
+  box-shadow: 0 -1px 2px rgba(0, 0, 0, .2);
+  display: none;
+  left: 0;
+  padding: .6rem 1.25rem .7rem 1.25rem;
+  position: fixed;
+  width: 100%;
+  z-index: 1000;
+}
+#blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: .75rem; top: .5rem; }

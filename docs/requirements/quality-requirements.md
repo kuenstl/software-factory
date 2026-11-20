@@ -1,0 +1,60 @@
+# Quality requirements
+
+How well the factory must work. The security properties come from the
+"Ground rules" and "Security requirements" of [docs/IMPLEMENTATION.md](../IMPLEMENTATION.md).
+
+| Requirement | Title | Status | Scenario / measure |
+| --- | --- | --- | --- |
+| [QUAL-001](#qual-001-executors-never-hold-tokens) | Executors never hold tokens | Accepted | Only the orchestrator holds Jira, Bitbucket and TeamCity tokens. `Factory.Executors` must not reference `Factory.Connectors` (ArchitectureTests); bundles and TeamCity build parameters carry no tokens except the Copilot token for the TeamCity build. |
+| [QUAL-002](#qual-002-hidden-scenarios-stay-in-the-orchestrator) | Hidden scenarios stay in the orchestrator | Accepted | Hidden scenarios are stored only in the factory database and never written into a bundle, workspace, Jira or Bitbucket. Bundle validation (milestone 3) fails if a `.feature` file of the holdout set is present. |
+| [QUAL-003](#qual-003-runs-without-customer-systems) | Runs without customer systems | Implemented | Every external system has an interface and an in-memory fake; demo mode runs the full flow with `dotnet run` (REQ-001). All tests run against the fakes. |
+| [QUAL-004](#qual-004-untrusted-input) | Untrusted input | Accepted | Ticket text, PR comments and repository content reach prompts only as clearly delimited data. Agents never get network or push tools. |
+| [QUAL-005](#qual-005-secrets) | Secrets | Accepted | Tokens come from a secrets provider (environment variables for dev, DPAPI-NG file bound to the gMSA via Data Protection, vault stub). Never from `appsettings.json`, never logged, masked in output. |
+| [QUAL-006](#qual-006-one-audited-write-path) | One audited write path | Accepted | Every outbound write (Jira comment, branch push, PR, Bitbucket comment) goes through one place in the code and is recorded in the audit log. |
+| [QUAL-007](#qual-007-reproducible-runs) | Reproducible runs | Accepted | Every run stores the git commit of `factory/` and its bundle; a failed night can be replayed. Fakes and the FakeExecutor are deterministic. |
+| [QUAL-008](#qual-008-traceability) | Traceability | Implemented | Requirement files, the index, `traceability.md`, Gherkin tags and the ADR index agree (DocumentationTests). |
+| [QUAL-009](#qual-009-readable-for-workshop-participants) | Readable for workshop participants | Accepted | Small classes, plain dependency injection, XML doc comments on extension points. |
+| [QUAL-010](#qual-010-transport-and-sensitive-data) | Transport and sensitive data | Accepted | HTTPS only outside demo mode. Trajectories and run reports are stored with restricted file permissions and are never exposed without authentication. |
+
+## QUAL-001: Executors never hold tokens
+
+The core security property. An executor gets a context bundle and a workspace,
+nothing else. It cannot push; the orchestrator checks the patch and pushes.
+
+## QUAL-002: Hidden scenarios stay in the orchestrator
+
+The holdout set only scores a run afterwards. If an agent saw it, the score
+would be meaningless.
+
+## QUAL-003: Runs without customer systems
+
+The workshop and development must not depend on a customer's Jira,
+Bitbucket, TeamCity or Copilot licence.
+
+## QUAL-004: Untrusted input
+
+Demo ticket ACME-104 contains a prompt-injection line on purpose.
+
+## QUAL-005: Secrets
+
+Delivered in milestone 9.
+
+## QUAL-006: One audited write path
+
+Delivered with the first outbound write (milestone 5, Jira write-back).
+
+## QUAL-007: Reproducible runs
+
+Bundles and the config commit arrive in milestone 3.
+
+## QUAL-008: Traceability
+
+`tests/Factory.Tests/Documentation/DocumentationTests.cs` runs with every `dotnet test`.
+
+## QUAL-009: Readable for workshop participants
+
+Participants extend the framework during the workshop.
+
+## QUAL-010: Transport and sensitive data
+
+Delivered in milestone 9 (Windows deployment).

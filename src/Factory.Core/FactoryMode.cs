@@ -1,0 +1,33 @@
+namespace Factory.Core;
+
+/// <summary>How the orchestrator is wired (REQ-001).</summary>
+public enum FactoryMode
+{
+  /// <summary>All external systems are in-memory fakes, the executor is the FakeExecutor, a fixed dev user is signed in.</summary>
+  Demo,
+
+  /// <summary>Real Jira, Bitbucket and TeamCity, Windows authentication (milestones 2 and 9).</summary>
+  Production,
+}
+
+/// <summary>The <c>Factory</c> section of the configuration.</summary>
+public class FactoryOptions
+{
+  public const string Section = "Factory";
+
+  public FactoryMode Mode { get; set; } = FactoryMode.Demo;
+
+  /// <summary>Folder for the database, bundles, workspaces and trajectories.</summary>
+  public string DataDirectory { get; set; } = "App_Data";
+
+  /// <summary>The Jira project whose tickets the factory works on.</summary>
+  public string JiraProjectKey { get; set; } = "ACME";
+
+  /// <summary>The Bitbucket project and repository the agents change.</summary>
+  public string BitbucketProjectKey { get; set; } = "ACME";
+
+  public string BitbucketRepositorySlug { get; set; } = "thermostat";
+
+  /// <summary>The user name signed in in demo mode.</summary>
+  public string DemoUser { get; set; } = "demo.developer";
+}

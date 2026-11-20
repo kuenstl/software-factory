@@ -1,0 +1,62 @@
+namespace Factory.Core.Ports;
+
+/// <summary>
+/// Extension point: Bitbucket Data Center as the factory needs it. Ported
+/// from agent-pipeline's <c>SourceControl</c> port. Implementations:
+/// <c>InMemoryBitbucket</c> (demo, tests); the REST client arrives in milestone 2.
+/// </summary>
+public interface ISourceControl
+{
+  Task<IReadOnlyList<Branch>> ListBranchesAsync(RepositoryRef repo, CancellationToken ct = default);
+
+  /// <summary>
+  /// Outbound write: creates <paramref name="branch"/> from <paramref name="baseBranch"/> with one
+  /// commit that applies <paramref name="patch"/>. Only the orchestrator pushes.
+  /// </summary>
+  Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, CancellationToken ct = default);
+
+  /// <summary>Open pull requests, newest first.</summary>
+  Task<IReadOnlyList<PullRequest>> ListPullRequestsAsync(RepositoryRef repo, CancellationToken ct = default);
+
+  Task<PullRequest?> GetPullRequestAsync(RepositoryRef repo, int id, CancellationToken ct = default);
+
+  /// <summary>Outbound write.</summary>
+  Task<PullRequest> CreatePullRequestAsync(RepositoryRef repo, NewPullRequest pullRequest, CancellationToken ct = default);
+
+  /// <summary>The pull request's changes as a unified diff.</summary>
+  Task<string> GetPullRequestDiffAsync(RepositoryRef repo, int id, CancellationToken ct = default);
+
+  /// <summary>Outbound write: a general comment, or a line comment when <paramref name="anchor"/> is set.</summary>
+  Task<PullRequestComment> AddPullRequestCommentAsync(RepositoryRef repo, int id, string text, CommentAnchor? anchor, CancellationToken ct = default);
+}
+
+public sealed record RepositoryRef(string ProjectKey, string Slug)
+{
+  public override string ToString() => $"{ProjectKey}/{Slug}";
+}
+
+public sealed record Branch(string Name, string LatestCommit);
+
+public sealed record NewPullRequest(string Title, string Description, string FromBranch, string ToBranch);
+
+public enum PullRequestState
+{
+  Open,
+  Merged,
+  Declined,
+}
+
+public sealed record PullRequest(
+  int Id,
+  string Title,
+  string Description,
+  string FromBranch,
+  string ToBranch,
+  PullRequestState State,
+  string Author,
+  DateTimeOffset Created);
+
+/// <summary>Where a line comment sits: the file path in the new version and the line number.</summary>
+public sealed record CommentAnchor(string Path, int Line);
+
+public sealed record PullRequestComment(long Id, string Text, string Author, CommentAnchor? Anchor, DateTimeOffset Created);

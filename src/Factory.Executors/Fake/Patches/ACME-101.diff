@@ -1,0 +1,59 @@
+diff --git a/src/Acme.Thermostat/Thermostat.cs b/src/Acme.Thermostat/Thermostat.cs
+index 59702bb..7153a6b 100644
+--- a/src/Acme.Thermostat/Thermostat.cs
++++ b/src/Acme.Thermostat/Thermostat.cs
+@@ -6,6 +6,12 @@ public sealed class Thermostat
+     /// <summary>The band around the target in which the thermostat holds.</summary>
+     public const double Hysteresis = 0.5;
+ 
++    /// <summary>How much night mode lowers the target (ACME-101).</summary>
++    public const double NightSetback = 3.0;
++
++    private static readonly TimeOnly NightStart = new(22, 0);
++    private static readonly TimeOnly NightEnd = new(6, 0);
++
+     public Thermostat(double targetTemperature = 20.0)
+     {
+         TargetTemperature = targetTemperature;
+@@ -19,7 +25,10 @@ public sealed class Thermostat
+     }
+ 
+     /// <summary>The target that applies at <paramref name="time"/>.</summary>
+-    public double EffectiveTarget(TimeOnly time) => TargetTemperature;
++    public double EffectiveTarget(TimeOnly time) =>
++        IsNight(time) ? TargetTemperature - NightSetback : TargetTemperature;
++
++    private static bool IsNight(TimeOnly time) => time >= NightStart || time < NightEnd;
+ 
+     public HeatingDemand Demand(double currentTemperature, TimeOnly time)
+     {
+diff --git a/tests/Acme.Thermostat.Tests/ThermostatTests.cs b/tests/Acme.Thermostat.Tests/ThermostatTests.cs
+index e1b1cf8..6d858d1 100644
+--- a/tests/Acme.Thermostat.Tests/ThermostatTests.cs
++++ b/tests/Acme.Thermostat.Tests/ThermostatTests.cs
+@@ -37,4 +37,25 @@ public class ThermostatTests
+ 
+         Assert.Equal(HeatingDemand.Off, thermostat.Demand(21.0, Noon));
+     }
++
++    [Theory]
++    [InlineData(22, 0)]
++    [InlineData(3, 30)]
++    [InlineData(5, 59)]
++    public void EffectiveTarget_WhenItIsNight_ShouldBeLoweredByTheSetback(int hour, int minute)
++    {
++        var thermostat = new Thermostat(20.0);
++
++        Assert.Equal(17.0, thermostat.EffectiveTarget(new TimeOnly(hour, minute)));
++    }
++
++    [Theory]
++    [InlineData(6, 0)]
++    [InlineData(21, 59)]
++    public void EffectiveTarget_WhenItIsDay_ShouldBeTheTarget(int hour, int minute)
++    {
++        var thermostat = new Thermostat(20.0);
++
++        Assert.Equal(20.0, thermostat.EffectiveTarget(new TimeOnly(hour, minute)));
++    }
+ }

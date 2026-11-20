@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Executors run a context bundle. They must not reference
+       Factory.Connectors: an executor never holds Jira, Bitbucket or
+       TeamCity tokens (QUAL-001). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Factory.Core\Factory.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Fake\Patches\*.diff" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+# Architecture decision records
+
+New decision: copy [template.md](template.md), take the next number, add a row
+below. Never edit the decision of an accepted ADR; supersede it.
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [ADR-0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [ADR-0002](0002-solution-layout.md) | Solution layout and dependency direction | Accepted |
+| [ADR-0003](0003-demo-mode-with-fakes.md) | Demo mode with in-memory fakes and a FakeExecutor | Accepted |
+| [ADR-0004](0004-ef-core-with-sqlite.md) | EF Core with SQLite | Accepted |
+| [ADR-0005](0005-testing-stack.md) | xUnit and Reqnroll in one test project; documentation checks as tests | Accepted |
+| [ADR-0006](0006-dotnet-10-blazor-server.md) | .NET 10 LTS, Blazor interactive server, pinned packages | Accepted |
