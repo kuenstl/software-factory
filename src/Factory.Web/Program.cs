@@ -13,9 +13,10 @@ switch (mode)
     builder.Services.AddFactoryDemo();
     break;
   default:
-    // UNIMPLEMENTED: real connectors arrive in milestone 2, Windows authentication and secrets in milestone 9.
+    // The real connectors exist (AddFactoryConnectors, milestone 2); Windows authentication
+    // and the production secrets providers arrive in milestone 9.
     throw new InvalidOperationException(
-      $"Factory:Mode={mode} is not available yet. Only Demo mode is implemented (milestone 1).");
+      $"Factory:Mode={mode} is not available yet: it needs Windows authentication and the production secrets providers (milestone 9). Only Demo mode is implemented.");
 }
 
 // Every page and endpoint needs a signed-in user unless it says otherwise.

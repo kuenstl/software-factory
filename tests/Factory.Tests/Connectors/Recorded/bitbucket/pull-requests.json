@@ -1,0 +1,73 @@
+{ "size": 2, "limit": 100, "isLastPage": true, "start": 0, "values": [
+{
+  "id": 8,
+  "version": 0,
+  "title": "ACME-102",
+  "description": "Run report of ACME-102",
+  "state": "OPEN",
+  "open": true,
+  "closed": false,
+  "draft": false,
+  "createdDate": 1763586000000,
+  "updatedDate": 1763586000000,
+  "fromRef": {
+    "id": "refs/heads/factory/ACME-102-2",
+    "displayId": "factory/ACME-102-2",
+    "latestCommit": "babecafebabecafebabecafebabecafebabecafe",
+    "type": "BRANCH",
+    "repository": { "slug": "thermostat", "name": "thermostat", "project": { "key": "ACME", "name": "Acme Devices", "type": "NORMAL" } }
+  },
+  "toRef": {
+    "id": "refs/heads/main",
+    "displayId": "main",
+    "latestCommit": "8d51122def5632836d1cb1026e879069e10a1e13",
+    "type": "BRANCH",
+    "repository": { "slug": "thermostat", "name": "thermostat", "project": { "key": "ACME", "name": "Acme Devices", "type": "NORMAL" } }
+  },
+  "locked": false,
+  "author": {
+    "user": { "name": "svc-software-factory", "displayName": "Software Factory", "slug": "svc-software-factory", "type": "SERVICE", "active": true },
+    "role": "AUTHOR",
+    "approved": false,
+    "status": "UNAPPROVED"
+  },
+  "reviewers": [],
+  "participants": []
+}
+,
+{
+  "id": 7,
+  "version": 0,
+  "title": "ACME-101",
+  "description": "Run report of ACME-101",
+  "state": "OPEN",
+  "open": true,
+  "closed": false,
+  "draft": false,
+  "createdDate": 1763582400000,
+  "updatedDate": 1763582400000,
+  "fromRef": {
+    "id": "refs/heads/factory/ACME-101-1",
+    "displayId": "factory/ACME-101-1",
+    "latestCommit": "babecafebabecafebabecafebabecafebabecafe",
+    "type": "BRANCH",
+    "repository": { "slug": "thermostat", "name": "thermostat", "project": { "key": "ACME", "name": "Acme Devices", "type": "NORMAL" } }
+  },
+  "toRef": {
+    "id": "refs/heads/main",
+    "displayId": "main",
+    "latestCommit": "8d51122def5632836d1cb1026e879069e10a1e13",
+    "type": "BRANCH",
+    "repository": { "slug": "thermostat", "name": "thermostat", "project": { "key": "ACME", "name": "Acme Devices", "type": "NORMAL" } }
+  },
+  "locked": false,
+  "author": {
+    "user": { "name": "svc-software-factory", "displayName": "Software Factory", "slug": "svc-software-factory", "type": "SERVICE", "active": true },
+    "role": "AUTHOR",
+    "approved": false,
+    "status": "UNAPPROVED"
+  },
+  "reviewers": [],
+  "participants": []
+}
+] }

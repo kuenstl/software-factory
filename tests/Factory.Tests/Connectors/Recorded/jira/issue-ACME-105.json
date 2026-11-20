@@ -1,0 +1,12 @@
+{
+  "id": "10105",
+  "self": "https://jira.example.test/rest/api/2/issue/10105",
+  "key": "ACME-105",
+  "fields": {
+    "summary": "Add the setback constant",
+    "description": "",
+    "status": { "id": "10000", "name": "To Do" },
+    "issuetype": { "id": "10003", "name": "Sub-task", "subtask": true },
+    "parent": { "id": "10101", "key": "ACME-101" }
+  }
+}

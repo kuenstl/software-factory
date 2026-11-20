@@ -9,12 +9,17 @@ namespace Factory.Core.Ports;
 public interface IBuildServer
 {
   /// <summary>Outbound write: queues a build. <paramref name="parameters"/> never carry Jira or Bitbucket tokens.</summary>
+  /// <exception cref="KeyNotFoundException">The build configuration does not exist.</exception>
   Task<Build> TriggerBuildAsync(string buildTypeId, string branch, IReadOnlyDictionary<string, string> parameters, CancellationToken ct = default);
 
+  /// <summary>A queued, running or finished build, or <c>null</c> when it does not exist.</summary>
   Task<Build?> GetBuildAsync(long id, CancellationToken ct = default);
 
+  /// <summary>Every artifact file of the build (folders are walked), by path.</summary>
+  /// <exception cref="KeyNotFoundException">The build does not exist.</exception>
   Task<IReadOnlyList<BuildArtifact>> ListArtifactsAsync(long buildId, CancellationToken ct = default);
 
+  /// <exception cref="KeyNotFoundException">The build or the artifact does not exist.</exception>
   Task<byte[]> DownloadArtifactAsync(long buildId, string path, CancellationToken ct = default);
 }
 

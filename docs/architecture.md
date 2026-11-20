@@ -16,7 +16,7 @@ Short on purpose; decisions and their alternatives are in [adr/](adr/).
   `ReviewFinding`, `AuditEntry`), ports (`Ports/`, `Execution/IExecutor`,
   `Audit/IAuditLog`) and the context bundle shape. No references.
 - **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog`.
-- **Factory.Connectors** — real clients (milestone 2) and the fakes in `Fakes/`.
+- **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/`, `TeamCity/`, shared `Http/`) and the fakes in `Fakes/` (ADR-0007).
 - **Factory.Executors** — `FakeExecutor` now; Copilot SDK (milestone 4) and TeamCity (milestone 8) later.
 - **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`.
 
@@ -43,9 +43,27 @@ patch; they never push. Hidden scenarios never cross the boundary.
 | Mode | Connectors | Executor | Auth |
 | --- | --- | --- | --- |
 | `Demo` (default) | In-memory fakes seeded from `DemoData` | `FakeExecutor` | Fixed dev user |
-| `Production` | Real clients (milestone 2) | Copilot SDK / TeamCity | Windows auth + AD group (milestone 9) |
+| `Production` | Real clients (`AddFactoryConnectors`) | Copilot SDK / TeamCity | Windows auth + AD group (milestone 9) |
 
-`Production` currently fails at startup with a message (ADR-0003).
+`Production` still fails at startup with a message until Windows
+authentication and the production secrets providers exist (milestone 9,
+ADR-0003). The connectors themselves are wired and tested.
+
+## Connector configuration
+
+| Key | Meaning |
+| --- | --- |
+| `Factory:Jira:BaseUrl` | e.g. `https://jira.example.com` (HTTPS only, context path allowed) |
+| `Factory:Jira:TokenSecret` | secret name, default `jira-token` |
+| `Factory:Jira:SubTaskIssueType` | default `Sub-task` |
+| `Factory:Jira:AcceptanceCriteriaField` | custom field id holding acceptance criteria, e.g. `customfield_10200` (optional) |
+| `Factory:Bitbucket:BaseUrl` / `TokenSecret` | default secret `bitbucket-token`; pushes go to `{BaseUrl}/scm/{project}/{repo}.git` |
+| `Factory:Bitbucket:CommitterName` / `CommitterEmail` | identity of the pushed commits |
+| `Factory:TeamCity:BaseUrl` / `TokenSecret` | default secret `teamcity-token` |
+
+In development, secrets come from environment variables
+`FACTORY_SECRET_<NAME>` (e.g. `FACTORY_SECRET_JIRA_TOKEN`). Tokens are never
+put in `appsettings.json`. The orchestrator needs `git` on its `PATH`.
 
 ## Startup
 

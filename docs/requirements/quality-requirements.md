@@ -37,7 +37,10 @@ Demo ticket ACME-104 contains a prompt-injection line on purpose.
 
 ## QUAL-005: Secrets
 
-Delivered in milestone 9.
+Milestone 2 added the `ISecretProvider` port, the development provider
+(`FACTORY_SECRET_<NAME>` environment variables) and the bearer handler that
+reads tokens per request. The DPAPI-NG provider and the vault stub follow in
+milestone 9.
 
 ## QUAL-006: One audited write path
 
@@ -57,4 +60,5 @@ Participants extend the framework during the workshop.
 
 ## QUAL-010: Transport and sensitive data
 
-Delivered in milestone 9 (Windows deployment).
+Connector base URLs must be HTTPS (checked at startup since milestone 2). The
+orchestrator's own HTTPS and file permissions follow in milestone 9.

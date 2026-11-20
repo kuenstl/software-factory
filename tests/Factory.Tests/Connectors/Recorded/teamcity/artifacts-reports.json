@@ -1,0 +1,6 @@
+{
+  "count": 1,
+  "file": [
+    { "name": "run-report.json", "fullName": "reports/run-report.json", "size": 512, "modificationTime": "20261119T210000+0000", "href": "/app/rest/builds/id:2001/artifacts/metadata/reports/run-report.json", "content": { "href": "/app/rest/builds/id:2001/artifacts/content/reports/run-report.json" } }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "count": 2,
+  "file": [
+    { "name": "patch.diff", "fullName": "patch.diff", "size": 1834, "modificationTime": "20261119T210000+0000", "href": "/app/rest/builds/id:2001/artifacts/metadata/patch.diff", "content": { "href": "/app/rest/builds/id:2001/artifacts/content/patch.diff" } },
+    { "name": "reports", "fullName": "reports", "modificationTime": "20261119T210000+0000", "href": "/app/rest/builds/id:2001/artifacts/metadata/reports", "children": { "href": "/app/rest/builds/id:2001/artifacts/children/reports" } }
+  ]
+}

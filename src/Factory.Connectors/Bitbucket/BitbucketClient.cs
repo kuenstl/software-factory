@@ -1,0 +1,114 @@
+using Factory.Connectors.Http;
+using Factory.Core.Ports;
+using Factory.Core.Secrets;
+
+namespace Factory.Connectors.Bitbucket;
+
+/// <summary>
+/// Bitbucket Data Center over REST API 1.0 (<c>/rest/api/latest</c>) plus git
+/// for pushing (REQ-015). Every endpoint is listed in docs/api-notes.md. REST
+/// calls carry an HTTP access token as bearer token (added by
+/// <see cref="BearerTokenHandler"/>); pushes hand the same token to
+/// <see cref="IGitPusher"/>.
+/// </summary>
+public sealed class BitbucketClient(HttpClient http, BitbucketOptions options, IGitPusher git, ISecretProvider secrets) : ISourceControl
+{
+  public const string SystemName = "Bitbucket";
+
+  public async Task<IReadOnlyList<Branch>> ListBranchesAsync(RepositoryRef repo, CancellationToken ct = default)
+  {
+    var branches = await PagesAsync<BitbucketBranch>(repo, $"{RepoPath(repo)}/branches?orderBy=ALPHABETICAL", ct);
+    return branches
+      .Select(b => new Branch(b.DisplayId, b.LatestCommit ?? ""))
+      .OrderBy(b => b.Name, StringComparer.Ordinal)
+      .ToList();
+  }
+
+  public async Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, CancellationToken ct = default)
+  {
+    var token = await secrets.GetSecretAsync(options.TokenSecret, ct);
+    var commit = await git.PushAsync(CloneUrl(repo), token, branch, baseBranch, patch, commitMessage, ct);
+    return new Branch(branch, commit);
+  }
+
+  public async Task<IReadOnlyList<PullRequest>> ListPullRequestsAsync(RepositoryRef repo, CancellationToken ct = default)
+  {
+    var pullRequests = await PagesAsync<BitbucketPullRequest>(repo, $"{RepoPath(repo)}/pull-requests?state=OPEN&order=NEWEST", ct);
+    return pullRequests.Select(ToPullRequest).ToList();
+  }
+
+  public async Task<PullRequest?> GetPullRequestAsync(RepositoryRef repo, int id, CancellationToken ct = default)
+  {
+    var response = await RestCalls.SendOrNullAsync(http, RestCalls.Request(HttpMethod.Get, $"{RepoPath(repo)}/pull-requests/{id}"), SystemName, ct);
+    return response is null ? null : ToPullRequest(await RestCalls.ReadAsync<BitbucketPullRequest>(response, SystemName, ct));
+  }
+
+  public async Task<PullRequest> CreatePullRequestAsync(RepositoryRef repo, NewPullRequest pullRequest, CancellationToken ct = default)
+  {
+    var target = new BitbucketRepositoryRef(repo.Slug, new BitbucketProjectRef(repo.ProjectKey));
+    var body = new BitbucketNewPullRequest(
+      pullRequest.Title,
+      pullRequest.Description,
+      new BitbucketRef("refs/heads/" + pullRequest.FromBranch, Repository: target),
+      new BitbucketRef("refs/heads/" + pullRequest.ToBranch, Repository: target));
+    var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Post, $"{RepoPath(repo)}/pull-requests", body), SystemName, $"Repository {repo}", ct);
+    return ToPullRequest(await RestCalls.ReadAsync<BitbucketPullRequest>(response, SystemName, ct));
+  }
+
+  public async Task<string> GetPullRequestDiffAsync(RepositoryRef repo, int id, CancellationToken ct = default)
+  {
+    var request = RestCalls.Request(HttpMethod.Get, $"{RepoPath(repo)}/pull-requests/{id}.diff", accept: "text/plain");
+    using var response = await RestCalls.SendAsync(http, request, SystemName, $"Pull request {id}", ct);
+    return await response.Content.ReadAsStringAsync(ct);
+  }
+
+  public async Task<PullRequestComment> AddPullRequestCommentAsync(RepositoryRef repo, int id, string text, CommentAnchor? anchor, CancellationToken ct = default)
+  {
+    // A line comment on an added line of the new file. Without diffType and hashes
+    // Bitbucket resolves the diff type to EFFECTIVE (documented on this endpoint).
+    var body = new BitbucketNewComment(text, anchor is null ? null : new BitbucketAnchor(anchor.Path, anchor.Line, "ADDED", "TO"));
+    var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Post, $"{RepoPath(repo)}/pull-requests/{id}/comments", body), SystemName, $"Pull request {id}", ct);
+    var comment = await RestCalls.ReadAsync<BitbucketComment>(response, SystemName, ct);
+    return new PullRequestComment(comment.Id, comment.Text, comment.Author?.Name ?? "", anchor, FromEpoch(comment.CreatedDate));
+  }
+
+  /// <summary>The git clone URL of <paramref name="repo"/>, as documented for HTTP access tokens: <c>{base}/scm/{project}/{slug}.git</c>.</summary>
+  public string CloneUrl(RepositoryRef repo) =>
+    new Uri(options.BaseUri(SystemName), $"scm/{RestCalls.Segment(repo.ProjectKey.ToLowerInvariant())}/{RestCalls.Segment(repo.Slug)}.git").AbsoluteUri;
+
+  private static string RepoPath(RepositoryRef repo) =>
+    $"rest/api/latest/projects/{RestCalls.Segment(repo.ProjectKey)}/repos/{RestCalls.Segment(repo.Slug)}";
+
+  private async Task<List<T>> PagesAsync<T>(RepositoryRef repo, string path, CancellationToken ct)
+  {
+    var values = new List<T>();
+    var start = 0;
+    while (true)
+    {
+      var request = RestCalls.Request(HttpMethod.Get, $"{path}&start={start}&limit={options.PageSize}");
+      var response = await RestCalls.SendAsync(http, request, SystemName, $"Repository {repo}", ct);
+      var page = await RestCalls.ReadAsync<BitbucketPage<T>>(response, SystemName, ct);
+      values.AddRange(page.Values);
+      if (page.IsLastPage || page.NextPageStart is not { } next)
+      {
+        return values;
+      }
+
+      start = next;
+    }
+  }
+
+  private static PullRequest ToPullRequest(BitbucketPullRequest pr) => new(
+    pr.Id,
+    pr.Title,
+    pr.Description ?? "",
+    pr.FromRef.DisplayId ?? pr.FromRef.Id,
+    pr.ToRef.DisplayId ?? pr.ToRef.Id,
+    Enum.Parse<PullRequestState>(pr.State, ignoreCase: true),
+    pr.Author?.User?.Name ?? "",
+    FromEpoch(pr.CreatedDate));
+
+  // UNVERIFIED: the 10.5 spec types createdDate as int64 without a unit; Bitbucket's
+  // other timestamps are documented as epoch milliseconds, so milliseconds are assumed.
+  private static DateTimeOffset FromEpoch(long value) => DateTimeOffset.FromUnixTimeMilliseconds(value);
+}

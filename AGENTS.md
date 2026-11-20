@@ -18,7 +18,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | --- | --- |
 | `src/Factory.Core` | Domain model and all ports (`IIssueTracker`, `ISourceControl`, `IBuildServer`, `IExecutor`, `IAuditLog`). No references. |
 | `src/Factory.Persistence` | EF Core + SQLite, migrations, audit log. |
-| `src/Factory.Connectors` | Jira, Bitbucket, TeamCity clients and in-memory fakes (`Fakes/`, `DemoData`). |
+| `src/Factory.Connectors` | Jira, Bitbucket, TeamCity REST clients, git pusher and in-memory fakes (`Fakes/`, `DemoData`). Port contracts in `tests/.../Connectors/Contracts/`. |
 | `src/Factory.Executors` | Executors. Never references Connectors. |
 | `src/Factory.Web` | Blazor UI, composition root (`Hosting/FactoryServiceCollectionExtensions.cs`). |
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
