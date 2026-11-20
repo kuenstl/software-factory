@@ -68,7 +68,7 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
   {
     var html = await app.CreateClient().GetStringAsync("/health");
 
-    Assert.Contains("<tr><th>Status</th><td>Valid</td></tr>", html);
+    Assert.Contains("<tr><th>Status</th><td><span class=\"state filled\">Valid</span></td></tr>", html);
     Assert.Contains("<tr><th>Run types</th><td>implement-ticket, add-tests, fix-flaky-test</td></tr>", html);
   }
 
@@ -110,7 +110,7 @@ public sealed class BrokenConfigurationHealthTests : IDisposable
   {
     var html = await _app.CreateClient().GetStringAsync("/health");
 
-    Assert.Contains("1 problem(s)", html);
+    Assert.Contains("<span class=\"state bad\">1 problem</span>", html);
     Assert.Contains("risk-zones.yaml: zone 1: tier &quot;critical&quot; must be high, medium or low", html);
   }
 }

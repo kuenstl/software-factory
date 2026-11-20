@@ -17,7 +17,7 @@ Feature: Demo mode
   Scenario: The shell links every feature page
     Given the factory runs in demo mode
     When I open the overview page
-    Then I can navigate to Refinement, Run planner, Morning report, Review board, Health & settings, Audit log
+    Then I can navigate to Needs you, Refine, Plan, Morning report, Review, Health & settings, Audit log
 
   Scenario: The ticket sync is recorded in the audit log
     Given the factory runs in demo mode

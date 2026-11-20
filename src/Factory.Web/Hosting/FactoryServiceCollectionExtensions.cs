@@ -37,6 +37,7 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<IConfigVersionSource, GitConfigVersionSource>();
     services.AddSingleton<FactoryConfigLoader>();
     services.AddSingleton<FactoryConfigSource>();
+    services.AddSingleton<AttentionSource>();
     services.AddSingleton(new BundleStore(Path.Combine(dataDirectory, "bundles")));
     return services;
   }

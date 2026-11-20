@@ -21,6 +21,7 @@ match the requirement's own file and index row (DocumentationTests).
 | [REQ-012](functional/REQ-012-patch-guard.md) | Proposed | — | — | — |
 | [REQ-013](functional/REQ-013-verification.md) | Proposed | — | — | — |
 | [REQ-014](functional/REQ-014-executors.md) | Proposed | — | — | `Factory.Core/Execution/IExecutor.cs` (contract only) |
+| [REQ-016](functional/REQ-016-needs-you-overview.md) | Implemented | `Acceptance/Features/NeedsYou.feature` | `Domain/AttentionTests`, `Web/DemoModeTests` | `Factory.Core/Domain/Attention.cs`, `Pages/Home.razor`, `Layout/NavMenu.razor` |
 | [REQ-015](functional/REQ-015-connectors.md) | Implemented | `Acceptance/Features/Connectors.feature` | `Connectors/Contracts/*`, `Connectors/JiraClientTests`, `Connectors/BitbucketClientTests`, `Connectors/TeamCityClientTests`, `Connectors/GitCliPusherTests`, `Web/ConnectorWiringTests` | `Factory.Connectors/Jira/*`, `Factory.Connectors/Bitbucket/*`, `Factory.Connectors/TeamCity/*`, `Factory.Connectors/Http/*`, `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`) |
 
 ## Quality requirements

@@ -2,20 +2,21 @@
 @inject Microsoft.Extensions.Options.IOptions<FactoryOptions> Options
 
 <div class="shell">
-  <aside class="sidebar">
-    <a class="brand" href="">Software Factory</a>
+  <aside class="rail">
+    <div class="lattice-band" aria-hidden="true"></div>
+    <a class="brand" href=""><GitterwerkMark /><span>Software Factory</span></a>
     <NavMenu />
-  </aside>
-  <div class="main">
-    <header class="topbar">
+    <div class="rail-foot">
       @if (Options.Value.Mode == FactoryMode.Demo)
       {
-        <span class="badge demo" title="All external systems are in-memory fakes">Demo mode</span>
+        <span class="mode" title="Jira, Bitbucket and TeamCity are in-memory fakes">Demo mode</span>
       }
       <AuthorizeView>
-        <span class="user">Signed in as <strong>@context.User.Identity?.Name</strong></span>
+        <span>Signed in as <strong>@context.User.Identity?.Name</strong></span>
       </AuthorizeView>
-    </header>
+    </div>
+  </aside>
+  <div class="main">
     <main class="content">
       @Body
     </main>
@@ -23,7 +24,7 @@
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-  An unhandled error has occurred.
+  Something went wrong on this page.
   <a href="." class="reload">Reload</a>
-  <span class="dismiss">🗙</span>
+  <span class="dismiss" role="button" aria-label="Dismiss">×</span>
 </div>

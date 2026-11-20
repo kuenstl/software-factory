@@ -20,7 +20,7 @@ Short on purpose; decisions and their alternatives are in [adr/](adr/).
 - **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog`.
 - **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/`, `TeamCity/`, shared `Http/`) and the fakes in `Fakes/` (ADR-0007).
 - **Factory.Executors** — `FakeExecutor` now; Copilot SDK (milestone 4) and TeamCity (milestone 8) later.
-- **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`.
+- **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`. The UI follows `DESIGN.md` (ADR-0009).
 
 Enforced by `tests/Factory.Tests/Architecture/ArchitectureTests.cs`:
 Core references nothing; Connectors and Executors reference only Core;
