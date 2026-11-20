@@ -133,6 +133,9 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .table thead th { font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
 .table tbody tr:last-child td, .table tbody tr:last-child th { border-bottom: none; }
 .table .key { font-weight: 600; white-space: nowrap; }
+/* Long paths and commit ids wrap instead of widening the page on phones. */
+.table td { overflow-wrap: anywhere; }
+.problems code { overflow-wrap: anywhere; }
 
 @media (max-width: 720px) {
   .shell { flex-direction: column; }

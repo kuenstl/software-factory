@@ -82,6 +82,20 @@ public sealed class FactoryConfigLoaderTests : IDisposable
     Assert.Equal("budgets.yaml", problem.File);
   }
 
+  [Theory]
+  [InlineData("budgets.yaml", "maxParallelRuns: 2", "maxParalelRuns: 2", "unknown key 'maxParalelRuns' under night")]
+  [InlineData("budgets.yaml", "defaultRunBudget:", "defaultBudget:", "unknown key 'defaultBudget'")]
+  [InlineData("run-types.yaml", "    maxPatchLines: 600", "    maxPatchLine: 600", "unknown key 'maxPatchLine' in a run type")]
+  [InlineData("risk-zones.yaml", "    reason: Production code.", "    reasons: Production code.", "unknown key 'reasons' in a zone")]
+  public async Task LoadAsync_WhenAKeyIsMisspelled_ShouldNameTheKeyAndWhereItIs(string file, string oldText, string newText, string message)
+  {
+    _copy.Replace(file, oldText, newText);
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal((file, message), (problem.File, problem.Message));
+  }
+
   [Fact]
   public async Task LoadAsync_WhenTierIsUnknown_ShouldReportTheZone()
   {

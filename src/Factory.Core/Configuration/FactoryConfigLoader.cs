@@ -84,9 +84,30 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     {
       // YamlDotNet's marks are 1-based; the innermost exception names the real cause.
       var cause = e.InnerException as YamlException ?? e;
-      problems.Add(new ConfigProblem(file, (int)e.Start.Line, cause.Message));
+      problems.Add(new ConfigProblem(file, (int)e.Start.Line, Readable(cause.Message)));
       return null;
     }
+  }
+
+  // YamlDotNet names the C# class of the YAML shape; participants need the key and where it sits.
+  private static readonly Dictionary<string, string> Places = new(StringComparer.Ordinal)
+  {
+    [nameof(NightEntry)] = " under night",
+    [nameof(BudgetEntry)] = " in a budget",
+    [nameof(RunTypeEntry)] = " in a run type",
+    [nameof(RiskZoneEntry)] = " in a zone",
+  };
+
+  private static string Readable(string message)
+  {
+    var match = UnknownProperty().Match(message);
+    if (!match.Success)
+    {
+      return message;
+    }
+
+    var type = match.Groups["type"].Value;
+    return $"unknown key '{match.Groups["key"].Value}'{Places.GetValueOrDefault(type[(type.LastIndexOf('.') + 1)..], "")}";
   }
 
   private static BudgetsConfig? ReadBudgets(BudgetsFile? file, List<ConfigProblem> problems)
@@ -308,6 +329,9 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
 
   private static bool IsInside(string directory, string path) =>
     Path.GetFullPath(path).StartsWith(Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
+  [GeneratedRegex(@"^Property '(?<key>[^']+)' not found on type '(?<type>[^']+)'")]
+  private static partial Regex UnknownProperty();
 
   [GeneratedRegex("^[a-z0-9][a-z0-9-]*$")]
   private static partial Regex RunTypeName();
