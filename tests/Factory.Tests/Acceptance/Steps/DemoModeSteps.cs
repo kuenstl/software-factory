@@ -12,23 +12,21 @@ namespace Factory.Tests.Acceptance.Steps;
 /// per scenario and disposes it afterwards, so scenarios share no state.
 /// </summary>
 [Binding]
-public sealed class DemoModeSteps : IDisposable
+public sealed class DemoModeSteps(DemoContext demo)
 {
-  private DemoApp? _app;
-  private FactoryConfigCopy? _brokenConfig;
   private string _html = "";
   private ContextBundle? _bundle;
   private ExecutionResult? _result;
 
   [Given("the factory runs in demo mode")]
-  public void GivenTheFactoryRunsInDemoMode() => _app = new DemoApp();
+  public void GivenTheFactoryRunsInDemoMode() => demo.App = new DemoApp();
 
   [Given("the factory runs in demo mode with a broken factory configuration")]
   public void GivenDemoModeWithABrokenConfiguration()
   {
-    _brokenConfig = new FactoryConfigCopy();
-    _brokenConfig.Replace("risk-zones.yaml", "tier: high", "tier: critical");
-    _app = new DemoApp { ConfigDirectory = _brokenConfig.Directory };
+    demo.Config = new FactoryConfigCopy();
+    demo.Config.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
   }
 
   [Then(@"^""Refine"" is listed for (ACME-\d+), (ACME-\d+), (ACME-\d+) and (ACME-\d+) in stage I$")]
@@ -134,12 +132,6 @@ public sealed class DemoModeSteps : IDisposable
   [Then("there is no patch")]
   public void ThenThereIsNoPatch() => Assert.Equal("", _result!.Patch);
 
-  public void Dispose()
-  {
-    _app?.Dispose();
-    _brokenConfig?.Dispose();
-  }
-
   private IEnumerable<string> InboxRows()
   {
     var inbox = _html[_html.IndexOf("id=\"inbox\"", StringComparison.Ordinal)..];
@@ -149,7 +141,7 @@ public sealed class DemoModeSteps : IDisposable
 
   private async Task OpenAsync(string path)
   {
-    var response = await _app!.CreateClient().GetAsync(path);
+    var response = await demo.RequireApp().CreateClient().GetAsync(path);
     Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     _html = await response.Content.ReadAsStringAsync();
   }

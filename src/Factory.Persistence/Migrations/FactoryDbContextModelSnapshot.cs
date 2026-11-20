@@ -9,439 +9,497 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Factory.Persistence.Migrations
 {
-  [DbContext(typeof(FactoryDbContext))]
-  partial class FactoryDbContextModelSnapshot : ModelSnapshot
-  {
-    protected override void BuildModel(ModelBuilder modelBuilder)
+    [DbContext(typeof(FactoryDbContext))]
+    partial class FactoryDbContextModelSnapshot : ModelSnapshot
     {
+        protected override void BuildModel(ModelBuilder modelBuilder)
+        {
 #pragma warning disable 612, 618
-      modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
-      modelBuilder.Entity("Factory.Core.Domain.AuditEntry", b =>
-        {
-          b.Property<long>("Id")
-            .ValueGeneratedOnAdd()
-            .HasColumnType("INTEGER");
+            modelBuilder.Entity("Factory.Core.Domain.AuditEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
 
-          b.Property<string>("Action")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("Actor")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<DateTimeOffset>("At")
-            .HasColumnType("TEXT");
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("Details")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("Target")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.HasKey("Id");
+                    b.HasKey("Id");
 
-          b.ToTable("AuditEntries");
-        });
+                    b.ToTable("AuditEntries");
+                });
 
-      modelBuilder.Entity("Factory.Core.Domain.Refinement", b =>
-        {
-          b.Property<int>("Id")
-            .ValueGeneratedOnAdd()
-            .HasColumnType("INTEGER");
+            modelBuilder.Entity("Factory.Core.Domain.Refinement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
 
-          b.Property<DateTimeOffset?>("ApprovedAt")
-            .HasColumnType("TEXT");
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("ApprovedBy")
-            .HasColumnType("TEXT");
+                    b.Property<string>("ApprovedBy")
+                        .HasColumnType("TEXT");
 
-          b.Property<DateTimeOffset>("CreatedAt")
-            .HasColumnType("TEXT");
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("CreatedBy")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.PrimitiveCollection<string>("ImpactFiles")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.PrimitiveCollection<string>("ImpactFiles")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("Spec")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Spec")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("State")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("TicketKey")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Step")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.HasKey("Id");
+                    b.Property<string>("Suggestion")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.HasIndex("TicketKey");
+                    b.Property<string>("TicketKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.ToTable("Refinements");
-        });
+                    b.HasKey("Id");
 
-      modelBuilder.Entity("Factory.Core.Domain.ReviewFinding", b =>
-        {
-          b.Property<int>("Id")
-            .ValueGeneratedOnAdd()
-            .HasColumnType("INTEGER");
+                    b.HasIndex("TicketKey");
 
-          b.Property<DateTimeOffset>("CreatedAt")
-            .HasColumnType("TEXT");
+                    b.ToTable("Refinements");
+                });
 
-          b.Property<string>("DecidedBy")
-            .HasColumnType("TEXT");
+            modelBuilder.Entity("Factory.Core.Domain.ReviewFinding", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
 
-          b.Property<string>("FilePath")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
 
-          b.Property<int>("Line")
-            .HasColumnType("INTEGER");
+                    b.Property<string>("DecidedBy")
+                        .HasColumnType("TEXT");
 
-          b.Property<long?>("PostedCommentId")
-            .HasColumnType("INTEGER");
+                    b.Property<string>("FilePath")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("ProjectKey")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<int>("Line")
+                        .HasColumnType("INTEGER");
 
-          b.Property<int>("PullRequestId")
-            .HasColumnType("INTEGER");
+                    b.Property<long?>("PostedCommentId")
+                        .HasColumnType("INTEGER");
 
-          b.Property<string>("Reason")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("ProjectKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("RepositorySlug")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<int>("PullRequestId")
+                        .HasColumnType("INTEGER");
 
-          b.Property<string>("Severity")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("Status")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("RepositorySlug")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("Tier")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.HasKey("Id");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.HasIndex("ProjectKey", "RepositorySlug", "PullRequestId");
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.ToTable("ReviewFindings");
-        });
+                    b.HasKey("Id");
 
-      modelBuilder.Entity("Factory.Core.Domain.Run", b =>
-        {
-          b.Property<int>("Id")
-            .ValueGeneratedOnAdd()
-            .HasColumnType("INTEGER");
+                    b.HasIndex("ProjectKey", "RepositorySlug", "PullRequestId");
 
-          b.Property<string>("BundlePath")
-            .HasColumnType("TEXT");
+                    b.ToTable("ReviewFindings");
+                });
 
-          b.Property<DateTimeOffset>("CreatedAt")
-            .HasColumnType("TEXT");
+            modelBuilder.Entity("Factory.Core.Domain.Run", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
 
-          b.Property<string>("Executor")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("BundlePath")
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("ExperimentGroup")
-            .HasColumnType("TEXT");
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("FactoryConfigCommit")
-            .HasColumnType("TEXT");
+                    b.Property<string>("Executor")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<DateTimeOffset?>("FinishedAt")
-            .HasColumnType("TEXT");
+                    b.Property<string>("ExperimentGroup")
+                        .HasColumnType("TEXT");
 
-          b.Property<DateOnly>("Night")
-            .HasColumnType("TEXT");
+                    b.Property<string>("FactoryConfigCommit")
+                        .HasColumnType("TEXT");
 
-          b.Property<DateTimeOffset?>("NotBefore")
-            .HasColumnType("TEXT");
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("PlannedBy")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<DateOnly>("Night")
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("PromptVersion")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<DateTimeOffset?>("NotBefore")
+                        .HasColumnType("TEXT");
 
-          b.Property<int?>("RefinementId")
-            .HasColumnType("INTEGER");
+                    b.Property<string>("PlannedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("RunType")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("PromptVersion")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<DateTimeOffset?>("StartedAt")
-            .HasColumnType("TEXT");
+                    b.Property<int?>("RefinementId")
+                        .HasColumnType("INTEGER");
 
-          b.Property<string>("Status")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("RunType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("TicketKey")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("TEXT");
 
-          b.HasKey("Id");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.HasIndex("Night");
+                    b.Property<string>("TicketKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.HasIndex("TicketKey");
+                    b.HasKey("Id");
 
-          b.ToTable("Runs");
-        });
+                    b.HasIndex("Night");
 
-      modelBuilder.Entity("Factory.Core.Domain.RunResult", b =>
-        {
-          b.Property<int>("Id")
-            .ValueGeneratedOnAdd()
-            .HasColumnType("INTEGER");
+                    b.HasIndex("TicketKey");
 
-          b.Property<string>("Branch")
-            .HasColumnType("TEXT");
+                    b.ToTable("Runs");
+                });
 
-          b.Property<TimeSpan>("Duration")
-            .HasColumnType("TEXT");
+            modelBuilder.Entity("Factory.Core.Domain.RunResult", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
 
-          b.Property<string>("FailureCategory")
-            .HasColumnType("TEXT");
+                    b.Property<string>("Branch")
+                        .HasColumnType("TEXT");
 
-          b.PrimitiveCollection<string>("GuardFindings")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<TimeSpan>("Duration")
+                        .HasColumnType("TEXT");
 
-          b.PrimitiveCollection<string>("OpenQuestions")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("FailureCategory")
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("Patch")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.PrimitiveCollection<string>("GuardFindings")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<int?>("PullRequestId")
-            .HasColumnType("INTEGER");
+                    b.PrimitiveCollection<string>("OpenQuestions")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<int>("RunId")
-            .HasColumnType("INTEGER");
+                    b.Property<string>("Patch")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<int?>("ScenariosPassed")
-            .HasColumnType("INTEGER");
+                    b.Property<int?>("PullRequestId")
+                        .HasColumnType("INTEGER");
 
-          b.Property<int?>("ScenariosTotal")
-            .HasColumnType("INTEGER");
+                    b.Property<int>("RunId")
+                        .HasColumnType("INTEGER");
 
-          b.Property<string>("Status")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<int?>("ScenariosPassed")
+                        .HasColumnType("INTEGER");
 
-          b.PrimitiveCollection<string>("StepsTaken")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<int?>("ScenariosTotal")
+                        .HasColumnType("INTEGER");
 
-          b.Property<string>("Summary")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<int>("TestsFailed")
-            .HasColumnType("INTEGER");
+                    b.PrimitiveCollection<string>("StepsTaken")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<int>("TestsPassed")
-            .HasColumnType("INTEGER");
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("TrajectoryPath")
-            .HasColumnType("TEXT");
+                    b.Property<int>("TestsFailed")
+                        .HasColumnType("INTEGER");
 
-          b.HasKey("Id");
+                    b.Property<int>("TestsPassed")
+                        .HasColumnType("INTEGER");
 
-          b.HasIndex("RunId")
-            .IsUnique();
+                    b.Property<string>("TrajectoryPath")
+                        .HasColumnType("TEXT");
 
-          b.ToTable("RunResults");
-        });
+                    b.HasKey("Id");
 
-      modelBuilder.Entity("Factory.Core.Domain.Ticket", b =>
-        {
-          b.Property<int>("Id")
-            .ValueGeneratedOnAdd()
-            .HasColumnType("INTEGER");
+                    b.HasIndex("RunId")
+                        .IsUnique();
 
-          b.PrimitiveCollection<string>("AcceptanceCriteria")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.ToTable("RunResults");
+                });
 
-          b.Property<string>("Description")
-            .IsRequired()
-            .HasColumnType("TEXT");
+            modelBuilder.Entity("Factory.Core.Domain.Ticket", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
 
-          b.Property<string>("Key")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.PrimitiveCollection<string>("AcceptanceCriteria")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("Status")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<string>("Summary")
-            .IsRequired()
-            .HasColumnType("TEXT");
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.Property<DateTimeOffset>("SyncedAt")
-            .HasColumnType("TEXT");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.HasKey("Id");
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-          b.HasIndex("Key")
-            .IsUnique();
+                    b.Property<DateTimeOffset>("SyncedAt")
+                        .HasColumnType("TEXT");
 
-          b.ToTable("Tickets");
-        });
+                    b.HasKey("Id");
 
-      modelBuilder.Entity("Factory.Core.Domain.Refinement", b =>
-        {
-          b.OwnsMany("Factory.Core.Domain.ChatMessage", "Messages", b1 =>
-            {
-              b1.Property<int>("RefinementId");
+                    b.HasIndex("Key")
+                        .IsUnique();
 
-              b1.Property<int>("__synthesizedOrdinal")
-                .ValueGeneratedOnAddOrUpdate();
+                    b.ToTable("Tickets");
+                });
 
-              b1.Property<DateTimeOffset>("At");
+            modelBuilder.Entity("Factory.Core.Domain.Refinement", b =>
+                {
+                    b.OwnsMany("Factory.Core.Domain.ChatMessage", "Messages", b1 =>
+                        {
+                            b1.Property<int>("RefinementId");
 
-              b1.Property<string>("From")
-                .IsRequired();
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
 
-              b1.Property<string>("Text")
-                .IsRequired();
+                            b1.Property<DateTimeOffset>("At");
 
-              b1.HasKey("RefinementId", "__synthesizedOrdinal");
+                            b1.Property<string>("From")
+                                .IsRequired();
 
-              b1.ToTable("Refinements");
+                            b1.Property<string>("Text")
+                                .IsRequired();
 
-              b1
-                .ToJson("Messages")
-                .HasColumnType("TEXT");
+                            b1.HasKey("RefinementId", "__synthesizedOrdinal");
 
-              b1.WithOwner()
-                .HasForeignKey("RefinementId");
-            });
+                            b1.ToTable("Refinements");
 
-          b.OwnsMany("Factory.Core.Domain.HiddenScenario", "HiddenScenarios", b1 =>
-            {
-              b1.Property<int>("RefinementId");
+                            b1
+                                .ToJson("Messages")
+                                .HasColumnType("TEXT");
 
-              b1.Property<int>("__synthesizedOrdinal")
-                .ValueGeneratedOnAddOrUpdate();
+                            b1.WithOwner()
+                                .HasForeignKey("RefinementId");
+                        });
 
-              b1.Property<string>("Content")
-                .IsRequired();
+                    b.OwnsMany("Factory.Core.Domain.HiddenScenario", "HiddenScenarios", b1 =>
+                        {
+                            b1.Property<int>("RefinementId");
 
-              b1.Property<string>("FileName")
-                .IsRequired();
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
 
-              b1.HasKey("RefinementId", "__synthesizedOrdinal");
+                            b1.Property<string>("Content")
+                                .IsRequired();
 
-              b1.ToTable("Refinements");
+                            b1.Property<string>("FileName")
+                                .IsRequired();
 
-              b1
-                .ToJson("HiddenScenarios")
-                .HasColumnType("TEXT");
+                            b1.HasKey("RefinementId", "__synthesizedOrdinal");
 
-              b1.WithOwner()
-                .HasForeignKey("RefinementId");
-            });
+                            b1.ToTable("Refinements");
 
-          b.OwnsMany("Factory.Core.Domain.SubTask", "SubTasks", b1 =>
-            {
-              b1.Property<int>("RefinementId");
+                            b1
+                                .ToJson("HiddenScenarios")
+                                .HasColumnType("TEXT");
 
-              b1.Property<int>("__synthesizedOrdinal")
-                .ValueGeneratedOnAddOrUpdate();
+                            b1.WithOwner()
+                                .HasForeignKey("RefinementId");
+                        });
 
-              b1.Property<string>("Description")
-                .IsRequired();
+                    b.OwnsOne("Factory.Core.Domain.RefinementAnswers", "Answers", b1 =>
+                        {
+                            b1.Property<int>("RefinementId");
 
-              b1.Property<string>("Summary")
-                .IsRequired();
+                            b1.Property<string>("Idea")
+                                .IsRequired();
 
-              b1.HasKey("RefinementId", "__synthesizedOrdinal");
+                            b1.Property<int>("RuleIndex");
 
-              b1.ToTable("Refinements");
+                            b1.Property<string>("Why")
+                                .IsRequired();
 
-              b1
-                .ToJson("SubTasks")
-                .HasColumnType("TEXT");
+                            b1.HasKey("RefinementId");
 
-              b1.WithOwner()
-                .HasForeignKey("RefinementId");
-            });
+                            b1.ToTable("Refinements");
 
-          b.Navigation("HiddenScenarios");
+                            b1
+                                .ToJson("Answers")
+                                .HasColumnType("TEXT");
 
-          b.Navigation("Messages");
+                            b1.WithOwner()
+                                .HasForeignKey("RefinementId");
 
-          b.Navigation("SubTasks");
-        });
+                            b1.OwnsMany("Factory.Core.Domain.RuleAnswer", "Rules", b2 =>
+                                {
+                                    b2.Property<int>("RefinementAnswersRefinementId");
 
-      modelBuilder.Entity("Factory.Core.Domain.RunResult", b =>
-        {
-          b.HasOne("Factory.Core.Domain.Run", null)
-            .WithOne("Result")
-            .HasForeignKey("Factory.Core.Domain.RunResult", "RunId")
-            .OnDelete(DeleteBehavior.Cascade)
-            .IsRequired();
+                                    b2.Property<int>("__synthesizedOrdinal")
+                                        .ValueGeneratedOnAddOrUpdate();
 
-          b.OwnsMany("Factory.Core.Execution.TokenUsage", "TokenUsage", b1 =>
-            {
-              b1.Property<int>("RunResultId");
+                                    b2.PrimitiveCollection<string>("Examples")
+                                        .IsRequired();
 
-              b1.Property<int>("__synthesizedOrdinal")
-                .ValueGeneratedOnAddOrUpdate();
+                                    b2.Property<string>("Name")
+                                        .IsRequired();
 
-              b1.Property<string>("Source")
-                .IsRequired();
+                                    b2.HasKey("RefinementAnswersRefinementId", "__synthesizedOrdinal");
 
-              b1.Property<long>("Tokens");
+                                    b2.ToTable("Refinements");
 
-              b1.HasKey("RunResultId", "__synthesizedOrdinal");
+                                    b2.WithOwner()
+                                        .HasForeignKey("RefinementAnswersRefinementId");
+                                });
 
-              b1.ToTable("RunResults");
+                            b1.Navigation("Rules");
+                        });
 
-              b1
-                .ToJson("TokenUsage")
-                .HasColumnType("TEXT");
+                    b.OwnsMany("Factory.Core.Domain.SubTask", "SubTasks", b1 =>
+                        {
+                            b1.Property<int>("RefinementId");
 
-              b1.WithOwner()
-                .HasForeignKey("RunResultId");
-            });
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
 
-          b.Navigation("TokenUsage");
-        });
+                            b1.Property<string>("Description")
+                                .IsRequired();
 
-      modelBuilder.Entity("Factory.Core.Domain.Run", b =>
-        {
-          b.Navigation("Result");
-        });
+                            b1.Property<string>("Summary")
+                                .IsRequired();
+
+                            b1.HasKey("RefinementId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Refinements");
+
+                            b1
+                                .ToJson("SubTasks")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RefinementId");
+                        });
+
+                    b.Navigation("Answers")
+                        .IsRequired();
+
+                    b.Navigation("HiddenScenarios");
+
+                    b.Navigation("Messages");
+
+                    b.Navigation("SubTasks");
+                });
+
+            modelBuilder.Entity("Factory.Core.Domain.RunResult", b =>
+                {
+                    b.HasOne("Factory.Core.Domain.Run", null)
+                        .WithOne("Result")
+                        .HasForeignKey("Factory.Core.Domain.RunResult", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsMany("Factory.Core.Execution.TokenUsage", "TokenUsage", b1 =>
+                        {
+                            b1.Property<int>("RunResultId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Source")
+                                .IsRequired();
+
+                            b1.Property<long>("Tokens");
+
+                            b1.HasKey("RunResultId", "__synthesizedOrdinal");
+
+                            b1.ToTable("RunResults");
+
+                            b1
+                                .ToJson("TokenUsage")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RunResultId");
+                        });
+
+                    b.Navigation("TokenUsage");
+                });
+
+            modelBuilder.Entity("Factory.Core.Domain.Run", b =>
+                {
+                    b.Navigation("Result");
+                });
 #pragma warning restore 612, 618
+        }
     }
-  }
 }

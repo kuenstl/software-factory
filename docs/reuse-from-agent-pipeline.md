@@ -32,10 +32,17 @@ Artifactory and the deterministic agent mocks stay behind.
 | --- | --- | --- |
 | `src/lib/server/tool-api.ts` (simulated Jira REST API 2, Bitbucket and TeamCity shapes) | `Factory.Connectors/Jira`, `Bitbucket`, `TeamCity` DTOs and `tests/.../Connectors/Recorded/*.json` | Not copied: the shapes were re-derived from the vendors' OpenAPI specs and references (docs/api-notes.md). They agree with tool-api.ts on the basics (`key`, `fields.summary`, `fields.status.name`, Bitbucket `fromRef`/`toRef`, TeamCity `state`), and Jira's timestamp format `…T09:00:00.000+0000` matches. tool-api.ts served read-only GETs; the clients also write. |
 
+## Milestone 5
+
+| From (agent-pipeline) | To (software-factory) | What changed |
+| --- | --- | --- |
+| `src/lib/domain/gherkin.ts`: `parseExample`, `featureFileNames`, slugify, scenario titles | `Factory.Core/Refinement/GherkinExamples.cs` | C#, same rules (Given, then When, then Then; and/but become And). Feature files carry the ticket tag, the rule in the title and the "why" as description; `ß` becomes `ss` in slugs. |
+| `src/lib/application/refinement-chat.ts`: steps idea → benefit → rules → examples per rule → plan, prefilled proposals | `Factory.Core/Refinement/RefinementConversation.cs`, `RefinementDraft.cs` | Pure state machine as before; no persona or estimate step; the plan step collects impact files. Proposals come from `IRefinementAgent` instead of canned suggestions (demo agent keeps curated ones). |
+| `src/lib/domain/rules.ts`: `definitionOfReady` | `RefinementDraft.DefinitionOfReady` | The product owner's Definition of Ready (why, at least one rule, every rule an example, at least one impact file); no estimate. |
+| `buildStories` (one story per rule) | One Jira sub-task per rule on approval | Sub-tasks under the ticket instead of new stories under an epic. |
+
 ## Planned for later milestones
 
 | From | To | Milestone |
 | --- | --- | --- |
-| `src/lib/application/refinement-chat.ts` (steps idea → benefit → rules → examples → plan) | Refinement state machine; a real agent fills each step | 5 |
-| `src/lib/domain/gherkin.ts` (`parseExample`, `featureFileNames`, `validateSpecification`, `buildStories`) | Spec and hidden-scenario format in Core | 5 |
 | `src/lib/domain/rules.ts` (`definitionOfReady`, `definitionOfDone`, `mergeChecks`, `slugify`) | Spec approval gate, review-board advisory checks, branch naming | 5–7 |

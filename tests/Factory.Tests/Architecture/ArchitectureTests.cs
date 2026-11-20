@@ -69,6 +69,23 @@ public class ArchitectureTests
     Assert.Equal(allowed.Order(), referenced);
   }
 
+  [Fact]
+  public void OutboundWrites_WhenCalledFromSource_ShouldOnlyGoThroughTheOutboundWriter()
+  {
+    // QUAL-006: every write to Jira, Bitbucket or TeamCity goes through OutboundWriter, which audits it.
+    string[] writes = ["AddCommentAsync(", "CreateSubTaskAsync(", "PushBranchAsync(", "CreatePullRequestAsync(", "AddPullRequestCommentAsync(", "TriggerBuildAsync("];
+    var source = RepositoryRoot.Combine("src");
+    var offenders = Directory.EnumerateFiles(source, "*.*", SearchOption.AllDirectories)
+      .Where(f => f.EndsWith(".cs", StringComparison.Ordinal) || f.EndsWith(".razor", StringComparison.Ordinal))
+      .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+      .Where(f => !Path.GetRelativePath(source, f).StartsWith("Factory.Connectors", StringComparison.Ordinal))
+      .Where(f => Path.GetFileName(f) is not ("OutboundWriter.cs" or "IIssueTracker.cs" or "ISourceControl.cs" or "IBuildServer.cs"))
+      .Where(f => writes.Any(w => File.ReadAllText(f).Contains("." + w, StringComparison.Ordinal)))
+      .Select(f => Path.GetRelativePath(source, f));
+
+    Assert.Empty(offenders);
+  }
+
   private static IEnumerable<string> References(Assembly assembly) =>
     assembly.GetReferencedAssemblies().Select(a => a.Name ?? "");
 }

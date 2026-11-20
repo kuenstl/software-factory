@@ -13,6 +13,7 @@
 | Night | The window in which planned runs start; groups runs in the morning report. |
 | Patch guard | Checks a patch before anything is pushed (protected paths, weakened tests, size). |
 | Scenario score | Hidden scenarios passed / total for one run. |
+| Definition of Ready | What a refinement draft must have before approval: why it matters, at least one rule, an example for every rule, at least one impact file. |
 | Grilling | The refinement agent asks clarifying questions before it writes a spec. |
 | Factory configuration | The `factory/` folder: prompts, refinement and review instructions, risk zones, run types, budgets, skills. |
 | Configuration version | The last commit that touched `factory/`, `-dirty` with uncommitted edits; recorded in every `run.json`. |

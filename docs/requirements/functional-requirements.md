@@ -5,7 +5,7 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | Requirement | Title | Status | Milestone |
 | --- | --- | --- | --- |
 | [REQ-001](functional/REQ-001-demo-mode.md) | Demo mode | Implemented | 1 |
-| [REQ-002](functional/REQ-002-refinement-chat.md) | Refinement chat | Proposed | 5 |
+| [REQ-002](functional/REQ-002-refinement-chat.md) | Refinement chat | Implemented | 5 |
 | [REQ-003](functional/REQ-003-run-planner.md) | Run planner | Proposed | 6 |
 | [REQ-004](functional/REQ-004-scheduler.md) | Scheduler | Proposed | 6 |
 | [REQ-005](functional/REQ-005-results-handling.md) | Results handling | Proposed | 6 |

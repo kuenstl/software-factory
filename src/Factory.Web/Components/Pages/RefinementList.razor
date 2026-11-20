@@ -1,0 +1,72 @@
+@page "/refinement"
+@inject IDbContextFactory<FactoryDbContext> Contexts
+
+<PageTitle>Refine · Software Factory</PageTitle>
+
+<header class="page-head">
+  <div class="page-title">
+    <h1>Refine</h1>
+    @if (_rows is not null)
+    {
+      <span class="tally">@(_rows.Count(r => r.State != RefinementState.Approved) == 1 ? "1 to refine" : $"{_rows.Count(r => r.State != RefinementState.Approved)} to refine")</span>
+    }
+  </div>
+  <p class="lead">Turn a Jira ticket into an approved spec, hidden scenarios and agent-sized sub-tasks. The agent asks before it writes.</p>
+</header>
+
+@if (_rows is null)
+{
+  <p>Loading…</p>
+}
+else
+{
+  <div class="table-wrap">
+    <table class="table stack" id="refinements">
+      <thead><tr><th>Key</th><th>Summary</th><th>Refinement</th><th></th></tr></thead>
+      <tbody>
+        @foreach (var row in _rows)
+        {
+          <tr>
+            <td class="key">@row.Ticket.Key</td>
+            <td>@row.Ticket.Summary</td>
+            <td><span class="state @(row.State == RefinementState.Approved ? "filled" : "")">@StateName(row.State)</span></td>
+            <td class="num"><a class="button" href="refinement/@row.Ticket.Key">@ActionName(row.State)</a></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@code {
+  private sealed record Row(Ticket Ticket, RefinementState? State);
+
+  private List<Row>? _rows;
+
+  protected override async Task OnInitializedAsync()
+  {
+    await using var db = await Contexts.CreateDbContextAsync();
+    var tickets = await db.Tickets.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
+    var latest = (await db.Refinements.AsNoTracking().ToListAsync())
+      .GroupBy(r => r.TicketKey)
+      .ToDictionary(g => g.Key, g => g.MaxBy(r => r.Id)!.State);
+    _rows = tickets.Select(t => new Row(t, latest.TryGetValue(t.Key, out var s) ? s : null)).ToList();
+  }
+
+  internal static string StateName(RefinementState? state) => state switch
+  {
+    null => "Not refined",
+    RefinementState.Grilling => "In conversation",
+    RefinementState.Drafted => "Draft ready",
+    RefinementState.Approved => "Approved",
+    _ => state.ToString()!,
+  };
+
+  private static string ActionName(RefinementState? state) => state switch
+  {
+    null => "Refine",
+    RefinementState.Grilling => "Continue",
+    RefinementState.Drafted => "Review draft",
+    _ => "View",
+  };
+}

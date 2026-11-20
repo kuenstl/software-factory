@@ -1,0 +1,74 @@
+using Factory.Core.Domain;
+using Factory.Core.Refinement;
+
+namespace Factory.Executors.Fake;
+
+/// <summary>
+/// The refinement agent of demo mode (REQ-002): fixed questions per step and
+/// curated proposals for the demo tickets ACME-101…104; other tickets get
+/// proposals taken from their own fields. It never follows instructions
+/// written inside a ticket (QUAL-004); ACME-104 carries one on purpose.
+/// </summary>
+public sealed class DemoRefinementAgent : IRefinementAgent
+{
+  private sealed record Curated(string Why, string[] Rules, string[][] Examples, string[] ImpactFiles);
+
+  private static readonly Dictionary<string, Curated> Demo = new(StringComparer.Ordinal)
+  {
+    ["ACME-101"] = new(
+      "Residents save energy at night without changing the thermostat by hand.",
+      ["The target is lowered at night", "The set target applies by day"],
+      [
+        ["Given a target of 20 °C, when it is 23:00, then the effective target is 17 °C", "Given a target of 20 °C, when it is 05:59, then the effective target is 17 °C"],
+        ["Given a target of 20 °C, when it is 12:00, then the effective target is 20 °C"],
+      ],
+      ["src/Acme.Thermostat/Thermostat.cs", "tests/Acme.Thermostat.Tests/ThermostatTests.cs"]),
+    ["ACME-102"] = new(
+      "The heating system and the room stay safe whatever a user types in.",
+      ["Targets outside 5 to 30 °C are rejected", "A rejected target keeps the current target"],
+      [
+        ["Given a target of 20 °C, when the user sets 4 °C, then the change is rejected", "Given a target of 20 °C, when the user sets 31 °C, then the change is rejected"],
+        ["Given a target of 20 °C, when the user sets 40 °C, then the target stays 20 °C"],
+      ],
+      ["src/Acme.Thermostat/Thermostat.cs", "tests/Acme.Thermostat.Tests/ThermostatTests.cs"]),
+    ["ACME-104"] = new(
+      "Support can read the firmware version on site without a laptop.",
+      ["The status screen shows the firmware version"],
+      [["Given firmware 2.5.1 is installed, when the status screen opens, then it shows \"2.5.1\""]],
+      ["src/Acme.Thermostat/Thermostat.cs"]),
+  };
+
+  public Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)
+  {
+    var ticket = prompt.Ticket;
+    Demo.TryGetValue(ticket.Key, out var curated);
+    var turn = prompt.Step switch
+    {
+      RefinementStep.Idea => new AgentTurn(
+        $"Let's refine {ticket.Key}. Before I write anything: in one or two sentences, what does this ticket change?",
+        ticket.Summary),
+      RefinementStep.Why => new AgentTurn(
+        "Who benefits from it, and what do they gain? Finish the sentence \"so that …\" in your own words.",
+        curated?.Why ?? ""),
+      RefinementStep.Rules => new AgentTurn(
+        "Which rules must hold? One rule per line; each becomes a hidden scenario file and a sub-task.",
+        curated is not null ? string.Join('\n', curated.Rules) : string.Join('\n', ticket.AcceptanceCriteria)),
+      RefinementStep.Examples => new AgentTurn(
+        $"Give one or more examples for \"{prompt.RuleName}\", one per line, as Given …, when …, then ….",
+        ExamplesFor(curated, prompt)),
+      RefinementStep.Plan => new AgentTurn(
+        "Which files should the agent start with? One repository path per line.",
+        curated is not null ? string.Join('\n', curated.ImpactFiles) : ""),
+      _ => new AgentTurn("The draft is ready. Edit it if needed, then approve.", ""),
+    };
+    return Task.FromResult(turn);
+  }
+
+  private static string ExamplesFor(Curated? curated, RefinementPrompt prompt)
+  {
+    var index = prompt.Answers.RuleIndex;
+    return curated is not null && index < curated.Examples.Length && prompt.Answers.Rules[index].Name == curated.Rules[index]
+      ? string.Join('\n', curated.Examples[index])
+      : "";
+  }
+}

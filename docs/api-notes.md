@@ -103,6 +103,12 @@ Notes for milestone 8:
 - **UNVERIFIED:** the status code for an unknown build configuration on `POST /app/rest/buildQueue`; 404 is mapped to `KeyNotFoundException`, anything else to `ConnectorException`.
 - CSRF: the docs say CSRF tokens only affect integrations that enabled `rest.cors.origins`; the orchestrator does not use CORS.
 
+Approval comment (milestone 5): the body is sent as plain text with Markdown
+headings and bullets. Jira DC renders comments with its wiki renderer, so `#`
+and `##` show as numbered/plain lines, not headings. UNVERIFIED how it reads in
+the customer's Jira; converting to wiki markup (`h1.`, `*`) is a small change in
+`RefinementDraft.JiraComment` once seen.
+
 ## Common behaviour (all clients)
 
 - Base URLs come from `Factory:Jira|Bitbucket|TeamCity:BaseUrl`, must be absolute `https://` (checked at startup) and may contain a context path.
