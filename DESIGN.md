@@ -1,165 +1,308 @@
 ---
 name: Software Factory
-description: The factory's operator UI in the Künstl brand.
+description: A calm, light operator UI in Künstl green; every page answers what is waiting and what to do next.
 colors:
   green: "#1f4d3a"
   green-deep: "#163a2b"
-  mist: "#cfe0d6"
-  tint: "#e9efeb"
-  ink: "#141414"
-  stone: "#575c58"
-  ash: "#c9cdca"
-  paper: "#ffffff"
-  critical: "#a8261d"
-  critical-band: "#fbe9e7"
-  warning: "#8a5a00"
-  dark-ground: "#0f1311"
-  dark-band: "#16201b"
-  dark-text: "#e7ece9"
-  dark-muted: "#a5b0aa"
+  accent-soft: "#e6f0ea"
+  focus: "#2f7a58"
+  canvas: "#fbfcfb"
+  sidebar: "#f3f6f4"
+  surface: "#ffffff"
+  surface-hover: "#f6f8f7"
+  border: "#e1e6e3"
+  border-strong: "#c8d0cc"
+  text: "#121a16"
+  muted: "#5a6560"
+  faint: "#66706b"
+  critical: "#b42318"
+  critical-soft: "#fdf1ef"
+  critical-border: "#f4c7c1"
+  dark-canvas: "#0d110f"
+  dark-sidebar: "#111613"
+  dark-surface: "#151b18"
+  dark-surface-hover: "#1b2420"
+  dark-border: "#252e2a"
+  dark-border-strong: "#35403b"
+  dark-text: "#e6ebe8"
+  dark-muted: "#9da8a2"
+  dark-faint: "#7f8a84"
+  dark-accent: "#2f7a58"
+  dark-accent-hover: "#38916a"
+  dark-accent-soft: "#17291f"
+  dark-accent-text: "#8fd0ae"
+  dark-critical: "#ff9b91"
+  dark-critical-soft: "#2b1614"
+  dark-critical-border: "#5c2a25"
 typography:
-  display:
-    fontFamily: "Josefin Sans, Avenir Next, Century Gothic, sans-serif"
-    fontSize: "2.25rem"
-    fontWeight: 700
-    lineHeight: 1.15
-    letterSpacing: "-0.01em"
-  heading:
-    fontFamily: "Josefin Sans, Avenir Next, Century Gothic, sans-serif"
-    fontSize: "1.6rem"
-    fontWeight: 700
-    lineHeight: 1.15
-  label:
-    fontFamily: "Josefin Sans, Avenir Next, Century Gothic, sans-serif"
-    fontSize: "0.8rem"
+  headline:
+    fontFamily: "Geist, Segoe UI, system-ui, sans-serif"
+    fontSize: "1.75rem"
     fontWeight: 600
-    letterSpacing: "0.14em"
+    lineHeight: 1.2
+    letterSpacing: "-0.025em"
+  title:
+    fontFamily: "Geist, Segoe UI, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "-0.015em"
   body:
-    fontFamily: "Source Sans 3, Segoe UI, system-ui, sans-serif"
-    fontSize: "1.0625rem"
+    fontFamily: "Geist, Segoe UI, system-ui, sans-serif"
+    fontSize: "1rem"
     fontWeight: 400
-    lineHeight: 1.55
-  code:
-    fontFamily: "ui-monospace, Cascadia Mono, Consolas, monospace"
-    fontSize: "0.86em"
+    lineHeight: 1.5
+    fontFeature: "\"ss01\", \"cv11\""
+  label:
+    fontFamily: "Geist, Segoe UI, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 500
+    lineHeight: 1.2
+  caption:
+    fontFamily: "Geist, Segoe UI, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 500
+    lineHeight: 1.2
+  mono:
+    fontFamily: "Geist Mono, ui-monospace, Cascadia Mono, Consolas, monospace"
+    fontSize: "1rem"
+    fontWeight: 500
+    lineHeight: 1.5
 rounded:
-  none: "0"
+  sm: "6px"
+  md: "8px"
+  lg: "12px"
+  pill: "999px"
 spacing:
-  row: "16px"
-  section: "40px"
-  rail: "248px"
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  section: "32px"
+  page-top: "40px"
 components:
   button:
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
     typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "9px 18px 6px"
-    height: "44px"
+    rounded: "{rounded.md}"
+    padding: "7px 12px 7px 14px"
+    height: "36px"
   button-hover:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
+    backgroundColor: "{colors.surface-hover}"
   button-primary:
     backgroundColor: "{colors.green}"
-    textColor: "{colors.paper}"
+    textColor: "{colors.surface}"
     typography: "{typography.label}"
-    rounded: "{rounded.none}"
+    rounded: "{rounded.md}"
+    padding: "7px 12px 7px 14px"
+    height: "36px"
   button-primary-hover:
     backgroundColor: "{colors.green-deep}"
-  rail:
-    backgroundColor: "{colors.green}"
-    textColor: "{colors.mist}"
-    width: "{spacing.rail}"
-  rail-item-active:
-    backgroundColor: "{colors.green-deep}"
-    textColor: "{colors.paper}"
-  stage-numeral:
-    rounded: "{rounded.none}"
-    size: "36px"
-    typography: "{typography.label}"
-  count:
-    backgroundColor: "{colors.paper}"
+  button-row-action:
+    backgroundColor: "{colors.accent-soft}"
     textColor: "{colors.green}"
-  notice:
-    backgroundColor: "{colors.tint}"
-    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    padding: "7px 12px 7px 14px"
+    height: "36px"
+  button-row-action-hover:
+    backgroundColor: "{colors.green}"
+    textColor: "{colors.surface}"
+  nav-item:
+    textColor: "{colors.muted}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "6px 10px"
+    height: "38px"
+  nav-item-active:
+    backgroundColor: "{colors.accent-soft}"
+    textColor: "{colors.green}"
+  stage-chip:
+    backgroundColor: "{colors.accent-soft}"
+    textColor: "{colors.green}"
+    rounded: "{rounded.sm}"
+    size: "28px"
+  stage-chip-current:
+    backgroundColor: "{colors.green}"
+    textColor: "{colors.surface}"
+  count:
+    textColor: "{colors.text}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.pill}"
+    padding: "1px 7px"
+  tally:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.muted}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "2px 10px"
+  panel:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.lg}"
+  table-head:
+    backgroundColor: "{colors.surface-hover}"
+    textColor: "{colors.muted}"
+    typography: "{typography.label}"
+    padding: "10px 16px"
+  problems:
+    backgroundColor: "{colors.critical-soft}"
+    textColor: "{colors.critical}"
+    rounded: "{rounded.lg}"
+    padding: "10px 16px"
 ---
 
 # Design System: Software Factory
 
 ## Overview
 
-The operator UI of the Software Factory, built in the Künstl brand (kuenstl.net). It is a working screen for developers at a desk and on a workshop projector: a green rail that names the four stages of the factory's work, and one working column that leads with what needs a person. The brand lends type, palette, square forms and its lattice; layout, navigation and controls are the ordinary web ones.
+**Creative North Star: "The Night-Shift Handover Sheet"**
 
-Key characteristics: square corners everywhere; 2px ink rules open and close lists and tables; square markers instead of bullets; roman numerals I–IV for stages; Josefin Sans for headings and tracked uppercase labels, Source Sans 3 for reading.
+The operator UI reads like the sheet one shift leaves for the next: how much is waiting, in which stage, and the one thing to do about each item. A near-white canvas carries a pale grey-green sidebar and white panels drawn with 1px hairlines and gently rounded corners. Hierarchy comes from size and weight in one sans family (Geist) on a strict five-step scale, with Geist Mono reserved for the things a developer copies: ticket keys, commits, paths, actions and times. Lucide line icons, drawn at stroke 2, are the only pictorial vocabulary.
+
+Density is balanced, the way everyday developer tools are: rows are about 64px tall in the inbox and about 50px in tables, the body never drops below 16px (the projector floor from PRODUCT.md), and there is one working column next to the sidebar. Green is rare on purpose. It marks only what you act on, where you are, and what is done; everything else is grey-green neutral. The brand anchor is the Künstl green (#1f4d3a) and the Gitterwerk mark, a 3x3 white lattice on a green rounded tile whose last cell is left green.
+
+This system replaces the earlier print-style Künstl look. Confirmed rejections (PRODUCT.md, ADR-0011): Josefin Sans, square-only corners, lattice bands, 2px ink rules, tracked uppercase labels, outlined boxes everywhere.
+
+**Key Characteristics:**
+- Light canvas, pale sidebar layer, white hairline panels; full dark theme mirrors every role.
+- One sans at 13/14/16/20/28, sentence case throughout, no tracked caps.
+- Mono only for copyable identifiers and times.
+- Green carries three meanings only: action, current location, done.
+- Stages numbered I-IV in workflow order, drawn the same way in nav and inbox.
+- State is always a dot plus a word, never colour alone.
 
 ## Colors
 
-### Primary
-- **Künstl green** `#1f4d3a`: the rail, primary buttons, filled state markers. **Green deep** `#163a2b`: the active rail item, primary hover.
+A grey-green neutral family with a single deep green accent and a single red for problems; the dark theme swaps every role, not just the canvas.
 
-### Secondary
-- **Mist** `#cfe0d6`: text and lattice lines on green; links in dark mode. **Tint** `#e9efeb`: notice bands.
+### Primary
+- **Künstl Green** (green): the brand accent. Fills primary buttons, the current page's stage chip, a non-zero count on the active nav item, the Gitterwerk tile and the Demo mode dot. In light mode it is also the accent text colour (links, active nav label, filled states, row-action labels).
+- **Deep Künstl Green** (green-deep): hover for filled green controls only.
+- **Green Wash** (accent-soft): the soft fill behind the active nav item, inbox stage chips, row-action buttons, the Demo mode pill and text selection.
+- **Signal Green** (focus): the 2px focus outline. In the dark theme this role becomes the pale mint (dark-accent-text), and the filled accent lightens to dark-accent so it holds contrast on near-black.
 
 ### Neutral
-- **Ink** `#141414` (text, rules), **Stone** `#575c58` (secondary text, labels), **Paper** `#ffffff` (ground). Dark mode: ground `#0f1311`, band `#16201b`, text `#e7ece9`, muted `#a5b0aa`; the rail stays green-deep.
+- **Paper Canvas** (canvas): the page background behind the working column.
+- **Sidebar Mist** (sidebar): the one tinted layer, the sidebar (and the top bar on narrow screens).
+- **Panel White** (surface): panels, the tally pill, default buttons.
+- **Row Hover** (surface-hover): row hover, table header band, default button hover.
+- **Hairline** (border): every 1px divider and panel edge.
+- **Strong Hairline** (border-strong): default button outline, hollow stage chips in the nav, scrollbars.
+- **Ink** (text): headings, body, counts.
+- **Slate** (muted): leads, detail text, inactive nav labels, table headers.
+- **Faint Slate** (faint): nav group labels, nav icons, zero counts, hollow state dots.
 
-### State
-- **Critical** `#a8261d` on `#fbe9e7` for an invalid configuration and failed runs; **warning** `#8a5a00` for degraded states. Only where they carry meaning, always with a text label.
+### Critical
+- **Problem Red** (critical), **Problem Wash** (critical-soft), **Problem Edge** (critical-border): configuration errors only: the problems list, a configuration row in the inbox, the bad state dot and Blazor's error bar.
 
 ### Named Rules
-- **The Rail Owns the Green.** Large green fields are the rail and primary actions; the working column stays paper.
-- **No State by Colour Alone.** Every marker is a square plus its name.
+**The Three Greens Rule.** Green means exactly one of: something you can act on, where you are, or something that is done. A count, a heading, a chart or a decoration is never green. Counts stay neutral and turn green only on the active nav item.
+
+**The Both Themes Rule.** Every colour is a role token with a light and a dark value; components reference roles, never hex. A new colour lands in both `:root` and both dark blocks or it does not land.
 
 ## Typography
 
-- **Display** Josefin Sans 700, 2.25rem, page titles. **Heading** 700, 1.6rem, section titles; 1.1rem for inbox subjects and keys.
-- **Label** Josefin Sans 600, 0.8rem, uppercase, 0.14em tracking: table headers, buttons, tallies, the demo-mode marker.
-- **Body** Source Sans 3 400, 17px, line-height 1.55, so it reads on a projector. Lead paragraphs 1.25rem in stone.
-- **Code** system monospace for paths, commit ids and audit actions; it may break anywhere so long paths never widen a page.
-- Both faces are self-hosted from `wwwroot/fonts` (OFL); the orchestrator needs no internet.
+**Display Font:** none; the largest step is the page headline.
+**Body Font:** Geist (with Segoe UI, system-ui), self-hosted variable font, stylistic sets ss01 and cv11 on.
+**Label/Mono Font:** Geist Mono (with ui-monospace, Cascadia Mono, Consolas).
+
+**Character:** One neutral, modern grotesque does all the work through size and weight; its mono sibling marks what is machine-identified, so a key reads as a key at a glance.
+
+### Hierarchy
+- **Headline** (600, 28px, 1.2, -0.025em): the page h1, one per page, followed by a tally pill.
+- **Title** (600, 20px, 1.2, -0.015em): section h2 such as Tickets, also with a tally pill.
+- **Body** (400, 16px, 1.5): leads (max 48rem), table cells, inbox details, nav labels (500). h3 sits here at 600.
+- **Label** (500, 14px): buttons, table headers, tally pills, the sidebar foot, stacked-table labels.
+- **Caption** (500-600, 13px): counts, nav group labels, the Demo mode pill, numerals in nav stage chips. Never body copy.
+- **Mono** (500, 16px): ticket keys, commits, paths, actions, times; `code` inline runs at 0.875em.
+
+### Named Rules
+**The Sentence Case Rule.** Every label, header and button is in sentence case at normal tracking. Hierarchy is size and weight, never uppercase or letter-spacing.
+
+**The Mono Means Machine Rule.** Geist Mono is used only for identifiers and timestamps a developer might copy or compare. Prose, names and labels stay in Geist.
+
+**The Projector Floor Rule.** Reading text is 16px. 13px and 14px exist only for chrome (counts, labels, buttons, headers), never for content a participant must read.
 
 ## Layout
 
-- A 248px green rail beside a working column of at most 68rem with 2.75rem top padding and 2.5rem between sections.
-- Below 860px the rail becomes a top band: lattice strip, mark, a horizontally scrolling stage row, then the user line. Tables marked `stack` turn into one block per row with the key on the left.
-- Nothing scrolls sideways at 390px; wide tables scroll inside `.table-wrap`.
+A two-column shell: a sticky 15rem sidebar (brand, Needs you, a "Workflow" group with the four stages, a "Factory" group with Health & settings and Audit log, then a foot with the Demo mode pill and the signed-in user) beside one working column capped at 72rem. The column pads 40px at the top, clamp(16px, 4vw, 48px) at the sides and 64px at the bottom, and stacks its blocks 32px apart; within a section, heading and panel sit 14px apart. Every page opens with the same head: headline (plus tally) and a one-line lead.
+
+Spacing runs on a 4px base, mostly 8 / 12 / 16 with 32 between sections. Rows in panels pad 14px vertically and 16-18px horizontally; table cells pad 12px by 16px with 18px at the outer edges so content lines up with the inbox.
+
+At 860px and below the sidebar becomes a sticky top bar: brand and Demo pill on one line, the nav as a horizontally scrolling row of 40px pills that fades out at the right edge, group labels and user name hidden. The column pads 24px top and 16px sides (respecting safe-area insets) and stacks 24px apart. Inbox rows put the action under the text; tables marked as stacking become one block per row, key on the left and labelled values beneath.
 
 ## Elevation & Depth
 
-Flat. No shadows. Hierarchy comes from 2px ink rules, the green rail and tint bands.
+Nearly flat. There is one raised layer: panels on the canvas. Depth is carried by the tinted sidebar, the white surface and its 1px hairline; the shadow under a panel is a barely-there 1px ambient that disappears entirely in the dark theme. A stronger lifted shadow exists only for the reconnect dialog.
+
+### Shadow Vocabulary
+- **Rest** (`box-shadow: 0 1px 2px rgba(18, 26, 22, 0.05)`; dark: none): panels, inbox, table wrapper and default buttons.
+- **Raised** (`box-shadow: 0 1px 2px rgba(18, 26, 22, 0.06), 0 4px 12px -4px rgba(18, 26, 22, 0.08)`; dark: `0 4px 16px -4px rgba(0, 0, 0, 0.5)`): modal dialogs only.
+
+### Named Rules
+**The One Raised Layer Rule.** Panels sit on the canvas and rows sit inside panels, separated by hairlines. Never nest a panel in a panel, never add a card inside a row.
 
 ## Shapes
 
-Square corners only (`rounded.none`). The square is the brand's unit: stage numerals, state markers, count chips, the Gitterwerk mark.
+Gently rounded, never pill-shaped containers. Three radii plus a pill: 6px for small marks (stage chips, the focus outline), 8px for controls (buttons, nav items), 12px for every panel (inbox, table wrapper, notice, empty state, problems list, dialog). Pills (999px) are reserved for counts, tallies and the Demo mode badge. Dots are circles: 8px state dots and 7px mode dot. Borders are always 1px hairlines; the only 2px line is the focus outline. Hollow marks (zero-state dots, stage chips in the nav) are drawn with an inset 1-1.5px ring rather than a border so they do not shift layout.
 
 ## Components
 
 ### Buttons
-- 2px ink outline, Josefin label type, 44px tall; hover fills ink with paper text. **Primary**: green fill, paper text, hover green-deep. One primary per screen region at most (the "Fix factory/" action).
+Quiet, compact, directional: every button ends in a small chevron that nudges 2px right on hover, saying "this takes you there".
+- **Shape:** gently rounded (8px), min height 36px (40px on touch layouts).
+- **Default:** Panel White fill, Strong Hairline border, Ink label at 14px/500, rest shadow.
+- **Primary:** filled Künstl Green with white label; hover to Deep Künstl Green. Used for the one most consequential action (for example a configuration fix).
+- **Row action:** inside the Needs-you list, buttons take the Green Wash fill with a 30% green border and green label, no shadow; on hover they fill solid green with white text.
+- **Hover / Focus / Active:** 150ms ease-out colour transitions; 2px Signal Green outline at 2px offset; 1px press-down on active. Disabled is 50% opacity.
+
+### Chips
+- **Stage chip:** a 28px rounded square (6px) holding the stage numeral I-IV (or "!" for configuration). In the inbox it is Green Wash with green numeral; in a configuration row it fills Problem Red. In the nav it shrinks to 22px, goes hollow (Strong Hairline ring, Slate numeral) and fills solid green on the current page.
+- **Count:** a 13px tabular-figure pill on a 9% ink tint; zero counts drop the fill and turn Faint Slate. Green only on the active nav item.
+- **Tally:** a 14px Slate pill with a hairline border on white, beside headlines and section titles ("4 open", "4 tickets").
+- **Mode badge:** Green Wash pill with a green dot and the words "Demo mode".
+
+### Cards / Containers
+- **Corner Style:** 12px.
+- **Background:** Panel White; problems use Problem Wash with Problem Edge.
+- **Shadow Strategy:** rest shadow only (see Elevation & Depth).
+- **Border:** 1px Hairline.
+- **Internal Padding:** rows 14px by 16-18px; notices and empty states 14-16px by 16-18px with a leading 18px icon.
+- **Notice:** a Lucide info icon in green plus Slate text with a bold Ink lead-in ("Not built yet: ..."), used for features planned for a later milestone.
+- **Empty state:** a green check icon and one plain sentence ("Nothing needs you right now.").
 
 ### Navigation
-- The rail lists "Needs you", then the stages I Refine, II Plan, III Morning report, IV Review, each with a numeral square and a count chip (paper on green; dimmed when zero), then a mist rule and the utilities Health & settings and Audit log with dotted squares. The active item gets green-deep ground and a filled paper numeral.
-
-### Inbox (signature)
-- An ordered list between a 2px ink rule above and below; rows separated by hairlines. Each row: stage numeral square, subject in Josefin with a stone detail line, and the action button on the right (below the text on phones). The configuration row comes first on a critical band.
+- **Style:** vertical list in the sidebar, items 38px tall, 8px radius, 16px/500 Slate labels with an 18px Lucide icon or a stage chip, count pill at the right.
+- **Hover:** a 5% ink tint and Ink label.
+- **Active:** Green Wash fill, green label at 600, green icon, filled stage chip, green count.
+- **Groups:** 13px/500 Faint Slate labels in sentence case ("Workflow", "Factory").
+- **Mobile:** a horizontally scrolling row of 40px items under the brand, group labels hidden.
 
 ### Tables
-- Header in label type between a 2px ink rule and a 1px ink rule; rows with hairlines; a closing 2px rule. Keys in Josefin bold; numbers tabular and right-aligned. Key-value tables (`keyed`) put the label in a bold row header.
+Plain data in a panel. Header band in Row Hover at 14px/500 Slate; cells 16px with 1px hairline row dividers; tabular figures; numbers right-aligned. Keys and times in mono. Rows tint on hover except in key-value tables, whose row headers are 12rem Slate labels.
 
-### State markers and notices
-- `.state`: a 0.65rem square outline plus the state's name; filled for done, critical for problems. `.notice`: tint band with a green square, for "Not built yet" and similar information.
+### State Indicator (signature)
+A dot and its word, always together. Hollow Faint Slate ring = not yet; filled green dot with green 500 label = done; filled red dot with red 500 label = problem.
 
-### Lattice band
-- The brand's Gitterwerk lattice (24px cells, 3px mist lines on green, 2 rows; 16px cells on phones) across the top of the rail. Decoration stays there; it never enters the working column.
+### Needs-You Inbox (signature)
+An ordered list in one panel. Each row is a three-column grid: stage chip, then mono key (fixed 6.5rem) with the Slate summary, then exactly one row action locked to the right edge. Rows divide with hairlines and tint on hover; a configuration row takes Problem Wash, a red chip and red detail text, and its action is primary.
 
 ## Do's and Don'ts
 
 ### Do:
-- Do open and close lists and tables with 2px ink rules.
-- Do name every state in words next to its square.
-- Do use the roman numerals only for the four stages, in workflow order.
+- **Do** reference role tokens (`--accent`, `--surface`, `--border`, `--muted`) so both themes follow automatically.
+- **Do** give every inbox row exactly one action, in sentence case, at the right edge.
+- **Do** draw stages as numerals I-IV in workflow order with the same chip in nav and content.
+- **Do** pair every state colour with a dot and a word.
+- **Do** keep reading text at 16px and use the 13/14/16/20/28 steps only.
+- **Do** add icons by copying Lucide SVG paths into the Icon component; stroke 2, 18px, currentColor.
+- **Do** keep the existing class names (`shell`, `sidebar`, `nav`, `inbox`, `stage`, `count`, `tally`, `table`, `state`, `notice`, `empty`, `problems`, `button`); pages and tests read them.
 
 ### Don't:
-- Don't add rounded corners, shadows or gradients.
-- Don't use glyphs or emoji as icons; draw squares or SVG.
-- Don't spread green fields into the working column beyond buttons and markers.
+- **Don't** use Josefin Sans, square-only corners, lattice bands, 2px ink rules or tracked uppercase labels; the rejected print-style look stays rejected.
+- **Don't** colour counts, headings or decoration green; green is action, location or done.
+- **Don't** nest panels or put outlined boxes inside rows; one raised layer, rows divided by hairlines.
+- **Don't** use mono for prose, names or labels.
+- **Don't** introduce shadows beyond the rest and raised pair, or radii beyond 6/8/12 and the pill.
+- **Don't** use glyph or emoji icons; icons are inline Lucide SVG.

@@ -1,6 +1,6 @@
 # ADR-0009: The UI follows the Künstl brand, with self-hosted fonts and a "Needs you" overview
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0011
 - **Date:** 2026-11-20
 - **Requirements:** REQ-016, QUAL-009
 

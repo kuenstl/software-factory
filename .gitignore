@@ -11,3 +11,7 @@ App_Data/
 *.db-wal
 # Reqnroll code-behind is generated at build time
 *.feature.cs
+
+# Impeccable: local screenshots and per-machine settings
+.impeccable/review/
+.impeccable/config.local.json

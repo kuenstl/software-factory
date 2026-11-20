@@ -5,21 +5,22 @@
 
 <nav class="nav" aria-label="Main">
   <NavLink href="" Match="NavLinkMatch.All">
-    <span class="numeral mark" aria-hidden="true"></span><span>Needs you</span>
+    <Icon Name="inbox" /><span>Needs you</span>
     <span class="count @(Total == 0 ? "zero" : "")" aria-label="@Total open">@Total</span>
   </NavLink>
+  <p class="nav-group" aria-hidden="true">Workflow</p>
   @foreach (var (stage, href) in Stages)
   {
     var (numeral, name) = Factory.Core.Domain.Attention.Label(stage);
     var count = _counts.GetValueOrDefault(stage);
-    <NavLink href="@href">
-      <span class="numeral" aria-hidden="true">@numeral</span><span>@name</span>
+    <NavLink href="@href" title="@($"Stage {numeral}, {name}")">
+      <span class="stage" aria-hidden="true">@numeral</span><span>@name</span>
       <span class="count @(count == 0 ? "zero" : "")" aria-label="@count open">@count</span>
     </NavLink>
   }
-  <div class="nav-rule" aria-hidden="true"></div>
-  <NavLink href="health" class="utility"><span class="numeral" aria-hidden="true"></span><span>Health &amp; settings</span></NavLink>
-  <NavLink href="audit" class="utility"><span class="numeral" aria-hidden="true"></span><span>Audit log</span></NavLink>
+  <p class="nav-group" aria-hidden="true">Factory</p>
+  <NavLink href="health" class="utility"><Icon Name="health" /><span>Health &amp; settings</span></NavLink>
+  <NavLink href="audit" class="utility"><Icon Name="audit" /><span>Audit log</span></NavLink>
 </nav>
 
 @code {

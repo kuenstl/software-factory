@@ -26,11 +26,11 @@ Workflow in four stages: refine a ticket (chat, spec, hidden scenarios) → plan
 - Built milestone by milestone (docs/IMPLEMENTATION.md); several pages are placeholders until their milestone.
 
 ## Brand Commitments
-Follow the company brand of Künstl (https://kuenstl.net, confirmed 2026-11-20), read from the live site on 2026-11-20:
-- Colours: green #1f4d3a, green-deep #163a2b, green-mist #cfe0d6, green-tint #e9efeb, ink #141414, ink-rule #2e312f, stone #575c58, ash #c9cdca, paper #fff.
-- Type: Josefin Sans (display, semibold/bold, uppercase tracked labels at 0.14em), Source Sans 3 (body).
-- Marks: the "Gitterwerk" lattice (3×3 grid on green, last cell finished in green; favicon), lattice bands of 2–3px rules; square markers instead of bullets; 2px ink rules above list items; roman numerals I–IV for the four steps of a process.
-- The site's voice: plain, concrete, no hype.
+Redesign confirmed by the product owner on 2026-11-20 (ADR-0011): the print-style Künstl look was rejected as old-fashioned; only the green stays.
+- Keep: Künstl green #1f4d3a (deep #163a2b) for what you act on, where you are, and what is done; the "Gitterwerk" mark (3×3 lattice on green, last cell finished in green) as logo and favicon; stages numbered I–IV in workflow order.
+- Wanted: clean, modern, functional; a light app with green accents (calm, like everyday developer tools); balanced density.
+- Dropped: Josefin Sans, square-only corners, lattice bands, 2px ink rules, tracked uppercase labels.
+- Voice: plain, concrete, no hype.
 
 ## Evidence on Hand
 Demo data only: Jira project ACME with tickets ACME-101…104, repository ACME/thermostat (`samples/demo-repo`), canned FakeExecutor patches. No real customer data, metrics, testimonials or screenshots of production use; never fabricate them.
