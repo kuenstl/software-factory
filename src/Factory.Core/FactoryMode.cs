@@ -20,6 +20,12 @@ public class FactoryOptions
   /// <summary>Folder for the database, bundles, workspaces and trajectories.</summary>
   public string DataDirectory { get; set; } = "App_Data";
 
+  /// <summary>
+  /// The team's <c>factory/</c> folder (REQ-010), relative to the content root
+  /// or absolute. The default finds this repository's folder from <c>src/Factory.Web</c>.
+  /// </summary>
+  public string ConfigDirectory { get; set; } = "../../factory";
+
   /// <summary>The Jira project whose tickets the factory works on.</summary>
   public string JiraProjectKey { get; set; } = "ACME";
 

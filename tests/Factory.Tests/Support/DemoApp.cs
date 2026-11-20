@@ -8,11 +8,19 @@ public sealed class DemoApp : WebApplicationFactory<Program>
 {
   private readonly TempDirectory _data = new();
 
+  /// <summary>A factory/ folder other than this repository's, e.g. a broken copy.</summary>
+  public string? ConfigDirectory { get; init; }
+
   protected override void ConfigureWebHost(IWebHostBuilder builder)
   {
     // UseSetting, not ConfigureAppConfiguration: Program.cs reads these before Build().
     builder.UseSetting("Factory:Mode", "Demo");
     builder.UseSetting("Factory:DataDirectory", _data.Path);
+    if (ConfigDirectory is not null)
+    {
+      builder.UseSetting("Factory:ConfigDirectory", ConfigDirectory);
+    }
+
     builder.UseEnvironment("Development");
   }
 

@@ -64,6 +64,15 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
+  public async Task Health_WhenRepositoryConfigurationIsValid_ShouldShowItsStatusAndRunTypes()
+  {
+    var html = await app.CreateClient().GetStringAsync("/health");
+
+    Assert.Contains("<tr><th>Status</th><td>Valid</td></tr>", html);
+    Assert.Contains("<tr><th>Run types</th><td>implement-ticket, add-tests, fix-flaky-test</td></tr>", html);
+  }
+
+  [Fact]
   public async Task Healthz_WhenCalled_ShouldAnswerOk()
   {
     Assert.Equal("ok", await app.CreateClient().GetStringAsync("/healthz"));
@@ -75,5 +84,33 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
     _ = app.Services; // starts the host
 
     Assert.True(File.Exists(Path.Combine(app.DataDirectory, "factory.db")));
+  }
+}
+
+/// <summary>REQ-010 AC7: the health page lists the problems of a broken configuration.</summary>
+public sealed class BrokenConfigurationHealthTests : IDisposable
+{
+  private readonly FactoryConfigCopy _copy = new();
+  private readonly DemoApp _app;
+
+  public BrokenConfigurationHealthTests()
+  {
+    _copy.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    _app = new DemoApp { ConfigDirectory = _copy.Directory };
+  }
+
+  public void Dispose()
+  {
+    _app.Dispose();
+    _copy.Dispose();
+  }
+
+  [Fact]
+  public async Task Health_WhenConfigurationHasProblems_ShouldListThem()
+  {
+    var html = await _app.CreateClient().GetStringAsync("/health");
+
+    Assert.Contains("1 problem(s)", html);
+    Assert.Contains("risk-zones.yaml: zone 1: tier &quot;critical&quot; must be high, medium or low", html);
   }
 }

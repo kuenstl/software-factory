@@ -5,6 +5,8 @@ using Factory.Connectors.Jira;
 using Factory.Connectors.TeamCity;
 using Factory.Core;
 using Factory.Core.Audit;
+using Factory.Core.Bundles;
+using Factory.Core.Configuration;
 using Factory.Core.Execution;
 using Factory.Core.Ports;
 using Factory.Core.Secrets;
@@ -30,6 +32,12 @@ public static class FactoryServiceCollectionExtensions
     services.AddDbContextFactory<FactoryDbContext>(db => db.UseSqlite($"Data Source={database}"));
     services.AddSingleton<IAuditLog, EfAuditLog>();
     services.AddSingleton<TicketSync>();
+
+    // Factory configuration and context bundles (REQ-010, REQ-011).
+    services.AddSingleton<IConfigVersionSource, GitConfigVersionSource>();
+    services.AddSingleton<FactoryConfigLoader>();
+    services.AddSingleton<FactoryConfigSource>();
+    services.AddSingleton(new BundleStore(Path.Combine(dataDirectory, "bundles")));
     return services;
   }
 

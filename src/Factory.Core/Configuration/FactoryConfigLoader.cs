@@ -1,0 +1,317 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Factory.Core.Bundles;
+using YamlDotNet.Core;
+using YamlDotNet.Serialization;
+using YamlDotNet.Serialization.NamingConventions;
+
+namespace Factory.Core.Configuration;
+
+/// <summary>The outcome of loading <c>factory/</c>: a configuration, or every problem found.</summary>
+public sealed record ConfigLoadResult(FactoryConfig? Config, IReadOnlyList<ConfigProblem> Problems)
+{
+  public bool IsValid => Config is not null;
+
+  /// <summary>The configuration, or <see cref="InvalidFactoryConfigException"/> listing the problems.</summary>
+  public FactoryConfig RequireValid() => Config ?? throw new InvalidFactoryConfigException(Problems);
+}
+
+/// <summary>
+/// Reads and validates <c>factory/</c> (REQ-010). Call it for every run: it
+/// caches nothing, so edits take effect at the next load. All problems are
+/// collected; a configuration is returned only when there are none.
+/// </summary>
+public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
+{
+  public const string RunTypesFile = "run-types.yaml";
+  public const string BudgetsFile = "budgets.yaml";
+  public const string RiskZonesFile = "risk-zones.yaml";
+
+  /// <summary>Files that must exist besides the three YAML files (used from milestones 5 and 7).</summary>
+  public static readonly IReadOnlyList<string> RequiredDocuments = ["refinement/system.md", "refinement/spec-template.md", "review/reviewer.md"];
+
+  private static readonly IDeserializer Yaml = new DeserializerBuilder()
+    .WithNamingConvention(CamelCaseNamingConvention.Instance)
+    .Build();
+
+  public async Task<ConfigLoadResult> LoadAsync(string directory, CancellationToken ct = default)
+  {
+    var problems = new List<ConfigProblem>();
+    if (!Directory.Exists(directory))
+    {
+      return new ConfigLoadResult(null, [new ConfigProblem(".", null, $"folder {directory} does not exist")]);
+    }
+
+    foreach (var document in RequiredDocuments.Where(d => !File.Exists(Path.Combine(directory, d))))
+    {
+      problems.Add(new ConfigProblem(document, null, "required file is missing"));
+    }
+
+    var budgets = ReadBudgets(Parse<Configuration.BudgetsFile>(directory, BudgetsFile, problems), problems);
+    var runTypes = ReadRunTypes(directory, Parse<Configuration.RunTypesFile>(directory, RunTypesFile, problems), budgets?.DefaultRunBudget, problems);
+    var zones = ReadRiskZones(Parse<Configuration.RiskZonesFile>(directory, RiskZonesFile, problems), problems);
+
+    if (problems.Count > 0 || budgets is null || runTypes is null || zones is null)
+    {
+      return new ConfigLoadResult(null, problems);
+    }
+
+    var version = await versions.GetVersionAsync(directory, ct);
+    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones), []);
+  }
+
+  private static T? Parse<T>(string directory, string file, List<ConfigProblem> problems)
+    where T : class
+  {
+    var path = Path.Combine(directory, file);
+    if (!File.Exists(path))
+    {
+      problems.Add(new ConfigProblem(file, null, "required file is missing"));
+      return null;
+    }
+
+    try
+    {
+      var parsed = Yaml.Deserialize<T?>(File.ReadAllText(path));
+      if (parsed is null)
+      {
+        problems.Add(new ConfigProblem(file, null, "file is empty"));
+      }
+
+      return parsed;
+    }
+    catch (YamlException e)
+    {
+      // YamlDotNet's marks are 1-based; the innermost exception names the real cause.
+      var cause = e.InnerException as YamlException ?? e;
+      problems.Add(new ConfigProblem(file, (int)e.Start.Line, cause.Message));
+      return null;
+    }
+  }
+
+  private static BudgetsConfig? ReadBudgets(BudgetsFile? file, List<ConfigProblem> problems)
+  {
+    if (file is null)
+    {
+      return null;
+    }
+
+    var count = problems.Count;
+    var night = file.Night;
+    if (night is null)
+    {
+      problems.Add(new ConfigProblem(BudgetsFile, null, "night is missing"));
+    }
+
+    var start = Time(night?.Start, "night.start", problems);
+    var end = Time(night?.End, "night.end", problems);
+    var maxRuns = Positive(night?.MaxRunsPerNight, "night.maxRunsPerNight", BudgetsFile, problems, required: true);
+    var maxParallel = Positive(night?.MaxParallelRuns, "night.maxParallelRuns", BudgetsFile, problems, required: true);
+    var defaults = Budget(file.DefaultRunBudget, null, "defaultRunBudget", BudgetsFile, problems);
+    return problems.Count > count || defaults is null
+      ? null
+      : new BudgetsConfig(new NightWindow(start, end, maxRuns!.Value, maxParallel!.Value), defaults);
+  }
+
+  private static IReadOnlyDictionary<string, RunTypeConfig>? ReadRunTypes(string directory, RunTypesFile? file, RunBudget? defaults, List<ConfigProblem> problems)
+  {
+    if (file is null)
+    {
+      return null;
+    }
+
+    if (file.RunTypes is not { Count: > 0 })
+    {
+      problems.Add(new ConfigProblem(RunTypesFile, null, "runTypes must name at least one run type"));
+      return null;
+    }
+
+    var result = new Dictionary<string, RunTypeConfig>(StringComparer.Ordinal);
+    foreach (var (name, entry) in file.RunTypes)
+    {
+      if (ReadRunType(directory, name, entry, defaults, problems) is { } runType)
+      {
+        result[name] = runType;
+      }
+    }
+
+    return result;
+  }
+
+  private static RunTypeConfig? ReadRunType(string directory, string name, RunTypeEntry? entry, RunBudget? defaults, List<ConfigProblem> problems)
+  {
+    var count = problems.Count;
+    void Problem(string message) => problems.Add(new ConfigProblem(RunTypesFile, null, $"run type {name}: {message}"));
+
+    if (!RunTypeName().IsMatch(name))
+    {
+      Problem("name must be lower-case letters, digits and hyphens");
+    }
+
+    if (entry is null)
+    {
+      Problem("has no settings");
+      return null;
+    }
+
+    var templates = new Dictionary<string, string>(StringComparer.Ordinal);
+    if (string.IsNullOrWhiteSpace(entry.Prompt))
+    {
+      Problem("prompt is missing");
+    }
+    else
+    {
+      var folder = Path.Combine(directory, "prompts", entry.Prompt);
+      if (!IsInside(directory, folder) || !Directory.Exists(folder))
+      {
+        Problem($"prompt folder prompts/{entry.Prompt} does not exist");
+      }
+      else
+      {
+        foreach (var file in Directory.EnumerateFiles(folder, "v*.md").Where(f => VersionFile().IsMatch(Path.GetFileName(f))).Order(StringComparer.Ordinal))
+        {
+          var text = File.ReadAllText(file);
+          var relative = $"prompts/{entry.Prompt}/{Path.GetFileName(file)}";
+          problems.AddRange(PromptTemplate.Check(text).Select(p => new ConfigProblem(relative, null, p)));
+          templates[Path.GetFileNameWithoutExtension(file)] = text;
+        }
+
+        if (templates.Count == 0)
+        {
+          Problem($"prompts/{entry.Prompt} has no template v1.md, v2.md, …");
+        }
+        else if (entry.DefaultPromptVersion is null || !templates.ContainsKey(entry.DefaultPromptVersion))
+        {
+          Problem($"defaultPromptVersion '{entry.DefaultPromptVersion}' is not one of {string.Join(", ", templates.Keys)}");
+        }
+      }
+    }
+
+    if (string.IsNullOrWhiteSpace(entry.TestCommand))
+    {
+      Problem("testCommand is missing");
+    }
+
+    Positive(entry.MaxPatchLines, $"run type {name}: maxPatchLines", RunTypesFile, problems, required: true);
+    foreach (var skill in entry.Skills ?? [])
+    {
+      var path = Path.Combine(directory, skill);
+      if (!skill.StartsWith("skills/", StringComparison.Ordinal) || !IsInside(directory, path) || !File.Exists(path))
+      {
+        Problem($"skill {skill} does not exist under skills/");
+      }
+    }
+
+    var budget = defaults is null ? null : Budget(entry.Budget, defaults, $"run type {name}: budget", RunTypesFile, problems);
+    if (problems.Count > count || budget is null)
+    {
+      return null;
+    }
+
+    return new RunTypeConfig(
+      name,
+      entry.Description ?? "",
+      entry.Prompt!,
+      entry.DefaultPromptVersion!,
+      templates,
+      entry.TestCommand!,
+      entry.DefinitionOfDone ?? [],
+      entry.AllowedTools ?? [],
+      entry.DeniedTools ?? [],
+      entry.ProtectedPaths ?? [],
+      entry.MaxPatchLines!.Value,
+      entry.Skills ?? [],
+      budget);
+  }
+
+  private static IReadOnlyList<RiskZone>? ReadRiskZones(RiskZonesFile? file, List<ConfigProblem> problems)
+  {
+    if (file is null)
+    {
+      return null;
+    }
+
+    var count = problems.Count;
+    var zones = new List<RiskZone>();
+    foreach (var (entry, index) in (file.Zones ?? []).Select((z, i) => (z, i + 1)))
+    {
+      void Problem(string message) => problems.Add(new ConfigProblem(RiskZonesFile, null, $"zone {index}: {message}"));
+      if (entry?.Paths is not { Count: > 0 } paths)
+      {
+        Problem("paths must list at least one glob");
+        continue;
+      }
+
+      if (!Enum.TryParse<ZoneTier>(entry.Tier, ignoreCase: true, out var tier) || !Enum.IsDefined(tier) || int.TryParse(entry.Tier, out _))
+      {
+        Problem($"tier \"{entry.Tier}\" must be high, medium or low");
+        continue;
+      }
+
+      zones.Add(new RiskZone(paths, tier, entry.Reason ?? ""));
+    }
+
+    return problems.Count > count ? null : zones;
+  }
+
+  // A run type's budget overrides the defaults field by field (REQ-010 business rule).
+  private static RunBudget? Budget(BudgetEntry? entry, RunBudget? defaults, string what, string file, List<ConfigProblem> problems)
+  {
+    if (entry is null && defaults is null)
+    {
+      problems.Add(new ConfigProblem(file, null, $"{what} is missing"));
+      return null;
+    }
+
+    var count = problems.Count;
+    var tokens = Positive(entry?.MaxTokens, $"{what}.maxTokens", file, problems, required: false) ?? defaults?.MaxTokens;
+    var requests = Positive(entry?.MaxPremiumRequests, $"{what}.maxPremiumRequests", file, problems, required: false) ?? defaults?.MaxPremiumRequests;
+    var timeout = Positive(entry?.TimeoutMinutes, $"{what}.timeoutMinutes", file, problems, required: defaults is null);
+    if (problems.Count > count)
+    {
+      return null;
+    }
+
+    return new RunBudget(tokens, requests, timeout is { } minutes ? TimeSpan.FromMinutes(minutes) : defaults!.Timeout);
+  }
+
+  private static int? Positive(int? value, string what, string file, List<ConfigProblem> problems, bool required)
+  {
+    if (value is null)
+    {
+      if (required)
+      {
+        problems.Add(new ConfigProblem(file, null, $"{what} is missing"));
+      }
+
+      return null;
+    }
+
+    if (value <= 0)
+    {
+      problems.Add(new ConfigProblem(file, null, $"{what} must be greater than 0 (is {value})"));
+    }
+
+    return value;
+  }
+
+  private static TimeOnly Time(string? value, string what, List<ConfigProblem> problems)
+  {
+    if (TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+    {
+      return time;
+    }
+
+    problems.Add(new ConfigProblem(BudgetsFile, null, $"{what} \"{value}\" must be a time HH:mm"));
+    return default;
+  }
+
+  private static bool IsInside(string directory, string path) =>
+    Path.GetFullPath(path).StartsWith(Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
+  [GeneratedRegex("^[a-z0-9][a-z0-9-]*$")]
+  private static partial Regex RunTypeName();
+
+  [GeneratedRegex(@"^v\d+\.md$")]
+  private static partial Regex VersionFile();
+}

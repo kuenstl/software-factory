@@ -25,7 +25,7 @@ and signs in a fixed dev user.
 | --- | --- |
 | 1. Skeleton and demo mode | Done |
 | 2. Connectors | Done |
-| 3. Factory configuration and context bundle | Not started |
+| 3. Factory configuration and context bundle | Done |
 | 4. Copilot SDK executor | Not started |
 | 5. Refinement chat | Not started |
 | 6. Planner, scheduler, patch guard, verification, results, morning report | Not started |

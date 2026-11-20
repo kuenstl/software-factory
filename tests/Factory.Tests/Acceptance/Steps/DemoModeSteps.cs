@@ -60,7 +60,7 @@ public sealed class DemoModeSteps : IDisposable
   }
 
   [Given("a context bundle for the demo ticket {word}")]
-  public void GivenAContextBundleForTheDemoTicket(string key) => _bundle = Bundles.For(key);
+  public void GivenAContextBundleForTheDemoTicket(string key) => _bundle = TestBundles.For(key);
 
   [When("the FakeExecutor runs it")]
   public async Task WhenTheFakeExecutorRunsIt() =>

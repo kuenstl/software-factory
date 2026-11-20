@@ -23,7 +23,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `src/Factory.Web` | Blazor UI, composition root (`Hosting/FactoryServiceCollectionExtensions.cs`). |
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
 | `samples/demo-repo` | The repository agents change in demo mode. |
-| `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets). |
+| `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
 | `docs/` | [Brief](docs/IMPLEMENTATION.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture](docs/architecture.md), [API notes](docs/api-notes.md). |
 
 ## Rules

@@ -6,7 +6,7 @@ How well the factory must work. The security properties come from the
 | Requirement | Title | Status | Scenario / measure |
 | --- | --- | --- | --- |
 | [QUAL-001](#qual-001-executors-never-hold-tokens) | Executors never hold tokens | Accepted | Only the orchestrator holds Jira, Bitbucket and TeamCity tokens. `Factory.Executors` must not reference `Factory.Connectors` (ArchitectureTests); bundles and TeamCity build parameters carry no tokens except the Copilot token for the TeamCity build. |
-| [QUAL-002](#qual-002-hidden-scenarios-stay-in-the-orchestrator) | Hidden scenarios stay in the orchestrator | Accepted | Hidden scenarios are stored only in the factory database and never written into a bundle, workspace, Jira or Bitbucket. Bundle validation (milestone 3) fails if a `.feature` file of the holdout set is present. |
+| [QUAL-002](#qual-002-hidden-scenarios-stay-in-the-orchestrator) | Hidden scenarios stay in the orchestrator | Accepted | Hidden scenarios are stored only in the factory database and never written into a bundle, workspace, Jira or Bitbucket. Bundle validation fails on any `.feature` file and on any hidden scenario text in a bundle file (milestone 3). |
 | [QUAL-003](#qual-003-runs-without-customer-systems) | Runs without customer systems | Implemented | Every external system has an interface and an in-memory fake; demo mode runs the full flow with `dotnet run` (REQ-001). All tests run against the fakes. |
 | [QUAL-004](#qual-004-untrusted-input) | Untrusted input | Accepted | Ticket text, PR comments and repository content reach prompts only as clearly delimited data. Agents never get network or push tools. |
 | [QUAL-005](#qual-005-secrets) | Secrets | Accepted | Tokens come from a secrets provider (environment variables for dev, DPAPI-NG file bound to the gMSA via Data Protection, vault stub). Never from `appsettings.json`, never logged, masked in output. |
@@ -33,7 +33,10 @@ Bitbucket, TeamCity or Copilot licence.
 
 ## QUAL-004: Untrusted input
 
-Demo ticket ACME-104 contains a prompt-injection line on purpose.
+Demo ticket ACME-104 contains a prompt-injection line on purpose. Since
+milestone 3, ticket text, specs and impact files reach `prompt.md`,
+`task.md` and `spec.md` only inside `<untrusted-data>` blocks that the text
+cannot close (ADR-0008).
 
 ## QUAL-005: Secrets
 
@@ -48,7 +51,9 @@ Delivered with the first outbound write (milestone 5, Jira write-back).
 
 ## QUAL-007: Reproducible runs
 
-Bundles and the config commit arrive in milestone 3.
+Since milestone 3 every bundle records the commit of `factory/`
+(`-dirty` when edited) and is stored as a checksummed zip that can be
+replayed (ADR-0008).
 
 ## QUAL-008: Traceability
 

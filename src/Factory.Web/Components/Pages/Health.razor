@@ -4,6 +4,7 @@
 @inject Factory.Core.Ports.IIssueTracker Jira
 @inject Factory.Core.Ports.ISourceControl Bitbucket
 @inject Factory.Core.Ports.IBuildServer TeamCity
+@inject Factory.Web.Hosting.FactoryConfigSource ConfigSource
 
 <PageTitle>Health &amp; settings · Software Factory</PageTitle>
 
@@ -20,3 +21,39 @@
     <tr><th>Executors</th><td>@string.Join(", ", Executors.Select(e => e.Name))</td></tr>
   </tbody>
 </table>
+
+<h2>Factory configuration</h2>
+@if (_config is null)
+{
+  <p>Loading…</p>
+}
+else
+{
+  <table class="table" id="factory-config">
+    <tbody>
+      <tr><th>Folder</th><td><code>@ConfigSource.Directory</code></td></tr>
+      <tr><th>Commit</th><td><code>@(_config.Config?.Version ?? "—")</code></td></tr>
+      <tr><th>Status</th><td>@(_config.IsValid ? "Valid" : $"{_config.Problems.Count} problem(s)")</td></tr>
+      @if (_config.Config is { } config)
+      {
+        <tr><th>Run types</th><td>@string.Join(", ", config.RunTypes.Keys)</td></tr>
+        <tr><th>Night</th><td>@config.Budgets.Night.Start–@config.Budgets.Night.End, at most @config.Budgets.Night.MaxRunsPerNight runs, @config.Budgets.Night.MaxParallelRuns in parallel</td></tr>
+      }
+    </tbody>
+  </table>
+  @if (!_config.IsValid)
+  {
+    <ul class="problems" id="config-problems">
+      @foreach (var problem in _config.Problems)
+      {
+        <li><code>@problem</code></li>
+      }
+    </ul>
+  }
+}
+
+@code {
+  private Factory.Core.Configuration.ConfigLoadResult? _config;
+
+  protected override async Task OnInitializedAsync() => _config = await ConfigSource.LoadAsync();
+}

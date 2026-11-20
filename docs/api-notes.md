@@ -109,6 +109,13 @@ Notes for milestone 8:
 - Tokens come from `ISecretProvider` by name (`jira-token`, `bitbucket-token`, `teamcity-token`), added by `BearerTokenHandler` per request. Each client is registered with `RedactLoggedHeaders(_ => true)`, so `IHttpClientFactory`'s request logging never writes a header value.
 - 404 → `null` for reads documented to return "nothing", `KeyNotFoundException` otherwise; other errors → `ConnectorException` with the server's messages, never a token.
 
+## YamlDotNet (milestone 3)
+
+`YamlDotNet` 18.1.0 (MIT, published 2026-06-26, targets net10.0), used only in
+`FactoryConfigLoader`: `new DeserializerBuilder().WithNamingConvention(CamelCaseNamingConvention.Instance).Build().Deserialize<T>(text)`.
+Checked by the tests: unknown keys throw `YamlException` (no `IgnoreUnmatchedProperties`),
+and `YamlException.Start.Line` is 1-based (a syntax error on line 3 reports 3).
+
 ## GitHub Copilot SDK
 
 Not used yet. A NuGet package `GitHub.Copilot.SDK` exists (latest stable seen

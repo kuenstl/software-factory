@@ -13,8 +13,8 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-007](functional/REQ-007-risk-based-review.md) | Risk-based review and review board | Proposed | 7 |
 | [REQ-008](functional/REQ-008-health-and-settings.md) | Health and settings | Proposed | 9 |
 | [REQ-009](functional/REQ-009-audit-log.md) | Audit log | Proposed | 9 |
-| [REQ-010](functional/REQ-010-factory-configuration.md) | Factory configuration | Proposed | 3 |
-| [REQ-011](functional/REQ-011-context-bundle.md) | Context bundle | Proposed | 3 |
+| [REQ-010](functional/REQ-010-factory-configuration.md) | Factory configuration | Implemented | 3 |
+| [REQ-011](functional/REQ-011-context-bundle.md) | Context bundle | Implemented | 3 |
 | [REQ-012](functional/REQ-012-patch-guard.md) | Patch guard | Proposed | 6 |
 | [REQ-013](functional/REQ-013-verification.md) | Verification with hidden scenarios | Proposed | 6 |
 | [REQ-014](functional/REQ-014-executors.md) | Executors | Proposed | 4 |
