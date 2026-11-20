@@ -5,6 +5,16 @@
   <ItemGroup>
     <ProjectReference Include="..\Factory.Core\Factory.Core.csproj" />
   </ItemGroup>
+  <PropertyGroup>
+    <!-- The SDK package downloads the Copilot CLI runtime from GitHub at build time.
+         Off by default so builds and tests stay offline; the orchestrator VM points
+         Factory:Executors:CopilotSdk:CliPath at an installed CLI (docs/copilot-executor.md).
+         Build with -p:CopilotSkipCliDownload=false to bundle the runtime instead. -->
+    <CopilotSkipCliDownload Condition="'$(CopilotSkipCliDownload)' == ''">true</CopilotSkipCliDownload>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="GitHub.Copilot.SDK" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Fake\Patches\*.diff" />
   </ItemGroup>

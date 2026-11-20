@@ -17,6 +17,6 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-011](functional/REQ-011-context-bundle.md) | Context bundle | Implemented | 3 |
 | [REQ-012](functional/REQ-012-patch-guard.md) | Patch guard | Proposed | 6 |
 | [REQ-013](functional/REQ-013-verification.md) | Verification with hidden scenarios | Proposed | 6 |
-| [REQ-014](functional/REQ-014-executors.md) | Executors | Proposed | 4 |
+| [REQ-014](functional/REQ-014-executors.md) | Executors | Accepted | 4, 8 |
 | [REQ-015](functional/REQ-015-connectors.md) | Real connectors | Implemented | 2 |
 | [REQ-016](functional/REQ-016-needs-you-overview.md) | "Needs you" overview | Implemented | UI |

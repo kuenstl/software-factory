@@ -14,3 +14,4 @@ below. Never edit the decision of an accepted ADR; supersede it.
 | [ADR-0007](0007-connectors-rest-git-and-recordings.md) | Connectors over plain HttpClient, pushes with git, recordings from vendor docs | Accepted |
 | [ADR-0008](0008-factory-configuration-and-bundles.md) | Factory configuration in YAML and Markdown, bundles as validated folder plus zip | Accepted |
 | [ADR-0009](0009-ui-in-the-company-brand.md) | The UI follows the Künstl brand, with self-hosted fonts and a "Needs you" overview | Accepted |
+| [ADR-0010](0010-copilot-sdk-executor.md) | Copilot SDK executor with a local source repository and a policy in code | Accepted |

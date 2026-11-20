@@ -7,6 +7,8 @@
 | Context bundle | The single input of an executor: `task.md`, `spec.md`, `prompt.md`, `impact-files.txt`, `run.json`, `skills/`. |
 | Hidden scenarios | Holdout set of Gherkin scenarios per ticket. Stored only in the orchestrator; used to score a run afterwards. |
 | Run | One execution of one run type with one prompt version for one ticket. |
+| Source repository | A local git repository the orchestrator keeps in sync with Bitbucket; executors clone workspaces from it without a token. |
+| Tool policy | The per-run rules that decide every tool request of an agent (ToolPolicy). |
 | Run type | Entry of `factory/run-types.yaml`: prompt, allowed tools, protected paths, budgets (e.g. `implement-ticket`). |
 | Night | The window in which planned runs start; groups runs in the morning report. |
 | Patch guard | Checks a patch before anything is pushed (protected paths, weakened tests, size). |

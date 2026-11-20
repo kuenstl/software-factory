@@ -11,11 +11,19 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   /// <summary>A factory/ folder other than this repository's, e.g. a broken copy.</summary>
   public string? ConfigDirectory { get; init; }
 
+  /// <summary>Registers the CopilotSdkExecutor (it is never started in tests).</summary>
+  public bool CopilotSdkEnabled { get; init; }
+
   protected override void ConfigureWebHost(IWebHostBuilder builder)
   {
     // UseSetting, not ConfigureAppConfiguration: Program.cs reads these before Build().
     builder.UseSetting("Factory:Mode", "Demo");
     builder.UseSetting("Factory:DataDirectory", _data.Path);
+    if (CopilotSdkEnabled)
+    {
+      builder.UseSetting("Factory:Executors:CopilotSdk:Enabled", "true");
+    }
+
     if (ConfigDirectory is not null)
     {
       builder.UseSetting("Factory:ConfigDirectory", ConfigDirectory);

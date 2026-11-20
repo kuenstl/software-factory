@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Manual check of the CopilotSdkExecutor against the demo repository (docs/copilot-executor.md).
+       Needs a Copilot login; not part of the automated tests. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <CopilotSkipCliDownload Condition="'$(CopilotSkipCliDownload)' == ''">true</CopilotSkipCliDownload>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Factory.Core\Factory.Core.csproj" />
+    <ProjectReference Include="..\..\src\Factory.Executors\Factory.Executors.csproj" />
+  </ItemGroup>
+</Project>

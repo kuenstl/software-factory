@@ -94,3 +94,27 @@ public class EnvironmentSecretProviderTests
     Assert.Equal("no-such-secret-5d1e", error.SecretName);
   }
 }
+
+/// <summary>REQ-014: the Copilot SDK executor is registered only when configured.</summary>
+public sealed class ExecutorWiringTests
+{
+  [Fact]
+  public void Executors_WhenCopilotSdkIsNotEnabled_ShouldOnlyOfferTheFakeExecutor()
+  {
+    using var app = new DemoApp();
+
+    var names = app.Services.GetServices<Factory.Core.Execution.IExecutor>().Select(e => e.Name);
+
+    Assert.Equal(["fake"], names);
+  }
+
+  [Fact]
+  public void Executors_WhenCopilotSdkIsEnabled_ShouldOfferItBesideTheFakeExecutor()
+  {
+    using var app = new DemoApp { CopilotSdkEnabled = true };
+
+    var names = app.Services.GetServices<Factory.Core.Execution.IExecutor>().Select(e => e.Name).Order();
+
+    Assert.Equal(["copilot-sdk", "fake"], names);
+  }
+}

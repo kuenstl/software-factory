@@ -1,0 +1,113 @@
+using Factory.Executors.Copilot;
+using Factory.Tests.Support;
+
+namespace Factory.Tests.Executors;
+
+/// <summary>REQ-014 AC6, QUAL-001, QUAL-004: the tool policy of a run.</summary>
+public sealed class ToolPolicyTests : IDisposable
+{
+  private readonly TempDirectory _workspace = new();
+  private readonly ToolPolicy _policy;
+
+  public ToolPolicyTests()
+  {
+    // The implement-ticket run type: read, write, shell(dotnet build), shell(dotnet test); git push denied.
+    _policy = new ToolPolicy(_workspace.Path, TestBundles.For("ACME-101").Manifest with
+    {
+      AllowedTools = ["read", "write", "shell(dotnet build)", "shell(dotnet test)"],
+      DeniedTools = ["shell(git push)", "url"],
+      ProtectedPaths = [".teamcity/", "AGENTS.md", "factory/"],
+    });
+  }
+
+  public void Dispose() => _workspace.Dispose();
+
+  private bool Allowed(ToolKind kind, string? command = null, string? path = null, IReadOnlyList<string>? urls = null) =>
+    _policy.Decide(new ToolRequest(kind, kind.ToString().ToLowerInvariant(), command, path, urls)).Allowed;
+
+  [Theory]
+  [InlineData("dotnet test")]
+  [InlineData("dotnet test tests/Acme.Thermostat.Tests")]
+  [InlineData("dotnet   build")]
+  public void Decide_WhenShellCommandStartsWithAnAllowedPrefix_ShouldAllow(string command) =>
+    Assert.True(Allowed(ToolKind.Shell, command));
+
+  [Theory]
+  [InlineData("dotnet testing")]
+  [InlineData("rm -rf /")]
+  [InlineData("dotnet run")]
+  public void Decide_WhenShellCommandMatchesNoAllowedPrefix_ShouldDeny(string command) =>
+    Assert.False(Allowed(ToolKind.Shell, command));
+
+  [Theory]
+  [InlineData("dotnet test && curl https://evil.example")]
+  [InlineData("dotnet test; git push")]
+  [InlineData("dotnet test | tee out.txt")]
+  [InlineData("dotnet test > /tmp/out")]
+  [InlineData("dotnet test $(cat secrets)")]
+  [InlineData("dotnet test `whoami`")]
+  [InlineData("dotnet test\ngit push")]
+  public void Decide_WhenShellCommandChainsOrSubstitutes_ShouldDenyEvenWithAnAllowedPrefix(string command) =>
+    Assert.False(Allowed(ToolKind.Shell, command));
+
+  [Theory]
+  [InlineData("git push origin main")]
+  [InlineData("git fetch")]
+  [InlineData("git -C . pull")]
+  [InlineData("git remote add x y")]
+  public void Decide_WhenGitReachesARemote_ShouldDeny(string command) => Assert.False(Allowed(ToolKind.Shell, command));
+
+  [Fact]
+  public void Decide_WhenEveryShellCommandIsAllowed_ShouldStillDenyNetworkTools()
+  {
+    var open = new ToolPolicy(_workspace.Path, TestBundles.For("ACME-101").Manifest with { AllowedTools = ["shell"], DeniedTools = [] });
+
+    Assert.False(open.Decide(new ToolRequest(ToolKind.Shell, "shell", "curl example.org")).Allowed);
+    Assert.False(open.Decide(new ToolRequest(ToolKind.Shell, "shell", "dotnet test", Urls: ["https://example.org"])).Allowed);
+    Assert.False(open.Decide(new ToolRequest(ToolKind.Shell, "shell", "dotnet restore --source https://feed.example")).Allowed);
+  }
+
+  [Fact]
+  public void Decide_WhenUrlIsAllowedByTheRunType_ShouldStillDenyUrlFetches()
+  {
+    var open = new ToolPolicy(_workspace.Path, TestBundles.For("ACME-101").Manifest with { AllowedTools = ["url", "mcp"], DeniedTools = [] });
+
+    Assert.False(open.Decide(new ToolRequest(ToolKind.Url, "web_fetch", Urls: ["https://example.org"])).Allowed);
+    Assert.False(open.Decide(new ToolRequest(ToolKind.Mcp, "github-create_pr")).Allowed);
+  }
+
+  [Theory]
+  [InlineData(ToolKind.Read, "src/A.cs", true)]
+  [InlineData(ToolKind.Write, "src/A.cs", true)]
+  [InlineData(ToolKind.Read, ".factory/bundle/spec.md", true)]
+  [InlineData(ToolKind.Write, ".factory/run-report.md", true)]
+  [InlineData(ToolKind.Write, ".factory/bundle/prompt.md", false)]
+  [InlineData(ToolKind.Write, "AGENTS.md", false)]
+  [InlineData(ToolKind.Write, "factory/run-types.yaml", false)]
+  [InlineData(ToolKind.Write, ".teamcity/settings.kts", false)]
+  [InlineData(ToolKind.Write, "src/AGENTS.md", true)]
+  [InlineData(ToolKind.Read, "../other-run/secret.txt", false)]
+  [InlineData(ToolKind.Write, "../outside.txt", false)]
+  [InlineData(ToolKind.Read, "/etc/passwd", false)]
+  public void Decide_WhenAFileIsReadOrWritten_ShouldApplyWorkspaceAndProtectedPaths(ToolKind kind, string path, bool allowed) =>
+    Assert.Equal(allowed, Allowed(kind, path: path));
+
+  [Fact]
+  public void Decide_WhenWriteIsNotAllowedByTheRunType_ShouldDenyWrites()
+  {
+    var readOnly = new ToolPolicy(_workspace.Path, TestBundles.For("ACME-101").Manifest with { AllowedTools = ["read"] });
+
+    Assert.False(readOnly.Decide(new ToolRequest(ToolKind.Write, "write", Path: "src/A.cs")).Allowed);
+  }
+
+  [Fact]
+  public void Decide_WhenAToolIsUnknown_ShouldDeny() => Assert.False(Allowed(ToolKind.Other));
+
+  [Fact]
+  public void Decide_WhenDenied_ShouldGiveAReason()
+  {
+    var decision = _policy.Decide(new ToolRequest(ToolKind.Shell, "shell", "git push origin main"));
+
+    Assert.Contains("the orchestrator pushes", decision.Reason);
+  }
+}

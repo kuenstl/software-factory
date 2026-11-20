@@ -20,7 +20,7 @@ match the requirement's own file and index row (DocumentationTests).
 | [REQ-011](functional/REQ-011-context-bundle.md) | Implemented | `Acceptance/Features/ContextBundle.feature` | `Bundles/BundleStoreTests`, `Bundles/BundleValidatorTests` | `Factory.Core/Bundles/*` |
 | [REQ-012](functional/REQ-012-patch-guard.md) | Proposed | — | — | — |
 | [REQ-013](functional/REQ-013-verification.md) | Proposed | — | — | — |
-| [REQ-014](functional/REQ-014-executors.md) | Proposed | — | — | `Factory.Core/Execution/IExecutor.cs` (contract only) |
+| [REQ-014](functional/REQ-014-executors.md) | Accepted | `Acceptance/Features/CopilotSdkExecutor.feature` | `Executors/ToolPolicyTests`, `Executors/CopilotSdkExecutorTests` | `Factory.Executors/Copilot/*`; TeamCityExecutor in milestone 8 |
 | [REQ-016](functional/REQ-016-needs-you-overview.md) | Implemented | `Acceptance/Features/NeedsYou.feature` | `Domain/AttentionTests`, `Web/DemoModeTests` | `Factory.Core/Domain/Attention.cs`, `Pages/Home.razor`, `Layout/NavMenu.razor` |
 | [REQ-015](functional/REQ-015-connectors.md) | Implemented | `Acceptance/Features/Connectors.feature` | `Connectors/Contracts/*`, `Connectors/JiraClientTests`, `Connectors/BitbucketClientTests`, `Connectors/TeamCityClientTests`, `Connectors/GitCliPusherTests`, `Web/ConnectorWiringTests` | `Factory.Connectors/Jira/*`, `Factory.Connectors/Bitbucket/*`, `Factory.Connectors/TeamCity/*`, `Factory.Connectors/Http/*`, `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`) |
 
@@ -28,10 +28,10 @@ match the requirement's own file and index row (DocumentationTests).
 
 | Requirement | Status | Verified by |
 | --- | --- | --- |
-| [QUAL-001](quality-requirements.md#qual-001-executors-never-hold-tokens) | Accepted | `Architecture/ArchitectureTests` (project and assembly references) |
+| [QUAL-001](quality-requirements.md#qual-001-executors-never-hold-tokens) | Accepted | `Architecture/ArchitectureTests` (project and assembly references), `Executors/ToolPolicyTests` (no remote git), `CopilotSdkExecutor.feature` |
 | [QUAL-002](quality-requirements.md#qual-002-hidden-scenarios-stay-in-the-orchestrator) | Accepted | `ContextBundle.feature`, `Bundles/BundleStoreTests`, `Bundles/BundleValidatorTests`; storage of hidden scenarios with the refinement in milestone 5 |
 | [QUAL-003](quality-requirements.md#qual-003-runs-without-customer-systems) | Implemented | `DemoMode.feature`, `Web/DemoModeTests` |
-| [QUAL-004](quality-requirements.md#qual-004-untrusted-input) | Accepted | `FactoryConfiguration.feature`, `Configuration/PromptTemplateTests`, `Bundles/BundleStoreTests` (task.md); executor tool limits in milestone 4 |
+| [QUAL-004](quality-requirements.md#qual-004-untrusted-input) | Accepted | `FactoryConfiguration.feature`, `Configuration/PromptTemplateTests`, `Bundles/BundleStoreTests` (task.md), `Executors/ToolPolicyTests`, `CopilotSdkExecutor.feature` |
 | [QUAL-005](quality-requirements.md#qual-005-secrets) | Accepted | `Web/ConnectorWiringTests`, `Web/EnvironmentSecretProviderTests`, `Connectors/GitCliPusherTests` (token masking); DPAPI-NG provider in milestone 9 |
 | [QUAL-006](quality-requirements.md#qual-006-one-audited-write-path) | Accepted | — (milestone 5) |
 | [QUAL-007](quality-requirements.md#qual-007-reproducible-runs) | Accepted | `Connectors/Contracts/InMemoryContractTests` (deterministic commits), `Web/GitConfigVersionSourceTests`, `ContextBundle.feature` (replay) |

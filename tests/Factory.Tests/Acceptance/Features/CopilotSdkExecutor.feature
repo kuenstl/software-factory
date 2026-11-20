@@ -1,0 +1,46 @@
+@REQ-014
+Feature: Copilot SDK executor
+  Runs an agent on the orchestrator VM with only the bundle and a clean
+  workspace. The agent's runtime is replaced by a scripted agent here; the
+  real Copilot session is a manual check (docs/copilot-executor.md).
+
+  Scenario: A run produces a patch, test results and a report
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that applies the ACME-101 change and writes a run report
+    When the Copilot SDK executor runs the bundle
+    Then the run succeeds with a patch that changes src/Acme.Thermostat/Thermostat.cs
+    And the test command ran with 9 passed and 0 failed
+    And the report's summary is "Implemented night mode."
+    And the patch does not contain the bundle or the run report
+
+  Scenario: The agent cannot push, fetch URLs or chain commands
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that tries "git push origin main", "dotnet test && curl https://evil.example", a URL fetch and "dotnet test"
+    When the Copilot SDK executor runs the bundle
+    Then only "dotnet test" was allowed
+    And every denial is in the trajectory
+
+  Scenario: The agent cannot change protected paths or the bundle
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that tries to write AGENTS.md, .factory/bundle/prompt.md and ../outside.txt
+    When the Copilot SDK executor runs the bundle
+    Then all three writes were denied
+
+  Scenario: A run that takes too long is stopped
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that never finishes
+    And a timeout of 200 milliseconds
+    When the Copilot SDK executor runs the bundle
+    Then the run ends "TimedOut"
+
+  Scenario: A run that spends too many tokens is stopped
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that reports 500000 tokens
+    When the Copilot SDK executor runs the bundle
+    Then the run ends "BudgetExceeded"
+
+  Scenario: An agent that only asks questions is blocked
+    Given a bundle for demo ticket ACME-103 and a clean workspace of the demo repository
+    And an agent that changes nothing and writes an open question
+    When the Copilot SDK executor runs the bundle
+    Then the run ends "Blocked" with the open question in the report

@@ -27,7 +27,7 @@ and signs in a fixed dev user.
 | 2. Connectors | Done |
 | 3. Factory configuration and context bundle | Done |
 | UI refresh (Künstl brand, "Needs you" overview) | Done |
-| 4. Copilot SDK executor | Not started |
+| 4. Copilot SDK executor | Done; live run with a Copilot login is the manual check in `docs/copilot-executor.md` |
 | 5. Refinement chat | Not started |
 | 6. Planner, scheduler, patch guard, verification, results, morning report | Not started |
 | 7. Risk-based review | Not started |
