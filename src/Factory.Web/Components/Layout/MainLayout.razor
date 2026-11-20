@@ -2,17 +2,16 @@
 @inject Microsoft.Extensions.Options.IOptions<FactoryOptions> Options
 
 <div class="shell">
-  <aside class="rail">
-    <div class="lattice-band" aria-hidden="true"></div>
+  <aside class="sidebar">
     <a class="brand" href=""><GitterwerkMark /><span>Software Factory</span></a>
     <NavMenu />
-    <div class="rail-foot">
+    <div class="sidebar-foot">
       @if (Options.Value.Mode == FactoryMode.Demo)
       {
         <span class="mode" title="Jira, Bitbucket and TeamCity are in-memory fakes">Demo mode</span>
       }
       <AuthorizeView>
-        <span>Signed in as <strong>@context.User.Identity?.Name</strong></span>
+        <span class="user">Signed in as <strong>@context.User.Identity?.Name</strong></span>
       </AuthorizeView>
     </div>
   </aside>
@@ -26,5 +25,5 @@
 <div id="blazor-error-ui" data-nosnippet>
   Something went wrong on this page.
   <a href="." class="reload">Reload</a>
-  <span class="dismiss" role="button" aria-label="Dismiss">×</span>
+  <span class="dismiss" role="button" aria-label="Dismiss"><Icon Name="x" /></span>
 </div>

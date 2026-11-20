@@ -1,263 +1,157 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-20T13:00:00Z",
+  "generatedAt": "2026-11-20T12:00:00Z",
   "title": "Design System: Software Factory",
   "extensions": {
     "colorMeta": {
-      "green": {
-        "role": "primary",
-        "displayName": "Künstl green",
-        "canonical": "#1f4d3a",
-        "tonalRamp": [
-          "#163729",
-          "#255b44",
-          "#337f60",
-          "#42a47b",
-          "#6ec4a1",
-          "#a4dac4",
-          "#d0ece0",
-          "#edf8f3"
-        ]
-      },
-      "green-deep": {
-        "role": "primary",
-        "displayName": "Green deep",
-        "canonical": "#163a2b",
-        "tonalRamp": [
-          "#153729",
-          "#235c45",
-          "#318160",
-          "#3fa67b",
-          "#6bc7a1",
-          "#a3dcc4",
-          "#cfede0",
-          "#edf8f3"
-        ]
-      },
-      "mist": {
-        "role": "secondary",
-        "displayName": "Mist",
-        "canonical": "#cfe0d6",
-        "tonalRamp": [
-          "#1e2e25",
-          "#324d3d",
-          "#466c56",
-          "#5a8b6e",
-          "#83af95",
-          "#b2cdbd",
-          "#d7e5dd",
-          "#f0f5f2"
-        ]
-      },
-      "tint": {
-        "role": "secondary",
-        "displayName": "Tint",
-        "canonical": "#e9efeb",
-        "tonalRamp": [
-          "#202c24",
-          "#364a3c",
-          "#4b6755",
-          "#61856d",
-          "#89a994",
-          "#b5c9bc",
-          "#d9e3dc",
-          "#f0f4f2"
-        ]
-      },
-      "ink": {
-        "role": "neutral",
-        "displayName": "Ink",
-        "canonical": "#141414",
-        "tonalRamp": [
-          "#262626",
-          "#404040",
-          "#595959",
-          "#737373",
-          "#999999",
-          "#bfbfbf",
-          "#dedede",
-          "#f2f2f2"
-        ]
-      },
-      "stone": {
-        "role": "neutral",
-        "displayName": "Stone",
-        "canonical": "#575c58",
-        "tonalRamp": [
-          "#252726",
-          "#3e423f",
-          "#575c58",
-          "#707671",
-          "#969c97",
-          "#bdc1be",
-          "#dddfdd",
-          "#f2f3f2"
-        ]
-      },
-      "paper": {
-        "role": "neutral",
-        "displayName": "Paper",
-        "canonical": "#ffffff",
-        "tonalRamp": [
-          "#262626",
-          "#404040",
-          "#595959",
-          "#737373",
-          "#999999",
-          "#bfbfbf",
-          "#dedede",
-          "#f2f2f2"
-        ]
-      },
-      "critical": {
-        "role": "state",
-        "displayName": "Critical",
-        "canonical": "#a8261d",
-        "tonalRamp": [
-          "#410f0b",
-          "#6d1913",
-          "#98221a",
-          "#c42c22",
-          "#e15a51",
-          "#ec9892",
-          "#f5c9c6",
-          "#fbeae9"
-        ]
-      },
-      "warning": {
-        "role": "state",
-        "displayName": "Warning",
-        "canonical": "#8a5a00",
-        "tonalRamp": [
-          "#4c3200",
-          "#805300",
-          "#b27400",
-          "#e69600",
-          "#ffb833",
-          "#ffd380",
-          "#ffe8bd",
-          "#fff6e5"
-        ]
-      }
+      "green": { "role": "primary", "displayName": "Künstl Green", "canonical": "#1f4d3a", "cssVar": "--green / --accent / --accent-text (light)", "tonalRamp": ["#0b1d15", "#163a2b", "#1f4d3a", "#2f7a58", "#38916a", "#8fd0ae", "#c6e6d4", "#e6f0ea"] },
+      "green-deep": { "role": "primary", "displayName": "Deep Künstl Green", "canonical": "#163a2b", "cssVar": "--green-deep / --accent-hover (light)", "tonalRamp": ["#0b1d15", "#163a2b", "#1f4d3a", "#2f7a58", "#38916a", "#8fd0ae", "#c6e6d4", "#e6f0ea"] },
+      "accent-soft": { "role": "primary", "displayName": "Green Wash", "canonical": "#e6f0ea", "cssVar": "--accent-soft", "darkValue": "#17291f" },
+      "focus": { "role": "primary", "displayName": "Signal Green", "canonical": "#2f7a58", "cssVar": "--focus", "darkValue": "#8fd0ae" },
+      "canvas": { "role": "neutral", "displayName": "Paper Canvas", "canonical": "#fbfcfb", "cssVar": "--canvas", "darkValue": "#0d110f", "tonalRamp": ["#121a16", "#252e2a", "#5a6560", "#66706b", "#c8d0cc", "#e1e6e3", "#f3f6f4", "#fbfcfb"] },
+      "sidebar": { "role": "neutral", "displayName": "Sidebar Mist", "canonical": "#f3f6f4", "cssVar": "--sidebar", "darkValue": "#111613" },
+      "surface": { "role": "neutral", "displayName": "Panel White", "canonical": "#ffffff", "cssVar": "--surface", "darkValue": "#151b18" },
+      "surface-hover": { "role": "neutral", "displayName": "Row Hover", "canonical": "#f6f8f7", "cssVar": "--surface-hover", "darkValue": "#1b2420" },
+      "border": { "role": "neutral", "displayName": "Hairline", "canonical": "#e1e6e3", "cssVar": "--border", "darkValue": "#252e2a" },
+      "border-strong": { "role": "neutral", "displayName": "Strong Hairline", "canonical": "#c8d0cc", "cssVar": "--border-strong", "darkValue": "#35403b" },
+      "text": { "role": "neutral", "displayName": "Ink", "canonical": "#121a16", "cssVar": "--text", "darkValue": "#e6ebe8" },
+      "muted": { "role": "neutral", "displayName": "Slate", "canonical": "#5a6560", "cssVar": "--muted", "darkValue": "#9da8a2" },
+      "faint": { "role": "neutral", "displayName": "Faint Slate", "canonical": "#66706b", "cssVar": "--faint", "darkValue": "#7f8a84" },
+      "critical": { "role": "critical", "displayName": "Problem Red", "canonical": "#b42318", "cssVar": "--critical", "darkValue": "#ff9b91", "tonalRamp": ["#3d0b07", "#5c2a25", "#7f1910", "#b42318", "#d9584c", "#ff9b91", "#f4c7c1", "#fdf1ef"] },
+      "critical-soft": { "role": "critical", "displayName": "Problem Wash", "canonical": "#fdf1ef", "cssVar": "--critical-soft", "darkValue": "#2b1614" },
+      "critical-border": { "role": "critical", "displayName": "Problem Edge", "canonical": "#f4c7c1", "cssVar": "--critical-border", "darkValue": "#5c2a25" }
     },
     "typographyMeta": {
-      "display": {
-        "displayName": "Display",
-        "purpose": "Page titles."
-      },
-      "heading": {
-        "displayName": "Heading",
-        "purpose": "Section titles, inbox subjects, keys."
-      },
-      "label": {
-        "displayName": "Label",
-        "purpose": "Uppercase tracked labels: table headers, buttons, tallies."
-      },
-      "body": {
-        "displayName": "Body",
-        "purpose": "Reading text at 17px for desk and projector."
-      },
-      "code": {
-        "displayName": "Code",
-        "purpose": "Paths, commit ids, audit actions."
-      }
+      "headline": { "displayName": "Headline", "cssVar": "--text-xl", "purpose": "Page h1, one per page, followed by a tally pill." },
+      "title": { "displayName": "Title", "cssVar": "--text-lg", "purpose": "Section h2 such as Tickets." },
+      "body": { "displayName": "Body", "cssVar": "--text-md", "purpose": "All reading text, leads, cells, nav labels; never below 16px." },
+      "label": { "displayName": "Label", "cssVar": "--text-sm", "purpose": "Buttons, table headers, tallies, sidebar foot." },
+      "caption": { "displayName": "Caption", "cssVar": "--text-xs", "purpose": "Counts, nav group labels, mode badge, nav stage numerals." },
+      "mono": { "displayName": "Mono", "cssVar": "--font-mono", "purpose": "Ticket keys, commits, paths, actions, times only." }
     },
-    "shadows": [],
+    "shadows": [
+      { "name": "rest", "value": "0 1px 2px rgba(18, 26, 22, 0.05)", "dark": "none", "cssVar": "--shadow", "purpose": "Panels, inbox, table wrapper, default buttons." },
+      { "name": "raised", "value": "0 1px 2px rgba(18, 26, 22, 0.06), 0 4px 12px -4px rgba(18, 26, 22, 0.08)", "dark": "0 4px 16px -4px rgba(0, 0, 0, 0.5)", "cssVar": "--shadow-raised", "purpose": "Modal dialogs only (reconnect dialog)." }
+    ],
     "motion": [
-      {
-        "name": "button-fill",
-        "value": "150ms ease-out",
-        "purpose": "Background and colour change on button hover."
-      }
+      { "name": "state-change", "value": "150ms ease-out", "purpose": "Background, border, colour changes on hover for nav items, rows and buttons." },
+      { "name": "chevron-nudge", "value": "transform translateX(2px) 150ms ease-out", "purpose": "Button chevron moves forward on hover." },
+      { "name": "press", "value": "translateY(1px)", "purpose": "Button active state." },
+      { "name": "reduced-motion", "value": "transition: none", "purpose": "All transitions off under prefers-reduced-motion." }
     ],
     "breakpoints": [
-      {
-        "name": "rail-to-band",
-        "value": "860px"
-      }
+      { "name": "narrow", "value": "860px", "purpose": "At and below: sidebar becomes a sticky top bar, inbox actions wrap under text, stack tables become blocks." }
     ]
   },
   "components": [
     {
-      "name": "Button",
+      "name": "Default Button",
       "kind": "button",
       "refersTo": "button",
-      "description": "Outlined action, e.g. Refine.",
-      "html": "<a class=\"ds-btn\" href=\"#\">Refine</a>",
-      "css": ".ds-btn{display:inline-flex;align-items:center;min-height:44px;padding:9px 18px 6px;border:2px solid var(--rule,#141414);color:var(--text,#141414);font-family:'Josefin Sans',sans-serif;font-weight:600;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;transition:background-color 150ms ease-out,color 150ms ease-out}.ds-btn:hover{background:#141414;color:#fff}.ds-btn:focus-visible{outline:2px solid #1f4d3a;outline-offset:3px}"
+      "description": "Neutral navigation button with a trailing chevron.",
+      "html": "<a class=\"ds-button\" href=\"#\">Open run</a>",
+      "css": ".ds-button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 12px 7px 14px; border: 1px solid var(--border-strong, #c8d0cc); border-radius: var(--radius, 8px); background: var(--surface, #fff); color: var(--text, #121a16); box-shadow: var(--shadow, 0 1px 2px rgba(18,26,22,.05)); font: 500 14px/1.2 Geist, 'Segoe UI', system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; } .ds-button::after { content: ''; width: 14px; height: 14px; background: currentColor; opacity: .55; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E\") center / contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E\") center / contain no-repeat; transition: transform 150ms ease-out, opacity 150ms ease-out; } .ds-button:hover { background: var(--surface-hover, #f6f8f7); border-color: var(--faint, #66706b); } .ds-button:hover::after { transform: translateX(2px); opacity: .9; } .ds-button:active { transform: translateY(1px); } .ds-button:focus-visible { outline: 2px solid var(--focus, #2f7a58); outline-offset: 2px; }"
     },
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one action that unblocks everything, e.g. Fix factory/.",
-      "html": "<a class=\"ds-btn-primary\" href=\"#\">Fix factory/</a>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;min-height:44px;padding:9px 18px 6px;border:2px solid #1f4d3a;background:#1f4d3a;color:#fff;font-family:'Josefin Sans',sans-serif;font-weight:600;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none}.ds-btn-primary:hover{background:#163a2b;border-color:#163a2b}.ds-btn-primary:focus-visible{outline:2px solid #1f4d3a;outline-offset:3px}"
+      "description": "Filled green, for the single most consequential action.",
+      "html": "<a class=\"ds-button-primary\" href=\"#\">Fix configuration</a>",
+      "css": ".ds-button-primary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 12px 7px 14px; border: 1px solid var(--accent, #1f4d3a); border-radius: var(--radius, 8px); background: var(--accent, #1f4d3a); color: var(--on-accent, #fff); font: 500 14px/1.2 Geist, 'Segoe UI', system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; } .ds-button-primary::after { content: ''; width: 14px; height: 14px; background: currentColor; opacity: .55; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E\") center / contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E\") center / contain no-repeat; transition: transform 150ms ease-out; } .ds-button-primary:hover { background: var(--accent-hover, #163a2b); border-color: var(--accent-hover, #163a2b); } .ds-button-primary:hover::after { transform: translateX(2px); } .ds-button-primary:active { transform: translateY(1px); } .ds-button-primary:focus-visible { outline: 2px solid var(--focus, #2f7a58); outline-offset: 2px; }"
     },
     {
-      "name": "Rail navigation",
+      "name": "Row Action Button",
+      "kind": "button",
+      "refersTo": "button-row-action",
+      "description": "The one action per Needs-you row: green wash at rest, solid green on hover.",
+      "html": "<a class=\"ds-button-row\" href=\"#\">Refine</a>",
+      "css": ".ds-button-row { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 12px 7px 14px; border: 1px solid color-mix(in srgb, var(--accent-text, #1f4d3a) 30%, transparent); border-radius: var(--radius, 8px); background: var(--accent-soft, #e6f0ea); color: var(--accent-text, #1f4d3a); font: 500 14px/1.2 Geist, 'Segoe UI', system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; } .ds-button-row::after { content: ''; width: 14px; height: 14px; background: currentColor; opacity: .55; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E\") center / contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E\") center / contain no-repeat; transition: transform 150ms ease-out; } .ds-button-row:hover { background: var(--accent, #1f4d3a); border-color: var(--accent, #1f4d3a); color: var(--on-accent, #fff); } .ds-button-row:hover::after { transform: translateX(2px); } .ds-button-row:focus-visible { outline: 2px solid var(--focus, #2f7a58); outline-offset: 2px; }"
+    },
+    {
+      "name": "Sidebar Navigation",
       "kind": "nav",
-      "refersTo": "rail",
-      "description": "Stages I–IV with counts on green.",
-      "html": "<nav class=\"ds-rail\"><a class=\"active\" href=\"#\"><span class=\"n\">I</span><span>Refine</span><span class=\"c\">4</span></a><a href=\"#\"><span class=\"n\">II</span><span>Plan</span><span class=\"c z\">0</span></a></nav>",
-      "css": ".ds-rail{background:#1f4d3a;padding:12px;display:flex;flex-direction:column;gap:2px;width:248px}.ds-rail a{display:grid;grid-template-columns:36px 1fr auto;gap:11px;align-items:center;min-height:46px;padding:5px 8px;color:#cfe0d6;text-decoration:none;font-family:'Josefin Sans',sans-serif;font-weight:600}.ds-rail a:hover,.ds-rail a.active{background:#163a2b;color:#fff}.ds-rail .n{display:grid;place-items:center;width:36px;height:36px;border:2px solid currentColor;font-size:.85rem;font-weight:700}.ds-rail a.active .n{background:#fff;border-color:#fff;color:#1f4d3a}.ds-rail .c{background:#fff;color:#1f4d3a;padding:2px 6px 1px;font-size:.85rem}.ds-rail .c.z{background:transparent;color:#cfe0d6;opacity:.7}"
+      "refersTo": "nav-item",
+      "description": "Sidebar list with icon or stage chip, label and count; active item in green wash.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item is-active\" href=\"#\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/></svg><span class=\"ds-nav-label\">Needs you</span><span class=\"ds-count\">4</span></a><p class=\"ds-nav-group\">Workflow</p><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-stage\">I</span><span class=\"ds-nav-label\">Refine</span><span class=\"ds-count\">4</span></a><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-stage\">II</span><span class=\"ds-nav-label\">Plan</span><span class=\"ds-count is-zero\">0</span></a></nav>",
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 2px; width: 216px; padding: 12px; background: var(--sidebar, #f3f6f4); font-family: Geist, 'Segoe UI', system-ui, sans-serif; } .ds-nav-group { margin: 0; padding: 16px 10px 6px; font-size: 13px; font-weight: 500; color: var(--faint, #66706b); } .ds-nav-item { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 10px; border-radius: var(--radius, 8px); color: var(--muted, #5a6560); text-decoration: none; font-size: 16px; font-weight: 500; line-height: 1.2; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-nav-label { flex: 1; } .ds-icon { width: 22px; height: 22px; padding: 2px; color: var(--faint, #66706b); } .ds-nav-stage { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm, 6px); font-size: 13px; font-weight: 600; color: var(--muted, #5a6560); box-shadow: inset 0 0 0 1px var(--border-strong, #c8d0cc); } .ds-count { min-width: 24px; padding: 1px 7px; border-radius: 999px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--text, #121a16) 9%, transparent); color: var(--text, #121a16); } .ds-count.is-zero { background: transparent; color: var(--faint, #66706b); font-weight: 500; } .ds-nav-item:hover { background: color-mix(in srgb, var(--text, #121a16) 5%, transparent); color: var(--text, #121a16); } .ds-nav-item.is-active { background: var(--accent-soft, #e6f0ea); color: var(--accent-text, #1f4d3a); font-weight: 600; } .ds-nav-item.is-active .ds-icon { color: var(--accent-text, #1f4d3a); } .ds-nav-item.is-active .ds-nav-stage { background: var(--accent, #1f4d3a); color: var(--on-accent, #fff); box-shadow: none; } .ds-nav-item.is-active .ds-count:not(.is-zero) { background: var(--accent, #1f4d3a); color: var(--on-accent, #fff); } .ds-nav-item:focus-visible { outline: 2px solid var(--focus, #2f7a58); outline-offset: 2px; }"
     },
     {
-      "name": "Inbox row",
-      "kind": "custom",
-      "refersTo": "stage-numeral",
-      "description": "One thing that needs a person.",
-      "html": "<div class=\"ds-row\"><span class=\"n\">I</span><span><b>ACME-101</b><br><span class=\"d\">Night mode lowers the target temperature</span></span><a href=\"#\">Refine</a></div>",
-      "css": ".ds-row{display:grid;grid-template-columns:42px 1fr auto;gap:20px;align-items:center;padding:16px 0;border-top:2px solid #141414;border-bottom:2px solid #141414;font-family:'Source Sans 3',sans-serif}.ds-row b{font-family:'Josefin Sans',sans-serif;font-size:1.1rem}.ds-row .d{color:#575c58}.ds-row .n{display:grid;place-items:center;width:42px;height:42px;border:2px solid #141414;font-family:'Josefin Sans',sans-serif;font-weight:700}.ds-row a{border:2px solid #141414;padding:9px 18px 6px;color:#141414;text-decoration:none;font-family:'Josefin Sans',sans-serif;font-weight:600;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase}.ds-row a:hover{background:#141414;color:#fff}"
-    },
-    {
-      "name": "State marker",
+      "name": "Stage Chip",
       "kind": "chip",
-      "refersTo": "count",
-      "description": "Square plus name; never colour alone.",
-      "html": "<span class=\"ds-state\">Not refined</span> <span class=\"ds-state f\">Approved</span>",
-      "css": ".ds-state{display:inline-flex;align-items:center;gap:8px;font-family:'Source Sans 3',sans-serif}.ds-state::before{content:'';width:10px;height:10px;border:2px solid #1f4d3a}.ds-state.f::before{background:#1f4d3a}"
+      "refersTo": "stage-chip",
+      "description": "Stage numeral I-IV on a 6px-rounded square; wash in content, red for configuration.",
+      "html": "<span class=\"ds-stage\">I</span> <span class=\"ds-stage\">II</span> <span class=\"ds-stage is-config\">!</span>",
+      "css": ".ds-stage { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-sm, 6px); background: var(--accent-soft, #e6f0ea); color: var(--accent-text, #1f4d3a); font: 600 14px/1 Geist, 'Segoe UI', system-ui, sans-serif; letter-spacing: .02em; } .ds-stage.is-config { background: var(--critical, #b42318); color: var(--surface, #fff); }"
+    },
+    {
+      "name": "Tally and Count",
+      "kind": "chip",
+      "refersTo": "tally",
+      "description": "Neutral pills: tally beside headings, count in navigation.",
+      "html": "<span class=\"ds-tally\">4 open</span> <span class=\"ds-count\">4</span> <span class=\"ds-mode\">Demo mode</span>",
+      "css": ".ds-tally { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border, #e1e6e3); background: var(--surface, #fff); color: var(--muted, #5a6560); font: 500 14px/1.5 Geist, 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-count { display: inline-block; min-width: 24px; padding: 1px 7px; border-radius: 999px; text-align: center; font: 600 13px/1.5 Geist, 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--text, #121a16) 9%, transparent); color: var(--text, #121a16); } .ds-mode { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft, #e6f0ea); color: var(--accent-text, #1f4d3a); font: 600 13px/1.5 Geist, 'Segoe UI', system-ui, sans-serif; } .ds-mode::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }"
+    },
+    {
+      "name": "Needs-You Inbox",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Signature panel: stage chip, mono key, summary, one right-aligned action per row.",
+      "html": "<ol class=\"ds-inbox\"><li><span class=\"ds-stage\">I</span><span class=\"ds-what\"><span class=\"ds-subject\">ACME-101</span><span class=\"ds-detail\">Night mode lowers the target temperature</span></span><a class=\"ds-act\" href=\"#\">Refine</a></li><li class=\"is-config\"><span class=\"ds-stage\">!</span><span class=\"ds-what\"><span class=\"ds-subject\">factory</span><span class=\"ds-detail\">Risk zone file is missing</span></span><a class=\"ds-act is-primary\" href=\"#\">Fix configuration</a></li></ol>",
+      "css": ".ds-inbox { list-style: none; margin: 0; padding: 0; overflow: hidden; background: var(--surface, #fff); border: 1px solid var(--border, #e1e6e3); border-radius: var(--radius-lg, 12px); box-shadow: var(--shadow, 0 1px 2px rgba(18,26,22,.05)); font-family: Geist, 'Segoe UI', system-ui, sans-serif; } .ds-inbox li { display: grid; grid-template-columns: 28px minmax(0,1fr) auto; align-items: center; gap: 12px 16px; padding: 14px 16px 14px 18px; transition: background-color 150ms ease-out; } .ds-inbox li + li { border-top: 1px solid var(--border, #e1e6e3); } .ds-inbox li:hover { background: var(--surface-hover, #f6f8f7); } .ds-stage { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--accent-soft, #e6f0ea); color: var(--accent-text, #1f4d3a); font-size: 14px; font-weight: 600; } .ds-what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; } .ds-subject { font: 500 16px/1.5 'Geist Mono', ui-monospace, monospace; flex: 0 0 104px; } .ds-detail { color: var(--muted, #5a6560); font-size: 16px; } .ds-act { min-height: 36px; display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--accent-text, #1f4d3a) 30%, transparent); background: var(--accent-soft, #e6f0ea); color: var(--accent-text, #1f4d3a); font-size: 14px; font-weight: 500; text-decoration: none; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-act:hover, .ds-act.is-primary { background: var(--accent, #1f4d3a); border-color: var(--accent, #1f4d3a); color: #fff; } .ds-act:focus-visible { outline: 2px solid var(--focus, #2f7a58); outline-offset: 2px; } .ds-inbox li.is-config { background: var(--critical-soft, #fdf1ef); } .ds-inbox li.is-config .ds-stage { background: var(--critical, #b42318); color: #fff; } .ds-inbox li.is-config .ds-detail { color: var(--critical, #b42318); }"
+    },
+    {
+      "name": "Data Table with States",
+      "kind": "card",
+      "refersTo": "table-head",
+      "description": "Table in a panel: header band, hairline rows, mono keys, dot-plus-word states.",
+      "html": "<div class=\"ds-table-wrap\"><table class=\"ds-table\"><thead><tr><th>Key</th><th>Summary</th><th>Refinement</th><th class=\"num\">Criteria</th></tr></thead><tbody><tr><td class=\"key\">ACME-101</td><td>Night mode lowers the target temperature</td><td><span class=\"ds-state\">Not refined</span></td><td class=\"num\">2</td></tr><tr><td class=\"key\">ACME-102</td><td>Reject target temperatures outside the safe range</td><td><span class=\"ds-state is-filled\">Approved</span></td><td class=\"num\">2</td></tr><tr><td class=\"key\">ACME-103</td><td>Warn when the battery is low</td><td><span class=\"ds-state is-bad\">Failed</span></td><td class=\"num\">0</td></tr></tbody></table></div>",
+      "css": ".ds-table-wrap { overflow-x: auto; background: var(--surface, #fff); border: 1px solid var(--border, #e1e6e3); border-radius: var(--radius-lg, 12px); box-shadow: var(--shadow, 0 1px 2px rgba(18,26,22,.05)); } .ds-table { width: 100%; border-collapse: collapse; font: 400 16px/1.5 Geist, 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--text, #121a16); } .ds-table th, .ds-table td { text-align: left; padding: 12px 16px; } .ds-table th:first-child, .ds-table td:first-child { padding-left: 18px; } .ds-table thead th { padding-top: 10px; padding-bottom: 10px; background: var(--surface-hover, #f6f8f7); font-size: 14px; font-weight: 500; color: var(--muted, #5a6560); } .ds-table td { border-top: 1px solid var(--border, #e1e6e3); } .ds-table tbody tr { transition: background-color 150ms ease-out; } .ds-table tbody tr:hover { background: var(--surface-hover, #f6f8f7); } .ds-table .key { font-family: 'Geist Mono', ui-monospace, monospace; font-weight: 500; } .ds-table .num { text-align: right; } .ds-state { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; } .ds-state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint, #66706b); } .ds-state.is-filled { color: var(--accent-text, #1f4d3a); font-weight: 500; } .ds-state.is-filled::before { background: var(--accent-text, #1f4d3a); box-shadow: none; } .ds-state.is-bad { color: var(--critical, #b42318); font-weight: 500; } .ds-state.is-bad::before { background: var(--critical, #b42318); box-shadow: none; }"
     },
     {
       "name": "Notice",
       "kind": "card",
-      "refersTo": "notice",
-      "description": "Information band, e.g. Not built yet.",
-      "html": "<p class=\"ds-notice\"><span><b>Not built yet:</b> the morning report, planned for milestone 6.</span></p>",
-      "css": ".ds-notice{display:flex;gap:14px;background:#e9efeb;padding:16px 18px;margin:0;font-family:'Source Sans 3',sans-serif}.ds-notice::before{content:'';flex-shrink:0;width:11px;height:11px;margin-top:.45em;background:#1f4d3a}"
+      "refersTo": "panel",
+      "description": "Inline information panel with a Lucide info icon, used for not-yet-built features.",
+      "html": "<p class=\"ds-notice\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/></svg><span><strong>Not built yet:</strong> the run planner, planned for milestone 5 (REQ-005).</span></p>",
+      "css": ".ds-notice { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 14px 16px; border: 1px solid var(--border, #e1e6e3); border-radius: var(--radius-lg, 12px); background: var(--surface, #fff); color: var(--muted, #5a6560); font: 400 16px/1.5 Geist, 'Segoe UI', system-ui, sans-serif; } .ds-notice .ds-icon { width: 18px; height: 18px; flex-shrink: 0; margin-top: 3px; color: var(--accent-text, #1f4d3a); } .ds-notice strong { color: var(--text, #121a16); font-weight: 600; }"
     }
   ],
   "narrative": {
-    "northStar": "The rail holds the stages; the column holds the work.",
-    "overview": "The Software Factory's operator UI in the Künstl brand: a green rail with the four stages of the factory's work, and a paper working column that leads with what needs a person. Square forms, 2px ink rules, Josefin Sans labels and Source Sans 3 text.",
+    "northStar": "The Night-Shift Handover Sheet",
+    "overview": "The operator UI reads like the sheet one shift leaves for the next: how much is waiting, in which stage, and the one thing to do about each item. A near-white canvas carries a pale grey-green sidebar and white panels drawn with 1px hairlines and gently rounded corners. Hierarchy comes from size and weight in one sans family (Geist) on a strict five-step scale, with Geist Mono reserved for the things a developer copies: ticket keys, commits, paths, actions and times. Lucide line icons, drawn at stroke 2, are the only pictorial vocabulary.\n\nDensity is balanced, the way everyday developer tools are: rows are about 64px tall in the inbox and about 50px in tables, the body never drops below 16px (the projector floor from PRODUCT.md), and there is one working column next to the sidebar. Green is rare on purpose. It marks only what you act on, where you are, and what is done; everything else is grey-green neutral. The brand anchor is the Künstl green (#1f4d3a) and the Gitterwerk mark, a 3x3 white lattice on a green rounded tile whose last cell is left green.\n\nThis system replaces the earlier print-style Künstl look. Confirmed rejections (PRODUCT.md, ADR-0011): Josefin Sans, square-only corners, lattice bands, 2px ink rules, tracked uppercase labels, outlined boxes everywhere.",
     "keyCharacteristics": [
-      "Square corners only",
-      "2px ink rules around lists and tables",
-      "Roman numerals I–IV for stages",
-      "Self-hosted Josefin Sans and Source Sans 3",
-      "17px body text for projectors"
+      "Light canvas, pale sidebar layer, white hairline panels; full dark theme mirrors every role.",
+      "One sans at 13/14/16/20/28, sentence case throughout, no tracked caps.",
+      "Mono only for copyable identifiers and times.",
+      "Green carries three meanings only: action, current location, done.",
+      "Stages numbered I-IV in workflow order, drawn the same way in nav and inbox.",
+      "State is always a dot plus a word, never colour alone."
     ],
     "rules": [
-      {
-        "name": "The Rail Owns the Green",
-        "body": "Large green fields are the rail and primary actions; the working column stays paper.",
-        "section": "colors"
-      },
-      {
-        "name": "No State by Colour Alone",
-        "body": "Every marker is a square plus its name.",
-        "section": "colors"
-      }
+      { "name": "The Three Greens Rule", "body": "Green means exactly one of: something you can act on, where you are, or something that is done. A count, a heading, a chart or a decoration is never green. Counts stay neutral and turn green only on the active nav item.", "section": "colors" },
+      { "name": "The Both Themes Rule", "body": "Every colour is a role token with a light and a dark value; components reference roles, never hex. A new colour lands in both `:root` and both dark blocks or it does not land.", "section": "colors" },
+      { "name": "The Sentence Case Rule", "body": "Every label, header and button is in sentence case at normal tracking. Hierarchy is size and weight, never uppercase or letter-spacing.", "section": "typography" },
+      { "name": "The Mono Means Machine Rule", "body": "Geist Mono is used only for identifiers and timestamps a developer might copy or compare. Prose, names and labels stay in Geist.", "section": "typography" },
+      { "name": "The Projector Floor Rule", "body": "Reading text is 16px. 13px and 14px exist only for chrome (counts, labels, buttons, headers), never for content a participant must read.", "section": "typography" },
+      { "name": "The One Raised Layer Rule", "body": "Panels sit on the canvas and rows sit inside panels, separated by hairlines. Never nest a panel in a panel, never add a card inside a row.", "section": "elevation" }
     ],
     "dos": [
-      "Do open and close lists and tables with 2px ink rules.",
-      "Do name every state in words next to its square.",
-      "Do use roman numerals only for the four stages."
+      "Do reference role tokens (`--accent`, `--surface`, `--border`, `--muted`) so both themes follow automatically.",
+      "Do give every inbox row exactly one action, in sentence case, at the right edge.",
+      "Do draw stages as numerals I-IV in workflow order with the same chip in nav and content.",
+      "Do pair every state colour with a dot and a word.",
+      "Do keep reading text at 16px and use the 13/14/16/20/28 steps only.",
+      "Do add icons by copying Lucide SVG paths into the Icon component; stroke 2, 18px, currentColor.",
+      "Do keep the existing class names (`shell`, `sidebar`, `nav`, `inbox`, `stage`, `count`, `tally`, `table`, `state`, `notice`, `empty`, `problems`, `button`); pages and tests read them."
     ],
     "donts": [
-      "Don't add rounded corners, shadows or gradients.",
-      "Don't use glyphs or emoji as icons.",
-      "Don't spread green fields into the working column beyond buttons and markers."
+      "Don't use Josefin Sans, square-only corners, lattice bands, 2px ink rules or tracked uppercase labels; the rejected print-style look stays rejected.",
+      "Don't colour counts, headings or decoration green; green is action, location or done.",
+      "Don't nest panels or put outlined boxes inside rows; one raised layer, rows divided by hairlines.",
+      "Don't use mono for prose, names or labels.",
+      "Don't introduce shadows beyond the rest and raised pair, or radii beyond 6/8/12 and the pill.",
+      "Don't use glyph or emoji icons; icons are inline Lucide SVG."
     ]
   }
 }

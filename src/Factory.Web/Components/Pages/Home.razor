@@ -24,7 +24,7 @@ else
 {
   @if (_items.Count == 0)
   {
-    <p class="empty">Nothing needs you right now.</p>
+    <p class="empty"><Icon Name="check" /><span>Nothing needs you right now.</span></p>
   }
   else
   {
@@ -33,7 +33,7 @@ else
       {
         var numeral = item.Stage is { } stage ? Factory.Core.Domain.Attention.Label(stage).Numeral : "!";
         <li class="@(item.Kind == AttentionKind.FixConfiguration ? "config" : "")" data-kind="@item.Kind">
-          <span class="numeral" title="@(item.Stage is { } s ? $"Stage {Factory.Core.Domain.Attention.Label(s).Numeral}, {Factory.Core.Domain.Attention.Label(s).Name}" : "Factory configuration")">@numeral</span>
+          <span class="stage" title="@(item.Stage is { } s ? $"Stage {Factory.Core.Domain.Attention.Label(s).Numeral}, {Factory.Core.Domain.Attention.Label(s).Name}" : "Factory configuration")">@numeral</span>
           <span class="what">
             <span class="subject">@item.Subject</span>
             <span class="detail">@item.Detail</span>
@@ -45,7 +45,10 @@ else
   }
 
   <section aria-labelledby="tickets-heading">
-    <h2 id="tickets-heading">Tickets</h2>
+    <div class="section-head">
+      <h2 id="tickets-heading">Tickets</h2>
+      <span class="tally">@(_tickets.Count == 1 ? "1 ticket" : $"{_tickets.Count} tickets")</span>
+    </div>
     <div class="table-wrap">
       <table class="table stack" id="tickets">
         <thead><tr><th>Key</th><th>Summary</th><th>Jira status</th><th>Refinement</th><th class="num">Criteria</th></tr></thead>
