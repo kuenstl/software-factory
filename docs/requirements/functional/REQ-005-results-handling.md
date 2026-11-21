@@ -1,6 +1,6 @@
 ## REQ-005: Results handling
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** A successful run must reach the team as a reviewable pull request.
 
@@ -15,6 +15,12 @@ As a developer, I want each successful run to become a pull request linked to it
 3. It comments the pull request link on the Jira ticket.
 4. It triggers the risk-based review (REQ-007).
 5. Every one of these writes goes through the single audited outbound write path (QUAL-006).
+6. The pull request's title is `<ticket>: <summary> (run <id>)` and its description is the run report (summary, steps, open questions, scenario score, tests).
+7. A rejected, failed, blocked or stopped run pushes nothing.
+
+### Business rules
+
+- Triggering the risk-based review records that the pull request awaits review; the review itself is REQ-007 (milestone 7).
 
 ### Out of scope
 

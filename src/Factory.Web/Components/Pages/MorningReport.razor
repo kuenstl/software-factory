@@ -1,9 +1,152 @@
 @page "/morning-report"
+@page "/morning-report/{Night}"
+@using Factory.Core.Runs
+@using Factory.Web.Hosting
+@inject IDbContextFactory<FactoryDbContext> Contexts
+@inject RunPlanningService Planning
 
 <PageTitle>Morning report · Software Factory</PageTitle>
 
 <header class="page-head">
-  <h1>Morning report</h1>
-  <p class="lead">One page per night: what ran, what failed and why, scenario scores and A/B results.</p>
+  <div class="page-title">
+    <h1>Morning report</h1>
+    @if (_report is not null)
+    {
+      <span class="tally">@_report.Night.ToString("d MMM yyyy")</span>
+    }
+  </div>
+  <p class="lead">What ran last night, what failed and why, the hidden-scenario scores and the A/B results.</p>
 </header>
-<MilestoneNotice Feature="The morning report" Milestone="6" Requirement="REQ-006" />
+
+@if (_report is null)
+{
+  <p>Loading…</p>
+}
+else if (_report.Rows.Count == 0)
+{
+  <p class="panel empty-line">No runs in the night of @_report.Night.ToString("d MMM yyyy"). <a href="runs">Plan runs</a>.</p>
+}
+else
+{
+  <ul class="ready panel" aria-label="Summary" id="summary">
+    <li class="state filled">@_report.Count(RunStatus.Succeeded) succeeded</li>
+    <li class="state @(_report.Count(RunStatus.Rejected) > 0 ? "bad" : "")">@_report.Count(RunStatus.Rejected) rejected</li>
+    <li class="state @(_report.Count(RunStatus.Failed) > 0 ? "bad" : "")">@_report.Count(RunStatus.Failed) failed</li>
+    <li class="state">@(_report.Count(RunStatus.Planned) + _report.Count(RunStatus.Running)) not finished</li>
+  </ul>
+
+  <section aria-labelledby="runs-heading">
+    <h2 id="runs-heading">Runs</h2>
+    <div class="table-wrap">
+      <table class="table stack" id="report">
+        <thead><tr><th>Run</th><th>Ticket</th><th>Version</th><th>State</th><th>Hidden scenarios</th><th>Tests</th><th class="num">Tokens</th><th>Pull request</th></tr></thead>
+        <tbody>
+          @foreach (var row in _report.Rows)
+          {
+            var result = row.Result;
+            <tr>
+              <td class="key">@row.Run.Id</td>
+              <td class="key">@row.Run.TicketKey</td>
+              <td class="mono">@row.Run.RunType @row.Run.PromptVersion</td>
+              <td>
+                <span class="state @RunPlanner.StateClass(row.Run.Status)">@row.Run.Status</span>
+                @if (row.Category is { } category)
+                {
+                  <span class="detail">@FailureCategories.Name(category)</span>
+                }
+              </td>
+              <td data-label="Hidden scenarios">@(result?.ScenariosTotal is > 0 ? $"{result.ScenariosPassed} of {result.ScenariosTotal}" : "–")</td>
+              <td data-label="Tests">@(result is null || !result.Verified ? "–" : $"{result.TestsPassed} passed, {result.TestsFailed} failed")</td>
+              <td class="num" data-label="Tokens">@(result is null ? "–" : result.TokenUsage.Sum(t => t.Tokens).ToString("N0"))</td>
+              <td data-label="Pull request">@(result?.PullRequestId is { } id ? $"#{id} {result.Branch}" : "–")</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  var findings = _report.Rows.Where(r => r.Result is { GuardFindings.Count: > 0 } || r.Result is { ScenarioFailures.Count: > 0 }).ToList();
+  @if (findings.Count > 0)
+  {
+    <section aria-labelledby="findings-heading">
+      <h2 id="findings-heading">Patch guard and hidden scenarios</h2>
+      @foreach (var row in findings)
+      {
+        <div class="finding">
+          <h3><span class="mono">@row.Run.TicketKey</span>, run @row.Run.Id (@row.Run.PromptVersion)</h3>
+          <ul class="problems">
+            @foreach (var finding in row.Result!.GuardFindings)
+            {
+              <li>Patch guard @finding</li>
+            }
+            @foreach (var failure in row.Result.ScenarioFailures)
+            {
+              <li>Hidden scenario failed: @failure</li>
+            }
+          </ul>
+        </div>
+      }
+    </section>
+  }
+
+  @if (_report.Experiments.Count > 0)
+  {
+    <section aria-labelledby="ab-heading">
+      <h2 id="ab-heading">A/B comparisons</h2>
+      @foreach (var experiment in _report.Experiments)
+      {
+        <div class="panel ab" id="@experiment.Group">
+          <p><span class="mono">@experiment.TicketKey</span>:
+            @foreach (var row in experiment.Runs)
+            {
+              <span class="variant">@row.Run.PromptVersion @(row.Result?.ScenariosTotal is > 0 ? $"{row.Result.ScenariosPassed} of {row.Result.ScenariosTotal}" : row.Run.Status.ToString().ToLowerInvariant())</span>
+            }
+          </p>
+          <p class="state @(experiment.Better is null ? "" : "filled")">@(experiment.Better is null ? "No winner: no version could be scored" : $"Better: {experiment.Better.Run.PromptVersion} (higher scenario score, then fewer tokens)")</p>
+        </div>
+      }
+    </section>
+  }
+
+  @if (_report.Suggestions.Count > 0)
+  {
+    <section aria-labelledby="suggestions-heading">
+      <h2 id="suggestions-heading">Suggested improvements</h2>
+      <div class="table-wrap">
+        <table class="table stack" id="suggestions">
+          <thead><tr><th>Ticket</th><th>Open question</th><th>Improve</th></tr></thead>
+          <tbody>
+            @foreach (var suggestion in _report.Suggestions)
+            {
+              <tr><td class="key">@suggestion.TicketKey</td><td>@suggestion.Question</td><td data-label="Improve">@suggestion.Target</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}
+
+@code {
+  [Parameter]
+  public string? Night { get; set; }
+
+  private MorningReportData? _report;
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var night = DateOnly.TryParseExact(Night, "yyyy-MM-dd", out var parsed) ? parsed : await LatestNightAsync();
+    await using var db = await Contexts.CreateDbContextAsync();
+    var runs = await db.Runs.AsNoTracking().Include(r => r.Result).Where(r => r.Night == night).ToListAsync();
+    _report = Factory.Core.Runs.MorningReport.Build(night, runs);
+  }
+
+  // Without a date: the latest night that has runs, else tonight.
+  private async Task<DateOnly> LatestNightAsync()
+  {
+    await using var db = await Contexts.CreateDbContextAsync();
+    var nights = await db.Runs.AsNoTracking().Select(r => r.Night).Distinct().ToListAsync();
+    return nights.Count > 0 ? nights.Max() : await Planning.TonightAsync();
+  }
+}

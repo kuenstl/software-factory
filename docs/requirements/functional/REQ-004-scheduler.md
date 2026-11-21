@@ -1,6 +1,6 @@
 ## REQ-004: Scheduler
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** Runs must start unattended and stay within limits.
 
@@ -13,6 +13,14 @@ As a team, I want planned runs to start by themselves in the night window, so th
 1. A background service starts planned runs in the configured night window.
 2. It respects the maximum number of parallel runs and the budgets (max runs per night, token or premium-request budget per run, timeout).
 3. Every start, finish and failure is recorded (run history and audit log).
+4. A run planned for tonight starts only while the clock is inside the night window; a "start now" run starts at the next tick.
+5. At most `maxParallelRuns` runs are running at once; runs start in the order they were planned.
+6. A run that throws is marked Failed with category infrastructure; the scheduler carries on with the next run.
+7. Each run gets its own bundle, workspace and verification checkout under the data directory.
+
+### Business rules
+
+- The scheduler ticks every 30 seconds; tests drive it one tick at a time.
 
 ### Out of scope
 

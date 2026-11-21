@@ -1,9 +1,209 @@
 @page "/runs"
+@using Factory.Core.Execution
+@using Factory.Core.Runs
+@using Factory.Web.Hosting
+@inject IDbContextFactory<FactoryDbContext> Contexts
+@inject RunPlanningService Planning
+@inject FactoryConfigSource Config
+@inject IEnumerable<IExecutor> Executors
+@inject TimeProvider Time
+@inject AuthenticationStateProvider Auth
 
-<PageTitle>Run planner · Software Factory</PageTitle>
+<PageTitle>Plan runs · Software Factory</PageTitle>
 
 <header class="page-head">
-  <h1>Run planner</h1>
-  <p class="lead">Pick approved specs, run types and prompt versions for tonight, within the nightly budget.</p>
+  <div class="page-title">
+    <h1>Plan runs</h1>
+    @if (_budget is not null)
+    {
+      <span class="tally" id="budget">@_budget.Runs of @_budget.MaxRuns runs tonight · @_budget.Tokens.ToString("N0") tokens</span>
+    }
+  </div>
+  <p class="lead">Pick approved specs, a run type and one or more prompt versions. Two versions of one ticket become an A/B pair in the morning report.</p>
 </header>
-<MilestoneNotice Feature="Planning runs" Milestone="6" Requirement="REQ-003" />
+
+@if (_runTypes is null)
+{
+  <p>Loading…</p>
+}
+else
+{
+  <section aria-labelledby="plan-heading">
+    <h2 id="plan-heading">New runs</h2>
+    <form class="panel form" @onsubmit="PlanAsync">
+      <fieldset>
+        <legend>Approved specs</legend>
+        @if (_approved.Count == 0)
+        {
+          <p class="empty-line">No approved spec yet. <a href="refinement">Refine a ticket</a> first.</p>
+        }
+        @foreach (var ticket in _approved)
+        {
+          <label class="choice"><input type="checkbox" checked="@_tickets.Contains(ticket.Key)" @onchange="e => Toggle(_tickets, ticket.Key, e)" /> <span class="mono">@ticket.Key</span> @ticket.Summary</label>
+        }
+      </fieldset>
+
+      <label for="run-type">Run type</label>
+      <select id="run-type" @bind="_runType" @bind:after="ResetVersions">
+        @foreach (var runType in _runTypes.Values)
+        {
+          <option value="@runType.Name">@runType.Name: @runType.Description</option>
+        }
+      </select>
+
+      <fieldset>
+        <legend>Prompt versions</legend>
+        @foreach (var version in _runTypes[_runType].PromptTemplates.Keys)
+        {
+          <label class="choice"><input type="checkbox" checked="@_versions.Contains(version)" @onchange="e => Toggle(_versions, version, e)" /> <span class="mono">@version</span></label>
+        }
+      </fieldset>
+
+      <label for="executor">Executor</label>
+      <select id="executor" @bind="_executor">
+        @foreach (var executor in Executors)
+        {
+          <option value="@executor.Name">@executor.Name</option>
+        }
+      </select>
+
+      <fieldset>
+        <legend>When</legend>
+        <label class="choice"><input type="radio" name="when" checked="@(!_startNow)" @onchange="() => _startNow = false" /> Tonight, @_window</label>
+        <label class="choice"><input type="radio" name="when" checked="@_startNow" @onchange="() => _startNow = true" /> Start now (within 30 seconds)</label>
+      </fieldset>
+
+      @if (_problems.Count > 0)
+      {
+        <ul class="problems" role="alert">
+          @foreach (var problem in _problems)
+          {
+            <li>@problem</li>
+          }
+        </ul>
+      }
+
+      <div class="actions">
+        <button class="button primary" type="submit" id="plan" disabled="@(_tickets.Count == 0 || _versions.Count == 0 || _busy)">Plan @RunCount</button>
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="planned-heading">
+    <div class="section-head">
+      <h2 id="planned-heading">Runs of the night of @_night.ToString("d MMM yyyy")</h2>
+      <a class="button quiet" href="morning-report/@_night.ToString("yyyy-MM-dd")">Morning report</a>
+    </div>
+    @if (_runs.Count == 0)
+    {
+      <p class="panel empty-line">Nothing planned for this night yet.</p>
+    }
+    else
+    {
+      <div class="table-wrap">
+        <table class="table stack" id="runs">
+          <thead><tr><th>Run</th><th>Ticket</th><th>Run type</th><th>Version</th><th>Executor</th><th>Starts</th><th>State</th></tr></thead>
+          <tbody>
+            @foreach (var run in _runs)
+            {
+              <tr>
+                <td class="key">@run.Id</td>
+                <td class="key">@run.TicketKey</td>
+                <td>@run.RunType</td>
+                <td class="mono">@run.PromptVersion@(run.ExperimentGroup is null ? "" : " (A/B)")</td>
+                <td data-label="Executor">@run.Executor</td>
+                <td class="when" data-label="Starts">@(run.NotBefore is null ? "now" : "in the window")</td>
+                <td><span class="state @StateClass(run.Status)">@run.Status</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+@code {
+  private IReadOnlyDictionary<string, Factory.Core.Configuration.RunTypeConfig>? _runTypes;
+  private List<Ticket> _approved = [];
+  private readonly HashSet<string> _tickets = [];
+  private readonly HashSet<string> _versions = [];
+  private string _runType = "";
+  private string _executor = "";
+  private bool _startNow;
+  private bool _busy;
+  private string _window = "";
+  private DateOnly _night;
+  private NightBudget? _budget;
+  private List<Run> _runs = [];
+  private IReadOnlyList<string> _problems = [];
+
+  private string RunCount => _tickets.Count * _versions.Count == 1 ? "1 run" : $"{_tickets.Count * _versions.Count} runs";
+
+  protected override async Task OnInitializedAsync()
+  {
+    var config = (await Config.LoadAsync()).RequireValid();
+    _runTypes = config.RunTypes;
+    _runType = _runTypes.Keys.First();
+    _executor = Executors.First().Name;
+    _window = $"{config.Budgets.Night.Start:HH\\:mm} to {config.Budgets.Night.End:HH\\:mm}";
+    ResetVersions();
+    await RefreshAsync();
+  }
+
+  private void ResetVersions()
+  {
+    _versions.Clear();
+    _versions.Add(_runTypes![_runType].DefaultPromptVersion);
+  }
+
+  private static void Toggle(HashSet<string> set, string value, ChangeEventArgs e)
+  {
+    if (e.Value is true)
+    {
+      set.Add(value);
+    }
+    else
+    {
+      set.Remove(value);
+    }
+  }
+
+  private async Task RefreshAsync()
+  {
+    _night = await Planning.TonightAsync();
+    _budget = await Planning.BudgetAsync(_night);
+    await using var db = await Contexts.CreateDbContextAsync();
+    var approvedKeys = await db.Refinements.AsNoTracking().Where(r => r.State == RefinementState.Approved).Select(r => r.TicketKey).Distinct().ToListAsync();
+    _approved = await db.Tickets.AsNoTracking().Where(t => approvedKeys.Contains(t.Key)).OrderBy(t => t.Id).ToListAsync();
+    _runs = await db.Runs.AsNoTracking().Where(r => r.Night == _night).OrderBy(r => r.Id).ToListAsync();
+  }
+
+  private async Task PlanAsync()
+  {
+    _busy = true;
+    try
+    {
+      var request = new PlanRequest(_tickets.Order().ToList(), _runType, _versions.Order().ToList(), _executor, _startNow, _night, (await Auth.GetAuthenticationStateAsync()).User.Identity?.Name ?? "unknown", Time.GetUtcNow());
+      var outcome = await Planning.PlanAsync(request);
+      _problems = outcome.Problems;
+      if (outcome.Accepted)
+      {
+        _tickets.Clear();
+      }
+
+      await RefreshAsync();
+    }
+    finally
+    {
+      _busy = false;
+    }
+  }
+
+  internal static string StateClass(RunStatus status) => status switch
+  {
+    RunStatus.Succeeded => "filled",
+    RunStatus.Failed or RunStatus.Rejected => "bad",
+    _ => "",
+  };
+}

@@ -58,4 +58,18 @@ public class RunResult
   public string? Branch { get; set; }
 
   public int? PullRequestId { get; set; }
+
+  /// <summary>Hidden scenarios that failed, as "feature: scenario: message".</summary>
+  public List<string> ScenarioFailures { get; set; } = [];
+
+  /// <summary>Whether the orchestrator's verification ran (REQ-013); false for rejected or stopped runs.</summary>
+  public bool Verified { get; set; }
+
+  /// <summary>The executor's own test count, before verification.</summary>
+  public int ExecutorTestsPassed { get; set; }
+
+  public int ExecutorTestsFailed { get; set; }
+
+  /// <summary>The base commit the patch was made against.</summary>
+  public string BaseCommit { get; set; } = "";
 }

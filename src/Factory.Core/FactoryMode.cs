@@ -32,6 +32,12 @@ public class FactoryOptions
   /// </summary>
   public string SourceRepository { get; set; } = "../../samples/demo-repo";
 
+  /// <summary>The branch runs start from and pull requests target.</summary>
+  public string BaseBranch { get; set; } = "main";
+
+  /// <summary>Whether the night scheduler ticks on its own (REQ-004). Tests turn it off and tick by hand.</summary>
+  public bool SchedulerEnabled { get; set; } = true;
+
   /// <summary>The Jira project whose tickets the factory works on.</summary>
   public string JiraProjectKey { get; set; } = "ACME";
 

@@ -1,0 +1,247 @@
+using Factory.Core.Audit;
+using Factory.Core.Domain;
+using Factory.Core.Outbound;
+using Factory.Core.Ports;
+using Factory.Core.Runs;
+using Factory.Executors.Fake;
+using Factory.Persistence;
+using Factory.Tests.Support;
+using Factory.Web.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Reqnroll;
+
+namespace Factory.Tests.Acceptance.Steps;
+
+/// <summary>Step bindings of DemoNight.feature (REQ-003…006, REQ-012, REQ-013).</summary>
+[Binding]
+public sealed class DemoNightSteps(DemoContext demo)
+{
+  private const string User = "demo.developer";
+  private static readonly RepositoryRef Repo = new("ACME", "thermostat");
+
+  private PlanOutcome? _outcome;
+  private readonly List<int> _planned = [];
+
+  private IServiceProvider Services => demo.RequireApp().Services;
+
+  [Given(@"^(ACME-\d+) and (ACME-\d+) are refined and approved$")]
+  public async Task GivenRefinedAndApproved(string first, string second)
+  {
+    var refinements = Services.GetRequiredService<RefinementService>();
+    foreach (var key in new[] { first, second })
+    {
+      var refinement = await refinements.StartAsync(key, User);
+      while (refinement.Step != RefinementStep.Done)
+      {
+        (refinement, var outcome) = await refinements.ReplyAsync(refinement.Id, refinement.Suggestion);
+        Assert.True(outcome.Accepted, outcome.Problem);
+      }
+
+      await refinements.ApproveAsync(refinement.Id, User);
+    }
+  }
+
+  [Given(@"^the time is (\d\d):(\d\d)$")]
+  [When(@"^the time is (\d\d):(\d\d)$")]
+  public void GivenTheTimeIs(int hour, int minute)
+  {
+    var today = FixedTimeProvider.DefaultNow;
+    demo.RequireApp().Time.Set(new DateTimeOffset(today.Year, today.Month, today.Day, hour, minute, 0, TimeSpan.Zero));
+  }
+
+  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) and (v\d+) to start now$")]
+  public Task WhenIPlanTwoVersions(string key, string runType, string a, string b) => PlanAsync(key, runType, [a, b], startNow: true);
+
+  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) to start now$")]
+  public Task WhenIPlanNow(string key, string runType, string version) => PlanAsync(key, runType, [version], startNow: true);
+
+  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) for tonight$")]
+  public Task WhenIPlanTonight(string key, string runType, string version) => PlanAsync(key, runType, [version], startNow: false);
+
+  [When(@"^I try to plan (ACME-\d+) with ([\w-]+) (v\d+) to start now$")]
+  public Task WhenITryToPlan(string key, string runType, string version) => PlanAsync(key, runType, [version], startNow: true, mustSucceed: false);
+
+  [When("the scheduler ticks")]
+  public Task WhenTheSchedulerTicks() => Services.GetRequiredService<NightRunner>().TickAsync();
+
+  [Then(@"^(\d+) runs are planned in one experiment group$")]
+  public async Task ThenRunsArePlannedInOneGroup(int count)
+  {
+    var runs = await RunsAsync();
+    Assert.Equal(count, runs.Count(r => r.Status == RunStatus.Planned));
+    var group = Assert.Single(runs.Select(r => r.ExperimentGroup).Distinct());
+    Assert.Equal($"ab-{runs[0].TicketKey}-{runs[0].Id}", group);
+  }
+
+  [Then(@"^each run records the commit of factory/$")]
+  public async Task ThenEachRunRecordsTheCommit() =>
+    Assert.All(await RunsAsync(), r => Assert.False(string.IsNullOrWhiteSpace(r.FactoryConfigCommit)));
+
+  [Then("planning is refused because {string}")]
+  public async Task ThenPlanningIsRefused(string problem)
+  {
+    Assert.False(_outcome!.Accepted);
+    Assert.Contains(problem, _outcome.Problems);
+    Assert.Empty(await RunsAsync());
+  }
+
+  [Then(@"^the budget for tonight shows (\d+) of (\d+) runs and (\d+) tokens$")]
+  public async Task ThenTheBudgetShows(int runs, int max, long tokens)
+  {
+    var planning = Services.GetRequiredService<RunPlanningService>();
+    var budget = await planning.BudgetAsync(await planning.TonightAsync());
+    Assert.Equal(runs, budget.Runs);
+    Assert.Equal(max, budget.MaxRuns);
+    Assert.Equal(tokens, budget.Tokens);
+  }
+
+  [Then("the run is still planned")]
+  public async Task ThenTheRunIsStillPlanned() => Assert.Equal(RunStatus.Planned, Assert.Single(await RunsAsync()).Status);
+
+  [Then("the run has finished")]
+  public async Task ThenTheRunHasFinished() => Assert.Equal(RunStatus.Succeeded, Assert.Single(await RunsAsync()).Status);
+
+  [Then(@"^(\d+) runs have finished and (\d+) is still planned$")]
+  public async Task ThenRunsHaveFinished(int finished, int planned)
+  {
+    var runs = await RunsAsync();
+    Assert.Equal(finished, runs.Count(r => r.Status is RunStatus.Succeeded or RunStatus.Failed or RunStatus.Rejected));
+    Assert.Equal(planned, runs.Count(r => r.Status == RunStatus.Planned));
+  }
+
+  [Then(@"^the run succeeded with (\d+) of (\d+) hidden scenarios passed$")]
+  public async Task ThenTheRunSucceeded(int passed, int total)
+  {
+    var run = Assert.Single(await RunsAsync());
+    Assert.Equal(RunStatus.Succeeded, run.Status);
+    Assert.True(run.Result!.Verified);
+    Assert.Equal(passed, run.Result.ScenariosPassed);
+    Assert.Equal(total, run.Result.ScenariosTotal);
+  }
+
+  [Then(@"^Bitbucket has a pull request ""(.+)"" from (factory/[\w-]+)$")]
+  public async Task ThenBitbucketHasAPullRequest(string title, string branch)
+  {
+    var pullRequest = Assert.Single(await Bitbucket.ListPullRequestsAsync(Repo));
+    Assert.Equal(title, pullRequest.Title);
+    Assert.Equal(branch, pullRequest.FromBranch);
+    Assert.Equal("main", pullRequest.ToBranch);
+  }
+
+  [Then("the pull request description holds the run report")]
+  public async Task ThenTheDescriptionHoldsTheReport()
+  {
+    var description = Assert.Single(await Bitbucket.ListPullRequestsAsync(Repo)).Description;
+    var run = Assert.Single(await RunsAsync());
+    Assert.Contains(run.Result!.Summary, description);
+    Assert.Contains("Hidden scenarios: 3 of 3 passed", description);
+    Assert.Contains("### Steps", description);
+    Assert.Contains("### Open questions", description);
+  }
+
+  [Then(@"^Jira has a comment on (ACME-\d+) linking the pull request$")]
+  public async Task ThenJiraLinksThePullRequest(string key)
+  {
+    var pullRequest = Assert.Single(await Bitbucket.ListPullRequestsAsync(Repo));
+    var comment = (await Services.GetRequiredService<IIssueTracker>().GetIssueAsync(key))!.Comments[^1].Body;
+    Assert.Contains($"pull request #{pullRequest.Id}", comment);
+    Assert.Contains(pullRequest.FromBranch, comment);
+  }
+
+  [Then("the audit log records the push, the pull request and the Jira comment by {string}")]
+  public async Task ThenTheAuditLogRecords(string actor)
+  {
+    var entries = await Services.GetRequiredService<IAuditLog>().ListAsync(100);
+    foreach (var action in new[] { OutboundWriter.BranchPush, OutboundWriter.PullRequest, OutboundWriter.JiraComment, "review.requested" })
+    {
+      Assert.Contains(entries, e => e.Action == action && e.Actor == actor);
+    }
+  }
+
+  [Then("the run is rejected because it {string}")]
+  public async Task ThenTheRunIsRejected(string reason)
+  {
+    var run = Assert.Single(await RunsAsync());
+    Assert.Equal(RunStatus.Rejected, run.Status);
+    Assert.Contains(run.Result!.GuardFindings, f => f.StartsWith("reject:") && f.Contains(reason));
+  }
+
+  [Then("Bitbucket has no pull request")]
+  public async Task ThenBitbucketHasNoPullRequest() => Assert.Empty(await Bitbucket.ListPullRequestsAsync(Repo));
+
+  [Then(@"^the morning report lists (\d+) runs$")]
+  public async Task ThenTheMorningReportLists(int count) => Assert.Equal(count, (await ReportAsync()).Rows.Count);
+
+  [Then(@"^it shows the rejected patch of (ACME-\d+) with its reason$")]
+  public async Task ThenItShowsTheRejectedPatch(string key)
+  {
+    var row = Assert.Single((await ReportAsync()).Rows, r => r.Run.TicketKey == key);
+    Assert.Equal(RunStatus.Rejected, row.Run.Status);
+    Assert.Contains(row.Result!.GuardFindings, f => f.Contains("adds a skip or ignore"));
+    Assert.Contains("adds a skip or ignore", await PageAsync());
+  }
+
+  [Then(@"^it shows the scenario scores (\d+) of (\d+) for (v\d+) and (\d+) of (\d+) for (v\d+)$")]
+  public async Task ThenItShowsTheScores(int passedA, int totalA, string a, int passedB, int totalB, string b)
+  {
+    var rows = (await ReportAsync()).Rows;
+    var first = rows.Single(r => r.Run.TicketKey == "ACME-101" && r.Run.PromptVersion == a).Result!;
+    var second = rows.Single(r => r.Run.TicketKey == "ACME-101" && r.Run.PromptVersion == b).Result!;
+    Assert.Equal((passedA, totalA), (first.ScenariosPassed!.Value, first.ScenariosTotal!.Value));
+    Assert.Equal((passedB, totalB), (second.ScenariosPassed!.Value, second.ScenariosTotal!.Value));
+    var page = await PageAsync();
+    Assert.Contains($"{passedA} of {totalA}", page);
+    Assert.Contains($"{passedB} of {totalB}", page);
+  }
+
+  [Then(@"^the A/B comparison of (ACME-\d+) names (v\d+) as the better version$")]
+  public async Task ThenTheComparisonNames(string key, string version)
+  {
+    var experiment = Assert.Single((await ReportAsync()).Experiments, e => e.TicketKey == key);
+    Assert.Equal(version, experiment.Better!.Run.PromptVersion);
+  }
+
+  [Then("the v1 run is categorised {string}")]
+  public async Task ThenTheV1RunIsCategorised(string category)
+  {
+    var row = (await ReportAsync()).Rows.Single(r => r.Run.PromptVersion == "v1");
+    Assert.Equal(category, FailureCategories.Name(row.Category!.Value));
+  }
+
+  private ISourceControl Bitbucket => Services.GetRequiredService<ISourceControl>();
+
+  private async Task PlanAsync(string key, string runType, IReadOnlyList<string> versions, bool startNow, bool mustSucceed = true)
+  {
+    var planning = Services.GetRequiredService<RunPlanningService>();
+    var time = Services.GetRequiredService<TimeProvider>();
+    var request = new PlanRequest([key], runType, versions, FakeExecutor.ExecutorName, startNow, await planning.TonightAsync(), User, time.GetUtcNow());
+    _outcome = await planning.PlanAsync(request);
+    if (mustSucceed)
+    {
+      Assert.True(_outcome.Accepted, string.Join("; ", _outcome.Problems));
+    }
+
+    _planned.AddRange(_outcome.Runs.Select(r => r.Id));
+  }
+
+  private async Task<List<Run>> RunsAsync()
+  {
+    var contexts = Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>();
+    await using var db = await contexts.CreateDbContextAsync();
+    return await db.Runs.AsNoTracking().Include(r => r.Result).OrderBy(r => r.Id).ToListAsync();
+  }
+
+  private async Task<MorningReportData> ReportAsync()
+  {
+    var runs = await RunsAsync();
+    return MorningReport.Build(runs[0].Night, runs);
+  }
+
+  private async Task<string> PageAsync()
+  {
+    var night = (await RunsAsync())[0].Night;
+    using var client = demo.RequireApp().CreateClient();
+    return System.Net.WebUtility.HtmlDecode(await client.GetStringAsync($"/morning-report/{night:yyyy-MM-dd}"));
+  }
+}

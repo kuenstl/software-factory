@@ -27,7 +27,7 @@ public class OutboundWriterTests
 
   public OutboundWriterTests()
   {
-    _writer = new OutboundWriter(DemoData.CreateJira(new FixedTimeProvider()), _audit);
+    _writer = new OutboundWriter(DemoData.CreateJira(new FixedTimeProvider()), DemoData.CreateBitbucket(new FixedTimeProvider()), _audit);
   }
 
   [Fact]
@@ -52,5 +52,25 @@ public class OutboundWriterTests
     await Assert.ThrowsAsync<KeyNotFoundException>(() => _writer.AddJiraCommentAsync("alice", "ACME-999", "x"));
 
     Assert.Equal("jira.comment.failed", _audit.Entries.Single().Action);
+  }
+
+  [Fact]
+  public async Task PushBitbucketBranchAsync_WhenThenAPullRequestIsOpened_ShouldAuditBothWrites()
+  {
+    var repo = new Factory.Core.Ports.RepositoryRef("ACME", "thermostat");
+    await _writer.PushBitbucketBranchAsync("factory", repo, "factory/ACME-101-1", "main", "diff", "ACME-101");
+    await _writer.CreateBitbucketPullRequestAsync("factory", repo, new("ACME-101", "report", "factory/ACME-101-1", "main"));
+
+    Assert.Equal([OutboundWriter.BranchPush, OutboundWriter.PullRequest], _audit.Entries.Select(e => e.Action));
+  }
+
+  [Fact]
+  public async Task PushBitbucketBranchAsync_WhenTheBranchExists_ShouldAuditTheFailureAndRethrow()
+  {
+    var repo = new Factory.Core.Ports.RepositoryRef("ACME", "thermostat");
+
+    await Assert.ThrowsAsync<InvalidOperationException>(() => _writer.PushBitbucketBranchAsync("factory", repo, "main", "main", "diff", "again"));
+
+    Assert.Equal("bitbucket.push.failed", _audit.Entries.Single().Action);
   }
 }

@@ -9,17 +9,17 @@ match the requirement's own file and index row (DocumentationTests).
 | --- | --- | --- | --- | --- |
 | [REQ-001](functional/REQ-001-demo-mode.md) | Implemented | `Acceptance/Features/DemoMode.feature` | `Web/DemoModeTests`, `Executors/FakeExecutorTests`, `Connectors/Contracts/InMemoryContractTests` | `Factory.Web/Hosting/*`, `Factory.Connectors/Fakes/*`, `Factory.Executors/Fake/FakeExecutor.cs`, `samples/demo-repo` |
 | [REQ-002](functional/REQ-002-refinement-chat.md) | Implemented | `Acceptance/Features/RefinementChat.feature` | `Refinements/GherkinTests`, `Refinements/RefinementConversationTests`, `Refinements/RefinementDraftTests`, `Refinements/CopilotRefinementAgentTests`, `Web/DemoModeTests` | `Factory.Core/Refinement/*`, `Factory.Executors/Fake/DemoRefinementAgent.cs`, `Factory.Executors/Copilot/CopilotRefinementAgent.cs`, `Factory.Web/Hosting/RefinementService.cs`, `Pages/RefinementList.razor`, `Pages/RefinementChat.razor` |
-| [REQ-003](functional/REQ-003-run-planner.md) | Proposed | — | — | — |
-| [REQ-004](functional/REQ-004-scheduler.md) | Proposed | — | — | — |
-| [REQ-005](functional/REQ-005-results-handling.md) | Proposed | — | — | — |
-| [REQ-006](functional/REQ-006-morning-report.md) | Proposed | — | — | — |
+| [REQ-003](functional/REQ-003-run-planner.md) | Implemented | `Acceptance/Features/DemoNight.feature` | `Runs/RunPlannerTests`, `Runs/NightClockTests` | `Factory.Core/Runs/RunPlanner.cs`, `Factory.Core/Runs/NightClock.cs`, `Factory.Web/Hosting/RunPlanningService.cs`, `Pages/RunPlanner.razor` |
+| [REQ-004](functional/REQ-004-scheduler.md) | Implemented | `Acceptance/Features/DemoNight.feature` | `Runs/NightClockTests` | `Factory.Web/Hosting/NightRunner.cs` (`NightRunner`, `NightScheduler`) |
+| [REQ-005](functional/REQ-005-results-handling.md) | Implemented | `Acceptance/Features/DemoNight.feature` | `Refinements/OutboundWriterTests` | `Factory.Web/Hosting/NightRunner.cs` (`PublishAsync`), `Factory.Core/Outbound/OutboundWriter.cs` |
+| [REQ-006](functional/REQ-006-morning-report.md) | Implemented | `Acceptance/Features/DemoNight.feature` | `Runs/MorningReportTests` | `Factory.Core/Runs/MorningReport.cs`, `Factory.Core/Runs/FailureCategories.cs`, `Pages/MorningReport.razor` |
 | [REQ-007](functional/REQ-007-risk-based-review.md) | Proposed | — | — | — |
 | [REQ-008](functional/REQ-008-health-and-settings.md) | Proposed | — | — | — |
 | [REQ-009](functional/REQ-009-audit-log.md) | Proposed | — | `Persistence/EfAuditLogTests` (log only) | `Factory.Persistence/EfAuditLog.cs`, `Pages/AuditLog.razor` (partial) |
 | [REQ-010](functional/REQ-010-factory-configuration.md) | Implemented | `Acceptance/Features/FactoryConfiguration.feature` | `Configuration/FactoryConfigLoaderTests`, `Configuration/PromptTemplateTests`, `Web/GitConfigVersionSourceTests`, `Web/DemoModeTests` (health page) | `Factory.Core/Configuration/*`, `Factory.Web/Hosting/GitConfigVersionSource.cs`, `Factory.Web/Hosting/FactoryConfigSource.cs`, `Pages/Health.razor`, `factory/` |
 | [REQ-011](functional/REQ-011-context-bundle.md) | Implemented | `Acceptance/Features/ContextBundle.feature` | `Bundles/BundleStoreTests`, `Bundles/BundleValidatorTests` | `Factory.Core/Bundles/*` |
-| [REQ-012](functional/REQ-012-patch-guard.md) | Proposed | — | — | — |
-| [REQ-013](functional/REQ-013-verification.md) | Proposed | — | — | — |
+| [REQ-012](functional/REQ-012-patch-guard.md) | Implemented | `Acceptance/Features/DemoNight.feature` | `Runs/PatchGuardTests` | `Factory.Core/Guard/*` |
+| [REQ-013](functional/REQ-013-verification.md) | Implemented | `Acceptance/Features/DemoNight.feature` | `Verification/GitVerifierTests` | `Factory.Core/Verification/*`, `Factory.Executors/Verification/*`, `Factory.Web/Hosting/DemoSourceMirror.cs` |
 | [REQ-014](functional/REQ-014-executors.md) | Accepted | `Acceptance/Features/CopilotSdkExecutor.feature` | `Executors/ToolPolicyTests`, `Executors/CopilotSdkExecutorTests` | `Factory.Executors/Copilot/*`; TeamCityExecutor in milestone 8 |
 | [REQ-016](functional/REQ-016-needs-you-overview.md) | Implemented | `Acceptance/Features/NeedsYou.feature` | `Domain/AttentionTests`, `Web/DemoModeTests` | `Factory.Core/Domain/Attention.cs`, `Pages/Home.razor`, `Layout/NavMenu.razor` |
 | [REQ-015](functional/REQ-015-connectors.md) | Implemented | `Acceptance/Features/Connectors.feature` | `Connectors/Contracts/*`, `Connectors/JiraClientTests`, `Connectors/BitbucketClientTests`, `Connectors/TeamCityClientTests`, `Connectors/GitCliPusherTests`, `Web/ConnectorWiringTests` | `Factory.Connectors/Jira/*`, `Factory.Connectors/Bitbucket/*`, `Factory.Connectors/TeamCity/*`, `Factory.Connectors/Http/*`, `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`) |

@@ -225,11 +225,21 @@ namespace Factory.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("BaseCommit")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Branch")
                         .HasColumnType("TEXT");
 
                     b.Property<TimeSpan>("Duration")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("ExecutorTestsFailed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ExecutorTestsPassed")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("FailureCategory")
                         .HasColumnType("TEXT");
@@ -251,6 +261,10 @@ namespace Factory.Persistence.Migrations
 
                     b.Property<int>("RunId")
                         .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("ScenarioFailures")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<int?>("ScenariosPassed")
                         .HasColumnType("INTEGER");
@@ -278,6 +292,9 @@ namespace Factory.Persistence.Migrations
 
                     b.Property<string>("TrajectoryPath")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("Verified")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
