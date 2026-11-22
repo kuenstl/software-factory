@@ -696,3 +696,38 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .ab .state { white-space: normal; }
 .ab .state::before { flex: none; }
 .finding .problems li { overflow-wrap: anywhere; }
+
+/* ---------- Review board ---------- */
+
+.review { gap: 0.75rem; }
+.review h2 { font-size: var(--text-lg, 1.125rem); }
+.review-meta { color: var(--muted); font-size: var(--text-sm); display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+.hunks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.hunk { padding: 0; overflow: hidden; border-left: 4px solid var(--border-strong); }
+.hunk.tier-high { border-left-color: var(--critical); }
+.hunk.tier-medium { border-left-color: var(--faint); }
+.hunk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.875rem 1.125rem 0.25rem; }
+.hunk-head .path { font-weight: 500; overflow-wrap: anywhere; }
+.hunk-head .member { color: var(--muted); }
+.tier { font-size: var(--text-sm); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.tier-high .tier { color: var(--critical); }
+.hunk-why { padding: 0 1.125rem 0.875rem; color: var(--muted); font-size: var(--text-sm); display: flex; flex-wrap: wrap; gap: 0.375rem 0.5rem; align-items: center; }
+.signal { padding: 0.0625rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-hover); }
+.findings { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.finding-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: 0.5rem 1rem; align-items: baseline; padding: 0.75rem 1.125rem; }
+.finding-row + .finding-row { border-top: 1px solid var(--border); }
+.finding-row .reason { overflow-wrap: anywhere; }
+.finding-row .detail { color: var(--muted); font-size: var(--text-sm); margin-left: 0.25rem; }
+.severity { font-size: var(--text-sm); font-weight: 600; }
+.sev-major, .sev-critical { color: var(--critical); }
+.decision { display: flex; gap: 0.375rem; }
+.button.chosen { background: var(--accent-soft, var(--surface-hover)); color: var(--accent-text); border-color: var(--accent-text); }
+.hunk-code { border-top: 1px solid var(--border); padding: 0.75rem 1.125rem; }
+.hunk-code summary { cursor: pointer; font-weight: 500; }
+.hunk-code h3 { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin-top: 0.75rem; }
+.hunk-code pre { margin: 0.5rem 0 0; padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; }
+
+@media (max-width: 860px) {
+  .finding-row { grid-template-columns: minmax(0, 1fr); padding-inline: 1rem; }
+  .hunk-head, .hunk-why, .hunk-code { padding-inline: 1rem; }
+}

@@ -1,4 +1,4 @@
-# Risk zones (REQ-010, used by the review in milestone 7).
+# Risk zones (REQ-010, REQ-007).
 # A path glob's tier always wins over the AI's classification.
 # Tiers: high, medium, low. The first matching zone applies.
 zones:
@@ -11,3 +11,6 @@ zones:
   - paths: ["tests/**", "docs/**", "**/*.md"]
     tier: low
     reason: Tests and documentation.
+# Tiers whose kept review findings are posted to Bitbucket without a click,
+# e.g. [high]. Empty: a person posts them from the review board.
+autoPost: []

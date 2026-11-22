@@ -49,6 +49,14 @@ public class ReviewFinding
 
   public FindingStatus Status { get; set; }
 
+  /// <summary>bug risk, missing tests or spec deviation.</summary>
+  public string Category { get; set; } = "";
+
+  /// <summary>The hunk's position on the board of its <see cref="PullRequestReview"/>.</summary>
+  public int HunkIndex { get; set; }
+
+  public string? PostedBy { get; set; }
+
   /// <summary>The Bitbucket comment id once posted.</summary>
   public long? PostedCommentId { get; set; }
 

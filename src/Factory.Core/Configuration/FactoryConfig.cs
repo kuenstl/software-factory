@@ -8,14 +8,19 @@ namespace Factory.Core.Configuration;
 /// the files again.
 /// </summary>
 /// <param name="Directory">The <c>factory/</c> folder it was read from.</param>
+/// <param name="AutoPost"><c>autoPost</c> of <c>risk-zones.yaml</c>.</param>
 /// <param name="Version">The git commit of the folder (see <see cref="IConfigVersionSource"/>).</param>
 public sealed record FactoryConfig(
   string Directory,
   string Version,
   IReadOnlyDictionary<string, RunTypeConfig> RunTypes,
   BudgetsConfig Budgets,
-  IReadOnlyList<RiskZone> RiskZones)
+  IReadOnlyList<RiskZone> RiskZones,
+  IReadOnlyList<ZoneTier>? AutoPost = null)
 {
+  /// <summary>Tiers whose kept review findings are posted without a click (REQ-007 AC13); empty by default.</summary>
+  public IReadOnlyList<ZoneTier> AutoPostTiers => AutoPost ?? [];
+
   /// <summary>The run type, or an exception naming the known ones.</summary>
   public RunTypeConfig RunType(string name) =>
     RunTypes.TryGetValue(name, out var runType)

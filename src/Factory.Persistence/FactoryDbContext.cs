@@ -19,6 +19,8 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
 
   public DbSet<ReviewFinding> ReviewFindings => Set<ReviewFinding>();
 
+  public DbSet<PullRequestReview> PullRequestReviews => Set<PullRequestReview>();
+
   public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
   protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -62,6 +64,12 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
     modelBuilder.Entity<ReviewFinding>(finding =>
     {
       finding.HasIndex(f => new { f.ProjectKey, f.RepositorySlug, f.PullRequestId });
+    });
+
+    modelBuilder.Entity<PullRequestReview>(review =>
+    {
+      review.HasIndex(r => new { r.ProjectKey, r.RepositorySlug, r.PullRequestId }).IsUnique();
+      review.OwnsMany(r => r.Hunks, b => b.ToJson());
     });
   }
 }

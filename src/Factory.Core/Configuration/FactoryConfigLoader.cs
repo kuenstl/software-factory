@@ -49,7 +49,9 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
 
     var budgets = ReadBudgets(Parse<Configuration.BudgetsFile>(directory, BudgetsFile, problems), problems);
     var runTypes = ReadRunTypes(directory, Parse<Configuration.RunTypesFile>(directory, RunTypesFile, problems), budgets?.DefaultRunBudget, problems);
-    var zones = ReadRiskZones(Parse<Configuration.RiskZonesFile>(directory, RiskZonesFile, problems), problems);
+    var zonesFile = Parse<Configuration.RiskZonesFile>(directory, RiskZonesFile, problems);
+    var zones = ReadRiskZones(zonesFile, problems);
+    var autoPost = ReadAutoPost(zonesFile, problems);
 
     if (problems.Count > 0 || budgets is null || runTypes is null || zones is null)
     {
@@ -57,7 +59,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     }
 
     var version = await versions.GetVersionAsync(directory, ct);
-    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones), []);
+    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost), []);
   }
 
   private static T? Parse<T>(string directory, string file, List<ConfigProblem> problems)
@@ -243,6 +245,24 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       entry.MaxPatchLines!.Value,
       entry.Skills ?? [],
       budget);
+  }
+
+  private static IReadOnlyList<ZoneTier> ReadAutoPost(RiskZonesFile? file, List<ConfigProblem> problems)
+  {
+    var tiers = new List<ZoneTier>();
+    foreach (var entry in file?.AutoPost ?? [])
+    {
+      if (Enum.TryParse<ZoneTier>(entry, ignoreCase: true, out var tier) && Enum.IsDefined(tier) && !int.TryParse(entry, out _))
+      {
+        tiers.Add(tier);
+      }
+      else
+      {
+        problems.Add(new ConfigProblem(RiskZonesFile, null, $"autoPost: \"{entry}\" must be high, medium or low"));
+      }
+    }
+
+    return tiers;
   }
 
   private static IReadOnlyList<RiskZone>? ReadRiskZones(RiskZonesFile? file, List<ConfigProblem> problems)

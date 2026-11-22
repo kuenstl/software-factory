@@ -1,6 +1,6 @@
 ## REQ-007: Risk-based review and review board
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Milestone:** 7
 - **Rationale:** Reviewers must spend their attention where the risk is.
 
@@ -17,6 +17,20 @@ As a reviewer, I want factory pull requests split into hunks sorted by risk with
 5. The review board lists open factory pull requests, hunks sorted by risk, and findings the user can accept or dismiss.
 6. Posting is a separate explicit action: one Bitbucket comment per kept finding, anchored to the line, with severity and reason (optionally auto-post per tier).
 7. Tiers are advisory; merge policy is enforced by Bitbucket merge checks. Never auto-merge.
+8. The surrounding function or method is taken from the pull request's new file version: the orchestrator applies the diff to a clean clone of the local source mirror at the run's base commit. For C# the enclosing member is found by its declaration and braces; otherwise, and when nothing encloses the hunk, the context is the hunk with 5 lines around it.
+9. The matching spec section is the rule section of the approved spec that shares the most words with the hunk and its context; when no rule shares a word, the whole Rules section.
+10. Each pass is a new reviewer session that gets only the hunk, its context, the spec section, the acceptance criteria and the reviewer instructions (`factory/review/reviewer.md` and `factory/review/skills/*.md`); never the run report, the trajectory or the pull request description. The second pass gets the same data in a different order and, when configured, a different model.
+11. The review runs after the pull request is opened (REQ-005 AC4) and again on "Review again". A new review replaces the open findings of the pull request; accepted, dismissed and posted findings stay.
+12. "Post accepted findings" posts every accepted finding not yet posted as one line comment `<Severity>: <reason>` with the tier and category, through the audited outbound write path on behalf of the user, and marks it posted.
+13. `autoPost` in `risk-zones.yaml` lists tiers whose kept findings are posted right after the review, by `factory`. It is empty by default.
+
+### Business rules
+
+- A hunk's tier is the tier of the first risk zone its file matches. Only when no zone matches does the reviewer's classification decide; without either, a hunk of more than 40 changed lines is medium, any other low.
+- Change size (changed lines) and test changes ("changes tests", or "no test changed in this pull request" for production code) are shown as signals and order hunks within a tier.
+- Hunks are sorted by tier (high first), then by kept findings, then by changed lines, then by path.
+- Two findings agree when both passes report them on the same file within 2 lines of each other. The kept finding has the lower of the two severities and the first pass's reason and category. A finding only one pass reports is dropped and counted.
+- The reviewer's classification categories are bug risk, missing tests and spec deviation. The reviewer's tier of a hunk is the higher of the two passes' tiers; its categories are those of the kept findings plus those both passes named.
 
 ### Out of scope
 

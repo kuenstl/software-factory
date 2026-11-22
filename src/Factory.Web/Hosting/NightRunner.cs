@@ -31,6 +31,7 @@ public sealed class NightRunner(
   IEnumerable<IExecutor> executors,
   IVerifier verifier,
   OutboundWriter outbound,
+  ReviewService review,
   IAuditLog audit,
   IOptions<FactoryOptions> options,
   TimeProvider time,
@@ -148,6 +149,7 @@ public sealed class NightRunner(
 
     await PublishAsync(run, ticket, result, ct);
     await FinishAsync(run.Id, RunStatus.Succeeded, result, ct);
+    await ReviewAsync(result.PullRequestId!.Value, ct);
   }
 
   private static async Task<ExecutionResult> ExecuteAsync(IExecutor executor, ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
@@ -193,6 +195,20 @@ public sealed class NightRunner(
     await audit.RecordAsync(Actor, "review.requested", $"{repo} #{pullRequest.Id}", "awaits the risk-based review (REQ-007)", ct);
     result.Branch = branch;
     result.PullRequestId = pullRequest.Id;
+  }
+
+  // The review must not fail a run whose pull request is already open; a person can review again from the board.
+  private async Task ReviewAsync(int pullRequestId, CancellationToken ct)
+  {
+    try
+    {
+      await review.ReviewAsync(pullRequestId, Actor, ct);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      log.LogError(e, "The review of pull request #{PullRequestId} failed", pullRequestId);
+      await audit.RecordAsync(Actor, "review.failed", $"#{pullRequestId}", e.Message, ct);
+    }
   }
 
   /// <summary>The pull request description (REQ-005 AC6).</summary>
