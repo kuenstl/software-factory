@@ -5,14 +5,85 @@
 @inject Factory.Core.Ports.ISourceControl Bitbucket
 @inject Factory.Core.Ports.IBuildServer TeamCity
 @inject Factory.Web.Hosting.FactoryConfigSource ConfigSource
+@inject Factory.Web.Hosting.HealthService Checks
 
 <PageTitle>Health &amp; settings · Software Factory</PageTitle>
 
 <header class="page-head">
   <h1>Health &amp; settings</h1>
-  <p class="lead">How the factory is wired, and whether its configuration in <code>factory/</code> is valid.</p>
+  <p class="lead">Whether the factory can work tonight: connections, tokens, wiring, and its configuration in <code>factory/</code>.</p>
 </header>
-<MilestoneNotice Feature="Connectivity checks and token expiry" Milestone="9" Requirement="REQ-008" />
+
+<section aria-labelledby="connectivity-heading">
+  <div class="section-head">
+    <h2 id="connectivity-heading">Connections</h2>
+    <button class="button quiet" id="check-again" disabled="@_checking" @onclick="CheckAsync">@(_checking ? "Checking…" : "Check again")</button>
+  </div>
+  @if (_checks is null)
+  {
+    <p>Checking…</p>
+  }
+  else
+  {
+    <div class="table-wrap">
+      <table class="table keyed" id="connectivity">
+        <tbody>
+          @foreach (var check in _checks)
+          {
+            <tr>
+              <th>@check.System</th>
+              <td><span class="state @(check.Ok ? "filled" : "bad")">@(check.Ok ? "OK" : "Problem")</span> <span class="detail-inline">@check.Detail</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<section aria-labelledby="tokens-heading">
+  <h2 id="tokens-heading">Tokens</h2>
+  @if (Checks.Demo)
+  {
+    <p class="notice"><Icon Name="check" /><span><strong>Demo mode:</strong> the fakes need no tokens. In production a warning appears here 14 days before a token expires.</span></p>
+  }
+  else if (_tokens is not null)
+  {
+    <div class="table-wrap">
+      <table class="table stack" id="tokens">
+        <thead><tr><th>Secret</th><th>For</th><th>Expires</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var token in _tokens)
+          {
+            <tr>
+              <td class="key">@token.Secret</td>
+              <td data-label="For">@token.UsedFor</td>
+              <td data-label="Expires">@(token.Expires is { } e ? e.ToString("yyyy-MM-dd") : token.Stored ? "not recorded" : "–")</td>
+              <td>
+                @if (!token.Stored)
+                {
+                  <span class="state bad">Not stored</span>
+                }
+                else if (token.Warn)
+                {
+                  <span class="state bad">@(token.DaysLeft < 0 ? "Expired" : $"Expires in {token.DaysLeft} days")</span>
+                }
+                else if (token.DaysLeft is { } days)
+                {
+                  <span class="state filled">@days days left</span>
+                }
+                else
+                {
+                  <span class="state">Record the expiry with <code>secrets set --expires</code></span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
 
 <section aria-labelledby="wiring-heading">
 <h2 id="wiring-heading">Wiring</h2>
@@ -47,6 +118,7 @@ else
       {
         <tr><th>Run types</th><td>@string.Join(", ", config.RunTypes.Keys)</td></tr>
         <tr><th>Night</th><td>@config.Budgets.Night.Start–@config.Budgets.Night.End, at most @config.Budgets.Night.MaxRunsPerNight runs, @config.Budgets.Night.MaxParallelRuns in parallel</td></tr>
+        <tr><th>Run budget</th><td>@(config.Budgets.DefaultRunBudget.MaxTokens?.ToString("N0") ?? "no") tokens, @(config.Budgets.DefaultRunBudget.MaxPremiumRequests?.ToString() ?? "no") premium requests, @config.Budgets.DefaultRunBudget.Timeout.TotalMinutes minutes (defaults; run types may override them)</td></tr>
       }
     </tbody>
   </table>
@@ -66,5 +138,27 @@ else
 @code {
   private Factory.Core.Configuration.ConfigLoadResult? _config;
 
-  protected override async Task OnInitializedAsync() => _config = await ConfigSource.LoadAsync();
+  private IReadOnlyList<Factory.Web.Hosting.ConnectivityCheck>? _checks;
+  private IReadOnlyList<Factory.Web.Hosting.TokenExpiry>? _tokens;
+  private bool _checking;
+
+  protected override async Task OnInitializedAsync()
+  {
+    _config = await ConfigSource.LoadAsync();
+    _tokens = await Checks.TokensAsync();
+    await CheckAsync();
+  }
+
+  private async Task CheckAsync()
+  {
+    _checking = true;
+    try
+    {
+      _checks = await Checks.CheckAsync();
+    }
+    finally
+    {
+      _checking = false;
+    }
+  }
 }

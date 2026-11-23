@@ -21,3 +21,4 @@ below. Never edit the decision of an accepted ADR; supersede it.
 | [ADR-0014](0014-risk-based-review.md) | Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request | Accepted |
 | [ADR-0015](0015-teamcity-executor.md) | TeamCity executor: one-time bundle link, Copilot CLI on the agent, results as artifacts | Accepted; the link lifetime is superseded by ADR-0016 |
 | [ADR-0016](0016-hardening-the-teamcity-agent-run.md) | Hardening the TeamCity agent run: the agent is treated as hostile after it starts | Accepted |
+| [ADR-0017](0017-production-hosting.md) | Production hosting: Windows service under a gMSA, Negotiate with one AD group, Data Protection secrets, Bitbucket mirror | Accepted |
