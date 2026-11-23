@@ -50,7 +50,7 @@ in `docs/api-notes.md` can be closed.
 }
 ```
 
-It then appears on the health page next to `fake`. The scheduler starts runs
+It then appears on the health page next to `fake`, and the refinement chat uses a Copilot agent (read-only in the source repository) instead of the demo agent. The scheduler starts runs
 on it from milestone 6.
 
 ## How a run is contained

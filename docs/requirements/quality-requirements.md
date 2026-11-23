@@ -47,7 +47,9 @@ milestone 9.
 
 ## QUAL-006: One audited write path
 
-Delivered with the first outbound write (milestone 5, Jira write-back).
+Since milestone 5 `Factory.Core/Outbound/OutboundWriter` performs and audits
+every Jira write (failures too), and an architecture test fails when any other
+source file calls a port's write method.
 
 ## QUAL-007: Reproducible runs
 

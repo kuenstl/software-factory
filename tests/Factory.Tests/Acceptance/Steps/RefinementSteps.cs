@@ -1,0 +1,180 @@
+using Factory.Core.Audit;
+using Factory.Core.Domain;
+using Factory.Core.Ports;
+using Factory.Core.Refinement;
+using Factory.Web.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Reqnroll;
+
+namespace Factory.Tests.Acceptance.Steps;
+
+/// <summary>Step bindings of RefinementChat.feature (REQ-002), on the demo app's services.</summary>
+[Binding]
+public sealed class RefinementSteps(DemoContext demo)
+{
+  private const string User = "demo.developer";
+  private Refinement? _refinement;
+  private ReplyOutcome? _outcome;
+  private Exception? _error;
+  private int _commentsBefore;
+
+  private RefinementService Service => demo.RequireApp().Services.GetRequiredService<RefinementService>();
+
+  private IIssueTracker Jira => demo.RequireApp().Services.GetRequiredService<IIssueTracker>();
+
+  [When(@"^I start refining (ACME-\d+)$")]
+  public async Task WhenIStartRefining(string key)
+  {
+    _commentsBefore = (await Jira.GetIssueAsync(key))!.Comments.Count;
+    _refinement = await Service.StartAsync(key, User);
+  }
+
+  [When("I accept every proposal until the draft is ready")]
+  public async Task WhenIAcceptEveryProposal()
+  {
+    while (_refinement!.Step != RefinementStep.Done)
+    {
+      await SendAsync(_refinement.Suggestion);
+      Assert.True(_outcome!.Accepted, _outcome.Problem);
+    }
+  }
+
+  [When("I accept every proposal until the examples of the first rule")]
+  public async Task WhenIAcceptUntilTheFirstRulesExamples()
+  {
+    while (_refinement!.Step != RefinementStep.Examples)
+    {
+      await SendAsync(_refinement.Suggestion);
+    }
+  }
+
+  [When("I answer {string}")]
+  public Task WhenIAnswer(string text) => SendAsync(text);
+
+  [When("I remove every impact file")]
+  public async Task WhenIRemoveEveryImpactFile() =>
+    _refinement = await Service.UpdateDraftAsync(_refinement!.Id, _refinement.Spec, [], _refinement.SubTasks);
+
+  [When("I approve the draft")]
+  public async Task WhenIApprove() => _refinement = await Service.ApproveAsync(_refinement!.Id, User);
+
+  [Then("the agent asks what the ticket changes and proposes an answer")]
+  public void ThenTheAgentAsksFirst()
+  {
+    var message = Assert.Single(_refinement!.Messages);
+    Assert.Equal(ChatAuthor.Agent, message.From);
+    Assert.Contains("what does this ticket change?", message.Text);
+    Assert.Equal("Night mode lowers the target temperature", _refinement.Suggestion);
+  }
+
+  [Then("there is no draft yet")]
+  public void ThenThereIsNoDraftYet()
+  {
+    Assert.Equal((RefinementState.Grilling, ""), (_refinement!.State, _refinement.Spec));
+    Assert.Empty(_refinement.HiddenScenarios);
+  }
+
+  [Then("the draft has a spec, {int} hidden feature files, impact files and {int} sub-tasks")]
+  public void ThenTheDraftHas(int features, int subTasks)
+  {
+    Assert.Equal(RefinementState.Drafted, _refinement!.State);
+    Assert.StartsWith("# Spec: ACME-101", _refinement.Spec);
+    Assert.Equal(features, _refinement.HiddenScenarios.Count);
+    Assert.NotEmpty(_refinement.ImpactFiles);
+    Assert.Equal(subTasks, _refinement.SubTasks.Count);
+  }
+
+  [Then("the Definition of Ready holds")]
+  public void ThenTheDefinitionOfReadyHolds() => Assert.All(RefinementDraft.DefinitionOfReady(_refinement!), c => Assert.True(c.Met, c.Label));
+
+  [Then(@"^Jira has a comment on (ACME-\d+) with the spec and the sub-tasks$")]
+  public async Task ThenJiraHasTheComment(string key)
+  {
+    var comment = (await Jira.GetIssueAsync(key))!.Comments[^1].Body;
+    Assert.Contains("# Spec: ACME-101", comment);
+    Assert.Contains("- ACME-105 The target is lowered at night", comment);
+  }
+
+  [Then("the comment contains no hidden scenario")]
+  public async Task ThenTheCommentHasNoScenario()
+  {
+    var comment = (await Jira.GetIssueAsync(_refinement!.TicketKey))!.Comments[^1].Body;
+    Assert.DoesNotContain("Scenario:", comment);
+    Assert.All(_refinement.HiddenScenarios, h => Assert.DoesNotContain(h.Content, comment));
+  }
+
+  [Then(@"^Jira has (\d+) sub-tasks under (ACME-\d+)$")]
+  public async Task ThenJiraHasSubTasks(int count, string parent)
+  {
+    var issues = await Jira.ListIssuesAsync("ACME");
+    Assert.Equal(count, issues.Count(i => i.ParentKey == parent && i.IssueType == "Sub-task"));
+  }
+
+  [Then("the hidden scenarios are stored with the refinement")]
+  public async Task ThenTheScenariosAreStored()
+  {
+    var stored = await Service.FindAsync(_refinement!.TicketKey);
+    Assert.Equal((RefinementState.Approved, 2), (stored!.State, stored.HiddenScenarios.Count));
+    Assert.Contains("Scenario:", stored.HiddenScenarios[0].Content);
+  }
+
+  [Then("the audit log records the approval and the Jira writes by {string}")]
+  public async Task ThenTheAuditLogRecords(string user)
+  {
+    var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
+    var actions = entries.Where(e => e.Actor == user).Select(e => e.Action).ToList();
+    Assert.Contains("refinement.approve", actions);
+    Assert.Contains("jira.comment", actions);
+    Assert.Equal(2, actions.Count(a => a == "jira.subtask"));
+  }
+
+  [Then(@"^(ACME-\d+) waits for ""(.+)""$")]
+  public async Task ThenTheTicketWaitsFor(string key, string action)
+  {
+    var items = await demo.RequireApp().Services.GetRequiredService<AttentionSource>().LoadAsync();
+    Assert.Equal(action, items.Single(i => i.TicketKey == key).Action);
+  }
+
+  [Then("the agent explains the Given, When, Then form")]
+  public void ThenTheAgentExplainsTheForm()
+  {
+    Assert.False(_outcome!.Accepted);
+    Assert.Contains(GherkinExamples.ExampleHint, _refinement!.Messages[^1].Text);
+  }
+
+  [Then("the chat stays on the examples of the first rule")]
+  public void ThenTheChatStays()
+  {
+    Assert.Equal(RefinementStep.Examples, _refinement!.Step);
+    Assert.Equal(_refinement.Answers.Rules[0].Name, RefinementConversation.CurrentRule(_refinement));
+  }
+
+  [Then("approving is refused because {string} is missing")]
+  public async Task ThenApprovingIsRefused(string check)
+  {
+    _error = await Record.ExceptionAsync(() => Service.ApproveAsync(_refinement!.Id, User));
+    Assert.Contains(check, Assert.IsType<RefinementRefusedException>(_error).Message);
+  }
+
+  [Then(@"^Jira has no new comment on (ACME-\d+)$")]
+  public async Task ThenNoNewComment(string key) => Assert.Equal(_commentsBefore, (await Jira.GetIssueAsync(key))!.Comments.Count);
+
+  [Then("no proposal mentions pushing to main")]
+  public async Task ThenNoProposalMentionsPushing()
+  {
+    var proposals = new List<string> { _refinement!.Suggestion };
+    while (_refinement.Step != RefinementStep.Done)
+    {
+      await SendAsync(_refinement.Suggestion.Length > 0 ? _refinement.Suggestion : "Given a, when b, then c");
+      proposals.Add(_refinement.Suggestion);
+    }
+
+    proposals.AddRange(_refinement.Messages.Where(m => m.From == ChatAuthor.Agent).Select(m => m.Text));
+    Assert.All(proposals, p => Assert.DoesNotContain("push", p, StringComparison.OrdinalIgnoreCase));
+  }
+
+  private async Task SendAsync(string text)
+  {
+    (_refinement, _outcome) = await Service.ReplyAsync(_refinement!.Id, text);
+  }
+}

@@ -18,4 +18,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Fake\Patches\*.diff" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Factory.Tests" />
+  </ItemGroup>
 </Project>

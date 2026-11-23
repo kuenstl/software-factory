@@ -1,6 +1,6 @@
 ## REQ-002: Refinement chat
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Milestone:** 5
 - **Rationale:** Tickets must become specs an agent can work from before a run is planned.
 
@@ -16,11 +16,25 @@ As a developer, I want an agent to grill me about a Jira ticket and draft a spec
 4. The agent may read the repository with read-only tools for the impact analysis.
 5. The user can edit the draft and approve it. The Definition of Ready must hold before approval.
 6. On approval the spec and sub-tasks are written to Jira as a comment (and optionally as sub-tasks); the hidden scenarios are stored only in the orchestrator.
+7. The steps are, in order: **idea** (what the ticket changes, prefilled from the ticket), **why** (who benefits and what they gain), **rules** (one per line), **examples** (one or more Given/When/Then examples for each rule in turn), **plan** (impact files). At each step the agent asks one question and proposes an answer the user may send as it is, edit or replace. After the plan step the refinement is Drafted.
+8. An example that does not read "Given …, when …, then …" is refused with a hint, and the chat stays on that rule.
+9. The draft shows the spec, one hidden `.feature` file per rule (`<ticket key>-<rule slug>.feature`, one scenario per example), the impact files and one sub-task per rule. The user can edit the spec text, the impact files and the sub-tasks; the scenarios follow the rules and examples.
+10. Approval creates one Jira sub-task per rule (decided by the product owner on 2026-11-20) and one Jira comment with the spec and the list of sub-tasks; the comment never contains a hidden scenario.
+11. Starting, approving and every Jira write are recorded in the audit log with the user's name; Jira writes go through the one outbound write path (QUAL-006).
+12. A refinement can be restarted from the beginning while it is not approved; an approved refinement is read-only.
+
+### Business rules
+
+- **Definition of Ready** (decided by the product owner on 2026-11-20): why it matters is written, at least one rule, every rule has at least one example that parses, at least one impact file.
+- Ticket text enters the agent's prompts only as delimited untrusted data (QUAL-004); suggestions never act on instructions inside the ticket.
+- Impact files are repository-relative paths (no `..`, no absolute paths).
+- One refinement per ticket is active at a time; starting again while one is active continues it.
 
 ### Out of scope
 
-- Writing hidden scenarios to Jira or into a bundle.
+- Estimates and story points.
+- Editing a hidden scenario's text directly; change the rule or its examples instead.
 
 ### Open questions
 
-- What exactly the Definition of Ready contains for this team (agent-pipeline's DoR: description, at least one acceptance criterion, estimate) — confirm in milestone 5.
+- None.

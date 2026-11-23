@@ -8,7 +8,7 @@ match the requirement's own file and index row (DocumentationTests).
 | Requirement | Status | Gherkin feature | Tests | Implementation |
 | --- | --- | --- | --- | --- |
 | [REQ-001](functional/REQ-001-demo-mode.md) | Implemented | `Acceptance/Features/DemoMode.feature` | `Web/DemoModeTests`, `Executors/FakeExecutorTests`, `Connectors/Contracts/InMemoryContractTests` | `Factory.Web/Hosting/*`, `Factory.Connectors/Fakes/*`, `Factory.Executors/Fake/FakeExecutor.cs`, `samples/demo-repo` |
-| [REQ-002](functional/REQ-002-refinement-chat.md) | Proposed | — | — | — |
+| [REQ-002](functional/REQ-002-refinement-chat.md) | Implemented | `Acceptance/Features/RefinementChat.feature` | `Refinements/GherkinTests`, `Refinements/RefinementConversationTests`, `Refinements/RefinementDraftTests`, `Refinements/CopilotRefinementAgentTests`, `Web/DemoModeTests` | `Factory.Core/Refinement/*`, `Factory.Executors/Fake/DemoRefinementAgent.cs`, `Factory.Executors/Copilot/CopilotRefinementAgent.cs`, `Factory.Web/Hosting/RefinementService.cs`, `Pages/RefinementList.razor`, `Pages/RefinementChat.razor` |
 | [REQ-003](functional/REQ-003-run-planner.md) | Proposed | — | — | — |
 | [REQ-004](functional/REQ-004-scheduler.md) | Proposed | — | — | — |
 | [REQ-005](functional/REQ-005-results-handling.md) | Proposed | — | — | — |
@@ -33,7 +33,7 @@ match the requirement's own file and index row (DocumentationTests).
 | [QUAL-003](quality-requirements.md#qual-003-runs-without-customer-systems) | Implemented | `DemoMode.feature`, `Web/DemoModeTests` |
 | [QUAL-004](quality-requirements.md#qual-004-untrusted-input) | Accepted | `FactoryConfiguration.feature`, `Configuration/PromptTemplateTests`, `Bundles/BundleStoreTests` (task.md), `Executors/ToolPolicyTests`, `CopilotSdkExecutor.feature` |
 | [QUAL-005](quality-requirements.md#qual-005-secrets) | Accepted | `Web/ConnectorWiringTests`, `Web/EnvironmentSecretProviderTests`, `Connectors/GitCliPusherTests` (token masking); DPAPI-NG provider in milestone 9 |
-| [QUAL-006](quality-requirements.md#qual-006-one-audited-write-path) | Accepted | — (milestone 5) |
+| [QUAL-006](quality-requirements.md#qual-006-one-audited-write-path) | Accepted | `Architecture/ArchitectureTests` (no write outside OutboundWriter), `Refinements/OutboundWriterTests`, `RefinementChat.feature`; pushes, PRs and Bitbucket comments join in milestones 6 and 7 |
 | [QUAL-007](quality-requirements.md#qual-007-reproducible-runs) | Accepted | `Connectors/Contracts/InMemoryContractTests` (deterministic commits), `Web/GitConfigVersionSourceTests`, `ContextBundle.feature` (replay) |
 | [QUAL-008](quality-requirements.md#qual-008-traceability) | Implemented | `Documentation/DocumentationTests` |
 | [QUAL-009](quality-requirements.md#qual-009-readable-for-workshop-participants) | Accepted | Review |

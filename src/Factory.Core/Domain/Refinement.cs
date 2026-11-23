@@ -40,6 +40,15 @@ public class Refinement
   /// <summary>Agent-sized sub-tasks.</summary>
   public List<SubTask> SubTasks { get; set; } = [];
 
+  /// <summary>Where the conversation stands (REQ-002 AC7).</summary>
+  public RefinementStep Step { get; set; }
+
+  /// <summary>What the user answered so far.</summary>
+  public RefinementAnswers Answers { get; set; } = new();
+
+  /// <summary>The proposal the agent made for the current step; prefills the answer box.</summary>
+  public string Suggestion { get; set; } = "";
+
   public string CreatedBy { get; set; } = "";
 
   public DateTimeOffset CreatedAt { get; set; }
@@ -79,4 +88,38 @@ public class SubTask
   public string Summary { get; set; } = "";
 
   public string Description { get; set; } = "";
+}
+
+/// <summary>The steps of a refinement conversation, in order (REQ-002 AC7).</summary>
+public enum RefinementStep
+{
+  Idea,
+  Why,
+  Rules,
+  Examples,
+  Plan,
+
+  /// <summary>All answers are in; the draft can be edited and approved.</summary>
+  Done,
+}
+
+/// <summary>The user's answers, step by step.</summary>
+public class RefinementAnswers
+{
+  public string Idea { get; set; } = "";
+
+  public string Why { get; set; } = "";
+
+  public List<RuleAnswer> Rules { get; set; } = [];
+
+  /// <summary>The rule whose examples are being collected in the Examples step.</summary>
+  public int RuleIndex { get; set; }
+}
+
+/// <summary>One rule and its Given/When/Then examples.</summary>
+public class RuleAnswer
+{
+  public string Name { get; set; } = "";
+
+  public List<string> Examples { get; set; } = [];
 }

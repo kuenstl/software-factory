@@ -26,6 +26,12 @@ public class FactoryOptions
   /// </summary>
   public string ConfigDirectory { get; set; } = "../../factory";
 
+  /// <summary>
+  /// The local git repository the orchestrator keeps in sync with Bitbucket (ADR-0010). Agents read
+  /// it for the impact analysis and executors clone from it. The default is the demo repository.
+  /// </summary>
+  public string SourceRepository { get; set; } = "../../samples/demo-repo";
+
   /// <summary>The Jira project whose tickets the factory works on.</summary>
   public string JiraProjectKey { get; set; } = "ACME";
 

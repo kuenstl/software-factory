@@ -73,6 +73,23 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
+  public async Task RefinementChat_WhenATicketIsNotRefinedYet_ShouldOfferToStart()
+  {
+    var html = await app.CreateClient().GetStringAsync("/refinement/ACME-103");
+
+    Assert.Contains("Warn when the battery is low", html);
+    Assert.Contains("id=\"start\"", html);
+  }
+
+  [Fact]
+  public async Task RefinementList_WhenOpened_ShouldLinkEveryTicketToItsChat()
+  {
+    var html = await app.CreateClient().GetStringAsync("/refinement");
+
+    Assert.All(new[] { "ACME-101", "ACME-102", "ACME-103", "ACME-104" }, key => Assert.Contains($"href=\"refinement/{key}\"", html));
+  }
+
+  [Fact]
   public async Task Healthz_WhenCalled_ShouldAnswerOk()
   {
     Assert.Equal("ok", await app.CreateClient().GetStringAsync("/healthz"));

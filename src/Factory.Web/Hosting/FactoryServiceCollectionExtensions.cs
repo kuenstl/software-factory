@@ -7,6 +7,8 @@ using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Bundles;
 using Factory.Core.Configuration;
+using Factory.Core.Outbound;
+using Factory.Core.Refinement;
 using Factory.Core.Execution;
 using Factory.Core.Ports;
 using Factory.Core.Secrets;
@@ -14,6 +16,7 @@ using Factory.Executors.Copilot;
 using Factory.Executors.Fake;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Factory.Web.Hosting;
 
@@ -39,6 +42,9 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<FactoryConfigLoader>();
     services.AddSingleton<FactoryConfigSource>();
     services.AddSingleton<AttentionSource>();
+    services.AddSingleton<OutboundWriter>();
+    services.AddSingleton<RefinementService>();
+    var sourceRepository = Path.GetFullPath(options.SourceRepository, contentRoot);
     services.AddSingleton(new BundleStore(Path.Combine(dataDirectory, "bundles")));
 
     // The Copilot SDK executor (REQ-014), in any mode, when configured. It gets the secret
@@ -46,6 +52,7 @@ public static class FactoryServiceCollectionExtensions
     var copilot = configuration.GetSection(CopilotSdkOptions.Section).Get<CopilotSdkOptions>() ?? new CopilotSdkOptions();
     if (copilot.Enabled)
     {
+      services.AddSingleton<IRefinementAgent>(sp => new CopilotRefinementAgent(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
       services.AddSingleton(copilot);
       services.AddSingleton<IAgentRuntime, CopilotSdkRuntime>();
       services.AddSingleton<IExecutor, CopilotSdkExecutor>();
@@ -63,6 +70,7 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<ISourceControl>(sp => DemoData.CreateBitbucket(sp.GetRequiredService<TimeProvider>()));
     services.AddSingleton<IBuildServer>(_ => DemoData.CreateTeamCity());
     services.AddSingleton<IExecutor, FakeExecutor>();
+    services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
     services.AddSingleton<ISecretProvider, EnvironmentSecretProvider>();
 
     services.AddAuthentication(DemoAuthenticationHandler.SchemeName)
