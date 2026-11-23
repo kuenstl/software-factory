@@ -61,6 +61,7 @@ public static class FactoryServiceCollectionExtensions
       new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(10)));
     // The risk-based review (REQ-007): the Copilot reviewer when enabled, else the demo reviewer.
     services.AddSingleton<ReviewService>();
+    services.AddSingleton<HealthService>();
     services.AddSingleton<IPatchedFiles, GitPatchedFiles>();
     services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, Path.Combine(dataDirectory, "mirror")));
 
@@ -101,7 +102,6 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<IExecutor, FakeExecutor>();
     services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
     services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();
-    services.AddSingleton<ISecretProvider>(new DemoSecretProvider(new EnvironmentSecretProvider()));
     services.AddTeamCityExecutor(new TeamCityExecutorOptions { Enabled = true, PollInterval = TimeSpan.FromSeconds(2) });
 
     services.AddAuthentication(DemoAuthenticationHandler.SchemeName)

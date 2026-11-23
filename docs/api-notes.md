@@ -197,6 +197,24 @@ typed-parameters pages.
 `artifactRules`, `failureConditions { executionTimeoutMin }`, and a `password`
 parameter with an empty default. They are on the checklist in `docs/teamcity.md`.
 
-## Jira PAT expiry (for milestone 9)
+## Jira PAT expiry (milestone 9)
 
-The PAT page documents `/rest/pat/latest/tokens` for creating and listing tokens; the health page's expiry warning can build on it. Not yet checked in detail.
+The PAT page documents `/rest/pat/latest/tokens` for creating and listing tokens.
+It was not checked in detail, and Bitbucket and TeamCity have their own APIs, so
+the health page uses the expiry dates operators record with `secrets set --expires`
+instead (ADR-0017).
+
+## ASP.NET Core hosting (milestone 9)
+
+Verified by reflection on the installed assemblies and packages (.NET 10):
+
+| What | Verified |
+| --- | --- |
+| Data Protection 10.0 (shared framework) | `DataProtectionProvider.Create(DirectoryInfo keyDirectory, Action<IDataProtectionBuilder> setupAction)`; `SetApplicationName(string)`; `ProtectKeysWithDpapiNG(string protectionDescriptorRule, DpapiNGProtectionDescriptorFlags flags)` (Windows only, `CA1416`); flags `None`, `NamedDescriptor`, `MachineKey`; `CreateProtector(string purpose, params string[] subPurposes)`, `Protect`/`Unprotect(string)`. A round trip works on Linux with an unencrypted key ring. |
+| `Microsoft.AspNetCore.Authentication.Negotiate` 10.0.15 | `AddNegotiate()` on `AuthenticationBuilder`, `NegotiateDefaults.AuthenticationScheme`. The handler needs Kestrel ("requires a server that supports IConnectionItemsFeature like Kestrel"), so the tests host the app on Kestrel (`WebApplicationFactory.UseKestrel(Action<KestrelServerOptions>)`, `StartServer()`, Mvc.Testing 10.0.15). |
+| `Microsoft.Extensions.Hosting.WindowsServices` 10.0.15 | `AddWindowsService(IServiceCollection, Action<WindowsServiceLifetimeOptions>)`, `WindowsServiceHelpers.IsWindowsService()`. |
+
+**UNVERIFIED (needs a domain-joined Windows server):** that `IsInRole("DOMAIN\\Group")`
+resolves nested groups with Negotiate on Windows, and Kerberos sign-in with the gMSA's
+SPN. The health page and `docs/deploy-windows.md` step 6 check both. Group SIDs are
+also accepted (`ClaimTypes.GroupSid`) in case name lookup is not available.

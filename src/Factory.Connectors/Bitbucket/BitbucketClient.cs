@@ -73,7 +73,10 @@ public sealed class BitbucketClient(HttpClient http, BitbucketOptions options, I
   }
 
   /// <summary>The git clone URL of <paramref name="repo"/>, as documented for HTTP access tokens: <c>{base}/scm/{project}/{slug}.git</c>.</summary>
-  public string CloneUrl(RepositoryRef repo) =>
+  public string CloneUrl(RepositoryRef repo) => CloneUrlOf(options, repo);
+
+  /// <summary>The same clone URL, for the source mirror, which has no client.</summary>
+  public static string CloneUrlOf(BitbucketOptions options, RepositoryRef repo) =>
     new Uri(options.BaseUri(SystemName), $"scm/{RestCalls.Segment(repo.ProjectKey.ToLowerInvariant())}/{RestCalls.Segment(repo.Slug)}.git").AbsoluteUri;
 
   private static string RepoPath(RepositoryRef repo) =>

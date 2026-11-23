@@ -61,4 +61,30 @@ public sealed class NightRunnerTests
     Assert.NotNull(run.Result!.PullRequestId);
     Assert.Contains(await app.Services.GetRequiredService<IAuditLog>().ListAsync(100), e => e.Action == "review.failed");
   }
+
+  [Fact]
+  public async Task TickAsync_WhenARunFinished_ShouldKeepItsTrajectoryReadableOnlyByTheServiceAccount()
+  {
+    using var app = new DemoApp();
+    var refinements = app.Services.GetRequiredService<RefinementService>();
+    var refinement = await refinements.StartAsync("ACME-101", "dev");
+    while (refinement.Step != RefinementStep.Done)
+    {
+      (refinement, _) = await refinements.ReplyAsync(refinement.Id, refinement.Suggestion);
+    }
+
+    await refinements.ApproveAsync(refinement.Id, "dev");
+    var planning = app.Services.GetRequiredService<RunPlanningService>();
+    await planning.PlanAsync(new PlanRequest(["ACME-101"], "implement-ticket", ["v2"], FakeExecutor.ExecutorName, true, await planning.TonightAsync(), "dev", app.Time.GetUtcNow()));
+
+    await app.Services.GetRequiredService<NightRunner>().TickAsync();
+
+    await using var db = await app.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    var path = (await db.Runs.Include(r => r.Result).SingleAsync()).Result!.TrajectoryPath!;
+    Assert.Contains("Read task.md", await File.ReadAllTextAsync(path));
+    if (!OperatingSystem.IsWindows())
+    {
+      Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+    }
+  }
 }

@@ -33,6 +33,9 @@ public sealed class DemoSourceMirror(string folder, string mirror) : ISourceMirr
     }
   }
 
+  public async Task<SourceSnapshot?> PeekAsync(CancellationToken ct = default) =>
+    Directory.Exists(Path.Combine(mirror, ".git")) ? new SourceSnapshot(mirror, (await Git(mirror, ct, "rev-parse", "HEAD")).Trim()) : null;
+
   private static async Task<string> Git(string dir, CancellationToken ct, params string[] args)
   {
     var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = dir, RedirectStandardOutput = true, RedirectStandardError = true };
