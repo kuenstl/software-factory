@@ -14,5 +14,10 @@ public sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
 
   public override DateTimeOffset GetUtcNow() => _now;
 
+  /// <summary>Local time is UTC, so "22:05" means the same on every machine.</summary>
+  public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+  public void Set(DateTimeOffset now) => _now = now;
+
   public void Advance(TimeSpan by) => _now += by;
 }

@@ -1,6 +1,6 @@
 ## REQ-012: Patch guard
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** Agents must not weaken the safety net they are measured by.
 
@@ -14,6 +14,14 @@ As a team, I want every patch checked before it is pushed, so that agents cannot
 2. It rejects or flags a patch that deletes tests, removes assertions, adds skip or ignore attributes, or weakens existing tests.
 3. It rejects or flags a patch that exceeds the run type's size limit.
 4. Rejections appear in the morning report with the reason.
+5. Findings are either **reject** (the patch is not pushed and the run is Rejected) or **flag** (pushed, shown in the morning report and the pull request).
+6. Reject: a changed path under a protected path of the run type; a deleted test file; an added skip or ignore (`Skip =`, `[Ignore`, `[Skip`, `.Skip(`, `@Ignore`, `@Disabled`); fewer assertion lines in a test file than before; more changed lines than `maxPatchLines`.
+7. Flag: changed (not removed) assertion lines in an existing test file.
+
+### Business rules
+
+- Test files: a path with a `test` or `tests` folder, or a file name ending in `Test`, `Tests`, `Spec` or `.feature`.
+- Assertion lines: lines containing `Assert.`, `.Should`, `Expect(`, `Verify(` or `assert`.
 
 ### Out of scope
 
@@ -21,4 +29,4 @@ As a team, I want every patch checked before it is pushed, so that agents cannot
 
 ### Open questions
 
-- Which findings reject and which only flag — decide per rule in milestone 6.
+- None (reject vs flag decided in milestone 6, recorded above).

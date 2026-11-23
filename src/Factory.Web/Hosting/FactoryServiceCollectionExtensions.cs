@@ -14,6 +14,8 @@ using Factory.Core.Ports;
 using Factory.Core.Secrets;
 using Factory.Executors.Copilot;
 using Factory.Executors.Fake;
+using Factory.Executors.Verification;
+using Factory.Core.Verification;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -46,6 +48,15 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<RefinementService>();
     var sourceRepository = Path.GetFullPath(options.SourceRepository, contentRoot);
     services.AddSingleton(new BundleStore(Path.Combine(dataDirectory, "bundles")));
+
+    // The night (REQ-003..006, REQ-012, REQ-013): planner, runner, scheduler and verification.
+    // Verification runs the agent's code on this machine (RISK-004).
+    services.AddSingleton<RunPlanningService>();
+    services.AddSingleton<NightRunner>();
+    services.AddHostedService<NightScheduler>();
+    services.AddSingleton<IVerifier>(_ => new GitVerifier(
+      new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(10)));
+    services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, Path.Combine(dataDirectory, "mirror")));
 
     // The Copilot SDK executor (REQ-014), in any mode, when configured. It gets the secret
     // provider only for the Copilot token; it never sees Jira, Bitbucket or TeamCity tokens.

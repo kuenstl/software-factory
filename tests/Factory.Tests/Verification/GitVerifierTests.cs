@@ -1,0 +1,83 @@
+using Factory.Core.Domain;
+using Factory.Core.Refinement;
+using Factory.Core.Verification;
+using Factory.Executors.Fake;
+using Factory.Executors.Verification;
+using Factory.Tests.Support;
+
+namespace Factory.Tests.Verification;
+
+/// <summary>REQ-013: verification on a clean checkout with the demo bindings. Each test has its own repositories.</summary>
+public sealed class GitVerifierTests : IAsyncLifetime
+{
+  private readonly TempDirectory _work = new();
+  private DemoSourceRepository _source = null!;
+
+  public async Task InitializeAsync() => _source = await DemoSourceRepository.CreateAsync();
+
+  public async Task DisposeAsync()
+  {
+    await _source.DisposeAsync();
+    _work.Dispose();
+  }
+
+  // The hidden scenarios the demo refinement agent proposes for ACME-101 and ACME-102.
+  internal static IReadOnlyList<HiddenScenario> Hidden(string ticket) => ticket == "ACME-101"
+    ?
+    [
+      Feature("ACME-101", "The target is lowered at night", "Given a target of 20 °C, when it is 23:00, then the effective target is 17 °C", "Given a target of 20 °C, when it is 05:59, then the effective target is 17 °C"),
+      Feature("ACME-101", "The set target applies by day", "Given a target of 20 °C, when it is 12:00, then the effective target is 20 °C"),
+    ]
+    :
+    [
+      Feature("ACME-102", "Targets outside 5 to 30 °C are rejected", "Given a target of 20 °C, when the user sets 4 °C, then the change is rejected", "Given a target of 20 °C, when the user sets 31 °C, then the change is rejected"),
+      Feature("ACME-102", "A rejected target keeps the current target", "Given a target of 20 °C, when the user sets 40 °C, then the target stays 20 °C"),
+    ];
+
+  private static HiddenScenario Feature(string key, string rule, params string[] examples) =>
+    new() { FileName = $"{key.ToLowerInvariant()}-{GherkinExamples.Slugify(rule)}.feature", Content = GherkinExamples.Feature(key, "Summary", "", rule, examples) };
+
+  private Task<VerificationResult> VerifyAsync(string patch, string ticket) =>
+    new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(5))
+      .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "dotnet test", Hidden(ticket), Path.Combine(_work.Path, "verify")));
+
+  [Fact]
+  public async Task VerifyAsync_WhenThePatchIsCorrect_ShouldPassTestsAndEveryHiddenScenario()
+  {
+    var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-101")!, "ACME-101");
+
+    Assert.True(result.PatchApplied);
+    Assert.Equal((9, 0), (result.Tests.Passed, result.Tests.Failed));
+    Assert.Equal((3, 3), (result.ScenariosPassed, result.Scenarios.Count));
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenThePatchHasABugItsOwnTestsMiss_ShouldFailTheHiddenScenarioThatCatchesIt()
+  {
+    var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-101", "v1")!, "ACME-101");
+
+    Assert.Equal(0, result.Tests.Failed);
+    var failed = Assert.Single(result.Scenarios, s => !s.Passed);
+    Assert.Equal("A target of 20 °C (2)", failed.Scenario);
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenThePatchDoesNotApply_ShouldSayNotApplied()
+  {
+    var result = await VerifyAsync("diff --git a/nope.cs b/nope.cs\n--- a/nope.cs\n+++ b/nope.cs\n@@ -1 +1 @@\n-a\n+b\n", "ACME-101");
+
+    Assert.False(result.PatchApplied);
+    Assert.Empty(result.Scenarios);
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenAStepHasNoBinding_ShouldFailThatScenarioWithTheStep()
+  {
+    var request = new VerificationRequest(_source.Path, _source.BaseCommit, FakeExecutor.LoadPatch("ACME-101")!, "git --version",
+      [Feature("ACME-1", "Unknown", "Given a cloud, when it rains, then the lawn grows")], Path.Combine(_work.Path, "verify"));
+
+    var result = await new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(5)).VerifyAsync(request);
+
+    Assert.Contains("No binding for the step: a cloud", Assert.Single(result.Scenarios).Message);
+  }
+}

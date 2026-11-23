@@ -24,7 +24,8 @@ public sealed class FakeExecutor : IExecutor
   public static IReadOnlyList<string> CannedTickets { get; } = typeof(FakeExecutor).Assembly
     .GetManifestResourceNames()
     .Where(n => n.StartsWith(ResourcePrefix, StringComparison.Ordinal) && n.EndsWith(".diff", StringComparison.Ordinal))
-    .Select(n => n[ResourcePrefix.Length..^".diff".Length])
+    .Select(n => n[ResourcePrefix.Length..^".diff".Length].Split('.')[0])
+    .Distinct()
     .Order(StringComparer.Ordinal)
     .ToList();
 
@@ -34,15 +35,21 @@ public sealed class FakeExecutor : IExecutor
   {
     ct.ThrowIfCancellationRequested();
     var manifest = bundle.Manifest;
-    var patch = LoadPatch(manifest.TicketKey);
+    var patch = LoadPatch(manifest.TicketKey, manifest.PromptVersion);
     var result = patch is null ? Blocked(manifest) : Succeeded(manifest, patch);
     return Task.FromResult(result);
   }
 
-  /// <summary>The canned patch of <paramref name="ticketKey"/>, or <c>null</c>.</summary>
-  public static string? LoadPatch(string ticketKey)
+  /// <summary>
+  /// The canned patch of <paramref name="ticketKey"/>: <c>&lt;key&gt;.&lt;version&gt;.diff</c> when there is
+  /// one for the prompt version (the demo night's A/B and guard cases), else <c>&lt;key&gt;.diff</c>, else <c>null</c>.
+  /// </summary>
+  public static string? LoadPatch(string ticketKey, string? promptVersion = null) =>
+    (promptVersion is null ? null : Resource($"{ticketKey}.{promptVersion}")) ?? Resource(ticketKey);
+
+  private static string? Resource(string name)
   {
-    using var stream = typeof(FakeExecutor).Assembly.GetManifestResourceStream(ResourcePrefix + ticketKey + ".diff");
+    using var stream = typeof(FakeExecutor).Assembly.GetManifestResourceStream(ResourcePrefix + name + ".diff");
     if (stream is null)
     {
       return null;

@@ -20,7 +20,7 @@ public class FakeExecutorTests
   {
     var result = await _executor.ExecuteAsync(TestBundles.For("ACME-101"), Workspace, CancellationToken.None);
 
-    Assert.Equal((ExecutionStatus.Succeeded, FakeExecutor.LoadPatch("ACME-101")), (result.Status, result.Patch));
+    Assert.Equal((ExecutionStatus.Succeeded, FakeExecutor.LoadPatch("ACME-101", "v1")), (result.Status, result.Patch));
   }
 
   [Fact]
@@ -46,15 +46,30 @@ public class FakeExecutorTests
       _executor.ExecuteAsync(TestBundles.For("ACME-101"), Workspace, new CancellationToken(canceled: true)));
   }
 
+  [Fact]
+  public void LoadPatch_WhenThePromptVersionHasItsOwnPatch_ShouldPreferIt()
+  {
+    Assert.Contains("NightEnd = new(5, 0)", FakeExecutor.LoadPatch("ACME-101", "v1"));
+  }
+
+  [Fact]
+  public void LoadPatch_WhenThePromptVersionHasNoPatch_ShouldFallBackToTheTicketsPatch()
+  {
+    Assert.Equal(FakeExecutor.LoadPatch("ACME-101"), FakeExecutor.LoadPatch("ACME-101", "v2"));
+  }
+
   [Theory]
   [InlineData("ACME-101")]
   [InlineData("ACME-102")]
+  [InlineData("ACME-101.v1")]
+  [InlineData("ACME-102.v2")]
   public async Task LoadPatch_WhenAppliedToTheDemoRepository_ShouldApplyCleanly(string ticketKey)
   {
     using var temp = new TempDirectory();
     Git.CopyDemoRepo(temp.Path);
     var patchFile = Path.Combine(temp.Path, "change.diff");
-    await File.WriteAllTextAsync(patchFile, FakeExecutor.LoadPatch(ticketKey));
+    var parts = ticketKey.Split('.');
+    await File.WriteAllTextAsync(patchFile, FakeExecutor.LoadPatch(parts[0], parts.Length > 1 ? parts[1] : null));
 
     var (exitCode, output) = await Git.RunAsync(temp.Path, "apply", "--check", patchFile);
 

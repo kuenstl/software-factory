@@ -1,6 +1,6 @@
 ## REQ-013: Verification with hidden scenarios
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** Results must be measured against criteria the agent never saw.
 
@@ -13,6 +13,14 @@ As a team, I want each run verified on a clean checkout including hidden scenari
 1. After a run the orchestrator applies the patch to a clean checkout and runs the test command.
 2. It runs the hidden scenarios of the ticket and stores the scenario score (passed / total) per run.
 3. Mutation testing on changed code is an extension point with an interface and a no-op implementation only.
+4. Verification clones the source repository at the run's base commit into a fresh checkout, applies the patch with `git apply`, runs the test command and records passed and failed tests.
+5. Hidden scenarios are run by a scenario runner for the repository. The demo runner turns each scenario into an xUnit test through step bindings for the thermostat and runs it in the checkout; a step without a binding fails its scenario.
+6. A patch that does not apply fails verification; the run is Failed with category infrastructure.
+7. Mutation testing: `IMutationTester` with a no-op implementation that reports "not run".
+
+### Business rules
+
+- Verification runs the agent's code on the orchestrator (RISK-004).
 
 ### Out of scope
 
@@ -20,4 +28,4 @@ As a team, I want each run verified on a clean checkout including hidden scenari
 
 ### Open questions
 
-- How hidden Gherkin scenarios are executed against an arbitrary customer repository (bindings) — decide in milestone 6.
+- Scenario bindings for a customer repository are written per repository; the demo bindings show the shape.
