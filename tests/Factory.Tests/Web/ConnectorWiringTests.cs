@@ -99,13 +99,13 @@ public class EnvironmentSecretProviderTests
 public sealed class ExecutorWiringTests
 {
   [Fact]
-  public void Executors_WhenCopilotSdkIsNotEnabled_ShouldOfferTheFakeAndTheDemoTeamCityExecutor()
+  public void Executors_WhenCopilotSdkIsNotEnabled_ShouldOfferTheFakeAndTheDemoBuildExecutors()
   {
     using var app = new DemoApp();
 
     var names = app.Services.GetServices<Factory.Core.Execution.IExecutor>().Select(e => e.Name);
 
-    Assert.Equal(["fake", "teamcity"], names);
+    Assert.Equal(["fake", "github-actions", "teamcity"], names.Order());
   }
 
   [Fact]
@@ -115,6 +115,6 @@ public sealed class ExecutorWiringTests
 
     var names = app.Services.GetServices<Factory.Core.Execution.IExecutor>().Select(e => e.Name).Order();
 
-    Assert.Equal(["copilot-sdk", "fake", "teamcity"], names);
+    Assert.Equal(["copilot-sdk", "fake", "github-actions", "teamcity"], names);
   }
 }

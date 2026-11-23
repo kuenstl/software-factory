@@ -56,7 +56,7 @@ public sealed class DemoNightSteps(DemoContext demo)
   [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) to start now$")]
   public Task WhenIPlanNow(string key, string runType, string version) => PlanAsync(key, runType, [version], startNow: true);
 
-  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) on (\w+) to start now$")]
+  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) on ([\w-]+) to start now$")]
   public Task WhenIPlanOn(string key, string runType, string version, string executor) => PlanAsync(key, runType, [version], startNow: true, executor: executor);
 
   [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) for tonight$")]
@@ -156,7 +156,7 @@ public sealed class DemoNightSteps(DemoContext demo)
   public async Task ThenTheAuditLogRecords(string actor)
   {
     var entries = await Services.GetRequiredService<IAuditLog>().ListAsync(100);
-    foreach (var action in new[] { OutboundWriter.BranchPush, OutboundWriter.PullRequest, OutboundWriter.JiraComment, "review.requested" })
+    foreach (var action in new[] { OutboundWriter.BranchPush, OutboundWriter.PullRequest, OutboundWriter.TicketComment, "review.requested" })
     {
       Assert.Contains(entries, e => e.Action == action && e.Actor == actor);
     }

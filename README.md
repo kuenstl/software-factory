@@ -24,7 +24,8 @@ and signs in a fixed dev user.
 On Windows Server as a service under a gMSA, with Windows sign-in for one AD
 group, tokens in a DPAPI-NG protected file and HTTPS only: see
 [docs/deploy-windows.md](docs/deploy-windows.md). The TeamCity executor's setup
-is in [docs/teamcity.md](docs/teamcity.md).
+is in [docs/teamcity.md](docs/teamcity.md); GitHub Issues, pull requests and
+Actions instead of Jira, Bitbucket and TeamCity in [docs/github.md](docs/github.md).
 
 ## Status
 
@@ -40,6 +41,7 @@ is in [docs/teamcity.md](docs/teamcity.md).
 | 7. Risk-based review | Done (demo reviewer; the Copilot reviewer is checked by hand like the executor) |
 | 8. TeamCity executor | Done against the fake TeamCity; the first run on a real agent follows the checklist in `docs/teamcity.md` |
 | 9. Hardening | Done: production mode with Windows authentication, protected secrets, the Bitbucket mirror, health and audit pages, `docs/deploy-windows.md` |
+| 10. GitHub providers (Issues + Projects board, pull requests, Actions) | Done in demo mode and against recorded GitHub responses; the first real run follows `docs/github.md` |
 
 The plan is in [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md); rules for
 contributors and agents in [AGENTS.md](AGENTS.md).

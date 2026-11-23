@@ -55,6 +55,42 @@ public class FactoryOptions
 
   public string BitbucketRepositorySlug { get; set; } = "thermostat";
 
+  /// <summary>Which provider serves tickets and code (REQ-018).</summary>
+  public ProvidersOptions Providers { get; set; } = new();
+
+  /// <summary>
+  /// The repository the agents change, whichever provider holds it: the Bitbucket project and
+  /// slug, or the GitHub owner and repository (set from <c>Factory:GitHub</c> when Code is GitHub).
+  /// </summary>
+  public Ports.RepositoryRef Repository => Providers.Code == CodeProvider.GitHub && CodeOwner is not null && CodeName is not null
+    ? new Ports.RepositoryRef(CodeOwner, CodeName)
+    : new Ports.RepositoryRef(BitbucketProjectKey, BitbucketRepositorySlug);
+
+  /// <summary>The GitHub owner and repository of the code, filled in from <c>Factory:GitHub</c>.</summary>
+  public string? CodeOwner { get; set; }
+
+  public string? CodeName { get; set; }
+
   /// <summary>The user name signed in in demo mode.</summary>
   public string DemoUser { get; set; } = "demo.developer";
+}
+
+/// <summary><c>Factory:Providers</c> (REQ-018): which built-in provider serves each system.</summary>
+public sealed class ProvidersOptions
+{
+  public TicketProvider Tickets { get; set; } = TicketProvider.Jira;
+
+  public CodeProvider Code { get; set; } = CodeProvider.Bitbucket;
+}
+
+public enum TicketProvider
+{
+  Jira,
+  GitHub,
+}
+
+public enum CodeProvider
+{
+  Bitbucket,
+  GitHub,
 }

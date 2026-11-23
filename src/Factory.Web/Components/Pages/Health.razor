@@ -95,8 +95,8 @@
 <table class="table keyed" id="wiring">
   <tbody>
     <tr><th>Mode</th><td>@Options.Value.Mode</td></tr>
-    <tr><th>Jira</th><td>@Jira.GetType().Name (project @Options.Value.JiraProjectKey)</td></tr>
-    <tr><th>Bitbucket</th><td>@Bitbucket.GetType().Name (@Options.Value.BitbucketProjectKey/@Options.Value.BitbucketRepositorySlug)</td></tr>
+    <tr><th>Tickets</th><td>@Options.Value.Providers.Tickets: @Jira.GetType().Name</td></tr>
+    <tr><th>Code</th><td>@Options.Value.Providers.Code: @Bitbucket.GetType().Name (@Options.Value.Repository)</td></tr>
     <tr><th>TeamCity</th><td>@TeamCity.GetType().Name</td></tr>
     <tr><th>Executors</th><td>@string.Join(", ", Executors.Select(e => e.Name))</td></tr>
   </tbody>

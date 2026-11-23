@@ -17,7 +17,7 @@ namespace Factory.Connectors.Bitbucket;
 /// </remarks>
 /// <param name="remoteUrl">The clone URL (<see cref="BitbucketClient.CloneUrl"/>); a local path in tests.</param>
 /// <param name="token">Reads the token per refresh; returns <c>null</c> for a remote that needs none.</param>
-public sealed class GitSourceMirror(string remoteUrl, Func<CancellationToken, Task<string?>> token, string folder) : ISourceMirror
+public sealed class GitSourceMirror(string remoteUrl, Func<CancellationToken, Task<string?>> token, string folder, GitAuth? auth = null) : ISourceMirror
 {
   /// <summary>The whole git config of the mirror; anything else in it is dropped at every refresh.</summary>
   internal const string KnownConfig = "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n\tlogallrefupdates = true\n\tfsmonitor = false\n";
@@ -48,12 +48,12 @@ public sealed class GitSourceMirror(string remoteUrl, Func<CancellationToken, Ta
 
         var parent = Path.GetDirectoryName(Folder)!;
         Directory.CreateDirectory(parent);
-        await new GitRunner(parent, secret).RunAsync(ct, [.. Safe, "clone", "--quiet", "--no-checkout", "--", remoteUrl, Folder]);
+        await new GitRunner(parent, secret, auth).RunAsync(ct, [.. Safe, "clone", "--quiet", "--no-checkout", "--", remoteUrl, Folder]);
       }
 
       await File.WriteAllTextAsync(Path.Combine(GitFolder, "config"), KnownConfig, ct);
       // The remote is fetched by URL, so a changed setting takes effect and the config holds no secret.
-      await new GitRunner(Folder, secret).RunAsync(ct, [.. Safe, "fetch", "--quiet", "--prune", "--", remoteUrl, $"+refs/heads/{branch}:refs/remotes/origin/{branch}"]);
+      await new GitRunner(Folder, secret, auth).RunAsync(ct, [.. Safe, "fetch", "--quiet", "--prune", "--", remoteUrl, $"+refs/heads/{branch}:refs/remotes/origin/{branch}"]);
       var local = new GitRunner(Folder, token: null);
       await local.RunAsync(ct, [.. Safe, "checkout", "--quiet", "--force", "-B", branch, $"refs/remotes/origin/{branch}"]);
       await local.RunAsync(ct, [.. Safe, "clean", "-ffdxq"]);

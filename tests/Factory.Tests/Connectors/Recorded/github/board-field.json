@@ -1,0 +1,1 @@
+{ "data": { "organization": { "projectV2": { "id": "PVT_kwDOA", "field": { "id": "PVTSSF_status", "options": [ { "id": "f75ad846", "name": "Todo" }, { "id": "47fc9ee4", "name": "Ready" }, { "id": "98236657", "name": "In review" } ] } } } } }

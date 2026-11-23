@@ -16,6 +16,8 @@ using Factory.Core.Secrets;
 using Factory.Executors.Copilot;
 using Factory.Executors.Fake;
 using Factory.Executors.TeamCity;
+using Factory.Executors.GitHub;
+using Factory.Connectors.GitHub;
 using Factory.Executors.Verification;
 using Factory.Core.Verification;
 using Factory.Persistence;
@@ -47,6 +49,10 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<FactoryConfigSource>();
     services.AddSingleton<AttentionSource>();
     services.AddSingleton<OutboundWriter>();
+    // No board and no workflows unless a provider registers them (REQ-018); names for the audit.
+    services.TryAddSingleton<ITicketBoard, NoBoard>();
+    services.TryAddSingleton<IWorkflowService, NoWorkflows>();
+    services.TryAddSingleton(new ProviderNames());
     services.AddSingleton<RefinementService>();
     var sourceRepository = Path.GetFullPath(options.SourceRepository, contentRoot);
     services.AddSingleton(new BundleStore(Path.Combine(dataDirectory, "bundles")));
@@ -101,6 +107,26 @@ public static class FactoryServiceCollectionExtensions
     });
     services.AddSingleton<IExecutor, FakeExecutor>();
     services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
+    services.AddSingleton<ITicketBoard>(_ => DemoData.CreateBoard());
+    // The demo's GitHub Actions run the agent script's steps with a simulated runner (REQ-017 AC8).
+    services.AddSingleton<IWorkflowService>(_ =>
+    {
+      var workflows = DemoData.CreateWorkflows();
+      workflows.Runner = async (inputs, bundle, ct) =>
+      {
+        if (bundle is null)
+        {
+          return (false, new Dictionary<string, IReadOnlyDictionary<string, byte[]>>());
+        }
+
+        var (succeeded, files) = await DemoTeamCityAgent.RunBundleAsync(bundle, ct);
+        // upload-artifact keeps a folder's content without the folder name.
+        IReadOnlyDictionary<string, byte[]> artifact = files.ToDictionary(f => f.Key[Factory.Executors.TeamCity.AgentFiles.Folder.Length..], f => f.Value);
+        return (succeeded, new Dictionary<string, IReadOnlyDictionary<string, byte[]>> { ["factory-out"] = artifact });
+      };
+      return workflows;
+    });
+    services.AddGitHubActionsExecutor(new GitHubActionsOptions { Enabled = true, PollInterval = TimeSpan.FromSeconds(2) });
     services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();
     services.AddTeamCityExecutor(new TeamCityExecutorOptions { Enabled = true, PollInterval = TimeSpan.FromSeconds(2) });
 
@@ -117,32 +143,114 @@ public static class FactoryServiceCollectionExtensions
   /// </summary>
   public static IServiceCollection AddFactoryConnectors(this IServiceCollection services, IConfiguration configuration)
   {
-    var jira = Bind<JiraOptions>(configuration, JiraOptions.Section);
-    var bitbucket = Bind<BitbucketOptions>(configuration, BitbucketOptions.Section);
+    var providers = (configuration.GetSection(FactoryOptions.Section).Get<FactoryOptions>() ?? new FactoryOptions()).Providers;
+    var teamCityExecutor = Bind<TeamCityExecutorOptions>(configuration, TeamCityExecutorOptions.Section);
+    var actions = Bind<GitHubActionsOptions>(configuration, GitHubActionsOptions.Section);
+    var usesGitHub = providers.Tickets == TicketProvider.GitHub || providers.Code == CodeProvider.GitHub || actions.Enabled;
     var teamCity = Bind<TeamCityOptions>(configuration, TeamCityOptions.Section);
-    // Validated now, so a wrong or non-HTTPS URL stops the start instead of the first night run.
-    var jiraUri = jira.BaseUri("Jira");
-    var bitbucketUri = bitbucket.BaseUri("Bitbucket");
-    var teamCityUri = teamCity.BaseUri("TeamCity");
-    services.AddSingleton(jira);
-    services.AddSingleton(bitbucket);
-    services.AddSingleton(teamCity);
-    services.AddSingleton<IGitPusher, GitCliPusher>();
+    var usesTeamCity = teamCityExecutor.Enabled || !string.IsNullOrWhiteSpace(teamCity.BaseUrl);
+    services.AddSingleton(new ProviderNames(
+      providers.Tickets.ToString(), providers.Code.ToString(), "TeamCity", "GitHub Actions"));
 
-    services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
-      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
-      .RedactLoggedHeaders(_ => true);
-    services.AddHttpClient<BitbucketClient>(http => http.BaseAddress = bitbucketUri)
-      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), bitbucket.TokenSecret))
-      .RedactLoggedHeaders(_ => true);
-    services.AddHttpClient<TeamCityClient>(http => http.BaseAddress = teamCityUri)
-      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), teamCity.TokenSecret))
-      .RedactLoggedHeaders(_ => true);
+    if (providers.Tickets == TicketProvider.Jira)
+    {
+      // Validated now, so a wrong or non-HTTPS URL stops the start instead of the first night run.
+      var jira = Bind<JiraOptions>(configuration, JiraOptions.Section);
+      var jiraUri = jira.BaseUri("Jira");
+      services.AddSingleton(jira);
+      services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
+        .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
+        .RedactLoggedHeaders(_ => true);
+      services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
+    }
 
-    services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
-    services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<BitbucketClient>());
-    services.AddTransient<IBuildServer>(sp => sp.GetRequiredService<TeamCityClient>());
-    services.AddTeamCityExecutor(Bind<TeamCityExecutorOptions>(configuration, TeamCityExecutorOptions.Section));
+    if (providers.Code == CodeProvider.Bitbucket)
+    {
+      var bitbucket = Bind<BitbucketOptions>(configuration, BitbucketOptions.Section);
+      var bitbucketUri = bitbucket.BaseUri("Bitbucket");
+      services.AddSingleton(bitbucket);
+      services.AddSingleton<IGitPusher, GitCliPusher>();
+      services.AddHttpClient<BitbucketClient>(http => http.BaseAddress = bitbucketUri)
+        .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), bitbucket.TokenSecret))
+        .RedactLoggedHeaders(_ => true);
+      services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<BitbucketClient>());
+    }
+
+    if (usesGitHub)
+    {
+      services.AddGitHub(configuration, providers, actions);
+    }
+
+    if (usesTeamCity)
+    {
+      var teamCityUri = teamCity.BaseUri("TeamCity");
+      services.AddSingleton(teamCity);
+      services.AddHttpClient<TeamCityClient>(http => http.BaseAddress = teamCityUri)
+        .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), teamCity.TokenSecret))
+        .RedactLoggedHeaders(_ => true);
+      services.AddTransient<IBuildServer>(sp => sp.GetRequiredService<TeamCityClient>());
+    }
+    else
+    {
+      services.AddSingleton<IBuildServer, NoBuildServer>();
+    }
+
+    services.AddTeamCityExecutor(teamCityExecutor);
+    return services;
+  }
+
+  /// <summary>
+  /// GitHub (REQ-017): the issue tracker and the Projects board, the source control, and the Actions
+  /// executor, each when its provider is selected. One HTTP client with the GitHub headers and the
+  /// <c>github-token</c>; it does not follow redirects, so the token never goes to artifact storage.
+  /// </summary>
+  public static IServiceCollection AddGitHub(this IServiceCollection services, IConfiguration configuration, ProvidersOptions providers, GitHubActionsOptions actions)
+  {
+    var github = Bind<GitHubOptions>(configuration, GitHubOptions.Section);
+    github.Validate();
+    if (providers.Tickets == TicketProvider.GitHub && github.Project.Number <= 0)
+    {
+      throw new InvalidOperationException("Factory:GitHub:Project:Number is required when the tickets come from GitHub");
+    }
+
+    var api = github.BaseUri("GitHub");
+    services.AddSingleton(github);
+    services.AddTransient<GitHubHeadersHandler>();
+    services.AddHttpClient(GitHubApi.ClientName, http => http.BaseAddress = api)
+      .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+      .AddHttpMessageHandler<GitHubHeadersHandler>()
+      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), github.TokenSecret))
+      .RedactLoggedHeaders(_ => true);
+    services.AddHttpClient(GitHubApi.StorageClientName);
+    HttpClient Api(IServiceProvider sp) => sp.GetRequiredService<IHttpClientFactory>().CreateClient(GitHubApi.ClientName);
+
+    if (providers.Tickets == TicketProvider.GitHub)
+    {
+      services.AddTransient<IIssueTracker>(sp => new GitHubIssueTracker(Api(sp), github));
+      services.AddTransient<ITicketBoard>(sp => new GitHubProjectBoard(Api(sp), github));
+    }
+
+    if (providers.Code == CodeProvider.GitHub)
+    {
+      services.AddTransient<ISourceControl>(sp => new GitHubSourceControl(Api(sp), github, sp.GetRequiredService<ISecretProvider>()));
+      // NightRunner, ReviewService and the health page find the repository through FactoryOptions.Repository.
+      services.PostConfigure<FactoryOptions>(o => (o.CodeOwner, o.CodeName) = (github.Owner, github.Repository));
+    }
+
+    if (actions.Enabled)
+    {
+      services.AddTransient<IWorkflowService>(sp => new GitHubActionsClient(Api(sp), sp.GetRequiredService<IHttpClientFactory>().CreateClient(GitHubApi.StorageClientName), github, sp.GetRequiredService<ISecretProvider>()));
+      services.AddGitHubActionsExecutor(actions);
+    }
+
+    return services;
+  }
+
+  /// <summary>The GitHub Actions executor; in demo mode against the in-memory workflows.</summary>
+  public static IServiceCollection AddGitHubActionsExecutor(this IServiceCollection services, GitHubActionsOptions actions)
+  {
+    services.AddSingleton<IExecutor>(sp => new GitHubActionsExecutor(
+      sp.GetRequiredService<OutboundWriter>(), sp.GetRequiredService<IWorkflowService>(), actions, sp.GetRequiredService<TimeProvider>()));
     return services;
   }
 

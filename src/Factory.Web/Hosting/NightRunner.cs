@@ -214,13 +214,21 @@ public sealed class NightRunner(
   /// <summary>Branch, pull request, Jira comment and the review request (REQ-005), all audited.</summary>
   private async Task PublishAsync(Run run, Ticket ticket, RunResult result, CancellationToken ct)
   {
-    var repo = new RepositoryRef(options.Value.BitbucketProjectKey, options.Value.BitbucketRepositorySlug);
+    var repo = options.Value.Repository;
     var branch = $"factory/{run.TicketKey}-{run.Id}";
     var title = $"{run.TicketKey}: {ticket.Summary} (run {run.Id})";
-    await outbound.PushBitbucketBranchAsync(Actor, repo, branch, options.Value.BaseBranch, result.Patch, title, ct);
-    var pullRequest = await outbound.CreateBitbucketPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result), branch, options.Value.BaseBranch), ct);
-    await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory opened pull request #{pullRequest.Id} in {repo} from {branch}: {title}", ct);
+    await outbound.PushCodeBranchAsync(Actor, repo, branch, options.Value.BaseBranch, result.Patch, title, ct);
+    var pullRequest = await outbound.OpenPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result), branch, options.Value.BaseBranch), ct);
+    await outbound.CommentOnTicketAsync(Actor, run.TicketKey, $"The factory opened pull request #{pullRequest.Id} in {repo} from {branch}: {title}", ct);
     await audit.RecordAsync(Actor, "review.requested", $"{repo} #{pullRequest.Id}", "awaits the risk-based review (REQ-007)", ct);
+    try
+    {
+      await outbound.MoveTicketAsync(Actor, run.TicketKey, BoardStage.InReview, ct);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      log.LogWarning(e, "The card of {Ticket} could not be moved to review", run.TicketKey); // audited as ticket.move.failed
+    }
     result.Branch = branch;
     result.PullRequestId = pullRequest.Id;
   }

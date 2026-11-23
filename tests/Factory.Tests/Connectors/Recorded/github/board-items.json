@@ -1,0 +1,19 @@
+{
+  "data": {
+    "organization": {
+      "projectV2": {
+        "items": {
+          "pageInfo": { "hasNextPage": false, "endCursor": "Y3Vyc29yOnYyOpHOAAx" },
+          "nodes": [
+            { "id": "PVTI_101", "fieldValueByName": { "name": "Todo" }, "content": { "number": 101, "title": "Night mode lowers the target temperature", "body": "Residents save energy at night.\n\n## Acceptance criteria\n\n- [ ] From 22:00 to 06:00 the target is 3 °C lower\n- Day targets are unchanged\n\n## Notes\n\n- not a criterion", "state": "OPEN", "repository": { "nameWithOwner": "acme/thermostat" } } },
+            { "id": "PVTI_102", "fieldValueByName": { "name": "In review" }, "content": { "number": 102, "title": "Reject unsafe targets", "body": "", "state": "OPEN", "repository": { "nameWithOwner": "acme/thermostat" } } },
+            { "id": "PVTI_103", "fieldValueByName": { "name": "Todo" }, "content": { "number": 103, "title": "Closed already", "body": "", "state": "CLOSED", "repository": { "nameWithOwner": "acme/thermostat" } } },
+            { "id": "PVTI_104", "fieldValueByName": { "name": "Todo" }, "content": { "number": 7, "title": "Other repository", "body": "", "state": "OPEN", "repository": { "nameWithOwner": "acme/website" } } },
+            { "id": "PVTI_105", "fieldValueByName": { "name": "Todo" }, "content": {} },
+            { "id": "PVTI_106", "fieldValueByName": null, "content": { "number": 104, "title": "No status yet", "body": "", "state": "OPEN", "repository": { "nameWithOwner": "acme/thermostat" } } }
+          ]
+        }
+      }
+    }
+  }
+}

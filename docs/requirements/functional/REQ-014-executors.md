@@ -26,7 +26,7 @@ As a team, I want to run agents on the orchestrator VM or on a TeamCity agent, s
 
 ### Out of scope
 
-- GitHub-hosted runners.
+- Nothing else: GitHub-hosted runners were out of scope until REQ-017 brought them in (ADR-0019).
 
 ### Business rules
 

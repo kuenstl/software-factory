@@ -69,4 +69,12 @@ public static class DemoData
   public static InMemoryBitbucket CreateBitbucket(TimeProvider time) => new(time, Repository);
 
   public static InMemoryTeamCity CreateTeamCity() => new([AiBuildType]);
+
+  /// <summary>The workflow file the GitHub Actions executor dispatches (github/factory-ai-run.yml).</summary>
+  public const string AiWorkflow = "factory-ai-run.yml";
+
+  /// <summary>The demo board's columns: approval moves a card to Ready, the pull request to In review.</summary>
+  public static InMemoryBoard CreateBoard() => new(new Dictionary<BoardStage, string> { [BoardStage.Refined] = "Ready", [BoardStage.InReview] = "In review" });
+
+  public static InMemoryWorkflows CreateWorkflows() => new([AiWorkflow]);
 }

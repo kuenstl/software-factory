@@ -87,7 +87,7 @@ public sealed class TeamCityExecutor(
     var token = await secrets.GetSecretAsync(options.CopilotTokenSecret, ct);
     var link = links.Issue(manifest.RunId, Zip(bundle, workspace, options.Model, options.TestTimeout), options.LinkLifetime);
     var url = options.OrchestratorUrl.TrimEnd('/') + "/factory/bundles/" + link.Token;
-    var build = await outbound.TriggerTeamCityBuildAsync(
+    var build = await outbound.QueueBuildAsync(
       Actor, options.BuildTypeId, workspace.Branch,
       new Dictionary<string, string> { [BundleUrlParameter] = url, [RunIdParameter] = manifest.RunId.ToString(System.Globalization.CultureInfo.InvariantCulture) },
       new Dictionary<string, string> { [TokenParameter] = token },
@@ -113,55 +113,17 @@ public sealed class TeamCityExecutor(
     async Task<string?> Read(string path) =>
       artifacts.Contains(path) ? Encoding.UTF8.GetString(await teamCity.DownloadArtifactAsync(build.Id, path, ct)) : null;
 
-    var agentExit = int.TryParse((await Read(AgentFiles.AgentExitCode))?.Trim(), out var code) ? code : (int?)null;
-    var patch = await Read(AgentFiles.Patch) ?? "";
-    var report = RunReportFile.Parse(await Read(AgentFiles.RunReport));
-    trajectory.AddRange(((await Read(AgentFiles.Trajectory)) ?? "").Split('\n').Where(l => l.Trim().Length > 0));
-    var tokens = UsageTokens(await Read(AgentFiles.Usage));
-    var usage = tokens is null ? (IReadOnlyList<TokenUsage>)[] : [new TokenUsage { Source = "model", Tokens = tokens.Value }];
-
-    var stderr = Tail(await Read(AgentFiles.AgentStderr), 600);
-    if (agentExit is null)
-    {
-      var why = stderr.Length > 0 ? stderr : build.StatusText;
-      return Result(ExecutionStatus.Failed, patch, NotRun(manifest), ($"Build {build.Id} ended without running the agent: {why}", [], []), usage, trajectory, started);
-    }
-
-    if (agentExit is not 0 and not AgentFiles.TimedOut && stderr.Length > 0)
-    {
-      report = report with { Summary = $"{report.Summary} The agent exited with {agentExit}: {stderr}" };
-    }
-
-    if (agentExit == AgentFiles.TimedOut)
-    {
-      return Result(ExecutionStatus.TimedOut, patch, NotRun(manifest), report, usage, trajectory, started);
-    }
-
-    if (manifest.Budget.MaxTokens is { } max && tokens > max)
-    {
-      // UNVERIFIED shape of the usage file; the CLI cannot be stopped at a token count, so the budget is checked afterwards.
-      return Result(ExecutionStatus.BudgetExceeded, patch, NotRun(manifest), report, usage, trajectory, started);
-    }
-
-    var testOutput = await Read(AgentFiles.TestOutput);
-    var tests = testOutput is null || !int.TryParse((await Read(AgentFiles.TestExitCode))?.Trim(), out var testExit)
-      ? NotRun(manifest) with { Failed = agentExit == 0 ? 1 : 0, Output = "The build published no test result." }
-      : TestCommand.Read(manifest.TestCommand, testOutput, testExit);
-    var status = agentExit != 0 ? ExecutionStatus.Failed
-      : patch.Length == 0 && report.OpenQuestions.Count > 0 ? ExecutionStatus.Blocked
-      : tests.Failed > 0 || patch.Length == 0 ? ExecutionStatus.Failed
-      : ExecutionStatus.Succeeded;
-    return Result(status, patch, tests, report, usage, trajectory, started);
+    return await AgentArtifacts.ResultAsync(Read, manifest, trajectory, $"Build {build.Id}", build.StatusText, started, time);
   }
 
-  /// <summary>
-  /// The zip the build downloads: the bundle under <c>bundle/</c>, and under <c>agent/</c> the prompt
-  /// (with the run protocol), the CLI arguments one per line, the base commit, the test command and
-  /// the timeout. No secret is in it.
-  /// </summary>
   /// <summary>Linux limits one command-line argument to 128 KiB; the prompt is one (<c>copilot -p</c>).</summary>
   public const int MaxPromptBytes = 100 * 1024;
 
+  /// <summary>
+  /// The zip the build downloads: the bundle under <c>bundle/</c>, and under <c>agent/</c> the script,
+  /// the prompt (with the run protocol), the CLI arguments one per line, the base commit, the test
+  /// command and the timeouts. No secret is in it.
+  /// </summary>
   /// <exception cref="ArgumentException">The prompt is longer than <see cref="MaxPromptBytes"/>.</exception>
   public static byte[] Zip(ContextBundle bundle, WorkspaceInfo workspace, string? model, TimeSpan? testTimeout = null)
   {
@@ -198,64 +160,9 @@ public sealed class TeamCityExecutor(
     return memory.ToArray();
   }
 
-  /// <summary>
-  /// Sums every number in the usage file whose property name ends in "tokens" (input, output, cache,
-  /// reasoning), except totals ("totalTokens"), which would count them twice.
-  /// UNVERIFIED: the CLI's help names these counts but not the JSON shape.
-  /// </summary>
-  internal static long? UsageTokens(string? json)
-  {
-    if (string.IsNullOrWhiteSpace(json))
-    {
-      return null;
-    }
-
-    try
-    {
-      using var document = JsonDocument.Parse(json);
-      long total = 0;
-      void Walk(JsonElement element)
-      {
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-          foreach (var property in element.EnumerateObject())
-          {
-            if (property.Value.ValueKind == JsonValueKind.Number && property.Name.EndsWith("tokens", StringComparison.OrdinalIgnoreCase)
-              && !property.Name.Contains("total", StringComparison.OrdinalIgnoreCase) && property.Value.TryGetInt64(out var n))
-            {
-              total += n;
-            }
-            else
-            {
-              Walk(property.Value);
-            }
-          }
-        }
-        else if (element.ValueKind == JsonValueKind.Array)
-        {
-          foreach (var item in element.EnumerateArray())
-          {
-            Walk(item);
-          }
-        }
-      }
-
-      Walk(document.RootElement);
-      return total;
-    }
-    catch (JsonException)
-    {
-      return null;
-    }
-  }
+  internal static long? UsageTokens(string? json) => AgentArtifacts.UsageTokens(json);
 
   private static int Minutes(TimeSpan span) => Math.Max(1, (int)Math.Ceiling(span.TotalMinutes));
-
-  private static string Tail(string? text, int max)
-  {
-    var trimmed = (text ?? "").Trim();
-    return trimmed.Length <= max ? trimmed : "…" + trimmed[^max..];
-  }
 
   private static TestResults NotRun(RunManifest manifest) => new(manifest.TestCommand, 0, 0, 0, "Not run");
 

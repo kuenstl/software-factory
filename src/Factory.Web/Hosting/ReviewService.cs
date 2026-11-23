@@ -35,7 +35,7 @@ public sealed class ReviewService(
   /// <summary>Branches the factory pushes; only their pull requests are reviewed.</summary>
   public const string BranchPrefix = "factory/";
 
-  private RepositoryRef Repo => new(options.Value.BitbucketProjectKey, options.Value.BitbucketRepositorySlug);
+  private RepositoryRef Repo => options.Value.Repository;
 
   /// <summary>Open factory pull requests, newest first, with their reviews.</summary>
   public async Task<IReadOnlyList<BoardEntry>> LoadBoardAsync(CancellationToken ct = default)
@@ -167,7 +167,7 @@ public sealed class ReviewService(
       .ToListAsync(ct)).Where(which).OrderBy(f => f.HunkIndex).ThenBy(f => f.Line).ToList();
     foreach (var finding in findings)
     {
-      var comment = await outbound.AddBitbucketCommentAsync(actor, Repo, pullRequestId, CommentOf(finding), new CommentAnchor(finding.FilePath, finding.Line), ct);
+      var comment = await outbound.CommentOnPullRequestAsync(actor, Repo, pullRequestId, CommentOf(finding), new CommentAnchor(finding.FilePath, finding.Line), ct);
       finding.Status = FindingStatus.Posted;
       finding.PostedCommentId = comment.Id;
       finding.PostedBy = actor;

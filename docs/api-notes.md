@@ -218,3 +218,30 @@ Verified by reflection on the installed assemblies and packages (.NET 10):
 resolves nested groups with Negotiate on Windows, and Kerberos sign-in with the gMSA's
 SPN. The health page and `docs/deploy-windows.md` step 6 check both. Group SIDs are
 also accepted (`ClaimTypes.GroupSid`) in case name lookup is not available.
+
+## GitHub (milestone 10, REQ-017)
+
+Verified against GitHub's OpenAPI description (`@octokit/openapi` 24.0.0,
+`generated/api.github.com.deref.json`, "GitHub's official OpenAPI spec"), the GraphQL
+schema (`@octokit/graphql-schema` 15.26.1) and docs.github.com.
+
+| Call | Endpoint |
+| --- | --- |
+| Headers | `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2026-03-10`, a `User-Agent` ("All API requests must include a valid User-Agent header") |
+| Issue | `GET /repos/{owner}/{repo}/issues/{n}` (a pull request has `pull_request`); comments `GET …/issues/{n}/comments?per_page=100`, `POST …/issues/{n}/comments {body}` |
+| Sub-issue | `POST /repos/{owner}/{repo}/issues {title, body, parent_issue_id}` (the parent's REST `id`); `POST …/sub_issues {sub_issue_id}` exists but is not needed |
+| Board | GraphQL `organization|user(login).projectV2(number)`: `items(first, after){pageInfo{hasNextPage endCursor} nodes{id fieldValueByName(name){… on ProjectV2ItemFieldSingleSelectValue{name}} content{… on Issue{number title body state repository{nameWithOwner}}}}}`, `field(name){… on ProjectV2SingleSelectField{id options{id name}}}`; mutations `addProjectV2ItemById(input:{projectId, contentId})`, `updateProjectV2ItemFieldValue(input:{projectId, itemId, fieldId, value:{singleSelectOptionId}})` |
+| Branches | `GET /repos/{owner}/{repo}/branches?per_page=100&page=` → `[{name, commit{sha}}]` |
+| Pulls | `GET …/pulls?state=open&sort=created&direction=desc`, `GET …/pulls/{n}` (`head{ref,sha}`, `base{ref}`, `merged_at`), `POST …/pulls {title, body, head, base}`; the diff with `Accept: application/vnd.github.diff` |
+| Comments | line: `POST …/pulls/{n}/comments {body, commit_id, path, line, side: RIGHT}` (required: body, commit_id, path); general: `POST …/issues/{n}/comments` |
+| Dispatch | `POST …/actions/workflows/{file}/dispatches {ref, inputs, return_run_details: true}` → 200 `{workflow_run_id, run_url, html_url}` |
+| Run | `GET …/actions/runs/{id}` → `status` (queued, in_progress, completed …), `conclusion` (success, failure, cancelled …) |
+| Artifact | `GET …/actions/runs/{id}/artifacts?name=` → `artifacts[{id, name, expired}]`; `GET …/actions/artifacts/{id}/zip` → 302 to storage (followed without the token) |
+| Delete branch | `DELETE …/git/refs/heads/{branch}` → 204 (422 when gone) |
+| Git | the token as HTTP password ("enter it instead of your password when performing Git operations over HTTPS"); `x-access-token` as user for app installation tokens |
+| Workflow | `workflow_dispatch.inputs`, `run-name`, `permissions`, `jobs.<id>.timeout-minutes`, `runs-on` with an expression, `vars` context; `actions/checkout@v6` inputs `ref`, `path`, `fetch-depth`, `persist-credentials` and `actions/upload-artifact@v4` inputs `name`, `path`, `if-no-files-found` from their `action.yml` |
+
+**UNVERIFIED:** that `vars.FACTORY_RUNNER` is available in `runs-on` (the docs show
+`inputs` there); the git user name for fine-grained personal access tokens; how
+upload-artifact names the files of a folder (the executor accepts both
+`patch.diff` and `factory-out/patch.diff`).
