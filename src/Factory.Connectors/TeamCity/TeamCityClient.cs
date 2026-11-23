@@ -13,12 +13,15 @@ public sealed class TeamCityClient(HttpClient http) : IBuildServer
 {
   public const string SystemName = "TeamCity";
 
-  public async Task<Build> TriggerBuildAsync(string buildTypeId, string branch, IReadOnlyDictionary<string, string> parameters, CancellationToken ct = default)
+  public async Task<Build> TriggerBuildAsync(string buildTypeId, string branch, IReadOnlyDictionary<string, string> parameters, IReadOnlyDictionary<string, string>? passwords = null, CancellationToken ct = default)
   {
+    var password = new TeamCityPropertyType("password");
     var body = new TeamCityQueueRequest(
       new TeamCityBuildTypeRef(buildTypeId),
       branch,
-      new TeamCityProperties(parameters.Select(p => new TeamCityProperty(p.Key, p.Value)).ToList()));
+      new TeamCityProperties(parameters.Select(p => new TeamCityProperty(p.Key, p.Value))
+        .Concat((passwords ?? new Dictionary<string, string>()).Select(p => new TeamCityProperty(p.Key, p.Value, password)))
+        .ToList()));
     // UNVERIFIED: the status TeamCity returns for an unknown build configuration is not documented; 404 is mapped to KeyNotFoundException.
     var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Post, "app/rest/buildQueue", body), SystemName, $"Build configuration {buildTypeId}", ct);
     return ToBuild(await RestCalls.ReadAsync<TeamCityBuild>(response, SystemName, ct));

@@ -98,4 +98,16 @@ public class TeamCityClientTests
 
     Assert.Equal(($"Bearer {RecordedHttp.Token}", "application/json"), (_http.Requests.Single().Authorization, _http.Requests.Single().Accept));
   }
+
+  [Fact]
+  public async Task TriggerBuildAsync_WhenGivenAPassword_ShouldSendItAsAPasswordParameter()
+  {
+    _http.Expect(HttpMethod.Post, "/app/rest/buildQueue", HttpStatusCode.OK, "teamcity/build-queued.json");
+
+    await _teamCity.TriggerBuildAsync("SoftwareFactory_AiRun", "main", new Dictionary<string, string>(), new Dictionary<string, string> { ["env.COPILOT_GITHUB_TOKEN"] = "t0k" });
+
+    Assert.Equal(
+      """{"buildType":{"id":"SoftwareFactory_AiRun"},"branchName":"main","properties":{"property":[{"name":"env.COPILOT_GITHUB_TOKEN","value":"t0k","type":{"rawValue":"password"}}]}}""",
+      _http.Requests.Single().Body);
+  }
 }

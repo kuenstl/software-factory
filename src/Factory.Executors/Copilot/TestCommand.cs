@@ -10,9 +10,16 @@ internal static partial class TestCommand
   {
     var words = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
     var result = await ProcessRunner.RunAsync(workspace, words[0], words.Skip(1), timeout, ct);
+    var output = result.TimedOut ? result.Output + $"\n[test command stopped after {timeout}]" : result.Output;
+    return Read(command, output, result.ExitCode);
+  }
+
+  /// <summary>The counts in <c>dotnet test</c> output; a failing command without a summary counts as one failure.</summary>
+  public static TestResults Read(string command, string output, int exitCode)
+  {
     int passed = 0, failed = 0, skipped = 0;
     var counted = false;
-    foreach (Match match in Summary().Matches(result.Output))
+    foreach (Match match in Summary().Matches(output))
     {
       failed += int.Parse(match.Groups["failed"].Value);
       passed += int.Parse(match.Groups["passed"].Value);
@@ -20,12 +27,11 @@ internal static partial class TestCommand
       counted = true;
     }
 
-    if (!counted && result.ExitCode != 0)
+    if (!counted && exitCode != 0)
     {
       failed = 1; // the command failed without a test summary (build error, timeout)
     }
 
-    var output = result.TimedOut ? result.Output + $"\n[test command stopped after {timeout}]" : result.Output;
     return new TestResults(command, passed, failed, skipped, Tail(output, 20_000));
   }
 

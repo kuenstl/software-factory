@@ -19,7 +19,7 @@ Short on purpose; decisions and their alternatives are in [adr/](adr/).
   No project references; YamlDotNet is its only package (ADR-0008).
 - **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog`.
 - **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/`, `TeamCity/`, shared `Http/`) and the fakes in `Fakes/` (ADR-0007).
-- **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010); TeamCity in milestone 8. `tools/Factory.CopilotCheck` is the manual check.
+- **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010), `TeamCityExecutor` (Copilot CLI on a TeamCity agent; ADR-0015, `teamcity/`, docs/teamcity.md). `tools/Factory.CopilotCheck` is the manual check.
 - **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`. The UI follows `DESIGN.md` (ADR-0009).
 
 Enforced by `tests/Factory.Tests/Architecture/ArchitectureTests.cs`:
@@ -40,11 +40,15 @@ The orchestrator is the only component with Jira, Bitbucket and TeamCity
 tokens. Executors receive a context bundle and a workspace and return a
 patch; they never push. Hidden scenarios never cross the boundary.
 
+The TeamCityExecutor runs inside the orchestrator; across the boundary, the
+TeamCity build gets only a one-time bundle link and the Copilot token (as a
+password parameter), and returns its result as artifacts.
+
 ## Modes
 
 | Mode | Connectors | Executor | Auth |
 | --- | --- | --- | --- |
-| `Demo` (default) | In-memory fakes seeded from `DemoData` | `FakeExecutor` | Fixed dev user |
+| `Demo` (default) | In-memory fakes seeded from `DemoData` | `FakeExecutor`, `TeamCityExecutor` (fake TeamCity, simulated agent) | Fixed dev user |
 | `Production` | Real clients (`AddFactoryConnectors`) | Copilot SDK / TeamCity | Windows auth + AD group (milestone 9) |
 
 `Production` still fails at startup with a message until Windows

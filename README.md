@@ -31,7 +31,7 @@ and signs in a fixed dev user.
 | 5. Refinement chat | Done |
 | 6. Planner, scheduler, patch guard, verification, results, morning report | Done (demo mode; a Bitbucket mirror for production is not built yet) |
 | 7. Risk-based review | Done (demo reviewer; the Copilot reviewer is checked by hand like the executor) |
-| 8. TeamCity executor | Not started |
+| 8. TeamCity executor | Done against the fake TeamCity; the first run on a real agent follows the checklist in `docs/teamcity.md` |
 | 9. Hardening | Not started |
 
 The plan is in [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md); rules for
