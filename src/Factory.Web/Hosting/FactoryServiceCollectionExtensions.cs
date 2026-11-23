@@ -15,6 +15,7 @@ using Factory.Core.Ports;
 using Factory.Core.Secrets;
 using Factory.Executors.Copilot;
 using Factory.Executors.Fake;
+using Factory.Executors.TeamCity;
 using Factory.Executors.Verification;
 using Factory.Core.Verification;
 using Factory.Persistence;
@@ -49,6 +50,7 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<RefinementService>();
     var sourceRepository = Path.GetFullPath(options.SourceRepository, contentRoot);
     services.AddSingleton(new BundleStore(Path.Combine(dataDirectory, "bundles")));
+    services.AddSingleton<BundleLinks>();
 
     // The night (REQ-003..006, REQ-012, REQ-013): planner, runner, scheduler and verification.
     // Verification runs the agent's code on this machine (RISK-004).
@@ -77,18 +79,30 @@ public static class FactoryServiceCollectionExtensions
   }
 
   /// <summary>
-  /// Demo mode (REQ-001): every external system is an in-memory fake and
-  /// the only executor is the <see cref="FakeExecutor"/>.
+  /// Demo mode (REQ-001): every external system is an in-memory fake; the executors are the
+  /// <see cref="FakeExecutor"/> and the TeamCityExecutor against the fake TeamCity.
   /// </summary>
   public static IServiceCollection AddFactoryDemo(this IServiceCollection services)
   {
     services.AddSingleton<IIssueTracker>(sp => DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()));
     services.AddSingleton<ISourceControl>(sp => DemoData.CreateBitbucket(sp.GetRequiredService<TimeProvider>()));
-    services.AddSingleton<IBuildServer>(_ => DemoData.CreateTeamCity());
+    // The demo TeamCity runs AI builds with a simulated agent that redeems the one-time bundle link (REQ-014).
+    services.AddSingleton<IBuildServer>(sp =>
+    {
+      var teamCity = DemoData.CreateTeamCity();
+      var agent = new DemoTeamCityAgent(sp.GetRequiredService<BundleLinks>());
+      teamCity.Agent = async (build, parameters, passwords, ct) =>
+      {
+        var (succeeded, artifacts) = await agent.RunAsync(parameters, passwords.Keys.ToList(), ct);
+        return new SimulatedBuildResult(succeeded, artifacts);
+      };
+      return teamCity;
+    });
     services.AddSingleton<IExecutor, FakeExecutor>();
     services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
     services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();
-    services.AddSingleton<ISecretProvider, EnvironmentSecretProvider>();
+    services.AddSingleton<ISecretProvider>(new DemoSecretProvider(new EnvironmentSecretProvider()));
+    services.AddTeamCityExecutor(new TeamCityExecutorOptions { Enabled = true, PollInterval = TimeSpan.FromSeconds(2) });
 
     services.AddAuthentication(DemoAuthenticationHandler.SchemeName)
       .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DemoAuthenticationHandler>(DemoAuthenticationHandler.SchemeName, null);
@@ -128,6 +142,38 @@ public static class FactoryServiceCollectionExtensions
     services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
     services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<BitbucketClient>());
     services.AddTransient<IBuildServer>(sp => sp.GetRequiredService<TeamCityClient>());
+    services.AddTeamCityExecutor(Bind<TeamCityExecutorOptions>(configuration, TeamCityExecutorOptions.Section));
+    return services;
+  }
+
+  /// <summary>
+  /// The TeamCityExecutor (REQ-014 AC2) and the one-time bundle links it hands out. In demo mode it
+  /// always runs, against the fake TeamCity; otherwise when <c>Factory:Executors:TeamCity:Enabled</c>.
+  /// </summary>
+  public static IServiceCollection AddTeamCityExecutor(this IServiceCollection services, TeamCityExecutorOptions options)
+  {
+    if (!options.Enabled)
+    {
+      return services;
+    }
+
+    var url = new Uri(options.OrchestratorUrl, UriKind.Absolute);
+    if (url.Scheme != Uri.UriSchemeHttps && !url.IsLoopback)
+    {
+      // The link is a bearer credential for the bundle: it must not travel in clear text.
+      throw new InvalidOperationException($"Factory:Executors:TeamCity:OrchestratorUrl must be https:// (got {options.OrchestratorUrl})");
+    }
+
+    if (options.LinkLifetime < options.QueueAllowance)
+    {
+      throw new InvalidOperationException(
+        $"Factory:Executors:TeamCity:LinkLifetime ({options.LinkLifetime}) must be at least QueueAllowance ({options.QueueAllowance}): a queued build downloads its bundle when it starts");
+    }
+
+    services.AddSingleton(options);
+    services.AddSingleton<IExecutor>(sp => new TeamCityExecutor(
+      sp.GetRequiredService<OutboundWriter>(), sp.GetRequiredService<IBuildServer>(), sp.GetRequiredService<BundleLinks>(),
+      sp.GetRequiredService<ISecretProvider>(), options, sp.GetRequiredService<TimeProvider>()));
     return services;
   }
 

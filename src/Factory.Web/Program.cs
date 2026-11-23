@@ -41,6 +41,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets().AllowAnonymous();
 app.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous();
+app.MapBundleLinks();
 app.MapRazorComponents<App>()
   .AddInteractiveServerRenderMode();
 

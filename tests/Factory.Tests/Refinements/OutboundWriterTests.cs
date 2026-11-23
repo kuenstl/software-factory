@@ -27,7 +27,7 @@ public class OutboundWriterTests
 
   public OutboundWriterTests()
   {
-    _writer = new OutboundWriter(DemoData.CreateJira(new FixedTimeProvider()), DemoData.CreateBitbucket(new FixedTimeProvider()), _audit);
+    _writer = new OutboundWriter(DemoData.CreateJira(new FixedTimeProvider()), DemoData.CreateBitbucket(new FixedTimeProvider()), DemoData.CreateTeamCity(), _audit);
   }
 
   [Fact]

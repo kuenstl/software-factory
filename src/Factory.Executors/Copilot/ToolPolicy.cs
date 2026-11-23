@@ -38,7 +38,8 @@ public sealed partial class ToolPolicy
   /// <summary>The folder inside the workspace that holds the bundle and the run report.</summary>
   public const string FactoryFolder = ".factory";
 
-  private static readonly string[] NetworkCommands =
+  /// <summary>Commands that reach the network; always denied, here and on TeamCity agents.</summary>
+  internal static readonly string[] NetworkCommands =
     ["curl", "wget", "ssh", "scp", "sftp", "nc", "ncat", "netcat", "telnet", "ftp", "rsync", "invoke-webrequest", "invoke-restmethod", "iwr", "irm", "gh"];
 
   private readonly string _workspace;

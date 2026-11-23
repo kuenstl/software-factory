@@ -23,14 +23,20 @@ internal static class RunReportFile
   public static (string Summary, IReadOnlyList<string> OpenQuestions, IReadOnlyList<string> Steps) Read(string workspace)
   {
     var path = Path.Combine(workspace, RelativePath);
-    if (!File.Exists(path))
+    return Parse(File.Exists(path) ? File.ReadAllText(path) : null);
+  }
+
+  /// <summary>Reads a run report's text; <c>null</c> when the agent wrote none.</summary>
+  public static (string Summary, IReadOnlyList<string> OpenQuestions, IReadOnlyList<string> Steps) Parse(string? text)
+  {
+    if (text is null)
     {
       return ("The agent wrote no run report.", [], []);
     }
 
     var sections = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
     List<string>? current = null;
-    foreach (var raw in File.ReadAllLines(path))
+    foreach (var raw in text.Replace("\r", "").Split('\n'))
     {
       var line = raw.TrimEnd();
       if (line.StartsWith("## ", StringComparison.Ordinal))

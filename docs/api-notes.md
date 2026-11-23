@@ -159,10 +159,43 @@ UNVERIFIED (need a logged-in run):
 - that `AssistantUsageData.Cost` is the premium-request multiplier the budget should count;
 - the built-in tool names (the docs name `bash`, `grep`, `str_replace_editor`, `apply_patch`); the factory does not depend on them.
 
-## Copilot CLI
+## Copilot CLI (milestone 8, TeamCityExecutor)
 
-Not used yet. Flags (`-p`, `--no-ask-user`, `--allow-tool`, `--deny-tool`)
-are verified against the installed CLI in milestone 8.
+**`@github/copilot` 1.0.112** (npm; the same runtime version as the SDK uses),
+verified from `copilot --help`, `copilot help permissions` and
+`copilot help environment`, run without a login:
+
+| What | Verified |
+| --- | --- |
+| Headless run | `-p, --prompt <text>`: "Execute a prompt in non-interactive mode (exits after completion)" |
+| Rules | `--allow-tool` / `--deny-tool` take `kind(argument)`: `shell(command:*?)` (dotnet, git, npm … match with their first subcommand: `shell(dotnet test)`, `shell(git push)`), `write(path?)`, `read(path?)` with globs, `url(domain-or-url?)`, `memory`, `<mcp-server>(tool?)`. "Deny rules win over every allow." Non-interactive mode denies what no rule allows. |
+| Used flags | `--no-ask-user`, `--no-auto-update`, `--disable-builtin-mcps`, `--disallow-temp-dir`, `--secret-env-vars <vars>` (removed from shell and MCP environments), `--output-format json` (JSONL), `--usage-output-file <file>` (tokens per model), `--model <model>` |
+| File access | "limited to the working directory and the system temp directory" (`--disallow-temp-dir` drops the temp directory) |
+| Token | `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` in that order of precedence |
+
+The factory's tool patterns (`read`, `write`, `shell(<prefix>)`, `url`) are the
+CLI's rule syntax, so they are passed as written (`CopilotCli.Arguments`);
+`mcp` has no rule of its own: MCP servers are disabled instead.
+**UNVERIFIED:** the JSON shape of the usage file (the help names input, output,
+cache and reasoning tokens per model); `TeamCityExecutor.UsageTokens` sums every
+number whose name ends in `tokens`, except totals. Reading the prompt from stdin
+is documented only with `--fleet` ("combine with -i, -p, or piped stdin"), so the
+prompt stays a `-p` argument (at most 100 KiB, below Linux's 128 KiB per argument).
+
+## TeamCity Kotlin DSL (milestone 8)
+
+Verified from the TeamCity docs (kotlin-dsl, typed-parameters,
+configuring-build-parameters, configuring-general-settings, build-failure-conditions;
+2025.11): `version = "2025.11"`, `project { buildType(X) }`,
+`object X : BuildType({ id(..); name = ..; params { param(..); password(..) }; steps { script { scriptContent = .. } }; requirements { startsWith("teamcity.agent.jvm.os.name", ..) } })`,
+`%parameter%` references, `env.` parameters become environment variables, artifact
+rules `source => target`, and that password values are hidden "from the UI, build
+logs, DSL code, and REST API response payload". The REST password parameter
+(`type.rawValue = "password"`) is from the start-and-cancel-builds and
+typed-parameters pages.
+**UNVERIFIED** (the DSL API reference did not load): `vcs { root(DslContext.settingsRoot) }`,
+`artifactRules`, `failureConditions { executionTimeoutMin }`, and a `password`
+parameter with an empty default. They are on the checklist in `docs/teamcity.md`.
 
 ## Jira PAT expiry (for milestone 9)
 

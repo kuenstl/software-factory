@@ -56,6 +56,9 @@ public sealed class DemoNightSteps(DemoContext demo)
   [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) to start now$")]
   public Task WhenIPlanNow(string key, string runType, string version) => PlanAsync(key, runType, [version], startNow: true);
 
+  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) on (\w+) to start now$")]
+  public Task WhenIPlanOn(string key, string runType, string version, string executor) => PlanAsync(key, runType, [version], startNow: true, executor: executor);
+
   [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) for tonight$")]
   public Task WhenIPlanTonight(string key, string runType, string version) => PlanAsync(key, runType, [version], startNow: false);
 
@@ -211,11 +214,11 @@ public sealed class DemoNightSteps(DemoContext demo)
 
   private ISourceControl Bitbucket => Services.GetRequiredService<ISourceControl>();
 
-  private async Task PlanAsync(string key, string runType, IReadOnlyList<string> versions, bool startNow, bool mustSucceed = true)
+  private async Task PlanAsync(string key, string runType, IReadOnlyList<string> versions, bool startNow, bool mustSucceed = true, string executor = FakeExecutor.ExecutorName)
   {
     var planning = Services.GetRequiredService<RunPlanningService>();
     var time = Services.GetRequiredService<TimeProvider>();
-    var request = new PlanRequest([key], runType, versions, FakeExecutor.ExecutorName, startNow, await planning.TonightAsync(), User, time.GetUtcNow());
+    var request = new PlanRequest([key], runType, versions, executor, startNow, await planning.TonightAsync(), User, time.GetUtcNow());
     _outcome = await planning.PlanAsync(request);
     if (mustSucceed)
     {

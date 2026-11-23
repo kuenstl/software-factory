@@ -8,9 +8,13 @@ namespace Factory.Core.Ports;
 /// </summary>
 public interface IBuildServer
 {
-  /// <summary>Outbound write: queues a build. <paramref name="parameters"/> never carry Jira or Bitbucket tokens.</summary>
+  /// <summary>Outbound write: queues a build. Parameters never carry Jira, Bitbucket or TeamCity tokens.</summary>
+  /// <param name="passwords">
+  /// Parameters sent as TeamCity password parameters, whose values TeamCity hides from the UI, build
+  /// logs and REST responses (REQ-014 AC2: only the Copilot token).
+  /// </param>
   /// <exception cref="KeyNotFoundException">The build configuration does not exist.</exception>
-  Task<Build> TriggerBuildAsync(string buildTypeId, string branch, IReadOnlyDictionary<string, string> parameters, CancellationToken ct = default);
+  Task<Build> TriggerBuildAsync(string buildTypeId, string branch, IReadOnlyDictionary<string, string> parameters, IReadOnlyDictionary<string, string>? passwords = null, CancellationToken ct = default);
 
   /// <summary>A queued, running or finished build, or <c>null</c> when it does not exist.</summary>
   Task<Build?> GetBuildAsync(long id, CancellationToken ct = default);

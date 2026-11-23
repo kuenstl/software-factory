@@ -1,6 +1,6 @@
 ## REQ-014: Executors
 
-- **Status:** Accepted
+- **Status:** Implemented
 - **Milestone:** 4 (CopilotSdkExecutor), 8 (TeamCityExecutor)
 - **Rationale:** Agents must run where the customer allows, with the same contract.
 
@@ -19,6 +19,10 @@ As a team, I want to run agents on the orchestrator VM or on a TeamCity agent, s
 7. The run stops with status `TimedOut` when it exceeds the budget's timeout and `BudgetExceeded` when it exceeds the token budget; the patch collected so far is still returned.
 8. When the agent finishes normally, the executor collects the patch and then runs the run type's test command in the workspace, recording passed, failed and skipped tests and the output. After a timeout or budget stop the patch is collected but the tests are not run (the orchestrator's verification runs them, REQ-013).
 9. A run with no change and at least one open question ends `Blocked`; a run whose test command fails ends `Failed`; otherwise `Succeeded`.
+10. TeamCityExecutor: the bundle link is `<OrchestratorUrl>/factory/bundles/<token>` with 32 random bytes as token; it works once and for 30 minutes (configurable, never shorter than the queue allowance, because a build downloads it only when an agent starts it), needs no sign-in, sends `Cache-Control: no-store`, answers 404 to a used, expired or unknown token, and every download or refusal is audited. `OrchestratorUrl` must be `https://` unless it is the local machine.
+11. TeamCityExecutor: the build is queued through the audited outbound write path with `factory.bundleUrl`, `factory.runId` and the password parameter `env.COPILOT_GITHUB_TOKEN`; the audit names the password parameter, never its value.
+12. TeamCityExecutor: the build starts from a clean tree at the base commit (forced checkout, hard reset, `git clean`, no git hooks) and reads everything the orchestrator decided (base commit, timeouts, test command, prompt, CLI arguments) before the agent starts. It runs `copilot -p` with `--no-ask-user`, `--no-auto-update`, `--disable-builtin-mcps`, `--disallow-temp-dir`, `--secret-env-vars=COPILOT_GITHUB_TOKEN`, and always denies `git push`, `memory`, URLs, the network commands the local tool policy denies, and writes to `.git/`, `.factory/agent/`, `.factory/bundle/`, `.factory/out/` and `factory-out/`; the run type's tools are added as `--allow-tool` / `--deny-tool` rules, and a run type that allows `url` or every shell command is refused. The agent is stopped by `timeout` after the run's timeout. The Copilot token is removed from the environment before any code the agent wrote runs; the test command runs only when the agent finished on its own, with its own time limit (15 minutes by default). The build publishes `factory-out/` (agent exit code, its stderr, patch, run report, trajectory, usage, test output and exit code); files the agent put there are removed. A prompt over 100 KiB is refused before the build is queued (one command-line argument).
+13. TeamCityExecutor statuses: no agent exit code → `Failed`; agent stopped by the timeout → `TimedOut` (patch kept, tests not run); tokens in the usage file over the budget → `BudgetExceeded` (patch kept); otherwise as AC9. When the build does not finish within the queue allowance (30 minutes) plus the run's timeout plus the test timeout, the run ends `TimedOut`. When the agent did not start, the summary says why (the script's stderr).
 
 ### Out of scope
 
@@ -32,4 +36,5 @@ As a team, I want to run agents on the orchestrator VM or on a TeamCity agent, s
 ### Open questions
 
 - The Copilot SDK was verified from its package (1.0.34: README, XML API docs, compile); a live session needs a Copilot login and is a manual check (docs/copilot-executor.md).
-- Whether the Copilot CLI's `--allow-tool` syntax for headless runs (milestone 8) matches these patterns is checked in milestone 8.
+- Resolved (milestone 8): the Copilot CLI 1.0.112 rule syntax matches the factory's patterns (docs/api-notes.md).
+- The usage file's JSON shape and some Kotlin DSL details are unverified; they are on the checklist in docs/teamcity.md.
