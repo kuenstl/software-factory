@@ -1,3 +1,5 @@
+using Factory.Core.Review;
+using Factory.Executors.Fake;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -16,12 +18,23 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   /// <summary>Registers the CopilotSdkExecutor (it is never started in tests).</summary>
   public bool CopilotSdkEnabled { get; init; }
 
+  /// <summary>Every request a reviewer session got, to check what the reviewer saw (REQ-007 AC10).</summary>
+  public System.Collections.Concurrent.ConcurrentQueue<HunkReviewRequest> ReviewerRequests { get; } = new();
+
+  /// <summary>Last changes to the services, e.g. a connector that fails on purpose.</summary>
+  public Action<IServiceCollection>? ExtraServices { get; init; }
+
   /// <summary>The clock every service sees; the night scenarios move it.</summary>
   public FixedTimeProvider Time { get; } = new();
 
   protected override void ConfigureWebHost(IWebHostBuilder builder)
   {
-    builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Time));
+    builder.ConfigureTestServices(services =>
+    {
+      services.AddSingleton<TimeProvider>(Time);
+      services.AddSingleton<IHunkReviewer>(new RecordingHunkReviewer(new DemoHunkReviewer(), ReviewerRequests));
+      ExtraServices?.Invoke(services);
+    });
     // Tests tick the night runner by hand.
     builder.UseSetting("Factory:SchedulerEnabled", "false");
     // UseSetting, not ConfigureAppConfiguration: Program.cs reads these before Build().
@@ -49,5 +62,15 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     {
       _data.Dispose();
     }
+  }
+}
+
+/// <summary>Passes every request on and keeps a copy.</summary>
+public sealed class RecordingHunkReviewer(IHunkReviewer inner, System.Collections.Concurrent.ConcurrentQueue<HunkReviewRequest> requests) : IHunkReviewer
+{
+  public Task<HunkReview> ReviewAsync(HunkReviewRequest request, CancellationToken ct = default)
+  {
+    requests.Enqueue(request);
+    return inner.ReviewAsync(request, ct);
   }
 }

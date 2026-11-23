@@ -48,6 +48,8 @@ internal sealed class NightEntry
 internal sealed class RiskZonesFile
 {
   public List<RiskZoneEntry?>? Zones { get; set; }
+
+  public List<string>? AutoPost { get; set; }
 }
 
 internal sealed class RiskZoneEntry

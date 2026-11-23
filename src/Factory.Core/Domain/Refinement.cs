@@ -53,6 +53,9 @@ public class Refinement
 
   public DateTimeOffset CreatedAt { get; set; }
 
+  /// <summary>The Jira comment with the spec, once written; a retried approval does not write it again.</summary>
+  public string? SpecCommentId { get; set; }
+
   public string? ApprovedBy { get; set; }
 
   public DateTimeOffset? ApprovedAt { get; set; }
@@ -88,6 +91,9 @@ public class SubTask
   public string Summary { get; set; } = "";
 
   public string Description { get; set; } = "";
+
+  /// <summary>The Jira key once created; an approval that is retried skips it (REQ-002 business rule).</summary>
+  public string? JiraKey { get; set; }
 }
 
 /// <summary>The steps of a refinement conversation, in order (REQ-002 AC7).</summary>

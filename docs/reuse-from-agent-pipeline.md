@@ -13,7 +13,7 @@ Artifactory and the deterministic agent mocks stay behind.
 | `ports.ts` — `SourceControl` | `Factory.Core/Ports/ISourceControl.cs` | Takes a `RepositoryRef` (project + slug). `pushCommit(breaksTests)` became `PushBranchAsync(patch)`: the orchestrator pushes an executor's patch. Added `GetPullRequestDiffAsync` and anchored `AddPullRequestCommentAsync` for the risk-based review. Dropped approve/merge/assign/AI-review: merge policy belongs to Bitbucket, never auto-merge. |
 | `ports.ts` — `BuildServer` | `Factory.Core/Ports/IBuildServer.cs` | Trigger with parameters, get build, list/download artifacts (TeamCityExecutor). Dropped `pollFinished`/build steps; the fake advances builds explicitly (`Start`, `Finish`). |
 | `ports.ts` — `ImplementationAgent` | `Factory.Core/Execution/IExecutor.cs` | Replaced by the brief's `IExecutor` contract (bundle + workspace → `ExecutionResult`). |
-| `ports.ts` — `CodeReviewer` | — | Deferred to milestone 7 (risk-based review). |
+| `ports.ts` — `CodeReviewer` | `Factory.Core/Review/Reviewer.cs` (`IHunkReviewer`) | Reviews one hunk per fresh session instead of a whole revision, returns a classification and line findings; two passes are compared by `ReviewRules.Agree`. The simulated reviewer became `DemoHunkReviewer`, which derives its findings from the hunk and the spec instead of a script. |
 | `ports.ts` — `ArtifactRepository` | — | Dropped, as the brief says. |
 | `ports.ts` — `ActivityLog` | `Factory.Core/Audit/IAuditLog.cs`, `Factory.Persistence/EfAuditLog.cs` | Became the persistent audit log (actor, action, target, details). |
 | `ports.ts` — `Clock` | .NET `TimeProvider` | The built-in abstraction; tests use `FixedTimeProvider`. |

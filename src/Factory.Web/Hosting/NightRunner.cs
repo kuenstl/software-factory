@@ -31,6 +31,7 @@ public sealed class NightRunner(
   IEnumerable<IExecutor> executors,
   IVerifier verifier,
   OutboundWriter outbound,
+  ReviewService review,
   IAuditLog audit,
   IOptions<FactoryOptions> options,
   TimeProvider time,
@@ -43,6 +44,28 @@ public sealed class NightRunner(
   private readonly SemaphoreSlim _tick = new(1, 1);
 
   private string DataDirectory => Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath);
+
+  public const string Stopped = "Stopped: the factory shut down while the run was going.";
+
+  public const string Interrupted = "Interrupted: the factory stopped while the run was going.";
+
+  /// <summary>
+  /// Ends runs left Running by a factory that stopped without finishing them, e.g. after a
+  /// crash (REQ-004 business rule). Called once when the scheduler starts. They are not
+  /// restarted: a run's bundle is built once and its workspace may be half written.
+  /// </summary>
+  /// <returns>The ids of the runs it ended.</returns>
+  public async Task<IReadOnlyList<int>> RecoverAsync(CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var stale = await db.Runs.Where(r => r.Status == RunStatus.Running).Select(r => r.Id).ToListAsync(ct);
+    foreach (var id in stale)
+    {
+      await FinishAsync(id, RunStatus.Cancelled, new RunResult { Summary = Interrupted, FailureCategory = FailureCategory.Infrastructure }, ct);
+    }
+
+    return stale;
+  }
 
   /// <summary>Runs the due runs, at most <c>maxParallelRuns</c> at a time, and waits for them.</summary>
   /// <returns>The ids of the runs this tick started.</returns>
@@ -82,7 +105,12 @@ public sealed class NightRunner(
     {
       await RunAsync(runId, ct);
     }
-    catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+    {
+      // The factory is shutting down: the run must not stay Running (REQ-004 business rule).
+      await FinishAsync(runId, RunStatus.Cancelled, new RunResult { Summary = Stopped, FailureCategory = FailureCategory.Infrastructure }, CancellationToken.None);
+    }
+    catch (Exception e)
     {
       log.LogError(e, "Run {RunId} failed in the factory", runId);
       await FinishAsync(runId, RunStatus.Failed, new RunResult { Summary = $"The factory failed: {e.Message}", FailureCategory = FailureCategory.Infrastructure }, CancellationToken.None);
@@ -148,6 +176,7 @@ public sealed class NightRunner(
 
     await PublishAsync(run, ticket, result, ct);
     await FinishAsync(run.Id, RunStatus.Succeeded, result, ct);
+    await ReviewAsync(result.PullRequestId!.Value, ct);
   }
 
   private static async Task<ExecutionResult> ExecuteAsync(IExecutor executor, ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
@@ -193,6 +222,20 @@ public sealed class NightRunner(
     await audit.RecordAsync(Actor, "review.requested", $"{repo} #{pullRequest.Id}", "awaits the risk-based review (REQ-007)", ct);
     result.Branch = branch;
     result.PullRequestId = pullRequest.Id;
+  }
+
+  // The review must not fail a run whose pull request is already open; a person can review again from the board.
+  private async Task ReviewAsync(int pullRequestId, CancellationToken ct)
+  {
+    try
+    {
+      await review.ReviewAsync(pullRequestId, Actor, ct);
+    }
+    catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+    {
+      log.LogError(e, "The review of pull request #{PullRequestId} failed", pullRequestId);
+      await audit.RecordAsync(Actor, "review.failed", $"#{pullRequestId}", e.Message, CancellationToken.None);
+    }
   }
 
   /// <summary>The pull request description (REQ-005 AC6).</summary>
@@ -271,6 +314,15 @@ public sealed class NightScheduler(NightRunner runner, IOptions<FactoryOptions> 
 
   protected override async Task ExecuteAsync(CancellationToken stoppingToken)
   {
+    try
+    {
+      await runner.RecoverAsync(stoppingToken);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      log.LogError(e, "Ending runs left over from the last start failed");
+    }
+
     if (!options.Value.SchedulerEnabled)
     {
       return;

@@ -1,9 +1,185 @@
 @page "/review"
+@using Factory.Web.Hosting
+@inject ReviewService Reviews
+@inject AuthenticationStateProvider Auth
 
-<PageTitle>Review board · Software Factory</PageTitle>
+<PageTitle>Review · Software Factory</PageTitle>
 
 <header class="page-head">
-  <h1>Review board</h1>
-  <p class="lead">Open factory pull requests, hunks sorted by risk, findings to accept, dismiss or post.</p>
+  <div class="page-title">
+    <h1>Review</h1>
+    @if (_board is not null)
+    {
+      <span class="tally">@(_board.Count == 1 ? "1 open pull request" : $"{_board.Count} open pull requests")</span>
+    }
+  </div>
+  <p class="lead">Factory pull requests split into hunks, highest risk first. Two independent reviewer passes; only findings both agree on are shown. Nothing reaches Bitbucket until you post it, and nothing is ever merged here.</p>
 </header>
-<MilestoneNotice Feature="The risk-based review board" Milestone="7" Requirement="REQ-007" />
+
+@if (_problem is not null)
+{
+  <p class="field-problem" role="alert">@_problem</p>
+}
+
+@if (_board is null)
+{
+  <p>Loading…</p>
+}
+else if (_board.Count == 0)
+{
+  <p class="panel empty-line">No open factory pull request. Successful night runs open them; see the <a href="morning-report">morning report</a>.</p>
+}
+else
+{
+  @foreach (var entry in _board)
+  {
+    var pr = entry.PullRequest;
+    var accepted = entry.Findings.Count(f => f.Status == FindingStatus.Accepted);
+    <section class="review" id="pr-@pr.Id" aria-labelledby="pr-@pr.Id-title">
+      <div class="section-head">
+        <h2 id="pr-@pr.Id-title"><span class="mono">#@pr.Id</span> @pr.Title</h2>
+      </div>
+      <p class="review-meta">
+        <span class="mono">@pr.FromBranch</span> → <span class="mono">@pr.ToBranch</span>
+        @if (entry.Review is { } review)
+        {
+          <span>· @Plural(entry.Findings.Count, "finding") kept, @review.DroppedFindings dropped (only one pass)</span>
+        }
+      </p>
+      <div class="actions">
+        <button class="button primary" id="post-@pr.Id" disabled="@(accepted == 0 || _busy)" @onclick="() => PostAsync(pr.Id)">Post @Plural(accepted, "accepted finding") to Bitbucket</button>
+        <button class="button quiet" disabled="@_busy" @onclick="() => ReviewAgainAsync(pr.Id)">@(entry.Review is null ? "Review" : "Review again")</button>
+      </div>
+
+      @if (entry.Review is { } done)
+      {
+        <ol class="hunks">
+          @for (var i = 0; i < done.Hunks.Count; i++)
+          {
+            var hunk = done.Hunks[i];
+            var index = i;
+            var findings = entry.Findings.Where(f => f.HunkIndex == index).ToList();
+            <li class="panel hunk tier-@hunk.Tier.ToString().ToLowerInvariant()">
+              <div class="hunk-head">
+                <span class="tier">@hunk.Tier</span>
+                <span class="mono path">@hunk.FilePath</span>
+                @if (hunk.ContextName.Length > 0)
+                {
+                  <span class="mono member">@hunk.ContextName</span>
+                }
+              </div>
+              <p class="hunk-why">
+                @TierText(hunk)
+                @foreach (var signal in hunk.Signals)
+                {
+                  <span class="signal">@signal</span>
+                }
+                @foreach (var category in hunk.Categories)
+                {
+                  <span class="signal">@category</span>
+                }
+              </p>
+
+              @if (findings.Count > 0)
+              {
+                <ul class="findings">
+                  @foreach (var finding in findings)
+                  {
+                    <li class="finding-row" id="finding-@finding.Id">
+                      <span class="severity sev-@finding.Severity.ToString().ToLowerInvariant()">@finding.Severity</span>
+                      <span class="reason"><span class="mono">line @finding.Line</span> @finding.Reason <span class="detail">@finding.Category</span></span>
+                      <span class="decision">
+                        @if (finding.Status == FindingStatus.Posted)
+                        {
+                          <span class="state filled">Posted</span>
+                        }
+                        else
+                        {
+                          <button class="button quiet @(finding.Status == FindingStatus.Accepted ? "chosen" : "")" aria-pressed="@(finding.Status == FindingStatus.Accepted)" disabled="@_busy" @onclick="() => DecideAsync(finding.Id, true)">Accept</button>
+                          <button class="button quiet @(finding.Status == FindingStatus.Dismissed ? "chosen" : "")" aria-pressed="@(finding.Status == FindingStatus.Dismissed)" disabled="@_busy" @onclick="() => DecideAsync(finding.Id, false)">Dismiss</button>
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+
+              <details class="hunk-code">
+                <summary>Diff and context</summary>
+                <pre>@hunk.Diff</pre>
+                <h3>@(hunk.ContextName.Length > 0 ? $"Context: {hunk.ContextName}" : "Context")</h3>
+                <pre>@hunk.Context</pre>
+                <h3>Spec section given to the reviewer</h3>
+                <pre>@hunk.SpecSection</pre>
+              </details>
+            </li>
+          }
+        </ol>
+
+        var orphans = entry.Findings.Where(f => f.HunkIndex < 0 || f.HunkIndex >= done.Hunks.Count).ToList();
+        @if (orphans.Count > 0)
+        {
+          <div class="panel hunk" id="pr-@pr.Id-orphans">
+            <div class="hunk-head"><span class="tier">Earlier findings</span></div>
+            <p class="hunk-why">Decided before the last review; their file is no longer in the diff.</p>
+            <ul class="findings">
+              @foreach (var finding in orphans)
+              {
+                <li class="finding-row">
+                  <span class="severity sev-@finding.Severity.ToString().ToLowerInvariant()">@finding.Severity</span>
+                  <span class="reason"><span class="mono">@finding.FilePath line @finding.Line</span> @finding.Reason</span>
+                  <span class="decision"><span class="state @(finding.Status == FindingStatus.Dismissed ? "" : "filled")">@finding.Status</span></span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      }
+    </section>
+  }
+}
+
+@code {
+  private IReadOnlyList<BoardEntry>? _board;
+  private bool _busy;
+  private string? _problem;
+
+  protected override Task OnInitializedAsync() => LoadAsync();
+
+  private async Task LoadAsync() => _board = await Reviews.LoadBoardAsync();
+
+  private Task DecideAsync(int id, bool accept) => RunAsync(async user => await Reviews.DecideAsync(id, accept, user));
+
+  private Task PostAsync(int pullRequest) => RunAsync(async user => await Reviews.PostAcceptedAsync(pullRequest, user));
+
+  private Task ReviewAgainAsync(int pullRequest) => RunAsync(async user => await Reviews.ReviewAsync(pullRequest, user));
+
+  private async Task RunAsync(Func<string, Task> action)
+  {
+    _busy = true;
+    _problem = null;
+    try
+    {
+      await action((await Auth.GetAuthenticationStateAsync()).User.Identity?.Name ?? "unknown");
+    }
+    catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or Factory.Core.Ports.ConnectorException)
+    {
+      _problem = e.Message;
+    }
+    finally
+    {
+      _busy = false;
+      await LoadAsync();
+    }
+  }
+
+  private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+
+  private static string TierText(ReviewedHunk hunk) => hunk.TierSource switch
+  {
+    var s when s.StartsWith("zone: ", StringComparison.Ordinal) =>
+      $"Risk zone: {s[6..].TrimEnd('.')}" + (hunk.ReviewerTier is { } r && r > hunk.Tier ? $" (the reviewer said {r.ToString().ToLowerInvariant()}; the zone wins)." : "."),
+    "reviewer" => "Tier from the reviewer's classification.",
+    _ => "Tier from the change size.",
+  };
+}

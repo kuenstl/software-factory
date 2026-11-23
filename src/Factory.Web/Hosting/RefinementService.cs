@@ -103,6 +103,11 @@ public sealed class RefinementService(
       throw new RefinementRefusedException("Only a draft can be edited.");
     }
 
+    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null))
+    {
+      throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
+    }
+
     if (subTasks.Count != refinement.Answers.Rules.Count)
     {
       throw new RefinementRefusedException("There is one sub-task per rule; change the rules by restarting the refinement.");
@@ -121,6 +126,23 @@ public sealed class RefinementService(
   /// </summary>
   public async Task<Refinement> ApproveAsync(int id, string user, CancellationToken ct = default)
   {
+    // One approval at a time: a double click waits, then finds the refinement approved.
+    await _approving.WaitAsync(ct);
+    try
+    {
+      return await ApproveOnceAsync(id, user, ct);
+    }
+    finally
+    {
+      _approving.Release();
+    }
+  }
+
+  private readonly SemaphoreSlim _approving = new(1, 1);
+
+  // Every Jira write is saved at once, so a retry after a failure continues where it stopped.
+  private async Task<Refinement> ApproveOnceAsync(int id, string user, CancellationToken ct)
+  {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
     if (refinement.State != RefinementState.Drafted)
@@ -134,14 +156,23 @@ public sealed class RefinementService(
       throw new RefinementRefusedException("The Definition of Ready is not met: " + string.Join(", ", missing) + ".");
     }
 
-    var keys = new List<string>();
-    foreach (var subTask in refinement.SubTasks)
+    foreach (var subTask in refinement.SubTasks.Where(s => s.JiraKey is null))
     {
       var created = await outbound.CreateJiraSubTaskAsync(user, refinement.TicketKey, subTask.Summary, subTask.Description, ct);
-      keys.Add(created.Key);
+      subTask.JiraKey = created.Key;
+      // A new list, so EF Core sees the JSON column change.
+      refinement.SubTasks = refinement.SubTasks.ToList();
+      await db.SaveChangesAsync(CancellationToken.None);
     }
 
-    await outbound.AddJiraCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user), ct);
+    var keys = refinement.SubTasks.Select(s => s.JiraKey!).ToList();
+    if (refinement.SpecCommentId is null)
+    {
+      var comment = await outbound.AddJiraCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user), ct);
+      refinement.SpecCommentId = comment.Id;
+      await db.SaveChangesAsync(CancellationToken.None);
+    }
+
     refinement.State = RefinementState.Approved;
     refinement.ApprovedBy = user;
     refinement.ApprovedAt = time.GetUtcNow();

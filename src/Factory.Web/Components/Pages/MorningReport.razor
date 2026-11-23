@@ -32,6 +32,10 @@ else
     <li class="state filled">@_report.Count(RunStatus.Succeeded) succeeded</li>
     <li class="state @(_report.Count(RunStatus.Rejected) > 0 ? "bad" : "")">@_report.Count(RunStatus.Rejected) rejected</li>
     <li class="state @(_report.Count(RunStatus.Failed) > 0 ? "bad" : "")">@_report.Count(RunStatus.Failed) failed</li>
+    @if (_report.Count(RunStatus.Cancelled) > 0)
+    {
+      <li class="state bad">@_report.Count(RunStatus.Cancelled) stopped</li>
+    }
     <li class="state">@(_report.Count(RunStatus.Planned) + _report.Count(RunStatus.Running)) not finished</li>
   </ul>
 

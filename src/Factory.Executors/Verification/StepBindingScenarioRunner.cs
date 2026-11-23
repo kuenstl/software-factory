@@ -49,37 +49,116 @@ public sealed class StepBindingScenarioRunner(StepBindings bindings, TimeSpan ti
     public string DisplayName => $"{Feature} :: {Title} :: {Index}";
   }
 
-  private static IEnumerable<ParsedScenario> Parse(HiddenScenario scenario)
+  /// <summary>
+  /// Reads the scenarios of a feature file: <c>Scenario</c>/<c>Example</c>, <c>Scenario Outline</c>/<c>Scenario Template</c>
+  /// with <c>Examples</c> tables (one scenario per row), and <c>Background</c> steps (of the feature, or of the
+  /// current <c>Rule</c>) put in front of each scenario.
+  /// </summary>
+  internal static IReadOnlyList<(string Title, IReadOnlyList<string> Steps)> ParseGherkin(string content)
   {
+    var result = new List<(string, IReadOnlyList<string>)>();
+    var featureBackground = new List<string>();
+    var ruleBackground = new List<string>();
+    var inRule = false;
+    List<string>? target = null;
     string? title = null;
+    var outline = false;
     var steps = new List<string>();
-    var index = 0;
-    foreach (var raw in scenario.Content.Replace("\r", "").Split('\n').Select(l => l.Trim()))
+    List<string>? header = null;
+    var rows = new List<List<(string Name, string Value)>>();
+
+    void Flush()
     {
-      if (raw.StartsWith("Scenario:", StringComparison.OrdinalIgnoreCase))
+      if (title is not null)
       {
-        if (title is not null)
+        var background = featureBackground.Concat(inRule ? ruleBackground : []).ToList();
+        if (!outline)
         {
-          yield return new ParsedScenario(scenario.FileName, title, steps, ++index);
+          result.Add((title, background.Concat(steps).ToList()));
         }
+        else
+        {
+          foreach (var row in rows)
+          {
+            string Fill(string text) => row.Aggregate(text, (t, cell) => t.Replace($"<{cell.Name}>", cell.Value, StringComparison.Ordinal));
+            result.Add(($"{Fill(title)} ({string.Join(", ", row.Select(c => c.Value))})", background.Concat(steps.Select(Fill)).ToList()));
+          }
+        }
+      }
 
-        title = raw["Scenario:".Length..].Trim();
-        steps = [];
-      }
-      else if (title is not null && StepKeyword(raw) is { } keyword)
-      {
-        steps.Add(raw[keyword.Length..].Trim());
-      }
+      title = null;
+      outline = false;
+      steps = [];
+      header = null;
+      rows = [];
+      target = null;
     }
 
-    if (title is not null)
+    foreach (var line in content.Replace("\r", "").Split('\n').Select(l => l.Trim()))
     {
-      yield return new ParsedScenario(scenario.FileName, title, steps, ++index);
+      if (line.Length == 0 || line.StartsWith('#') || line.StartsWith('@'))
+      {
+        continue;
+      }
+
+      if (Keyword(line, "Rule:") is not null)
+      {
+        Flush();
+        inRule = true;
+        ruleBackground = [];
+      }
+      else if (Keyword(line, "Background:") is not null)
+      {
+        Flush();
+        target = inRule ? ruleBackground : featureBackground;
+      }
+      else if ((Keyword(line, "Scenario Outline:") ?? Keyword(line, "Scenario Template:")) is { } outlineTitle)
+      {
+        Flush();
+        (title, outline) = (outlineTitle, true);
+        target = steps;
+      }
+      else if ((Keyword(line, "Scenario:") ?? Keyword(line, "Example:")) is { } scenarioTitle)
+      {
+        Flush();
+        title = scenarioTitle;
+        target = steps;
+      }
+      else if ((Keyword(line, "Examples:") ?? Keyword(line, "Scenarios:")) is not null)
+      {
+        target = null; // a new table follows; its first row is the header
+        header = null;
+      }
+      else if (line.StartsWith('|') && outline)
+      {
+        var cells = line.Trim('|').Split('|').Select(c => c.Trim()).ToList();
+        if (header is null)
+        {
+          header = cells;
+        }
+        else
+        {
+          rows.Add(header.Select((name, i) => (name, i < cells.Count ? cells[i] : "")).ToList());
+        }
+      }
+      else if (target is not null && StepKeyword(line) is { } keyword)
+      {
+        target.Add(line[keyword.Length..].Trim());
+      }
     }
+
+    Flush();
+    return result;
   }
 
+  private static IEnumerable<ParsedScenario> Parse(HiddenScenario scenario) =>
+    ParseGherkin(scenario.Content).Select((s, i) => new ParsedScenario(scenario.FileName, s.Title, s.Steps, i + 1));
+
+  private static string? Keyword(string line, string keyword) =>
+    line.StartsWith(keyword, StringComparison.OrdinalIgnoreCase) ? line[keyword.Length..].Trim() : null;
+
   private static string? StepKeyword(string line) =>
-    new[] { "Given ", "When ", "Then ", "And ", "But " }.FirstOrDefault(k => line.StartsWith(k, StringComparison.OrdinalIgnoreCase));
+    new[] { "Given ", "When ", "Then ", "And ", "But ", "* " }.FirstOrDefault(k => line.StartsWith(k, StringComparison.OrdinalIgnoreCase));
 
   private string Generate(IReadOnlyList<ParsedScenario> scenarios)
   {

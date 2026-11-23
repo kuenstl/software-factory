@@ -20,6 +20,9 @@ As a team, I want planned runs to start by themselves in the night window, so th
 
 ### Business rules
 
+- A run never stays Running. When the factory shuts down during a run, the run ends Cancelled (infrastructure). Runs still Running when the scheduler starts (after a crash) end Cancelled (infrastructure) too; they are not restarted, because a run's bundle is built once.
+- A review that fails or times out after the pull request was opened is audited (`review.failed`) and does not change the run's result.
+
 - The scheduler ticks every 30 seconds; tests drive it one tick at a time.
 
 ### Out of scope

@@ -14,6 +14,9 @@ public sealed class CopilotSdkOptions
   /// <summary>Model id; <c>null</c> lets the runtime choose.</summary>
   public string? Model { get; set; }
 
+  /// <summary>Model of the review's second pass (REQ-007 AC4); <c>null</c> uses <see cref="Model"/> with the reordered prompt only.</summary>
+  public string? ReviewSecondPassModel { get; set; }
+
   /// <summary>
   /// Secret name of the Copilot token (a GitHub token with Copilot access). When it is not
   /// configured, the logged-in user of the orchestrator's account is used. This is the only

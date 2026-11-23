@@ -47,6 +47,52 @@ namespace Factory.Persistence.Migrations
                     b.ToTable("AuditEntries");
                 });
 
+            modelBuilder.Entity("Factory.Core.Domain.PullRequestReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DroppedFindings")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FromBranch")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProjectKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PullRequestId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RepositorySlug")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ReviewedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("RunId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TicketKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectKey", "RepositorySlug", "PullRequestId")
+                        .IsUnique();
+
+                    b.ToTable("PullRequestReviews");
+                });
+
             modelBuilder.Entity("Factory.Core.Domain.Refinement", b =>
                 {
                     b.Property<int>("Id")
@@ -72,6 +118,9 @@ namespace Factory.Persistence.Migrations
 
                     b.Property<string>("Spec")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SpecCommentId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("State")
@@ -103,6 +152,10 @@ namespace Factory.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -113,8 +166,14 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("HunkIndex")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Line")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("PostedBy")
+                        .HasColumnType("TEXT");
 
                     b.Property<long?>("PostedCommentId")
                         .HasColumnType("INTEGER");
@@ -341,6 +400,65 @@ namespace Factory.Persistence.Migrations
                     b.ToTable("Tickets");
                 });
 
+            modelBuilder.Entity("Factory.Core.Domain.PullRequestReview", b =>
+                {
+                    b.OwnsMany("Factory.Core.Domain.ReviewedHunk", "Hunks", b1 =>
+                        {
+                            b1.Property<int>("PullRequestReviewId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.PrimitiveCollection<string>("Categories")
+                                .IsRequired();
+
+                            b1.Property<int>("ChangedLines");
+
+                            b1.Property<string>("Context")
+                                .IsRequired();
+
+                            b1.Property<string>("ContextName")
+                                .IsRequired();
+
+                            b1.Property<string>("Diff")
+                                .IsRequired();
+
+                            b1.Property<string>("FilePath")
+                                .IsRequired();
+
+                            b1.Property<int>("FromLine");
+
+                            b1.Property<string>("ReviewerTier");
+
+                            b1.PrimitiveCollection<string>("Signals")
+                                .IsRequired();
+
+                            b1.Property<string>("SpecSection")
+                                .IsRequired();
+
+                            b1.Property<string>("Tier")
+                                .IsRequired();
+
+                            b1.Property<string>("TierSource")
+                                .IsRequired();
+
+                            b1.Property<int>("ToLine");
+
+                            b1.HasKey("PullRequestReviewId", "__synthesizedOrdinal");
+
+                            b1.ToTable("PullRequestReviews");
+
+                            b1
+                                .ToJson("Hunks")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PullRequestReviewId");
+                        });
+
+                    b.Navigation("Hunks");
+                });
+
             modelBuilder.Entity("Factory.Core.Domain.Refinement", b =>
                 {
                     b.OwnsMany("Factory.Core.Domain.ChatMessage", "Messages", b1 =>
@@ -451,6 +569,8 @@ namespace Factory.Persistence.Migrations
 
                             b1.Property<string>("Description")
                                 .IsRequired();
+
+                            b1.Property<string>("JiraKey");
 
                             b1.Property<string>("Summary")
                                 .IsRequired();

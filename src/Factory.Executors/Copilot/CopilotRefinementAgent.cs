@@ -69,8 +69,9 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, CopilotSdkOpti
       try
       {
         using var json = JsonDocument.Parse(text[start..(end + 1)]);
-        var question = json.RootElement.TryGetProperty("question", out var q) ? q.GetString() : null;
-        var suggestion = json.RootElement.TryGetProperty("suggestion", out var s) ? s.GetString() : null;
+        var root = json.RootElement;
+        var question = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("question", out var q) && q.ValueKind == JsonValueKind.String ? q.GetString() : null;
+        var suggestion = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("suggestion", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
         if (!string.IsNullOrWhiteSpace(question))
         {
           return new AgentTurn(question!, suggestion ?? "");

@@ -9,6 +9,7 @@ using Factory.Core.Bundles;
 using Factory.Core.Configuration;
 using Factory.Core.Outbound;
 using Factory.Core.Refinement;
+using Factory.Core.Review;
 using Factory.Core.Execution;
 using Factory.Core.Ports;
 using Factory.Core.Secrets;
@@ -56,6 +57,9 @@ public static class FactoryServiceCollectionExtensions
     services.AddHostedService<NightScheduler>();
     services.AddSingleton<IVerifier>(_ => new GitVerifier(
       new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(10)));
+    // The risk-based review (REQ-007): the Copilot reviewer when enabled, else the demo reviewer.
+    services.AddSingleton<ReviewService>();
+    services.AddSingleton<IPatchedFiles, GitPatchedFiles>();
     services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, Path.Combine(dataDirectory, "mirror")));
 
     // The Copilot SDK executor (REQ-014), in any mode, when configured. It gets the secret
@@ -67,6 +71,7 @@ public static class FactoryServiceCollectionExtensions
       services.AddSingleton(copilot);
       services.AddSingleton<IAgentRuntime, CopilotSdkRuntime>();
       services.AddSingleton<IExecutor, CopilotSdkExecutor>();
+      services.AddSingleton<IHunkReviewer>(sp => new CopilotHunkReviewer(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
     }
     return services;
   }
@@ -82,6 +87,7 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<IBuildServer>(_ => DemoData.CreateTeamCity());
     services.AddSingleton<IExecutor, FakeExecutor>();
     services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
+    services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();
     services.AddSingleton<ISecretProvider, EnvironmentSecretProvider>();
 
     services.AddAuthentication(DemoAuthenticationHandler.SchemeName)

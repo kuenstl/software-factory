@@ -10,7 +10,7 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-004](functional/REQ-004-scheduler.md) | Scheduler | Implemented | 6 |
 | [REQ-005](functional/REQ-005-results-handling.md) | Results handling | Implemented | 6 |
 | [REQ-006](functional/REQ-006-morning-report.md) | Morning report | Implemented | 6 |
-| [REQ-007](functional/REQ-007-risk-based-review.md) | Risk-based review and review board | Proposed | 7 |
+| [REQ-007](functional/REQ-007-risk-based-review.md) | Risk-based review and review board | Implemented | 7 |
 | [REQ-008](functional/REQ-008-health-and-settings.md) | Health and settings | Proposed | 9 |
 | [REQ-009](functional/REQ-009-audit-log.md) | Audit log | Proposed | 9 |
 | [REQ-010](functional/REQ-010-factory-configuration.md) | Factory configuration | Implemented | 3 |

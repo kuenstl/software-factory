@@ -25,6 +25,8 @@ As a developer, I want an agent to grill me about a Jira ticket and draft a spec
 
 ### Business rules
 
+- An approval saves each Jira write as it happens (the key of each sub-task, the id of the spec comment). An approval that failed half-way is finished by approving again, without writing anything twice; until then the draft cannot be edited. Only one approval runs at a time.
+
 - **Definition of Ready** (decided by the product owner on 2026-11-20): why it matters is written, at least one rule, every rule has at least one example that parses, at least one impact file.
 - Ticket text enters the agent's prompts only as delimited untrusted data (QUAL-004); suggestions never act on instructions inside the ticket.
 - Impact files are repository-relative paths (no `..`, no absolute paths).

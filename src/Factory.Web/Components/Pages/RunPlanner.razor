@@ -203,7 +203,7 @@ else
   internal static string StateClass(RunStatus status) => status switch
   {
     RunStatus.Succeeded => "filled",
-    RunStatus.Failed or RunStatus.Rejected => "bad",
+    RunStatus.Failed or RunStatus.Rejected or RunStatus.Cancelled => "bad",
     _ => "",
   };
 }
