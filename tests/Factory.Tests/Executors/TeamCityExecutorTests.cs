@@ -60,8 +60,11 @@ public sealed class TeamCityExecutorTests : IDisposable
     (delay, _) =>
     {
       _time.Advance(delay);
+      _onWait?.Invoke();
       return Task.CompletedTask;
     });
+
+  private Action? _onWait;
 
   private ContextBundle Bundle(string ticket = "ACME-101", string version = "v2")
   {
@@ -147,7 +150,8 @@ public sealed class TeamCityExecutorTests : IDisposable
     var result = await Executor().ExecuteAsync(Bundle(), Workspace, CancellationToken.None);
 
     Assert.Equal(ExecutionStatus.TimedOut, result.Status);
-    Assert.True(_time.GetUtcNow() - FixedTimeProvider.DefaultNow >= TimeSpan.FromMinutes(35));
+    // Queue allowance (5) + run timeout (30) + test timeout (15).
+    Assert.True(_time.GetUtcNow() - FixedTimeProvider.DefaultNow >= TimeSpan.FromMinutes(50));
   }
 
   [Fact]
@@ -267,5 +271,110 @@ public sealed class TeamCityExecutorTests : IDisposable
     {
       Assert.Contains("https://", Assert.Throws<InvalidOperationException>(add).Message);
     }
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheBuildWaitsLongForAnAgent_ShouldStillFindItsLinkValid()
+  {
+    // No agent for 25 minutes: the build stays queued, then an agent picks it up and downloads the bundle.
+    _onWait = () =>
+    {
+      if (_time.GetUtcNow() - FixedTimeProvider.DefaultNow >= TimeSpan.FromMinutes(25) && _teamCity.Agent is null)
+      {
+        DemoAgent();
+      }
+    };
+    var executor = new TeamCityExecutor(
+      new OutboundWriter(DemoData.CreateJira(_time), DemoData.CreateBitbucket(_time), _teamCity, _audit), _teamCity, _links, new OneSecret(),
+      new TeamCityExecutorOptions { OrchestratorUrl = "https://factory.example.test" }, _time,
+      (delay, _) =>
+      {
+        _time.Advance(delay);
+        _onWait();
+        return Task.CompletedTask;
+      });
+
+    var result = await executor.ExecuteAsync(Bundle(), Workspace, CancellationToken.None);
+
+    Assert.Equal(ExecutionStatus.Succeeded, result.Status);
+  }
+
+  [Fact]
+  public void AddTeamCityExecutor_WhenTheLinkExpiresBeforeTheQueueAllowance_ShouldRefuse()
+  {
+    var options = new TeamCityExecutorOptions { Enabled = true, LinkLifetime = TimeSpan.FromMinutes(15), QueueAllowance = TimeSpan.FromMinutes(30) };
+
+    var error = Assert.Throws<InvalidOperationException>(() => Factory.Web.Hosting.FactoryServiceCollectionExtensions.AddTeamCityExecutor(new Microsoft.Extensions.DependencyInjection.ServiceCollection(), options));
+
+    Assert.Contains("LinkLifetime", error.Message);
+  }
+
+  [Fact]
+  public void Arguments_WhenBuilt_ShouldAlwaysDenyUrlsAndNetworkCommandsAndTheOrchestratorsFiles()
+  {
+    var args = CopilotCli.Arguments(TestBundles.For("ACME-101").Manifest with { DeniedTools = [] }, null);
+
+    Assert.Contains("--deny-tool=url", args);
+    Assert.Contains("--deny-tool=shell(curl)", args);
+    Assert.Contains("--deny-tool=shell(gh)", args);
+    Assert.Contains("--deny-tool=write(.factory/agent/**)", args);
+  }
+
+  [Theory]
+  [InlineData("url")]
+  [InlineData("url(https://*.example.com)")]
+  [InlineData("shell")]
+  public void Arguments_WhenTheRunTypeAllowsNetworkOrAnyShell_ShouldRefuse(string allowed)
+  {
+    var error = Assert.Throws<ArgumentException>(() => CopilotCli.Arguments(TestBundles.For("ACME-101").Manifest with { AllowedTools = ["read", allowed] }, null));
+
+    Assert.Contains("no network", error.Message);
+  }
+
+  [Fact]
+  public void Zip_WhenThePromptIsTooLongForOneArgument_ShouldRefuseWithTheSize()
+  {
+    var bundle = Bundle() with { Prompt = new string('x', TeamCityExecutor.MaxPromptBytes + 1) };
+
+    var error = Assert.Throws<ArgumentException>(() => TeamCityExecutor.Zip(bundle, Workspace, null));
+
+    Assert.Contains("at most 100 KiB", error.Message);
+  }
+
+  [Fact]
+  public void Zip_WhenBuilt_ShouldCarryTheTestTimeout()
+  {
+    using var zip = new ZipArchive(new MemoryStream(TeamCityExecutor.Zip(Bundle(), Workspace, null, TimeSpan.FromMinutes(20))));
+    using var reader = new StreamReader(zip.GetEntry(AgentFiles.TestTimeoutMinutes)!.Open());
+
+    Assert.Equal("20", reader.ReadToEnd().Trim());
+  }
+
+  [Fact]
+  public void UsageTokens_WhenTheFileAlsoHasTotals_ShouldNotCountThemTwice() =>
+    Assert.Equal(250_000L, TeamCityExecutor.UsageTokens("""{"totalTokens":250000,"models":[{"inputTokens":200000,"outputTokens":50000}]}"""));
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheBuildCouldNotStartTheAgent_ShouldSayWhyFromTheScript()
+  {
+    AgentPublishes((AgentFiles.AgentStderr, "The base commit abc123 is not in this checkout."));
+
+    var result = await Executor().ExecuteAsync(Bundle(), Workspace, CancellationToken.None);
+
+    Assert.Equal(ExecutionStatus.Failed, result.Status);
+    Assert.Contains("is not in this checkout", result.Report.Summary);
+  }
+
+  [Fact]
+  public async Task GetBuildAsync_WhenTheReaderGivesUpWhileTheAgentRuns_ShouldPutTheBuildBackInTheQueue()
+  {
+    var build = await _teamCity.TriggerBuildAsync(DemoData.AiBuildType, "main", new Dictionary<string, string>());
+    _teamCity.Agent = (_, _, _, ct) => throw new OperationCanceledException(ct);
+
+    await Assert.ThrowsAsync<OperationCanceledException>(() => _teamCity.GetBuildAsync(build.Id));
+    AgentPublishes((AgentFiles.AgentExitCode, "0"));
+    var again = await _teamCity.GetBuildAsync(build.Id);
+
+    Assert.Equal(BuildState.Finished, again!.State);
   }
 }

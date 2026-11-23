@@ -11,7 +11,9 @@ the orchestrator checks, verifies and pushes the patch as for every executor.
    the agent script (`teamcity/factory-ai-run.sh`), the prompt, the Copilot CLI
    arguments, the base commit, the test command and the timeout.
 2. It issues a **one-time link** to that zip: 32 random bytes, valid once and for
-   15 minutes (`LinkLifetime`). Only the token's SHA-256 is kept in memory.
+   30 minutes (`LinkLifetime`, never shorter than `QueueAllowance`, since the
+   build downloads it only when an agent starts it). Only the token's SHA-256
+   is kept in memory.
 3. It queues the build configuration `SoftwareFactory_AiRun` through the REST API
    (audited as `teamcity.build`) with
    - `factory.bundleUrl`: the link, `<OrchestratorUrl>/factory/bundles/<token>`
@@ -21,8 +23,11 @@ the orchestrator checks, verifies and pushes the patch as for every executor.
    No Jira, Bitbucket or TeamCity token is sent.
 4. The build checks out the product repository with TeamCity's own VCS root,
    downloads and unpacks the zip into `.factory/`, and runs `.factory/agent/run.sh`.
-   It runs the Copilot CLI headless, collects the patch, runs the tests and
-   publishes `factory-out/` as artifacts.
+   The script resets the checkout to a clean tree at the base commit (no git
+   hooks), reads the orchestrator's settings before the agent can touch them,
+   runs the Copilot CLI headless, removes the Copilot token from the
+   environment, collects the patch, runs the tests with their own time limit
+   and publishes `factory-out/` as artifacts.
 5. The orchestrator polls the build (`PollInterval`), downloads the artifacts and
    continues as for every run: patch guard, verification, pull request and review.
 
@@ -92,11 +97,18 @@ could not be checked when the framework was written.
       ends in `tokens` in `usage.json` (`--usage-output-file`). Check that the
       file's token counts are named like that, or the token budget is not
       checked for TeamCity runs.
-- [ ] **Execution timeout:** `executionTimeoutMin` (60) is at least the longest
-      `timeoutMinutes` of the run types plus the test run.
-- [ ] **Clean workspace:** agents clean the checkout between builds (TeamCity's
-      default "clean checkout" or the Swabra feature); the script removes
-      `.factory/` and `factory-out/` before it starts.
+- [ ] **Execution timeout:** `executionTimeoutMin` (90) is at least the longest
+      `timeoutMinutes` of the run types plus `TestTimeout` (15) and the checkout.
+- [ ] **Clean workspace:** the script resets and cleans the checkout and removes
+      git hooks before the agent starts. Agents of the pool should still run
+      nothing but this configuration.
+- [ ] **Network during the tests:** the agent's own network access is denied by
+      CLI rules, but the tests (code the agent wrote) run with the agent
+      machine's network, without the Copilot token. If that is too much, block
+      outbound traffic of the test step on the agents, except the package sources.
+- [ ] **Process list:** the prompt is a command-line argument (`copilot -p`), so
+      other users on the agent can read it with `ps`. It holds the ticket and the
+      spec, never a secret; prompts over 100 KiB are refused.
 
 ## Limits
 

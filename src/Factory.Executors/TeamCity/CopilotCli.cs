@@ -28,6 +28,14 @@ public static class CopilotCli
     "--deny-tool=shell(git push)",
     "--deny-tool=memory",
     "--deny-tool=write(.git/**)",
+    // The orchestrator's files: the agent writes only its run report under .factory/.
+    "--deny-tool=write(.factory/agent/**)",
+    "--deny-tool=write(.factory/bundle/**)",
+    "--deny-tool=write(.factory/out/**)",
+    "--deny-tool=write(factory-out/**)",
+    // No network, whatever the run type says (AGENTS.md rule 5; the same commands ToolPolicy denies).
+    "--deny-tool=url",
+    .. Copilot.ToolPolicy.NetworkCommands.Select(c => $"--deny-tool=shell({c})"),
   ];
 
   /// <summary>
@@ -35,9 +43,20 @@ public static class CopilotCli
   /// (<c>read</c>, <c>write</c>, <c>shell(dotnet test)</c>, <c>url</c>); <c>mcp</c> has no rule of its own:
   /// MCP servers are disabled and never allowed.
   /// </summary>
-  /// <exception cref="ArgumentException">A pattern is not one the factory knows, or contains a line break.</exception>
+  /// <exception cref="ArgumentException">
+  /// A pattern is not one the factory knows or contains a line break, or the run type allows URL access
+  /// or every shell command, which no run may have.
+  /// </exception>
   public static IReadOnlyList<string> Arguments(RunManifest manifest, string? model)
   {
+    foreach (var allowed in manifest.AllowedTools)
+    {
+      if (allowed is "url" or "shell" or "shell()" || allowed.StartsWith("url(", StringComparison.Ordinal) || allowed.StartsWith("shell(*", StringComparison.Ordinal))
+      {
+        throw new ArgumentException($"The run type allows \"{allowed}\"; agents get no network and no unrestricted shell");
+      }
+    }
+
     var args = new List<string>(Fixed);
     args.AddRange(manifest.AllowedTools.Where(t => t != "mcp").Select(t => "--allow-tool=" + Checked(t)));
     args.AddRange(manifest.DeniedTools.Where(t => t != "mcp").Select(t => "--deny-tool=" + Checked(t)));

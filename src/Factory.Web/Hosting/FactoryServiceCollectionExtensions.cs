@@ -164,6 +164,12 @@ public static class FactoryServiceCollectionExtensions
       throw new InvalidOperationException($"Factory:Executors:TeamCity:OrchestratorUrl must be https:// (got {options.OrchestratorUrl})");
     }
 
+    if (options.LinkLifetime < options.QueueAllowance)
+    {
+      throw new InvalidOperationException(
+        $"Factory:Executors:TeamCity:LinkLifetime ({options.LinkLifetime}) must be at least QueueAllowance ({options.QueueAllowance}): a queued build downloads its bundle when it starts");
+    }
+
     services.AddSingleton(options);
     services.AddSingleton<IExecutor>(sp => new TeamCityExecutor(
       sp.GetRequiredService<OutboundWriter>(), sp.GetRequiredService<IBuildServer>(), sp.GetRequiredService<BundleLinks>(),

@@ -1,6 +1,6 @@
 # ADR-0015: TeamCity executor: one-time bundle link, Copilot CLI on the agent, results as artifacts
 
-- **Status:** Accepted
+- **Status:** Accepted; the link lifetime is superseded by ADR-0016
 - **Date:** 2026-11-23
 - **Requirements:** REQ-014, QUAL-001, QUAL-006
 

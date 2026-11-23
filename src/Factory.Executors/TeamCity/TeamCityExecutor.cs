@@ -23,13 +23,19 @@ public sealed class TeamCityExecutorOptions
   /// <summary>The orchestrator's URL as the build agents reach it; the one-time bundle links start with it.</summary>
   public string OrchestratorUrl { get; set; } = "http://localhost:5114";
 
-  /// <summary>How long a bundle link works (REQ-014 AC2: short-lived).</summary>
-  public TimeSpan LinkLifetime { get; set; } = TimeSpan.FromMinutes(15);
+  /// <summary>
+  /// How long a bundle link works (REQ-014 AC2: short-lived). It must cover <see cref="QueueAllowance"/>:
+  /// a build downloads the bundle when it starts, which may be after it waited for an agent.
+  /// </summary>
+  public TimeSpan LinkLifetime { get; set; } = TimeSpan.FromMinutes(30);
 
   public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(15);
 
   /// <summary>How long a build may wait for an agent before the run gives up, on top of the run's timeout.</summary>
   public TimeSpan QueueAllowance { get; set; } = TimeSpan.FromMinutes(30);
+
+  /// <summary>Time limit of the test command on the agent, after the agent finished.</summary>
+  public TimeSpan TestTimeout { get; set; } = TimeSpan.FromMinutes(15);
 
   /// <summary>The secret holding the Copilot token, the only secret the build gets.</summary>
   public string CopilotTokenSecret { get; set; } = "copilot-token";
@@ -79,7 +85,7 @@ public sealed class TeamCityExecutor(
     void Note(string step) => trajectory.Add(JsonSerializer.Serialize(new { seq = trajectory.Count + 1, run = manifest.RunId, source = "orchestrator", step }));
 
     var token = await secrets.GetSecretAsync(options.CopilotTokenSecret, ct);
-    var link = links.Issue(manifest.RunId, Zip(bundle, workspace, options.Model), options.LinkLifetime);
+    var link = links.Issue(manifest.RunId, Zip(bundle, workspace, options.Model, options.TestTimeout), options.LinkLifetime);
     var url = options.OrchestratorUrl.TrimEnd('/') + "/factory/bundles/" + link.Token;
     var build = await outbound.TriggerTeamCityBuildAsync(
       Actor, options.BuildTypeId, workspace.Branch,
@@ -88,13 +94,14 @@ public sealed class TeamCityExecutor(
       ct);
     Note($"Queued TeamCity build {build.Id} of {options.BuildTypeId}; the bundle link expires at {link.ExpiresAt:u}");
 
-    var deadline = started + options.QueueAllowance + manifest.Budget.Timeout;
+    var wait = options.QueueAllowance + manifest.Budget.Timeout + options.TestTimeout;
+    var deadline = started + wait;
     while (build.State != BuildState.Finished)
     {
       if (time.GetUtcNow() >= deadline)
       {
         Note($"Stopped waiting for build {build.Id} ({build.State}); TeamCity's execution timeout ends it");
-        return Result(ExecutionStatus.TimedOut, "", NotRun(manifest), ($"Build {build.Id} did not finish within {options.QueueAllowance + manifest.Budget.Timeout}.", [], []), [], trajectory, started);
+        return Result(ExecutionStatus.TimedOut, "", NotRun(manifest), ($"Build {build.Id} did not finish within {wait}.", [], []), [], trajectory, started);
       }
 
       await _wait(options.PollInterval, ct);
@@ -113,9 +120,16 @@ public sealed class TeamCityExecutor(
     var tokens = UsageTokens(await Read(AgentFiles.Usage));
     var usage = tokens is null ? (IReadOnlyList<TokenUsage>)[] : [new TokenUsage { Source = "model", Tokens = tokens.Value }];
 
+    var stderr = Tail(await Read(AgentFiles.AgentStderr), 600);
     if (agentExit is null)
     {
-      return Result(ExecutionStatus.Failed, patch, NotRun(manifest), ($"Build {build.Id} ended without running the agent: {build.StatusText}.", [], []), usage, trajectory, started);
+      var why = stderr.Length > 0 ? stderr : build.StatusText;
+      return Result(ExecutionStatus.Failed, patch, NotRun(manifest), ($"Build {build.Id} ended without running the agent: {why}", [], []), usage, trajectory, started);
+    }
+
+    if (agentExit is not 0 and not AgentFiles.TimedOut && stderr.Length > 0)
+    {
+      report = report with { Summary = $"{report.Summary} The agent exited with {agentExit}: {stderr}" };
     }
 
     if (agentExit == AgentFiles.TimedOut)
@@ -145,8 +159,19 @@ public sealed class TeamCityExecutor(
   /// (with the run protocol), the CLI arguments one per line, the base commit, the test command and
   /// the timeout. No secret is in it.
   /// </summary>
-  public static byte[] Zip(ContextBundle bundle, WorkspaceInfo workspace, string? model)
+  /// <summary>Linux limits one command-line argument to 128 KiB; the prompt is one (<c>copilot -p</c>).</summary>
+  public const int MaxPromptBytes = 100 * 1024;
+
+  /// <exception cref="ArgumentException">The prompt is longer than <see cref="MaxPromptBytes"/>.</exception>
+  public static byte[] Zip(ContextBundle bundle, WorkspaceInfo workspace, string? model, TimeSpan? testTimeout = null)
   {
+    var prompt = bundle.Prompt + RunReportFile.Protocol;
+    var size = Encoding.UTF8.GetByteCount(prompt);
+    if (size > MaxPromptBytes)
+    {
+      throw new ArgumentException($"The prompt of run {bundle.Manifest.RunId} has {size / 1024} KiB; a TeamCity run takes at most {MaxPromptBytes / 1024} KiB. Shorten the spec or the skills, or use the Copilot SDK executor.");
+    }
+
     using var memory = new MemoryStream();
     using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
     {
@@ -162,11 +187,12 @@ public sealed class TeamCityExecutor(
       }
 
       Text(AgentFiles.Script, AgentFiles.ScriptText());
-      Text(AgentFiles.Prompt, bundle.Prompt + RunReportFile.Protocol);
+      Text(AgentFiles.Prompt, prompt);
       Text(AgentFiles.CopilotArguments, string.Join('\n', CopilotCli.Arguments(bundle.Manifest, model)) + "\n");
       Text(AgentFiles.BaseCommit, workspace.BaseCommit + "\n");
       Text(AgentFiles.TestCommand, bundle.Manifest.TestCommand + "\n");
-      Text(AgentFiles.TimeoutMinutes, Math.Max(1, (int)Math.Ceiling(bundle.Manifest.Budget.Timeout.TotalMinutes)) + "\n");
+      Text(AgentFiles.TimeoutMinutes, Minutes(bundle.Manifest.Budget.Timeout) + "\n");
+      Text(AgentFiles.TestTimeoutMinutes, Minutes(testTimeout ?? TimeSpan.FromMinutes(15)) + "\n");
     }
 
     return memory.ToArray();
@@ -174,7 +200,8 @@ public sealed class TeamCityExecutor(
 
   /// <summary>
   /// Sums every number in the usage file whose property name ends in "tokens" (input, output, cache,
-  /// reasoning). UNVERIFIED: the CLI's help names these counts but not the JSON shape.
+  /// reasoning), except totals ("totalTokens"), which would count them twice.
+  /// UNVERIFIED: the CLI's help names these counts but not the JSON shape.
   /// </summary>
   internal static long? UsageTokens(string? json)
   {
@@ -193,7 +220,8 @@ public sealed class TeamCityExecutor(
         {
           foreach (var property in element.EnumerateObject())
           {
-            if (property.Value.ValueKind == JsonValueKind.Number && property.Name.EndsWith("tokens", StringComparison.OrdinalIgnoreCase) && property.Value.TryGetInt64(out var n))
+            if (property.Value.ValueKind == JsonValueKind.Number && property.Name.EndsWith("tokens", StringComparison.OrdinalIgnoreCase)
+              && !property.Name.Contains("total", StringComparison.OrdinalIgnoreCase) && property.Value.TryGetInt64(out var n))
             {
               total += n;
             }
@@ -219,6 +247,14 @@ public sealed class TeamCityExecutor(
     {
       return null;
     }
+  }
+
+  private static int Minutes(TimeSpan span) => Math.Max(1, (int)Math.Ceiling(span.TotalMinutes));
+
+  private static string Tail(string? text, int max)
+  {
+    var trimmed = (text ?? "").Trim();
+    return trimmed.Length <= max ? trimmed : "…" + trimmed[^max..];
   }
 
   private static TestResults NotRun(RunManifest manifest) => new(manifest.TestCommand, 0, 0, 0, "Not run");

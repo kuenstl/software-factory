@@ -178,7 +178,9 @@ CLI's rule syntax, so they are passed as written (`CopilotCli.Arguments`);
 `mcp` has no rule of its own: MCP servers are disabled instead.
 **UNVERIFIED:** the JSON shape of the usage file (the help names input, output,
 cache and reasoning tokens per model); `TeamCityExecutor.UsageTokens` sums every
-number whose name ends in `tokens`.
+number whose name ends in `tokens`, except totals. Reading the prompt from stdin
+is documented only with `--fleet` ("combine with -i, -p, or piped stdin"), so the
+prompt stays a `-p` argument (at most 100 KiB, below Linux's 128 KiB per argument).
 
 ## TeamCity Kotlin DSL (milestone 8)
 

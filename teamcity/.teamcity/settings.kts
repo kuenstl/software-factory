@@ -62,7 +62,7 @@ object AiRun : BuildType({
     }
 
     failureConditions {
-        // Matches the longest run budget in factory/budgets.yaml plus the test run.
-        executionTimeoutMin = 60
+        // At least the longest run timeout in factory/ (40 min) plus the test timeout (15 min) and the checkout.
+        executionTimeoutMin = 90
     }
 })

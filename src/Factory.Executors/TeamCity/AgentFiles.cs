@@ -12,6 +12,7 @@ public static class AgentFiles
   public const string BaseCommit = "agent/base-commit";
   public const string TestCommand = "agent/test-command";
   public const string TimeoutMinutes = "agent/timeout-minutes";
+  public const string TestTimeoutMinutes = "agent/test-timeout-minutes";
   public const string Script = "agent/run.sh";
 
   /// <summary>teamcity/factory-ai-run.sh, embedded at build time.</summary>
@@ -32,6 +33,9 @@ public static class AgentFiles
   public const string AgentExitCode = Folder + "agent-exit-code";
   public const string TestOutput = Folder + "test-output.txt";
   public const string TestExitCode = Folder + "test-exit-code";
+
+  /// <summary>What the script and the CLI wrote to stderr, e.g. why the base commit could not be checked out.</summary>
+  public const string AgentStderr = Folder + "agent-stderr.txt";
 
   /// <summary>Exit code of <c>timeout</c> when it stopped the agent.</summary>
   public const int TimedOut = 124;

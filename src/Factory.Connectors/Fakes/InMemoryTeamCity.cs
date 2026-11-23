@@ -75,7 +75,18 @@ public sealed class InMemoryTeamCity : IBuildServer
     {
       result = await Agent(queued, parameters, passwords, ct);
     }
-    catch (Exception e) when (e is not OperationCanceledException)
+    catch (OperationCanceledException)
+    {
+      // The reader gave up, not the build: back to the queue, so the next read runs it.
+      lock (_gate)
+      {
+        var running = _builds.First(b => b.Id == id);
+        Replace(running, running with { State = BuildState.Queued, StatusText = "Queued" });
+      }
+
+      throw;
+    }
+    catch (Exception e)
     {
       result = new SimulatedBuildResult(false, new Dictionary<string, byte[]> { ["build.log"] = System.Text.Encoding.UTF8.GetBytes(e.Message) });
     }
