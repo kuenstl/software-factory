@@ -17,7 +17,11 @@ public sealed record DiffHunk(string FilePath, string Header, int OldStart, int 
     get
     {
       var numbered = Lines.Select((l, i) => (l, i)).Where(x => x.l.Kind != ' ').ToList();
-      int NewAt(int index) => Lines.Skip(index).Select(l => l.NewLine).FirstOrDefault(n => n is not null) ?? Lines.Last(l => l.NewLine is not null).NewLine!.Value;
+      // A hunk that only removes lines up to the end of the file (or the whole file) has no new line: use its start.
+      int NewAt(int index) =>
+        Lines.Skip(index).Select(l => l.NewLine).FirstOrDefault(n => n is not null)
+        ?? Lines.LastOrDefault(l => l.NewLine is not null)?.NewLine
+        ?? Math.Max(1, NewStart);
       return numbered.Count == 0 ? (NewStart, NewStart) : (NewAt(numbered[0].i), NewAt(numbered[^1].i));
     }
   }

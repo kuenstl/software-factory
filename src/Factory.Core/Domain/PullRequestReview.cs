@@ -59,5 +59,10 @@ public class ReviewedHunk
 
   public int ChangedLines { get; set; }
 
+  /// <summary>The lines of the new file the hunk changes; decided findings are matched to hunks by them.</summary>
+  public int FromLine { get; set; }
+
+  public int ToLine { get; set; }
+
   public string SpecSection { get; set; } = "";
 }

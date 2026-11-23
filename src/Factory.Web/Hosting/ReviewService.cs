@@ -108,6 +108,8 @@ public sealed class ReviewService(
         Categories = kept.Select(f => f.Category).Concat(first.Categories.Intersect(second.Categories)).Distinct().ToList(),
         Signals = ReviewRules.Signals(hunk, paths).ToList(),
         ChangedLines = hunk.ChangedLines,
+        FromLine = from,
+        ToLine = to,
         SpecSection = spec,
       }, kept));
     }
@@ -197,6 +199,13 @@ public sealed class ReviewService(
     var existing = await db.ReviewFindings.Where(f => f.ProjectKey == Repo.ProjectKey && f.RepositorySlug == Repo.Slug && f.PullRequestId == pullRequest.Id).ToListAsync(ct);
     db.ReviewFindings.RemoveRange(existing.Where(f => f.Status == FindingStatus.Open));
     var decided = existing.Where(f => f.Status != FindingStatus.Open).ToList();
+
+    // The new review may order the hunks differently: decided findings follow their file and line.
+    foreach (var finding in decided)
+    {
+      finding.HunkIndex = HunkOf(review.Hunks, finding.FilePath, finding.Line);
+    }
+
     foreach (var (hunk, index) in hunks.Select((h, i) => (h, i)))
     {
       foreach (var finding in hunk.Kept.Where(k => !decided.Any(d => d.FilePath == hunk.Hunk.FilePath && d.Line == k.Line && d.Reason == k.Reason)))
@@ -222,6 +231,15 @@ public sealed class ReviewService(
     await db.SaveChangesAsync(ct);
     return review;
   }
+
+  /// <summary>The board index of the hunk that holds a line: the hunk around it, else the nearest in the same file, else -1.</summary>
+  public static int HunkOf(IReadOnlyList<ReviewedHunk> hunks, string path, int line) =>
+    hunks.Select((h, i) => (Hunk: h, Index: i))
+      .Where(x => x.Hunk.FilePath == path)
+      .OrderBy(x => line < x.Hunk.FromLine ? x.Hunk.FromLine - line : line > x.Hunk.ToLine ? line - x.Hunk.ToLine : 0)
+      .Select(x => x.Index)
+      .DefaultIfEmpty(-1)
+      .First();
 
   private static async Task<string> InstructionsAsync(FactoryConfig factory, CancellationToken ct)
   {

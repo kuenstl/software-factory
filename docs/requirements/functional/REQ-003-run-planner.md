@@ -23,7 +23,7 @@ As a developer, I want to plan runs for approved specs, so that the factory work
 ### Business rules
 
 - Two or more prompt versions for one ticket form one experiment group (`ab-<ticket>-<first run id>`).
-- A night is identified by the date its window starts; a run at 02:00 belongs to the previous date's night.
+- A night is identified by the date its window starts; a run at 02:00 belongs to the previous date's night. For a window that does not cross midnight (e.g. 01:00–05:00), "tonight" after the window's end is the next date's window.
 
 ### Out of scope
 

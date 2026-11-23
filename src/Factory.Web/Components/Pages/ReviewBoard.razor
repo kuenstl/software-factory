@@ -115,6 +115,25 @@ else
             </li>
           }
         </ol>
+
+        var orphans = entry.Findings.Where(f => f.HunkIndex < 0 || f.HunkIndex >= done.Hunks.Count).ToList();
+        @if (orphans.Count > 0)
+        {
+          <div class="panel hunk" id="pr-@pr.Id-orphans">
+            <div class="hunk-head"><span class="tier">Earlier findings</span></div>
+            <p class="hunk-why">Decided before the last review; their file is no longer in the diff.</p>
+            <ul class="findings">
+              @foreach (var finding in orphans)
+              {
+                <li class="finding-row">
+                  <span class="severity sev-@finding.Severity.ToString().ToLowerInvariant()">@finding.Severity</span>
+                  <span class="reason"><span class="mono">@finding.FilePath line @finding.Line</span> @finding.Reason</span>
+                  <span class="decision"><span class="state @(finding.Status == FindingStatus.Dismissed ? "" : "filled")">@finding.Status</span></span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
       }
     </section>
   }

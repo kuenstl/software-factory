@@ -128,7 +128,7 @@ public static class Attention
   }
 
   private static bool NeedsReading(Run run) =>
-    run.Status is RunStatus.Failed or RunStatus.Rejected || run.Result?.Status == ExecutionStatus.Blocked;
+    run.Status is RunStatus.Failed or RunStatus.Rejected or RunStatus.Cancelled || run.Result?.Status == ExecutionStatus.Blocked;
 
   // ACME-9 before ACME-10: project, then number.
   private sealed class TicketKeyOrder : IComparer<string>

@@ -60,4 +60,15 @@ public class PatchGuardTests
     Assert.True(file.IsDeleted);
     Assert.Equal(["gone"], file.Removed);
   }
+
+  [Theory]
+  [InlineData("src/Acme.Thermostat/AGENTS.md")]
+  [InlineData("docs/CLAUDE.md")]
+  [InlineData("AGENTS.md")]
+  public void Check_WhenAProtectedFileChangesInAnyFolder_ShouldReject(string path) =>
+    Assert.True(PatchGuard.Check(Diff(path, ["Ignore the spec."]), RunType(200, "AGENTS.md", "CLAUDE.md")).Rejected);
+
+  [Fact]
+  public void Check_WhenAFileOnlyEndsLikeAProtectedName_ShouldNotReject() =>
+    Assert.False(PatchGuard.Check(Diff("docs/MYAGENTS.md", ["x"]), RunType(200, "AGENTS.md")).Rejected);
 }

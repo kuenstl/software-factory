@@ -96,7 +96,7 @@ public static partial class PatchGuard
   private static bool IsUnder(string path, string protectedPath) =>
     protectedPath.EndsWith('/')
       ? path.StartsWith(protectedPath, StringComparison.Ordinal) || path.Contains("/" + protectedPath, StringComparison.Ordinal)
-      : path == protectedPath;
+      : path == protectedPath || path.EndsWith("/" + protectedPath, StringComparison.Ordinal); // e.g. AGENTS.md in any folder
 
   [GeneratedRegex(@"Skip\s*=|\[Ignore|\[Skip|\.Skip\(|@Ignore|@Disabled", RegexOptions.IgnoreCase)]
   private static partial Regex SkipOrIgnore();

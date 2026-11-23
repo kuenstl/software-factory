@@ -20,6 +20,11 @@ public static partial class CodeContext
   {
     for (var start = Math.Min(from, file.Count) - 1; start >= 0; start--)
     {
+      if (IsComment(file[start]))
+      {
+        continue;
+      }
+
       if (TypeDeclaration().IsMatch(file[start]))
       {
         break; // a hunk directly in a type, between members: no member encloses it
@@ -85,13 +90,16 @@ public static partial class CodeContext
     return new HunkContext(name, from, to, text);
   }
 
+  private static bool IsComment(string line) =>
+    line.TrimStart() is var t && (t.StartsWith("//", StringComparison.Ordinal) || t.StartsWith("/*", StringComparison.Ordinal) || t.StartsWith('*'));
+
   private static string StripStrings(string line) => StringLiteral().Replace(line, "\"\"");
 
   // A method, constructor, property or local function: modifiers, a type, a name, then "(" or "=>" or "{".
   [GeneratedRegex(@"^\s*(?:(?:public|private|protected|internal|static|async|override|virtual|sealed|partial|readonly|extern|unsafe|new)\s+)+[\w<>\[\],.?\s]*?\b(?<name>\w+)\s*(?:<[^>]*>)?\s*(?:\(|=>|\{|$)")]
   private static partial Regex MemberDeclaration();
 
-  [GeneratedRegex(@"\b(?:class|struct|record|interface|enum|namespace)\s+\w+")]
+  [GeneratedRegex(@"^\s*(?:(?:public|private|protected|internal|static|sealed|abstract|partial|readonly|ref|file|unsafe|new)\s+)*(?:class|struct|record|interface|enum|namespace)\s+\w+")]
   private static partial Regex TypeDeclaration();
 
   [GeneratedRegex("\"(?:[^\"\\\\]|\\\\.)*\"")]

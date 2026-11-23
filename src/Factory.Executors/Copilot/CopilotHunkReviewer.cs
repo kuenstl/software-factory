@@ -64,19 +64,25 @@ public sealed class CopilotHunkReviewer(IAgentRuntime runtime, CopilotSdkOptions
     {
       using var json = JsonDocument.Parse(text[start..(end + 1)]);
       var root = json.RootElement;
-      RiskTier? tier = root.TryGetProperty("tier", out var t) && Enum.TryParse<RiskTier>(t.GetString(), true, out var parsed) ? parsed : null;
+      if (root.ValueKind != JsonValueKind.Object)
+      {
+        return new HunkReview(null, [], []);
+      }
+
+      RiskTier? tier = Enum<RiskTier>(root, "tier");
       var categories = Strings(root, "categories").Where(ReviewCategories.All.Contains).ToList();
       var findings = new List<ProposedFinding>();
       if (root.TryGetProperty("findings", out var list) && list.ValueKind == JsonValueKind.Array)
       {
-        foreach (var f in list.EnumerateArray())
+        foreach (var f in list.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.Object))
         {
-          if (f.TryGetProperty("line", out var line) && line.TryGetInt32(out var number) && number > 0
-            && f.TryGetProperty("severity", out var severity) && Enum.TryParse<FindingSeverity>(severity.GetString(), true, out var level)
-            && f.TryGetProperty("reason", out var reason) && !string.IsNullOrWhiteSpace(reason.GetString()))
+          var level = Enum<FindingSeverity>(f, "severity");
+          var reason = Text(f, "reason");
+          if (f.TryGetProperty("line", out var line) && line.ValueKind == JsonValueKind.Number && line.TryGetInt32(out var number) && number > 0
+            && level is not null && !string.IsNullOrWhiteSpace(reason))
           {
-            var category = f.TryGetProperty("category", out var c) && ReviewCategories.All.Contains(c.GetString()) ? c.GetString()! : ReviewCategories.BugRisk;
-            findings.Add(new ProposedFinding(number, level, reason.GetString()!.Trim(), category));
+            var category = Text(f, "category") is { } c && ReviewCategories.All.Contains(c) ? c : ReviewCategories.BugRisk;
+            findings.Add(new ProposedFinding(number, level.Value, reason.Trim(), category));
           }
         }
       }
@@ -88,6 +94,15 @@ public sealed class CopilotHunkReviewer(IAgentRuntime runtime, CopilotSdkOptions
       return new HunkReview(null, [], []);
     }
   }
+
+  // A model's answer is untrusted: every value is read only when it has the expected JSON type.
+  private static string? Text(JsonElement element, string name) =>
+    element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+  // Names only ("major"), never numbers ("2"), which Enum.TryParse would accept.
+  private static T? Enum<T>(JsonElement element, string name)
+    where T : struct, System.Enum =>
+    Text(element, name) is { } text && !int.TryParse(text, out _) && System.Enum.TryParse<T>(text, true, out var value) && System.Enum.IsDefined(value) ? value : null;
 
   private static IEnumerable<string> Strings(JsonElement root, string name) =>
     root.TryGetProperty(name, out var array) && array.ValueKind == JsonValueKind.Array

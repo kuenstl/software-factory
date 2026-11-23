@@ -14,7 +14,9 @@ public static class NightClock
     var date = DateOnly.FromDateTime(local.DateTime);
     var time = TimeOnly.FromDateTime(local.DateTime);
     var wraps = window.End <= window.Start;
-    return wraps && time < window.End ? date.AddDays(-1) : date;
+    return wraps
+      ? (time < window.End ? date.AddDays(-1) : date)
+      : (time >= window.End ? date.AddDays(1) : date);
   }
 
   /// <summary>Whether <paramref name="local"/> lies inside the window of <paramref name="night"/>.</summary>

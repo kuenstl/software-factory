@@ -93,4 +93,20 @@ public class ReviewersTests
   [Fact]
   public void CopilotParse_WhenTheAnswerIsNotJson_ShouldReturnNothing() =>
     Assert.Equal((null, 0), (CopilotHunkReviewer.Parse("I cannot review this.").Tier, CopilotHunkReviewer.Parse("I cannot review this.").Findings.Count));
+
+  [Theory]
+  [InlineData("""{"tier": null, "findings": [{"line": 13, "severity": "major", "reason": "kept"}]}""")]
+  [InlineData("""{"tier": 2, "categories": [1, "bug risk"], "findings": [{"line": "12", "severity": "major", "reason": "x"}, {"line": 13, "severity": "major", "reason": "kept"}]}""")]
+  [InlineData("""{"tier": "2", "findings": [{"line": 13, "severity": "major", "reason": "kept", "category": 5}, {"line": 14, "severity": 3, "reason": "x"}, {"line": 15, "severity": "major", "reason": null}, 7]}""")]
+  public void CopilotParse_WhenValuesHaveTheWrongJsonType_ShouldSkipThemInsteadOfFailing(string answer)
+  {
+    var review = CopilotHunkReviewer.Parse(answer);
+
+    Assert.Null(review.Tier);
+    Assert.Equal("kept", Assert.Single(review.Findings).Reason);
+  }
+
+  [Fact]
+  public void CopilotParse_WhenTheAnswerIsAJsonArray_ShouldReturnNothing() =>
+    Assert.Empty(CopilotHunkReviewer.Parse("[{\"line\": 1}]").Findings);
 }

@@ -52,7 +52,7 @@ public class ReviewFinding
   /// <summary>bug risk, missing tests or spec deviation.</summary>
   public string Category { get; set; } = "";
 
-  /// <summary>The hunk's position on the board of its <see cref="PullRequestReview"/>.</summary>
+  /// <summary>The hunk's position on the board of its <see cref="PullRequestReview"/>; -1 when the latest diff has no hunk for it.</summary>
   public int HunkIndex { get; set; }
 
   public string? PostedBy { get; set; }

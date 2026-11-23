@@ -43,4 +43,23 @@ public class CodeContextTests
     Assert.Equal((1, 9), (context.FromLine, context.ToLine));
     Assert.Contains("   4:     public const double Hysteresis = 0.5;", context.Text);
   }
+
+  [Fact]
+  public void Find_WhenTheMethodHasACommentMentioningAType_ShouldStillFindTheMethod()
+  {
+    string[] file =
+    [
+      "public class A",
+      "{",
+      "    public int Count(int x)",
+      "    {",
+      "        // the record type decides; the class name too",
+      "        var s = \"an enum value\";",
+      "        return x + 1;",
+      "    }",
+      "}",
+    ];
+
+    Assert.Equal("Count", CodeContext.Find(file, 7, 7).Name);
+  }
 }

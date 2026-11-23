@@ -120,6 +120,9 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SpecCommentId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -423,6 +426,8 @@ namespace Factory.Persistence.Migrations
                             b1.Property<string>("FilePath")
                                 .IsRequired();
 
+                            b1.Property<int>("FromLine");
+
                             b1.Property<string>("ReviewerTier");
 
                             b1.PrimitiveCollection<string>("Signals")
@@ -436,6 +441,8 @@ namespace Factory.Persistence.Migrations
 
                             b1.Property<string>("TierSource")
                                 .IsRequired();
+
+                            b1.Property<int>("ToLine");
 
                             b1.HasKey("PullRequestReviewId", "__synthesizedOrdinal");
 
@@ -562,6 +569,8 @@ namespace Factory.Persistence.Migrations
 
                             b1.Property<string>("Description")
                                 .IsRequired();
+
+                            b1.Property<string>("JiraKey");
 
                             b1.Property<string>("Summary")
                                 .IsRequired();

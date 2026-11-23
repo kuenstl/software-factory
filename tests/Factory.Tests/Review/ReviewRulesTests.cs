@@ -104,4 +104,27 @@ public class ReviewRulesTests
     Assert.Equal(["6 changed lines", "no test changed in this pull request"], ReviewRules.Signals(hunk, ["src/Acme.Thermostat/Thermostat.cs"]));
     Assert.DoesNotContain("no test changed in this pull request", ReviewRules.Signals(hunk, ["src/Acme.Thermostat/Thermostat.cs", "tests/X/XTests.cs"]));
   }
+
+  [Fact]
+  public void Parse_WhenAFileIsDeleted_ShouldGiveTheHunkAStartLineInsteadOfFailing()
+  {
+    var hunk = Assert.Single(DiffHunks.Parse("diff --git a/old.cs b/old.cs\ndeleted file mode 100644\n--- a/old.cs\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-a\n-b\n"));
+
+    Assert.Equal((1, 1), hunk.ChangedNewLines);
+  }
+
+  [Fact]
+  public void HunkOf_WhenTheReviewOrdersHunksDifferently_ShouldFollowFileAndLine()
+  {
+    ReviewedHunk[] hunks =
+    [
+      new() { FilePath = "b.cs", FromLine = 1, ToLine = 5 },
+      new() { FilePath = "a.cs", FromLine = 40, ToLine = 50 },
+      new() { FilePath = "a.cs", FromLine = 1, ToLine = 10 },
+    ];
+
+    Assert.Equal(2, Factory.Web.Hosting.ReviewService.HunkOf(hunks, "a.cs", 8));
+    Assert.Equal(1, Factory.Web.Hosting.ReviewService.HunkOf(hunks, "a.cs", 30));
+    Assert.Equal(-1, Factory.Web.Hosting.ReviewService.HunkOf(hunks, "gone.cs", 3));
+  }
 }
