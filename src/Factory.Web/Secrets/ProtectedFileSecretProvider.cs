@@ -21,10 +21,14 @@ public sealed class ProtectedFileSecretProvider : ISecretProvider
   private readonly IDataProtectionProvider _protection;
   private readonly SemaphoreSlim _gate = new(1, 1);
 
-  public ProtectedFileSecretProvider(string file, IDataProtectionProvider protection)
+  private readonly IReadOnlyList<string?> _alsoAllowed;
+
+  /// <param name="alsoAllowed">SIDs that keep access to the file (the service account, the operators' group).</param>
+  public ProtectedFileSecretProvider(string file, IDataProtectionProvider protection, IReadOnlyList<string?>? alsoAllowed = null)
   {
     _file = Path.GetFullPath(file);
     _protection = protection;
+    _alsoAllowed = alsoAllowed ?? [];
   }
 
   /// <summary>The Data Protection setup shared by the service and the <c>secrets</c> command.</summary>
@@ -99,7 +103,7 @@ public sealed class ProtectedFileSecretProvider : ISecretProvider
       Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
       var temporary = _file + ".tmp";
       await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(entries, Json), ct);
-      FilePermissions.RestrictToOwner(temporary);
+      FilePermissions.RestrictToOwner(temporary, _alsoAllowed);
       File.Move(temporary, _file, overwrite: true);
     }
     finally

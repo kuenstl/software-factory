@@ -8,7 +8,8 @@ using Microsoft.AspNetCore.Authorization;
 if (args.Length > 0 && args[0] == "secrets")
 {
   var tool = WebApplication.CreateBuilder();
-  return await SecretsCommand.RunAsync(args[1..], tool.Configuration, tool.Environment, Console.In, Console.Out);
+  var typed = !Console.IsInputRedirected;
+  return await SecretsCommand.RunAsync(args[1..], tool.Configuration, tool.Environment, typed ? new HiddenConsoleReader() : Console.In, Console.Out, prompt: typed);
 }
 
 // A Windows service starts in System32: its content root (App_Data, factory/) is the app's folder.

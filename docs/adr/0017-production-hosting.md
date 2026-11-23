@@ -1,6 +1,6 @@
 # ADR-0017: Production hosting: Windows service under a gMSA, Negotiate with one AD group, Data Protection secrets, Bitbucket mirror
 
-- **Status:** Accepted
+- **Status:** Accepted; startup sync, file permissions and the mirror amended by ADR-0018
 - **Date:** 2026-11-23
 - **Requirements:** REQ-008, REQ-009, QUAL-005, QUAL-010; RISK-005
 

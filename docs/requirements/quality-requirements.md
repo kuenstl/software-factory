@@ -72,7 +72,10 @@ Participants extend the framework during the workshop.
 
 Connector base URLs must be HTTPS (checked at startup since milestone 2). Since
 milestone 9 the orchestrator answers only HTTPS requests outside demo mode (403
-otherwise, except `/healthz`) with HSTS, restricts its data folder to the service
-account at startup, and writes trajectories and the secrets file readable only
-by it. Every page needs a signed-in member of the allowed group; the only
+otherwise, except `/healthz`) with HSTS, restricts its data folder at startup to
+the service account, the operators' group (`Factory:ServiceAccountSid`,
+`Factory:OperatorsGroupSid`), SYSTEM and Administrators, and writes trajectories
+and the secrets file the same way; it logs a warning instead of failing when it may
+not change the permissions. The mirror's git config is rewritten at every refresh
+and the Bitbucket token reaches only `clone` and `fetch`. Every page needs a signed-in member of the allowed group; the only
 anonymous endpoints are `/healthz` and the one-time bundle links (REQ-014).

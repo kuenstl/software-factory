@@ -60,7 +60,11 @@
               <td data-label="For">@token.UsedFor</td>
               <td data-label="Expires">@(token.Expires is { } e ? e.ToString("yyyy-MM-dd") : token.Stored ? "not recorded" : "–")</td>
               <td>
-                @if (!token.Stored)
+                @if (token.Problem is { } problem)
+                {
+                  <span class="state bad">Cannot be read</span> <span class="detail-inline">@problem</span>
+                }
+                else if (!token.Stored)
                 {
                   <span class="state bad">Not stored</span>
                 }

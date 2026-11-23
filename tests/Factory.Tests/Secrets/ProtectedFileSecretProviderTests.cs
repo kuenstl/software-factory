@@ -132,4 +132,25 @@ public sealed class ProtectedFileSecretProviderTests : IDisposable
 
     public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
   }
+
+  [Fact]
+  public async Task SecretsCommand_WhenAPersonTypesTheValue_ShouldPromptWithoutShowingIt()
+  {
+    var (configuration, environment) = Settings("ProtectedFile");
+    var output = new StringWriter();
+
+    var code = await SecretsCommand.RunAsync(["set", "jira-token"], configuration, environment, new StringReader("typed-value\n"), output, prompt: true);
+
+    Assert.Equal(0, code);
+    Assert.Contains("Value of jira-token (typing is not shown)", output.ToString());
+    Assert.DoesNotContain("typed-value", output.ToString());
+  }
+
+  [Fact]
+  public void Accounts_WhenAServiceAccountAndOperatorsAreConfigured_ShouldKeepThemNextToTheCurrentAccount() =>
+    Assert.Equal(["S-1-5-21-9-1", "S-1-5-21-9-2", "S-1-5-21-9-3"], FilePermissions.Accounts("S-1-5-21-9-1", ["S-1-5-21-9-2", " ", null, "s-1-5-21-9-1", "S-1-5-21-9-3"]));
+
+  [Fact]
+  public void TryRestrictToOwner_WhenItCannot_ShouldSayWhyInsteadOfThrowing() =>
+    Assert.Contains("Full control", FilePermissions.TryRestrictToOwner(Path.Combine(_temp.Path, "missing", "file")));
 }

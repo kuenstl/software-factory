@@ -6,6 +6,7 @@ using Factory.Tests.Support;
 using Factory.Web.Hosting;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Factory.Tests.Web;
@@ -17,7 +18,7 @@ public sealed class ProductionModeTests : IDisposable
 
   public void Dispose() => _data.Dispose();
 
-  private WebApplicationFactory<Program> App(Dictionary<string, string?>? overrides = null)
+  private WebApplicationFactory<Program> App(Dictionary<string, string?>? overrides = null, Action<IServiceCollection>? services = null)
   {
     var settings = new Dictionary<string, string?>
     {
@@ -45,6 +46,10 @@ public sealed class ProductionModeTests : IDisposable
       }
 
       b.UseEnvironment("Production");
+      if (services is not null)
+      {
+        b.ConfigureTestServices(services); // after Program.cs, so it replaces its registrations
+      }
     });
   }
 
@@ -52,9 +57,9 @@ public sealed class ProductionModeTests : IDisposable
   /// The app on real Kestrel (Negotiate needs it), on an HTTPS and an HTTP port of the loopback,
   /// with a throwaway self-signed certificate.
   /// </summary>
-  private (WebApplicationFactory<Program> App, Uri Https, Uri Http) Kestrel()
+  private (WebApplicationFactory<Program> App, Uri Https, Uri Http) Kestrel(Action<IServiceCollection>? services = null)
   {
-    var app = App();
+    var app = App(services: services);
     using var key = RSA.Create(2048);
     var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
     var certificate = X509CertificateLoader.LoadPkcs12(request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1)).Export(X509ContentType.Pfx), null);
@@ -136,5 +141,27 @@ public sealed class ProductionModeTests : IDisposable
       "Negotiate", ClaimTypes.Name, ClaimTypes.Role);
 
     Assert.Equal(expected, ProductionHosting.IsMember(new ClaimsPrincipal(identity), group));
+  }
+
+  /// <summary>A first clone that never ends.</summary>
+  private sealed class HangingMirror : Factory.Core.Ports.ISourceMirror
+  {
+    public async Task<Factory.Core.Ports.SourceSnapshot> RefreshAsync(string branch, CancellationToken ct = default)
+    {
+      await Task.Delay(Timeout.Infinite, ct);
+      throw new InvalidOperationException();
+    }
+
+    public Task<Factory.Core.Ports.SourceSnapshot?> PeekAsync(CancellationToken ct = default) => Task.FromResult<Factory.Core.Ports.SourceSnapshot?>(null);
+  }
+
+  [Fact]
+  public async Task Startup_WhenTheFirstCloneTakesLong_ShouldServeRequestsMeanwhile()
+  {
+    var (app, https, _) = Kestrel(s => s.AddSingleton<Factory.Core.Ports.ISourceMirror>(new HangingMirror()));
+    using var _ = app;
+    using var client = Client(https);
+
+    Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/healthz")).StatusCode);
   }
 }

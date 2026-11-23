@@ -54,6 +54,7 @@ public static class ProductionHosting
       async ct => await sp.GetRequiredService<ISecretProvider>().GetSecretAsync(bitbucket.TokenSecret, ct),
       folder));
 
+    services.AddHostedService<StartupSync>();
     services.AddAuthentication(NegotiateDefaults.AuthenticationScheme).AddNegotiate();
     services.AddAuthorizationBuilder()
       .AddPolicy(GroupPolicy, policy => policy.RequireAuthenticatedUser().RequireAssertion(c => IsMember(c.User, group)));
@@ -77,15 +78,23 @@ public static class ProductionHosting
       SecretsProviderKind.Environment when demo || environment.IsDevelopment() => new EnvironmentSecretProvider(),
       SecretsProviderKind.Environment => throw new InvalidOperationException(
         "Factory:Secrets:Provider=Environment is for development only; use ProtectedFile or Vault (docs/deploy-windows.md)."),
-      SecretsProviderKind.ProtectedFile => OpenProtectedFile(options, environment),
+      SecretsProviderKind.ProtectedFile => OpenProtectedFile(options, environment, AccessAccounts(configuration)),
       _ => new VaultSecretProvider(),
     };
     services.AddSingleton(demo ? new DemoSecretProvider(provider) : provider);
     return services;
   }
 
+  /// <summary>The service account and the operators' group, which keep access to restricted files.</summary>
+  public static IReadOnlyList<string?> AccessAccounts(IConfiguration configuration)
+  {
+    var factory = configuration.GetSection(FactoryOptions.Section).Get<FactoryOptions>() ?? new FactoryOptions();
+    return [factory.ServiceAccountSid, factory.OperatorsGroupSid];
+  }
+
   /// <summary>The protected file as configured; also used by the <c>secrets</c> command.</summary>
-  public static ProtectedFileSecretProvider OpenProtectedFile(SecretsOptions options, IHostEnvironment environment)
+  /// <param name="alsoAllowed">SIDs that keep access to the key ring and the file.</param>
+  public static ProtectedFileSecretProvider OpenProtectedFile(SecretsOptions options, IHostEnvironment environment, IReadOnlyList<string?> alsoAllowed)
   {
     if (string.IsNullOrWhiteSpace(options.DpapiNgRule) && !environment.IsDevelopment())
     {
@@ -94,9 +103,10 @@ public static class ProductionHosting
 
     var keys = Path.GetFullPath(options.KeysDirectory, environment.ContentRootPath);
     Directory.CreateDirectory(keys);
-    FilePermissions.RestrictToOwner(keys);
+    // Not fatal: the key ring is encrypted anyway; the health page and the log show the problem.
+    FilePermissions.TryRestrictToOwner(keys, alsoAllowed);
     var rule = string.IsNullOrWhiteSpace(options.DpapiNgRule) ? null : options.DpapiNgRule;
-    return new ProtectedFileSecretProvider(Path.GetFullPath(options.File, environment.ContentRootPath), ProtectedFileSecretProvider.Protection(keys, rule));
+    return new ProtectedFileSecretProvider(Path.GetFullPath(options.File, environment.ContentRootPath), ProtectedFileSecretProvider.Protection(keys, rule), alsoAllowed);
   }
 
   /// <summary>Outside demo mode only HTTPS requests are served (QUAL-010); <c>/healthz</c> stays reachable for probes.</summary>

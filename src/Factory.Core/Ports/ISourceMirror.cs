@@ -12,4 +12,7 @@ public interface ISourceMirror
 {
   /// <summary>Brings the mirror up to date with <paramref name="branch"/> and returns its head.</summary>
   Task<SourceSnapshot> RefreshAsync(string branch, CancellationToken ct = default);
+
+  /// <summary>Where the mirror is now, without contacting Bitbucket; <c>null</c> before the first refresh.</summary>
+  Task<SourceSnapshot?> PeekAsync(CancellationToken ct = default);
 }

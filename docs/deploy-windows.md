@@ -43,10 +43,16 @@ setspn -S HTTP/factory.example.local EXAMPLE\gmsa-factory$
 1. `dotnet publish src/Factory.Web -c Release -o C:\SoftwareFactory\app`
 2. Copy the team's `factory/` folder to `C:\SoftwareFactory\factory` (or clone the
    repository that holds it, so the configuration commit is recorded per run).
-3. Create `C:\SoftwareFactory\data` and give `EXAMPLE\gmsa-factory$` modify rights
-   on it. At start-up the factory removes inherited rights from the folder and keeps
-   only the service account, SYSTEM and Administrators (QUAL-010): it holds the
-   database, bundles, trajectories, workspaces, the mirror and the secrets.
+3. Create `C:\SoftwareFactory\data` and give `EXAMPLE\gmsa-factory$` **Full control**
+   of it (Modify is not enough: the factory changes the folder's permissions). At
+   start-up the factory removes inherited rights from the folder and keeps only the
+   service account, the operators' group, SYSTEM and Administrators (QUAL-010): it
+   holds the database, bundles, trajectories, workspaces, the mirror and the secrets.
+   If it cannot, it logs a warning and starts anyway.
+
+   ```powershell
+   icacls C:\SoftwareFactory\data /grant "EXAMPLE\gmsa-factory$:(OI)(CI)F" "EXAMPLE\Factory Operators:(OI)(CI)F"
+   ```
 
 ## 3. Configure `appsettings.Production.json`
 
@@ -61,6 +67,8 @@ setspn -S HTTP/factory.example.local EXAMPLE\gmsa-factory$
     "BitbucketProjectKey": "ACME",
     "BitbucketRepositorySlug": "thermostat",
     "BaseBranch": "main",
+    "ServiceAccountSid": "S-1-5-21-…-gmsa",
+    "OperatorsGroupSid": "S-1-5-21-…-operators",
     "Authentication": { "AllowedGroup": "EXAMPLE\\Factory Users" },
     "Secrets": {
       "Provider": "ProtectedFile",
@@ -81,7 +89,8 @@ setspn -S HTTP/factory.example.local EXAMPLE\gmsa-factory$
       "Https": {
         "Url": "https://*:443",
         "Certificate": { "Subject": "factory.example.local", "Store": "My", "Location": "LocalMachine" }
-      }
+      },
+      "Probe": { "Url": "http://*:8080" }
     }
   }
 }
@@ -90,10 +99,15 @@ setspn -S HTTP/factory.example.local EXAMPLE\gmsa-factory$
 The factory refuses to start, and says which setting is wrong, when the group is
 missing, the Copilot SDK executor is off (refinement and review need it), the
 secrets provider is `Environment`, the DPAPI-NG rule is missing, or a connector
-URL is not `https://`. Requests that are not HTTPS get 403 (only `/healthz`
-answers, for load balancers). Tokens are never read from this file.
+URL is not `https://`. Tokens are never read from this file.
 
-`AllowedGroup` takes `DOMAIN\Group` or the group's SID.
+The `Probe` endpoint is plain HTTP for load balancers: only `/healthz` answers
+there; every other request over HTTP gets 403. Leave it out if nothing probes the
+factory, and open port 8080 only to the load balancer.
+
+`AllowedGroup` takes `DOMAIN\Group` or the group's SID. `ServiceAccountSid` and
+`OperatorsGroupSid` keep their access when an operator writes the secrets file
+(step 4); without `ServiceAccountSid`, an operator could lock the service out.
 
 ## 4. Store the tokens
 
@@ -104,17 +118,19 @@ operators' group, so operators can update tokens without running as the gMSA:
 
 ```powershell
 $env:DOTNET_ENVIRONMENT = "Production"
-"<the Jira PAT>"         | .\Factory.Web.exe secrets set jira-token --expires 2027-05-31
-"<the Bitbucket token>"  | .\Factory.Web.exe secrets set bitbucket-token --expires 2027-05-31
-"<the TeamCity token>"   | .\Factory.Web.exe secrets set teamcity-token --expires 2027-05-31
-"<the Copilot token>"    | .\Factory.Web.exe secrets set copilot-token --expires 2027-02-28
+.\Factory.Web.exe secrets set jira-token --expires 2027-05-31        # paste the token at the prompt
+.\Factory.Web.exe secrets set bitbucket-token --expires 2027-05-31
+.\Factory.Web.exe secrets set teamcity-token --expires 2027-05-31    # only for the TeamCity executor
+.\Factory.Web.exe secrets set copilot-token --expires 2027-02-28
 .\Factory.Web.exe secrets list            # names and expiry dates, never values
 ```
 
-The value is read from standard input, so it is not in the command line or the
-shell history of another user. Clear your own history afterwards
-(`Clear-History`). The health page warns 14 days before an expiry date. To rotate
-a token, run `secrets set` again; to remove one, `secrets remove <name>`.
+Each `set` asks for the value and does not show what you type or paste, so the
+token is never on a command line and never in PowerShell's history file. Do not
+pipe a literal token into the command (`"…" | …`): PowerShell would keep that line
+in its history file. Piping from a file or another program works for automation.
+The health page warns 14 days before an expiry date. To rotate a token, run
+`secrets set` again; to remove one, `secrets remove <name>`.
 
 If the operators' group is not in the rule, run the commands as the gMSA instead
 (for example from a scheduled task that runs as `EXAMPLE\gmsa-factory$`).
@@ -129,19 +145,23 @@ sc.exe create SoftwareFactory binPath= "C:\SoftwareFactory\app\Factory.Web.exe" 
   obj= "EXAMPLE\gmsa-factory$" start= delayed-auto
 sc.exe description SoftwareFactory "Software Factory orchestrator"
 New-NetFirewallRule -DisplayName "Software Factory HTTPS" -Direction Inbound -Protocol TCP -LocalPort 443 -Action Allow
+# Only if a load balancer probes /healthz over HTTP:
+New-NetFirewallRule -DisplayName "Software Factory probe" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress <load balancer> -Action Allow
 Start-Service SoftwareFactory
 ```
 
-At start-up the factory migrates its database, clones or updates the source mirror
-from Bitbucket and syncs the tickets from Jira. When Jira or Bitbucket cannot be
-reached it still starts; the health page shows the problem.
+At start-up the factory migrates its database and reports that it runs; then, in
+the background, it clones or updates the source mirror from Bitbucket (the first
+clone may take minutes) and syncs the tickets from Jira. When Jira or Bitbucket
+cannot be reached it still runs; the health page shows the problem.
 
 ## 6. Check
 
 1. Open `https://factory.example.local/` as a member of the group: you are signed
    in without a prompt (Kerberos). A user outside the group gets 403.
-2. **Health & settings:** every connection OK, every token stored with an expiry
-   date, the configuration commit and the budgets as expected.
+2. **Health & settings:** every connection OK (TeamCity says "not used" when its
+   executor is off), every listed token stored with an expiry date, the
+   configuration commit and the budgets as expected.
 3. Refine one ticket and approve it; Jira gets the spec comment and the sub-tasks.
 4. Plan one run with *Start now*; the morning report shows it and Bitbucket gets
    the pull request.

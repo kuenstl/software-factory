@@ -59,4 +59,67 @@ public sealed class HealthServiceTests
     Assert.Equal((10, true), (jira.DaysLeft!.Value, jira.Warn));
     Assert.Equal(["jira-token", "bitbucket-token", "teamcity-token", "copilot-token"], tokens.Select(t => t.Secret));
   }
+
+  private sealed class Unreadable : Factory.Core.Secrets.ISecretProvider
+  {
+    public Task<string> GetSecretAsync(string name, CancellationToken ct = default) => throw new UnauthorizedAccessException("Access to secrets.json is denied.");
+  }
+
+  [Fact]
+  public async Task TokensAsync_WhenTheSecretsCannotBeRead_ShouldShowTheProblemInsteadOfFailing()
+  {
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<Factory.Core.Secrets.ISecretProvider>(new Unreadable()) };
+
+    var tokens = await app.Services.GetRequiredService<HealthService>().TokensAsync();
+
+    Assert.All(tokens, t => Assert.Contains("denied", t.Problem));
+  }
+
+  private static HealthService Production(IEnumerable<Factory.Core.Execution.IExecutor> executors)
+  {
+    var time = new FixedTimeProvider();
+    return new HealthService(
+      Factory.Connectors.Fakes.DemoData.CreateJira(time), Factory.Connectors.Fakes.DemoData.CreateBitbucket(time), new NeverCalledTeamCity(),
+      new NoMirror(), new Unreadable(), executors,
+      Microsoft.Extensions.Options.Options.Create(new Factory.Core.FactoryOptions { Mode = Factory.Core.FactoryMode.Production }),
+      new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), time);
+  }
+
+  [Fact]
+  public async Task CheckAsync_WhenTheTeamCityExecutorIsOff_ShouldNotCheckTeamCityOrListItsToken()
+  {
+    var health = Production([new Factory.Executors.Fake.FakeExecutor()]);
+
+    var teamCity = Assert.Single(await health.CheckAsync(), c => c.System == "TeamCity");
+    var tokens = await health.TokensAsync();
+
+    Assert.Equal((true, "not used: the TeamCity executor is off"), (teamCity.Ok, teamCity.Detail));
+    Assert.Equal(["jira-token", "bitbucket-token"], tokens.Select(t => t.Secret));
+  }
+
+  [Fact]
+  public async Task CheckAsync_WhenTheMirrorIsNotClonedYet_ShouldSaySoWithoutCloning()
+  {
+    var mirror = Assert.Single(await Production([]).CheckAsync(), c => c.System == "Source mirror");
+
+    Assert.Equal((false, "not cloned yet; the startup sync clones it from Bitbucket"), (mirror.Ok, mirror.Detail));
+  }
+
+  private sealed class NoMirror : Factory.Core.Ports.ISourceMirror
+  {
+    public Task<Factory.Core.Ports.SourceSnapshot> RefreshAsync(string branch, CancellationToken ct = default) => throw new InvalidOperationException("the health page must not refresh the mirror");
+
+    public Task<Factory.Core.Ports.SourceSnapshot?> PeekAsync(CancellationToken ct = default) => Task.FromResult<Factory.Core.Ports.SourceSnapshot?>(null);
+  }
+
+  private sealed class NeverCalledTeamCity : Factory.Core.Ports.IBuildServer
+  {
+    public Task<Factory.Core.Ports.Build> TriggerBuildAsync(string buildTypeId, string branch, IReadOnlyDictionary<string, string> parameters, IReadOnlyDictionary<string, string>? passwords = null, CancellationToken ct = default) => throw new InvalidOperationException();
+
+    public Task<Factory.Core.Ports.Build?> GetBuildAsync(long id, CancellationToken ct = default) => throw new InvalidOperationException("TeamCity must not be called");
+
+    public Task<IReadOnlyList<Factory.Core.Ports.BuildArtifact>> ListArtifactsAsync(long buildId, CancellationToken ct = default) => throw new InvalidOperationException();
+
+    public Task<byte[]> DownloadArtifactAsync(long buildId, string path, CancellationToken ct = default) => throw new InvalidOperationException();
+  }
 }

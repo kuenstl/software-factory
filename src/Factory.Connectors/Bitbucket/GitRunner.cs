@@ -44,9 +44,28 @@ internal sealed class GitRunner(string folder, string? token)
     }
 
     using var process = Process.Start(start) ?? throw new InvalidOperationException("git could not be started; is it installed on the orchestrator?");
-    var stdout = process.StandardOutput.ReadToEndAsync(ct);
-    var stderr = process.StandardError.ReadToEndAsync(ct);
-    await process.WaitForExitAsync(ct);
+    var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+    var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
+    try
+    {
+      await process.WaitForExitAsync(ct);
+    }
+    catch (OperationCanceledException)
+    {
+      // Stop git (and what it started) before anyone else touches the repository.
+      try
+      {
+        process.Kill(entireProcessTree: true);
+      }
+      catch (InvalidOperationException)
+      {
+        // already exited
+      }
+
+      await process.WaitForExitAsync(CancellationToken.None);
+      throw;
+    }
+
     _lastOutput = await stdout;
     _lastRawError = (await stderr + _lastOutput).Trim();
     return process.ExitCode == 0 ? null : Mask(_lastRawError);

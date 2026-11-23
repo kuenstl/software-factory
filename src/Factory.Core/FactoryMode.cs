@@ -32,6 +32,15 @@ public class FactoryOptions
   /// </summary>
   public string SourceRepository { get; set; } = "../../samples/demo-repo";
 
+  /// <summary>
+  /// The SID of the account the service runs as (the gMSA). Files the factory restricts keep it,
+  /// also when an operator writes them with the <c>secrets</c> command (Windows only).
+  /// </summary>
+  public string? ServiceAccountSid { get; set; }
+
+  /// <summary>The SID of the operators' group, which keeps access to the data folder and the secrets (Windows only).</summary>
+  public string? OperatorsGroupSid { get; set; }
+
   /// <summary>The branch runs start from and pull requests target.</summary>
   public string BaseBranch { get; set; } = "main";
 
