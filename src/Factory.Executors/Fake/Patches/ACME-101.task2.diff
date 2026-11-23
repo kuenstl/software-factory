@@ -1,0 +1,19 @@
+diff --git a/tests/Acme.Thermostat.Tests/ThermostatTests.cs b/tests/Acme.Thermostat.Tests/ThermostatTests.cs
+index 1bdf82f..6d858d1 100644
+--- a/tests/Acme.Thermostat.Tests/ThermostatTests.cs
++++ b/tests/Acme.Thermostat.Tests/ThermostatTests.cs
+@@ -48,4 +48,14 @@ public class ThermostatTests
+ 
+         Assert.Equal(17.0, thermostat.EffectiveTarget(new TimeOnly(hour, minute)));
+     }
++
++    [Theory]
++    [InlineData(6, 0)]
++    [InlineData(21, 59)]
++    public void EffectiveTarget_WhenItIsDay_ShouldBeTheTarget(int hour, int minute)
++    {
++        var thermostat = new Thermostat(20.0);
++
++        Assert.Equal(20.0, thermostat.EffectiveTarget(new TimeOnly(hour, minute)));
++    }
+ }

@@ -30,12 +30,14 @@ public static class RunPlanner
   /// <param name="approvedRefinements">Approved refinement id by ticket key.</param>
   /// <param name="executors">Names of the configured executors.</param>
   /// <param name="alreadyPlanned">Runs already planned for the same night.</param>
+  /// <param name="taskLoopExecutors">Executors that can run a task loop run type (REQ-017 AC10); <c>null</c>: all.</param>
   public static PlanOutcome Plan(
     PlanRequest request,
     IReadOnlyDictionary<string, int> approvedRefinements,
     FactoryConfig config,
     IReadOnlyCollection<string> executors,
-    int alreadyPlanned)
+    int alreadyPlanned,
+    IReadOnlyCollection<string>? taskLoopExecutors = null)
   {
     var problems = new List<string>();
     if (request.TicketKeys.Count == 0)
@@ -56,6 +58,10 @@ public static class RunPlanner
     {
       problems.AddRange(request.PromptVersions.Where(v => !runType.PromptTemplates.ContainsKey(v))
         .Select(v => $"{request.RunType} has no prompt version {v}"));
+      if (runType.TaskLoop is not null && taskLoopExecutors is not null && !taskLoopExecutors.Contains(request.Executor))
+      {
+        problems.Add($"Run type {request.RunType} runs as a task loop, which executor {request.Executor} does not support");
+      }
     }
 
     if (!executors.Contains(request.Executor))

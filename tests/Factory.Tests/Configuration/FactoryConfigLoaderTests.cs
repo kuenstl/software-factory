@@ -149,7 +149,8 @@ public sealed class FactoryConfigLoaderTests : IDisposable
 
     var problems = (await _copy.LoadAsync()).Problems;
 
-    Assert.Equal(3, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
+    // Every run type of the repository's configuration uses the skill.
+    Assert.Equal(4, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
   }
 
   [Theory]
@@ -218,4 +219,66 @@ public sealed class FactoryConfigLoaderTests : IDisposable
 
     Assert.Contains("risk-zones.yaml: zone 1", error.Message);
   }
+  [Fact]
+  public async Task LoadAsync_WhenARunTypeIsATaskLoop_ShouldReadItsSettingsAndTheTaskLoopDocuments()
+  {
+    var config = (await _copy.LoadAsync()).RequireValid();
+
+    Assert.Equal(new TaskLoopSettings(8, 2), config.RunType("implement-in-tasks").TaskLoop);
+    Assert.Null(config.RunType("implement-ticket").TaskLoop);
+    Assert.Contains("## When blocked", config.TaskLoop!.Implementer);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenTaskLoopValuesAreLeftOut_ShouldUseTheDefaults()
+  {
+    _copy.Replace("run-types.yaml", "    taskLoop:\n      maxTasks: 8\n      maxFixRounds: 2", "    taskLoop: {}");
+
+    Assert.Equal(new TaskLoopSettings(TaskLoopSettings.DefaultMaxTasks, TaskLoopSettings.DefaultMaxFixRounds), (await _copy.LoadAsync()).RequireValid().RunType("implement-in-tasks").TaskLoop);
+  }
+
+  [Theory]
+  [InlineData("maxFixRounds: 2", "maxFixRounds: -1", "run type implement-in-tasks: taskLoop.maxFixRounds must be 0 or more (is -1)")]
+  [InlineData("maxTasks: 8", "maxTasks: 0", "run type implement-in-tasks: taskLoop.maxTasks must be greater than 0 (is 0)")]
+  [InlineData("maxTasks: 8", "maxTask: 8", "unknown key 'maxTask' under taskLoop")]
+  public async Task LoadAsync_WhenATaskLoopValueIsInvalid_ShouldReportIt(string oldText, string newText, string message)
+  {
+    _copy.Replace("run-types.yaml", oldText, newText);
+
+    Assert.Contains((await _copy.LoadAsync()).Problems, p => p.Message == message);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenATaskLoopDocumentIsMissing_ShouldNameIt()
+  {
+    File.Delete(_copy.PathOf(TaskLoopDocuments.ReviewerFile));
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal(TaskLoopDocuments.ReviewerFile, problem.File);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenNoRunTypeIsATaskLoop_ShouldNotNeedTheTaskLoopDocuments()
+  {
+    _copy.Replace("run-types.yaml", "    taskLoop:\n      maxTasks: 8\n      maxFixRounds: 2\n", "");
+    Directory.Delete(_copy.PathOf("task-loop"), recursive: true);
+
+    var result = await _copy.LoadAsync();
+
+    Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Problems));
+    Assert.Null(result.Config!.TaskLoop);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenTheImplementerTemplateHasAnUnknownPlaceholder_ShouldReportIt()
+  {
+    _copy.Replace(TaskLoopDocuments.ImplementerFile, "{{task.title}}", "{{task.owner}}");
+
+    Assert.Contains((await _copy.LoadAsync()).Problems, p => p.File == TaskLoopDocuments.ImplementerFile && p.Message == "unknown placeholder {{task.owner}}");
+  }
+
+  [Fact]
+  public void PromptTemplateCheck_WhenARunPromptUsesATaskPlaceholder_ShouldReportIt() =>
+    Assert.Contains("unknown placeholder {{task.brief}}", PromptTemplate.Check("## Goal\n## Constraints\n## Definition of done\n## When blocked\n{{task.brief}}"));
 }

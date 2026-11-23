@@ -22,6 +22,7 @@ public sealed record ContextBundle(
 
 /// <summary>The <c>run.json</c> of a bundle.</summary>
 /// <param name="FactoryConfigVersion">The commit of <c>factory/</c> the bundle was built from (REQ-010 AC2).</param>
+/// <param name="Step">Set in a task bundle of the task loop (REQ-017 AC3): which task and which fix round.</param>
 public sealed record RunManifest(
   int RunId,
   string TicketKey,
@@ -32,7 +33,11 @@ public sealed record RunManifest(
   IReadOnlyList<string> ProtectedPaths,
   string TestCommand,
   RunBudget Budget,
-  string FactoryConfigVersion);
+  string FactoryConfigVersion,
+  TaskStep? Step = null);
+
+/// <summary>The task and the fix round a task bundle is for; round 0 is the first implementation.</summary>
+public sealed record TaskStep(int Task, int Round);
 
 /// <summary>Limits for one run. <c>null</c> means "no limit of this kind".</summary>
 public sealed record RunBudget(int? MaxTokens, int? MaxPremiumRequests, TimeSpan Timeout);

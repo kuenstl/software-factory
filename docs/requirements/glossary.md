@@ -22,3 +22,5 @@
 | Demo mode | Every external system is an in-memory fake, the executor is the FakeExecutor, a fixed dev user is signed in. |
 | Fake | In-memory implementation of a connector port, used in demo mode and tests. |
 | Risk tier | `high`, `medium`, `low` per hunk; a zone from `risk-zones.yaml` beats the AI's classification. |
+| Task loop | A run type with `taskLoop`: a planner splits the spec into small tasks; each task gets a fresh implementer session and a fresh task reviewer session, with fix rounds up to a cap (REQ-017, adapted from Superpowers). |
+| Task bundle | The bundle of one task session: the run's bundle plus `task-brief.md`, a task prompt and the task and round in `run.json`. |

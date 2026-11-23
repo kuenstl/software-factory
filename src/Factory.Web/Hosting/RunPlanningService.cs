@@ -3,6 +3,7 @@ using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Execution;
 using Factory.Core.Runs;
+using Factory.Executors.TaskLoop;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,7 +29,7 @@ public sealed class RunPlanningService(
       .GroupBy(r => r.TicketKey)
       .ToDictionary(g => g.Key, g => g.Max(r => r.Id));
     var planned = await db.Runs.CountAsync(r => r.Night == request.Night, ct);
-    var outcome = RunPlanner.Plan(request, approved, factory, executors.Select(e => e.Name).ToList(), planned);
+    var outcome = RunPlanner.Plan(request, approved, factory, executors.Select(e => e.Name).ToList(), planned, TaskLoopRunner.SupportedExecutors);
     if (!outcome.Accepted)
     {
       return outcome;

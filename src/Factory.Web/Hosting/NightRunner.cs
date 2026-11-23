@@ -10,6 +10,7 @@ using Factory.Core.Outbound;
 using Factory.Core.Ports;
 using Factory.Core.Runs;
 using Factory.Core.Verification;
+using Factory.Executors.TaskLoop;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -18,8 +19,8 @@ namespace Factory.Web.Hosting;
 
 /// <summary>
 /// Starts due runs and takes each through the night pipeline (REQ-004, REQ-005,
-/// REQ-012, REQ-013): bundle, executor, patch guard, verification, failure
-/// category, then branch, pull request and Jira comment through the
+/// REQ-012, REQ-013): bundle, executor (or the task loop of REQ-017), patch guard,
+/// verification, failure category, then branch, pull request and Jira comment through the
 /// <see cref="OutboundWriter"/>. The <see cref="NightScheduler"/> calls
 /// <see cref="TickAsync"/>; tests call it by hand.
 /// </summary>
@@ -29,6 +30,7 @@ public sealed class NightRunner(
   BundleStore bundles,
   ISourceMirror mirror,
   IEnumerable<IExecutor> executors,
+  TaskLoopRunner taskLoop,
   IVerifier verifier,
   OutboundWriter outbound,
   ReviewService review,
@@ -138,7 +140,10 @@ public sealed class NightRunner(
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
     var executor = executors.Single(e => e.Name == run.Executor);
     var workspace = new WorkspaceInfo(Fresh("workspaces", run.Id), options.Value.BaseBranch, source.Commit, source.Path);
-    var execution = await ExecuteAsync(executor, stored.Bundle, workspace, ct);
+    var execution = runType.TaskLoop is null
+      ? await ExecuteAsync(stored.Bundle, token => executor.ExecuteAsync(stored.Bundle, workspace, token), ct)
+      : await ExecuteAsync(stored.Bundle, token => taskLoop.RunAsync(
+          new TaskLoopRequest(executor, stored.Bundle, workspace, runType, factory.TaskLoop!, refinement.Spec, ticket.AcceptanceCriteria), token), ct);
     var result = ResultOf(execution, source.Commit);
 
     if (execution.Status != ExecutionStatus.Succeeded)
@@ -179,13 +184,14 @@ public sealed class NightRunner(
     await ReviewAsync(result.PullRequestId!.Value, ct);
   }
 
-  private static async Task<ExecutionResult> ExecuteAsync(IExecutor executor, ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
+  // The run's timeout covers the whole execution; for a task loop, every session in it (REQ-017 AC9).
+  private static async Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, Func<CancellationToken, Task<ExecutionResult>> execute, CancellationToken ct)
   {
     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
     timeout.CancelAfter(bundle.Manifest.Budget.Timeout);
     try
     {
-      return await executor.ExecuteAsync(bundle, workspace, timeout.Token);
+      return await execute(timeout.Token);
     }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
     {
