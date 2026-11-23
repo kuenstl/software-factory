@@ -52,7 +52,24 @@ public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer,
       throw new ArgumentException($"Executor {request.Executor.Name} cannot run a task loop");
     }
 
-    var state = new LoopState(manifest, request.Bundle.Manifest.TestCommand);
+    var state = new LoopState(manifest);
+    var loop = Path.Combine(Path.GetFullPath(request.Workspace.Path), "loop");
+    try
+    {
+      return await LoopAsync(request, settings, state, loop, started, ct);
+    }
+    catch (OperationCanceledException)
+    {
+      // The run's timeout (or a shutdown, which the caller tells apart) stops the loop; the ledger and the committed tasks stay (REQ-017 AC7).
+      state.Step("Stopped: the run's time is up");
+      var patch = Directory.Exists(loop) ? await CumulativePatchAsync(loop, request.Workspace.BaseCommit, CancellationToken.None) : "";
+      return state.Result(ExecutionStatus.TimedOut, patch, $"The task loop for {manifest.TicketKey} stopped after the run's timeout of {manifest.Budget.Timeout}.", Elapsed(started));
+    }
+  }
+
+  private async Task<ExecutionResult> LoopAsync(TaskLoopRequest request, TaskLoopSettings settings, LoopState state, string loop, DateTimeOffset started, CancellationToken ct)
+  {
+    var manifest = request.Bundle.Manifest;
     var plan = await planner.PlanAsync(
       new TaskPlanRequest(request.Documents.Planner, manifest.TicketKey, request.Bundle.Task, request.Spec, request.Bundle.ImpactFiles, settings.MaxTasks), ct);
     state.AddTokens(PlannerSource, plan.Tokens);
@@ -69,12 +86,14 @@ public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer,
       state.Step($"Task {task.Number}: {task.Title}", ledger: false);
     }
 
-    var root = Path.GetFullPath(request.Workspace.Path);
-    var loop = Path.Combine(root, "loop");
+    var root = Path.GetDirectoryName(loop)!;
     await CreateLoopRepositoryAsync(request.Workspace, loop, ct);
+    async Task<ExecutionResult> OverBudget(string when) =>
+      state.Result(ExecutionStatus.BudgetExceeded, await CumulativePatchAsync(loop, request.Workspace.BaseCommit, ct), $"The task loop used up the run's budget {when}.", Elapsed(started));
+
     if (state.OverBudget)
     {
-      return state.Result(ExecutionStatus.BudgetExceeded, "", "The planner used up the run's token budget.", Elapsed(started));
+      return await OverBudget("in the plan");
     }
 
     foreach (var task in plan.Tasks)
@@ -84,8 +103,10 @@ public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer,
       TaskReview? review = null;
       for (var round = 0; round <= settings.MaxFixRounds; round++)
       {
+        // Each session gets only what is left of the run's budget (REQ-017 AC9).
+        var budgeted = request.Bundle with { Manifest = manifest with { Budget = state.Remaining() } };
         var directory = Path.Combine(root, $"task-{task.Number}-round-{round}");
-        var bundle = TaskBundles.Write(Path.Combine(root, "bundles", $"task-{task.Number}-round-{round}"), request.Bundle, task, plan.Tasks.Count, round, open, request.Documents, request.RunType);
+        var bundle = TaskBundles.Write(Path.Combine(root, "bundles", $"task-{task.Number}-round-{round}"), budgeted, task, plan.Tasks.Count, round, open, request.Documents, request.RunType);
         var head = await HeadAsync(loop, ct);
         var execution = await request.Executor.ExecuteAsync(bundle, request.Workspace with { Path = directory, BaseCommit = head, SourceRepository = loop }, ct);
         state.Add(task.Number, execution);
@@ -103,14 +124,19 @@ public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer,
           return state.Result(ExecutionStatus.Failed, patch, $"The patch of task {task.Number}, round {round}, does not apply to the loop's checkout.", Elapsed(started));
         }
 
-        state.Step(TaskLoopRules.ImplementedLine(task.Number, round));
-        var diff = await ProcessRunner.GitAsync(loop, ct, "diff", taskBase, "HEAD");
+        state.Step(execution.Patch.Trim().Length == 0 ? TaskLoopRules.NoChangeLine(task.Number, round) : TaskLoopRules.ImplementedLine(task.Number, round));
+        if (state.OverBudget)
+        {
+          return await OverBudget($"in task {task.Number}");
+        }
+
+        var diff = await ProcessRunner.GitOutputAsync(loop, ct, "diff", taskBase, "HEAD");
         review = await reviewer.ReviewAsync(new TaskReviewRequest(request.Documents.Reviewer, task, request.Spec, request.AcceptanceCriteria, diff, open), ct);
         state.AddTokens(ReviewSource, review.Tokens);
         state.Step(round == 0 ? TaskLoopRules.ReviewLine(task.Number, review) : TaskLoopRules.FixRoundLine(task.Number, round, settings.MaxFixRounds, open, review));
         if (state.OverBudget)
         {
-          return state.Result(ExecutionStatus.BudgetExceeded, await CumulativePatchAsync(loop, request.Workspace.BaseCommit, ct), $"The task loop used up the run's token budget in task {task.Number}.", Elapsed(started));
+          return await OverBudget($"in task {task.Number}");
         }
 
         if (!TaskLoopRules.NeedsFix(review))
@@ -181,9 +207,9 @@ public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer,
   }
 
   private static async Task<string> HeadAsync(string loop, CancellationToken ct) =>
-    (await ProcessRunner.GitAsync(loop, ct, "rev-parse", "HEAD")).Trim();
+    (await ProcessRunner.GitOutputAsync(loop, ct, "rev-parse", "HEAD")).Trim();
 
-  /// <returns><c>false</c> when the patch does not apply; an empty patch commits nothing.</returns>
+  /// <returns><c>false</c> when the patch does not apply; a patch that changes nothing commits nothing.</returns>
   private static async Task<bool> CommitAsync(string loop, string root, PlannedTask task, int round, string patch, CancellationToken ct)
   {
     if (patch.Trim().Length == 0)
@@ -200,24 +226,44 @@ public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer,
       return false;
     }
 
+    // A patch can apply and still stage nothing, e.g. a line removed and added again; git commit would refuse.
+    var staged = await ProcessRunner.RunAsync(loop, "git", ["diff", "--cached", "--quiet"], TimeSpan.FromMinutes(1), ct);
+    if (staged.ExitCode == 0)
+    {
+      return true;
+    }
+
     await ProcessRunner.GitAsync(loop, ct, "-c", "user.name=factory", "-c", "user.email=factory@localhost", "commit", "--quiet", "--no-verify", "-m", $"Task {task.Number}, round {round}");
     return true;
   }
 
   private static async Task<string> CumulativePatchAsync(string loop, string baseCommit, CancellationToken ct) =>
-    await ProcessRunner.GitAsync(loop, ct, "diff", "--binary", baseCommit, "HEAD");
+    await ProcessRunner.GitOutputAsync(loop, ct, "diff", "--binary", baseCommit, "HEAD");
 
-  /// <summary>Ledger, questions, tokens, trajectory and the last tests of one loop.</summary>
-  private sealed class LoopState(RunManifest manifest, string testCommand)
+  /// <summary>Ledger, questions, tokens, premium requests, trajectory and the last tests of one loop.</summary>
+  private sealed class LoopState(RunManifest manifest)
   {
     private readonly List<string> _steps = [];
     private readonly List<string> _trajectory = [];
     private readonly Dictionary<string, long> _tokens = new(StringComparer.Ordinal);
-    private TestResults _tests = new(testCommand, 0, 0, 0, "Not run");
+    private double _premiumRequests;
+    private TestResults _tests = new(manifest.TestCommand, 0, 0, 0, "Not run");
 
     public List<string> Questions { get; } = [];
 
-    public bool OverBudget => manifest.Budget.MaxTokens is { } max && _tokens.Values.Sum() > max;
+    private RunBudget Budget => manifest.Budget;
+
+    /// <summary>A limit is reached: the next session would have nothing left.</summary>
+    public bool OverBudget =>
+      Budget.MaxTokens is { } maxTokens && _tokens.Values.Sum() >= maxTokens
+      || Budget.MaxPremiumRequests is { } maxRequests && _premiumRequests >= maxRequests;
+
+    /// <summary>The run's budget minus what the loop used so far; the timeout stays, the run's timer covers the loop.</summary>
+    public RunBudget Remaining() => Budget with
+    {
+      MaxTokens = Budget.MaxTokens is { } maxTokens ? (int)Math.Max(1, maxTokens - _tokens.Values.Sum()) : null,
+      MaxPremiumRequests = Budget.MaxPremiumRequests is { } maxRequests ? (int)Math.Max(1, Math.Floor(maxRequests - _premiumRequests)) : null,
+    };
 
     public void Step(string line, bool ledger = true)
     {
@@ -238,6 +284,7 @@ public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer,
         AddTokens(usage.Source, usage.Tokens);
       }
 
+      _premiumRequests += execution.PremiumRequests;
       _trajectory.AddRange(execution.Trajectory);
       Questions.AddRange(execution.Report.OpenQuestions.Select(q => $"Task {task}: {q}"));
       _tests = execution.Tests;
@@ -250,6 +297,7 @@ public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer,
       new RunReport(summary, Questions.ToList(), _steps.ToList()),
       _tokens.Select(t => new TokenUsage { Source = t.Key, Tokens = t.Value }).ToList(),
       _trajectory.ToList(),
-      duration);
+      duration,
+      _premiumRequests);
   }
 }

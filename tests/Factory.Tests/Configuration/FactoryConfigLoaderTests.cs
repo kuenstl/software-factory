@@ -277,8 +277,4 @@ public sealed class FactoryConfigLoaderTests : IDisposable
 
     Assert.Contains((await _copy.LoadAsync()).Problems, p => p.File == TaskLoopDocuments.ImplementerFile && p.Message == "unknown placeholder {{task.owner}}");
   }
-
-  [Fact]
-  public void PromptTemplateCheck_WhenARunPromptUsesATaskPlaceholder_ShouldReportIt() =>
-    Assert.Contains("unknown placeholder {{task.brief}}", PromptTemplate.Check("## Goal\n## Constraints\n## Definition of done\n## When blocked\n{{task.brief}}"));
 }

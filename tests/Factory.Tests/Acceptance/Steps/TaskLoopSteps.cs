@@ -20,6 +20,28 @@ public sealed class TaskLoopSteps(DemoContext demo)
     demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
   }
 
+  [Given("the factory runs in demo mode with a copy of its configuration")]
+  public void GivenDemoModeWithACopy()
+  {
+    demo.Config = new FactoryConfigCopy();
+    demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
+  }
+
+  [When("implement-ticket becomes a task loop")]
+  public void WhenImplementTicketBecomesATaskLoop() =>
+    demo.Config!.Replace("run-types.yaml", "    maxPatchLines: 600\n    skills: [skills/csharp-conventions.md]\n    budget:\n      maxPremiumRequests: 30", "    maxPatchLines: 600\n    skills: [skills/csharp-conventions.md]\n    taskLoop: {}\n    budget:\n      maxPremiumRequests: 30");
+
+  [Then("the run failed with the summary {string}")]
+  public async Task ThenTheRunFailedWithTheSummary(string summary)
+  {
+    var run = await RunAsync();
+    Assert.Equal((RunStatus.Failed, summary), (run.Status, run.Result!.Summary));
+  }
+
+  [Then("the run is categorised {string}")]
+  public async Task ThenTheRunIsCategorised(string category) =>
+    Assert.Equal(category, Factory.Core.Runs.FailureCategories.Name((await RunAsync()).Result!.FailureCategory!.Value));
+
   [Then("the run's steps hold, in this order:")]
   public async Task ThenTheStepsHold(DataTable table)
   {

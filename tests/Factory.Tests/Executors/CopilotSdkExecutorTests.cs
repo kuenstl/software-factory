@@ -190,4 +190,46 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
 
     Assert.Contains("+    public const double NightSetback = 3.0;", result.Patch);
   }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenATaskSessionChangesNothingAndTestsPass_ShouldSucceed()
+  {
+    var bundle = Bundle();
+    bundle = bundle with { Manifest = bundle.Manifest with { Step = new TaskStep(2, 0) } };
+
+    var result = await Executor(new ScriptedAgent((_, _, _) => Task.CompletedTask)).ExecuteAsync(bundle, Workspace(), CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Succeeded, ""), (result.Status, result.Patch));
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenARunChangesNothing_ShouldFail()
+  {
+    var result = await Executor(new ScriptedAgent((_, _, _) => Task.CompletedTask)).ExecuteAsync(Bundle(), Workspace(), CancellationToken.None);
+
+    Assert.Equal(ExecutionStatus.Failed, result.Status);
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheAgentUsesPremiumRequests_ShouldReportThem()
+  {
+    var agent = new ScriptedAgent(async (r, h, _) =>
+    {
+      h.ReportUsage(10, 10, 1.5);
+      await ScriptedAgent.WriteAsync(r, h, "notes.txt", "x\n");
+    });
+
+    var result = await Executor(agent).ExecuteAsync(Bundle(), Workspace(), CancellationToken.None);
+
+    Assert.Equal(1.5, result.PremiumRequests);
+  }
+
+  [Fact]
+  public async Task GitOutputAsync_WhenGitWritesToStandardError_ShouldReturnOnlyStandardOutput()
+  {
+    // "git checkout -B" reports the switch on standard error.
+    var output = await ProcessRunner.GitOutputAsync(_source.Path, CancellationToken.None, "checkout", "-B", "other");
+
+    Assert.Equal("", output);
+  }
 }

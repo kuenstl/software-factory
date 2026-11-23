@@ -221,6 +221,74 @@ public sealed class TaskLoopRunnerTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task RunAsync_WhenSessionsUseTheBudget_ShouldGiveTheNextOnlyWhatIsLeft()
+  {
+    _bundle = _bundle with { Manifest = _bundle.Manifest with { Budget = new RunBudget(1_000, 10, TimeSpan.FromMinutes(5)) } };
+    var executor = new ScriptedExecutor((_, _) => Done(NewFile("one.txt"), tokens: 300) with { PremiumRequests = 4 }, (_, _) => Done(NewFile("two.txt"), tokens: 100));
+
+    var result = await RunAsync(executor, new ScriptedReviewer(Clean(50), Clean()), Plan(2, tokens: 100));
+
+    Assert.Equal(ExecutionStatus.Succeeded, result.Status);
+    Assert.Equal(new RunBudget(900, 10, TimeSpan.FromMinutes(5)), executor.Calls[0].Bundle.Manifest.Budget);
+    Assert.Equal(new RunBudget(550, 6, TimeSpan.FromMinutes(5)), executor.Calls[1].Bundle.Manifest.Budget);
+    Assert.Equal(4, result.PremiumRequests);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenThePremiumRequestsOfAllSessionsReachTheLimit_ShouldEndBudgetExceededBeforeTheReview()
+  {
+    _bundle = _bundle with { Manifest = _bundle.Manifest with { Budget = new RunBudget(null, 10, TimeSpan.FromMinutes(5)) } };
+    var executor = new ScriptedExecutor((_, _) => Done(NewFile("one.txt")) with { PremiumRequests = 6 }, (_, _) => Done(NewFile("two.txt")) with { PremiumRequests = 6 });
+    var reviewer = new ScriptedReviewer(Clean(), Clean());
+
+    var result = await RunAsync(executor, reviewer, Plan(2));
+
+    Assert.Equal(ExecutionStatus.BudgetExceeded, result.Status);
+    Assert.Single(reviewer.Requests);
+    Assert.Contains("+++ b/two.txt", result.Patch);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenATaskSessionChangesNothing_ShouldReviewAndGoOn()
+  {
+    var executor = new ScriptedExecutor((_, _) => Done(NewFile("one.txt")), (_, _) => Done(""));
+    var reviewer = new ScriptedReviewer(Clean(), Clean());
+
+    var result = await RunAsync(executor, reviewer, Plan(2));
+
+    Assert.Equal(ExecutionStatus.Succeeded, result.Status);
+    Assert.Contains("Task 2: no change (round 0)", result.Report.StepsTaken);
+    Assert.Equal("", reviewer.Requests[1].Diff);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenAPatchAppliesButChangesNothing_ShouldGoOnWithoutACommit()
+  {
+    var path = "src/Acme.Thermostat/Thermostat.cs";
+    var lines = File.ReadLines(Path.Combine(_source.Path, path)).Take(3).ToList();
+    var same = $"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1,3 +1,3 @@\n-{lines[0]}\n+{lines[0]}\n {lines[1]}\n {lines[2]}\n";
+    var executor = new ScriptedExecutor((_, _) => Done(same), (_, _) => Done(NewFile("two.txt")));
+
+    var result = await RunAsync(executor, new ScriptedReviewer(Clean(), Clean()), Plan(2));
+
+    Assert.Equal(ExecutionStatus.Succeeded, result.Status);
+    Assert.Equal(executor.Calls[0].Workspace.BaseCommit, executor.Calls[1].Workspace.BaseCommit);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenTheRunsTimeIsUp_ShouldEndTimedOutAndKeepTheLedgerAndTheCommittedTasks()
+  {
+    var executor = new ScriptedExecutor((_, _) => Done(NewFile("one.txt"), tokens: 70), (_, _) => throw new OperationCanceledException());
+
+    var result = await RunAsync(executor, new ScriptedReviewer(Clean()), Plan(2));
+
+    Assert.Equal(ExecutionStatus.TimedOut, result.Status);
+    Assert.Contains("Task 1: complete (review clean)", result.Report.StepsTaken);
+    Assert.Contains("+++ b/one.txt", result.Patch);
+    Assert.Contains(result.TokenUsage, t => t.Source == "model" && t.Tokens == 70);
+  }
+
+  [Fact]
   public async Task RunAsync_WhenTheExecutorCannotRunATaskLoop_ShouldThrow()
   {
     var executor = new ScriptedExecutor { ExecutorName = "teamcity" };

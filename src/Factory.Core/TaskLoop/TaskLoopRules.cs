@@ -33,6 +33,9 @@ public static class TaskLoopRules
 
   public static string ImplementedLine(int task, int round) => $"Task {task}: implemented (round {round})";
 
+  /// <summary>The session's tests passed and it changed nothing (REQ-017 AC3).</summary>
+  public static string NoChangeLine(int task, int round) => $"Task {task}: no change (round {round})";
+
   /// <summary>E.g. <c>Task 1: review: not spec compliant, 2 important</c>.</summary>
   public static string ReviewLine(int task, TaskReview review)
   {
@@ -43,18 +46,28 @@ public static class TaskLoopRules
     return $"Task {task}: review: {string.Join(", ", new[] { review.SpecCompliant ? "spec compliant" : "not spec compliant" }.Concat(counts))}";
   }
 
-  /// <summary>E.g. <c>Task 1: fix round 1/2 (2 addressed, 0 open)</c>, after the round's re-review.</summary>
+  /// <summary>
+  /// E.g. <c>Task 1: fix round 1/2 (2 addressed, 0 open)</c>, after the round's re-review. A finding of the last
+  /// round is addressed when the re-review no longer reports it (same file and text); a blocking finding the
+  /// re-review reports for the first time is new (REQ-017 AC7).
+  /// </summary>
   public static string FixRoundLine(int task, int round, int maxRounds, IReadOnlyList<TaskFinding> previous, TaskReview review)
   {
+    var blocking = Blocking(review);
+    static bool Same(TaskFinding a, TaskFinding b) =>
+      string.Equals(a.File, b.File, StringComparison.Ordinal) && string.Equals(a.Text.Trim(), b.Text.Trim(), StringComparison.OrdinalIgnoreCase);
+
     // A "not compliant" verdict without a finding still counts as one open point.
-    var open = Blocking(review).Count;
-    if (!review.SpecCompliant && open == 0)
+    var open = blocking.Count == 0 && !review.SpecCompliant ? 1 : blocking.Count;
+    var addressed = previous.Count(p => !review.Findings.Any(f => Same(f, p)));
+    if (blocking.Count == 0 && !review.SpecCompliant)
     {
-      open = 1;
+      // The verdict alone cannot say which finding is left: at least one is not addressed.
+      addressed = Math.Min(addressed, Math.Max(0, previous.Count - 1));
     }
 
-    var addressed = Math.Max(0, previous.Count - open);
-    return $"Task {task}: fix round {round}/{maxRounds} ({addressed} addressed, {open} open)";
+    var fresh = blocking.Count(f => !previous.Any(p => Same(f, p)));
+    return $"Task {task}: fix round {round}/{maxRounds} ({addressed} addressed, {open} open{(fresh > 0 ? $", {fresh} new" : "")})";
   }
 
   public static string CompleteLine(int task, int parked) =>
@@ -73,6 +86,12 @@ public static class TaskLoopRules
       open.Add("the reviewer found the task not spec compliant");
     }
 
-    return $"Task {task} did not pass its review after {rounds} fix round{(rounds == 1 ? "" : "s")}: {string.Join("; ", open)}";
+    return $"Task {task}{ReviewFailure}{rounds} fix round{(rounds == 1 ? "" : "s")}: {string.Join("; ", open)}";
   }
+
+  /// <summary>Whether an open question is the one a run ends with when a task fails its review at the cap (REQ-006: prompt).</summary>
+  public static bool IsReviewFailure(string question) =>
+    question.StartsWith("Task ", StringComparison.Ordinal) && question.Contains(ReviewFailure, StringComparison.Ordinal);
+
+  private const string ReviewFailure = " did not pass its review after ";
 }

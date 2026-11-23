@@ -63,4 +63,12 @@ public class MorningReportTests
   [Fact]
   public void FailureCategoriesOf_WhenEverythingPassed_ShouldBeNull() =>
     Assert.Null(FailureCategories.Of(RunStatus.Succeeded, new RunResult { Status = ExecutionStatus.Succeeded, ScenariosPassed = 3, ScenariosTotal = 3 }));
+
+  [Fact]
+  public void FailureCategoriesOf_WhenATaskFailedItsReview_ShouldBlameThePrompt() =>
+    Assert.Equal(FailureCategory.Prompt, FailureCategories.Of(RunStatus.Failed, new RunResult
+    {
+      Status = ExecutionStatus.Failed,
+      OpenQuestions = [Factory.Core.TaskLoop.TaskLoopRules.FailedQuestion(1, 2, new Factory.Core.TaskLoop.TaskReview(false, [], 0))],
+    }));
 }

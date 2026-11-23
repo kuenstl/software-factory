@@ -61,4 +61,16 @@ public class TaskLoopRulesTests
     Assert.Equal("Task 1: complete (review clean)", TaskLoopRules.CompleteLine(1, 0));
     Assert.Equal("Task 1: complete (2 parked)", TaskLoopRules.CompleteLine(1, 2));
   }
+
+  [Fact]
+  public void FixRoundLine_WhenTheReReviewRaisesNewFindings_ShouldCountThemApartFromTheAddressedOnes() =>
+    Assert.Equal("Task 1: fix round 1/2 (1 addressed, 2 open, 1 new)",
+      TaskLoopRules.FixRoundLine(1, 1, 2, [Important, Critical], new TaskReview(true, [Critical, new TaskFinding(TaskFindingSeverity.Important, "b.cs", 9, "The fix broke the day rule.")], 0)));
+
+  [Fact]
+  public void IsReviewFailure_WhenGivenTheCapQuestion_ShouldRecogniseItAndNothingElse()
+  {
+    Assert.True(TaskLoopRules.IsReviewFailure(TaskLoopRules.FailedQuestion(1, 0, new TaskReview(false, [], 0))));
+    Assert.False(TaskLoopRules.IsReviewFailure(TaskLoopRules.ParkedQuestion(1, Important)));
+  }
 }

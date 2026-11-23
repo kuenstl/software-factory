@@ -139,6 +139,13 @@ public sealed class NightRunner(
 
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
     var executor = executors.Single(e => e.Name == run.Executor);
+    if (runType.TaskLoop is not null && !TaskLoopRunner.SupportedExecutors.Contains(executor.Name))
+    {
+      // Planned before the run type became a task loop (REQ-017 AC10).
+      await FinishAsync(run.Id, RunStatus.Failed, new RunResult { Summary = RunPlanner.TaskLoopNotSupported(run.RunType, executor.Name) + ".", BaseCommit = source.Commit }, ct);
+      return;
+    }
+
     var workspace = new WorkspaceInfo(Fresh("workspaces", run.Id), options.Value.BaseBranch, source.Commit, source.Path);
     var execution = runType.TaskLoop is null
       ? await ExecuteAsync(stored.Bundle, token => executor.ExecuteAsync(stored.Bundle, workspace, token), ct)
@@ -191,7 +198,11 @@ public sealed class NightRunner(
     timeout.CancelAfter(bundle.Manifest.Budget.Timeout);
     try
     {
-      return await execute(timeout.Token);
+      var result = await execute(timeout.Token);
+
+      // The task loop returns its ledger when it is cancelled; a shutdown must still end the run as Cancelled.
+      ct.ThrowIfCancellationRequested();
+      return result;
     }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
     {

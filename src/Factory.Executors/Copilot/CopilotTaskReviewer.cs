@@ -17,7 +17,7 @@ public sealed class CopilotTaskReviewer(IAgentRuntime runtime, CopilotSdkOptions
 
   public async Task<TaskReview> ReviewAsync(TaskReviewRequest request, CancellationToken ct = default)
   {
-    var answer = await NoToolsSession.RunAsync(runtime, workingDirectory, Prompt(request), options.ReviewSecondPassModel ?? options.Model, Timeout, ct);
+    var answer = await NoToolsSession.RunAsync(runtime, workingDirectory, Prompt(request), options.Model, Timeout, ct);
     return Parse(answer.Message, answer.Tokens);
   }
 

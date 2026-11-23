@@ -27,6 +27,10 @@ public sealed record NightBudget(DateOnly Night, int Runs, int MaxRuns, long Tok
 /// <summary>Turns a plan request into runs, or refuses it (REQ-003). Pure.</summary>
 public static class RunPlanner
 {
+  /// <summary>Why a task loop run type cannot run on an executor (REQ-017 AC10); also the reason a run started that way fails.</summary>
+  public static string TaskLoopNotSupported(string runType, string executor) =>
+    $"Run type {runType} runs as a task loop, which executor {executor} does not support";
+
   /// <param name="approvedRefinements">Approved refinement id by ticket key.</param>
   /// <param name="executors">Names of the configured executors.</param>
   /// <param name="alreadyPlanned">Runs already planned for the same night.</param>
@@ -60,7 +64,7 @@ public static class RunPlanner
         .Select(v => $"{request.RunType} has no prompt version {v}"));
       if (runType.TaskLoop is not null && taskLoopExecutors is not null && !taskLoopExecutors.Contains(request.Executor))
       {
-        problems.Add($"Run type {request.RunType} runs as a task loop, which executor {request.Executor} does not support");
+        problems.Add(TaskLoopNotSupported(request.RunType, request.Executor));
       }
     }
 

@@ -21,7 +21,7 @@ As a team, I want one page per night summarising all runs, so that we can review
 
 ### Business rules
 
-- Cause categories: blocked with open questions → spec; timed out or over budget → context; the executor or the factory failed → infrastructure; the test command failed → prompt; tests pass but hidden scenarios fail → missing tests.
+- Cause categories: blocked with open questions → spec; timed out or over budget → context; the executor or the factory failed → infrastructure; the test command failed, or a task of a task loop did not pass its review (REQ-017) → prompt; tests pass but hidden scenarios fail → missing tests.
 - Suggested file: a question naming a file, build, test or command → AGENTS.md or a skill; a question about expected behaviour (should, expected, which, when) → the spec; otherwise the prompt.
 
 ### Out of scope
