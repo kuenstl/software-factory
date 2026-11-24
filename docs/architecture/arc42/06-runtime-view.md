@@ -1,0 +1,33 @@
+# 6. Runtime view
+
+## Refinement (REQ-002, ADR-0012)
+
+1. The developer opens a ticket; `RefinementConversation` walks the steps idea, why, rules, examples per rule, plan.
+2. For each step `IRefinementAgent` proposes a question and an answer; the developer confirms or edits it. The draft is built only from confirmed answers.
+3. Approval checks the Definition of Ready, then `OutboundWriter` creates one Jira sub-task per rule and one comment with the spec. Hidden scenarios stay in the refinement.
+
+## The night (REQ-003 – REQ-006, REQ-011 – REQ-013, ADR-0013)
+
+1. `NightScheduler` (a `BackgroundService`, 30-second timer) calls `NightRunner.TickAsync`; a tick starts at most `maxParallelRuns` due runs.
+2. Per run: `BundleStore` builds and validates the bundle → the executor returns a patch → `PatchGuard` checks it (a rejected patch is never built) → `GitVerifier` applies it to a clean clone, runs the tests and the hidden scenarios → a failure category is assigned.
+3. Publishing (branch, pull request, Jira comment, review request) goes through `OutboundWriter` as actor `factory`.
+4. The morning report groups the night's runs by status and failure cause.
+
+## Risk-based review (REQ-007, ADR-0014)
+
+1. After a pull request is opened (or on "Review again"), the diff is split into hunks with their enclosing code.
+2. Each hunk gets a tier: risk zone first, then the reviewer's tier, then size.
+3. Two fresh reviewer passes (`IHunkReviewer`) see only the hunk, its context and the spec section; findings that agree are kept.
+4. Accepted findings are posted as Bitbucket line comments through `OutboundWriter` on request, or automatically for the tiers named in `autoPost`.
+
+## TeamCity agent run (REQ-014, ADR-0015, ADR-0016)
+
+The TeamCityExecutor starts a build with a one-time bundle link; the agent
+script reads everything it needs first, runs the Copilot CLI without network
+tools, drops the token, runs the tests and returns the patch as artifacts.
+
+## Startup
+
+1. Apply EF Core migrations to `<DataDirectory>/factory.db`.
+2. Sync the configured Jira project's issues into `Ticket` snapshots; audit `tickets.sync`.
+3. Serve the UI. Every page requires an authenticated user (fallback policy); `/healthz` is anonymous.

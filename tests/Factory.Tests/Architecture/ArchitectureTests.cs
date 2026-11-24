@@ -9,7 +9,7 @@ using Factory.Tests.Support;
 namespace Factory.Tests.Architecture;
 
 /// <summary>
-/// The dependency rules of docs/architecture.md, checked on the compiled
+/// The dependency rules of docs/architecture/arc42/05-building-block-view.md, checked on the compiled
 /// assemblies. The executor rule is the core security property (QUAL-001).
 /// </summary>
 public class ArchitectureTests

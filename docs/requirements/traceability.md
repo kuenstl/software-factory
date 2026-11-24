@@ -35,6 +35,7 @@ match the requirement's own file and index row (DocumentationTests).
 | [QUAL-005](quality-requirements.md#qual-005-secrets) | Accepted | `Web/ConnectorWiringTests`, `Web/EnvironmentSecretProviderTests`, `Connectors/GitCliPusherTests` (token masking); DPAPI-NG provider in milestone 9 |
 | [QUAL-006](quality-requirements.md#qual-006-one-audited-write-path) | Accepted | `Architecture/ArchitectureTests` (no write outside OutboundWriter), `Refinements/OutboundWriterTests`, `RefinementChat.feature`; pushes, PRs and Bitbucket comments join in milestones 6 and 7 |
 | [QUAL-007](quality-requirements.md#qual-007-reproducible-runs) | Accepted | `Connectors/Contracts/InMemoryContractTests` (deterministic commits), `Web/GitConfigVersionSourceTests`, `ContextBundle.feature` (replay) |
-| [QUAL-008](quality-requirements.md#qual-008-traceability) | Implemented | `Documentation/DocumentationTests` |
+| [QUAL-008](quality-requirements.md#qual-008-traceability) | Implemented | `Documentation/DocumentationTests` (requirements, Gherkin tags, ADR index, arc42 §9 log and sections) |
 | [QUAL-009](quality-requirements.md#qual-009-readable-for-workshop-participants) | Accepted | Review |
 | [QUAL-010](quality-requirements.md#qual-010-transport-and-sensitive-data) | Accepted | `Web/ConnectorWiringTests` (connector URLs HTTPS only); host HTTPS in milestone 9 |
+| [QUAL-011](quality-requirements.md#qual-011-coverage-gate) | Implemented | `Factory.Tests.csproj` coverlet threshold, `.github/workflows/build.yml` |

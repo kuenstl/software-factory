@@ -12,9 +12,10 @@ How well the factory must work. The security properties come from the
 | [QUAL-005](#qual-005-secrets) | Secrets | Accepted | Tokens come from a secrets provider (environment variables for dev, DPAPI-NG file bound to the gMSA via Data Protection, vault stub). Never from `appsettings.json`, never logged, masked in output. |
 | [QUAL-006](#qual-006-one-audited-write-path) | One audited write path | Accepted | Every outbound write (Jira comment, branch push, PR, Bitbucket comment) goes through one place in the code and is recorded in the audit log. |
 | [QUAL-007](#qual-007-reproducible-runs) | Reproducible runs | Accepted | Every run stores the git commit of `factory/` and its bundle; a failed night can be replayed. Fakes and the FakeExecutor are deterministic. |
-| [QUAL-008](#qual-008-traceability) | Traceability | Implemented | Requirement files, the index, `traceability.md`, Gherkin tags and the ADR index agree (DocumentationTests). |
+| [QUAL-008](#qual-008-traceability) | Traceability | Implemented | Requirement files, the index, `traceability.md`, Gherkin tags, the ADR index and the arc42 §9 decision log agree, and all twelve arc42 sections exist (DocumentationTests). |
 | [QUAL-009](#qual-009-readable-for-workshop-participants) | Readable for workshop participants | Accepted | Small classes, plain dependency injection, XML doc comments on extension points. |
 | [QUAL-010](#qual-010-transport-and-sensitive-data) | Transport and sensitive data | Accepted | HTTPS only outside demo mode. Trajectories and run reports are stored with restricted file permissions and are never exposed without authentication. |
+| [QUAL-011](#qual-011-coverage-gate) | Coverage gate | Implemented | Total line and branch coverage of `src/` stays at or above the thresholds in `Factory.Tests.csproj` (88% line, 76% branch); `dotnet test -p:CollectCoverage=true` fails below them. Thresholds only go up. |
 
 ## QUAL-001: Executors never hold tokens
 
@@ -60,6 +61,9 @@ replayed (ADR-0008).
 ## QUAL-008: Traceability
 
 `tests/Factory.Tests/Documentation/DocumentationTests.cs` runs with every `dotnet test`.
+Since ADR-0017 it also checks the arc42 set under `docs/architecture/arc42/`:
+all twelve sections exist, and every ADR has exactly one row in the §9
+decision log with the ADR's own status and date.
 
 ## QUAL-009: Readable for workshop participants
 
@@ -69,3 +73,13 @@ Participants extend the framework during the workshop.
 
 Connector base URLs must be HTTPS (checked at startup since milestone 2). The
 orchestrator's own HTTPS and file permissions follow in milestone 9.
+
+## QUAL-011: Coverage gate
+
+Source: ADR-0017 (aligning the factory with the team's other
+requirements-first repositories). Measured with `coverlet.msbuild` over the
+five `Factory.*` src assemblies; EF Core migrations and generated code
+(`[GeneratedCode]`, `[CompilerGenerated]`) are left out, and so is `tools/`.
+CI runs the gate on every push and pull request. A change may raise the
+thresholds, never lower them; the target is 90% line. Known gaps are listed
+in arc42 §11.

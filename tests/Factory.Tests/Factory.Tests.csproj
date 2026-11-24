@@ -5,12 +5,29 @@
     <!-- Reqnroll generates code-behind for .feature files at build time; it is never committed. -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
+  <!--
+    Coverage gate (QUAL-011, ADR-0017). Off by default so a plain `dotnet test` stays fast;
+    `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` measures src/ and fails below the thresholds.
+    Thresholds ratchet: raise them when coverage rises, never lower them to go green.
+    Left out: EF Core migrations (scaffolded) and compiler/source-generated code ([GeneratedRegex], Razor).
+  -->
+  <PropertyGroup>
+    <Include>[Factory.Core]*,[Factory.Persistence]*,[Factory.Connectors]*,[Factory.Executors]*,[Factory.Web]*</Include>
+    <ExcludeByFile>**/Migrations/*.cs</ExcludeByFile>
+    <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
+    <Threshold>88,76</Threshold>
+    <ThresholdType>line,branch</ThresholdType>
+    <ThresholdStat>total</ThresholdStat>
+    <CoverletOutputFormat>cobertura</CoverletOutputFormat>
+    <CoverletOutput>$(MSBuildThisFileDirectory)../../TestResults/coverage/</CoverletOutput>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Reqnroll.xUnit" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="coverlet.msbuild" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Factory.Core\Factory.Core.csproj" />

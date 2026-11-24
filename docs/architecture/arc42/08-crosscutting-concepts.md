@@ -1,0 +1,48 @@
+# 8. Crosscutting concepts
+
+## Connector configuration and secrets (QUAL-005, QUAL-010)
+
+| Key | Meaning |
+| --- | --- |
+| `Factory:Jira:BaseUrl` | e.g. `https://jira.example.com` (HTTPS only, context path allowed) |
+| `Factory:Jira:TokenSecret` | secret name, default `jira-token` |
+| `Factory:Jira:SubTaskIssueType` | default `Sub-task` |
+| `Factory:Jira:AcceptanceCriteriaField` | custom field id holding acceptance criteria, e.g. `customfield_10200` (optional) |
+| `Factory:Bitbucket:BaseUrl` / `TokenSecret` | default secret `bitbucket-token`; pushes go to `{BaseUrl}/scm/{project}/{repo}.git` |
+| `Factory:Bitbucket:CommitterName` / `CommitterEmail` | identity of the pushed commits |
+| `Factory:TeamCity:BaseUrl` / `TokenSecret` | default secret `teamcity-token` |
+
+In development, secrets come from environment variables
+`FACTORY_SECRET_<NAME>` (e.g. `FACTORY_SECRET_JIRA_TOKEN`). Tokens are never
+put in `appsettings.json`. The orchestrator needs `git` on its `PATH`.
+
+## Factory configuration and bundles (REQ-010, REQ-011, ADR-0008)
+
+```
+factory/ ──FactoryConfigLoader──> FactoryConfig ─┐            (read for every bundle)
+                                                 ├─BundleStore.Create─> bundles/run-<id>/ + .zip + .zip.sha256
+Ticket + approved spec + impact files ───────────┘   (build in staging, validate, store)
+                                     hidden scenarios ──> only to the validator
+```
+
+`Factory:ConfigDirectory` names the folder (default `../../factory` from the
+content root). The health page shows its commit and validation result.
+
+## Untrusted data (QUAL-004)
+
+Ticket text, specs, PR comments and repository content enter prompts and
+bundles only inside `<untrusted-data>` blocks. Agents get no network or push
+tools (`ToolPolicy`).
+
+## One audited write path (QUAL-006)
+
+`Factory.Core/Outbound/OutboundWriter` performs and audits every outbound
+write, failures included. The audit log is `EfAuditLog` (REQ-009).
+
+## Testing (ADR-0005, ADR-0017)
+
+One xUnit project, `tests/Factory.Tests`: unit tests per folder, Reqnroll
+features under `Acceptance/Features` tagged `@REQ-###`, `ArchitectureTests`,
+`DocumentationTests` (QUAL-008), and `WebApplicationFactory` tests in demo
+mode. `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` adds the
+coverage gate (QUAL-011).

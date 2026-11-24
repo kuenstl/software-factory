@@ -5,7 +5,7 @@ namespace Factory.Tests.Documentation;
 
 /// <summary>
 /// QUAL-008: requirement files, their index, the traceability matrix, the
-/// Gherkin tags and the ADR index agree. Ported from agent-pipeline's
+/// Gherkin tags, the ADR index and the arc42 decision log agree. Ported from agent-pipeline's
 /// scripts/check-requirements-traceability.sh and check-adr-index.sh.
 /// </summary>
 public partial class DocumentationTests
@@ -71,13 +71,54 @@ public partial class DocumentationTests
   [Fact]
   public void AdrFiles_WhenIndexed_ShouldHaveExactlyOneIndexRowWithTheSameStatus()
   {
-    var files = Directory.EnumerateFiles(RepositoryRoot.Combine("docs", "adr"), "*.md")
-      .Select(Path.GetFileName)
-      .Where(n => AdrFileName().IsMatch(n!))
-      .ToDictionary(n => "ADR-" + n![..4], n => StatusLine(RepositoryRoot.Combine("docs", "adr", n!)));
+    var files = AdrFiles().ToDictionary(f => f.Key, f => StatusLine(f.Value));
     var rows = TableRows(RepositoryRoot.Combine("docs", "adr", "README.md"), "ADR", statusColumn: 2, digits: 4);
 
     AssertSameStatuses(files, rows, "docs/adr/README.md");
+  }
+
+  [Fact]
+  public void AdrFiles_WhenLogged_ShouldHaveExactlyOneArc42DecisionLogRowWithTheSameStatusAndDate()
+  {
+    var log = Arc42("09-architecture-decisions.md");
+    var files = AdrFiles().ToDictionary(f => f.Key, f => $"{StatusLine(f.Value)} | {DateLine(f.Value)}");
+    var statuses = TableRows(log, "ADR", statusColumn: 2, digits: 4);
+    var dates = TableRows(log, "ADR", statusColumn: 3, digits: 4);
+    var rows = statuses.Zip(dates, (s, d) => (s.Id, Status: $"{s.Status} | {d.Status}")).ToList();
+
+    AssertSameStatuses(files, rows, "arc42 §9 decision log");
+  }
+
+  [Fact]
+  public void Arc42_WhenDocumented_ShouldHaveAllTwelveSections()
+  {
+    var present = Directory.EnumerateFiles(Arc42(), "*.md").Select(Path.GetFileName).ToHashSet();
+
+    var missing = Arc42Sections.Where(s => !present.Contains(s));
+
+    Assert.Empty(missing);
+  }
+
+  private static readonly string[] Arc42Sections =
+  [
+    "01-introduction-and-goals.md", "02-architecture-constraints.md", "03-context-and-scope.md",
+    "04-solution-strategy.md", "05-building-block-view.md", "06-runtime-view.md",
+    "07-deployment-view.md", "08-crosscutting-concepts.md", "09-architecture-decisions.md",
+    "10-quality-requirements.md", "11-risks-and-technical-debt.md", "12-glossary.md",
+  ];
+
+  private static string Arc42(params string[] parts) => RepositoryRoot.Combine(["docs", "architecture", "arc42", .. parts]);
+
+  private static Dictionary<string, string> AdrFiles() =>
+    Directory.EnumerateFiles(RepositoryRoot.Combine("docs", "adr"), "*.md")
+      .Where(f => AdrFileName().IsMatch(Path.GetFileName(f)))
+      .ToDictionary(f => "ADR-" + Path.GetFileName(f)[..4], f => f);
+
+  private static string DateLine(string file)
+  {
+    var match = DatePattern().Match(File.ReadAllText(file));
+    Assert.True(match.Success, $"{file} has no '- **Date:**' line");
+    return match.Groups[1].Value.Trim();
   }
 
   private static Dictionary<string, string> RequirementFiles() =>
@@ -128,6 +169,9 @@ public partial class DocumentationTests
 
   [GeneratedRegex(@"^- \*\*Status:\*\*\s*(.+)$", RegexOptions.Multiline)]
   private static partial Regex StatusPattern();
+
+  [GeneratedRegex(@"^- \*\*Date:\*\*\s*(.+)$", RegexOptions.Multiline)]
+  private static partial Regex DatePattern();
 
   [GeneratedRegex(@"@(REQ-\d{3})\b")]
   private static partial Regex RequirementTag();

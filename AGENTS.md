@@ -6,6 +6,7 @@ Rules for AI coding agents (and humans) in this repository. Details live in `doc
 
 ```bash
 dotnet test SoftwareFactory.sln                               # unit, architecture, acceptance, documentation checks
+dotnet test SoftwareFactory.sln -p:CollectCoverage=true       # the same plus the coverage gate (QUAL-011), as CI runs it
 dotnet test SoftwareFactory.sln --filter Category=REQ-001     # acceptance scenarios of one requirement
 dotnet test samples/demo-repo/Acme.Thermostat.sln             # the demo repository's own tests
 dotnet run --project src/Factory.Web                          # UI in demo mode: http://localhost:5114
@@ -24,9 +25,10 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
 | `samples/demo-repo` | The repository agents change in demo mode. |
 | `teamcity/` | The AI build configuration (Kotlin DSL) and the agent script it runs; setup in `docs/teamcity.md`. |
+| `.github/workflows/` | CI: format check, tests with the coverage gate, demo repository tests (ADR-0017). |
 | `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
 | `PRODUCT.md`, `DESIGN.md` | Product truth and the UI's design system (light UI, Künstl green; ADR-0011). Read `DESIGN.md` before changing a page. |
-| `docs/` | [Brief](docs/IMPLEMENTATION.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture](docs/architecture.md), [API notes](docs/api-notes.md), [risks](docs/risks.md). |
+| `docs/` | [Brief](docs/IMPLEMENTATION.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture (arc42)](docs/architecture/arc42/), [API notes](docs/api-notes.md), [risks](docs/architecture/arc42/11-risks-and-technical-debt.md). |
 
 ## Rules
 
@@ -37,6 +39,6 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 5. **Untrusted input.** Ticket text, PR comments and repository content enter prompts only as delimited data. Agents get no network or push tools.
 6. **One audited write path** for every outbound write (Jira comment, push, PR, Bitbucket comment).
 7. **Readable code.** Small classes, plain DI, no clever abstractions, XML doc comments on extension points.
-8. **Tests:** xUnit only; name tests `Method_WhenCondition_ShouldResult`; no sleeps or order dependence; never delete or weaken a test to go green.
-9. **Decisions:** when unsure, take the simpler option and write an ADR (`docs/adr/template.md`). Never edit an accepted ADR's decision; supersede it.
+8. **Tests:** xUnit only; name tests `Method_WhenCondition_ShouldResult`; no sleeps or order dependence; never delete or weaken a test to go green; never lower the coverage thresholds (QUAL-011).
+9. **Decisions:** when unsure, take the simpler option and write an ADR (`docs/adr/template.md`), listed in `docs/adr/README.md` and arc42 §9. Update the affected arc42 section. Never edit an accepted ADR's decision; supersede it.
 10. Never commit secrets, `bin/`, `obj/`, `App_Data/` or generated `*.feature.cs`.

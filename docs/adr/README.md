@@ -1,7 +1,9 @@
 # Architecture decision records
 
 New decision: copy [template.md](template.md), take the next number, add a row
-below. Never edit the decision of an accepted ADR; supersede it.
+below **and** in the [arc42 §9 decision log](../architecture/arc42/09-architecture-decisions.md)
+(same status; the log also carries the date). Never edit the decision of an
+accepted ADR; supersede it. `DocumentationTests` checks both tables.
 
 | ADR | Title | Status |
 | --- | --- | --- |
@@ -21,3 +23,4 @@ below. Never edit the decision of an accepted ADR; supersede it.
 | [ADR-0014](0014-risk-based-review.md) | Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request | Accepted |
 | [ADR-0015](0015-teamcity-executor.md) | TeamCity executor: one-time bundle link, Copilot CLI on the agent, results as artifacts | Accepted; the link lifetime is superseded by ADR-0016 |
 | [ADR-0016](0016-hardening-the-teamcity-agent-run.md) | Hardening the TeamCity agent run: the agent is treated as hostile after it starts | Accepted |
+| [ADR-0017](0017-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted |
