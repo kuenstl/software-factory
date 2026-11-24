@@ -65,4 +65,25 @@ public class RunPlannerTests
 
     Assert.Equal((2, 3, 800_000L), (budget.Runs, budget.MaxRuns, budget.Tokens));
   }
+
+  [Fact]
+  public void Plan_WhenNothingIsChosen_ShouldAskForATicketAndAVersion()
+  {
+    var outcome = RunPlanner.Plan(Request([], []), Approved, Config(), ["fake"], 0);
+
+    Assert.Contains("Choose at least one ticket", outcome.Problems);
+    Assert.Contains("Choose at least one prompt version", outcome.Problems);
+  }
+
+  [Fact]
+  public void Plan_WhenTheRunTypeIsUnknown_ShouldRefuse()
+  {
+    var outcome = RunPlanner.Plan(Request(["ACME-101"], ["v1"]) with { RunType = "deploy" }, Approved, Config(), ["fake"], 0);
+
+    Assert.Contains("Run type deploy is not in run-types.yaml", outcome.Problems);
+  }
+
+  [Fact]
+  public void Plan_WhenTheExecutorIsNotConfigured_ShouldRefuse() =>
+    Assert.Contains("Executor gpu is not configured", RunPlanner.Plan(Request(["ACME-101"], ["v1"], executor: "gpu"), Approved, Config(), ["fake"], 0).Problems);
 }

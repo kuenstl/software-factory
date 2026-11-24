@@ -218,4 +218,62 @@ public sealed class FactoryConfigLoaderTests : IDisposable
 
     Assert.Contains("risk-zones.yaml: zone 1", error.Message);
   }
+
+  [Fact]
+  public async Task LoadAsync_WhenTheFolderDoesNotExist_ShouldSaySo()
+  {
+    var missing = _copy.PathOf("nope");
+
+    var problem = Assert.Single((await new FactoryConfigLoader(new FixedVersion()).LoadAsync(missing)).Problems);
+
+    Assert.Equal($"folder {missing} does not exist", problem.Message);
+  }
+
+  [Theory]
+  [InlineData("budgets.yaml", "", "file is empty")]
+  [InlineData("budgets.yaml", "defaultRunBudget:\n  timeoutMinutes: 40\n", "night is missing")]
+  [InlineData("budgets.yaml", "night:\n  start: \"22:00\"\n  end: \"06:00\"\n  maxRunsPerNight: 12\n  maxParallelRuns: 2\n", "defaultRunBudget is missing")]
+  [InlineData("run-types.yaml", "runTypes: {}\n", "runTypes must name at least one run type")]
+  [InlineData("run-types.yaml", "runTypes:\n  implement-ticket:\n", "run type implement-ticket: has no settings")]
+  public async Task LoadAsync_WhenAFileLacksASection_ShouldReportIt(string file, string content, string message)
+  {
+    _copy.Write(file, content);
+
+    Assert.Contains((await _copy.LoadAsync()).Problems, p => p.File == file && p.Message == message);
+  }
+
+  [Theory]
+  [InlineData("run-types.yaml", "  add-tests:\n", "  Add_Tests:\n", "run type Add_Tests: name must be lower-case letters, digits and hyphens")]
+  [InlineData("run-types.yaml", "    prompt: add-tests\n", "", "run type add-tests: prompt is missing")]
+  [InlineData("run-types.yaml", "testCommand: dotnet test", "testCommand: \"\"", "run type add-tests: testCommand is missing")]
+  [InlineData("run-types.yaml", "maxPatchLines: 400", "maxPatchLines:", "run type add-tests: maxPatchLines is missing")]
+  [InlineData("budgets.yaml", "  maxParallelRuns: 2\n", "", "night.maxParallelRuns is missing")]
+  [InlineData("risk-zones.yaml", "- paths: [\"tests/**\", \"docs/**\", \"**/*.md\"]", "- paths: []", "zone 3: paths must list at least one glob")]
+  [InlineData("risk-zones.yaml", "autoPost: []", "autoPost: [urgent]", "autoPost: \"urgent\" must be high, medium or low")]
+  public async Task LoadAsync_WhenAValueIsMissingOrWrong_ShouldReportIt(string file, string oldText, string newText, string message)
+  {
+    _copy.Replace(file, oldText, newText);
+
+    var result = await _copy.LoadAsync();
+
+    Assert.Contains(result.Problems, p => p.File == file && p.Message == message);
+    Assert.Null(result.Config);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenAPromptFolderHasNoTemplate_ShouldSaySo()
+  {
+    Directory.CreateDirectory(_copy.PathOf("prompts/empty"));
+    _copy.Replace("run-types.yaml", "prompt: add-tests", "prompt: empty");
+
+    Assert.Contains((await _copy.LoadAsync()).Problems, p => p.Message == "run type add-tests: prompts/empty has no template v1.md, v2.md, …");
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenAutoPostNamesATier_ShouldReadIt()
+  {
+    _copy.Replace("risk-zones.yaml", "autoPost: []", "autoPost: [High]");
+
+    Assert.Equal([ZoneTier.High], (await _copy.LoadAsync()).RequireValid().AutoPost);
+  }
 }

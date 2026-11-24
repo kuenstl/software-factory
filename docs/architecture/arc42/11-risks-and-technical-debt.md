@@ -13,12 +13,11 @@ Knowingly accepted shortcuts and open risks. Identifiers are never reused.
 ## Technical debt: test coverage (QUAL-011)
 
 Coverage of `src/` was 88.5% line / 76.3% branch when the gate was added
-(ADR-0017). The gate holds that level; the target is 90% line. These areas
-are the least covered:
+(ADR-0017). It is 94.9% / 86.1% since the page tests of ADR-0018, and the gate
+is set at 94% / 85%. What remains uncovered:
 
 | Area | Why | Next step |
 | --- | --- | --- |
-| Blazor page handlers (`RefinementChat`, `ReviewBoard`, `RunPlanner`) | Exercised only through rendering in `WebApplicationFactory` tests, not through interactive events | Component tests for the event handlers |
 | `CopilotSdkRuntime` | Runs only against the live Copilot service (manual check in docs/copilot-executor.md) | Stays outside automated tests |
-| `NightScheduler.ExecuteAsync`, `NightRunner.RunSafelyAsync` | Tests disable the scheduler and tick by hand (ADR-0013) | Test the error path of `RunSafelyAsync` directly |
-| `RefinementService.RestartAsync` | No test restarts a refinement | Unit or acceptance test for restart |
+| Connector error branches (`JiraClient`, `BitbucketClient`, `RestCalls`) | Recordings cover the documented responses, not every malformed one | Add recordings when a real server shows a new shape |
+| Review board "earlier findings" | Needs a review whose diff no longer contains a decided finding's file | Page test once the demo has such a patch |

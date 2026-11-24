@@ -128,6 +128,21 @@ the customer's Jira; converting to wiki markup (`h1.`, `*`) is a small change in
 threshold, `dotnet test` exits non-zero with "The total branch coverage is
 below the specified 80".
 
+## bUnit (page tests, ADR-0018)
+
+`bunit` 2.15.2 (MIT, published 2026-11-10, `lib/net10.0`). Checked against the
+package's own XML docs (`bunit.xml`): `BunitContext` (v2 name of the test
+context), `Render<T>(Action<ComponentParameterCollectionBuilder<T>>)`,
+`BunitServiceProvider.AddFallbackServiceProvider(IServiceProvider)`,
+`BunitContext.AddAuthorization()` returning `BunitAuthorizationContext`
+with `SetAuthorized(string, AuthorizationState)`,
+`EventHandlerDispatchExtensions.ClickAsync/SubmitAsync/ChangeAsync/InputAsync`,
+`RenderedComponentExtensions.Find/FindAll`, `WaitForAssertion`. Tried locally:
+the fallback must be a service *scope* (Blazor resolves
+`ComponentsActivitySource` per circuit and throws from the root provider), and
+bUnit's container answers `IEnumerable<T>` itself (empty) instead of asking the
+fallback.
+
 ## YamlDotNet (milestone 3)
 
 `YamlDotNet` 18.1.0 (MIT, published 2026-06-26, targets net10.0), used only in

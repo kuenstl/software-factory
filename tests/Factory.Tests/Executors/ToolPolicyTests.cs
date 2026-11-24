@@ -110,4 +110,43 @@ public sealed class ToolPolicyTests : IDisposable
 
     Assert.Contains("the orchestrator pushes", decision.Reason);
   }
+
+  private ToolPolicy PolicyWith(string[] allowed, string[] denied) =>
+    new(_workspace.Path, TestBundles.For("ACME-101").Manifest with { AllowedTools = allowed, DeniedTools = denied, ProtectedPaths = [] });
+
+  [Fact]
+  public void Decide_WhenAnMcpToolIsRequested_ShouldDeny() =>
+    Assert.Equal("MCP tools are not available to factory runs", _policy.Decide(new ToolRequest(ToolKind.Mcp, "mcp")).Reason);
+
+  [Fact]
+  public void Decide_WhenAReadHasNoPath_ShouldDeny() =>
+    Assert.Equal("read without a path", _policy.Decide(new ToolRequest(ToolKind.Read, "read", Path: " ")).Reason);
+
+  [Fact]
+  public void Decide_WhenTheShellCommandIsEmpty_ShouldDeny() =>
+    Assert.Equal("empty command", _policy.Decide(new ToolRequest(ToolKind.Shell, "shell", Command: "  ")).Reason);
+
+  [Fact]
+  public void Decide_WhenTheRunTypeDeniesReading_ShouldDenyEvenIfAllowed()
+  {
+    var decision = PolicyWith(["read"], ["read"]).Decide(new ToolRequest(ToolKind.Read, "read", Path: "src/A.cs"));
+
+    Assert.Equal((false, "'read' is denied for this run type"), (decision.Allowed, decision.Reason));
+  }
+
+  [Fact]
+  public void Decide_WhenADeniedShellPatternMatches_ShouldDenyAlthoughEveryCommandIsAllowed()
+  {
+    var decision = PolicyWith(["shell"], ["shell(dotnet run)"]).Decide(new ToolRequest(ToolKind.Shell, "shell", Command: "dotnet run --project x"));
+
+    Assert.Equal((false, "'shell(dotnet run)' is denied for this run type"), (decision.Allowed, decision.Reason));
+  }
+
+  [Fact]
+  public void Decide_WhenAnAllowedEntryIsNotAShellPattern_ShouldNotAllowCommands() =>
+    Assert.False(PolicyWith(["read", "shell dotnet test"], []).Decide(new ToolRequest(ToolKind.Shell, "shell", Command: "dotnet test")).Allowed);
+
+  [Fact]
+  public void Decide_WhenTheRequestKindIsUnknown_ShouldDeny() =>
+    Assert.Equal("unknown request", _policy.Decide(new ToolRequest((ToolKind)99, "?")).Reason);
 }

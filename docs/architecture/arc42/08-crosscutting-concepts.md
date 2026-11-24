@@ -43,6 +43,6 @@ write, failures included. The audit log is `EfAuditLog` (REQ-009).
 
 One xUnit project, `tests/Factory.Tests`: unit tests per folder, Reqnroll
 features under `Acceptance/Features` tagged `@REQ-###`, `ArchitectureTests`,
-`DocumentationTests` (QUAL-008), and `WebApplicationFactory` tests in demo
-mode. `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` adds the
+`DocumentationTests` (QUAL-008), `WebApplicationFactory` tests in demo
+mode, and bUnit component tests of the pages (`Web/Pages`, ADR-0018). `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` adds the
 coverage gate (QUAL-011).

@@ -33,3 +33,4 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0015](../../adr/0015-teamcity-executor.md) | TeamCity executor: one-time bundle link, Copilot CLI on the agent, results as artifacts | Accepted; the link lifetime is superseded by ADR-0016 | 2026-11-23 |
 | [ADR-0016](../../adr/0016-hardening-the-teamcity-agent-run.md) | Hardening the TeamCity agent run: the agent is treated as hostile after it starts | Accepted | 2026-11-23 |
 | [ADR-0017](../../adr/0017-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted | 2026-11-24 |
+| [ADR-0018](../../adr/0018-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Accepted | 2026-11-24 |

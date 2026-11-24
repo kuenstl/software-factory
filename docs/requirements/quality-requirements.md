@@ -15,7 +15,7 @@ How well the factory must work. The security properties come from the
 | [QUAL-008](#qual-008-traceability) | Traceability | Implemented | Requirement files, the index, `traceability.md`, Gherkin tags, the ADR index and the arc42 §9 decision log agree, and all twelve arc42 sections exist (DocumentationTests). |
 | [QUAL-009](#qual-009-readable-for-workshop-participants) | Readable for workshop participants | Accepted | Small classes, plain dependency injection, XML doc comments on extension points. |
 | [QUAL-010](#qual-010-transport-and-sensitive-data) | Transport and sensitive data | Accepted | HTTPS only outside demo mode. Trajectories and run reports are stored with restricted file permissions and are never exposed without authentication. |
-| [QUAL-011](#qual-011-coverage-gate) | Coverage gate | Implemented | Total line and branch coverage of `src/` stays at or above the thresholds in `Factory.Tests.csproj` (88% line, 76% branch); `dotnet test -p:CollectCoverage=true` fails below them. Thresholds only go up. |
+| [QUAL-011](#qual-011-coverage-gate) | Coverage gate | Implemented | Total line and branch coverage of `src/` stays at or above the thresholds in `Factory.Tests.csproj` (94% line, 85% branch since ADR-0018); `dotnet test -p:CollectCoverage=true` fails below them. Thresholds only go up. |
 
 ## QUAL-001: Executors never hold tokens
 
@@ -81,5 +81,5 @@ requirements-first repositories). Measured with `coverlet.msbuild` over the
 five `Factory.*` src assemblies; EF Core migrations and generated code
 (`[GeneratedCode]`, `[CompilerGenerated]`) are left out, and so is `tools/`.
 CI runs the gate on every push and pull request. A change may raise the
-thresholds, never lower them; the target is 90% line. Known gaps are listed
+thresholds, never lower them. They started at 88% line / 76% branch (ADR-0017) and were raised to 94% / 85% with the page tests of ADR-0018. Known gaps are listed
 in arc42 §11.

@@ -1,5 +1,7 @@
 using Factory.Core.Audit;
+using Factory.Core.Bundles;
 using Factory.Core.Domain;
+using Factory.Core.Execution;
 using Factory.Core.Review;
 using Factory.Core.Runs;
 using Factory.Executors.Fake;
@@ -60,5 +62,105 @@ public sealed class NightRunnerTests
     Assert.Equal(RunStatus.Succeeded, run.Status);
     Assert.NotNull(run.Result!.PullRequestId);
     Assert.Contains(await app.Services.GetRequiredService<IAuditLog>().ListAsync(100), e => e.Action == "review.failed");
+  }
+
+  /// <summary>An executor whose behaviour each test chooses; registered next to the FakeExecutor.</summary>
+  private sealed class ScriptedExecutor(Func<CancellationToken, Task<ExecutionResult>> run) : IExecutor
+  {
+    public const string ExecutorName = "scripted";
+
+    public string Name => ExecutorName;
+
+    public Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct) => run(ct);
+  }
+
+  private static ExecutionResult Result(ExecutionStatus status, string patch = "") =>
+    new(status, patch, new TestResults("dotnet test", 0, 0, 0, ""), new RunReport("scripted", [], []), [], [], TimeSpan.FromSeconds(1));
+
+  private static async Task<Run> RunWithAsync(Func<CancellationToken, Task<ExecutionResult>> executor, Func<NightRunner, Task>? tick = null)
+  {
+    using var page = new PageHarness(new DemoApp { ExtraServices = s => s.AddSingleton<IExecutor>(new ScriptedExecutor(executor)) });
+    await page.ApproveAsync("ACME-101");
+    await page.PlanNowAsync("ACME-101", ["v2"], ScriptedExecutor.ExecutorName);
+
+    var runner = page.Service<NightRunner>();
+    await (tick ?? (r => r.TickAsync()))(runner);
+
+    await using var db = await page.Service<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    return await db.Runs.Include(r => r.Result).SingleAsync();
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenTheExecutorThrows_ShouldFailTheRunAsInfrastructure()
+  {
+    var run = await RunWithAsync(_ => throw new InvalidOperationException("boom"));
+
+    Assert.Equal((RunStatus.Failed, FailureCategory.Infrastructure, "The factory failed: boom"), (run.Status, run.Result!.FailureCategory!.Value, run.Result.Summary));
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenTheExecutorFails_ShouldFailTheRunWithoutVerifying()
+  {
+    var run = await RunWithAsync(_ => Task.FromResult(Result(ExecutionStatus.Failed)));
+
+    Assert.Equal((RunStatus.Failed, ExecutionStatus.Failed, false), (run.Status, run.Result!.Status, run.Result.Verified));
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenTheExecutorStopsOnItsOwnTimeout_ShouldRecordATimeout()
+  {
+    var run = await RunWithAsync(_ => throw new OperationCanceledException());
+
+    Assert.Equal((RunStatus.Failed, ExecutionStatus.TimedOut), (run.Status, run.Result!.Status));
+    Assert.StartsWith("Stopped after the timeout of", run.Result.Summary);
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenTheFactoryShutsDownDuringARun_ShouldEndItCancelled()
+  {
+    using var shutdown = new CancellationTokenSource();
+    var started = new TaskCompletionSource();
+
+    var run = await RunWithAsync(
+      async ct =>
+      {
+        started.SetResult();
+        await Task.Delay(Timeout.Infinite, ct);
+        throw new InvalidOperationException("not reached");
+      },
+      async runner =>
+      {
+        var tick = runner.TickAsync(shutdown.Token);
+        await started.Task;
+        await shutdown.CancelAsync();
+        await tick;
+      });
+
+    Assert.Equal((RunStatus.Cancelled, NightRunner.Stopped), (run.Status, run.Result!.Summary));
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenThePatchDoesNotApply_ShouldFailTheRunAndSaySo()
+  {
+    const string patch = "diff --git a/src/Acme.Thermostat/Missing.cs b/src/Acme.Thermostat/Missing.cs\n--- a/src/Acme.Thermostat/Missing.cs\n+++ b/src/Acme.Thermostat/Missing.cs\n@@ -1,1 +1,1 @@\n-old line\n+new line\n";
+
+    var run = await RunWithAsync(_ => Task.FromResult(Result(ExecutionStatus.Succeeded, patch)));
+
+    Assert.Equal((RunStatus.Failed, false), (run.Status, run.Result!.Verified));
+    Assert.EndsWith("The patch did not apply to a clean checkout.", run.Result.Summary);
+  }
+
+  [Fact]
+  public void RunReportOf_WhenThereAreOpenQuestionsAndFailedScenarios_ShouldListThem()
+  {
+    var run = new Run { Id = 7, TicketKey = "ACME-101", RunType = "implement-ticket", PromptVersion = "v1", Executor = "fake", FactoryConfigCommit = "abc" };
+    var result = new RunResult { Summary = "Done.", OpenQuestions = ["Which unit?"], ScenarioFailures = ["night.feature: Night mode: expected 18"], GuardFindings = ["size: 12 lines"] };
+
+    var report = NightRunner.RunReportOf(run, result);
+
+    Assert.Contains("- Which unit?", report);
+    Assert.Contains("- Hidden scenario failed: night.feature: Night mode: expected 18", report);
+    Assert.Contains("- Patch guard: size: 12 lines", report);
+    Assert.DoesNotContain("- None", report);
   }
 }

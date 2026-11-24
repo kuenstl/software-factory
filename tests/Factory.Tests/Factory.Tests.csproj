@@ -15,7 +15,7 @@
     <Include>[Factory.Core]*,[Factory.Persistence]*,[Factory.Connectors]*,[Factory.Executors]*,[Factory.Web]*</Include>
     <ExcludeByFile>**/Migrations/*.cs</ExcludeByFile>
     <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
-    <Threshold>88,76</Threshold>
+    <Threshold>94,85</Threshold>
     <ThresholdType>line,branch</ThresholdType>
     <ThresholdStat>total</ThresholdStat>
     <CoverletOutputFormat>cobertura</CoverletOutputFormat>
@@ -28,6 +28,7 @@
     <PackageReference Include="Reqnroll.xUnit" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="coverlet.msbuild" PrivateAssets="all" />
+    <PackageReference Include="bunit" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Factory.Core\Factory.Core.csproj" />
