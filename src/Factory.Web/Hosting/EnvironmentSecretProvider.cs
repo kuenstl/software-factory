@@ -9,7 +9,7 @@ namespace Factory.Web.Hosting;
 /// </summary>
 public sealed class EnvironmentSecretProvider : ISecretProvider
 {
-  public const string Prefix = "FACTORY_SECRET_";
+  public const string Prefix = ChildEnvironment.SecretPrefix;
 
   public Task<string> GetSecretAsync(string name, CancellationToken ct = default)
   {

@@ -26,6 +26,9 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
       Connection = options.CliPath is null ? null : RuntimeConnection.ForStdio(options.CliPath),
       GitHubToken = token,
       UseLoggedInUser = token is null,
+      // Replaces the inherited environment of the runtime process and so of the agent's shell commands:
+      // the orchestrator's secrets stay behind (QUAL-001; CopilotClientOptions.Environment, SDK 1.0.34).
+      Environment = ChildEnvironment.Current(),
     });
     await client.StartAsync();
 

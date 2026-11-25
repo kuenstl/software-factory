@@ -1,0 +1,23 @@
+@REQ-012
+Feature: Patch guard
+  Every patch is checked before it is pushed. What the guard cannot read it
+  rejects, because git apply could still apply it.
+
+  Scenario Outline: A patch the guard cannot fully check is rejected
+    Given a patch that <change>
+    When the patch guard checks it for the implement-ticket run type
+    Then the patch is rejected because it "<reason>"
+
+    Examples:
+      | change                                                 | reason                         |
+      | changes factory/run-types.yaml without git headers     | is not part of a git diff      |
+      | changes a test file as a binary patch                  | as a binary patch              |
+      | moves a test file out of the tests                     | which is not a test file       |
+      | creates a symbolic link                                | a symbolic link                |
+      | changes .git/config                                    | which is git metadata          |
+      | changes src/AGENTS.md                                  | under the protected path       |
+
+  Scenario: A clean patch passes
+    Given a patch that changes src/Acme.Thermostat/Thermostat.cs
+    When the patch guard checks it for the implement-ticket run type
+    Then the patch guard finds nothing

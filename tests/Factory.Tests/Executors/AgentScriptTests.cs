@@ -137,6 +137,36 @@ public sealed class AgentScriptTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task RunScript_WhenTheTestsRewriteThePatch_ShouldRemoveItAndSayWhy()
+  {
+    var output = await RunScriptAsync("printf -- '--- a/factory/x\\n+++ b/factory/x\\n' > factory-out/patch.diff; echo 'agent rewrote it' > factory-out/run-report.md");
+
+    Assert.False(File.Exists(Path.Combine(output, "patch.diff")));
+    Assert.False(File.Exists(Path.Combine(output, "run-report.md")));
+    Assert.Contains("patch.diff changed while the tests ran", File.ReadAllText(Path.Combine(output, "agent-stderr.txt")));
+  }
+
+  [Fact]
+  public async Task RunScript_WhenTheTestsLeaveFilesOrRewriteTheAgentExitCode_ShouldPublishOnlyTheScriptsFiles()
+  {
+    var output = await RunScriptAsync("echo 7 > factory-out/agent-exit-code; echo x > factory-out/extra.txt");
+
+    Assert.Equal("0", File.ReadAllText(Path.Combine(output, "agent-exit-code")).Trim());
+    Assert.False(File.Exists(Path.Combine(output, "extra.txt")));
+    Assert.True(File.Exists(Path.Combine(output, "patch.diff")));
+  }
+
+  [Fact]
+  public async Task RunScript_WhenTheAgentsCodeSetsAGitFileSystemMonitor_ShouldNotRunItAndStillCollectThePatch()
+  {
+    var output = await RunScriptAsync("true", extra: "git config core.fsmonitor 'touch ../../fsmonitor-ran; false'");
+
+    Assert.False(File.Exists(Path.Combine(_temp.Path, "fsmonitor-ran")));
+    Assert.False(File.Exists(Path.Combine(Checkout, "..", "fsmonitor-ran")));
+    Assert.Contains("Hysteresis = 0.4", File.ReadAllText(Path.Combine(output, "patch.diff")));
+  }
+
+  [Fact]
   public async Task RunScript_WhenTheBaseCommitIsMissing_ShouldSayWhyAndNotRunTheAgent()
   {
     var output = await RunScriptAsync("true", baseCommit: "0123456789abcdef0123456789abcdef01234567");

@@ -20,6 +20,9 @@ public sealed class FakeExecutor : IExecutor
 
   public string Name => ExecutorName;
 
+  /// <summary>The fake answers at once.</summary>
+  public TimeSpan Overhead => TimeSpan.Zero;
+
   /// <summary>The ticket keys that have a canned patch.</summary>
   public static IReadOnlyList<string> CannedTickets { get; } = typeof(FakeExecutor).Assembly
     .GetManifestResourceNames()

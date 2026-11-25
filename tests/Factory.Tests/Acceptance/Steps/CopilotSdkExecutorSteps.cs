@@ -19,6 +19,10 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
   private ExecutionResult? _result;
   private TimeSpan? _timeout;
   private bool _quickTests;
+  private string? _testCommand;
+  private string? _secretVariable;
+
+  private string Marker => Path.Combine(_data.Path, "fsmonitor-ran");
 
   [Given(@"^a bundle for demo ticket (ACME-\d+) and a clean workspace of the demo repository$")]
   public async Task GivenABundleAndAWorkspace(string ticket)
@@ -92,13 +96,58 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
       "## Summary\nNot enough to go on.\n\n## Open questions\n- Which battery level counts as low?\n"));
   }
 
+  [Given("an agent whose code sets a git file system monitor and writes git hooks")]
+  public void GivenAnAgentThatPlantsGitCommands()
+  {
+    _quickTests = true;
+    _agent = new ScriptedAgent(async (r, h, _) =>
+    {
+      await ScriptedAgent.WriteAsync(r, h, "src/Acme.Thermostat/Notes.cs", "// note\n");
+      await ScriptedAgent.WriteAsync(r, h, ".git/hooks/pre-commit", "#!/bin/sh\n");
+      // What test code run through "dotnet test" could do, past the tool policy.
+      await File.AppendAllTextAsync(Path.Combine(r.WorkspacePath, ".git", "config"), $"[core]\n\tfsmonitor = touch '{Marker}'; false\n");
+    });
+  }
+
+  [Given("the orchestrator holds the development secret {string}")]
+  public void GivenADevelopmentSecret(string name)
+  {
+    _secretVariable = Factory.Web.Hosting.EnvironmentSecretProvider.VariableName(name + "-scenario-" + Guid.NewGuid().ToString("N"));
+    Environment.SetEnvironmentVariable(_secretVariable, "secret-value-" + _secretVariable);
+  }
+
+  [Given("an agent that changes a file")]
+  public void GivenAnAgentThatChangesAFile() =>
+    _agent = new ScriptedAgent((r, h, _) => ScriptedAgent.WriteAsync(r, h, "src/Acme.Thermostat/Notes.cs", "// note\n"));
+
+  [Given("the test command prints its environment")]
+  public void GivenTheTestCommandPrintsTheEnvironment() => _testCommand = "bash -c env";
+
+  [Then("the file system monitor never ran")]
+  public void ThenTheMonitorNeverRan()
+  {
+    Assert.False(File.Exists(Marker));
+    Assert.Contains("+++ b/src/Acme.Thermostat/Notes.cs", _result!.Patch);
+  }
+
+  [Then(@"^the write to (\S+) was denied$")]
+  public void ThenTheWriteWasDenied(string path) =>
+    Assert.Contains(_agent!.Decisions, d => d.Request.Path == path && !d.Decision.Allowed);
+
+  [Then("the test output does not contain the secret")]
+  public void ThenTheTestOutputHasNoSecret()
+  {
+    Assert.Contains("GIT_TERMINAL_PROMPT=0", _result!.Tests.Output);
+    Assert.DoesNotContain("secret-value-", _result.Tests.Output);
+  }
+
   [When("the Copilot SDK executor runs the bundle")]
   public async Task WhenTheExecutorRuns()
   {
     var bundle = _bundle!;
     var manifest = bundle.Manifest with
     {
-      TestCommand = _quickTests ? "git --version" : bundle.Manifest.TestCommand,
+      TestCommand = _testCommand ?? (_quickTests ? "git --version" : bundle.Manifest.TestCommand),
       Budget = _timeout is { } timeout ? bundle.Manifest.Budget with { Timeout = timeout } : bundle.Manifest.Budget,
     };
     var executor = new CopilotSdkExecutor(_agent!, new CopilotSdkOptions(), TimeProvider.System);
@@ -156,6 +205,11 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
     if (_source is not null)
     {
       await _source.DisposeAsync();
+    }
+
+    if (_secretVariable is not null)
+    {
+      Environment.SetEnvironmentVariable(_secretVariable, null);
     }
 
     _config.Dispose();

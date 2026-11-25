@@ -77,6 +77,9 @@ public sealed class TeamCityExecutor(
 
   public string Name => ExecutorName;
 
+  /// <summary>The queue allowance and the test timeout (REQ-014 AC13), and a last poll and the artifact downloads.</summary>
+  public TimeSpan Overhead => options.QueueAllowance + options.TestTimeout + options.PollInterval + TimeSpan.FromMinutes(5);
+
   public async Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
   {
     var manifest = bundle.Manifest;
@@ -130,6 +133,11 @@ public sealed class TeamCityExecutor(
     if (agentExit is not 0 and not AgentFiles.TimedOut && stderr.Length > 0)
     {
       report = report with { Summary = $"{report.Summary} The agent exited with {agentExit}: {stderr}" };
+    }
+    else if (agentExit == 0 && patch.Length == 0 && stderr.Length > 0)
+    {
+      // The script removed a patch the tests changed, or found .git replaced: it says so on stderr.
+      report = report with { Summary = $"{report.Summary} The build published no patch: {stderr}" };
     }
 
     if (agentExit == AgentFiles.TimedOut)

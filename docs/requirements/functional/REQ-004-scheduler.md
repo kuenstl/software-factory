@@ -17,6 +17,7 @@ As a team, I want planned runs to start by themselves in the night window, so th
 5. At most `maxParallelRuns` runs are running at once; runs start in the order they were planned.
 6. A run that throws is marked Failed with category infrastructure; the scheduler carries on with the next run.
 7. Each run gets its own bundle, workspace and verification checkout under the data directory.
+8. The executor's own limits decide first: the orchestrator stops an executor only after the run's timeout plus the executor's overhead (its test command, a build queue); the run then ends `TimedOut`.
 
 ### Business rules
 

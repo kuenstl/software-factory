@@ -17,6 +17,7 @@ As a developer, I want each successful run to become a pull request linked to it
 5. Every one of these writes goes through the single audited outbound write path (QUAL-006).
 6. The pull request's title is `<ticket>: <summary> (run <id>)` and its description is the run report (summary, steps, open questions, scenario score, tests).
 7. A rejected, failed, blocked or stopped run pushes nothing.
+8. When publishing fails part way (for example the Jira comment after the pull request opened), the run ends `Failed` with category infrastructure, and the branch and pull request already created are recorded on the run.
 
 ### Business rules
 

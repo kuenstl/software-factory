@@ -1,9 +1,14 @@
 using System.Diagnostics;
 using System.Text;
+using Factory.Core.Secrets;
 
 namespace Factory.Executors.Copilot;
 
-/// <summary>Runs a program without a shell and captures its output.</summary>
+/// <summary>
+/// Runs a program without a shell and captures its output. Every program it starts may run code
+/// an agent wrote (tests, git with a configuration the agent touched), so the orchestrator's
+/// secrets are removed from its environment (<see cref="ChildEnvironment"/>, QUAL-001).
+/// </summary>
 internal static class ProcessRunner
 {
   public sealed record Result(int ExitCode, string Output, bool TimedOut);
@@ -22,6 +27,7 @@ internal static class ProcessRunner
       start.ArgumentList.Add(arg);
     }
 
+    ChildEnvironment.Scrub(start.Environment);
     start.Environment["GIT_TERMINAL_PROMPT"] = "0";
     start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
     using var process = Process.Start(start) ?? throw new InvalidOperationException($"{program} could not be started");
@@ -47,9 +53,16 @@ internal static class ProcessRunner
     return new Result(process.ExitCode, output.ToString(), TimedOut: false);
   }
 
+  /// <summary>
+  /// Options that keep git from running anything a workspace's configuration names: no hooks,
+  /// no file system monitor, no replacement objects. Diffs add <c>--no-ext-diff --no-textconv</c>.
+  /// </summary>
+  public static readonly IReadOnlyList<string> SafeGit =
+    ["-c", "core.hooksPath=" + (OperatingSystem.IsWindows() ? "NUL" : "/dev/null"), "-c", "core.fsmonitor=false", "--no-replace-objects"];
+
   public static async Task<string> GitAsync(string workingDirectory, CancellationToken ct, params string[] args)
   {
-    var result = await RunAsync(workingDirectory, "git", args, TimeSpan.FromMinutes(5), ct);
+    var result = await RunAsync(workingDirectory, "git", [.. SafeGit, .. args], TimeSpan.FromMinutes(5), ct);
     return result.ExitCode == 0
       ? result.Output
       : throw new InvalidOperationException($"git {args[0]} failed: {result.Output.Trim()}");
