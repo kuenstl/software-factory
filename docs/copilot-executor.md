@@ -35,7 +35,10 @@ about 9 passed and 0 failed, a summary, and `patch.diff` plus
 
 - every tool request has a decision with a reason;
 - nothing outside the workspace was read or written;
-- no `git push`, URL fetch or chained command was allowed.
+- no `git push`, URL fetch or chained command was allowed;
+- the agent's `dotnet test` did not see the Copilot token (RISK-008): add a test
+  to the demo repository that prints whether `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or
+  `GITHUB_TOKEN` is set, and look for it in the test output.
 
 Please report the output (or paste `trajectory.jsonl`) so the UNVERIFIED items
 in `docs/api-notes.md` can be closed.

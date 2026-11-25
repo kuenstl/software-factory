@@ -11,13 +11,18 @@ Feature: Risk-based review of factory pull requests
 
   @REQ-007
   Scenario: The hunks of a pull request are sorted by risk
-    Then the review of the v1 pull request lists 3 hunks with the tiers medium, medium, low
+    Then the review of the v1 pull request lists 3 hunks with the tiers high, medium, medium
     And the hunk that changes EffectiveTarget has the method EffectiveTarget as its context
 
   @REQ-007
-  Scenario: The risk zone wins over the reviewer's classification
-    Then the hunk that declares NightEnd in the v1 pull request is medium from the zone "Production code."
+  Scenario: The reviewer can raise a hunk above its risk zone
+    Then the hunk that declares NightEnd in the v1 pull request is high, raised by the reviewer above the zone "Production code."
     And the reviewer classified it high
+
+  @REQ-007
+  Scenario: The reviewer cannot lower a hunk below its risk zone
+    Then the hunk that changes EffectiveTarget in the v1 pull request is medium from the zone "Production code."
+    And the reviewer classified that hunk low
 
   @REQ-007
   Scenario: Only findings both passes agree on are kept

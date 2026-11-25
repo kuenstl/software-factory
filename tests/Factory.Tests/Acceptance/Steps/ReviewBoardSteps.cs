@@ -2,6 +2,7 @@ using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Outbound;
 using Factory.Core.Ports;
+using Factory.Core.Review;
 using Factory.Persistence;
 using Factory.Web.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +45,24 @@ public sealed class ReviewBoardSteps(DemoContext demo)
     Assert.Equal(tier, hunk.Tier.ToString().ToLowerInvariant());
     Assert.Equal($"zone: {zone}", hunk.TierSource);
   }
+
+  [Then(@"^the hunk that declares (\w+) in the (v\d) pull request is (\w+), raised by the reviewer above the zone ""(.+)""$")]
+  public async Task ThenTheHunkIsRaisedAboveTheZone(string name, string version, string tier, string zone)
+  {
+    var hunk = await HunkDeclaringAsync(name, version);
+    Assert.Equal((tier, ReviewRules.RaisedPrefix + zone), (hunk.Tier.ToString().ToLowerInvariant(), hunk.TierSource));
+  }
+
+  [Then(@"^the hunk that changes (\w+) in the (v\d) pull request is (\w+) from the zone ""(.+)""$")]
+  public async Task ThenTheHunkThatChangesIsFromTheZone(string member, string version, string tier, string zone)
+  {
+    var hunk = await HunkChangingAsync(member, version);
+    Assert.Equal((tier, $"zone: {zone}"), (hunk.Tier.ToString().ToLowerInvariant(), hunk.TierSource));
+  }
+
+  [Then(@"^the reviewer classified that hunk (\w+)$")]
+  public async Task ThenTheReviewerClassifiedThatHunk(string tier) =>
+    Assert.Equal(tier, (await HunkChangingAsync("EffectiveTarget", "v1")).ReviewerTier?.ToString().ToLowerInvariant());
 
   [Then(@"^the reviewer classified it (\w+)$")]
   public async Task ThenTheReviewerClassifiedIt(string tier) =>
@@ -165,6 +184,9 @@ public sealed class ReviewBoardSteps(DemoContext demo)
     var branch = runs.Single(r => r.PromptVersion == version && r.TicketKey == "ACME-101").Result!.Branch;
     return (await Reviews.LoadBoardAsync()).Single(e => e.PullRequest.FromBranch == branch);
   }
+
+  private async Task<ReviewedHunk> HunkChangingAsync(string member, string version) =>
+    (await EntryAsync(version)).Review!.Hunks.Single(h => h.FilePath.StartsWith("src/", StringComparison.Ordinal) && h.Diff.Split('\n').Any(l => l.StartsWith('+') && l.Contains($" {member}(", StringComparison.Ordinal)));
 
   private async Task<ReviewedHunk> HunkDeclaringAsync(string name, string version) =>
     (await EntryAsync(version)).Review!.Hunks.Single(h => h.Diff.Split('\n').Any(l => l.StartsWith('+') && l.Contains($" {name} = ")));

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Factory.Core.Configuration;
+using Factory.Core.Secrets;
 
 namespace Factory.Web.Hosting;
 
@@ -25,17 +26,8 @@ public sealed class GitConfigVersionSource : IConfigVersionSource
   // Returns git's output, or null when git fails (not a repository, git missing).
   private static async Task<string?> GitAsync(string directory, CancellationToken ct, params string[] args)
   {
-    var start = new ProcessStartInfo("git")
-    {
-      WorkingDirectory = directory,
-      RedirectStandardOutput = true,
-      RedirectStandardError = true,
-      UseShellExecute = false,
-    };
-    foreach (var arg in args)
-    {
-      start.ArgumentList.Add(arg);
-    }
+    // Isolated (ADR-0018): agent code running as this account may have written ~/.gitconfig.
+    var start = GitIsolation.StartInfo(directory, args, scrubSecrets: true);
 
     try
     {

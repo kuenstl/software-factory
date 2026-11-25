@@ -73,6 +73,23 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhenTheRunReportIsASymbolicLink_ShouldNotReadWhatItPointsAt()
+  {
+    // The agent's code (not a policed write) plants the link: ADR-0018.
+    var secret = Path.Combine(_bundles.Path, "orchestrator-secret.txt");
+    File.WriteAllText(secret, "## Summary\nthe orchestrator's secret\n");
+    var agent = new ScriptedAgent((r, _, _) =>
+    {
+      File.CreateSymbolicLink(Path.Combine(r.WorkspacePath, ".factory", "run-report.md"), secret);
+      return Task.CompletedTask;
+    });
+
+    var result = await Executor(agent).ExecuteAsync(Bundle(), Workspace(), CancellationToken.None);
+
+    Assert.Equal("The run report was a symbolic link and was not read.", result.Report.Summary);
+  }
+
+  [Fact]
   public async Task ExecuteAsync_WhenTheReportHasQuestionsAndSteps_ShouldReadThem()
   {
     var agent = new ScriptedAgent((r, h, _) => ScriptedAgent.WriteAsync(r, h, ".factory/run-report.md",

@@ -14,7 +14,7 @@ public sealed class GitPatchedFiles : IPatchedFiles
     await ProcessRunner.GitAsync(directory, ct, "checkout", "--quiet", "--detach", baseCommit);
     var patchFile = directory.TrimEnd(Path.DirectorySeparatorChar) + ".patch";
     await File.WriteAllTextAsync(patchFile, patch, ct);
-    var apply = await ProcessRunner.RunAsync(directory, "git", ["apply", "--whitespace=nowarn", patchFile], TimeSpan.FromMinutes(2), ct);
+    var apply = await ProcessRunner.RunGitAsync(directory, ["apply", "--whitespace=nowarn", patchFile], TimeSpan.FromMinutes(2), ct);
     if (apply.ExitCode != 0)
     {
       return new Dictionary<string, string>();

@@ -4,7 +4,8 @@ namespace Factory.Core.Guard;
 /// The one rule for protected paths, used by the patch guard (REQ-012 AC6) and by the
 /// executors' tool policy (REQ-014 AC6), so both decide the same way: a protected folder
 /// such as <c>factory/</c> and a protected file such as <c>AGENTS.md</c> match in any
-/// folder. Case is ignored, because the orchestrator may run on a file system that ignores it.
+/// folder, and <c>*.runsettings</c> matches every file with that extension. Case is ignored,
+/// because the orchestrator may run on a file system that ignores it.
 /// </summary>
 public static class ProtectedPaths
 {
@@ -18,7 +19,9 @@ public static class ProtectedPaths
     path.Replace('\\', '/').Split('/').Any(part => part.Equals(".git", StringComparison.OrdinalIgnoreCase));
 
   private static bool IsUnder(string path, string protectedPath) =>
-    protectedPath.EndsWith('/')
+    protectedPath.StartsWith("*.", StringComparison.Ordinal)
+      ? path.EndsWith(protectedPath[1..], StringComparison.OrdinalIgnoreCase)
+      : protectedPath.EndsWith('/')
       ? path.StartsWith(protectedPath, StringComparison.OrdinalIgnoreCase)
         || path.Contains("/" + protectedPath, StringComparison.OrdinalIgnoreCase)
         || (path + "/").Equals(protectedPath, StringComparison.OrdinalIgnoreCase)

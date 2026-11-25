@@ -136,7 +136,7 @@ After a run, the orchestrator applies the patch to a clean checkout, runs the te
 
 For each pull request the review engine:
 1. Fetches the diff from Bitbucket and splits it into hunks with the surrounding function or method.
-2. Assigns a tier per hunk: from `risk-zones.yaml` first, then an AI classification (bug risk, missing tests, spec deviation). The zone always wins over the AI. Change size and test changes are additional signals.
+2. Assigns a tier per hunk: from `risk-zones.yaml` first, then an AI classification (bug risk, missing tests, spec deviation). The zone sets the least tier: the AI may raise it, never lower it (ADR-0018). Change size and test changes are additional signals.
 3. Runs a **fresh-context reviewer** session that never saw the implementation. It gets the hunk, its context, the matching spec section and the acceptance criteria.
 4. Runs a second independent pass (different model or a reordered prompt) and only keeps findings both passes agree on.
 5. Posts one Bitbucket comment per kept finding, anchored to the line, with severity and reason. Posting is a separate, explicit action in the UI (and optional auto-post per tier).

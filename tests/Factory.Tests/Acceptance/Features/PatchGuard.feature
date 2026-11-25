@@ -16,6 +16,13 @@ Feature: Patch guard
       | creates a symbolic link                                | a symbolic link                |
       | changes .git/config                                    | which is git metadata          |
       | changes src/AGENTS.md                                  | under the protected path       |
+      | changes Directory.Build.props                          | under the protected path       |
+      | changes tests/ci.runsettings                           | under the protected path       |
+
+  Scenario: A build setting that switches tests off is rejected
+    Given a patch that switches the tests off in src/Acme.Thermostat/Acme.Thermostat.csproj
+    When the patch guard checks it for the implement-ticket run type
+    Then the patch is rejected because it "changes which tests run in src/Acme.Thermostat/Acme.Thermostat.csproj"
 
   Scenario: A clean patch passes
     Given a patch that changes src/Acme.Thermostat/Thermostat.cs

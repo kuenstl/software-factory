@@ -3,6 +3,9 @@ using Factory.Web.Components;
 using Factory.Web.Hosting;
 using Microsoft.AspNetCore.Authorization;
 
+// First, before any secret is read: agent code runs as this account (ADR-0018).
+var hardened = ProcessHardening.Apply();
+
 var builder = WebApplication.CreateBuilder(args);
 
 var mode = builder.Configuration.GetValue(FactoryOptions.Section + ":" + nameof(FactoryOptions.Mode), FactoryMode.Demo);
@@ -28,6 +31,10 @@ builder.Services.AddRazorComponents()
   .AddInteractiveServerComponents();
 
 var app = builder.Build();
+if (OperatingSystem.IsLinux() && !hardened)
+{
+  app.Logger.LogWarning("The process could not be made non-dumpable; agent code running as this account can read its environment and memory (ADR-0018)");
+}
 
 if (!app.Environment.IsDevelopment())
 {

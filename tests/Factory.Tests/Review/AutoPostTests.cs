@@ -27,9 +27,9 @@ public sealed class AutoPostTests : IDisposable
   }
 
   [Fact]
-  public async Task ReviewAsync_WhenAutoPostListsMedium_ShouldPostOnlyTheMediumFindingsAsTheFactory()
+  public async Task ReviewAsync_WhenAutoPostListsHigh_ShouldPostOnlyTheHighFindingsAsTheFactory()
   {
-    _config.Replace("risk-zones.yaml", "autoPost: []", "autoPost: [medium]");
+    _config.Replace("risk-zones.yaml", "autoPost: []", "autoPost: [high]");
     using var app = new DemoApp { ConfigDirectory = _config.Directory };
     var services = app.Services;
     var refinements = services.GetRequiredService<RefinementService>();
@@ -48,7 +48,8 @@ public sealed class AutoPostTests : IDisposable
     var entry = Assert.Single(await services.GetRequiredService<ReviewService>().LoadBoardAsync());
     var comment = Assert.Single(((InMemoryBitbucket)services.GetRequiredService<ISourceControl>()).CommentsOf(entry.PullRequest.Id));
     Assert.Equal(new CommentAnchor("src/Acme.Thermostat/Thermostat.cs", 13), comment.Anchor);
-    Assert.Equal((FindingStatus.Posted, NightRunner.Actor), (entry.Findings.Single(f => f.Tier == RiskTier.Medium).Status, entry.Findings.Single(f => f.Tier == RiskTier.Medium).PostedBy!));
-    Assert.Equal(FindingStatus.Open, entry.Findings.Single(f => f.Tier == RiskTier.Low).Status);
+    // The night-end finding: its hunk is medium by zone and raised to high by the reviewer (ADR-0018).
+    Assert.Equal((FindingStatus.Posted, NightRunner.Actor), (entry.Findings.Single(f => f.Tier == RiskTier.High).Status, entry.Findings.Single(f => f.Tier == RiskTier.High).PostedBy!));
+    Assert.Equal(FindingStatus.Open, entry.Findings.Single(f => f.Tier == RiskTier.Medium).Status);
   }
 }

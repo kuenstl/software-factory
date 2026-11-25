@@ -13,8 +13,12 @@ public interface ISourceControl
   /// Outbound write: creates <paramref name="branch"/> from <paramref name="baseBranch"/> with one
   /// commit that applies <paramref name="patch"/>. Only the orchestrator pushes.
   /// </summary>
-  /// <exception cref="InvalidOperationException">The branch already exists (it is never overwritten), the base branch does not exist, or the patch does not apply.</exception>
-  Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, CancellationToken ct = default);
+  /// <param name="baseCommit">
+  /// The commit of <paramref name="baseBranch"/> the patch was verified on; the new commit's parent
+  /// (REQ-005, ADR-0018). <c>null</c> uses the branch's tip.
+  /// </param>
+  /// <exception cref="InvalidOperationException">The branch already exists (it is never overwritten), the base branch or commit does not exist, or the patch does not apply.</exception>
+  Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, CancellationToken ct = default);
 
   /// <summary>Open pull requests, newest first.</summary>
   Task<IReadOnlyList<PullRequest>> ListPullRequestsAsync(RepositoryRef repo, CancellationToken ct = default);

@@ -1,0 +1,11 @@
+{
+  "id": 2001,
+  "buildTypeId": "SoftwareFactory_AiRun",
+  "number": "17",
+  "status": "SUCCESS",
+  "state": "running",
+  "branchName": "factory/ACME-101-1",
+  "href": "/app/rest/builds/id:2001",
+  "webUrl": "https://teamcity.example.test/viewLog.html?buildId=2001",
+  "statusText": "Step 1/1"
+}

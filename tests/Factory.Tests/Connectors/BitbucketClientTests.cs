@@ -139,6 +139,16 @@ public class BitbucketClientTests
   }
 
   [Fact]
+  public async Task PushBranchAsync_WhenTheBaseCommitIsGiven_ShouldHandItToThePusher()
+  {
+    const string verified = "0123456789abcdef0123456789abcdef01234567";
+
+    await _bitbucket.PushBranchAsync(Acme, "factory/ACME-101-1", "main", "patch", "ACME-101 night mode", verified);
+
+    Assert.Equal(verified, _git.BaseCommit);
+  }
+
+  [Fact]
   public async Task AnyCall_WhenSent_ShouldCarryTheTokenAsBearerHeader()
   {
     _http.Expect(HttpMethod.Get, $"{Repo}/pull-requests/7", HttpStatusCode.OK, "bitbucket/pull-request-7.json");
@@ -154,10 +164,11 @@ public class BitbucketClientTests
     public string? Token { get; private set; }
     public string? Branch { get; private set; }
     public string? BaseBranch { get; private set; }
+    public string? BaseCommit { get; private set; }
 
-    public Task<string> PushAsync(string remoteUrl, string? token, string branch, string baseBranch, string patch, string commitMessage, CancellationToken ct)
+    public Task<string> PushAsync(string remoteUrl, string? token, string branch, string baseBranch, string? baseCommit, string patch, string commitMessage, CancellationToken ct)
     {
-      (RemoteUrl, Token, Branch, BaseBranch) = (remoteUrl, token, branch, baseBranch);
+      (RemoteUrl, Token, Branch, BaseBranch, BaseCommit) = (remoteUrl, token, branch, baseBranch, baseCommit);
       return Task.FromResult("abc123");
     }
   }

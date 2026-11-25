@@ -11,7 +11,7 @@ As a reviewer, I want factory pull requests split into hunks sorted by risk with
 ### Acceptance criteria
 
 1. The review engine fetches the diff from Bitbucket and splits it into hunks with the surrounding function or method.
-2. Each hunk gets a tier from `factory/risk-zones.yaml` first, then from an AI classification (bug risk, missing tests, spec deviation); the zone always wins. Change size and test changes are additional signals.
+2. Each hunk gets a tier from `factory/risk-zones.yaml` first, then from an AI classification (bug risk, missing tests, spec deviation); the zone's tier is the least the hunk gets: the reviewer may raise it, never lower it (ADR-0018). Change size and test changes are additional signals.
 3. A fresh-context reviewer session that never saw the implementation reviews each hunk with its context, the matching spec section and the acceptance criteria.
 4. A second independent pass (different model or reordered prompt) runs; only findings both passes agree on are kept.
 5. The review board lists open factory pull requests, hunks sorted by risk, and findings the user can accept or dismiss.
@@ -26,7 +26,9 @@ As a reviewer, I want factory pull requests split into hunks sorted by risk with
 
 ### Business rules
 
-- A hunk's tier is the tier of the first risk zone its file matches. Only when no zone matches does the reviewer's classification decide; without either, a hunk of more than 40 changed lines is medium, any other low.
+- A hunk's tier is the tier of the first risk zone its file matches, or the reviewer's tier when that is higher (shown as raised by the reviewer). When no zone matches, the reviewer's classification decides; without either, a hunk of more than 40 changed lines is medium, any other low.
+- Build, package and CI files (`*.csproj`, `*.props`, `*.targets`, `*.runsettings`, `nuget.config`, `global.json`, `.teamcity/`, `.github/`) are a high zone in the demo configuration.
+- Review diffs are read like the patch guard reads them: git's quoted paths and paths with spaces name the right file.
 - Change size (changed lines) and test changes ("changes tests", or "no test changed in this pull request" for production code) are shown as signals and order hunks within a tier.
 - Hunks are sorted by tier (high first), then by kept findings, then by changed lines, then by path.
 - Two findings agree when both passes report them on the same file within 2 lines of each other. The kept finding has the lower of the two severities and the first pass's reason and category. A finding only one pass reports is dropped and counted.
