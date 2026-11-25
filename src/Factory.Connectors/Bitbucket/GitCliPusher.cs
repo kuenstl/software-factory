@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace Factory.Connectors.Bitbucket;
@@ -54,7 +53,8 @@ public sealed partial class GitCliPusher(BitbucketOptions options) : IGitPusher
     }
   }
 
-  private static void RequireBranchName(string name)
+  /// <summary>Refuses option-like names and anything git would not accept as a branch.</summary>
+  internal static void RequireBranchName(string name)
   {
     // Rejects option-like names ("-x") and anything git would not accept as a branch.
     if (!BranchName().IsMatch(name) || name.Contains("..", StringComparison.Ordinal) || name.EndsWith(".lock", StringComparison.Ordinal) || name.EndsWith('/'))
@@ -63,7 +63,7 @@ public sealed partial class GitCliPusher(BitbucketOptions options) : IGitPusher
     }
   }
 
-  private static void DeleteFolder(string folder)
+  internal static void DeleteFolder(string folder)
   {
     try
     {
@@ -84,52 +84,4 @@ public sealed partial class GitCliPusher(BitbucketOptions options) : IGitPusher
 
   [GeneratedRegex(@"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")]
   private static partial Regex BranchName();
-
-  private sealed class GitRunner(string folder, string? token)
-  {
-    public async Task<string> RunAsync(CancellationToken ct, params string[] args) =>
-      await TryAsync(ct, args) is { } error
-        ? throw new InvalidOperationException($"git {args[0]} failed: {error}")
-        : _lastOutput;
-
-    private string _lastOutput = "";
-    private string _lastRawError = "";
-
-    /// <summary>Whether the last failed command's unmasked output contains <paramref name="text"/>.</summary>
-    public bool LastErrorContains(string text) => _lastRawError.Contains(text, StringComparison.Ordinal);
-
-    /// <returns><c>null</c> on success, otherwise git's error output (token masked).</returns>
-    public async Task<string?> TryAsync(CancellationToken ct, params string[] args)
-    {
-      var start = new ProcessStartInfo("git")
-      {
-        WorkingDirectory = folder,
-        RedirectStandardOutput = true,
-        RedirectStandardError = true,
-        UseShellExecute = false,
-      };
-      foreach (var arg in args)
-      {
-        start.ArgumentList.Add(arg);
-      }
-
-      start.Environment["GIT_TERMINAL_PROMPT"] = "0";
-      if (!string.IsNullOrEmpty(token))
-      {
-        start.Environment["GIT_CONFIG_COUNT"] = "1";
-        start.Environment["GIT_CONFIG_KEY_0"] = "http.extraHeader";
-        start.Environment["GIT_CONFIG_VALUE_0"] = "Authorization: Bearer " + token;
-      }
-
-      using var process = Process.Start(start) ?? throw new InvalidOperationException("git could not be started; is it installed on the orchestrator?");
-      var stdout = process.StandardOutput.ReadToEndAsync(ct);
-      var stderr = process.StandardError.ReadToEndAsync(ct);
-      await process.WaitForExitAsync(ct);
-      _lastOutput = await stdout;
-      _lastRawError = (await stderr + _lastOutput).Trim();
-      return process.ExitCode == 0 ? null : Mask(_lastRawError);
-    }
-
-    private string Mask(string text) => string.IsNullOrEmpty(token) ? text : text.Replace(token, "***", StringComparison.Ordinal);
-  }
 }

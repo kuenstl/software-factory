@@ -27,8 +27,9 @@ public class FactoryOptions
   public string ConfigDirectory { get; set; } = "../../factory";
 
   /// <summary>
-  /// The local git repository the orchestrator keeps in sync with Bitbucket (ADR-0010). Agents read
-  /// it for the impact analysis and executors clone from it. The default is the demo repository.
+  /// Demo mode only: the folder the demo source mirror is copied from (ADR-0010). The default is the
+  /// demo repository. Outside demo mode the mirror is fetched from Bitbucket into
+  /// <c>&lt;DataDirectory&gt;/mirror</c> and this setting is not used (REQ-017).
   /// </summary>
   public string SourceRepository { get; set; } = "../../samples/demo-repo";
 

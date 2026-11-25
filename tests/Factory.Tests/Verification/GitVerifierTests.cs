@@ -47,7 +47,7 @@ public sealed class GitVerifierTests : IAsyncLifetime
     var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-101")!, "ACME-101");
 
     Assert.True(result.PatchApplied);
-    Assert.Equal((9, 0), (result.Tests.Passed, result.Tests.Failed));
+    Assert.Equal((10, 0), (result.Tests.Passed, result.Tests.Failed));
     Assert.Equal((3, 3), (result.ScenariosPassed, result.Scenarios.Count));
   }
 

@@ -48,7 +48,11 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<AttentionSource>();
     services.AddSingleton<OutboundWriter>();
     services.AddSingleton<RefinementService>();
-    var sourceRepository = Path.GetFullPath(options.SourceRepository, contentRoot);
+    // The mirror is always <DataDirectory>/mirror (REQ-017). Demo mode fills it from
+    // SourceRepository; otherwise it is fetched from Bitbucket and the agents read it.
+    var mirrorFolder = new SourceMirrorFolder(Path.Combine(dataDirectory, "mirror"));
+    services.AddSingleton(mirrorFolder);
+    var sourceRepository = options.Mode == FactoryMode.Demo ? Path.GetFullPath(options.SourceRepository, contentRoot) : mirrorFolder.Path;
     services.AddSingleton(new BundleStore(Path.Combine(dataDirectory, "bundles")));
     services.AddSingleton<BundleLinks>();
 
@@ -62,7 +66,7 @@ public static class FactoryServiceCollectionExtensions
     // The risk-based review (REQ-007): the Copilot reviewer when enabled, else the demo reviewer.
     services.AddSingleton<ReviewService>();
     services.AddSingleton<IPatchedFiles, GitPatchedFiles>();
-    services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, Path.Combine(dataDirectory, "mirror")));
+    services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, mirrorFolder.Path));
 
     // The Copilot SDK executor (REQ-014), in any mode, when configured. It gets the secret
     // provider only for the Copilot token; it never sees Jira, Bitbucket or TeamCity tokens.
@@ -128,6 +132,12 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton(bitbucket);
     services.AddSingleton(teamCity);
     services.AddSingleton<IGitPusher, GitCliPusher>();
+    // The source mirror fetches with the orchestrator's Bitbucket token (REQ-017, ADR-0018).
+    var factory = Bind<FactoryOptions>(configuration, FactoryOptions.Section);
+    var repo = new RepositoryRef(factory.BitbucketProjectKey, factory.BitbucketRepositorySlug);
+    services.Replace(ServiceDescriptor.Singleton<ISourceMirror>(sp => new BitbucketSourceMirror(
+      sp.GetRequiredService<BitbucketClient>().CloneUrl(repo), sp.GetRequiredService<SourceMirrorFolder>().Path,
+      sp.GetRequiredService<ISecretProvider>(), bitbucket)));
 
     services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
       .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
@@ -181,3 +191,6 @@ public static class FactoryServiceCollectionExtensions
     where T : new() =>
     configuration.GetSection(section).Get<T>() ?? new T();
 }
+
+/// <summary>Where the orchestrator keeps its source mirror: <c>&lt;DataDirectory&gt;/mirror</c> (REQ-017).</summary>
+public sealed record SourceMirrorFolder(string Path);
