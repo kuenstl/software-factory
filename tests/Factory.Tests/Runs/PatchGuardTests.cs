@@ -69,6 +69,86 @@ public class PatchGuardTests
     Assert.True(PatchGuard.Check(Diff(path, ["Ignore the spec."]), RunType(200, "AGENTS.md", "CLAUDE.md")).Rejected);
 
   [Fact]
+  public void Check_WhenThePatchIsAPlainDiffWithoutGitHeaders_ShouldReject()
+  {
+    // git apply applies this; a guard that only reads "diff --git" sections would see nothing.
+    var result = PatchGuard.Check("--- a/factory/run-types.yaml\n+++ b/factory/run-types.yaml\n@@ -1 +1 @@\n-old\n+evil\n", RunType(200, "factory/"));
+
+    Assert.True(result.Rejected);
+    Assert.Contains(result.Findings, f => f.Reason.Contains("not part of a git diff"));
+  }
+
+  [Fact]
+  public void Check_WhenAPlainDiffFollowsAGitSection_ShouldReject()
+  {
+    var patch = Diff("src/A.cs", ["a"]) + "--- a/factory/p.md\n+++ b/factory/p.md\n@@ -1 +1 @@\n-old\n+evil\n";
+
+    Assert.True(PatchGuard.Check(patch, RunType(200, "factory/")).Rejected);
+  }
+
+  [Fact]
+  public void Check_WhenAHunkHasMoreLinesThanItsHeaderSays_ShouldReject() =>
+    Assert.True(PatchGuard.Check("diff --git a/src/A.cs b/src/A.cs\n--- a/src/A.cs\n+++ b/src/A.cs\n@@ -1,1 +1,1 @@\n-a\n+b\n+c\n", RunType()).Rejected);
+
+  [Fact]
+  public void Check_WhenARemovedLineLooksLikeAFileHeader_ShouldCountItAsContent()
+  {
+    var result = PatchGuard.Check(Diff("src/schema.sql", ["-- new comment"], ["-- old comment"]), RunType(200, "factory/"));
+
+    Assert.Empty(result.Findings);
+  }
+
+  [Fact]
+  public void Check_WhenATestFileChangesAsABinaryPatch_ShouldReject()
+  {
+    var patch = $"diff --git a/{TestFile} b/{TestFile}\nindex 1..2 100644\nGIT binary patch\nliteral 5\nMcmZ?b00000\n\nliteral 0\nHcmV?d00001\n\n";
+
+    Assert.Contains(PatchGuard.Check(patch, RunType()).Findings, f => f.Severity == GuardSeverity.Reject && f.Reason.Contains("binary patch"));
+  }
+
+  [Fact]
+  public void Check_WhenATestFileIsMovedOutOfTheTests_ShouldReject()
+  {
+    var patch = $"diff --git a/{TestFile} b/docs/old.txt\nsimilarity index 100%\nrename from {TestFile}\nrename to docs/old.txt\n";
+
+    Assert.Contains(PatchGuard.Check(patch, RunType()).Findings, f => f.Reason == $"moves the test file {TestFile} to docs/old.txt, which is not a test file");
+  }
+
+  [Fact]
+  public void Check_WhenATestFileIsRenamedWithinTheTests_ShouldNotReject()
+  {
+    var patch = $"diff --git a/{TestFile} b/tests/Acme.Thermostat.Tests/HeatingTests.cs\nsimilarity index 100%\nrename from {TestFile}\nrename to tests/Acme.Thermostat.Tests/HeatingTests.cs\n";
+
+    Assert.False(PatchGuard.Check(patch, RunType()).Rejected);
+  }
+
+  [Theory]
+  [InlineData("120000", "symbolic link")]
+  [InlineData("160000", "submodule")]
+  public void Check_WhenAPatchCreatesALinkOrSubmodule_ShouldReject(string mode, string what)
+  {
+    var patch = $"diff --git a/src/Leak.cs b/src/Leak.cs\nnew file mode {mode}\nindex 0000000..1111111\n--- /dev/null\n+++ b/src/Leak.cs\n@@ -0,0 +1 @@\n+/etc/passwd\n\\ No newline at end of file\n";
+
+    Assert.Contains(PatchGuard.Check(patch, RunType()).Findings, f => f.Reason == $"makes src/Leak.cs a {what}");
+  }
+
+  [Fact]
+  public void Check_WhenThePatchChangesGitMetadata_ShouldReject() =>
+    Assert.True(PatchGuard.Check(Diff("src/.git/config", ["[core]"]), RunType()).Rejected);
+
+  [Fact]
+  public void Check_WhenAProtectedFolderDiffersOnlyInCase_ShouldReject() =>
+    Assert.True(PatchGuard.Check(Diff(".TeamCity/settings.kts", ["x"]), RunType(200, ".teamcity/")).Rejected);
+
+  [Fact]
+  public void Parse_WhenGitQuotesAPath_ShouldUnquoteIt()
+  {
+    var file = Assert.Single(UnifiedDiff.Parse("diff --git \"a/factory/caf\\303\\251.md\" \"b/factory/caf\\303\\251.md\"\n--- \"a/factory/caf\\303\\251.md\"\n+++ \"b/factory/caf\\303\\251.md\"\n@@ -1 +1 @@\n-a\n+b\n"));
+
+    Assert.Equal("factory/café.md", file.Path);
+  }
+
+  [Fact]
   public void Check_WhenAFileOnlyEndsLikeAProtectedName_ShouldNotReject() =>
     Assert.False(PatchGuard.Check(Diff("docs/MYAGENTS.md", ["x"]), RunType(200, "AGENTS.md")).Rejected);
 }

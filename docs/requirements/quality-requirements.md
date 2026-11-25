@@ -21,6 +21,11 @@ How well the factory must work. The security properties come from the
 The core security property. An executor gets a context bundle and a workspace,
 nothing else. It cannot push; the orchestrator checks the patch and pushes.
 
+Code the agent wrote runs on the orchestrator (the test command, verification)
+and on build agents. Since ADR-0017 every such process gets the orchestrator's
+environment without secrets (`Factory.Core/Secrets/ChildEnvironment`), and git
+never runs a command a workspace's configuration names.
+
 ## QUAL-002: Hidden scenarios stay in the orchestrator
 
 The holdout set only scores a run afterwards. If an agent saw it, the score
@@ -36,7 +41,8 @@ Bitbucket, TeamCity or Copilot licence.
 Demo ticket ACME-104 contains a prompt-injection line on purpose. Since
 milestone 3, ticket text, specs and impact files reach `prompt.md`,
 `task.md` and `spec.md` only inside `<untrusted-data>` blocks that the text
-cannot close (ADR-0008).
+cannot close (ADR-0008). The block's `source` attribute is escaped too, because
+it can name a file path from a patch (ADR-0017).
 
 ## QUAL-005: Secrets
 

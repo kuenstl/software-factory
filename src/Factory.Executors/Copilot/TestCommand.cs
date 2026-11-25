@@ -14,26 +14,32 @@ internal static partial class TestCommand
     return Read(command, output, result.ExitCode);
   }
 
-  /// <summary>The counts in <c>dotnet test</c> output; a failing command without a summary counts as one failure.</summary>
+  /// <summary>
+  /// The counts in <c>dotnet test</c> output. The exit code decides: a failing command counts at
+  /// least one failure even when its output has summary lines (one project's tests passed, another
+  /// did not build, or the output only claims a pass).
+  /// </summary>
   public static TestResults Read(string command, string output, int exitCode)
   {
     int passed = 0, failed = 0, skipped = 0;
-    var counted = false;
     foreach (Match match in Summary().Matches(output))
     {
-      failed += int.Parse(match.Groups["failed"].Value);
-      passed += int.Parse(match.Groups["passed"].Value);
-      skipped += int.Parse(match.Groups["skipped"].Value);
-      counted = true;
+      failed = Add(failed, match.Groups["failed"].Value);
+      passed = Add(passed, match.Groups["passed"].Value);
+      skipped = Add(skipped, match.Groups["skipped"].Value);
     }
 
-    if (!counted && exitCode != 0)
+    if (exitCode != 0 && failed == 0)
     {
-      failed = 1; // the command failed without a test summary (build error, timeout)
+      failed = 1; // the command failed without a failed test (build error, timeout)
     }
 
     return new TestResults(command, passed, failed, skipped, Tail(output, 20_000));
   }
+
+  // The output is the agent's; a count too large for an int must not stop the run.
+  private static int Add(int total, string count) =>
+    int.TryParse(count, out var n) ? (int)Math.Min(int.MaxValue, (long)total + n) : int.MaxValue;
 
   private static string Tail(string text, int max) => text.Length <= max ? text : text[^max..];
 

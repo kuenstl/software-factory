@@ -174,7 +174,20 @@ public sealed class NightRunner(
       return;
     }
 
-    await PublishAsync(run, ticket, result, ct);
+    try
+    {
+      await PublishAsync(run, ticket, result, ct);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      // What was written stays recorded (branch, pull request), so a person can pick it up (REQ-005 AC8).
+      log.LogError(e, "Publishing run {RunId} failed", run.Id);
+      result.Summary += $" Publishing failed: {e.Message}";
+      result.FailureCategory = FailureCategory.Infrastructure;
+      await FinishAsync(run.Id, RunStatus.Failed, result, ct);
+      return;
+    }
+
     await FinishAsync(run.Id, RunStatus.Succeeded, result, ct);
     await ReviewAsync(result.PullRequestId!.Value, ct);
   }
@@ -182,7 +195,7 @@ public sealed class NightRunner(
   private static async Task<ExecutionResult> ExecuteAsync(IExecutor executor, ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
   {
     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-    timeout.CancelAfter(bundle.Manifest.Budget.Timeout);
+    timeout.CancelAfter(TimeLimit(bundle.Manifest.Budget, executor));
     try
     {
       return await executor.ExecuteAsync(bundle, workspace, timeout.Token);
@@ -193,6 +206,9 @@ public sealed class NightRunner(
       return new ExecutionResult(ExecutionStatus.TimedOut, "", tests, new RunReport($"Stopped after the timeout of {bundle.Manifest.Budget.Timeout}.", [], []), [], [], bundle.Manifest.Budget.Timeout);
     }
   }
+
+  /// <summary>When the orchestrator stops a run: after the executor's own limits, the run's timeout plus its overhead (REQ-004 AC8).</summary>
+  public static TimeSpan TimeLimit(RunBudget budget, IExecutor executor) => budget.Timeout + executor.Overhead;
 
   private static RunResult ResultOf(ExecutionResult execution, string baseCommit) => new()
   {
@@ -210,18 +226,21 @@ public sealed class NightRunner(
     BaseCommit = baseCommit,
   };
 
-  /// <summary>Branch, pull request, Jira comment and the review request (REQ-005), all audited.</summary>
+  /// <summary>
+  /// Branch, pull request, Jira comment and the review request (REQ-005), all audited. The branch
+  /// and the pull request are recorded on the result as soon as each exists.
+  /// </summary>
   private async Task PublishAsync(Run run, Ticket ticket, RunResult result, CancellationToken ct)
   {
     var repo = new RepositoryRef(options.Value.BitbucketProjectKey, options.Value.BitbucketRepositorySlug);
     var branch = $"factory/{run.TicketKey}-{run.Id}";
     var title = $"{run.TicketKey}: {ticket.Summary} (run {run.Id})";
     await outbound.PushBitbucketBranchAsync(Actor, repo, branch, options.Value.BaseBranch, result.Patch, title, ct);
+    result.Branch = branch;
     var pullRequest = await outbound.CreateBitbucketPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result), branch, options.Value.BaseBranch), ct);
+    result.PullRequestId = pullRequest.Id;
     await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory opened pull request #{pullRequest.Id} in {repo} from {branch}: {title}", ct);
     await audit.RecordAsync(Actor, "review.requested", $"{repo} #{pullRequest.Id}", "awaits the risk-based review (REQ-007)", ct);
-    result.Branch = branch;
-    result.PullRequestId = pullRequest.Id;
   }
 
   // The review must not fail a run whose pull request is already open; a person can review again from the board.

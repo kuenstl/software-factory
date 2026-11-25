@@ -85,12 +85,40 @@ public sealed class ToolPolicyTests : IDisposable
   [InlineData(ToolKind.Write, "AGENTS.md", false)]
   [InlineData(ToolKind.Write, "factory/run-types.yaml", false)]
   [InlineData(ToolKind.Write, ".teamcity/settings.kts", false)]
-  [InlineData(ToolKind.Write, "src/AGENTS.md", true)]
+  [InlineData(ToolKind.Write, "src/AGENTS.md", false)]
+  [InlineData(ToolKind.Write, "src/factory/x.yaml", false)]
+  [InlineData(ToolKind.Write, "Factory/run-types.yaml", false)]
+  [InlineData(ToolKind.Write, ".git/config", false)]
+  [InlineData(ToolKind.Write, ".git/hooks/pre-commit", false)]
+  [InlineData(ToolKind.Write, "src/.GIT/config", false)]
+  [InlineData(ToolKind.Read, ".git/config", true)]
   [InlineData(ToolKind.Read, "../other-run/secret.txt", false)]
   [InlineData(ToolKind.Write, "../outside.txt", false)]
   [InlineData(ToolKind.Read, "/etc/passwd", false)]
   public void Decide_WhenAFileIsReadOrWritten_ShouldApplyWorkspaceAndProtectedPaths(ToolKind kind, string path, bool allowed) =>
     Assert.Equal(allowed, Allowed(kind, path: path));
+
+  [Fact]
+  public void Decide_WhenASymbolicLinkPointsOutsideTheWorkspace_ShouldDenyReadAndWriteThroughIt()
+  {
+    using var outside = new TempDirectory();
+    File.WriteAllText(Path.Combine(outside.Path, "secret.txt"), "orchestrator only");
+    Directory.CreateSymbolicLink(Path.Combine(_workspace.Path, "linked"), outside.Path);
+    File.CreateSymbolicLink(Path.Combine(_workspace.Path, "secret.txt"), Path.Combine(outside.Path, "secret.txt"));
+
+    Assert.False(Allowed(ToolKind.Read, path: "linked/secret.txt"));
+    Assert.False(Allowed(ToolKind.Write, path: "linked/new.cs"));
+    Assert.False(Allowed(ToolKind.Read, path: "secret.txt"));
+  }
+
+  [Fact]
+  public void Decide_WhenASymbolicLinkPointsInsideTheWorkspace_ShouldAllowReadingThroughIt()
+  {
+    Directory.CreateDirectory(Path.Combine(_workspace.Path, "src"));
+    Directory.CreateSymbolicLink(Path.Combine(_workspace.Path, "alias"), Path.Combine(_workspace.Path, "src"));
+
+    Assert.True(Allowed(ToolKind.Read, path: "alias/A.cs"));
+  }
 
   [Fact]
   public void Decide_WhenWriteIsNotAllowedByTheRunType_ShouldDenyWrites()

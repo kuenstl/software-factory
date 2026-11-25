@@ -44,3 +44,20 @@ Feature: Copilot SDK executor
     And an agent that changes nothing and writes an open question
     When the Copilot SDK executor runs the bundle
     Then the run ends "Blocked" with the open question in the report
+
+  @QUAL-001
+  Scenario: The agent's code cannot make git run a command while the patch is collected
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent whose code sets a git file system monitor and writes git hooks
+    When the Copilot SDK executor runs the bundle
+    Then the file system monitor never ran
+    And the write to .git/hooks/pre-commit was denied
+
+  @QUAL-001 @QUAL-005
+  Scenario: Code the agent wrote does not see the orchestrator's secrets
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And the orchestrator holds the development secret "jira-token"
+    And an agent that changes a file
+    And the test command prints its environment
+    When the Copilot SDK executor runs the bundle
+    Then the test output does not contain the secret

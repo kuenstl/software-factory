@@ -12,8 +12,9 @@
 set -uo pipefail
 
 out=factory-out
-# No git hook runs: an earlier run could have planted one.
-git() { command git -c core.hooksPath=/dev/null "$@"; }
+# No git hook, file system monitor or replacement object runs: an earlier run or the agent's
+# code could have planted one. Diffs also take --no-ext-diff --no-textconv.
+git() { command git -c core.hooksPath=/dev/null -c core.fsmonitor=false --no-replace-objects "$@"; }
 
 # Everything the orchestrator decided is read now, before the agent can touch .factory/.
 base=$(tr -d '[:space:]' < .factory/agent/base-commit)
@@ -35,6 +36,9 @@ git clean -ffdxq -e /.factory/ -e "/$out/"
 rm -rf .git/hooks && mkdir -p .git/hooks .git/info
 # The bundle, the agent's files and the artifacts never become part of the patch.
 printf '\n/.factory/\n/%s/\n' "$out" >> .git/info/exclude
+# The configuration git uses to collect the patch is this one, kept in this script's memory,
+# whatever the agent's code writes to .git/config.
+git_config=$(cat .git/config)
 
 timeout "${minutes}m" copilot -p "$prompt" "${args[@]}" \
   > "$out/trajectory.jsonl" 2>> "$out/agent-stderr.txt"
@@ -49,13 +53,32 @@ unset COPILOT_GITHUB_TOKEN
 [ -f .factory/run-report.md ] && cp .factory/run-report.md "$out/run-report.md"
 [ -f .factory/out/usage.json ] && cp .factory/out/usage.json "$out/usage.json"
 
+[ -d .git ] && [ ! -L .git ] || fail "The checkout's .git folder was replaced; no patch is collected."
+rm -f .git/config && printf '%s\n' "$git_config" > .git/config
 git add --all
-git diff --cached --binary "$base" > "$out/patch.diff"
+git diff --cached --binary --no-ext-diff --no-textconv "$base" > "$out/patch.diff"
+
+# The tests are the agent's code and can write anywhere this user can. Their hashes stay in this
+# script's memory; a file that changed while the tests ran is removed (no patch: the run fails).
+declare -A sealed
+for f in patch.diff run-report.md usage.json; do
+  [ -f "$out/$f" ] && sealed[$f]=$(sha256sum < "$out/$f")
+done
 
 # The tests run only when the agent finished on its own (REQ-014 AC8), with their own time limit.
 if [ "$agent" -eq 0 ]; then
   timeout "${test_minutes}m" env -u COPILOT_GITHUB_TOKEN bash -c "$test_command" > "$out/test-output.txt" 2>&1
   echo $? > "$out/test-exit-code"
 fi
+
+for f in "${!sealed[@]}"; do
+  if [ ! -f "$out/$f" ] || [ "$(sha256sum < "$out/$f")" != "${sealed[$f]}" ]; then
+    rm -f "$out/$f"
+    echo "$f changed while the tests ran; it was removed." >> "$out/agent-stderr.txt"
+  fi
+done
+echo "$agent" > "$out/agent-exit-code"
+find "$out" -mindepth 1 ! -name trajectory.jsonl ! -name agent-stderr.txt ! -name agent-exit-code \
+  ! -name patch.diff ! -name run-report.md ! -name usage.json ! -name test-output.txt ! -name test-exit-code -exec rm -rf {} +
 
 exit 0
