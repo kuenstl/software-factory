@@ -226,7 +226,7 @@ A grey-green neutral family with a single deep green accent and a single red for
 
 ## Layout
 
-A two-column shell: a sticky 15rem sidebar (brand, Needs you, a "Workflow" group with the four stages, a "Factory" group with Health & settings and Audit log, then a foot with the Demo mode pill and the signed-in user) beside one working column capped at 72rem. The column pads 40px at the top, clamp(16px, 4vw, 48px) at the sides and 64px at the bottom, and stacks its blocks 32px apart; within a section, heading and panel sit 14px apart. Every page opens with the same head: headline (plus tally) and a one-line lead.
+A two-column shell: a sticky 15rem sidebar (brand, Needs you, a "Workflow" group with the four stages, a "Factory" group with Station times, Health & settings and Audit log, then a foot with the Demo mode pill and the signed-in user) beside one working column capped at 72rem. The column pads 40px at the top, clamp(16px, 4vw, 48px) at the sides and 64px at the bottom, and stacks its blocks 32px apart; within a section, heading and panel sit 14px apart. Every page opens with the same head: headline (plus tally) and a one-line lead.
 
 Spacing runs on a 4px base, mostly 8 / 12 / 16 with 32 between sections. Rows in panels pad 14px vertically and 16-18px horizontally; table cells pad 12px by 16px with 18px at the outer edges so content lines up with the inbox.
 

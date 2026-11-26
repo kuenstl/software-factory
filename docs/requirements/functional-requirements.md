@@ -22,3 +22,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-016](functional/REQ-016-needs-you-overview.md) | "Needs you" overview | Implemented | UI |
 | [REQ-017](functional/REQ-017-source-mirror.md) | Source mirror of the Bitbucket repository | Implemented | 9 |
 | [REQ-018](functional/REQ-018-refactoring-runs.md) | Refactoring runs | Implemented | Workshop 2026 |
+| [REQ-019](functional/REQ-019-station-times.md) | Time per station | Implemented | Workshop 2026 |

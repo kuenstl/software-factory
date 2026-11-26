@@ -14,6 +14,7 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
   [InlineData("/review")]
   [InlineData("/health")]
   [InlineData("/audit")]
+  [InlineData("/stations")]
   public async Task Page_WhenOpenedInDemoMode_ShouldRender(string path)
   {
     var response = await app.CreateClient().GetAsync(path);
@@ -43,7 +44,7 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
     var html = await app.CreateClient().GetStringAsync("/");
 
     Assert.All(
-      new[] { "refinement", "runs", "morning-report", "review", "health", "audit" },
+      new[] { "refinement", "runs", "morning-report", "review", "stations", "health", "audit" },
       href => Assert.Contains($"href=\"{href}\"", html));
   }
 
