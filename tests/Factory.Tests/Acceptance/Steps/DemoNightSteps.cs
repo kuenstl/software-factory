@@ -183,6 +183,29 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Contains(run.Result!.GuardFindings, f => f.StartsWith("reject:") && f.Contains(reason));
   }
 
+  [Then(@"^Bitbucket has the branch (factory/[\w-]+)$")]
+  public async Task ThenBitbucketHasTheBranch(string branch) =>
+    Assert.Contains(await Bitbucket.ListBranchesAsync(Repo), b => b.Name == branch);
+
+  [Then(@"^Jira has a comment on (ACME-\d+) naming the branch (factory/[\w-]+)$")]
+  public async Task ThenJiraNamesTheBranch(string key, string branch)
+  {
+    var comment = (await Services.GetRequiredService<IIssueTracker>().GetIssueAsync(key))!.Comments[^1].Body;
+    Assert.Contains($"pushed {branch}", comment);
+    Assert.DoesNotContain("pull request #", comment);
+  }
+
+  [Then("the run succeeded without verification or anything written outside the factory")]
+  public async Task ThenTheRunSucceededWithoutWrites()
+  {
+    var run = Assert.Single(await RunsAsync());
+    Assert.Equal(RunStatus.Succeeded, run.Status);
+    Assert.False(run.Result!.Verified);
+    Assert.Null(run.Result.Branch);
+    var writes = await Services.GetRequiredService<Factory.Core.Audit.IAuditLog>().ListAsync(200);
+    Assert.DoesNotContain(writes, e => e.Action is OutboundWriter.JiraComment or OutboundWriter.JiraSubTask or OutboundWriter.BranchPush or OutboundWriter.PullRequest or OutboundWriter.PullRequestComment);
+  }
+
   [Then("Bitbucket has no pull request")]
   public async Task ThenBitbucketHasNoPullRequest() => Assert.Empty(await Bitbucket.ListPullRequestsAsync(Repo));
 

@@ -36,6 +36,18 @@ public class RunPlannerTests
   }
 
   [Fact]
+  public void Plan_WhenTheRunTypeIsReportOnly_ShouldPlanATicketWithoutAnApprovedRefinement()
+  {
+    // REQ-020 AC4: a report-level run changes nothing, so it needs no approved spec.
+    var config = Config() with { RunTypes = new Dictionary<string, Factory.Core.Configuration.RunTypeConfig> { ["implement-ticket"] = RunType() with { Autonomy = Factory.Core.Configuration.Autonomy.Report } } };
+
+    var outcome = RunPlanner.Plan(Request(["ACME-103"], ["v2"]), Approved, config, ["fake"], 0);
+
+    Assert.True(outcome.Accepted, string.Join("; ", outcome.Problems));
+    Assert.Null(Assert.Single(outcome.Runs).RefinementId);
+  }
+
+  [Fact]
   public void Plan_WhenTheNightWouldExceedItsLimit_ShouldRefuse() =>
     Assert.Contains(RunPlanner.Plan(Request(["ACME-101"], ["v1", "v2"]), Approved, Config(), ["fake"], 2).Problems, p => p.Contains("the limit is 3"));
 

@@ -22,3 +22,7 @@
 | Demo mode | Every external system is an in-memory fake, the executor is the FakeExecutor, a fixed dev user is signed in. |
 | Fake | In-memory implementation of a connector port, used in demo mode and tests. |
 | Risk tier | `high`, `medium`, `low` per hunk; a zone from `risk-zones.yaml` beats the AI's classification. |
+| Autonomy level | Per run type: `report` (findings only), `branch` (a verified branch) or `pull-request` (pull request and review, the default). Merging is always a person's decision. |
+| Station | A step a ticket passes: refinement, planning, implementation, verification, review. Its lead time is waiting plus working. |
+| Bottleneck | The station with the longest median lead time on the Station times page. |
+| Characterisation test | A test that pins what code does today, written before a refactoring changes it. |

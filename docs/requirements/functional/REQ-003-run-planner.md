@@ -13,7 +13,7 @@ As a developer, I want to plan runs for approved specs, so that the factory work
 1. The user selects approved specs, a run type, one or more prompt versions and an executor, and schedules for tonight or starts now.
 2. A/B: the same ticket with two prompt versions becomes two runs that are compared in the morning report.
 3. The planner shows the expected budget against the nightly limit from `factory/budgets.yaml`.
-4. Only tickets with an approved refinement can be planned.
+4. Only tickets with an approved refinement can be planned, except for run types at autonomy `report` (REQ-020 AC4).
 5. A plan names its night: tonight (the window from `budgets.yaml` that starts today) or "start now", which runs as soon as a slot is free and still counts toward tonight.
 6. Planning is refused, with the reason, when a ticket has no approved refinement, a prompt version does not exist for the run type, the executor is not configured, or the night would exceed `maxRunsPerNight`.
 7. The planner shows, for the selected night, how many runs are planned against `maxRunsPerNight` and the sum of the planned runs' token budgets.
@@ -27,7 +27,7 @@ As a developer, I want to plan runs for approved specs, so that the factory work
 
 ### Out of scope
 
-- Planning runs for tickets without an approved spec.
+- Planning runs for tickets without an approved spec, except report-level runs (REQ-020).
 
 ### Open questions
 

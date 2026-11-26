@@ -62,7 +62,7 @@ else
               <td data-label="Hidden scenarios">@(result?.ScenariosTotal is > 0 ? $"{result.ScenariosPassed} of {result.ScenariosTotal}" : "–")</td>
               <td data-label="Tests">@(result is null || !result.Verified ? "–" : $"{result.TestsPassed} passed, {result.TestsFailed} failed")</td>
               <td class="num" data-label="Tokens">@(result is null ? "–" : result.TokenUsage.Sum(t => t.Tokens).ToString("N0"))</td>
-              <td data-label="Pull request">@(result?.PullRequestId is { } id ? $"#{id} {result.Branch}" : "–")</td>
+              <td data-label="Pull request">@(result?.PullRequestId is { } id ? $"#{id} {result.Branch}" : result?.Branch is { } branch ? $"{branch} (no pull request)" : "–")</td>
             </tr>
           }
         </tbody>

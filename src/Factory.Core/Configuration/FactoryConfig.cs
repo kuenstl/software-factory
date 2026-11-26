@@ -28,9 +28,26 @@ public sealed record FactoryConfig(
       : throw new KeyNotFoundException($"Run type '{name}' is not in run-types.yaml (known: {string.Join(", ", RunTypes.Keys)})");
 }
 
+/// <summary>
+/// How far the factory takes a run of a run type on its own (REQ-020, ADR-0018). There is no
+/// level above <see cref="PullRequest"/>: merging is always a person's decision.
+/// </summary>
+public enum Autonomy
+{
+  /// <summary>The agent only reports; any change to the code is rejected. No approved refinement needed, nothing written outside the factory.</summary>
+  Report,
+
+  /// <summary>A verified patch is pushed to a branch and named in Jira; a person decides whether to open a pull request.</summary>
+  Branch,
+
+  /// <summary>Branch, pull request, Jira comment and the risk-based review (the default).</summary>
+  PullRequest,
+}
+
 /// <summary>One entry of <c>run-types.yaml</c>.</summary>
 /// <param name="PromptTemplates">Template text by version, e.g. <c>v1</c>, <c>v2</c>.</param>
 /// <param name="Skills">Paths relative to <c>factory/</c>, e.g. <c>skills/csharp-conventions.md</c>.</param>
+/// <param name="Autonomy"><c>autonomy</c>: <c>report</c>, <c>branch</c> or <c>pull-request</c> (default).</param>
 public sealed record RunTypeConfig(
   string Name,
   string Description,
@@ -44,7 +61,17 @@ public sealed record RunTypeConfig(
   IReadOnlyList<string> ProtectedPaths,
   int MaxPatchLines,
   IReadOnlyList<string> Skills,
-  RunBudget Budget);
+  RunBudget Budget,
+  Autonomy Autonomy = Autonomy.PullRequest)
+{
+  /// <summary>The level as written in <c>run-types.yaml</c>.</summary>
+  public static string AutonomyName(Autonomy autonomy) => autonomy switch
+  {
+    Autonomy.Report => "report",
+    Autonomy.Branch => "branch",
+    _ => "pull-request",
+  };
+}
 
 /// <summary><c>budgets.yaml</c>.</summary>
 public sealed record BudgetsConfig(NightWindow Night, RunBudget DefaultRunBudget);

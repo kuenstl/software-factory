@@ -1,3 +1,4 @@
+using Factory.Core.Configuration;
 using Factory.Core.Guard;
 using Factory.Executors.Fake;
 using static Factory.Tests.Runs.NightTestData;
@@ -7,6 +8,19 @@ namespace Factory.Tests.Runs;
 public class PatchGuardTests
 {
   private const string TestFile = "tests/Acme.Thermostat.Tests/ThermostatTests.cs";
+
+  [Fact]
+  public void Check_WhenTheRunTypeIsReportOnlyAndThePatchChangesAFile_ShouldReject()
+  {
+    // REQ-020 AC2: autonomy report allows no change at all, not even a harmless one.
+    var result = PatchGuard.Check(Diff("docs/notes.md", ["x"]), RunType() with { Autonomy = Autonomy.Report });
+
+    Assert.Contains(result.Findings, f => f.Severity == GuardSeverity.Reject && f.Reason.Contains("runs at autonomy report, which allows no changes"));
+  }
+
+  [Fact]
+  public void Check_WhenTheRunTypeIsReportOnlyAndThePatchIsEmpty_ShouldFindNothing() =>
+    Assert.Empty(PatchGuard.Check("", RunType() with { Autonomy = Autonomy.Report }).Findings);
 
   [Fact]
   public void Check_WhenTheRefactoringPatchAddsCharacterisationTests_ShouldFindNothing() =>

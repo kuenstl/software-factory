@@ -225,6 +225,12 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       }
     }
 
+    var autonomy = Enum.GetValues<Autonomy>().Where(a => RunTypeConfig.AutonomyName(a) == (entry.Autonomy ?? "pull-request")).Cast<Autonomy?>().FirstOrDefault();
+    if (autonomy is null)
+    {
+      Problem($"autonomy '{entry.Autonomy}' is not one of report, branch, pull-request");
+    }
+
     var budget = defaults is null ? null : Budget(entry.Budget, defaults, $"run type {name}: budget", RunTypesFile, problems);
     if (problems.Count > count || budget is null)
     {
@@ -244,7 +250,8 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       entry.ProtectedPaths ?? [],
       entry.MaxPatchLines!.Value,
       entry.Skills ?? [],
-      budget);
+      budget,
+      autonomy!.Value);
   }
 
   private static IReadOnlyList<ZoneTier> ReadAutoPost(RiskZonesFile? file, List<ConfigProblem> problems)

@@ -94,6 +94,11 @@ public static partial class PatchGuard
       }
     }
 
+    if (runType.Autonomy == Autonomy.Report && files.Count > 0)
+    {
+      findings.Add(new(GuardSeverity.Reject, $"changes {files.Count} file(s), but {runType.Name} runs at autonomy report, which allows no changes"));
+    }
+
     var changed = files.Sum(f => f.Added.Count + f.Removed.Count);
     if (changed > runType.MaxPatchLines)
     {
