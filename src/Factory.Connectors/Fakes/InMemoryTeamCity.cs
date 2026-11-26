@@ -15,6 +15,7 @@ public sealed record SimulatedBuildResult(bool Succeeded, IReadOnlyDictionary<st
 /// </summary>
 public sealed class InMemoryTeamCity : IBuildServer
 {
+  private readonly HashSet<long> _cancelled = [];
   private readonly object _gate = new();
   private readonly HashSet<string> _buildTypes;
   private readonly List<Build> _builds = [];
@@ -49,6 +50,30 @@ public sealed class InMemoryTeamCity : IBuildServer
       _passwords[build.Id] = new Dictionary<string, string>(passwords ?? new Dictionary<string, string>());
       _artifacts[build.Id] = [];
       return Task.FromResult(build);
+    }
+  }
+
+  public Task CancelBuildAsync(long id, string comment, CancellationToken ct = default)
+  {
+    lock (_gate)
+    {
+      var build = Require(id);
+      if (build.State != BuildState.Finished)
+      {
+        Replace(build, build with { State = BuildState.Finished, Succeeded = false, StatusText = "Canceled: " + comment });
+        _cancelled.Add(id);
+      }
+
+      return Task.CompletedTask;
+    }
+  }
+
+  /// <summary>Test helper: whether the build was cancelled.</summary>
+  public bool WasCancelled(long id)
+  {
+    lock (_gate)
+    {
+      return _cancelled.Contains(id);
     }
   }
 

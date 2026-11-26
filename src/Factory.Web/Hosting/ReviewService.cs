@@ -74,7 +74,17 @@ public sealed class ReviewService(
 
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
     var baseCommit = run?.Result?.BaseCommit is { Length: > 0 } commit ? commit : source.Commit;
-    var files = await patchedFiles.ReadAsync(source.Path, baseCommit, diff, FreshDirectory(pullRequestId), ct);
+    var checkout = FreshDirectory(pullRequestId);
+    IReadOnlyDictionary<string, string> files;
+    try
+    {
+      files = await patchedFiles.ReadAsync(source.Path, baseCommit, diff, checkout, ct);
+    }
+    finally
+    {
+      NightRunner.DeleteQuietly(checkout); // the files are read; the checkout only fills the disk
+    }
+
     var instructions = await InstructionsAsync(factory, ct);
     var hunks = DiffHunks.Parse(diff);
     var paths = hunks.Select(h => h.FilePath).Distinct().ToList();

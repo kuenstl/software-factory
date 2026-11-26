@@ -26,6 +26,14 @@ and on build agents. Since ADR-0017 every such process gets the orchestrator's
 environment without secrets (`Factory.Core/Secrets/ChildEnvironment`), and git
 never runs a command a workspace's configuration names.
 
+That code runs as the orchestrator's account, so a clean environment alone does
+not keep tokens from it (ADR-0018). Since ADR-0018 git also reads no global or
+system configuration (`Factory.Core/Secrets/GitIsolation`), so a `~/.gitconfig`
+the agent's code wrote never sees the push token; on Linux the orchestrator's
+process is not readable by its own account (`ProcessHardening`); and on a
+TeamCity agent only the CLI ever has the Copilot token in its environment. The
+remaining gap, files the account can read, is RISK-001 and RISK-004.
+
 ## QUAL-002: Hidden scenarios stay in the orchestrator
 
 The holdout set only scores a run afterwards. If an agent saw it, the score
@@ -51,11 +59,16 @@ Milestone 2 added the `ISecretProvider` port, the development provider
 reads tokens per request. The DPAPI-NG provider and the vault stub follow in
 milestone 9.
 
+Since ADR-0018 no outbound write carries the value of a guarded secret (the
+connector tokens and the Copilot token), as written or Base64-encoded
+(`SecretLeakCheck`, called by `OutboundWriter`).
+
 ## QUAL-006: One audited write path
 
 Since milestone 5 `Factory.Core/Outbound/OutboundWriter` performs and audits
 every Jira write (failures too), and an architecture test fails when any other
-source file calls a port's write method.
+source file calls a port's write method. Since ADR-0018 cancelling a TeamCity
+build is one of those writes (`teamcity.cancel`).
 
 ## QUAL-007: Reproducible runs
 

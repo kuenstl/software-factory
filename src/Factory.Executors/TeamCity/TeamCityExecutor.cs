@@ -99,17 +99,28 @@ public sealed class TeamCityExecutor(
 
     var wait = options.QueueAllowance + manifest.Budget.Timeout + options.TestTimeout;
     var deadline = started + wait;
-    while (build.State != BuildState.Finished)
+    try
     {
-      if (time.GetUtcNow() >= deadline)
+      while (build.State != BuildState.Finished)
       {
-        Note($"Stopped waiting for build {build.Id} ({build.State}); TeamCity's execution timeout ends it");
-        return Result(ExecutionStatus.TimedOut, "", NotRun(manifest), ($"Build {build.Id} did not finish within {wait}.", [], []), [], trajectory, started);
-      }
+        if (time.GetUtcNow() >= deadline)
+        {
+          await StopAsync(build.Id, link, $"the run did not finish within {wait}", Note);
+          return Result(ExecutionStatus.TimedOut, "", NotRun(manifest), ($"Build {build.Id} did not finish within {wait}.", [], []), [], trajectory, started);
+        }
 
-      await _wait(options.PollInterval, ct);
-      build = await teamCity.GetBuildAsync(build.Id, ct) ?? throw new InvalidOperationException($"TeamCity no longer knows build {build.Id}");
+        await _wait(options.PollInterval, ct);
+        build = await teamCity.GetBuildAsync(build.Id, ct) ?? throw new InvalidOperationException($"TeamCity no longer knows build {build.Id}");
+      }
     }
+    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+    {
+      // The orchestrator stopped the run (its time limit, or shutdown): the build and its link end too.
+      await StopAsync(build.Id, link, "the factory stopped the run", Note);
+      throw;
+    }
+
+    links.Revoke(link.Token);
 
     Note($"Build {build.Id} finished: {build.StatusText}");
     var artifacts = (await teamCity.ListArtifactsAsync(build.Id, ct)).Select(a => a.Path).ToHashSet(StringComparer.Ordinal);
@@ -160,6 +171,21 @@ public sealed class TeamCityExecutor(
       : tests.Failed > 0 || patch.Length == 0 ? ExecutionStatus.Failed
       : ExecutionStatus.Succeeded;
     return Result(status, patch, tests, report, usage, trajectory, started);
+  }
+
+  // Cancels the build so it no longer holds an agent and the Copilot token, and ends its link (REQ-014 AC13).
+  private async Task StopAsync(long buildId, BundleLink link, string reason, Action<string> note)
+  {
+    links.Revoke(link.Token);
+    try
+    {
+      await outbound.CancelTeamCityBuildAsync(Actor, buildId, $"Software Factory: {reason}", CancellationToken.None);
+      note($"Cancelled build {buildId}: {reason}");
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      note($"Could not cancel build {buildId} ({e.Message}); TeamCity's execution timeout ends it");
+    }
   }
 
   /// <summary>

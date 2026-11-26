@@ -43,6 +43,10 @@ public sealed class NightRunner(
 
   private readonly SemaphoreSlim _tick = new(1, 1);
 
+  // Runs in progress, started by any tick; a slot frees as soon as its run ends (REQ-004 AC5).
+  private readonly object _gate = new();
+  private readonly List<Task> _running = [];
+
   private string DataDirectory => Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath);
 
   public const string Stopped = "Stopped: the factory shut down while the run was going.";
@@ -67,18 +71,35 @@ public sealed class NightRunner(
     return stale;
   }
 
-  /// <summary>Runs the due runs, at most <c>maxParallelRuns</c> at a time, and waits for them.</summary>
+  /// <summary>Starts the due runs in the free slots (at most <c>maxParallelRuns</c> running at once) and waits for them.</summary>
   /// <returns>The ids of the runs this tick started.</returns>
-  public async Task<IReadOnlyList<int>> TickAsync(CancellationToken ct = default)
+  public Task<IReadOnlyList<int>> TickAsync(CancellationToken ct = default) => TickAsync(waitForRuns: true, ct);
+
+  /// <summary>
+  /// Starts the due runs in the free slots. The scheduler does not wait for them
+  /// (<paramref name="waitForRuns"/> <c>false</c>), so the next tick fills a slot as soon as its run
+  /// ended instead of after the slowest run of a batch.
+  /// </summary>
+  /// <returns>The ids of the runs this tick started.</returns>
+  public async Task<IReadOnlyList<int>> TickAsync(bool waitForRuns, CancellationToken ct = default)
   {
+    List<Task> started;
+    List<int> ids;
     await _tick.WaitAsync(ct);
     try
     {
       var window = (await config.LoadAsync(ct)).RequireValid().Budgets.Night;
+      int free;
+      lock (_gate)
+      {
+        _running.RemoveAll(t => t.IsCompleted);
+        free = Math.Max(0, window.MaxParallelRuns - _running.Count);
+      }
+
       var now = time.GetLocalNow();
       await using var db = await contexts.CreateDbContextAsync(ct);
       var planned = await db.Runs.Where(r => r.Status == RunStatus.Planned).OrderBy(r => r.Id).ToListAsync(ct);
-      var due = planned.Where(r => IsDue(r, now, window)).Take(window.MaxParallelRuns).ToList();
+      var due = planned.Where(r => IsDue(r, now, window)).Take(free).ToList();
       foreach (var run in due)
       {
         run.Status = RunStatus.Running;
@@ -86,12 +107,32 @@ public sealed class NightRunner(
       }
 
       await db.SaveChangesAsync(ct);
-      await Task.WhenAll(due.Select(r => RunSafelyAsync(r.Id, ct)));
-      return due.Select(r => r.Id).ToList();
+      ids = due.Select(r => r.Id).ToList();
+      started = ids.Select(id => RunSafelyAsync(id, ct)).ToList();
+      lock (_gate)
+      {
+        _running.AddRange(started);
+      }
     }
     finally
     {
       _tick.Release();
+    }
+
+    if (waitForRuns)
+    {
+      await Task.WhenAll(started);
+    }
+
+    return ids;
+  }
+
+  /// <summary>Waits until every started run has ended, e.g. when the factory shuts down.</summary>
+  public Task WhenIdleAsync()
+  {
+    lock (_gate)
+    {
+      return Task.WhenAll(_running.ToList());
     }
   }
 
@@ -118,6 +159,22 @@ public sealed class NightRunner(
   }
 
   private async Task RunAsync(int runId, CancellationToken ct)
+  {
+    try
+    {
+      await RunPipelineAsync(runId, ct);
+    }
+    finally
+    {
+      // The results are in the database; the checkouts hold built agent code and only fill the disk (REQ-004 AC7).
+      foreach (var kind in new[] { "workspaces", "verify" })
+      {
+        DeleteQuietly(Path.Combine(DataDirectory, kind, $"run-{runId}"));
+      }
+    }
+  }
+
+  private async Task RunPipelineAsync(int runId, CancellationToken ct)
   {
     var factory = (await config.LoadAsync(ct)).RequireValid();
     Run run;
@@ -235,7 +292,7 @@ public sealed class NightRunner(
     var repo = new RepositoryRef(options.Value.BitbucketProjectKey, options.Value.BitbucketRepositorySlug);
     var branch = $"factory/{run.TicketKey}-{run.Id}";
     var title = $"{run.TicketKey}: {ticket.Summary} (run {run.Id})";
-    await outbound.PushBitbucketBranchAsync(Actor, repo, branch, options.Value.BaseBranch, result.Patch, title, ct);
+    await outbound.PushBitbucketBranchAsync(Actor, repo, branch, options.Value.BaseBranch, result.Patch, title, result.BaseCommit is { Length: > 0 } verified ? verified : null, ct);
     result.Branch = branch;
     var pullRequest = await outbound.CreateBitbucketPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result), branch, options.Value.BaseBranch), ct);
     result.PullRequestId = pullRequest.Id;
@@ -263,7 +320,8 @@ public sealed class NightRunner(
     var text = new StringBuilder();
     text.AppendLine($"## Run {run.Id}: {run.TicketKey}, {run.RunType} {run.PromptVersion} on {run.Executor}").AppendLine();
     text.AppendLine(result.Summary).AppendLine();
-    text.AppendLine($"- Tests: {result.TestsPassed} passed, {result.TestsFailed} failed (verified on a clean checkout of {result.BaseCommit})");
+    // The pass/fail decision is the test command's exit code; the counts are read from output the agent's code wrote (ADR-0018).
+    text.AppendLine($"- Tests: {(result.TestsFailed == 0 ? "passed" : "failed")} on a clean checkout of {result.BaseCommit} (the test output reports {result.TestsPassed} passed, {result.TestsFailed} failed)");
     text.AppendLine($"- Hidden scenarios: {result.ScenariosPassed ?? 0} of {result.ScenariosTotal ?? 0} passed");
     text.AppendLine($"- Tokens: {result.TokenUsage.Sum(t => t.Tokens)}");
     text.AppendLine($"- Factory configuration: {run.FactoryConfigCommit}");
@@ -313,6 +371,37 @@ public sealed class NightRunner(
     await db.SaveChangesAsync(ct);
   }
 
+  /// <summary>Removes a run's folder and the files the executor and verifier keep beside it.</summary>
+  internal static void DeleteQuietly(string folder)
+  {
+    foreach (var sibling in new[] { folder + ".gitconfig", folder + ".patch" })
+    {
+      try
+      {
+        File.Delete(sibling);
+      }
+      catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+      {
+      }
+    }
+
+    try
+    {
+      if (Directory.Exists(folder))
+      {
+        foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+          File.SetAttributes(file, FileAttributes.Normal); // git marks pack files read-only on Windows
+        }
+
+        Directory.Delete(folder, recursive: true);
+      }
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+    }
+  }
+
   private string Fresh(string kind, int runId)
   {
     var path = Path.Combine(DataDirectory, kind, $"run-{runId}");
@@ -352,12 +441,27 @@ public sealed class NightScheduler(NightRunner runner, IOptions<FactoryOptions> 
     {
       try
       {
-        await runner.TickAsync(stoppingToken);
+        // Not waiting for the runs: the next tick fills a slot as soon as one is free.
+        await runner.TickAsync(waitForRuns: false, stoppingToken);
       }
       catch (Exception e) when (e is not OperationCanceledException)
       {
         log.LogError(e, "The scheduler tick failed");
       }
+    }
+  }
+
+  /// <summary>Lets the runs that are going record that the factory stopped them before the host goes (REQ-004 business rule).</summary>
+  public override async Task StopAsync(CancellationToken cancellationToken)
+  {
+    await base.StopAsync(cancellationToken);
+    try
+    {
+      await runner.WhenIdleAsync().WaitAsync(cancellationToken);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      log.LogError(e, "A run failed while the factory stopped");
     }
   }
 }

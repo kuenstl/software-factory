@@ -16,6 +16,7 @@ public sealed class InMemoryBitbucket : ISourceControl
   private readonly RepositoryRef _repo;
   private readonly Dictionary<string, Branch> _branches = [];
   private readonly Dictionary<string, string> _patches = [];
+  private readonly Dictionary<string, string?> _baseCommits = [];
   private readonly List<PullRequest> _pullRequests = [];
   private readonly Dictionary<int, List<PullRequestComment>> _comments = [];
   private long _nextCommentId = 1;
@@ -30,6 +31,15 @@ public sealed class InMemoryBitbucket : ISourceControl
 
   public string DefaultBranch { get; }
 
+  /// <summary>The base commit a branch was pushed on, or <c>null</c> (tests).</summary>
+  public string? BaseCommitOf(string branch)
+  {
+    lock (_gate)
+    {
+      return _baseCommits.GetValueOrDefault(branch);
+    }
+  }
+
   public Task<IReadOnlyList<Branch>> ListBranchesAsync(RepositoryRef repo, CancellationToken ct = default)
   {
     lock (_gate)
@@ -40,7 +50,8 @@ public sealed class InMemoryBitbucket : ISourceControl
     }
   }
 
-  public Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, CancellationToken ct = default)
+  /// <remarks>The fake keeps no history, so <paramref name="baseCommit"/> is only recorded (<see cref="BaseCommitOf"/>).</remarks>
+  public Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, CancellationToken ct = default)
   {
     lock (_gate)
     {
@@ -58,6 +69,7 @@ public sealed class InMemoryBitbucket : ISourceControl
       var created = new Branch(branch, CommitId(branch, patch + commitMessage));
       _branches[branch] = created;
       _patches[branch] = patch;
+      _baseCommits[branch] = baseCommit;
       return Task.FromResult(created);
     }
   }

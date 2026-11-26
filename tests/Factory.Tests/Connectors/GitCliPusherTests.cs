@@ -38,7 +38,7 @@ public sealed class GitCliPusherTests : IAsyncLifetime
   [Fact]
   public async Task PushAsync_WhenPatchApplies_ShouldCreateTheBranchWithOneCommitOnTopOfBase()
   {
-    var commit = await _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", FakeExecutor.LoadPatch("ACME-101")!, "ACME-101 night mode", CancellationToken.None);
+    var commit = await _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", null, FakeExecutor.LoadPatch("ACME-101")!, "ACME-101 night mode", CancellationToken.None);
 
     var (_, branchHead) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/factory/ACME-101-1");
     var (_, parent) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/factory/ACME-101-1~1");
@@ -49,7 +49,7 @@ public sealed class GitCliPusherTests : IAsyncLifetime
   [Fact]
   public async Task PushAsync_WhenPushed_ShouldCommitThePatchedFiles()
   {
-    await _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", FakeExecutor.LoadPatch("ACME-101")!, "ACME-101 night mode", CancellationToken.None);
+    await _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", null, FakeExecutor.LoadPatch("ACME-101")!, "ACME-101 night mode", CancellationToken.None);
 
     var (_, file) = await Git.RunAsync(_remote, "show", "refs/heads/factory/ACME-101-1:src/Acme.Thermostat/Thermostat.cs");
     Assert.Contains("NightSetback", file);
@@ -58,11 +58,11 @@ public sealed class GitCliPusherTests : IAsyncLifetime
   [Fact]
   public async Task PushAsync_WhenBranchAlreadyExists_ShouldRefuseAndLeaveItUnchanged()
   {
-    await _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", FakeExecutor.LoadPatch("ACME-101")!, "first", CancellationToken.None);
+    await _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", null, FakeExecutor.LoadPatch("ACME-101")!, "first", CancellationToken.None);
     var (_, before) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/factory/ACME-101-1");
 
     var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-      _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", FakeExecutor.LoadPatch("ACME-102")!, "second", CancellationToken.None));
+      _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", null, FakeExecutor.LoadPatch("ACME-102")!, "second", CancellationToken.None));
 
     var (_, after) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/factory/ACME-101-1");
     Assert.Equal(("Branch factory/ACME-101-1 already exists", before), (error.Message, after));
@@ -72,7 +72,7 @@ public sealed class GitCliPusherTests : IAsyncLifetime
   public async Task PushAsync_WhenPatchDoesNotApply_ShouldThrowAndPushNothing()
   {
     var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-      _pusher.PushAsync(_remote, Token, "factory/broken", "main", "diff --git a/nope.cs b/nope.cs\n--- a/nope.cs\n+++ b/nope.cs\n@@ -1 +1 @@\n-a\n+b\n", "m", CancellationToken.None));
+      _pusher.PushAsync(_remote, Token, "factory/broken", "main", null, "diff --git a/nope.cs b/nope.cs\n--- a/nope.cs\n+++ b/nope.cs\n@@ -1 +1 @@\n-a\n+b\n", "m", CancellationToken.None));
 
     var (exitCode, _) = await Git.RunAsync(_remote, "rev-parse", "--verify", "--quiet", "refs/heads/factory/broken");
     Assert.Equal((true, 1), (error.Message.StartsWith("The patch does not apply", StringComparison.Ordinal), exitCode));
@@ -82,7 +82,7 @@ public sealed class GitCliPusherTests : IAsyncLifetime
   public async Task PushAsync_WhenBaseBranchIsMissing_ShouldThrow()
   {
     var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-      _pusher.PushAsync(_remote, Token, "factory/x", "develop", FakeExecutor.LoadPatch("ACME-101")!, "m", CancellationToken.None));
+      _pusher.PushAsync(_remote, Token, "factory/x", "develop", null, FakeExecutor.LoadPatch("ACME-101")!, "m", CancellationToken.None));
 
     Assert.StartsWith("Base branch develop cannot be fetched", error.Message);
   }
@@ -93,7 +93,7 @@ public sealed class GitCliPusherTests : IAsyncLifetime
     var missingRemote = Path.Combine(_temp.Path, Token); // the token appears in git's own error text
 
     var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-      _pusher.PushAsync(missingRemote, Token, "factory/x", "main", "", "m", CancellationToken.None));
+      _pusher.PushAsync(missingRemote, Token, "factory/x", "main", null, "", "m", CancellationToken.None));
 
     Assert.DoesNotContain(Token, error.Message);
   }
@@ -102,12 +102,55 @@ public sealed class GitCliPusherTests : IAsyncLifetime
   public async Task PushAsync_WhenTokenIsShortAndBranchExists_ShouldStillReportTheExistingBranch()
   {
     // Masking a one-letter token rewrites git's output; the refusal must be recognised before masking.
-    await _pusher.PushAsync(_remote, "t", "factory/ACME-101-1", "main", FakeExecutor.LoadPatch("ACME-101")!, "first", CancellationToken.None);
+    await _pusher.PushAsync(_remote, "t", "factory/ACME-101-1", "main", null, FakeExecutor.LoadPatch("ACME-101")!, "first", CancellationToken.None);
 
     var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-      _pusher.PushAsync(_remote, "t", "factory/ACME-101-1", "main", FakeExecutor.LoadPatch("ACME-102")!, "second", CancellationToken.None));
+      _pusher.PushAsync(_remote, "t", "factory/ACME-101-1", "main", null, FakeExecutor.LoadPatch("ACME-102")!, "second", CancellationToken.None));
 
     Assert.Equal("Branch factory/ACME-101-1 already exists", error.Message);
+  }
+
+  [Fact]
+  public async Task PushAsync_WhenTheBaseCommitIsBehindTheTip_ShouldCommitOnTheVerifiedCommit()
+  {
+    var (_, verified) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/main");
+    await AdvanceMainAsync();
+
+    var commit = await _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", verified.Trim(), FakeExecutor.LoadPatch("ACME-101")!, "ACME-101 night mode", CancellationToken.None);
+
+    var (_, parent) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/factory/ACME-101-1~1");
+    var (_, head) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/factory/ACME-101-1");
+    Assert.Equal((verified.Trim(), commit), (parent.Trim(), head.Trim()));
+  }
+
+  [Fact]
+  public async Task PushAsync_WhenTheBaseCommitIsNotOnTheBranch_ShouldThrowAndPushNothing()
+  {
+    var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+      _pusher.PushAsync(_remote, Token, "factory/x", "main", "0123456789abcdef0123456789abcdef01234567", FakeExecutor.LoadPatch("ACME-101")!, "m", CancellationToken.None));
+
+    var (exitCode, _) = await Git.RunAsync(_remote, "rev-parse", "--verify", "--quiet", "refs/heads/factory/x");
+    Assert.Equal((true, 1), (error.Message.StartsWith("The verified base commit", StringComparison.Ordinal), exitCode));
+  }
+
+  [Theory]
+  [InlineData("main")]
+  [InlineData("0123")]
+  [InlineData("--upload-pack=touch")]
+  public async Task PushAsync_WhenTheBaseCommitIsNotACommitId_ShouldRejectItBeforeRunningGit(string baseCommit)
+  {
+    await Assert.ThrowsAsync<ArgumentException>(() => _pusher.PushAsync(_remote, Token, "factory/x", "main", baseCommit, "", "m", CancellationToken.None));
+  }
+
+  // Another commit on main after the run's base commit: someone merged while the run went.
+  private async Task AdvanceMainAsync()
+  {
+    var work = Path.Combine(_temp.Path, "advance");
+    await Git.RunAsync(_temp.Path, "clone", "--quiet", _remote, work);
+    File.WriteAllText(Path.Combine(work, "NOTES.md"), "merged meanwhile\n");
+    await Git.RunAsync(work, "add", "NOTES.md");
+    await Git.RunAsync(work, "-c", "user.name=seed", "-c", "user.email=seed@localhost", "commit", "--quiet", "-m", "meanwhile");
+    await Git.RunAsync(work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
   }
 
   [Theory]
@@ -117,6 +160,6 @@ public sealed class GitCliPusherTests : IAsyncLifetime
   [InlineData("factory/x y")]
   public async Task PushAsync_WhenBranchNameIsNotAllowed_ShouldRejectItBeforeRunningGit(string branch)
   {
-    await Assert.ThrowsAsync<ArgumentException>(() => _pusher.PushAsync(_remote, Token, branch, "main", "", "m", CancellationToken.None));
+    await Assert.ThrowsAsync<ArgumentException>(() => _pusher.PushAsync(_remote, Token, branch, "main", null, "", "m", CancellationToken.None));
   }
 }

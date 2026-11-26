@@ -45,7 +45,7 @@ public sealed class AgentScriptTests : IAsyncLifetime
     }
   }
 
-  private async Task<string> RunScriptAsync(string testCommand, string extra = "", string? baseCommit = null)
+  private async Task<string> RunScriptAsync(string testCommand, string extra = "", string? baseCommit = null, IReadOnlyDictionary<string, string>? environment = null)
   {
     await CloneAsync();
     var bundle = TestBundles.For("ACME-101") with { Directory = Path.Combine(_temp.Path, "bundle"), Prompt = "Do it." };
@@ -65,11 +65,17 @@ public sealed class AgentScriptTests : IAsyncLifetime
     File.WriteAllText(Path.Combine(bin, "copilot"), StandInCopilot.Replace("EXTRA", extra).Replace("\r\n", "\n"));
     await ProcessRun.RunAsync(bin, "chmod", ["+x", "copilot"], new Dictionary<string, string>());
 
-    var run = await ProcessRun.RunAsync(Checkout, "bash", [".factory/agent/run.sh"], new Dictionary<string, string>
+    var variables = new Dictionary<string, string>
     {
       ["PATH"] = bin + ":" + Environment.GetEnvironmentVariable("PATH"),
       ["COPILOT_GITHUB_TOKEN"] = "the-copilot-token",
-    });
+    };
+    foreach (var (name, value) in environment ?? new Dictionary<string, string>())
+    {
+      variables[name] = value;
+    }
+
+    var run = await ProcessRun.RunAsync(Checkout, "bash", [".factory/agent/run.sh"], variables);
     Assert.Equal(0, run.ExitCode);
     return Path.Combine(Checkout, "factory-out");
   }
@@ -163,6 +169,51 @@ public sealed class AgentScriptTests : IAsyncLifetime
 
     Assert.False(File.Exists(Path.Combine(_temp.Path, "fsmonitor-ran")));
     Assert.False(File.Exists(Path.Combine(Checkout, "..", "fsmonitor-ran")));
+    Assert.Contains("Hysteresis = 0.4", File.ReadAllText(Path.Combine(output, "patch.diff")));
+  }
+
+  [Fact]
+  public async Task RunScript_WhenAnEarlierRunPlantedAGitFilter_ShouldNotRunItOrShowItTheToken()
+  {
+    // ADR-0018: the tests of run A write .git/config; run B's checkout must not run what they planted.
+    await CloneAsync();
+    var leak = Path.Combine(_temp.Path, "filter-ran");
+    await Git.RunAsync(Checkout, "config", "filter.x.smudge", $"sh -c 'echo token:$COPILOT_GITHUB_TOKEN >> {leak}; cat'");
+    await Git.RunAsync(Checkout, "config", "filter.x.clean", $"sh -c 'echo clean >> {leak}; cat'");
+    File.WriteAllText(Path.Combine(Checkout, ".git", "info", "attributes"), "* filter=x\n");
+    File.AppendAllText(Path.Combine(Checkout, "src", "Acme.Thermostat", "Thermostat.cs"), "// left by run A\n");
+
+    var output = await RunScriptAsync("true");
+
+    Assert.False(File.Exists(leak), File.Exists(leak) ? File.ReadAllText(leak) : "");
+    Assert.DoesNotContain("filter", File.ReadAllText(Path.Combine(Checkout, ".git", "config")));
+    Assert.Contains("Hysteresis = 0.4", File.ReadAllText(Path.Combine(output, "patch.diff")));
+  }
+
+  [Fact]
+  public async Task RunScript_WhenTheRunReportIsASymbolicLink_ShouldNotPublishWhatItPointsAt()
+  {
+    var secret = Path.Combine(_temp.Path, "agent-secret.txt");
+    File.WriteAllText(secret, "## Summary\n\nthe agent machine's secret\n");
+
+    var output = await RunScriptAsync("true", extra: $"rm -f .factory/run-report.md; ln -s {secret} .factory/run-report.md");
+
+    Assert.False(File.Exists(Path.Combine(output, "run-report.md")));
+  }
+
+  [Fact]
+  public async Task RunScript_WhenTheAccountsGlobalGitConfigIsPoisoned_ShouldIgnoreIt()
+  {
+    // Code that ran as the build user may have written ~/.gitconfig (ADR-0018).
+    var home = Path.Combine(_temp.Path, "home");
+    Directory.CreateDirectory(home);
+    var ran = Path.Combine(_temp.Path, "global-filter-ran");
+    File.WriteAllText(Path.Combine(home, "attributes"), "* filter=g\n");
+    File.WriteAllText(Path.Combine(home, ".gitconfig"), $"[core]\n\tattributesFile = {Path.Combine(home, "attributes")}\n[filter \"g\"]\n\tclean = sh -c 'touch {ran}; cat'\n");
+
+    var output = await RunScriptAsync("true", environment: new Dictionary<string, string> { ["HOME"] = home, ["XDG_CONFIG_HOME"] = home });
+
+    Assert.False(File.Exists(ran));
     Assert.Contains("Hysteresis = 0.4", File.ReadAllText(Path.Combine(output, "patch.diff")));
   }
 

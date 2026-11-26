@@ -52,6 +52,39 @@ public class TeamCityClientTests
   }
 
   [Fact]
+  public async Task CancelBuildAsync_WhenTheBuildIsQueued_ShouldCancelItThroughTheQueueWithoutRequeueing()
+  {
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001", HttpStatusCode.NotFound)
+       .Expect(HttpMethod.Get, "/app/rest/buildQueue/id:2001", HttpStatusCode.OK, "teamcity/build-queued.json")
+       .Expect(HttpMethod.Post, "/app/rest/buildQueue/id:2001", HttpStatusCode.OK, "teamcity/build-queued.json");
+
+    await _teamCity.CancelBuildAsync(2001, "run stopped");
+
+    Assert.Equal("""{"comment":"run stopped","readdIntoQueue":false}""", _http.Requests[^1].Body);
+  }
+
+  [Fact]
+  public async Task CancelBuildAsync_WhenTheBuildIsRunning_ShouldStopItThroughBuilds()
+  {
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001", HttpStatusCode.OK, "teamcity/build-running.json")
+       .Expect(HttpMethod.Post, "/app/rest/builds/id:2001", HttpStatusCode.OK, "teamcity/build-running.json");
+
+    await _teamCity.CancelBuildAsync(2001, "run stopped");
+
+    Assert.Equal(2, _http.Requests.Count);
+  }
+
+  [Fact]
+  public async Task CancelBuildAsync_WhenTheBuildIsFinished_ShouldSendNothing()
+  {
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001", HttpStatusCode.OK, "teamcity/build-finished.json");
+
+    await _teamCity.CancelBuildAsync(2001, "run stopped");
+
+    Assert.Single(_http.Requests);
+  }
+
+  [Fact]
   public async Task GetBuildAsync_WhenNeitherKnowsTheBuild_ShouldReturnNull()
   {
     _http.Expect(HttpMethod.Get, "/app/rest/builds/id:9", HttpStatusCode.NotFound)

@@ -45,9 +45,24 @@ public class ReviewRulesTests
   public void IsMatch_WhenGivenAGlobAndAPath_ShouldFollowTheGlobRules(string glob, string path, bool expected) =>
     Assert.Equal(expected, PathGlob.IsMatch(glob, path));
 
+  [Theory]
+  [InlineData("diff --git \"a/src/caf\\303\\251.cs\" \"b/src/caf\\303\\251.cs\"\n--- \"a/src/caf\\303\\251.cs\"\n+++ \"b/src/caf\\303\\251.cs\"\n@@ -1 +1 @@\n-a\n+b\n", "src/café.cs")]
+  [InlineData("diff --git a/src/My File.cs b/src/My File.cs\n--- a/src/My File.cs\n+++ b/src/My File.cs\n@@ -1 +1 @@\n-a\n+b\n", "src/My File.cs")]
+  [InlineData("diff --git a/src/Gone.cs b/src/Gone.cs\ndeleted file mode 100644\n--- a/src/Gone.cs\n+++ /dev/null\n@@ -1 +0,0 @@\n-a\n", "src/Gone.cs")]
+  public void Parse_WhenAPathIsQuotedHasSpacesOrIsDeleted_ShouldNameTheFileAsGitDoes(string diff, string path) =>
+    Assert.Equal(path, Assert.Single(DiffHunks.Parse(diff)).FilePath);
+
   [Fact]
-  public void Tier_WhenAZoneMatches_ShouldWinOverTheReviewer() =>
-    Assert.Equal(new TierDecision(RiskTier.Medium, "zone: Production code."), ReviewRules.Tier("src/A.cs", Zones, RiskTier.High, 3));
+  public void Tier_WhenTheReviewerRatesAZoneLower_ShouldKeepTheZonesTier() =>
+    Assert.Equal(new TierDecision(RiskTier.Medium, "zone: Production code."), ReviewRules.Tier("src/A.cs", Zones, RiskTier.Low, 3));
+
+  [Fact]
+  public void Tier_WhenTheReviewerRatesAZoneHigher_ShouldRaiseItAndSaySo() =>
+    Assert.Equal(new TierDecision(RiskTier.High, "reviewer above zone: Production code."), ReviewRules.Tier("src/A.cs", Zones, RiskTier.High, 3));
+
+  [Fact]
+  public void Tier_WhenTheReviewerHasNoTier_ShouldUseTheZone() =>
+    Assert.Equal(new TierDecision(RiskTier.Medium, "zone: Production code."), ReviewRules.Tier("src/A.cs", Zones, null, 3));
 
   [Fact]
   public void Tier_WhenTheFirstZoneMatches_ShouldUseItAndNotALaterOne() =>

@@ -24,10 +24,10 @@ public sealed class BitbucketClient(HttpClient http, BitbucketOptions options, I
       .ToList();
   }
 
-  public async Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, CancellationToken ct = default)
+  public async Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, CancellationToken ct = default)
   {
     var token = await secrets.GetSecretAsync(options.TokenSecret, ct);
-    var commit = await git.PushAsync(CloneUrl(repo), token, branch, baseBranch, patch, commitMessage, ct);
+    var commit = await git.PushAsync(CloneUrl(repo), token, branch, baseBranch, baseCommit, patch, commitMessage, ct);
     return new Branch(branch, commit);
   }
 
