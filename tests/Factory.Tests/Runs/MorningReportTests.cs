@@ -63,4 +63,20 @@ public class MorningReportTests
   [Fact]
   public void FailureCategoriesOf_WhenEverythingPassed_ShouldBeNull() =>
     Assert.Null(FailureCategories.Of(RunStatus.Succeeded, new RunResult { Status = ExecutionStatus.Succeeded, ScenariosPassed = 3, ScenariosTotal = 3 }));
+
+  [Fact]
+  public void Build_WhenAReportLevelRunHasOpenQuestions_ShouldListThemAsFindingsNotSuggestions()
+  {
+    // REQ-021 AC4: a scan's items are candidates for tickets, not advice for the prompt or spec.
+    var scan = Run(1, "v1", RunStatus.Succeeded, 0, 0);
+    scan.RunType = "tech-debt-scan";
+    scan.Result!.OpenQuestions = ["src/A.cs: duplicated loop"];
+    var implement = Run(2, "v2", RunStatus.Succeeded, 3, 3);
+    implement.Result!.OpenQuestions = ["Which file holds the schedule?"];
+
+    var report = MorningReport.Build(Night, [scan, implement], new HashSet<string> { "tech-debt-scan" });
+
+    Assert.Equal(new Finding(scan.TicketKey, 1, "tech-debt-scan", "src/A.cs: duplicated loop"), Assert.Single(report.FindingsOrEmpty));
+    Assert.Equal(2, Assert.Single(report.Suggestions).RunId);
+  }
 }

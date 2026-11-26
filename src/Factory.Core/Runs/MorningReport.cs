@@ -13,16 +13,24 @@ public sealed record Experiment(string Group, string TicketKey, IReadOnlyList<Re
 /// <summary>An open question turned into a suggested improvement (REQ-006 AC4, AC7).</summary>
 public sealed record Suggestion(string TicketKey, int RunId, string Question, string Target);
 
-public sealed record MorningReportData(DateOnly Night, IReadOnlyList<ReportRow> Rows, IReadOnlyList<Experiment> Experiments, IReadOnlyList<Suggestion> Suggestions)
+/// <summary>An item a report-level run found, e.g. tech debt: a candidate for a new ticket (REQ-021 AC4).</summary>
+public sealed record Finding(string TicketKey, int RunId, string RunType, string Text);
+
+public sealed record MorningReportData(DateOnly Night, IReadOnlyList<ReportRow> Rows, IReadOnlyList<Experiment> Experiments, IReadOnlyList<Suggestion> Suggestions, IReadOnlyList<Finding>? Findings = null)
 {
+  /// <summary>What report-level runs found; their items are not suggestions for the prompt or spec.</summary>
+  public IReadOnlyList<Finding> FindingsOrEmpty => Findings ?? [];
+
   public int Count(RunStatus status) => Rows.Count(r => r.Run.Status == status);
 }
 
 /// <summary>Builds the morning report of one night from its runs (REQ-006). Pure.</summary>
 public static partial class MorningReport
 {
-  public static MorningReportData Build(DateOnly night, IEnumerable<Run> runs)
+  /// <param name="reportRunTypes">Run types at autonomy <c>report</c> (REQ-020): their open questions are findings.</param>
+  public static MorningReportData Build(DateOnly night, IEnumerable<Run> runs, IReadOnlySet<string>? reportRunTypes = null)
   {
+    reportRunTypes ??= new HashSet<string>();
     var rows = runs
       .Where(r => r.Night == night)
       .OrderBy(r => r.Id)
@@ -36,11 +44,16 @@ public static partial class MorningReport
       .ToList();
 
     var suggestions = rows
-      .Where(r => r.Result is not null)
+      .Where(r => r.Result is not null && !reportRunTypes.Contains(r.Run.RunType))
       .SelectMany(r => r.Result!.OpenQuestions.Select(q => new Suggestion(r.Run.TicketKey, r.Run.Id, q, TargetOf(q))))
       .ToList();
 
-    return new MorningReportData(night, rows, experiments, suggestions);
+    var findings = rows
+      .Where(r => r.Result is not null && r.Run.Status == RunStatus.Succeeded && reportRunTypes.Contains(r.Run.RunType))
+      .SelectMany(r => r.Result!.OpenQuestions.Select(q => new Finding(r.Run.TicketKey, r.Run.Id, r.Run.RunType, q)))
+      .ToList();
+
+    return new MorningReportData(night, rows, experiments, suggestions, findings);
   }
 
   /// <summary>Where an open question points: AGENTS.md or a skill, the spec, or the prompt (REQ-006 business rule).</summary>

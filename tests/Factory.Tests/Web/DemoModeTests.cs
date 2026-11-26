@@ -70,7 +70,7 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
     var html = await app.CreateClient().GetStringAsync("/health");
 
     Assert.Contains("<tr><th>Status</th><td><span class=\"state filled\">Valid</span></td></tr>", html);
-    Assert.Contains("<tr><th>Run types</th><td>implement-ticket, add-tests, fix-flaky-test, refactor</td></tr>", html);
+    Assert.Contains("<tr><th>Run types</th><td>implement-ticket, add-tests, fix-flaky-test, refactor, tech-debt-scan</td></tr>", html);
   }
 
   [Fact]

@@ -4,6 +4,7 @@
 @using Factory.Web.Hosting
 @inject IDbContextFactory<FactoryDbContext> Contexts
 @inject RunPlanningService Planning
+@inject FactoryConfigSource Config
 
 <PageTitle>Morning report · Software Factory</PageTitle>
 
@@ -113,6 +114,25 @@ else
     </section>
   }
 
+  @if (_report.FindingsOrEmpty.Count > 0)
+  {
+    <section aria-labelledby="findings-list-heading">
+      <h2 id="findings-list-heading">Findings <span class="tally">@_report.FindingsOrEmpty.Count</span></h2>
+      <p class="detail">From report-level runs such as the tech-debt scan. Nothing was changed; each finding is a candidate for a new ticket.</p>
+      <div class="table-wrap">
+        <table class="table stack" id="scan-findings">
+          <thead><tr><th>Run</th><th>Ticket</th><th>Finding</th></tr></thead>
+          <tbody>
+            @foreach (var finding in _report.FindingsOrEmpty)
+            {
+              <tr><td class="key">@finding.RunId</td><td class="key">@finding.TicketKey <span class="detail">@finding.RunType</span></td><td>@finding.Text</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
   @if (_report.Suggestions.Count > 0)
   {
     <section aria-labelledby="suggestions-heading">
@@ -143,7 +163,9 @@ else
     var night = DateOnly.TryParseExact(Night, "yyyy-MM-dd", out var parsed) ? parsed : await LatestNightAsync();
     await using var db = await Contexts.CreateDbContextAsync();
     var runs = await db.Runs.AsNoTracking().Include(r => r.Result).Where(r => r.Night == night).ToListAsync();
-    _report = Factory.Core.Runs.MorningReport.Build(night, runs);
+    var reportRunTypes = (await Config.LoadAsync()).Config?.RunTypes.Values
+      .Where(t => t.Autonomy == Factory.Core.Configuration.Autonomy.Report).Select(t => t.Name).ToHashSet() ?? [];
+    _report = Factory.Core.Runs.MorningReport.Build(night, runs, reportRunTypes);
   }
 
   // Without a date: the latest night that has runs, else tonight.

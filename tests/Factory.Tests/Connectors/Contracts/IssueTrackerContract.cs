@@ -5,7 +5,7 @@ namespace Factory.Tests.Connectors.Contracts;
 /// <summary>
 /// REQ-015: what every <see cref="IIssueTracker"/> must do, written once and
 /// run against each implementation. Implementations under test hold the demo
-/// project <c>ACME</c> with ACME-101…ACME-105 (DemoData). A subclass for a real
+/// project <c>ACME</c> with ACME-101…ACME-106 (DemoData). A subclass for a real
 /// Jira needs such a project in a test instance; never point it at a
 /// production Jira, the write tests create comments and sub-tasks.
 /// </summary>
@@ -18,7 +18,7 @@ public abstract class IssueTrackerContract
   {
     var issues = await CreateTracker().ListIssuesAsync("ACME");
 
-    Assert.Equal(["ACME-101", "ACME-102", "ACME-103", "ACME-104", "ACME-105"], issues.Select(i => i.Key));
+    Assert.Equal(["ACME-101", "ACME-102", "ACME-103", "ACME-104", "ACME-105", "ACME-106"], issues.Select(i => i.Key));
   }
 
   [Fact]

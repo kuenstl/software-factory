@@ -71,3 +71,21 @@ runTypes:
     skills: [skills/csharp-conventions.md]
     budget:
       timeoutMinutes: 45
+  tech-debt-scan:
+    description: Read the code and report tech debt as candidates for new tickets; change nothing.
+    prompt: tech-debt-scan
+    defaultPromptVersion: v1
+    testCommand: dotnet test
+    autonomy: report
+    definitionOfDone:
+      - No file is changed.
+      - Every finding names a file and says what is wrong and why it matters.
+      - Findings are ordered by how much they slow the team down, the worst first.
+    allowedTools: [read, "shell(dotnet build)", "shell(dotnet test)"]
+    deniedTools: [write, "shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/]
+    # The guard rejects any change at autonomy report; the size limit only has to be valid.
+    maxPatchLines: 1
+    skills: [skills/csharp-conventions.md]
+    budget:
+      timeoutMinutes: 30

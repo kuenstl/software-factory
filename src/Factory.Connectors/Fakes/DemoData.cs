@@ -75,6 +75,16 @@ public static class DemoData
         "TargetFor and Describe return the same results as before for every day and hour",
       ],
       []),
+    new(
+      "ACME-106",
+      "Task",
+      "Nightly tech-debt scan of the thermostat",
+      "A standing ticket for the tech-debt-scan run type: the agent reads the code and reports what slows the team down. "
+      + "Nothing is changed; the team turns findings into tickets.",
+      "To Do",
+      null,
+      [],
+      []),
   ];
 
   public static InMemoryJira CreateJira(TimeProvider time) => new(time, Issues);

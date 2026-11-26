@@ -24,3 +24,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-018](functional/REQ-018-refactoring-runs.md) | Refactoring runs | Implemented | Workshop 2026 |
 | [REQ-019](functional/REQ-019-station-times.md) | Time per station | Implemented | Workshop 2026 |
 | [REQ-020](functional/REQ-020-autonomy-levels.md) | Autonomy levels | Implemented | Workshop 2026 |
+| [REQ-021](functional/REQ-021-tech-debt-scan.md) | Tech-debt scan | Implemented | Workshop 2026 |

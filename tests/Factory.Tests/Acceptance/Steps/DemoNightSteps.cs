@@ -206,6 +206,17 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.DoesNotContain(writes, e => e.Action is OutboundWriter.JiraComment or OutboundWriter.JiraSubTask or OutboundWriter.BranchPush or OutboundWriter.PullRequest or OutboundWriter.PullRequestComment);
   }
 
+  [Then(@"^the morning report lists (\d+) findings of (ACME-\d+)$")]
+  public async Task ThenTheMorningReportListsFindings(int count, string key)
+  {
+    var findings = (await ReportAsync()).FindingsOrEmpty;
+    Assert.Equal(count, findings.Count);
+    Assert.All(findings, f => Assert.Equal(key, f.TicketKey));
+  }
+
+  [Then("the morning report suggests no improvements")]
+  public async Task ThenTheMorningReportSuggestsNothing() => Assert.Empty((await ReportAsync()).Suggestions);
+
   [Then("Bitbucket has no pull request")]
   public async Task ThenBitbucketHasNoPullRequest() => Assert.Empty(await Bitbucket.ListPullRequestsAsync(Repo));
 
@@ -274,7 +285,9 @@ public sealed class DemoNightSteps(DemoContext demo)
   private async Task<MorningReportData> ReportAsync()
   {
     var runs = await RunsAsync();
-    return MorningReport.Build(runs[0].Night, runs);
+    var config = (await Services.GetRequiredService<FactoryConfigSource>().LoadAsync()).RequireValid();
+    var reportRunTypes = config.RunTypes.Values.Where(t => t.Autonomy == Factory.Core.Configuration.Autonomy.Report).Select(t => t.Name).ToHashSet();
+    return MorningReport.Build(runs[0].Night, runs, reportRunTypes);
   }
 
   private async Task<string> PageAsync()

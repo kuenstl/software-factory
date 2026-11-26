@@ -178,7 +178,7 @@ public sealed class FactoryConfigLoaderTests : IDisposable
 
     var problems = (await _copy.LoadAsync()).Problems;
 
-    Assert.Equal(4, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
+    Assert.Equal(5, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
   }
 
   [Theory]

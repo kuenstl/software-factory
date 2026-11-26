@@ -10,6 +10,18 @@ public class FakeExecutorTests
   private readonly FakeExecutor _executor = new();
 
   [Fact]
+  public async Task ExecuteAsync_WhenTheTicketHasACannedReport_ShouldSucceedWithItsFindingsAndNoPatch()
+  {
+    var bundle = TestBundles.For("ACME-106");
+
+    var result = await _executor.ExecuteAsync(bundle, Workspace, CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Succeeded, ""), (result.Status, result.Patch));
+    Assert.Equal(5, result.Report.OpenQuestions.Count);
+    Assert.All(result.Report.OpenQuestions, f => Assert.StartsWith("src/Acme.Thermostat/", f));
+  }
+
+  [Fact]
   public void CannedTickets_WhenLoaded_ShouldListTheDemoTicketsWithPatches()
   {
     Assert.Equal(["ACME-101", "ACME-102", "ACME-105"], FakeExecutor.CannedTickets);
