@@ -9,6 +9,10 @@ public class PatchGuardTests
   private const string TestFile = "tests/Acme.Thermostat.Tests/ThermostatTests.cs";
 
   [Fact]
+  public void Check_WhenTheRefactoringPatchAddsCharacterisationTests_ShouldFindNothing() =>
+    Assert.Empty(PatchGuard.Check(FakeExecutor.LoadPatch("ACME-105")!, RunType()).Findings);
+
+  [Fact]
   public void Check_WhenTheCannedPatchIsClean_ShouldFindNothing() =>
     Assert.Empty(PatchGuard.Check(FakeExecutor.LoadPatch("ACME-101")!, RunType()).Findings);
 

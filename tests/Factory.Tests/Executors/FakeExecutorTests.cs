@@ -12,7 +12,7 @@ public class FakeExecutorTests
   [Fact]
   public void CannedTickets_WhenLoaded_ShouldListTheDemoTicketsWithPatches()
   {
-    Assert.Equal(["ACME-101", "ACME-102"], FakeExecutor.CannedTickets);
+    Assert.Equal(["ACME-101", "ACME-102", "ACME-105"], FakeExecutor.CannedTickets);
   }
 
   [Fact]

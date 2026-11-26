@@ -62,6 +62,19 @@ public static class DemoData
       null,
       ["The status screen shows the firmware version as major.minor.patch"],
       []),
+    new(
+      "ACME-105",
+      "Task",
+      "Refactor the heating schedule into a table of periods",
+      "HeatingSchedule grew into nested conditions that nobody dares to touch, and it has no tests. "
+      + "Replace the conditions with a table of comfort and away periods per day. Behaviour must not change.",
+      "To Do",
+      null,
+      [
+        "Characterisation tests pin the current targets and period names before the code changes",
+        "TargetFor and Describe return the same results as before for every day and hour",
+      ],
+      []),
   ];
 
   public static InMemoryJira CreateJira(TimeProvider time) => new(time, Issues);

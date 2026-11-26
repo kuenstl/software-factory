@@ -64,17 +64,15 @@ public sealed class FakeExecutor : IExecutor
 
   private static ExecutionResult Succeeded(RunManifest manifest, string patch)
   {
-    var steps = new[]
-    {
-      "Read task.md, spec.md and the impact files",
-      "Changed src/Acme.Thermostat/Thermostat.cs",
-      "Added tests in tests/Acme.Thermostat.Tests/ThermostatTests.cs",
-      $"Ran `{manifest.TestCommand}`: all tests passed",
-    };
+    var files = ChangedFiles(patch);
+    var steps = files.Select(f => f.StartsWith("tests/", StringComparison.Ordinal) ? $"Added tests in {f}" : $"Changed {f}")
+      .Prepend("Read task.md, spec.md and the impact files")
+      .Append($"Ran `{manifest.TestCommand}`: all tests passed")
+      .ToArray();
     return new ExecutionResult(
       ExecutionStatus.Succeeded,
       patch,
-      new TestResults(manifest.TestCommand, Passed: CountAddedTests(patch) + 4, Failed: 0, Skipped: 0, Output: "Passed! (canned)"),
+      new TestResults(manifest.TestCommand, Passed: CountAddedTests(patch) + DemoRepositoryTests, Failed: 0, Skipped: 0, Output: "Passed! (canned)"),
       new RunReport($"Implemented {manifest.TicketKey} as specified (canned demo result).", [], steps),
       CannedTokens(),
       Trajectory(manifest, steps),
@@ -94,6 +92,18 @@ public sealed class FakeExecutor : IExecutor
       Trajectory(manifest, steps),
       TimeSpan.FromMinutes(2));
   }
+
+  /// <summary>The tests of samples/demo-repo before any patch (one per [Fact]).</summary>
+  private const int DemoRepositoryTests = 5;
+
+  // The files a patch changes, from its "+++ b/" lines, production code first.
+  private static IReadOnlyList<string> ChangedFiles(string patch) => patch
+    .Split('\n')
+    .Where(l => l.StartsWith("+++ b/", StringComparison.Ordinal))
+    .Select(l => l["+++ b/".Length..].TrimEnd('\r'))
+    .OrderBy(f => f.StartsWith("tests/", StringComparison.Ordinal))
+    .ThenBy(f => f, StringComparer.Ordinal)
+    .ToList();
 
   // A [Fact] or [Theory] line added by the patch counts as one test; good enough for a canned result.
   private static int CountAddedTests(string patch) => patch

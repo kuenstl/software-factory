@@ -25,11 +25,16 @@ public sealed class DemoNightSteps(DemoContext demo)
 
   private IServiceProvider Services => demo.RequireApp().Services;
 
+  [Given(@"^(ACME-\d+) is refined and approved$")]
+  public Task GivenOneRefinedAndApproved(string key) => RefineAndApproveAsync(key);
+
   [Given(@"^(ACME-\d+) and (ACME-\d+) are refined and approved$")]
-  public async Task GivenRefinedAndApproved(string first, string second)
+  public Task GivenRefinedAndApproved(string first, string second) => RefineAndApproveAsync(first, second);
+
+  private async Task RefineAndApproveAsync(params string[] keys)
   {
     var refinements = Services.GetRequiredService<RefinementService>();
-    foreach (var key in new[] { first, second })
+    foreach (var key in keys)
     {
       var refinement = await refinements.StartAsync(key, User);
       while (refinement.Step != RefinementStep.Done)
@@ -130,6 +135,14 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Equal(title, pullRequest.Title);
     Assert.Equal(branch, pullRequest.FromBranch);
     Assert.Equal("main", pullRequest.ToBranch);
+  }
+
+  [Then(@"^the run report names the files ([\w./-]+) and ([\w./-]+)$")]
+  public async Task ThenTheRunReportNamesTheFiles(string production, string tests)
+  {
+    var steps = Assert.Single(await RunsAsync()).Result!.StepsTaken;
+    Assert.Contains($"Changed {production}", steps);
+    Assert.Contains($"Added tests in {tests}", steps);
   }
 
   [Then("the pull request description holds the run report")]

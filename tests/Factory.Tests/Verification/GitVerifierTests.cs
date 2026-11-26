@@ -22,7 +22,14 @@ public sealed class GitVerifierTests : IAsyncLifetime
   }
 
   // The hidden scenarios the demo refinement agent proposes for ACME-101 and ACME-102.
-  internal static IReadOnlyList<HiddenScenario> Hidden(string ticket) => ticket == "ACME-101"
+  internal static IReadOnlyList<HiddenScenario> Hidden(string ticket) => ticket == "ACME-105"
+    ?
+    [
+      Feature("ACME-105", "Weekday periods stay the same", "Given a base target of 20 °C, when it is Monday 07:00, then the scheduled target is 20 °C", "Given a base target of 20 °C, when it is Monday 09:00, then the scheduled target is 18 °C", "Given a base target of 20 °C, when it is Friday 15:00, then the period is Comfort"),
+      Feature("ACME-105", "Weekend periods stay the same", "Given a base target of 20 °C, when it is Saturday 07:00, then the scheduled target is 17 °C", "Given a base target of 20 °C, when it is Sunday 12:00, then the period is Comfort"),
+      Feature("ACME-105", "Holiday mode overrides the schedule", "Given holiday mode is on, when it is Monday 18:00, then the scheduled target is 12 °C"),
+    ]
+    : ticket == "ACME-101"
     ?
     [
       Feature("ACME-101", "The target is lowered at night", "Given a target of 20 °C, when it is 23:00, then the effective target is 17 °C", "Given a target of 20 °C, when it is 05:59, then the effective target is 17 °C"),
@@ -49,6 +56,26 @@ public sealed class GitVerifierTests : IAsyncLifetime
     Assert.True(result.PatchApplied);
     Assert.Equal((10, 0), (result.Tests.Passed, result.Tests.Failed));
     Assert.Equal((3, 3), (result.ScenariosPassed, result.Scenarios.Count));
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenTheRefactoringKeepsTheBehaviour_ShouldPassTestsAndEveryHiddenScenario()
+  {
+    // REQ-018: 5 demo tests, 15 + 1 + 2 characterisation test cases.
+    var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-105")!, "ACME-105");
+
+    Assert.Equal((23, 0), (result.Tests.Passed, result.Tests.Failed));
+    Assert.Equal((6, 6), (result.ScenariosPassed, result.Scenarios.Count));
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenHiddenScenariosOfTheScheduleRunWithoutTheRefactoring_ShouldPassThemOnTheOldCode()
+  {
+    // The hidden scenarios of ACME-105 describe today's behaviour, so they hold before the refactoring too.
+    const string notes = "diff --git a/docs/notes.md b/docs/notes.md\nnew file mode 100644\n--- /dev/null\n+++ b/docs/notes.md\n@@ -0,0 +1 @@\n+Notes\n";
+    var result = await VerifyAsync(notes, "ACME-105");
+
+    Assert.Equal((6, 6), (result.ScenariosPassed, result.Scenarios.Count));
   }
 
   [Fact]

@@ -29,12 +29,12 @@ public sealed class DemoModeSteps(DemoContext demo)
     demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
   }
 
-  [Then(@"^""Refine"" is listed for (ACME-\d+), (ACME-\d+), (ACME-\d+) and (ACME-\d+) in stage I$")]
-  public void ThenRefineIsListedFor(string a, string b, string c, string d)
+  [Then(@"^""Refine"" is listed for (.+) and (ACME-\d+) in stage I$")]
+  public void ThenRefineIsListedFor(string list, string last)
   {
     var subjects = InboxRows().Where(r => r.Contains("data-kind=\"Refine\"") && r.Contains(">I</span>") && r.Contains(">Refine</a>"))
       .Select(r => System.Text.RegularExpressions.Regex.Match(r, "class=\"subject\">([^<]+)<").Groups[1].Value);
-    Assert.Equal([a, b, c, d], subjects);
+    Assert.Equal(list.Split(", ").Append(last), subjects);
   }
 
   [Then("the navigation shows {int} items for I Refine")]
