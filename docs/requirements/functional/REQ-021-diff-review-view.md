@@ -1,0 +1,31 @@
+## REQ-021: Diff review view on the review board
+
+- **Status:** Implemented
+- **Milestone:** 10
+- **Rationale:** A reviewer reads a factory pull request faster when the findings sit next to the lines they are about and the board can be worked from the keyboard, the way review-first diff viewers for agent-written changes do it (ADR-0023). It refines the review board of REQ-007 AC5 in the Svelte UI (REQ-020).
+
+### User story
+
+As a reviewer, I want each hunk shown as a readable diff with the findings at their lines, a file list and keyboard shortcuts, so that I work through a factory pull request quickly and miss nothing.
+
+### Acceptance criteria
+
+1. Each hunk on the review board shows its diff with the old and the new line number of every line, added and removed lines marked with `+` and `-` as well as colour, and the words that changed within a changed line highlighted.
+2. The diff is shown unified or side by side (removed lines left, added lines right); the reviewer switches between the two and the board keeps the choice in the browser.
+3. A kept finding is shown below the line of the new file it names, with its severity, reason, category and its Accept and Dismiss buttons. A finding whose line is not in the hunk's diff is shown above the hunk's lines with its line number.
+4. A file list beside the hunks names every file of the pull request with its highest tier and its number of open findings; choosing a file goes to its first hunk.
+5. Keyboard shortcuts, listed on the page: `j` and `k` go to the next and previous hunk, `n` to the next open finding, `a` and `d` accept or dismiss the current finding, `r` marks the current hunk reviewed, `u` switches between unified and side by side. Shortcuts do nothing while a text field has the focus.
+6. A hunk can be marked reviewed: it folds to its head and the pull request shows how many of its hunks are reviewed. The marks are kept in the browser, per pull request and hunk, and a new review of the pull request clears them.
+7. The API gives each hunk's diff with its line numbers (`@@ -old +new @@`) and every kept finding of a review names a line of the new file inside its hunk, so the board can place it (REQ-019).
+8. The diff, the context and the spec section are shown as text only (REQ-020 AC3, QUAL-004).
+
+### Out of scope
+
+- Reviewed marks shared between reviewers or kept on the server.
+- Syntax highlighting.
+- Writing a new comment on a line: the board posts only the reviewers' kept findings (REQ-007 AC12).
+- The Blazor review page: it keeps its plain diff until it is removed (ADR-0019).
+
+### Open questions
+
+- None.

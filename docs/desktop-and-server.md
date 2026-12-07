@@ -60,6 +60,7 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    Done: layout and navigation, overview, refinement list and chat, run planner,
    morning report, review board, health, audit log. A scenario in `WebUi.feature`
    fails when a Blazor page has no Svelte page or is missing from `PORTED_PAGES`.
+   The review board has a review-first diff view the Blazor page lacks (REQ-021, ADR-0023).
    Next: Playwright against demo mode.
 3. **Hostings.** Desktop and Server as in ADR-0020 and ADR-0021, plus the
    milestone 9 secrets providers and real mode.

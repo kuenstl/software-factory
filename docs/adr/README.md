@@ -27,3 +27,4 @@ below. Never edit the decision of an accepted ADR; supersede it.
 | [ADR-0020](0020-desktop-app-with-tauri-and-a-backend-sidecar.md) | Desktop app with Tauri and the backend as a per-user sidecar | Accepted |
 | [ADR-0021](0021-hosting-on-windows-server.md) | The same backend runs on a Windows Server as a service for the team | Accepted |
 | [ADR-0022](0022-svelte-ui-under-ui-during-the-migration.md) | The Svelte UI is served under /ui/ while the Blazor pages remain | Accepted |
+| [ADR-0023](0023-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted |

@@ -24,3 +24,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-018](functional/REQ-018-server-hosting.md) | Hosting on Windows Server | Proposed | 10 |
 | [REQ-019](functional/REQ-019-web-api.md) | Web API | Implemented | 10 |
 | [REQ-020](functional/REQ-020-web-ui.md) | Web UI | Accepted | 10 |
+| [REQ-021](functional/REQ-021-diff-review-view.md) | Diff review view on the review board | Implemented | 10 |

@@ -27,6 +27,7 @@ match the requirement's own file and index row (DocumentationTests).
 | [REQ-018](functional/REQ-018-server-hosting.md) | Proposed | — | — | — |
 | [REQ-019](functional/REQ-019-web-api.md) | Implemented | `Acceptance/Features/WebApi.feature` | `Web/WebApiTests` | `Factory.Web/Api/*`, `Factory.Web/Hosting/TicketQueries.cs`, `Factory.Web/Hosting/RunQueries.cs` |
 | [REQ-020](functional/REQ-020-web-ui.md) | Accepted | `Acceptance/Features/WebUi.feature` | `Web/WebUiTests`; Vitest in `ui/src/lib/*.test.ts` | `ui/` (every page of the Blazor UI), `Factory.Web/Hosting/WebUi.cs`, `Factory.Web/Hosting/LateDirectoryFileProvider.cs` |
+| [REQ-021](functional/REQ-021-diff-review-view.md) | Implemented | `Acceptance/Features/ReviewDiffView.feature` | Vitest in `ui/src/lib/diff.test.ts`, `ui/src/lib/review-marks.test.ts` | `ui/src/lib/diff.ts`, `ui/src/lib/review-marks.ts`, `ui/src/lib/components/DiffView.svelte`, `ui/src/routes/review/+page.svelte` |
 
 ## Quality requirements
 
