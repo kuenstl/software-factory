@@ -59,6 +59,21 @@ public sealed class WebUiTests : IDisposable
     Assert.Contains("npm run build", await response.Content.ReadAsStringAsync());
   }
 
+  [Fact]
+  public async Task File_WhenTheUiIsBuiltAfterTheStart_ShouldBeServedWithoutARestart()
+  {
+    using var parent = new TempDirectory();
+    var ui = Path.Combine(parent.Path, "ui");
+    using var app = new DemoApp { UiDirectory = ui };
+    var client = app.CreateClient();
+    Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/ui/_app/start.js")).StatusCode);
+
+    Directory.CreateDirectory(Path.Combine(ui, "_app"));
+    File.WriteAllText(Path.Combine(ui, "_app", "start.js"), "export {};");
+
+    Assert.Equal("export {};", await client.GetStringAsync("/ui/_app/start.js"));
+  }
+
   [Theory]
   [InlineData("<p>{@html ticket.description}</p>")]
   [InlineData("element.innerHTML = comment;")]

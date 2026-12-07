@@ -1,5 +1,4 @@
 using Factory.Core;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
@@ -18,12 +17,10 @@ public static class WebUi
   /// <summary>Serves the UI's files; call before authentication, like the other static files.</summary>
   public static WebApplication UseWebUi(this WebApplication app)
   {
-    var directory = Directory(app);
-    if (System.IO.Directory.Exists(directory))
-    {
-      app.UseStaticFiles(new StaticFileOptions { RequestPath = BasePath, FileProvider = new PhysicalFileProvider(directory) });
-    }
-
+    // The folder may appear after the start (npm run build while the backend runs): serve it then.
+    var files = new LateDirectoryFileProvider(Directory(app));
+    app.Lifetime.ApplicationStopped.Register(files.Dispose);
+    app.UseStaticFiles(new StaticFileOptions { RequestPath = BasePath, FileProvider = files });
     return app;
   }
 

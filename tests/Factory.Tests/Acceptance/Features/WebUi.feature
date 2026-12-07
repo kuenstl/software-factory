@@ -13,5 +13,11 @@ Feature: Web UI
     When the browser opens /ui/_app/missing.js
     Then the response status is 404
 
+  Scenario: The UI is built while the factory runs
+    Given the factory runs in demo mode before the UI is built
+    When the UI is built
+    And the browser opens /ui/_app/start.js
+    Then the response status is 200
+
   Scenario: The UI shows untrusted text as text only
     Then no file under ui/src renders HTML from data

@@ -44,7 +44,14 @@
   </aside>
   <div class="main">
     <main class="content">
-      {@render children()}
+      {#if data.problem}
+        <header class="page-head">
+          <h1>{data.problem.status === 401 ? 'Not signed in' : 'The factory is not available'}</h1>
+        </header>
+        <p class="notice" id="shell-problem"><Icon name="alert" /><span>{data.problem.message}</span></p>
+      {:else}
+        {@render children()}
+      {/if}
     </main>
   </div>
 </div>

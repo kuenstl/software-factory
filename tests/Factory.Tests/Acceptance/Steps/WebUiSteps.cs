@@ -18,6 +18,23 @@ public sealed class WebUiSteps(DemoContext demo)
     demo.App = new DemoApp { UiDirectory = demo.Ui.Path };
   }
 
+  [Given("the factory runs in demo mode before the UI is built")]
+  public void GivenDemoModeBeforeTheUiIsBuilt()
+  {
+    demo.Ui = new TempDirectory();
+    demo.App = new DemoApp { UiDirectory = Path.Combine(demo.Ui.Path, "ui") };
+    _ = demo.App.Server; // start the backend while the folder does not exist
+  }
+
+  [When("the UI is built")]
+  public void WhenTheUiIsBuilt()
+  {
+    var ui = Path.Combine(demo.Ui!.Path, "ui");
+    Directory.CreateDirectory(Path.Combine(ui, "_app"));
+    File.WriteAllText(Path.Combine(ui, "index.html"), BuiltIndex);
+    File.WriteAllText(Path.Combine(ui, "_app", "start.js"), "export {};");
+  }
+
   [When("the browser opens {word}")]
   public async Task WhenTheBrowserOpens(string path) => demo.Response = await demo.RequireApp().CreateClient().GetAsync(path);
 

@@ -33,9 +33,11 @@ export async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, b
   return read<T>(response);
 }
 
+/** The JSON of a successful answer; `undefined` for one without a body, such as 204 No Content. */
 async function read<T>(response: Response): Promise<T> {
   if (response.ok) {
-    return (await response.json()) as T;
+    const text = await response.text();
+    return (text === '' ? undefined : JSON.parse(text)) as T;
   }
 
   throw new ApiError(response.status, await reason(response));

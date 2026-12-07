@@ -58,6 +58,12 @@ describe('send', () => {
     expect((calls[0].init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
   });
 
+  it('send_WhenTheApiAnswersNoContent_ShouldSucceedWithoutABody', async () => {
+    const result = await send<void>('POST', '/review/findings/3/decision', { accept: true }, fakeFetch(new Response(null, { status: 204 })));
+
+    expect(result).toBeUndefined();
+  });
+
   it('send_WhenTheStateForbidsIt_ShouldThrowTheReason', async () => {
     const conflict = json({ title: 'Conflict', detail: 'Only a draft can be approved.', status: 409 }, 409);
 
