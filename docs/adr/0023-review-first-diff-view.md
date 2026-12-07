@@ -28,12 +28,17 @@ starts with its `@@ -old +new @@` header and each kept finding names a line of t
   only signal (DESIGN.md, "Diff lines"). The tints are role tokens in both themes.
 - No diff or highlighting library: the parsing is a few small pure functions with tests,
   and text is rendered as Svelte text nodes only.
+- Syntax highlighting comes from a small tokenizer of our own (`ui/src/lib/syntax.ts`)
+  that returns text pieces with a kind (keyword, type, string, number, comment, key, tag);
+  the view lays the word diff over them. It knows the languages of REQ-021 AC9 by file
+  extension. Its colours are `--syntax-*` role tokens in both themes, never the brand green.
 
 ## Alternatives
 
 - Embedding Hunk itself: it is a terminal application (OpenTUI) and cannot run in the
   desktop app's web view or a browser.
-- A diff library such as diff2html: it renders HTML strings, which REQ-020 AC3 forbids.
+- A diff library such as diff2html, or a highlighter such as Shiki or highlight.js: they
+  render HTML strings, which REQ-020 AC3 forbids, and add a dependency to verify and update.
 - Reviewed marks on the server: needs a model change and a decision on whose marks count;
   left out until a team asks for it.
 
@@ -42,4 +47,7 @@ starts with its `@@ -old +new @@` header and each kept finding names a line of t
 - The board can be worked from the keyboard and findings are read where they apply.
 - Word highlights are a simple token comparison, not a full diff algorithm; long lines
   that changed throughout are highlighted as a whole.
+- Syntax highlighting is approximate: it does not parse, so a string or comment that
+  starts before the hunk, or a multi-line string, may be coloured wrongly. A new
+  language is a keyword list and an extension in `syntax.ts`.
 - The Blazor review page stays as it is until it is removed.

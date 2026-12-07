@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { parseHunk } from './diff';
+import { highlightLines, languageOf, mergePieces, tokenizeLine, type Token } from './syntax';
+
+const kinds = (tokens: Token[]) => tokens.filter((t) => t.kind !== 'plain').map((t) => [t.kind, t.text]);
+const cs = languageOf('src/Acme.Thermostat/Thermostat.cs');
+
+describe('languageOf', () => {
+  it('languageOf_WhenGivenKnownExtensions_ShouldNameTheLanguage', () => {
+    expect(['a/B.cs', 'x.tsx', 'build/x.csproj', 'factory/risk-zones.yaml', 'a.JSON'].map((p) => languageOf(p)?.name)).toEqual(['C#', 'TypeScript', 'XML', 'YAML', 'JSON']);
+  });
+
+  it('languageOf_WhenTheExtensionIsUnknown_ShouldBeNull', () => {
+    expect([languageOf('README'), languageOf('notes.txt')]).toEqual([null, null]);
+  });
+});
+
+describe('tokenizeLine', () => {
+  it('tokenizeLine_WhenGivenCSharp_ShouldMarkKeywordsTypesNumbersAndComments', () => {
+    const { tokens } = tokenizeLine('  private static readonly TimeOnly NightEnd = new(6, 0); // morning', cs);
+
+    expect(kinds(tokens)).toEqual([
+      ['keyword', 'private'],
+      ['keyword', 'static'],
+      ['keyword', 'readonly'],
+      ['type', 'TimeOnly'],
+      ['type', 'NightEnd'],
+      ['keyword', 'new'],
+      ['number', '6'],
+      ['number', '0'],
+      ['comment', '// morning']
+    ]);
+  });
+
+  it('tokenizeLine_WhenTheTextIsJoined_ShouldGiveBackTheLine', () => {
+    const line = 'var s = $"{a} \\" b" + @"c""d" + \'x\'; /* c */ y';
+    expect(tokenizeLine(line, cs).tokens.map((t) => t.text).join('')).toBe(line);
+  });
+
+  it('tokenizeLine_WhenAStringHoldsCommentMarks_ShouldKeepItAString', () => {
+    expect(kinds(tokenizeLine('var url = "http://x/*y";', cs).tokens)).toEqual([
+      ['keyword', 'var'],
+      ['string', '"http://x/*y"']
+    ]);
+  });
+
+  it('tokenizeLine_WhenACSharpVerbatimStringDoublesItsQuote_ShouldEndAtTheRealQuote', () => {
+    expect(kinds(tokenizeLine('@"a""b" x', cs).tokens)).toEqual([['string', '@"a""b"']]);
+  });
+
+  it('tokenizeLine_WhenABlockCommentStaysOpen_ShouldCarryItToTheNextLine', () => {
+    const first = tokenizeLine('int a; /* starts', cs);
+    const second = tokenizeLine('still */ int b;', cs, first.state);
+
+    expect(first.state.inBlock).toBe(true);
+    expect(kinds(second.tokens)).toEqual([
+      ['comment', 'still */'],
+      ['keyword', 'int']
+    ]);
+    expect(second.state.inBlock).toBe(false);
+  });
+
+  it('tokenizeLine_WhenANumberIsPartOfAName_ShouldNotMarkIt', () => {
+    expect(kinds(tokenizeLine('x2 = 3.5f;', languageOf('a.cs')).tokens)).toEqual([['number', '3.5f']]);
+  });
+
+  it('tokenizeLine_WhenGivenYaml_ShouldMarkKeysCommentsAndLiterals', () => {
+    const yaml = languageOf('factory/risk-zones.yaml');
+
+    expect(kinds(tokenizeLine('  - path: "src/**" # production', yaml).tokens)).toEqual([
+      ['key', 'path'],
+      ['string', '"src/**"'],
+      ['comment', '# production']
+    ]);
+    expect(kinds(tokenizeLine('autoPost: true', yaml).tokens)).toEqual([
+      ['key', 'autoPost'],
+      ['keyword', 'true']
+    ]);
+  });
+
+  it('tokenizeLine_WhenAYamlValueHoldsAHash_ShouldNotStartAComment', () => {
+    expect(kinds(tokenizeLine('color: a#b', languageOf('x.yml')).tokens)).toEqual([['key', 'color']]);
+  });
+
+  it('tokenizeLine_WhenGivenXml_ShouldMarkTagsAttributesAndValues', () => {
+    expect(kinds(tokenizeLine('<PackageReference Include="xunit" Version="2.9.0" />', languageOf('a.csproj')).tokens)).toEqual([
+      ['tag', '<PackageReference'],
+      ['key', 'Include'],
+      ['string', '"xunit"'],
+      ['key', 'Version'],
+      ['string', '"2.9.0"'],
+      ['tag', '/>']
+    ]);
+  });
+
+  it('tokenizeLine_WhenGivenJson_ShouldTellKeysFromValues', () => {
+    expect(kinds(tokenizeLine('"name": "ui", "n": 3, "ok": true', languageOf('package.json')).tokens)).toEqual([
+      ['key', '"name"'],
+      ['string', '"ui"'],
+      ['key', '"n"'],
+      ['number', '3'],
+      ['key', '"ok"'],
+      ['keyword', 'true']
+    ]);
+  });
+
+  it('tokenizeLine_WhenTheLanguageIsUnknown_ShouldKeepTheLinePlain', () => {
+    expect(tokenizeLine('if (x) // y', null).tokens).toEqual([{ text: 'if (x) // y', kind: 'plain' }]);
+  });
+});
+
+describe('highlightLines', () => {
+  it('highlightLines_WhenAnAddedLineOpensABlockComment_ShouldNotColourTheRemovedSide', () => {
+    const lines = parseHunk(['@@ -1 +1 @@', '+/* opened', '-int old;', '+int added;'].join('\n')).lines;
+
+    const tokens = highlightLines(lines, cs);
+
+    expect(tokens[1][0]).toEqual({ text: 'int', kind: 'keyword' });
+    expect(tokens[2]).toEqual([{ text: 'int added;', kind: 'comment' }]);
+  });
+});
+
+describe('mergePieces', () => {
+  it('mergePieces_WhenAChangedWordSplitsAToken_ShouldKeepBothKindAndChange', () => {
+    const tokens: Token[] = [
+      { text: 'new', kind: 'keyword' },
+      { text: '(', kind: 'plain' },
+      { text: '5', kind: 'number' },
+      { text: ');', kind: 'plain' }
+    ];
+
+    expect(mergePieces(tokens, [{ text: 'new(', changed: false }, { text: '5', changed: true }, { text: ');', changed: false }])).toEqual([
+      { text: 'new', kind: 'keyword', changed: false },
+      { text: '(', kind: 'plain', changed: false },
+      { text: '5', kind: 'number', changed: true },
+      { text: ');', kind: 'plain', changed: false }
+    ]);
+  });
+});

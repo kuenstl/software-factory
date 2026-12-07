@@ -18,11 +18,11 @@ As a reviewer, I want each hunk shown as a readable diff with the findings at th
 6. A hunk can be marked reviewed: it folds to its head and the pull request shows how many of its hunks are reviewed. The marks are kept in the browser, per pull request and hunk, and a new review of the pull request clears them.
 7. The API gives each hunk's diff with its line numbers (`@@ -old +new @@`) and every kept finding of a review names a line of the new file inside its hunk, so the board can place it (REQ-019).
 8. The diff, the context and the spec section are shown as text only (REQ-020 AC3, QUAL-004).
+9. Diff lines are syntax highlighted by the file's extension: keywords, type names, strings, numbers, comments, keys (YAML, JSON, XML attributes) and XML tags, for C#, TypeScript and JavaScript, Java, Kotlin, Go, Python, shell, PowerShell, YAML, JSON and XML (`.csproj`, `.props`, `.targets` and the like). A block comment carries over to the following lines of the same side of the diff. A file of another type stays plain. Every colour keeps a contrast of at least 4.5:1 on every line background in both themes.
 
 ### Out of scope
 
 - Reviewed marks shared between reviewers or kept on the server.
-- Syntax highlighting.
 - Writing a new comment on a line: the board posts only the reviewers' kept findings (REQ-007 AC12).
 - The Blazor review page: it keeps its plain diff until it is removed (ADR-0019).
 

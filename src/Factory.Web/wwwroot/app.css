@@ -69,6 +69,14 @@
   --diff-added-word: #c4e4cf;
   --diff-removed: #fcefed;
   --diff-removed-word: #f5cdc7;
+  /* Syntax in diffs (REQ-021 AC9): muted, never the brand green */
+  --syntax-keyword: #6a3fb5;
+  --syntax-type: #0b5a9c;
+  --syntax-string: #9a3d0a;
+  --syntax-number: #0b5a9c;
+  --syntax-comment: #4f5a55;
+  --syntax-key: #6a3fb5;
+  --syntax-tag: #0b5a9c;
   --shadow: 0 1px 2px rgba(18, 26, 22, 0.05);
   --shadow-raised: 0 1px 2px rgba(18, 26, 22, 0.06), 0 4px 12px -4px rgba(18, 26, 22, 0.08);
 
@@ -113,6 +121,13 @@
     --diff-added-word: #1f4a31;
     --diff-removed: #2a1715;
     --diff-removed-word: #55251f;
+    --syntax-keyword: #c9b2ff;
+    --syntax-type: #8cc8ff;
+    --syntax-string: #f3b48a;
+    --syntax-number: #8cc8ff;
+    --syntax-comment: #aab4ae;
+    --syntax-key: #c9b2ff;
+    --syntax-tag: #8cc8ff;
     --shadow: none;
     --shadow-raised: 0 4px 16px -4px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
@@ -142,6 +157,13 @@
   --diff-added-word: #1f4a31;
   --diff-removed: #2a1715;
   --diff-removed-word: #55251f;
+  --syntax-keyword: #c9b2ff;
+  --syntax-type: #8cc8ff;
+  --syntax-string: #f3b48a;
+  --syntax-number: #8cc8ff;
+  --syntax-comment: #aab4ae;
+  --syntax-key: #c9b2ff;
+  --syntax-tag: #8cc8ff;
   --shadow: none;
   --shadow-raised: 0 4px 16px -4px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
@@ -781,6 +803,12 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 .diff mark { color: inherit; border-radius: 2px; }
 .diff .added mark { background: var(--diff-added-word); }
 .diff .removed mark { background: var(--diff-removed-word); }
+.diff .tok-keyword { color: var(--syntax-keyword); }
+.diff .tok-type, .diff .tok-tag { color: var(--syntax-type); }
+.diff .tok-string { color: var(--syntax-string); }
+.diff .tok-number { color: var(--syntax-number); }
+.diff .tok-comment { color: var(--syntax-comment); font-style: italic; }
+.diff .tok-key { color: var(--syntax-key); }
 .diff-findings { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface); font-family: var(--font-sans); font-size: var(--text-md); line-height: 1.5; }
 
 @media (max-width: 1100px) {

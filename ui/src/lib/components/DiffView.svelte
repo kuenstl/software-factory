@@ -4,12 +4,14 @@
   repository content and rendered as text only (QUAL-004).
 -->
 <script lang="ts">
-  import { lineNumber, marker, parseHunk, placeFindings, replacements, splitRows, wordDiff, type Segment } from '#lib/diff.ts';
+  import { lineNumber, marker, parseHunk, placeFindings, replacements, splitRows, wordDiff } from '#lib/diff.ts';
   import type { Layout } from '#lib/review-marks.ts';
+  import { highlightLines, languageOf, mergePieces, type Piece } from '#lib/syntax.ts';
   import type { Finding } from '#lib/types.ts';
   import FindingRow from './FindingRow.svelte';
 
   let {
+    path,
     diff,
     findings,
     layout,
@@ -17,6 +19,8 @@
     currentFinding,
     ondecide
   }: {
+    /** The file's path: its extension picks the syntax highlighting (REQ-021 AC9). */
+    path: string;
     diff: string;
     findings: Finding[];
     layout: Layout;
@@ -30,19 +34,25 @@
   const placed = $derived(placeFindings(lines, findings));
   const rows = $derived(splitRows(lines));
 
-  /** Each line's text in pieces; a replaced line has its changed words marked. */
+  /** Each line's text in pieces with their syntax kind; a replaced line has its changed words marked. */
   const pieces = $derived.by(() => {
     const pairs = replacements(lines);
-    return lines.map((line, i): Segment[] => {
+    const tokens = highlightLines(lines, languageOf(path));
+    return lines.map((line, i): Piece[] => {
       const other = pairs.get(i);
-      if (other === undefined) return [{ text: line.text, changed: false }];
-      return line.kind === 'removed' ? wordDiff(line.text, lines[other].text).before : wordDiff(lines[other].text, line.text).after;
+      const words =
+        other === undefined
+          ? [{ text: line.text, changed: false }]
+          : line.kind === 'removed'
+            ? wordDiff(line.text, lines[other].text).before
+            : wordDiff(lines[other].text, line.text).after;
+      return mergePieces(tokens[i], words);
     });
   });
 </script>
 
 {#snippet code(index: number)}
-  <code class="code">{#each pieces[index] as piece, p (p)}{#if piece.changed}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</code>
+  <code class="code">{#each pieces[index] as piece, p (p)}{#if piece.changed}<mark class="tok-{piece.kind}">{piece.text}</mark>{:else if piece.kind === 'plain'}{piece.text}{:else}<span class="tok-{piece.kind}">{piece.text}</span>{/if}{/each}</code>
 {/snippet}
 
 {#snippet findingsBelow(index: number | null)}

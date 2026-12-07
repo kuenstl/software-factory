@@ -247,7 +247,7 @@
                   {/each}
                 </p>
 
-                <DiffView diff={hunk.diff} {findings} {layout} {busy} {currentFinding} ondecide={decide} />
+                <DiffView path={hunk.filePath} diff={hunk.diff} {findings} {layout} {busy} {currentFinding} ondecide={decide} />
 
                 <details class="hunk-code">
                   <summary>Context and spec section</summary>
