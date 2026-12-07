@@ -1,0 +1,30 @@
+{
+  "name": "software-factory-ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
+  "description": "The factory's web UI (REQ-020, ADR-0019): a SvelteKit single-page app over the JSON API.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "4.0.1",
+    "@sveltejs/kit": "3.5.0",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "svelte": "5.60.2",
+    "svelte-check": "4.7.9",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

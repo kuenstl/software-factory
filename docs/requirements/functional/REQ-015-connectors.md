@@ -13,7 +13,8 @@ As a team, I want real Jira DC, Bitbucket DC and TeamCity clients behind the sam
 1. Jira DC, Bitbucket DC and TeamCity REST clients implement `IIssueTracker`, `ISourceControl` and `IBuildServer`.
 2. Contract tests run against the fakes and the clients; each call has a recorded-response test.
 3. `docs/api-notes.md` lists every endpoint used with a link to its documentation.
-4. A factory branch is pushed with git over HTTPS with the Bitbucket token as bearer header; an existing branch is never overwritten, and the token never appears on a command line or in an error message.
+4. A factory branch is pushed with git over HTTPS with the Bitbucket token as bearer header; an existing branch is never overwritten, and the token never appears on a command line or in an error message. Git reads no global or system configuration and runs no hooks; the header is scoped to the remote (`http.<remote>.extraHeader`), redirects are not followed, only `https` (and local paths) are allowed, and every git command has a time limit (`GitTimeout`, 10 minutes). Settings the host needs go into `Factory:Bitbucket:GitConfig` (ADR-0018).
+6. `IBuildServer.CancelBuildAsync` cancels a queued build through the build queue and a running build through builds, without re-queueing; a finished build is left as it is.
 5. Base URLs must be absolute HTTPS URLs, checked at startup; tokens are read by secret name from the secrets provider, never from configuration.
 
 ### Business rules

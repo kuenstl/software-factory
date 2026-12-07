@@ -18,6 +18,8 @@ internal sealed record TeamCityQueueRequest(TeamCityBuildTypeRef BuildType, stri
 
 internal sealed record TeamCityHref(string? Href);
 
+internal sealed record TeamCityBuildCancelRequest(string Comment, bool ReaddIntoQueue);
+
 internal sealed record TeamCityFile(string Name, string? FullName, long? Size, TeamCityHref? Content, TeamCityHref? Children);
 
 internal sealed record TeamCityFiles(int? Count, List<TeamCityFile>? File);

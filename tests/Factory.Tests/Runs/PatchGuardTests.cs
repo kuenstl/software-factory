@@ -169,4 +169,41 @@ public class PatchGuardTests
   [Fact]
   public void Check_WhenAFileOnlyEndsLikeAProtectedName_ShouldNotReject() =>
     Assert.False(PatchGuard.Check(Diff("docs/MYAGENTS.md", ["x"]), RunType(200, "AGENTS.md")).Rejected);
+
+  [Theory]
+  [InlineData("Directory.Build.props", "<VSTestTestCaseFilter>Category!=Slow</VSTestTestCaseFilter>")]
+  [InlineData("tools/Shared.targets", "<IsTestProject>false</IsTestProject>")]
+  [InlineData("src/Acme.Thermostat/Acme.Thermostat.csproj", "<Compile Remove=\"..\\..\\tests\\**\" />")]
+  [InlineData("ci.runsettings", "<TestCaseFilter>FullyQualifiedName!~Heating</TestCaseFilter>")]
+  public void Check_WhenABuildFileChangesWhichTestsRun_ShouldReject(string path, string line)
+  {
+    // ADR-0018: tests can be switched off without touching a test file.
+    var result = PatchGuard.Check(Diff(path, [line]), RunType());
+
+    Assert.True(result.Rejected);
+    Assert.Contains(result.Findings, f => f.Reason.StartsWith($"changes which tests run in {path}", StringComparison.Ordinal));
+  }
+
+  [Fact]
+  public void Check_WhenABuildFileGainsACommand_ShouldFlagWithoutRejecting()
+  {
+    var result = PatchGuard.Check(Diff("src/Acme.Thermostat/Acme.Thermostat.csproj", ["<Target Name=\"Stamp\" BeforeTargets=\"Build\">", "<Exec Command=\"./stamp.sh\" />", "</Target>"]), RunType());
+
+    Assert.False(result.Rejected);
+    Assert.Equal("adds a build step that runs a command in src/Acme.Thermostat/Acme.Thermostat.csproj", Assert.Single(result.Findings).Reason);
+  }
+
+  [Fact]
+  public void Check_WhenABuildFileOnlyAddsAPackage_ShouldFindNothing() =>
+    Assert.Empty(PatchGuard.Check(Diff("src/Acme.Thermostat/Acme.Thermostat.csproj", ["<PackageReference Include=\"Polly\" />"]), RunType()).Findings);
+
+  [Theory]
+  [InlineData("ci.runsettings")]
+  [InlineData("tests/Sub/Slow.RunSettings")]
+  public void Check_WhenAProtectedExtensionMatches_ShouldReject(string path) =>
+    Assert.True(PatchGuard.Check(Diff(path, ["<RunSettings />"]), RunType(200, "*.runsettings")).Rejected);
+
+  [Fact]
+  public void Check_WhenAFileOnlyContainsAProtectedExtensionInItsName_ShouldNotReject() =>
+    Assert.False(PatchGuard.Check(Diff("docs/runsettings.md", ["x"]), RunType(200, "*.runsettings")).Rejected);
 }

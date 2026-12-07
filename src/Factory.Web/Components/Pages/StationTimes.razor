@@ -1,6 +1,7 @@
 @page "/stations"
 @using Factory.Core.Runs
-@inject IDbContextFactory<FactoryDbContext> Contexts
+@using Factory.Web.Hosting
+@inject RunQueries Runs
 
 <PageTitle>Station times · Software Factory</PageTitle>
 
@@ -92,12 +93,5 @@ else
 @code {
   private StationReport? _report;
 
-  protected override async Task OnInitializedAsync()
-  {
-    await using var db = await Contexts.CreateDbContextAsync();
-    var runs = await db.Runs.AsNoTracking().Include(r => r.Result).ToListAsync();
-    var refinements = await db.Refinements.AsNoTracking().ToListAsync();
-    var reviews = await db.PullRequestReviews.AsNoTracking().ToListAsync();
-    _report = Factory.Core.Runs.StationTimes.Build(runs, refinements, reviews);
-  }
+  protected override async Task OnInitializedAsync() => _report = await Runs.StationTimesAsync();
 }

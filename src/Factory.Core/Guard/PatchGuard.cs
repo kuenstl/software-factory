@@ -60,6 +60,16 @@ public static partial class PatchGuard
         findings.Add(new(GuardSeverity.Reject, $"makes {file.Path} a {(mode == SymbolicLink ? "symbolic link" : "submodule")}"));
       }
 
+      if (IsBuildFile(file.Path) && file.Added.FirstOrDefault(l => TestSwitch().IsMatch(l)) is { } line)
+      {
+        // A build setting can skip tests without touching a test file (ADR-0018).
+        findings.Add(new(GuardSeverity.Reject, $"changes which tests run in {file.Path}: {Shorten(line.Trim())}"));
+      }
+      else if (IsBuildFile(file.Path) && file.Added.Any(l => BuildCommand().IsMatch(l)))
+      {
+        findings.Add(new(GuardSeverity.Flag, $"adds a build step that runs a command in {file.Path}"));
+      }
+
       if (file.OldPath is { } oldPath && IsTestFile(oldPath) && file.NewPath is { } newPath && file.IsRenamed && !IsTestFile(newPath))
       {
         findings.Add(new(GuardSeverity.Reject, $"moves the test file {oldPath} to {newPath}, which is not a test file"));
@@ -126,7 +136,23 @@ public static partial class PatchGuard
       || parts[^1].EndsWith(".feature", StringComparison.OrdinalIgnoreCase);
   }
 
+  /// <summary>An MSBuild or test-run settings file: <c>*.csproj</c>, <c>*.props</c>, <c>*.targets</c>, <c>*.runsettings</c>, ...</summary>
+  public static bool IsBuildFile(string path) =>
+    BuildFileExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+
+  private static readonly string[] BuildFileExtensions = [".csproj", ".fsproj", ".vbproj", ".proj", ".props", ".targets", ".runsettings", ".rsp"];
+
   private static bool IsAssertion(string line) => Assertion().IsMatch(line);
+
+  private static string Shorten(string line) => line.Length <= 80 ? line : line[..80] + "…";
+
+  // Settings that decide which tests are built or run (MSBuild and VSTest).
+  [GeneratedRegex(@"IsTestProject|TestCaseFilter|RunSettingsFilePath|VSTest\w*|<Compile\s+Remove", RegexOptions.IgnoreCase)]
+  private static partial Regex TestSwitch();
+
+  // MSBuild elements that run a command at build time.
+  [GeneratedRegex(@"<Exec\b|<Target\b|<UsingTask\b", RegexOptions.IgnoreCase)]
+  private static partial Regex BuildCommand();
 
   [GeneratedRegex(@"Skip\s*=|\[Ignore|\[Skip|\.Skip\(|@Ignore|@Disabled", RegexOptions.IgnoreCase)]
   private static partial Regex SkipOrIgnore();

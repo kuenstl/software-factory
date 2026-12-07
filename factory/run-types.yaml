@@ -3,7 +3,9 @@
 # testCommand:       the command whose success defines "done"
 # allowedTools / deniedTools: passed to the executor as written.
 #   NOTE: tool names are checked against the Copilot SDK / CLI in milestones 4 and 8.
-# protectedPaths:    the patch guard rejects changes under these paths (milestone 6)
+# protectedPaths:    the patch guard rejects changes under these paths: a folder (factory/), a file name
+#                    in any folder (AGENTS.md) or an extension ("*.runsettings"). The build and test
+#                    settings are listed because they can switch tests off without a test file (ADR-0018).
 # skills:            files under skills/ copied into the bundle's skills/ folder
 # budget:            overrides the defaults in budgets.yaml
 # autonomy:          how far the factory takes a run on its own (REQ-024): report (findings
@@ -21,7 +23,7 @@ runTypes:
       - Only files needed for the ticket are changed.
     allowedTools: [read, write, "shell(dotnet build)", "shell(dotnet test)"]
     deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
-    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
     maxPatchLines: 600
     skills: [skills/csharp-conventions.md]
     budget:
@@ -37,7 +39,7 @@ runTypes:
       - Every new test passes and names the behaviour it checks.
     allowedTools: [read, write, "shell(dotnet build)", "shell(dotnet test)"]
     deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
-    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, src/]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, src/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
     maxPatchLines: 400
     skills: [skills/csharp-conventions.md]
   fix-flaky-test:
@@ -50,7 +52,7 @@ runTypes:
       - The test still checks the same behaviour; no assertion is removed or loosened.
     allowedTools: [read, write, "shell(dotnet build)", "shell(dotnet test)"]
     deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
-    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
     maxPatchLines: 200
     skills: [skills/csharp-conventions.md]
     budget:

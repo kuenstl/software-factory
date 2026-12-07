@@ -14,6 +14,11 @@ Feature: Demo mode
     Then I am signed in as "demo.developer"
     And the page shows that demo mode is active
 
+  Scenario: Demo mode serves only this machine
+    Given the factory runs in demo mode
+    When another machine opens the overview page
+    Then it is not signed in
+
   Scenario: The shell links every feature page
     Given the factory runs in demo mode
     When I open the overview page

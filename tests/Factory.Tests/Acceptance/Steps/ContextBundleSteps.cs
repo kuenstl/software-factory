@@ -35,7 +35,7 @@ public sealed class ContextBundleSteps : IDisposable
     _spec += "\n" + DemoSpecs.Acme101HiddenDay[DemoSpecs.Acme101HiddenDay.IndexOf("Scenario:", StringComparison.Ordinal)..];
 
   [Given("the factory configuration has a problem")]
-  public void GivenTheConfigurationHasAProblem() => _config.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+  public void GivenTheConfigurationHasAProblem() => _config.BreakFirstZoneTier();
 
   [Given("the orchestrator built the bundle of run {int} with implement-ticket v2")]
   [When("the orchestrator builds the bundle of run {int} with implement-ticket v2")]

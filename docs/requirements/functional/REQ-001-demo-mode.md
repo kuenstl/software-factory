@@ -12,7 +12,7 @@ As a workshop participant, I want to run the whole factory on my laptop with `do
 
 1. With `Factory:Mode = Demo` (the default), `dotnet run --project src/Factory.Web` starts the UI without any external system, token or login.
 2. In demo mode Jira, Bitbucket and TeamCity are in-memory fakes seeded with demo data (Jira project `ACME`, repository `ACME/thermostat` = `samples/demo-repo`). At startup the tickets of the configured Jira project are synced into the factory database and listed on the overview page.
-3. In demo mode a fixed dev user (`Factory:DemoUser`, default `demo.developer`) is signed in and shown in the header, together with a "Demo mode" badge.
+3. In demo mode a fixed dev user (`Factory:DemoUser`, default `demo.developer`) is signed in and shown in the header, together with a "Demo mode" badge. Only requests from this machine (loopback) are signed in; a request from another machine gets 401, because demo mode can run real agents (ADR-0018).
 4. In demo mode the executors are the FakeExecutor and the TeamCityExecutor against the fake TeamCity, whose simulated agent returns the FakeExecutor's result (REQ-014; changed in milestone 8, before that the FakeExecutor was the only one). For a demo ticket with a canned patch it returns that patch and a run report; the patch applies to `samples/demo-repo`. For any other ticket it ends `Blocked` with an open question in the report.
 5. The UI shell links the pages of features 1–8: refinement, run planner, morning report, review board, health and settings, audit log.
 6. The ticket sync at startup is recorded in the audit log as `tickets.sync` by `factory`.

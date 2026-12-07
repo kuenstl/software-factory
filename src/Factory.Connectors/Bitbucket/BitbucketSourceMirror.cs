@@ -23,7 +23,7 @@ public sealed class BitbucketSourceMirror(string remoteUrl, string folder, ISecr
     try
     {
       var token = await secrets.GetSecretAsync(options.TokenSecret, ct);
-      var git = new GitRunner(folder, token);
+      var git = new GitRunner(folder, remoteUrl, token, options);
       if (!Directory.Exists(Path.Combine(folder, ".git")))
       {
         Directory.CreateDirectory(folder);

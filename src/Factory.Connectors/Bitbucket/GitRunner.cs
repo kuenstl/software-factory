@@ -1,24 +1,23 @@
 using System.Diagnostics;
+using Factory.Core.Secrets;
 
 namespace Factory.Connectors.Bitbucket;
 
 /// <summary>
 /// Runs <c>git</c> in one folder with the Bitbucket token, if any, as
-/// <c>http.extraHeader</c> in <c>GIT_CONFIG_*</c> environment variables, so it
-/// never appears in an argument list. Error output has the token masked. Every call
-/// runs no hooks or fsmonitor and ignores replace refs, so git runs nothing the
-/// fetched repository or patch names (ADR-0017 decision 2).
-/// Shared by <see cref="GitCliPusher"/> and <see cref="BitbucketSourceMirror"/>.
+/// <c>http.&lt;remote&gt;.extraHeader</c> in <c>GIT_CONFIG_*</c> environment variables, so it
+/// never appears in an argument list and is sent to the remote only. Error output has the
+/// token masked. Git runs isolated (<see cref="GitIsolation"/>, ADR-0018): no global or system
+/// configuration, no hooks, no fsmonitor, no replace refs, no redirects, so git runs nothing
+/// the fetched repository or patch names and code that wrote the account's <c>~/.gitconfig</c>
+/// never sees the token. Shared by <see cref="GitCliPusher"/> and <see cref="BitbucketSourceMirror"/>.
 /// </summary>
-internal sealed class GitRunner(string folder, string? token)
+internal sealed class GitRunner(string folder, string remoteUrl, string? token, BitbucketOptions options)
 {
   public async Task<string> RunAsync(CancellationToken ct, params string[] args) =>
     await TryAsync(ct, args) is { } error
       ? throw new InvalidOperationException($"git {args[0]} failed: {error}")
       : _lastOutput;
-
-  private static readonly string[] Safe =
-    ["-c", "core.hooksPath=" + (OperatingSystem.IsWindows() ? "NUL" : "/dev/null"), "-c", "core.fsmonitor=false", "--no-replace-objects"];
 
   private string _lastOutput = "";
   private string _lastRawError = "";
@@ -29,30 +28,35 @@ internal sealed class GitRunner(string folder, string? token)
   /// <returns><c>null</c> on success, otherwise git's error output (token masked).</returns>
   public async Task<string?> TryAsync(CancellationToken ct, params string[] args)
   {
-    var start = new ProcessStartInfo("git")
-    {
-      WorkingDirectory = folder,
-      RedirectStandardOutput = true,
-      RedirectStandardError = true,
-      UseShellExecute = false,
-    };
-    foreach (var arg in Safe.Concat(args))
-    {
-      start.ArgumentList.Add(arg);
-    }
-
-    start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+    // Redirects are not followed: the header must not reach another host. The host's own settings come last and win.
+    string[] settings = ["-c", "http.followRedirects=false", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "protocol.file.allow=always",
+      .. options.GitConfig.SelectMany(s => new[] { "-c", $"{s.Key}={s.Value}" })];
+    var start = GitIsolation.StartInfo(folder, [.. settings, .. args], scrubSecrets: true);
     if (!string.IsNullOrEmpty(token))
     {
       start.Environment["GIT_CONFIG_COUNT"] = "1";
-      start.Environment["GIT_CONFIG_KEY_0"] = "http.extraHeader";
+      start.Environment["GIT_CONFIG_KEY_0"] = $"http.{remoteUrl}.extraHeader";
       start.Environment["GIT_CONFIG_VALUE_0"] = "Authorization: Bearer " + token;
     }
 
     using var process = Process.Start(start) ?? throw new InvalidOperationException("git could not be started; is it installed on the orchestrator?");
-    var stdout = process.StandardOutput.ReadToEndAsync(ct);
-    var stderr = process.StandardError.ReadToEndAsync(ct);
-    await process.WaitForExitAsync(ct);
+    var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+    var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
+    using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    limit.CancelAfter(options.GitTimeout);
+    try
+    {
+      await process.WaitForExitAsync(limit.Token);
+    }
+    catch (OperationCanceledException)
+    {
+      process.Kill(entireProcessTree: true);
+      await process.WaitForExitAsync(CancellationToken.None);
+      ct.ThrowIfCancellationRequested();
+      _lastRawError = $"git {args[0]} did not finish within {options.GitTimeout}";
+      return _lastRawError;
+    }
+
     _lastOutput = await stdout;
     _lastRawError = (await stderr + _lastOutput).Trim();
     return process.ExitCode == 0 ? null : Mask(_lastRawError);

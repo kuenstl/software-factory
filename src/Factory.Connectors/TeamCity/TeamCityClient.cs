@@ -27,6 +27,20 @@ public sealed class TeamCityClient(HttpClient http) : IBuildServer
     return ToBuild(await RestCalls.ReadAsync<TeamCityBuild>(response, SystemName, ct));
   }
 
+  public async Task CancelBuildAsync(long id, string comment, CancellationToken ct = default)
+  {
+    // A queued build is cancelled through the build queue, a running one through builds (start-and-cancel-builds).
+    var build = await GetBuildAsync(id, ct) ?? throw new KeyNotFoundException($"Build {id} does not exist");
+    if (build.State == BuildState.Finished)
+    {
+      return;
+    }
+
+    var path = build.State == BuildState.Queued ? $"app/rest/buildQueue/id:{id}" : $"app/rest/builds/id:{id}";
+    var body = new TeamCityBuildCancelRequest(comment, ReaddIntoQueue: false);
+    using var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Post, path, body), SystemName, $"Build {id}", ct);
+  }
+
   public async Task<Build?> GetBuildAsync(long id, CancellationToken ct = default)
   {
     // The builds resource returns finished and running builds; a build that is still

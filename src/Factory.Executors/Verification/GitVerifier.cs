@@ -20,7 +20,7 @@ public sealed class GitVerifier(IScenarioRunner scenarios, IMutationTester mutat
 
     var patchFile = request.Directory.TrimEnd(Path.DirectorySeparatorChar) + ".patch";
     await File.WriteAllTextAsync(patchFile, request.Patch, ct);
-    var apply = await ProcessRunner.RunAsync(request.Directory, "git", ["apply", "--whitespace=nowarn", patchFile], TimeSpan.FromMinutes(2), ct);
+    var apply = await ProcessRunner.RunGitAsync(request.Directory, ["apply", "--whitespace=nowarn", patchFile], TimeSpan.FromMinutes(2), ct);
     if (apply.ExitCode != 0)
     {
       return new VerificationResult(false, notRun with { Output = "git apply: " + apply.Output.Trim() }, [], NoMutationTesting.NotRun);

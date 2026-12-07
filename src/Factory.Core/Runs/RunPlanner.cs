@@ -48,6 +48,10 @@ public static class RunPlanner
       problems.Add("Choose at least one prompt version");
     }
 
+    // Each would be planned twice and count twice against the night's limit.
+    problems.AddRange(request.TicketKeys.GroupBy(k => k, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"{g.Key} is chosen more than once"));
+    problems.AddRange(request.PromptVersions.GroupBy(v => v, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"Prompt version {g.Key} is chosen more than once"));
+
     if (!config.RunTypes.TryGetValue(request.RunType, out var runType))
     {
       problems.Add($"Run type {request.RunType} is not in run-types.yaml");

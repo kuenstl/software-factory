@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import {
+  countRuns,
+  lines,
+  nightName,
+  plural,
+  REFINEMENT_STEPS,
+  refinementAction,
+  refinementLabel,
+  refinementName,
+  runStateClass,
+  scenarioScore,
+  stepDone,
+  stepName,
+  tally,
+  testResult,
+  tierText,
+  utcMinute
+} from './format';
+import type { Hunk, RefinementState, ReportRow, RunStatus } from './types';
+
+function row(status: RunStatus, extra: Partial<ReportRow> = {}): ReportRow {
+  return {
+    run: { id: 1, ticketKey: 'ACME-101', runType: 'implement', promptVersion: 'v1', executor: 'Fake', status, startsNow: false, abTest: false },
+    failureCategory: null,
+    scenariosPassed: null,
+    scenariosTotal: null,
+    verified: false,
+    testsPassed: 0,
+    testsFailed: 0,
+    tokens: null,
+    pullRequestId: null,
+    branch: null,
+    guardFindings: [],
+    scenarioFailures: [],
+    ...extra
+  };
+}
+
+describe('format', () => {
+  it('tally_WhenOneOrMany_ShouldPickTheWord', () => {
+    expect(tally(1, 'ticket', 'tickets')).toBe('1 ticket');
+    expect(tally(4, 'ticket', 'tickets')).toBe('4 tickets');
+  });
+
+  it('refinementName_WhenNotStarted_ShouldSayNotRefined', () => {
+    expect(refinementName(null)).toBe('Not refined');
+    expect(refinementName('Approved')).toBe('Approved');
+  });
+
+  it('runStateClass_WhenTheRunFailed_ShouldBeBad', () => {
+    expect(runStateClass('Succeeded')).toBe('filled');
+    expect(runStateClass('Rejected')).toBe('bad');
+    expect(runStateClass('Planned')).toBe('');
+  });
+
+  it('utcMinute_WhenGivenAnOffset_ShouldWriteUtc', () => {
+    expect(utcMinute('2026-12-07T04:05:59+01:00')).toBe('2026-12-07 03:05');
+  });
+
+  it('nightName_WhenGivenADate_ShouldWriteDayMonthYear', () => {
+    expect(nightName('2026-12-07')).toBe('7 Dec 2026');
+  });
+
+  it('scenarioScore_WhenTheRunHasNoScore_ShouldBeADash', () => {
+    expect(scenarioScore(row('Failed'))).toBe('–');
+    expect(scenarioScore(row('Succeeded', { scenariosPassed: 4, scenariosTotal: 5 }))).toBe('4 of 5');
+  });
+
+  it('testResult_WhenNotVerified_ShouldBeADash', () => {
+    expect(testResult(row('Failed'))).toBe('–');
+    expect(testResult(row('Succeeded', { verified: true, testsPassed: 12, testsFailed: 0 }))).toBe('12 passed, 0 failed');
+  });
+
+  it('countRuns_WhenGivenSeveralStatuses_ShouldCountEach', () => {
+    const rows = [row('Planned'), row('Running'), row('Succeeded')];
+    expect(countRuns(rows, 'Planned', 'Running')).toBe(2);
+  });
+});
+
+describe('refinement', () => {
+  it('refinementLabel_WhenGivenEachState_ShouldNameItLikeTheBlazorPage', () => {
+    expect([null, 'Grilling', 'Drafted', 'Approved'].map((s) => refinementLabel(s as RefinementState | null))).toEqual([
+      'Not refined',
+      'In conversation',
+      'Draft ready',
+      'Approved'
+    ]);
+  });
+
+  it('refinementAction_WhenGivenEachState_ShouldOfferTheNextStep', () => {
+    expect([null, 'Grilling', 'Drafted', 'Approved'].map((s) => refinementAction(s as RefinementState | null))).toEqual([
+      'Refine',
+      'Continue',
+      'Review draft',
+      'View'
+    ]);
+  });
+
+  it('stepDone_WhenTheConversationIsPastAStep_ShouldBeTrueOnlyForEarlierSteps', () => {
+    expect(REFINEMENT_STEPS.map((s) => stepDone('Rules', s))).toEqual([true, true, false, false, false]);
+    expect(REFINEMENT_STEPS.every((s) => stepDone('Done', s))).toBe(true);
+  });
+
+  it('stepName_WhenWhy_ShouldSayWhyItMatters', () => {
+    expect(stepName('Why')).toBe('Why it matters');
+    expect(stepName('Plan')).toBe('Plan');
+  });
+
+  it('lines_WhenTheTextHasBlankLinesAndSpaces_ShouldKeepOnlyTrimmedLines', () => {
+    expect(lines(' src/A.cs \r\n\n  src/B.cs\n ')).toEqual(['src/A.cs', 'src/B.cs']);
+  });
+});
+
+describe('review', () => {
+  const hunk = (tierSource: string): Hunk => ({
+    filePath: 'src/A.cs',
+    tier: 'High',
+    tierSource,
+    signals: [],
+    categories: [],
+    contextName: '',
+    diff: '',
+    context: '',
+    specSection: ''
+  });
+
+  it('tierText_WhenGivenEachSource_ShouldExplainTheTier', () => {
+    expect(tierText(hunk('zone: payments.'))).toBe('Risk zone: payments.');
+    expect(tierText(hunk('reviewer above zone: touches auth'))).toBe('Raised by the reviewer above the risk zone: touches auth.');
+    expect(tierText(hunk('reviewer'))).toBe("Tier from the reviewer's classification.");
+    expect(tierText(hunk('size'))).toBe('Tier from the change size.');
+  });
+
+  it('plural_WhenOneOrMany_ShouldAddTheS', () => {
+    expect(plural(1, 'run')).toBe('1 run');
+    expect(plural(0, 'run')).toBe('0 runs');
+  });
+});

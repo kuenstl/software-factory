@@ -2,6 +2,7 @@ using Factory.Connectors.Fakes;
 using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Outbound;
+using Factory.Core.Secrets;
 using Factory.Tests.Support;
 
 namespace Factory.Tests.Refinements;
@@ -72,5 +73,50 @@ public class OutboundWriterTests
     await Assert.ThrowsAsync<InvalidOperationException>(() => _writer.PushBitbucketBranchAsync("factory", repo, "main", "main", "diff", "again"));
 
     Assert.Equal("bitbucket.push.failed", _audit.Entries.Single().Action);
+  }
+
+  private const string BitbucketToken = "bb-token-4f1c9e2a";
+
+  private sealed class OneSecret : ISecretProvider
+  {
+    public Task<string> GetSecretAsync(string name, CancellationToken ct = default) =>
+      name == "bitbucket-token" ? Task.FromResult(BitbucketToken) : throw new SecretNotFoundException(name);
+  }
+
+  private OutboundWriter GuardedWriter(InMemoryBitbucket bitbucket) =>
+    new(DemoData.CreateJira(new FixedTimeProvider()), bitbucket, DemoData.CreateTeamCity(), _audit,
+      new SecretLeakCheck([new OneSecret()], [new GuardedSecret("bitbucket-token"), new GuardedSecret("jira-token")]));
+
+  [Fact]
+  public async Task PushBitbucketBranchAsync_WhenThePatchContainsAGuardedSecret_ShouldPushNothingAndAuditTheRefusal()
+  {
+    // ADR-0018: the agent's code read the token and put it into a file of its patch.
+    var bitbucket = DemoData.CreateBitbucket(new FixedTimeProvider());
+    var repo = new Factory.Core.Ports.RepositoryRef("ACME", "thermostat");
+
+    var error = await Assert.ThrowsAsync<SecretLeakException>(() =>
+      GuardedWriter(bitbucket).PushBitbucketBranchAsync("factory", repo, "factory/ACME-101-1", "main", $"+// {BitbucketToken}\n", "ACME-101"));
+
+    var branches = await bitbucket.ListBranchesAsync(repo);
+    Assert.Equal(("bitbucket-token", false), (error.SecretName, branches.Any(b => b.Name == "factory/ACME-101-1")));
+    Assert.Equal("bitbucket.push.failed", _audit.Entries.Single().Action);
+    Assert.DoesNotContain(BitbucketToken, _audit.Entries.Single().Details);
+  }
+
+  [Fact]
+  public async Task CreateBitbucketPullRequestAsync_WhenTheDescriptionHoldsTheSecretBase64Encoded_ShouldRefuse()
+  {
+    var encoded = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(BitbucketToken));
+
+    await Assert.ThrowsAsync<SecretLeakException>(() =>
+      GuardedWriter(DemoData.CreateBitbucket(new FixedTimeProvider())).CreateBitbucketPullRequestAsync("factory", new("ACME", "thermostat"), new("t", $"Summary: {encoded}", "factory/x", "main")));
+  }
+
+  [Fact]
+  public async Task AddJiraCommentAsync_WhenNoGuardedSecretIsInTheText_ShouldWrite()
+  {
+    await GuardedWriter(DemoData.CreateBitbucket(new FixedTimeProvider())).AddJiraCommentAsync("alice", "ACME-101", "hello");
+
+    Assert.Equal("jira.comment", _audit.Entries.Single().Action);
   }
 }

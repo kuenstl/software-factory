@@ -1,0 +1,29 @@
+## REQ-017: Desktop app and installer
+
+- **Status:** Proposed
+- **Milestone:** 10
+- **Rationale:** A developer should get the factory running on a PC with one installer and keep it working through the night without a terminal (ADR-0020).
+
+### User story
+
+As a developer, I want to install the factory with one installer and open it as a desktop app, so that I can use it without the .NET SDK and it keeps running the night after I close the window.
+
+### Acceptance criteria
+
+1. One per-user installer (no admin rights) installs the desktop app, the backend and the default `factory/` configuration; no .NET SDK or Node is needed to run it.
+2. Opening the app starts the backend when none is running and shows the overview; closing the window leaves the backend running.
+3. The backend listens on the loopback address only; a request without the per-start token, or with a `Host` other than `localhost` or `127.0.0.1`, is refused.
+4. The port and the token are written to a file only the signed-in user can read.
+5. A first-run wizard checks that git is installed, sets the mode (demo or real), stores tokens through the secrets provider, sets the night window and turns the start-at-logon task on or off.
+6. A tray icon shows whether the backend runs and offers "Open" and "Stop backend".
+7. The app can connect to a team server (REQ-018) by URL instead of a local backend.
+8. Only one backend runs per user, however often the app or the logon task starts it.
+
+### Out of scope
+
+- Automatic updates.
+- macOS notarisation and Linux packages beyond what Tauri builds by default.
+
+### Open questions
+
+- Which code-signing certificate signs the installer.

@@ -6,7 +6,7 @@ How to use: create an empty repository named `software-factory`, start Claude Co
 
 ## Your task
 
-Build **Software Factory**, a small self-hosted orchestrator with a web UI that runs AI coding agents against a team's on-prem stack (Jira Data Center, Bitbucket Data Center, TeamCity). It is the hands-on framework for a two-day workshop called "Die eigene Software Factory". Developers use it to refine tickets into specs, plan unattended overnight agent runs, and review the resulting pull requests by risk. After the workshop the team keeps using it.
+Build **Software Factory**, a small orchestrator with a web UI that runs on a developer's laptop and runs AI coding agents against a team's on-prem stack (Jira Data Center, Bitbucket Data Center, TeamCity). It is the hands-on framework for a two-day workshop called "Die eigene Software Factory". Developers use it to refine tickets into specs, plan unattended agent runs that the laptop works through overnight, and review the resulting pull requests by risk. After the workshop the team keeps using it.
 
 The framework is a reusable asset. Keep the core generic; only the connectors and the factory configuration are customer-specific.
 
@@ -41,8 +41,9 @@ In milestone 1, write `docs/reuse-from-agent-pipeline.md` listing what you porte
 - GitHub Copilot SDK for .NET as the agent runtime in the orchestrator. Pin the version.
 - EF Core with SQLite for run history, refinements, findings and the audit log.
 - xUnit for tests. Integration tests use the fakes.
-- Target host: Windows Server VM running as a group managed service account (gMSA). It must also run on Linux and macOS for development.
-- Authentication: Windows authentication (Negotiate), restricted to a configurable AD group. In demo mode, a fixed dev user.
+- Target host: **one developer's Windows 11 laptop per team**, running the app on Kestrel. There is no server, VM, IIS or build agent. During the day the team plans runs in the web UI; the laptop stays on overnight, plugged in and on the company network, and works through the planned runs; results are ready in the morning. Starting the factory is one command (`dotnet run` or a published `Factory.Web.exe`), plus an optional Windows Scheduled Task that starts it at logon. It must also run on Linux and macOS for development. Since ADR-0020 and ADR-0021 the factory also comes as a desktop app with an installer, and a team may host it on a Windows Server instead (milestone 10).
+- The web UI listens on `https://localhost` only (.NET development certificate) and is never reachable from the network. The user is the developer signed in to the laptop; there is no login page, user allowlist or admin account. The audit log records the Windows user name (`Environment.UserName`). In demo mode, a fixed dev user.
+- Package sources: NuGet and npm packages come from the customer's **Artifactory**, not from public registries. Keep the feed URLs configurable (`nuget.config`, `.npmrc`) and never hard-code nuget.org or registry.npmjs.org; for local development, the public feeds are the default.
 
 Repository: `software-factory`, solution file `SoftwareFactory.sln`. Suggested solution layout (adjust if you have a good reason, and say why):
 
@@ -50,7 +51,7 @@ Repository: `software-factory`, solution file `SoftwareFactory.sln`. Suggested s
 src/
   Factory.Core/          domain model, run planner, context bundle, risk engine, patch guard
   Factory.Connectors/    Jira, Bitbucket, TeamCity clients + in-memory fakes
-  Factory.Executors/     IExecutor, CopilotSdkExecutor, TeamCityExecutor, FakeExecutor
+  Factory.Executors/     IExecutor, CopilotSdkExecutor, FakeExecutor
   Factory.Web/           Blazor UI, minimal API endpoints, background scheduler
 tests/
   Factory.Tests/
@@ -115,14 +116,13 @@ public interface IExecutor
 
 `ExecutionResult` contains: status, patch (unified diff), test results, run report (summary, open questions, steps taken), token usage broken down by context source where available, trajectory (JSON lines), duration.
 
-- **CopilotSdkExecutor (Day 1):** runs on the orchestrator VM. Creates a clean checkout of the branch in a per-run workspace folder, starts a Copilot SDK session with only the bundle and the workspace, applies the tool allowlist (no network tools, no `git push`), enforces the budget and timeout, runs the test command, and collects the result. Uses the SDK's hooks or permission callbacks to enforce the allowlist, not just the prompt.
-- **TeamCityExecutor (Day 2):** triggers a build in a dedicated AI build configuration via TeamCity REST. Passes a one-time, short-lived URL from which the build downloads the bundle; the build gets only the Copilot token as a masked password parameter. The build runs Copilot CLI headless (`copilot -p ... --no-ask-user` with explicit `--allow-tool` / `--deny-tool`, verify the flags against the installed CLI), runs the build and tests, and publishes patch, test results, run report and trajectory as artifacts. The orchestrator polls the build and downloads the artifacts. Provide the build configuration as a Kotlin DSL file in `teamcity/` plus a short setup guide.
+- **CopilotSdkExecutor:** runs on the factory laptop. Creates a clean checkout of the branch in a per-run workspace folder (a git worktree per run, so several runs can work in parallel), starts a Copilot SDK session with only the bundle and the workspace, applies the tool allowlist (no network tools, no `git push`), enforces the budget and timeout, runs the test command, and collects the result. Uses the SDK's hooks or permission callbacks to enforce the allowlist, not just the prompt.
 - **FakeExecutor:** returns a canned patch and report for the demo repo. Used in demo mode and tests.
 
 ### Patch guard
 
 Before anything is pushed, the orchestrator checks the patch and rejects or flags it when it:
-- touches protected paths (`.teamcity/`, CI config, `AGENTS.md`, `factory/`, skills) unless the run type allows it,
+- touches protected paths (CI config such as `.teamcity/`, `AGENTS.md`, `factory/`, skills) unless the run type allows it,
 - deletes tests, removes assertions, adds skip or ignore attributes, or weakens existing tests,
 - exceeds the size limit for the run type.
 
@@ -147,20 +147,24 @@ Review tiers are advisory in the tool; merge policy is enforced by Bitbucket mer
 
 1. **Refinement chat.** Pick a Jira ticket. The agent first asks clarifying questions (grilling), then drafts a small spec from `spec-template.md`, hidden acceptance scenarios, an impact file list, and agent-sized sub-tasks. The user edits and approves. On approval: spec and sub-tasks are written back to Jira as a comment (and optionally sub-tasks), scenarios are stored in the orchestrator only. The agent can read the repository (read-only tools) for the impact analysis.
 2. **Run planner.** Select approved specs, run type, prompt version(s) and executor, and schedule for tonight or start now. Support A/B: the same ticket with two prompt versions as two runs. Show the expected budget against the nightly limit.
-3. **Scheduler.** Background service that starts planned runs in the configured night window, respects max parallel runs and budgets, and records everything.
+3. **Scheduler.** Background service that starts planned runs in the configured night window, respects max parallel runs and budgets, and records everything. Because it runs on a laptop:
+   - Keep the laptop awake for the duration of the night window (`SetThreadExecutionState` with `ES_SYSTEM_REQUIRED`), and release it when the last run ends.
+   - Run a pre-flight check when the night window opens: on mains power, Jira, Bitbucket and Copilot reachable, enough free disk space. If a check fails, skip the night and say why in the morning report.
+   - Survive interruptions: if the laptop restarts, loses the network or the app is stopped, mark the affected runs as interrupted (cause category infrastructure), and resume or re-queue the remaining runs when the app starts again inside the night window.
+   - Default to max two parallel runs; the limit is in `budgets.yaml`.
 4. **Results handling.** For each successful run: push a branch named `factory/<ticket>-<run>` via the orchestrator, open a Bitbucket PR with the run report as description, comment the PR link on the Jira ticket, and trigger the review.
 5. **Morning report.** One page per night: runs, status, PRs, failures with a cause category (context, prompt, spec, missing tests, infrastructure), scenario scores, patch guard rejections, tokens per context source, A/B comparison, and suggested improvements to `AGENTS.md`, skills or prompts taken from the run reports' open questions.
 6. **Review board.** Open factory PRs, hunks sorted by risk, findings with accept or dismiss, button to post to Bitbucket.
-7. **Health and settings.** Connectivity checks for Jira, Bitbucket, TeamCity and Copilot, token expiry dates with a warning 14 days before expiry, current factory config commit, budgets.
+7. **Health and settings.** Connectivity checks for Jira, Bitbucket, TeamCity and Copilot, token expiry dates with a warning 14 days before expiry, current factory config commit, budgets, and a "ready for tonight" check (mains power, sleep settings, free disk space, planned runs).
 8. **Audit log.** Who started, approved or posted what, and when.
 
 ## Security requirements
 
-- Tokens are read from a secrets provider interface. Implementations: environment variables (dev only), a DPAPI-NG encrypted file bound to the gMSA SID via ASP.NET Core Data Protection (`ProtectKeysWithDpapiNG`), and a stub for an external vault. Never read tokens from `appsettings.json`, never log them, mask them in any output.
+- Tokens are read from a secrets provider interface. Implementations: environment variables (dev only), an encrypted token file under `%LOCALAPPDATA%\SoftwareFactory\` protected with ASP.NET Core Data Protection using DPAPI for the current Windows user, and a stub for an external vault. Never leave keys unencrypted by setting a key folder without a protection method. Never read tokens from `appsettings.json`, never log them, mask them in any output. Expect the laptop to have BitLocker enabled; the health page warns if it is not.
 - Treat ticket text, PR comments and repository content as untrusted input. They go into prompts only as clearly delimited data, and agents never get network or push tools.
 - Trajectories and run reports are sensitive: store them with restricted file permissions and do not expose them without authentication.
 - Every outbound write (Jira comment, branch push, PR, Bitbucket comment) goes through one place in the code and is recorded in the audit log.
-- HTTPS only outside demo mode.
+- HTTPS only, and bound to localhost only, outside demo mode. Fail at startup if the configuration would listen on a network interface.
 
 ## Milestones
 
@@ -173,12 +177,13 @@ Each milestone ends with green tests and a commit.
 5. **Refinement chat.** UI, agent session, spec and scenario output, approval, Jira write-back. Done when a demo ticket can be refined and approved end to end in demo mode.
 6. **Run planner, scheduler, patch guard, verification, results handling, morning report.** Done when a planned demo night runs through the FakeExecutor and produces a morning report with a rejected patch, a scenario score and an A/B comparison.
 7. **Risk-based review.** Hunk extraction, risk zones, AI classification, fresh-context reviewer, two-pass agreement, review board, Bitbucket comments. Done when a demo PR shows risk-sorted hunks and posts comments to the fake Bitbucket.
-8. **TeamCity executor.** REST trigger, one-time bundle URL, Kotlin DSL build configuration, artifact download, setup guide in `docs/teamcity.md`. Done when the flow works against the fake TeamCity and the guide lists what must be checked on the customer's agents.
-9. **Hardening.** Secrets providers, Windows authentication with AD group, audit log page, health page with token expiry, deployment guide for Windows Server with gMSA in `docs/deploy-windows.md`.
+8. **Overnight operation on the laptop.** Keep-awake during the night window, pre-flight check, interruption handling and resume, parallel runs in separate worktrees, the "ready for tonight" check on the health page, an optional Scheduled Task that starts the app at logon. Done when a demo night survives a simulated restart and network loss in tests and the morning report shows the interrupted runs.
+9. **Hardening.** Secrets providers, audit log page, health page with token expiry and BitLocker check, localhost-only binding with a startup check, and a setup guide in `docs/setup-laptop.md`: install from Part A of the preparation document, power and sleep settings, Windows Update active hours, token setup and rotation as a PowerShell script, NuGet and npm sources pointing to Artifactory, starting the factory for the night.
+10. **Desktop app and server hosting** (ADR-0019, ADR-0020, ADR-0021). A JSON API for every page (REQ-019, done), a SvelteKit UI in `ui/` that replaces the Blazor pages, desktop hosting with a per-start token and a Tauri app in `desktop/` with the backend as sidecar and a per-user NSIS installer (REQ-017), and server hosting as a Windows Service with Windows authentication and an install script (REQ-018). The plan is in `docs/desktop-and-server.md`.
 
 ## Out of scope
 
-Auto-merge, GitHub-hosted repositories, multi-tenant use, a plugin system, mutation testing beyond the interface, digital twins of external systems beyond the fakes.
+Auto-merge, hosting on a server or VM, running agents on TeamCity build agents, multi-user access over the network, GitHub-hosted repositories, multi-tenant use, a plugin system, mutation testing beyond the interface, digital twins of external systems beyond the fakes.
 
 ## When you are unsure
 

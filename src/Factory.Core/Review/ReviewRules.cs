@@ -15,13 +15,20 @@ public static partial class ReviewRules
   public const int LargeHunk = 40;
   public const int AgreementDistance = 2;
 
-  /// <summary>The first matching zone wins; then the reviewer; then the size.</summary>
+  /// <summary>The source of a tier the reviewer raised above its zone, followed by the zone's reason.</summary>
+  public const string RaisedPrefix = "reviewer above zone: ";
+
+  /// <summary>The first matching zone sets the least tier, which the reviewer may raise; without a zone the reviewer, then the size.</summary>
   public static TierDecision Tier(string path, IReadOnlyList<RiskZone> zones, RiskTier? reviewer, int changedLines)
   {
+    // A zone is the least a hunk gets: the reviewer (whose input an agent wrote) may raise it, never lower it (ADR-0018).
     var zone = ZoneOf(path, zones);
     if (zone is not null)
     {
-      return new TierDecision(ToRisk(zone.Tier), $"zone: {zone.Reason}");
+      var floor = ToRisk(zone.Tier);
+      return reviewer is { } raised && raised > floor
+        ? new TierDecision(raised, $"{RaisedPrefix}{zone.Reason}")
+        : new TierDecision(floor, $"zone: {zone.Reason}");
     }
 
     return reviewer is { } tier

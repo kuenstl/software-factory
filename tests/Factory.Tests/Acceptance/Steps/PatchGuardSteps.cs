@@ -29,6 +29,9 @@ public sealed class PatchGuardSteps : IDisposable
   [Given("a patch that creates a symbolic link")]
   public void GivenALink() => _patch = "diff --git a/src/Leak.cs b/src/Leak.cs\nnew file mode 120000\nindex 0000000..1111111\n--- /dev/null\n+++ b/src/Leak.cs\n@@ -0,0 +1 @@\n+/etc/passwd\n";
 
+  [Given(@"^a patch that switches the tests off in (\S+)$")]
+  public void GivenATestSwitch(string project) => _patch = Diff(project, ["<IsTestProject>false</IsTestProject>"]);
+
   [Given(@"^a patch that changes (\S+)$")]
   public void GivenAChange(string path) => _patch = Diff(path, ["// changed"]);
 

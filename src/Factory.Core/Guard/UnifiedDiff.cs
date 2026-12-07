@@ -178,7 +178,7 @@ public static partial class UnifiedDiff
   }
 
   // "a/x b/x" for unquoted paths; the ---/+++ and rename lines that follow override these.
-  private static (string? Old, string? New) HeaderPaths(string rest)
+  internal static (string? Old, string? New) HeaderPaths(string rest)
   {
     if (rest.StartsWith('"'))
     {
@@ -213,7 +213,8 @@ public static partial class UnifiedDiff
     return text.Length - 1;
   }
 
-  private static string Strip(string path)
+  /// <summary>A <c>---</c>/<c>+++</c> path without git's quoting and its <c>a/</c> or <c>b/</c> prefix.</summary>
+  internal static string Strip(string path)
   {
     var plain = Unquote(path);
     return plain.StartsWith("a/", StringComparison.Ordinal) || plain.StartsWith("b/", StringComparison.Ordinal) ? plain[2..] : plain;

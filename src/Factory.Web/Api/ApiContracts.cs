@@ -1,0 +1,239 @@
+using Factory.Core.Configuration;
+using Factory.Core.Domain;
+using Factory.Core.Refinement;
+using Factory.Core.Runs;
+using Factory.Web.Hosting;
+
+namespace Factory.Web.Api;
+
+// The JSON shapes of the factory's API (REQ-019). Records only: no EF entity leaves the server,
+// so a new column never reaches a client by accident. Enums are written as their names.
+
+/// <summary>Who is signed in, and in which mode the factory runs.</summary>
+public sealed record MeDto(string User, string Mode);
+
+/// <summary>The "Needs you" overview (REQ-016).</summary>
+public sealed record OverviewDto(IReadOnlyList<AttentionDto> Items, IReadOnlyList<StageCountDto> Stages, IReadOnlyList<TicketRowDto> Tickets);
+
+/// <summary>One thing that waits for a person; <see cref="Page"/> is the UI route that clears it.</summary>
+public sealed record AttentionDto(AttentionKind Kind, int? Stage, string StageNumeral, string Subject, string Detail, string Action, string? TicketKey, int? RunId, string Page)
+{
+  public static AttentionDto From(AttentionItem item) => new(
+    item.Kind, (int?)item.Stage, item.Stage is { } s ? Attention.Label(s).Numeral : "!",
+    item.Subject, item.Detail, item.Action, item.TicketKey, item.RunId, AttentionSource.PageOf(item));
+}
+
+/// <summary>Open items of one stage, as the navigation shows them (REQ-016 AC4).</summary>
+public sealed record StageCountDto(int Stage, string Numeral, string Name, int Count);
+
+/// <summary>A ticket row of the overview and the refinement list.</summary>
+public sealed record TicketRowDto(string Key, string Summary, string JiraStatus, RefinementState? Refinement, int Criteria)
+{
+  public static TicketRowDto From(TicketWithRefinement row) =>
+    new(row.Ticket.Key, row.Ticket.Summary, row.Ticket.Status, row.State, row.Ticket.AcceptanceCriteria.Count);
+}
+
+/// <summary>A ticket as Jira describes it. Its text is untrusted: clients show it as text only (QUAL-004).</summary>
+public sealed record TicketDto(string Key, string Summary, string Description, IReadOnlyList<string> AcceptanceCriteria, string JiraStatus)
+{
+  public static TicketDto From(Ticket ticket) => new(ticket.Key, ticket.Summary, ticket.Description, ticket.AcceptanceCriteria, ticket.Status);
+}
+
+/// <summary>The refinement page: the ticket and its latest refinement, if one was started.</summary>
+public sealed record RefinementViewDto(TicketDto Ticket, RefinementDto? Refinement);
+
+/// <summary>A refinement with what the page needs to show and edit it (REQ-002).</summary>
+public sealed record RefinementDto(
+  int Id,
+  string TicketKey,
+  RefinementState State,
+  RefinementStep Step,
+  string? CurrentRule,
+  IReadOnlyList<ChatMessageDto> Messages,
+  string Suggestion,
+  string Spec,
+  IReadOnlyList<string> ImpactFiles,
+  IReadOnlyList<SubTaskDto> SubTasks,
+  IReadOnlyList<HiddenScenarioDto> HiddenScenarios,
+  IReadOnlyList<ReadyCheckDto> DefinitionOfReady,
+  string? ApprovedBy,
+  DateTimeOffset? ApprovedAt)
+{
+  public static RefinementDto From(Refinement r) => new(
+    r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
+    r.Messages.Select(m => new ChatMessageDto(m.From, m.Text, m.At)).ToList(),
+    r.Suggestion, r.Spec, r.ImpactFiles,
+    r.SubTasks.Select(s => new SubTaskDto(s.Summary, s.Description, s.JiraKey)).ToList(),
+    r.HiddenScenarios.Select(h => new HiddenScenarioDto(h.FileName, h.Content)).ToList(),
+    RefinementDraft.DefinitionOfReady(r).Select(c => new ReadyCheckDto(c.Label, c.Met)).ToList(),
+    r.ApprovedBy, r.ApprovedAt);
+}
+
+public sealed record ChatMessageDto(ChatAuthor From, string Text, DateTimeOffset At);
+
+public sealed record SubTaskDto(string Summary, string Description, string? JiraKey);
+
+/// <summary>A hidden scenario. Shown to the signed-in user only; never sent to Jira or an agent (QUAL-002).</summary>
+public sealed record HiddenScenarioDto(string FileName, string Content);
+
+public sealed record ReadyCheckDto(string Label, bool Met);
+
+/// <summary>An answer in the refinement chat.</summary>
+public sealed record ReplyRequest(string Answer);
+
+/// <summary>The refinement after an answer; <see cref="Problem"/> says why an answer was refused.</summary>
+public sealed record ReplyResponse(RefinementDto Refinement, bool Accepted, string? Problem);
+
+/// <summary>The edited draft. Sub-tasks stay one per rule (REQ-002).</summary>
+public sealed record DraftRequest(string Spec, IReadOnlyList<string> ImpactFiles, IReadOnlyList<SubTaskDraft> SubTasks);
+
+public sealed record SubTaskDraft(string Summary, string Description);
+
+/// <summary>Everything the run planner offers (REQ-003).</summary>
+public sealed record PlannerDto(
+  DateOnly Night,
+  TimeOnly WindowStart,
+  TimeOnly WindowEnd,
+  BudgetDto Budget,
+  IReadOnlyList<RunTypeDto> RunTypes,
+  IReadOnlyList<string> Executors,
+  IReadOnlyList<TicketDto> ApprovedTickets,
+  IReadOnlyList<RunDto> Runs);
+
+public sealed record BudgetDto(int Runs, int MaxRuns, long Tokens)
+{
+  public static BudgetDto From(NightBudget budget) => new(budget.Runs, budget.MaxRuns, budget.Tokens);
+}
+
+public sealed record RunTypeDto(string Name, string Description, string DefaultPromptVersion, IReadOnlyList<string> PromptVersions)
+{
+  public static RunTypeDto From(RunTypeConfig runType) =>
+    new(runType.Name, runType.Description, runType.DefaultPromptVersion, runType.PromptTemplates.Keys.ToList());
+}
+
+/// <summary>A planned or finished run, without its result.</summary>
+public sealed record RunDto(int Id, string TicketKey, string RunType, string PromptVersion, string Executor, RunStatus Status, bool StartsNow, bool AbTest)
+{
+  public static RunDto From(Run run) =>
+    new(run.Id, run.TicketKey, run.RunType, run.PromptVersion, run.Executor, run.Status, run.NotBefore is null, run.ExperimentGroup is not null);
+}
+
+/// <summary>New runs for tonight's window or to start now; the server picks the night.</summary>
+public sealed record PlanRunsRequest(IReadOnlyList<string> TicketKeys, string RunType, IReadOnlyList<string> PromptVersions, string Executor, bool StartNow);
+
+public sealed record PlanRunsResponse(bool Accepted, IReadOnlyList<string> Problems, IReadOnlyList<RunDto> Runs);
+
+/// <summary>The morning report of one night (REQ-006).</summary>
+public sealed record MorningReportDto(
+  DateOnly Night, IReadOnlyList<ReportRowDto> Rows, IReadOnlyList<ExperimentDto> Experiments, IReadOnlyList<SuggestionDto> Suggestions, IReadOnlyList<ScanFindingDto> Findings)
+{
+  public static MorningReportDto From(MorningReportData report) => new(
+    report.Night,
+    report.Rows.Select(ReportRowDto.From).ToList(),
+    report.Experiments.Select(e => new ExperimentDto(e.Group, e.TicketKey, e.Runs.Select(r => r.Run.Id).ToList(), e.Better?.Run.Id)).ToList(),
+    report.Suggestions.Select(s => new SuggestionDto(s.TicketKey, s.RunId, s.Question, s.Target)).ToList(),
+    report.FindingsOrEmpty.Select(f => new ScanFindingDto(f.TicketKey, f.RunId, f.RunType, f.Text)).ToList());
+}
+
+/// <summary>A finding of a report-level run such as the tech-debt scan (REQ-025).</summary>
+public sealed record ScanFindingDto(string TicketKey, int RunId, string RunType, string Text);
+
+/// <summary>
+/// Time per station (REQ-023). Durations are formatted as the Blazor page shows them
+/// (<see cref="StationTimes.Format"/>), so both UIs read the same text.
+/// </summary>
+public sealed record StationReportDto(IReadOnlyList<Station> StationOrder, IReadOnlyList<StationSummaryDto> Stations, Station? Bottleneck, IReadOnlyList<TicketFlowDto> Flows)
+{
+  public static StationReportDto From(StationReport report) => new(
+    Enum.GetValues<Station>(),
+    report.Stations.Select(s => new StationSummaryDto(s.Station, s.Runs, StationTimes.Format(s.MedianWait), StationTimes.Format(s.MedianWork), StationTimes.Format(s.MedianLead))).ToList(),
+    report.Bottleneck,
+    report.Flows.Select(f => new TicketFlowDto(
+      f.RunId, f.TicketKey, f.RunType, StationTimes.Format(f.Lead),
+      f.Stations.Select(s => new StationSpanDto(s.Station, StationTimes.Format(s.Wait), StationTimes.Format(s.Work), StationTimes.Format(s.Lead))).ToList())).ToList());
+}
+
+/// <summary>One station over all finished runs (REQ-023).</summary>
+public sealed record StationSummaryDto(Station Station, int Runs, string MedianWait, string MedianWork, string MedianLead);
+
+/// <summary>One run's way through the stations (REQ-023).</summary>
+public sealed record TicketFlowDto(int RunId, string TicketKey, string RunType, string Lead, IReadOnlyList<StationSpanDto> Stations);
+
+/// <summary>The time one run spent at one station (REQ-023).</summary>
+public sealed record StationSpanDto(Station Station, string Wait, string Work, string Lead);
+
+/// <summary>One run of the report with its result, if it has one.</summary>
+public sealed record ReportRowDto(
+  RunDto Run,
+  string? FailureCategory,
+  int? ScenariosPassed,
+  int? ScenariosTotal,
+  bool Verified,
+  int TestsPassed,
+  int TestsFailed,
+  long? Tokens,
+  int? PullRequestId,
+  string? Branch,
+  IReadOnlyList<string> GuardFindings,
+  IReadOnlyList<string> ScenarioFailures)
+{
+  public static ReportRowDto From(ReportRow row) => new(
+    RunDto.From(row.Run),
+    row.Category is { } c ? FailureCategories.Name(c) : null,
+    row.Result?.ScenariosPassed, row.Result?.ScenariosTotal,
+    row.Result?.Verified ?? false, row.Result?.TestsPassed ?? 0, row.Result?.TestsFailed ?? 0,
+    row.Result?.TokenUsage.Sum(t => t.Tokens),
+    row.Result?.PullRequestId, row.Result?.Branch,
+    row.Result?.GuardFindings ?? [], row.Result?.ScenarioFailures ?? []);
+}
+
+/// <param name="Better">The run id of the better version, or <c>null</c> when none could be scored.</param>
+public sealed record ExperimentDto(string Group, string TicketKey, IReadOnlyList<int> RunIds, int? Better);
+
+public sealed record SuggestionDto(string TicketKey, int RunId, string Question, string Target);
+
+/// <summary>An open factory pull request on the review board (REQ-007).</summary>
+public sealed record BoardEntryDto(int PullRequestId, string Title, string FromBranch, string ToBranch, ReviewDto? Review, IReadOnlyList<FindingDto> Findings)
+{
+  public static BoardEntryDto From(BoardEntry entry) => new(
+    entry.PullRequest.Id, entry.PullRequest.Title, entry.PullRequest.FromBranch, entry.PullRequest.ToBranch,
+    entry.Review is { } r ? new ReviewDto(r.ReviewedAt, r.DroppedFindings, r.Hunks.Select(HunkDto.From).ToList()) : null,
+    entry.Findings.Select(FindingDto.From).ToList());
+}
+
+public sealed record ReviewDto(DateTimeOffset ReviewedAt, int DroppedFindings, IReadOnlyList<HunkDto> Hunks);
+
+/// <summary>A reviewed hunk, highest risk first. Diff and context are repository content: show as text only.</summary>
+public sealed record HunkDto(string FilePath, RiskTier Tier, string TierSource, IReadOnlyList<string> Signals, IReadOnlyList<string> Categories, string ContextName, string Diff, string Context, string SpecSection)
+{
+  public static HunkDto From(ReviewedHunk h) => new(h.FilePath, h.Tier, h.TierSource, h.Signals, h.Categories, h.ContextName, h.Diff, h.Context, h.SpecSection);
+}
+
+/// <param name="HunkIndex">Index into the review's hunks; outside them for a finding of an earlier review.</param>
+public sealed record FindingDto(int Id, int HunkIndex, string FilePath, int Line, FindingSeverity Severity, string Reason, string Category, FindingStatus Status)
+{
+  public static FindingDto From(ReviewFinding f) => new(f.Id, f.HunkIndex, f.FilePath, f.Line, f.Severity, f.Reason, f.Category, f.Status);
+}
+
+public sealed record DecisionRequest(bool Accept);
+
+public sealed record PostedResponse(int Posted);
+
+/// <summary>Health and settings (REQ-008, REQ-010).</summary>
+public sealed record HealthDto(
+  string Mode,
+  string Jira,
+  string Bitbucket,
+  string TeamCity,
+  IReadOnlyList<string> Executors,
+  string ConfigDirectory,
+  string? ConfigCommit,
+  bool ConfigValid,
+  IReadOnlyList<string> ConfigProblems,
+  IReadOnlyList<string> RunTypes,
+  NightWindow? Night);
+
+public sealed record AuditEntryDto(DateTimeOffset At, string Actor, string Action, string Target, string Details)
+{
+  public static AuditEntryDto From(AuditEntry e) => new(e.At, e.Actor, e.Action, e.Target, e.Details);
+}

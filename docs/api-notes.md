@@ -106,6 +106,7 @@ access REST API is by using the token-based HTTP authentication"). JSON needs
 | `GetBuildAsync` | `GET /app/rest/builds/id:{id}`, on 404 `GET /app/rest/buildQueue/id:{id}`; Build fields `id`, `buildTypeId`, `branchName`, `state` (queued/running/finished), `status` (SUCCESS/FAILURE/UNKNOWN), `statusText` | [get-build-details](https://www.jetbrains.com/help/teamcity/rest/get-build-details.html), [build](https://www.jetbrains.com/help/teamcity/rest/build.html) |
 | `ListArtifactsAsync` | `GET /app/rest/builds/id:{id}/artifacts/children/{path}` → Files `{count, file[{name, fullName, size, content?, children?}]}`; folders (with `children`) are walked | [manage-finished-builds](https://www.jetbrains.com/help/teamcity/rest/manage-finished-builds.html), [files](https://www.jetbrains.com/help/teamcity/rest/files.html), [file](https://www.jetbrains.com/help/teamcity/rest/file.html) |
 | `DownloadArtifactAsync` | `GET /app/rest/builds/id:{id}/artifacts/content/{path}` | [manage-finished-builds](https://www.jetbrains.com/help/teamcity/rest/manage-finished-builds.html) |
+| `CancelBuildAsync` | `GetBuildAsync` first; queued: `POST /app/rest/buildQueue/id:{id}`, running: `POST /app/rest/builds/id:{id}`, body BuildCancelRequest `{comment, readdIntoQueue: false}` ("Builds that are still queued can be only aborted"); a finished build is left alone | [start-and-cancel-builds](https://www.jetbrains.com/help/teamcity/rest/start-and-cancel-builds.html), [buildcancelrequest](https://www.jetbrains.com/help/teamcity/rest/buildcancelrequest.html) |
 
 Notes for milestone 8:
 - A queued build can carry a **password parameter**: `{"name": "env.password", "value": "…", "type": {"rawValue": "password"}}` (start-and-cancel-builds). This is how the Copilot token will be passed.
@@ -205,6 +206,8 @@ rules `source => target`, and that password values are hidden "from the UI, buil
 logs, DSL code, and REST API response payload". The REST password parameter
 (`type.rawValue = "password"`) is from the start-and-cancel-builds and
 typed-parameters pages.
+`vcs { cleanCheckout = true }` is verified from the DSL reference (VcsSettings: "If true, all files in
+build's working directory will be deleted before the build is started"; ADR-0018).
 **UNVERIFIED** (the DSL API reference did not load): `vcs { root(DslContext.settingsRoot) }`,
 `artifactRules`, `failureConditions { executionTimeoutMin }`, and a `password`
 parameter with an empty default. They are on the checklist in `docs/teamcity.md`.
@@ -212,3 +215,22 @@ parameter with an empty default. They are on the checklist in `docs/teamcity.md`
 ## Jira PAT expiry (for milestone 9)
 
 The PAT page documents `/rest/pat/latest/tokens` for creating and listing tokens; the health page's expiry warning can build on it. Not yet checked in detail.
+
+## Git isolation (ADR-0018)
+
+Every git the factory starts runs with `GIT_CONFIG_GLOBAL=/dev/null` (`NUL` on Windows),
+`GIT_CONFIG_NOSYSTEM=1`, `GIT_TERMINAL_PROMPT=0`, `-c core.hooksPath=/dev/null`,
+`-c core.fsmonitor=false` and `--no-replace-objects`, and without inherited `GIT_CONFIG_*`,
+`GIT_DIR`, `GIT_WORK_TREE` and similar variables (git-config(1) "ENVIRONMENT", git(1)).
+`GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM` replace the global and system files; they need
+git 2.32 (RISK-009). Pushes add `-c http.followRedirects=false`, `-c protocol.allow=never`,
+`-c protocol.https.allow=always`, `-c protocol.file.allow=always` and the header as
+`http.<remote>.extraHeader` (git-config(1) `http.<url>.*`, `protocol.<name>.allow`), and
+`--no-verify` on commit and push.
+
+## Copilot SDK token (RISK-008)
+
+GitHub's Copilot SDK documentation says the explicit `GitHubToken` "is passed to the CLI server via
+environment variable" (Java client reference). **UNVERIFIED** for GitHub.Copilot.SDK 1.0.34: whether
+the CLI then hides it from the agent's shell commands, and whether `RuntimeConnection.ForStdio` takes
+extra CLI arguments such as `--secret-env-vars` (the GitHub docs README could not be fetched here).
