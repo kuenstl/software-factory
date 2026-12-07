@@ -137,3 +137,31 @@ describe('mergePieces', () => {
     ]);
   });
 });
+
+describe('review findings on the tokenizer', () => {
+  it('tokenizeLine_WhenAShellHashIsInsideAWord_ShouldNotStartAComment', () => {
+    expect(kinds(tokenizeLine('echo ${#arr[@]} items # count', languageOf('run.sh')).tokens)).toEqual([
+      ['keyword', 'echo'],
+      ['comment', '# count']
+    ]);
+  });
+
+  it('tokenizeLine_WhenGoHasARawString_ShouldReadItWithoutEscapes', () => {
+    expect(kinds(tokenizeLine('re := `a"b\\` + x', languageOf('main.go')).tokens)).toEqual([['string', '`a"b\\`']]);
+  });
+
+  it('tokenizeLine_WhenCSharpHasARawStringLiteral_ShouldEndAtTheSameQuotes', () => {
+    expect(kinds(tokenizeLine('var j = """{"a": 1}""" + y;', cs).tokens)).toEqual([
+      ['keyword', 'var'],
+      ['string', '"""{"a": 1}"""']
+    ]);
+  });
+
+  it('tokenizeLine_WhenPowerShellKeywordsAreCapitalised_ShouldStillMarkThem', () => {
+    expect(kinds(tokenizeLine('ForEach ($x in $y) { If ($x) {} }', languageOf('setup.ps1')).tokens)).toEqual([
+      ['keyword', 'ForEach'],
+      ['keyword', 'in'],
+      ['keyword', 'If']
+    ]);
+  });
+});

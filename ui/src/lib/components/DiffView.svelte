@@ -74,6 +74,10 @@
   </ul>
 {/if}
 
+{#if lines.length === 0 && diff.trim().length > 0}
+  <!-- A hunk without a readable @@ header: show it as it came, so the code behind its findings stays visible. -->
+  <pre class="diff-raw">{diff}</pre>
+{:else}
 <div class="diff {layout}">
   {#if parsed.header.length > 0}
     <div class="diff-header mono"><span>@@ -{parsed.oldStart} +{parsed.newStart} @@ {parsed.header}</span></div>
@@ -104,3 +108,4 @@
     {/each}
   {/if}
 </div>
+{/if}

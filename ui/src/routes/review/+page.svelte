@@ -6,6 +6,7 @@
   import { fileList, step } from '#lib/diff.ts';
   import { plural, tierText } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
+  import { hunkTop, nextOpen, type Cursor, type Spot } from '#lib/review-nav.ts';
   import { browserStore, loadLayout, loadMarks, saveLayout, saveMarks, type Layout } from '#lib/review-marks.ts';
   import type { Finding } from '#lib/types.ts';
   import type { PageData } from './$types';
@@ -68,49 +69,63 @@
   /** Every hunk on the board in page order. */
   const allHunks = $derived(board.flatMap((e) => (e.review?.hunks ?? []).map((_, index) => ({ pullRequest: e.pullRequestId, index }))));
 
-  /** Open findings in page order: by hunk, then by line. */
-  const openFindings = $derived(
+  /**
+   * The findings the keyboard can reach, in page order: those of hunks on screen. A hunk marked
+   * reviewed is folded, so its findings are skipped until it is unfolded.
+   */
+  const visible = $derived(
     board.flatMap((e) =>
       (e.review?.hunks ?? []).flatMap((_, index) =>
-        e.findings
-          .filter((f) => f.hunkIndex === index && f.status === 'Open')
-          .sort((a, b) => a.line - b.line)
-          .map((f) => ({ finding: f, hunk: allHunks.findIndex((h) => h.pullRequest === e.pullRequestId && h.index === index) }))
+        isReviewed(e.pullRequestId, index)
+          ? []
+          : e.findings
+              .filter((f) => f.hunkIndex === index)
+              .map((f) => ({
+                finding: f,
+                spot: { id: f.id, hunk: allHunks.findIndex((h) => h.pullRequest === e.pullRequestId && h.index === index), line: f.line, open: f.status === 'Open' }
+              }))
       )
     )
   );
 
   let currentHunk = $state<number | null>(null);
-  let currentFinding = $state<number | null>(null);
+  /** Where the keyboard stands: a finding, or the top of a hunk. Kept after its finding is decided. */
+  let cursor = $state<Cursor | null>(null);
+  const currentFinding = $derived(cursor === null || cursor.id < 0 ? null : cursor.id);
 
   async function goToHunk(position: number | null) {
     currentHunk = position;
     if (position === null) return;
     const { pullRequest, index } = allHunks[position];
-    if (currentFinding !== null && !openFindings.some((o) => o.finding.id === currentFinding && o.hunk === position)) {
-      currentFinding = null;
-    }
+    if (cursor === null || cursor.hunk !== position) cursor = hunkTop(position);
     await tick();
     const element = document.getElementById(hunkId(pullRequest, index));
     element?.focus({ preventScroll: true });
     element?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
-  async function nextFinding() {
-    if (openFindings.length === 0) return;
-    const at = openFindings.findIndex((o) => o.finding.id === currentFinding);
-    const next = openFindings[(at + 1) % openFindings.length];
-    currentFinding = next.finding.id;
-    currentHunk = next.hunk;
+  async function goToFinding(spot: Spot | null) {
+    if (spot === null) return;
+    cursor = spot;
+    currentHunk = spot.hunk;
     await tick();
-    document.getElementById(`finding-${next.finding.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    document.getElementById(`finding-${spot.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
-  /** The finding `a` and `d` act on: the current one, else the first open finding of the current hunk. */
-  function targetFinding(): Finding | undefined {
-    const current = board.flatMap((e) => e.findings).find((f) => f.id === currentFinding);
-    if (current) return current;
-    return openFindings.find((o) => o.hunk === currentHunk)?.finding;
+  /** The finding `a` and `d` act on: the current one while it is on screen and open, else the first open one of the current hunk. */
+  function targetFinding(): { finding: Finding; spot: Spot } | undefined {
+    const current = visible.find((v) => v.finding.id === currentFinding && v.spot.open);
+    return current ?? visible.find((v) => v.spot.hunk === currentHunk && v.spot.open);
+  }
+
+  /** Decides the target finding, then moves on to the next open finding (REQ-021 AC5). */
+  function decideByKey(accept: boolean) {
+    const target = targetFinding();
+    if (!target || busy) return;
+    const next = nextOpen(visible.map((v) => v.spot), target.spot);
+    void decide(target.finding, accept);
+    if (next) void goToFinding(next);
+    else cursor = target.spot;
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -126,16 +141,12 @@
         void goToHunk(step(currentHunk, allHunks.length, -1));
         break;
       case 'n':
-        void nextFinding();
+        void goToFinding(nextOpen(visible.map((v) => v.spot), cursor));
         break;
       case 'a':
-      case 'd': {
-        const finding = targetFinding();
-        if (!finding || finding.status === 'Posted' || busy) return;
-        currentFinding = finding.id;
-        void decide(finding, event.key === 'a');
+      case 'd':
+        decideByKey(event.key === 'a');
         break;
-      }
       case 'r':
         if (currentHunk !== null) toggleReviewed(allHunks[currentHunk].pullRequest, allHunks[currentHunk].index);
         break;
@@ -180,7 +191,7 @@
       <dl>
         <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next and previous hunk</dd>
         <dt><kbd>n</kbd></dt><dd>Next open finding</dd>
-        <dt><kbd>a</kbd> <kbd>d</kbd></dt><dd>Accept or dismiss the current finding</dd>
+        <dt><kbd>a</kbd> <kbd>d</kbd></dt><dd>Accept or dismiss the current finding and go to the next</dd>
         <dt><kbd>r</kbd></dt><dd>Mark the current hunk reviewed</dd>
         <dt><kbd>u</kbd></dt><dd>Unified or side by side</dd>
       </dl>

@@ -28,6 +28,12 @@ export interface Language {
   keywords: ReadonlySet<string>;
   /** Whether a capitalised identifier is shown as a type name. */
   pascalTypes: boolean;
+  /** A line comment starts only at the start of the line or after white space (`#` in shell and YAML). */
+  commentAfterSpace?: boolean;
+  /** Keywords match in any case (PowerShell). */
+  ignoreCase?: boolean;
+  /** Backticks quote a string: with escapes (TypeScript template) or raw (Go). */
+  backtick?: 'escaped' | 'raw';
 }
 
 const words = (list: string) => new Set(list.split(/\s+/).filter(Boolean));
@@ -56,25 +62,25 @@ const POWERSHELL = words(`begin break catch class continue data do dynamicparam 
   function if in param process return switch throw trap try until using var while`);
 const LITERALS = words('true false null yes no on off');
 
-const code = (name: string, keywords: ReadonlySet<string>, pascalTypes = true, lineComments = ['//'], block: [string, string] | null = ['/*', '*/']): Language => ({
-  name,
-  family: 'code',
-  lineComments,
-  block,
-  keywords,
-  pascalTypes
-});
+const code = (
+  name: string,
+  keywords: ReadonlySet<string>,
+  pascalTypes = true,
+  lineComments = ['//'],
+  block: [string, string] | null = ['/*', '*/'],
+  extra: Partial<Language> = {}
+): Language => ({ name, family: 'code', lineComments, block, keywords, pascalTypes, ...extra });
 
 const LANGUAGES: Record<string, Language> = {
   cs: code('C#', CSHARP),
-  ts: code('TypeScript', TYPESCRIPT),
+  ts: code('TypeScript', TYPESCRIPT, true, ['//'], ['/*', '*/'], { backtick: 'escaped' }),
   java: code('Java', JAVA),
   kt: code('Kotlin', KOTLIN),
-  go: code('Go', GO),
+  go: code('Go', GO, true, ['//'], ['/*', '*/'], { backtick: 'raw' }),
   py: code('Python', PYTHON, true, ['#'], null),
-  sh: code('Shell', SHELL, false, ['#'], null),
-  ps1: code('PowerShell', POWERSHELL, false, ['#'], ['<#', '#>']),
-  yaml: { name: 'YAML', family: 'yaml', lineComments: ['#'], block: null, keywords: LITERALS, pascalTypes: false },
+  sh: code('Shell', SHELL, false, ['#'], null, { commentAfterSpace: true }),
+  ps1: code('PowerShell', POWERSHELL, false, ['#'], ['<#', '#>'], { ignoreCase: true }),
+  yaml: { name: 'YAML', family: 'yaml', lineComments: ['#'], block: null, keywords: LITERALS, pascalTypes: false, commentAfterSpace: true },
   xml: { name: 'XML', family: 'xml', lineComments: [], block: ['<!--', '-->'], keywords: new Set(), pascalTypes: false },
   json: { name: 'JSON', family: 'json', lineComments: [], block: null, keywords: LITERALS, pascalTypes: false }
 };
@@ -107,12 +113,15 @@ export const START: LineState = { inBlock: false, inTag: false };
 const NUMBER = /^(?:0[xX][\da-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)[a-zA-Z]*/;
 const IDENTIFIER = /^[A-Za-z_$@][\w$]*/;
 
-/** The end of a string starting at `from` (the quote): after the closing quote, or the end of the line. */
-function stringEnd(text: string, from: number, verbatim: boolean): number {
+/**
+ * The end of a string starting at `from` (the quote): after the closing quote, or the end of the line.
+ * `verbatim`: a doubled quote stands for one (C# `@"…"`, XML). `raw`: no escapes at all (Go backticks).
+ */
+function stringEnd(text: string, from: number, verbatim: boolean, raw = false): number {
   const quote = text[from];
   let i = from + 1;
   while (i < text.length) {
-    if (!verbatim && text[i] === '\\') {
+    if (!verbatim && !raw && text[i] === '\\') {
       i += 2;
     } else if (text[i] === quote) {
       if (verbatim && text[i + 1] === quote) {
@@ -167,7 +176,7 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
     }
 
     const comment = language.lineComments.find((c) => rest.startsWith(c));
-    if (comment && (language.family !== 'yaml' || i === 0 || /\s/.test(text[i - 1]))) {
+    if (comment && (!language.commentAfterSpace || i === 0 || /\s/.test(text[i - 1]))) {
       push(tokens, rest, 'comment');
       break;
     }
@@ -218,11 +227,22 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
       }
     }
 
+    const rawString = language.name === 'C#' ? /^\$*"{3,}/.exec(rest) : null;
+    if (rawString) {
+      // A C# raw string literal: ends at the same run of quotes, or runs to the end of the line.
+      const quotes = rawString[0].replace(/\$/g, '');
+      const close = text.indexOf(quotes, i + rawString[0].length);
+      const end = close < 0 ? text.length : close + quotes.length;
+      push(tokens, text.slice(i, end), 'string');
+      i = end;
+      continue;
+    }
+
     const verbatim = language.name === 'C#' && /^(\$@|@\$|@)"/.test(rest);
     const prefix = language.name === 'C#' ? /^(\$@|@\$|@|\$)(?=")/.exec(rest)?.[0] ?? '' : '';
     const quote = text[i + prefix.length];
-    if (quote === '"' || quote === "'" || (quote === '`' && language.name === 'TypeScript')) {
-      const end = stringEnd(text, i + prefix.length, verbatim);
+    if (quote === '"' || quote === "'" || (quote === '`' && language.backtick)) {
+      const end = stringEnd(text, i + prefix.length, verbatim, quote === '`' && language.backtick === 'raw');
       const value = text.slice(i, end);
       const isKey = language.family === 'json' && /^\s*:/.test(text.slice(end));
       push(tokens, value, isKey ? 'key' : 'string');
@@ -241,7 +261,8 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
     if (word) {
       const name = word[0];
       const bare = name.replace(/^[@$]/, '');
-      const kind: TokenKind = language.keywords.has(bare) || language.keywords.has(name)
+      const lookup = language.ignoreCase ? bare.toLowerCase() : bare;
+      const kind: TokenKind = language.keywords.has(lookup) || language.keywords.has(name)
         ? 'keyword'
         : language.pascalTypes && /^[A-Z][a-z0-9]/.test(bare) && language.family === 'code'
           ? 'type'
