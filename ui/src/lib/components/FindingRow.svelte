@@ -1,4 +1,4 @@
-<!-- One kept finding with its decision (REQ-007 AC5, REQ-021 AC3). The reason is reviewer output: text only. -->
+<!-- One kept finding with its decision (REQ-007 AC5, REQ-026 AC3). The reason is reviewer output: text only. -->
 <script lang="ts">
   import type { Finding } from '#lib/types.ts';
 

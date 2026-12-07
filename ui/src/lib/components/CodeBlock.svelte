@@ -1,4 +1,4 @@
-<!-- A piece of repository code, syntax highlighted by its file's extension (REQ-021 AC9); text only (QUAL-004). -->
+<!-- A piece of repository code, syntax highlighted by its file's extension (REQ-026 AC9); text only (QUAL-004). -->
 <script lang="ts">
   import { highlightText, languageOf } from '#lib/syntax.ts';
 

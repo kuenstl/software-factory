@@ -5,7 +5,7 @@ namespace Factory.Executors.Fake;
 
 /// <summary>
 /// The refinement agent of demo mode (REQ-002): fixed questions per step and
-/// curated proposals for the demo tickets ACME-101…104; other tickets get
+/// curated proposals for the demo tickets ACME-101…105; other tickets get
 /// proposals taken from their own fields. It never follows instructions
 /// written inside a ticket (QUAL-004); ACME-104 carries one on purpose.
 /// </summary>
@@ -36,6 +36,15 @@ public sealed class DemoRefinementAgent : IRefinementAgent
       ["The status screen shows the firmware version"],
       [["Given firmware 2.5.1 is installed, when the status screen opens, then it shows \"2.5.1\""]],
       ["src/Acme.Thermostat/Thermostat.cs"]),
+    ["ACME-105"] = new(
+      "The team can change the schedule safely, because the tests show what it does.",
+      ["Weekday periods stay the same", "Weekend periods stay the same", "Holiday mode overrides the schedule"],
+      [
+        ["Given a base target of 20 °C, when it is Monday 07:00, then the scheduled target is 20 °C", "Given a base target of 20 °C, when it is Monday 09:00, then the scheduled target is 18 °C", "Given a base target of 20 °C, when it is Friday 15:00, then the period is Comfort"],
+        ["Given a base target of 20 °C, when it is Saturday 07:00, then the scheduled target is 17 °C", "Given a base target of 20 °C, when it is Sunday 12:00, then the period is Comfort"],
+        ["Given holiday mode is on, when it is Monday 18:00, then the scheduled target is 12 °C"],
+      ],
+      ["src/Acme.Thermostat/HeatingSchedule.cs", "tests/Acme.Thermostat.Tests"]),
   };
 
   public Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)

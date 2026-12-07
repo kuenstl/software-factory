@@ -32,12 +32,13 @@ public sealed class WebApiSteps(DemoContext demo)
     demo.Response = new HttpResponseMessage((HttpStatusCode)context.Response.StatusCode);
   }
 
-  [Then(@"^the response lists ""Refine"" for (ACME-\d+), (ACME-\d+), (ACME-\d+) and (ACME-\d+) in stage I$")]
-  public async Task ThenTheResponseListsRefine(string a, string b, string c, string d)
+  [Then(@"^the response lists ""Refine"" for (.+) in stage I$")]
+  public async Task ThenTheResponseListsRefine(string keys)
   {
+    var expected = keys.Replace(" and ", ", ", StringComparison.Ordinal).Split(", ");
     var overview = await ReadAsync<OverviewDto>();
     var subjects = overview.Items.Where(i => i.Kind == AttentionKind.Refine && i.StageNumeral == "I" && i.Action == "Refine").Select(i => i.Subject);
-    Assert.Equal([a, b, c, d], subjects);
+    Assert.Equal(expected, subjects);
   }
 
   [Then("stage I has {int} open items")]

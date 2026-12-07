@@ -245,8 +245,8 @@ describe('third review findings on the tokenizer', () => {
     const feature = languageOf('tests/Acceptance/Features/ReviewDiffView.feature');
 
     expect(kinds(tokenizeLine('# language: en', feature).tokens)).toEqual([['comment', '# language: en']]);
-    expect(kinds(tokenizeLine('@REQ-021 @slow', feature).tokens)).toEqual([
-      ['tag', '@REQ-021'],
+    expect(kinds(tokenizeLine('@REQ-026 @slow', feature).tokens)).toEqual([
+      ['tag', '@REQ-026'],
       ['tag', '@slow']
     ]);
     expect(kinds(tokenizeLine('  Scenario Outline: Every hunk', feature).tokens)).toEqual([

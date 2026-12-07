@@ -6,7 +6,7 @@ using Reqnroll;
 namespace Factory.Tests.Acceptance.Steps;
 
 /// <summary>
-/// Step bindings of ReviewDiffView.feature (REQ-021 AC7): the review API gives the diff view of the
+/// Step bindings of ReviewDiffView.feature (REQ-026 AC7): the review API gives the diff view of the
 /// Svelte board what it needs. The board itself is tested with Vitest (<c>ui/src/lib/diff.test.ts</c>).
 /// </summary>
 [Binding]

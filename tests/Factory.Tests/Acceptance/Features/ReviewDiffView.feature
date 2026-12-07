@@ -1,4 +1,4 @@
-@REQ-021
+@REQ-026
 Feature: Diff review view
   The review board draws each hunk as a diff with line numbers and shows each kept
   finding below its line. The API gives what it needs: the hunk with its line

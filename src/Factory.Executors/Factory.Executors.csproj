@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Fake\Patches\*.diff" />
+    <EmbeddedResource Include="Fake\Reports\*.md" />
     <!-- The agent script lives in teamcity/ with the build configuration; it travels in every TeamCity bundle zip. -->
     <EmbeddedResource Include="..\..\teamcity\factory-ai-run.sh" LogicalName="Factory.Executors.TeamCity.factory-ai-run.sh" />
   </ItemGroup>

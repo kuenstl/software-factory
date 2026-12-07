@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Factory.Core.Secrets;
 
@@ -69,7 +68,8 @@ public sealed partial class GitCliPusher(BitbucketOptions options) : IGitPusher
     }
   }
 
-  private static void RequireBranchName(string name)
+  /// <summary>Refuses option-like names and anything git would not accept as a branch.</summary>
+  internal static void RequireBranchName(string name)
   {
     // Rejects option-like names ("-x") and anything git would not accept as a branch.
     if (!BranchName().IsMatch(name) || name.Contains("..", StringComparison.Ordinal) || name.EndsWith(".lock", StringComparison.Ordinal) || name.EndsWith('/'))
@@ -78,7 +78,7 @@ public sealed partial class GitCliPusher(BitbucketOptions options) : IGitPusher
     }
   }
 
-  private static void DeleteFolder(string folder)
+  internal static void DeleteFolder(string folder)
   {
     try
     {
@@ -102,57 +102,4 @@ public sealed partial class GitCliPusher(BitbucketOptions options) : IGitPusher
 
   [GeneratedRegex(@"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")]
   private static partial Regex CommitId();
-
-  private sealed class GitRunner(string folder, string remoteUrl, string? token, BitbucketOptions options)
-  {
-    public async Task<string> RunAsync(CancellationToken ct, params string[] args) =>
-      await TryAsync(ct, args) is { } error
-        ? throw new InvalidOperationException($"git {args[0]} failed: {error}")
-        : _lastOutput;
-
-    private string _lastOutput = "";
-    private string _lastRawError = "";
-
-    /// <summary>Whether the last failed command's unmasked output contains <paramref name="text"/>.</summary>
-    public bool LastErrorContains(string text) => _lastRawError.Contains(text, StringComparison.Ordinal);
-
-    /// <returns><c>null</c> on success, otherwise git's error output (token masked).</returns>
-    public async Task<string?> TryAsync(CancellationToken ct, params string[] args)
-    {
-      // Redirects are not followed: the header must not reach another host. The host's own settings come last and win.
-      string[] settings = ["-c", "http.followRedirects=false", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "protocol.file.allow=always",
-        .. options.GitConfig.SelectMany(s => new[] { "-c", $"{s.Key}={s.Value}" })];
-      var start = GitIsolation.StartInfo(folder, [.. settings, .. args], scrubSecrets: true);
-      if (!string.IsNullOrEmpty(token))
-      {
-        start.Environment["GIT_CONFIG_COUNT"] = "1";
-        start.Environment["GIT_CONFIG_KEY_0"] = $"http.{remoteUrl}.extraHeader";
-        start.Environment["GIT_CONFIG_VALUE_0"] = "Authorization: Bearer " + token;
-      }
-
-      using var process = Process.Start(start) ?? throw new InvalidOperationException("git could not be started; is it installed on the orchestrator?");
-      var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-      var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
-      using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-      limit.CancelAfter(options.GitTimeout);
-      try
-      {
-        await process.WaitForExitAsync(limit.Token);
-      }
-      catch (OperationCanceledException)
-      {
-        process.Kill(entireProcessTree: true);
-        await process.WaitForExitAsync(CancellationToken.None);
-        ct.ThrowIfCancellationRequested();
-        _lastRawError = $"git {args[0]} did not finish within {options.GitTimeout}";
-        return _lastRawError;
-      }
-
-      _lastOutput = await stdout;
-      _lastRawError = (await stderr + _lastOutput).Trim();
-      return process.ExitCode == 0 ? null : Mask(_lastRawError);
-    }
-
-    private string Mask(string text) => string.IsNullOrEmpty(token) ? text : text.Replace(token, "***", StringComparison.Ordinal);
-  }
 }

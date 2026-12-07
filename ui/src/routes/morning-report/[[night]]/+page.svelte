@@ -54,7 +54,7 @@
               <td data-label="Hidden scenarios">{scenarioScore(row)}</td>
               <td data-label="Tests">{testResult(row)}</td>
               <td class="num" data-label="Tokens">{row.tokens === null ? '–' : thousands(row.tokens)}</td>
-              <td data-label="Pull request">{row.pullRequestId === null ? '–' : `#${row.pullRequestId} ${row.branch ?? ''}`}</td>
+              <td data-label="Pull request">{row.pullRequestId !== null ? `#${row.pullRequestId} ${row.branch ?? ''}` : row.branch !== null ? `${row.branch} (no pull request)` : '–'}</td>
             </tr>
           {/each}
         </tbody>
@@ -78,6 +78,23 @@
           </ul>
         </div>
       {/each}
+    </section>
+  {/if}
+
+  {#if report.findings.length > 0}
+    <section aria-labelledby="findings-list-heading">
+      <h2 id="findings-list-heading">Findings <span class="tally">{report.findings.length}</span></h2>
+      <p class="detail">From report-level runs such as the tech-debt scan. Nothing was changed; each finding is a candidate for a new ticket.</p>
+      <div class="table-wrap">
+        <table class="table stack" id="scan-findings">
+          <thead><tr><th>Run</th><th>Ticket</th><th>Finding</th></tr></thead>
+          <tbody>
+            {#each report.findings as finding, i (i)}
+              <tr><td class="key">{finding.runId}</td><td class="key">{finding.ticketKey} <span class="detail">{finding.runType}</span></td><td>{finding.text}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     </section>
   {/if}
 

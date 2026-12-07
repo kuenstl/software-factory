@@ -1,8 +1,8 @@
-# ADR-0023: A review-first diff view with findings at their lines
+# ADR-0024: A review-first diff view with findings at their lines
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Requirements:** REQ-021, REQ-007, REQ-020, QUAL-004
+- **Requirements:** REQ-026, REQ-007, REQ-020, QUAL-004
 
 ## Context
 
@@ -22,7 +22,7 @@ starts with its `@@ -old +new @@` header and each kept finding names a line of t
 - A file list beside the hunks and keyboard shortcuts (`j`/`k`, `n`, `a`/`d`, `r`, `u`).
 - "Reviewed" marks and the layout choice live in the browser's `localStorage`; marks are
   keyed by pull request, review time and hunk, so a new review starts unmarked.
-- No new API: the UI parses the hunk text the API already returns (REQ-021 AC7).
+- No new API: the UI parses the hunk text the API already returns (REQ-026 AC7).
 - Diff lines are the one place where colour tints content: added lines take a pale
   green, removed lines a pale red, always with the `+`/`-` marker so colour is never the
   only signal (DESIGN.md, "Diff lines"). The tints are role tokens in both themes.
@@ -30,7 +30,7 @@ starts with its `@@ -old +new @@` header and each kept finding names a line of t
   and text is rendered as Svelte text nodes only.
 - Syntax highlighting comes from a small tokenizer of our own (`ui/src/lib/syntax.ts`)
   that returns text pieces with a kind (keyword, type, string, number, comment, key, tag);
-  the view lays the word diff over them. It knows the languages of REQ-021 AC9 by file
+  the view lays the word diff over them. It knows the languages of REQ-026 AC9 by file
   extension. Its colours are `--syntax-*` role tokens in both themes, never the brand green.
 
 ## Alternatives

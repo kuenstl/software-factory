@@ -1,5 +1,5 @@
 <!--
-  One hunk as a diff (REQ-021 AC1-AC3, ADR-0023): line numbers, +/- markers, word highlights,
+  One hunk as a diff (REQ-026 AC1-AC3, ADR-0024): line numbers, +/- markers, word highlights,
   unified or side by side, kept findings below the line they name. Every piece of the diff is
   repository content and rendered as text only (QUAL-004).
 -->
@@ -19,7 +19,7 @@
     currentFinding,
     ondecide
   }: {
-    /** The file's path: its extension picks the syntax highlighting (REQ-021 AC9). */
+    /** The file's path: its extension picks the syntax highlighting (REQ-026 AC9). */
     path: string;
     diff: string;
     findings: Finding[];

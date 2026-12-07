@@ -20,6 +20,7 @@ internal sealed class RunTypeEntry
   public List<string>? DeniedTools { get; set; }
   public List<string>? ProtectedPaths { get; set; }
   public int? MaxPatchLines { get; set; }
+  public string? Autonomy { get; set; }
   public List<string>? Skills { get; set; }
   public BudgetEntry? Budget { get; set; }
 }

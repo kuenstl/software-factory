@@ -1,8 +1,8 @@
-## REQ-021: Diff review view on the review board
+## REQ-026: Diff review view on the review board
 
 - **Status:** Implemented
 - **Milestone:** 10
-- **Rationale:** A reviewer reads a factory pull request faster when the findings sit next to the lines they are about and the board can be worked from the keyboard, the way review-first diff viewers for agent-written changes do it (ADR-0023). It refines the review board of REQ-007 AC5 in the Svelte UI (REQ-020).
+- **Rationale:** A reviewer reads a factory pull request faster when the findings sit next to the lines they are about and the board can be worked from the keyboard, the way review-first diff viewers for agent-written changes do it (ADR-0024). It refines the review board of REQ-007 AC5 in the Svelte UI (REQ-020).
 
 ### User story
 

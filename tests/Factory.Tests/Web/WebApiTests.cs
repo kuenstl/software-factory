@@ -118,6 +118,16 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
+  public async Task Stations_WhenRead_ShouldListEveryStationInOrder()
+  {
+    // REQ-023: the Svelte page reads the station times from the API.
+    var report = await GetAsync<StationReportDto>("/api/stations");
+
+    Assert.Equal(Enum.GetValues<Factory.Core.Runs.Station>(), report.StationOrder);
+    Assert.All(report.Flows, f => Assert.NotEmpty(f.Lead));
+  }
+
+  [Fact]
   public async Task ReviewBoard_WhenRead_ShouldBeAList()
   {
     var response = await app.CreateClient().GetAsync("/api/review");

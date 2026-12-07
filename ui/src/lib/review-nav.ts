@@ -1,4 +1,4 @@
-// Keyboard navigation between findings on the review board (REQ-021 AC5): pure, so it is tested
+// Keyboard navigation between findings on the review board (REQ-026 AC5): pure, so it is tested
 // apart from the page.
 
 /** Where a finding stands in page order, and whether it still waits for a decision. */

@@ -1,0 +1,185 @@
+diff --git a/src/Acme.Thermostat/HeatingSchedule.cs b/src/Acme.Thermostat/HeatingSchedule.cs
+index e38c101..52fcb03 100644
+--- a/src/Acme.Thermostat/HeatingSchedule.cs
++++ b/src/Acme.Thermostat/HeatingSchedule.cs
+@@ -2,107 +2,41 @@ namespace Acme.Thermostat;
+ 
+ /// <summary>
+ /// The weekly heating schedule: which target applies at a given day and hour.
+-/// Grown over several releases and never cleaned up (refactoring ticket ACME-105).
+-/// It has no tests yet.
++/// Each day is a list of comfort and away periods; every other hour is night.
+ /// </summary>
+ public sealed class HeatingSchedule
+ {
+-    public bool HolidayMode;
++    private const double HolidayTarget = 12.0;
+ 
+-    public double TargetFor(DayOfWeek day, int hour, double baseTarget)
+-    {
+-        if (hour < 0 || hour > 23)
+-        {
+-            throw new ArgumentOutOfRangeException(nameof(hour));
+-        }
++    private static readonly Period[] Weekday = [new(6, 8, "Comfort", 0.0), new(8, 17, "Away", -2.0), new(17, 22, "Comfort", 0.0)];
+ 
+-        if (HolidayMode)
+-        {
+-            return 12.0;
+-        }
++    private static readonly Period[] Friday = [new(6, 8, "Comfort", 0.0), new(8, 14, "Away", -2.0), new(14, 22, "Comfort", 0.0)];
+ 
+-        if (day == DayOfWeek.Saturday || day == DayOfWeek.Sunday)
+-        {
+-            if (hour >= 8 && hour < 23)
+-            {
+-                return baseTarget;
+-            }
+-            else
+-            {
+-                if (hour >= 23 || hour < 8)
+-                {
+-                    return baseTarget - 3.0;
+-                }
+-            }
+-        }
+-        else
+-        {
+-            if (hour >= 6 && hour < 8)
+-            {
+-                return baseTarget;
+-            }
+-            else if (hour >= 8 && hour < 17)
+-            {
+-                if (day == DayOfWeek.Friday)
+-                {
+-                    if (hour >= 14)
+-                    {
+-                        return baseTarget;
+-                    }
+-                }
++    private static readonly Period[] Weekend = [new(8, 23, "Comfort", 0.0)];
+ 
+-                return baseTarget - 2.0;
+-            }
+-            else if (hour >= 17 && hour < 22)
+-            {
+-                return baseTarget;
+-            }
+-            else
+-            {
+-                return baseTarget - 3.0;
+-            }
+-        }
++    private static readonly Period Night = new(0, 24, "Night", -3.0);
+ 
+-        return baseTarget;
+-    }
++    public bool HolidayMode;
+ 
+-    public string Describe(DayOfWeek day, int hour)
++    public double TargetFor(DayOfWeek day, int hour, double baseTarget)
+     {
+-        if (HolidayMode)
+-        {
+-            return "Holiday";
+-        }
+-
+-        if (day == DayOfWeek.Saturday || day == DayOfWeek.Sunday)
+-        {
+-            if (hour >= 8 && hour < 23)
+-            {
+-                return "Comfort";
+-            }
+-
+-            return "Night";
+-        }
+-
+-        if (hour >= 6 && hour < 8)
+-        {
+-            return "Comfort";
+-        }
++        ArgumentOutOfRangeException.ThrowIfNegative(hour);
++        ArgumentOutOfRangeException.ThrowIfGreaterThan(hour, 23);
++        return HolidayMode ? HolidayTarget : baseTarget + PeriodAt(day, hour).Offset;
++    }
+ 
+-        if (hour >= 8 && hour < 17)
+-        {
+-            if (day == DayOfWeek.Friday && hour >= 14)
+-            {
+-                return "Comfort";
+-            }
++    public string Describe(DayOfWeek day, int hour) => HolidayMode ? "Holiday" : PeriodAt(day, hour).Name;
+ 
+-            return "Away";
+-        }
++    private static Period PeriodAt(DayOfWeek day, int hour) =>
++        PeriodsOf(day).FirstOrDefault(p => hour >= p.From && hour < p.To) ?? Night;
+ 
+-        if (hour >= 17 && hour < 22)
+-        {
+-            return "Comfort";
+-        }
++    private static Period[] PeriodsOf(DayOfWeek day) => day switch
++    {
++        DayOfWeek.Saturday or DayOfWeek.Sunday => Weekend,
++        DayOfWeek.Friday => Friday,
++        _ => Weekday,
++    };
+ 
+-        return "Night";
+-    }
++    /// <summary>The hours <c>[From, To)</c> of one period and its offset from the base target.</summary>
++    private sealed record Period(int From, int To, string Name, double Offset);
+ }
+diff --git a/tests/Acme.Thermostat.Tests/HeatingScheduleTests.cs b/tests/Acme.Thermostat.Tests/HeatingScheduleTests.cs
+new file mode 100644
+index 0000000..3426cf1
+--- /dev/null
++++ b/tests/Acme.Thermostat.Tests/HeatingScheduleTests.cs
+@@ -0,0 +1,44 @@
++namespace Acme.Thermostat.Tests;
++
++/// <summary>Characterisation tests: they pin what HeatingSchedule did before the refactoring (ACME-105).</summary>
++public class HeatingScheduleTests
++{
++    [Theory]
++    [InlineData(DayOfWeek.Monday, 5, 17.0, "Night")]
++    [InlineData(DayOfWeek.Monday, 6, 20.0, "Comfort")]
++    [InlineData(DayOfWeek.Monday, 7, 20.0, "Comfort")]
++    [InlineData(DayOfWeek.Monday, 8, 18.0, "Away")]
++    [InlineData(DayOfWeek.Monday, 16, 18.0, "Away")]
++    [InlineData(DayOfWeek.Monday, 17, 20.0, "Comfort")]
++    [InlineData(DayOfWeek.Monday, 21, 20.0, "Comfort")]
++    [InlineData(DayOfWeek.Monday, 22, 17.0, "Night")]
++    [InlineData(DayOfWeek.Friday, 13, 18.0, "Away")]
++    [InlineData(DayOfWeek.Friday, 14, 20.0, "Comfort")]
++    [InlineData(DayOfWeek.Friday, 16, 20.0, "Comfort")]
++    [InlineData(DayOfWeek.Saturday, 7, 17.0, "Night")]
++    [InlineData(DayOfWeek.Saturday, 8, 20.0, "Comfort")]
++    [InlineData(DayOfWeek.Sunday, 22, 20.0, "Comfort")]
++    [InlineData(DayOfWeek.Sunday, 23, 17.0, "Night")]
++    public void TargetFor_WhenScheduled_ShouldMatchThePeriod(DayOfWeek day, int hour, double target, string period)
++    {
++        var schedule = new HeatingSchedule();
++
++        Assert.Equal((target, period), (schedule.TargetFor(day, hour, 20.0), schedule.Describe(day, hour)));
++    }
++
++    [Fact]
++    public void TargetFor_WhenHolidayModeIsOn_ShouldHoldTwelveDegrees()
++    {
++        var schedule = new HeatingSchedule { HolidayMode = true };
++
++        Assert.Equal((12.0, "Holiday"), (schedule.TargetFor(DayOfWeek.Monday, 18, 20.0), schedule.Describe(DayOfWeek.Monday, 18)));
++    }
++
++    [Theory]
++    [InlineData(-1)]
++    [InlineData(24)]
++    public void TargetFor_WhenTheHourIsOutOfRange_ShouldThrow(int hour)
++    {
++        Assert.Throws<ArgumentOutOfRangeException>(() => new HeatingSchedule().TargetFor(DayOfWeek.Monday, hour, 20.0));
++    }
++}

@@ -1,4 +1,4 @@
-// The diff view of the review board (REQ-021, ADR-0023): pure functions over the hunk text the API
+// The diff view of the review board (REQ-026, ADR-0024): pure functions over the hunk text the API
 // returns. Everything here produces plain strings; the page renders them as text only (QUAL-004).
 import type { Finding, Hunk, RiskTier } from './types';
 
@@ -91,7 +91,7 @@ function segments(parts: string[], changed: boolean[]): Segment[] {
 
 /**
  * The words that differ between a removed line and the added line that replaces it: tokens outside
- * the longest common token sequence are changed (REQ-021 AC1).
+ * the longest common token sequence are changed (REQ-026 AC1).
  */
 export function wordDiff(before: string, after: string): { before: Segment[]; after: Segment[] } {
   const a = tokens(before);
@@ -159,7 +159,7 @@ export interface SplitRow {
   right: number | null;
 }
 
-/** Context lines fill both halves; a run of removed lines goes left beside the added lines that follow it (REQ-021 AC2). */
+/** Context lines fill both halves; a run of removed lines goes left beside the added lines that follow it (REQ-026 AC2). */
 export function splitRows(lines: DiffLine[]): SplitRow[] {
   const rows: SplitRow[] = [];
   let i = 0;
@@ -183,7 +183,7 @@ export function splitRows(lines: DiffLine[]): SplitRow[] {
 }
 
 /**
- * Which line each finding sits below: the line whose new line number it names (REQ-021 AC3). Findings
+ * Which line each finding sits below: the line whose new line number it names (REQ-026 AC3). Findings
  * whose line is not in the hunk are `unplaced` and shown above the lines.
  */
 export function placeFindings<T extends Pick<Finding, 'line'>>(lines: DiffLine[], findings: T[]): { below: Map<number, T[]>; unplaced: T[] } {
@@ -203,7 +203,7 @@ export function placeFindings<T extends Pick<Finding, 'line'>>(lines: DiffLine[]
 
 const TIER_RANK: Record<RiskTier, number> = { Low: 0, Medium: 1, High: 2 };
 
-/** A row of the file list (REQ-021 AC4). */
+/** A row of the file list (REQ-026 AC4). */
 export interface FileEntry {
   path: string;
   tier: RiskTier;

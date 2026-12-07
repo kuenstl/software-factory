@@ -7,7 +7,7 @@ edits). The health page shows the validation result.
 
 | File | What it does |
 | --- | --- |
-| `run-types.yaml` | Run types: prompt, test command, definition of done, tools, protected paths, patch size, skills, budget |
+| `run-types.yaml` | Run types: prompt, test command, definition of done, tools, protected paths, patch size, skills, budget, autonomy level |
 | `budgets.yaml` | Night window, max runs per night, max parallel runs, default budget per run |
 | `risk-zones.yaml` | Path globs → review tier (`high`, `medium`, `low`) |
 | `prompts/<run type>/vN.md` | Versioned run prompt templates |

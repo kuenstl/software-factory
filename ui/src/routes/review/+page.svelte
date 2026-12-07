@@ -32,7 +32,7 @@
   const post = (pullRequest: number) => write(() => send('POST', `/review/pull-requests/${pullRequest}/post`));
   const review = (pullRequest: number) => write(() => send('POST', `/review/pull-requests/${pullRequest}/review`));
 
-  // ---- Kept in the browser (REQ-021 AC2, AC6) ----
+  // ---- Kept in the browser (REQ-026 AC2, AC6) ----
 
   const store = browserStore();
   let layout = $state<Layout>(loadLayout(store));
@@ -63,7 +63,7 @@
 
   const isReviewed = (pullRequest: number, index: number) => marks[pullRequest]?.has(index) ?? false;
 
-  // ---- Keyboard (REQ-021 AC5) ----
+  // ---- Keyboard (REQ-026 AC5) ----
 
   const hunkId = (pullRequest: number, index: number) => `pr-${pullRequest}-hunk-${index}`;
 
@@ -84,7 +84,7 @@
           .filter((f) => f.hunkIndex === index)
           .map((f) => ({
             finding: f,
-            // A finding whose line is not in the diff is drawn above the lines, so it comes first (REQ-021 AC3).
+            // A finding whose line is not in the diff is drawn above the lines, so it comes first (REQ-026 AC3).
             spot: { id: f.id, hunk: position, line: shown.has(f.line) ? f.line : UNPLACED, open: f.status === 'Open' }
           }));
       })
@@ -129,7 +129,7 @@
     return current ?? visible.find((v) => v.spot.hunk === currentHunk && v.spot.open);
   }
 
-  /** Decides the target finding, then moves on to the next open finding (REQ-021 AC5). */
+  /** Decides the target finding, then moves on to the next open finding (REQ-026 AC5). */
   function decideByKey(accept: boolean) {
     const target = targetFinding();
     if (!target || busy) return;
