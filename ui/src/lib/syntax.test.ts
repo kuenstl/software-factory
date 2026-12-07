@@ -115,8 +115,8 @@ describe('highlightLines', () => {
 
     const tokens = highlightLines(lines, cs);
 
-    expect(tokens[1][0]).toEqual({ text: 'int', kind: 'keyword' });
-    expect(tokens[2]).toEqual([{ text: 'int added;', kind: 'comment' }]);
+    expect(tokens[1].old[0]).toEqual({ text: 'int', kind: 'keyword' });
+    expect(tokens[2].new).toEqual([{ text: 'int added;', kind: 'comment' }]);
   });
 });
 
@@ -170,10 +170,47 @@ describe('highlightText', () => {
   it('highlightText_WhenABlockCommentSpansLines_ShouldCarryItOver', () => {
     const lines = highlightText('/* a\nb */ int c;', cs);
 
-    expect(lines[0]).toEqual([{ text: '/* a', kind: 'comment' }]);
-    expect(kinds(lines[1])).toEqual([
+    expect(lines[0].tokens).toEqual([{ text: '/* a', kind: 'comment' }]);
+    expect(kinds(lines[1].tokens)).toEqual([
       ['comment', 'b */'],
       ['keyword', 'int']
+    ]);
+  });
+});
+
+describe('second review findings on the tokenizer', () => {
+  it('highlightLines_WhenAnAddedLineCommentsOutContext_ShouldColourTheContextOnTheNewSideOnly', () => {
+    const lines = parseHunk(['@@ -1 +1 @@', '+/*', ' int a;', '+*/'].join('\n')).lines;
+
+    const [, context] = highlightLines(lines, cs);
+
+    expect(context.new).toEqual([{ text: 'int a;', kind: 'comment' }]);
+    expect(context.old[0]).toEqual({ text: 'int', kind: 'keyword' });
+  });
+
+  it('tokenizeLine_WhenAYamlValueHasAnApostrophe_ShouldKeepItTextAndFindTheComment', () => {
+    expect(kinds(tokenizeLine("description: don't retry # flaky", languageOf('a.yaml')).tokens)).toEqual([
+      ['key', 'description'],
+      ['comment', '# flaky']
+    ]);
+  });
+
+  it('tokenizeLine_WhenAShellWordHasAnApostrophe_ShouldKeepItText', () => {
+    expect(kinds(tokenizeLine("echo don't 'quoted'", languageOf('a.sh')).tokens)).toEqual([
+      ['keyword', 'echo'],
+      ['string', "'quoted'"]
+    ]);
+  });
+});
+
+describe('highlightText with line numbers', () => {
+  it('highlightText_WhenLinesStartWithTheirNumber_ShouldKeepTheNumberApart', () => {
+    const [line] = highlightText('35:     int a = 1;', cs);
+
+    expect(line.number).toBe('35: ');
+    expect(kinds(line.tokens)).toEqual([
+      ['keyword', 'int'],
+      ['number', '1']
     ]);
   });
 });

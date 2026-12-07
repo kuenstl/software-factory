@@ -29,9 +29,11 @@ public sealed partial class ReviewDiffViewSteps(DemoContext demo)
   {
     foreach (var entry in await BoardAsync())
     {
-      Assert.All(entry.Findings, f =>
+      // A finding of an earlier review points outside the hunks; the board shows it apart (REQ-007 AC11).
+      var hunks = entry.Review!.Hunks;
+      Assert.All(entry.Findings.Where(f => f.HunkIndex >= 0 && f.HunkIndex < hunks.Count), f =>
       {
-        var hunk = entry.Review!.Hunks[f.HunkIndex];
+        var hunk = hunks[f.HunkIndex];
         Assert.Equal(hunk.FilePath, f.FilePath);
         Assert.Contains(f.Line, NewLines(hunk.Diff));
       });

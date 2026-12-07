@@ -4,10 +4,10 @@
   import { attempt, send } from '#lib/api.ts';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import DiffView from '#lib/components/DiffView.svelte';
-  import { fileList, step } from '#lib/diff.ts';
+  import { fileList, parseHunk, step } from '#lib/diff.ts';
   import { plural, tierText } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
-  import { hunkTop, nextOpen, type Cursor, type Spot } from '#lib/review-nav.ts';
+  import { hunkTop, nextOpen, UNPLACED, type Cursor, type Spot } from '#lib/review-nav.ts';
   import { browserStore, loadLayout, loadMarks, saveLayout, saveMarks, type Layout } from '#lib/review-marks.ts';
   import type { Finding } from '#lib/types.ts';
   import type { PageData } from './$types';
@@ -76,16 +76,18 @@
    */
   const visible = $derived(
     board.flatMap((e) =>
-      (e.review?.hunks ?? []).flatMap((_, index) =>
-        isReviewed(e.pullRequestId, index)
-          ? []
-          : e.findings
-              .filter((f) => f.hunkIndex === index)
-              .map((f) => ({
-                finding: f,
-                spot: { id: f.id, hunk: allHunks.findIndex((h) => h.pullRequest === e.pullRequestId && h.index === index), line: f.line, open: f.status === 'Open' }
-              }))
-      )
+      (e.review?.hunks ?? []).flatMap((hunk, index) => {
+        if (isReviewed(e.pullRequestId, index)) return [];
+        const position = allHunks.findIndex((h) => h.pullRequest === e.pullRequestId && h.index === index);
+        const shown = new Set(parseHunk(hunk.diff).lines.map((l) => l.newLine));
+        return e.findings
+          .filter((f) => f.hunkIndex === index)
+          .map((f) => ({
+            finding: f,
+            // A finding whose line is not in the diff is drawn above the lines, so it comes first (REQ-021 AC3).
+            spot: { id: f.id, hunk: position, line: shown.has(f.line) ? f.line : UNPLACED, open: f.status === 'Open' }
+          }));
+      })
     )
   );
 
@@ -93,6 +95,14 @@
   /** Where the keyboard stands: a finding, or the top of a hunk. Kept after its finding is decided. */
   let cursor = $state<Cursor | null>(null);
   const currentFinding = $derived(cursor === null || cursor.id < 0 ? null : cursor.id);
+
+  // After a reload the board can have fewer hunks ("Review again", a pull request posted and gone).
+  $effect(() => {
+    if (currentHunk !== null && currentHunk >= allHunks.length) {
+      currentHunk = null;
+      cursor = null;
+    }
+  });
 
   async function goToHunk(position: number | null) {
     currentHunk = position;
@@ -149,7 +159,7 @@
         decideByKey(event.key === 'a');
         break;
       case 'r':
-        if (currentHunk !== null) toggleReviewed(allHunks[currentHunk].pullRequest, allHunks[currentHunk].index);
+        if (currentHunk !== null && allHunks[currentHunk]) toggleReviewed(allHunks[currentHunk].pullRequest, allHunks[currentHunk].index);
         break;
       case 'u':
         setLayout(layout === 'unified' ? 'split' : 'unified');

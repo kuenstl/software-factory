@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hunkTop, nextOpen, type Spot } from './review-nav';
+import { hunkTop, nextOpen, UNPLACED, type Spot } from './review-nav';
 
 const spot = (id: number, hunk: number, line: number, open = true): Spot => ({ id, hunk, line, open });
 const F1 = spot(1, 0, 13);
@@ -31,5 +31,15 @@ describe('nextOpen', () => {
 
   it('nextOpen_WhenNoneIsOpen_ShouldBeNull', () => {
     expect(nextOpen([{ ...F1, open: false }], null)).toBeNull();
+  });
+});
+
+describe('nextOpen with findings shown above the lines', () => {
+  it('nextOpen_WhenAFindingIsShownAboveTheLines_ShouldComeBeforeThePlacedOnes', () => {
+    const placed = spot(7, 2, 12);
+    const above = spot(8, 2, UNPLACED);
+
+    expect(nextOpen([placed, above], hunkTop(2))).toBe(above);
+    expect(nextOpen([placed, above], above)).toBe(placed);
   });
 });

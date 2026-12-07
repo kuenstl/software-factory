@@ -34,6 +34,8 @@ export interface Language {
   ignoreCase?: boolean;
   /** Backticks quote a string: with escapes (TypeScript template) or raw (Go). */
   backtick?: 'escaped' | 'raw';
+  /** A quote right after a letter or digit is text, as in `don't` (shell words, YAML values). */
+  quotesOnlyBetweenWords?: boolean;
 }
 
 const words = (list: string) => new Set(list.split(/\s+/).filter(Boolean));
@@ -78,9 +80,9 @@ const LANGUAGES: Record<string, Language> = {
   kt: code('Kotlin', KOTLIN),
   go: code('Go', GO, true, ['//'], ['/*', '*/'], { backtick: 'raw' }),
   py: code('Python', PYTHON, true, ['#'], null),
-  sh: code('Shell', SHELL, false, ['#'], null, { commentAfterSpace: true }),
+  sh: code('Shell', SHELL, false, ['#'], null, { commentAfterSpace: true, quotesOnlyBetweenWords: true }),
   ps1: code('PowerShell', POWERSHELL, false, ['#'], ['<#', '#>'], { ignoreCase: true }),
-  yaml: { name: 'YAML', family: 'yaml', lineComments: ['#'], block: null, keywords: LITERALS, pascalTypes: false, commentAfterSpace: true },
+  yaml: { name: 'YAML', family: 'yaml', lineComments: ['#'], block: null, keywords: LITERALS, pascalTypes: false, commentAfterSpace: true, quotesOnlyBetweenWords: true },
   xml: { name: 'XML', family: 'xml', lineComments: [], block: ['<!--', '-->'], keywords: new Set(), pascalTypes: false },
   json: { name: 'JSON', family: 'json', lineComments: [], block: null, keywords: LITERALS, pascalTypes: false }
 };
@@ -241,7 +243,8 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
     const verbatim = language.name === 'C#' && /^(\$@|@\$|@)"/.test(rest);
     const prefix = language.name === 'C#' ? /^(\$@|@\$|@|\$)(?=")/.exec(rest)?.[0] ?? '' : '';
     const quote = text[i + prefix.length];
-    if (quote === '"' || quote === "'" || (quote === '`' && language.backtick)) {
+    const insideWord = language.quotesOnlyBetweenWords && i > 0 && /\w/.test(text[i - 1]);
+    if (!insideWord && (quote === '"' || quote === "'" || (quote === '`' && language.backtick))) {
       const end = stringEnd(text, i + prefix.length, verbatim, quote === '`' && language.backtick === 'raw');
       const value = text.slice(i, end);
       const isKey = language.family === 'json' && /^\s*:/.test(text.slice(end));
@@ -279,20 +282,27 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
   return { tokens, state: { inBlock, inTag } };
 }
 
+/** A hunk line's tokens as the old file and as the new file read it; they differ only for a context line. */
+export interface SidedTokens {
+  old: Token[];
+  new: Token[];
+}
+
 /**
  * Tokens of every line of a hunk. The old file (context and removed lines) and the new file (context and
  * added lines) each carry their own state, so a block comment opened in an added line colours the added
- * lines after it, not the removed ones.
+ * and context lines after it on the new side only.
  */
-export function highlightLines(lines: DiffLine[], language: Language | null): Token[][] {
+export function highlightLines(lines: DiffLine[], language: Language | null): SidedTokens[] {
   let oldState = START;
   let newState = START;
   return lines.map((line) => {
-    const before = line.kind === 'added' ? newState : oldState;
-    const { tokens, state } = tokenizeLine(line.text, language, before);
-    if (line.kind !== 'added') oldState = state;
-    if (line.kind !== 'removed') newState = line.kind === 'context' ? tokenizeLine(line.text, language, newState).state : state;
-    return tokens;
+    const asOld = line.kind === 'added' ? null : tokenizeLine(line.text, language, oldState);
+    const asNew = line.kind === 'removed' ? null : tokenizeLine(line.text, language, newState);
+    if (asOld) oldState = asOld.state;
+    if (asNew) newState = asNew.state;
+    const old = (asOld ?? asNew)!.tokens;
+    return { old, new: asNew?.tokens ?? old };
   });
 }
 
@@ -325,12 +335,22 @@ export function mergePieces(tokens: Token[], segments: Segment[]): Piece[] {
   return pieces;
 }
 
-/** Tokens of every line of a plain piece of code, such as a hunk's context; block comments carry over. */
-export function highlightText(text: string, language: Language | null): Token[][] {
+/** A line of code with the line number the orchestrator put in front of it (`35: `), if any. */
+export interface NumberedLine {
+  number: string;
+  tokens: Token[];
+}
+
+/**
+ * Tokens of every line of a plain piece of code, such as a hunk's context; block comments carry over.
+ * A leading `<number>: ` is kept apart, so the line number is not read as code.
+ */
+export function highlightText(text: string, language: Language | null): NumberedLine[] {
   let state = START;
   return text.replace(/\r/g, '').split('\n').map((line) => {
-    const result = tokenizeLine(line, language, state);
+    const number = /^\s*\d+: ?/.exec(line)?.[0] ?? '';
+    const result = tokenizeLine(line.slice(number.length), language, state);
     state = result.state;
-    return result.tokens;
+    return { number, tokens: result.tokens };
   });
 }

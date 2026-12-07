@@ -7,4 +7,4 @@
   const lines = $derived(highlightText(text, languageOf(path)));
 </script>
 
-<pre class="code-block">{#each lines as tokens, i (i)}{#if i > 0}{'\n'}{/if}{#each tokens as token, t (t)}{#if token.kind === 'plain'}{token.text}{:else}<span class="tok-{token.kind}">{token.text}</span>{/if}{/each}{/each}</pre>
+<pre class="code-block">{#each lines as line, i (i)}{#if i > 0}{'\n'}{/if}{#if line.number}<span class="ln">{line.number}</span>{/if}{#each line.tokens as token, t (t)}{#if token.kind === 'plain'}{token.text}{:else}<span class="tok-{token.kind}">{token.text}</span>{/if}{/each}{/each}</pre>
