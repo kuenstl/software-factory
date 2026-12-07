@@ -36,7 +36,7 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
 | --- | --- | --- |
 | Decisions | ADR-0006 Blazor Server; brief: laptop only, no login | ADR-0019..0021 (done) |
 | Backend API | none: pages inject services and the database | JSON API under `/api` (done, REQ-019); SignalR hub for live updates |
-| UI | Blazor pages with logic inline | SvelteKit SPA in `ui/` (started: read-only pages under `/ui/`) |
+| UI | Blazor pages with logic inline | SvelteKit SPA in `ui/` (every page under `/ui/`; Blazor still at `/`) |
 | Hosting | Kestrel on localhost, demo sign-in | Desktop: loopback, per-start token, Host check, CORS for Tauri only. Server: Windows Service, HTTPS, Negotiate + AD group |
 | Real mode | `Factory:Mode` other than Demo throws (milestone 9) | DPAPI secrets providers, real connectors wired; needed for any real install |
 | Packaging | `dotnet run` | self-contained single-file backend, Tauri app with sidecar, NSIS installer; server install script |
@@ -57,9 +57,10 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    `wwwroot/ui`; `dotnet build -p:BuildUi=true` runs it first. The backend serves it
    under `/ui/` (`Hosting/WebUi.cs`) next to the Blazor pages; links to a page the
    UI does not have yet go to the Blazor page (`ui/src/lib/routes.ts`).
-   Done: layout and navigation, overview, morning report, health, audit log.
-   Next: refinement list and chat, run planner, review board; Playwright against
-   demo mode.
+   Done: layout and navigation, overview, refinement list and chat, run planner,
+   morning report, review board, health, audit log. A scenario in `WebUi.feature`
+   fails when a Blazor page has no Svelte page or is missing from `PORTED_PAGES`.
+   Next: Playwright against demo mode.
 3. **Hostings.** Desktop and Server as in ADR-0020 and ADR-0021, plus the
    milestone 9 secrets providers and real mode.
 4. **Tauri app.** `desktop/src-tauri`: sidecar from

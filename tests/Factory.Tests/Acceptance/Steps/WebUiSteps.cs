@@ -46,6 +46,14 @@ public sealed class WebUiSteps(DemoContext demo)
     Assert.Equal(BuiltIndex, await demo.Response.Content.ReadAsStringAsync());
   }
 
+  [Then("^every page of the Blazor UI has a page under ui/src/routes$")]
+  public void ThenEveryBlazorPageHasAUiRoute() =>
+    Assert.Empty(UiSource.BlazorPages().Except(UiSource.RouteSections()));
+
+  [Then("^the UI links every page of the Blazor UI inside itself$")]
+  public void ThenTheUiLinksEveryPageInsideItself() =>
+    Assert.Empty(UiSource.BlazorPages().Except(UiSource.PortedPages()));
+
   [Then("^no file under ui/src renders HTML from data$")]
   public void ThenNoFileRendersHtml() => Assert.Empty(UiSource.FilesRenderingHtml());
 }

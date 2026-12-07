@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
+
 namespace Factory.Tests.Support;
 
 /// <summary>Reads the Svelte UI's sources in <c>ui/src</c> (REQ-020).</summary>
-public static class UiSource
+public static partial class UiSource
 {
   /// <summary>
   /// Files that render a string as HTML: Svelte's <c>{@html}</c> tag, or <c>innerHTML</c> /
@@ -20,4 +22,44 @@ public static class UiSource
     || source.Contains("innerHTML", StringComparison.Ordinal)
     || source.Contains("outerHTML", StringComparison.Ordinal)
     || source.Contains("insertAdjacentHTML", StringComparison.Ordinal);
+
+  /// <summary>
+  /// The first path segment of every Blazor page in <c>Factory.Web/Components/Pages</c>, <c>""</c> for the
+  /// overview; without the framework's error and not-found pages, which the UI has as <c>+error.svelte</c>.
+  /// </summary>
+  public static IReadOnlyList<string> BlazorPages() =>
+    Directory.EnumerateFiles(RepositoryRoot.Combine("src", "Factory.Web", "Components", "Pages"), "*.razor")
+      .SelectMany(f => PageDirective().Matches(File.ReadAllText(f)).Select(m => m.Groups["first"].Value))
+      .Where(p => p is not ("Error" or "not-found"))
+      .Distinct()
+      .Order(StringComparer.Ordinal)
+      .ToList();
+
+  /// <summary>The first path segment of every page under <c>ui/src/routes</c>, <c>""</c> for the root page.</summary>
+  public static IReadOnlyList<string> RouteSections()
+  {
+    var routes = RepositoryRoot.Combine("ui", "src", "routes");
+    return Directory.EnumerateFiles(routes, "+page.svelte", SearchOption.AllDirectories)
+      .Select(f => Path.GetRelativePath(routes, Path.GetDirectoryName(f)!).Replace('\\', '/'))
+      .Select(d => d == "." ? "" : d.Split('/')[0])
+      .Distinct()
+      .ToList();
+  }
+
+  /// <summary>The pages the UI links inside itself: <c>PORTED_PAGES</c> in <c>ui/src/lib/routes.ts</c> (REQ-020 AC5).</summary>
+  public static IReadOnlyList<string> PortedPages()
+  {
+    var source = File.ReadAllText(RepositoryRoot.Combine("ui", "src", "lib", "routes.ts"));
+    var list = PortedPagesList().Match(source);
+    return list.Success ? Quoted().Matches(list.Groups["items"].Value).Select(m => m.Groups["value"].Value).ToList() : [];
+  }
+
+  [GeneratedRegex(@"^@page ""/(?<first>[^/""]*)", RegexOptions.Multiline)]
+  private static partial Regex PageDirective();
+
+  [GeneratedRegex(@"PORTED_PAGES[^=]*=\s*\[(?<items>[^\]]*)\]")]
+  private static partial Regex PortedPagesList();
+
+  [GeneratedRegex(@"'(?<value>[^']*)'")]
+  private static partial Regex Quoted();
 }

@@ -6,12 +6,13 @@ describe('pageHref', () => {
     expect(pageHref('health', '/ui')).toBe('/ui/health');
     expect(pageHref('morning-report', '/ui')).toBe('/ui/morning-report');
     expect(pageHref('', '/ui')).toBe('/ui/');
+    expect(pageHref('refinement/ACME-101', '/ui')).toBe('/ui/refinement/ACME-101');
+    expect(pageHref('runs', '/ui')).toBe('/ui/runs');
+    expect(pageHref('review', '/ui')).toBe('/ui/review');
   });
 
   it('pageHref_WhenTheUiLacksThePage_ShouldLinkTheBlazorPage', () => {
-    expect(pageHref('refinement/ACME-101', '/ui')).toBe('/refinement/ACME-101');
-    expect(pageHref('runs', '/ui')).toBe('/runs');
-    expect(pageHref('review', '/ui')).toBe('/review');
+    expect(pageHref('settings/agents', '/ui')).toBe('/settings/agents');
   });
 });
 

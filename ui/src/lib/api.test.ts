@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, get, REQUEST_HEADER, send } from './api';
+import { ApiError, attempt, get, REQUEST_HEADER, send } from './api';
 
 type Call = { url: string; init: RequestInit };
 
@@ -71,5 +71,25 @@ describe('send', () => {
 
     expect(error.status).toBe(409);
     expect(error.message).toBe('Only a draft can be approved.');
+  });
+});
+
+describe('attempt', () => {
+  it('attempt_WhenTheWriteIsDone_ShouldBeNull', async () => {
+    expect(await attempt(() => send('POST', '/review/pull-requests/1/review', undefined, fakeFetch(new Response(null, { status: 204 }))))).toBeNull();
+  });
+
+  it('attempt_WhenTheApiRefuses_ShouldBeTheReason', async () => {
+    const conflict = json({ title: 'Conflict', detail: 'The draft is not ready.', status: 409 }, 409);
+
+    expect(await attempt(() => send('POST', '/refinements/1/approve', undefined, fakeFetch(conflict)))).toBe('The draft is not ready.');
+  });
+
+  it('attempt_WhenTheBackendCannotBeReached_ShouldSaySo', async () => {
+    const offline = (async () => {
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+
+    expect(await attempt(() => send('POST', '/runs', {}, offline))).toBe('The factory cannot be reached. Is the backend running?');
   });
 });
