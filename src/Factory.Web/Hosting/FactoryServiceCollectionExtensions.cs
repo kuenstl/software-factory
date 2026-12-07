@@ -13,9 +13,11 @@ using Factory.Core.Review;
 using Factory.Core.Execution;
 using Factory.Core.Ports;
 using Factory.Core.Secrets;
+using Factory.Core.TaskLoop;
 using Factory.Executors.Copilot;
 using Factory.Executors.Fake;
 using Factory.Executors.TeamCity;
+using Factory.Executors.TaskLoop;
 using Factory.Executors.Verification;
 using Factory.Core.Verification;
 using Factory.Persistence;
@@ -63,6 +65,8 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<ReviewService>();
     services.AddSingleton<HealthService>();
     services.AddSingleton<IPatchedFiles, GitPatchedFiles>();
+    // The task loop (REQ-026): planner and task reviewer are Copilot sessions when enabled, else the demo ones.
+    services.AddSingleton<TaskLoopRunner>();
     services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, Path.Combine(dataDirectory, "mirror")));
 
     // The Copilot SDK executor (REQ-014), in any mode, when configured. It gets the secret
@@ -75,6 +79,8 @@ public static class FactoryServiceCollectionExtensions
       services.AddSingleton<IAgentRuntime, CopilotSdkRuntime>();
       services.AddSingleton<IExecutor, CopilotSdkExecutor>();
       services.AddSingleton<IHunkReviewer>(sp => new CopilotHunkReviewer(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
+      services.AddSingleton<ITaskPlanner>(sp => new CopilotTaskPlanner(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
+      services.AddSingleton<ITaskReviewer>(sp => new CopilotTaskReviewer(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
     }
     return services;
   }
@@ -102,6 +108,8 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<IExecutor, FakeExecutor>();
     services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
     services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();
+    services.TryAddSingleton<ITaskPlanner, DemoTaskPlanner>();
+    services.TryAddSingleton<ITaskReviewer, DemoTaskReviewer>();
     services.AddTeamCityExecutor(new TeamCityExecutorOptions { Enabled = true, PollInterval = TimeSpan.FromSeconds(2) });
 
     services.AddAuthentication(DemoAuthenticationHandler.SchemeName)

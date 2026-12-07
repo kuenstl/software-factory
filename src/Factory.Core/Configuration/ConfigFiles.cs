@@ -22,6 +22,13 @@ internal sealed class RunTypeEntry
   public int? MaxPatchLines { get; set; }
   public List<string>? Skills { get; set; }
   public BudgetEntry? Budget { get; set; }
+  public TaskLoopEntry? TaskLoop { get; set; }
+}
+
+internal sealed class TaskLoopEntry
+{
+  public int? MaxTasks { get; set; }
+  public int? MaxFixRounds { get; set; }
 }
 
 internal sealed class BudgetEntry

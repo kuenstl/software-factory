@@ -18,14 +18,22 @@ public static partial class PromptTemplate
   /// <summary>Placeholders whose values come from the configuration or are validated (ticket keys).</summary>
   public static readonly IReadOnlySet<string> TrustedPlaceholders = new HashSet<string> { "ticket.key", "definitionOfDone", "testCommand", "runType", "promptVersion" };
 
+  /// <summary>Placeholders only the task loop's implementer template knows (REQ-026); they come from model output, so they are untrusted.</summary>
+  public static readonly IReadOnlySet<string> TaskUntrustedPlaceholders = new HashSet<string> { "task.title", "task.brief", "findings" };
+
+  /// <summary>Placeholders only the task loop's implementer template knows, set by the orchestrator.</summary>
+  public static readonly IReadOnlySet<string> TaskTrustedPlaceholders = new HashSet<string> { "task.number", "task.count", "round", "maxFixRounds" };
+
   /// <summary>Every problem of one template's text.</summary>
-  public static IReadOnlyList<string> Check(string template)
+  /// <param name="taskTemplate"><c>true</c> for <c>task-loop/implementer.md</c>, which may also use the task placeholders.</param>
+  public static IReadOnlyList<string> Check(string template, bool taskTemplate = false)
   {
     var problems = new List<string>();
     var lines = template.Split('\n').Select(l => l.TrimEnd('\r').TrimEnd()).ToHashSet(StringComparer.OrdinalIgnoreCase);
     problems.AddRange(RequiredSections.Where(s => !lines.Contains(s)).Select(s => $"missing section \"{s}\""));
     problems.AddRange(PlaceholdersIn(template)
-      .Where(p => !UntrustedPlaceholders.Contains(p) && !TrustedPlaceholders.Contains(p))
+      .Where(p => !UntrustedPlaceholders.Contains(p) && !TrustedPlaceholders.Contains(p)
+        && !(taskTemplate && (TaskUntrustedPlaceholders.Contains(p) || TaskTrustedPlaceholders.Contains(p))))
       .Distinct()
       .Select(p => $"unknown placeholder {{{{{p}}}}}"));
     return problems;
@@ -42,7 +50,7 @@ public static partial class PromptTemplate
         throw new ArgumentException($"No value for placeholder {{{{{name}}}}}");
       }
 
-      return UntrustedPlaceholders.Contains(name) ? UntrustedData.Wrap(name, value) : value;
+      return UntrustedPlaceholders.Contains(name) || TaskUntrustedPlaceholders.Contains(name) ? UntrustedData.Wrap(name, value) : value;
     });
 
   private static IEnumerable<string> PlaceholdersIn(string template) =>

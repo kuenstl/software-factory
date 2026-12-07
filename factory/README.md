@@ -14,6 +14,7 @@ edits). The health page shows the validation result.
 | `skills/` | Skill files copied into a run's bundle |
 | `refinement/` | Refinement agent instructions and the spec template (milestone 5) |
 | `review/` | Reviewer instructions and review skills (milestone 7) |
+| `task-loop/` | Planner, implementer and task reviewer of the task loop (REQ-026); required when a run type has `taskLoop` |
 
 Every prompt template needs the sections `## Goal`, `## Constraints`,
 `## Definition of done` and `## When blocked`. Placeholders:
@@ -26,3 +27,17 @@ Every prompt template needs the sections `## Goal`, `## Constraints`,
 | `{{impactFiles}}` | files from the impact analysis, as untrusted data |
 | `{{definitionOfDone}}` | the run type's test command and `definitionOfDone` items |
 | `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}` | from the run type |
+
+`task-loop/implementer.md` is the prompt of every task session of a task loop and
+has the same four sections. It may also use:
+
+| Placeholder | Value |
+| --- | --- |
+| `{{task.number}}`, `{{task.count}}` | the task's number and the number of tasks |
+| `{{task.title}}`, `{{task.brief}}` | from the plan, as untrusted data |
+| `{{findings}}` | the review findings a fix round must address, as untrusted data |
+| `{{round}}`, `{{maxFixRounds}}` | the fix round (0 is the first implementation) and the run type's cap |
+
+The task loop's instructions are adapted from the Superpowers skills
+`writing-plans`, `subagent-driven-development` and `test-driven-development`
+(https://github.com/obra/superpowers, MIT License, Copyright (c) 2025 Jesse Vincent).

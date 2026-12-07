@@ -1,0 +1,25 @@
+diff --git a/src/Acme.Thermostat/Thermostat.cs b/src/Acme.Thermostat/Thermostat.cs
+index cf2145c..7153a6b 100644
+--- a/src/Acme.Thermostat/Thermostat.cs
++++ b/src/Acme.Thermostat/Thermostat.cs
+@@ -10,7 +10,7 @@ public sealed class Thermostat
+     public const double NightSetback = 3.0;
+ 
+     private static readonly TimeOnly NightStart = new(22, 0);
+-    private static readonly TimeOnly NightEnd = new(5, 0);
++    private static readonly TimeOnly NightEnd = new(6, 0);
+ 
+     public Thermostat(double targetTemperature = 20.0)
+     {
+diff --git a/tests/Acme.Thermostat.Tests/ThermostatTests.cs b/tests/Acme.Thermostat.Tests/ThermostatTests.cs
+index 8c4669b..1bdf82f 100644
+--- a/tests/Acme.Thermostat.Tests/ThermostatTests.cs
++++ b/tests/Acme.Thermostat.Tests/ThermostatTests.cs
+@@ -41,6 +41,7 @@ public class ThermostatTests
+     [Theory]
+     [InlineData(22, 0)]
+     [InlineData(3, 30)]
++    [InlineData(5, 59)]
+     public void EffectiveTarget_WhenItIsNight_ShouldBeLoweredByTheSetback(int hour, int minute)
+     {
+         var thermostat = new Thermostat(20.0);

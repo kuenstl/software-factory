@@ -50,8 +50,10 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, CopilotSdkOptions 
     if (status == ExecutionStatus.Succeeded)
     {
       tests = await TestCommand.RunAsync(workspace.Path, manifest.TestCommand, options.TestTimeout, ct);
+      // In a task loop a session may rightly change nothing: earlier tasks did it, or it disputes a finding (REQ-026 AC3).
+      var emptyIsFailure = manifest.Step is null;
       status = patch.Length == 0 && questions.Count > 0 ? ExecutionStatus.Blocked
-        : tests.Failed > 0 || patch.Length == 0 ? ExecutionStatus.Failed
+        : tests.Failed > 0 || (patch.Length == 0 && emptyIsFailure) ? ExecutionStatus.Failed
         : ExecutionStatus.Succeeded;
     }
 
@@ -62,7 +64,8 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, CopilotSdkOptions 
       new RunReport(summary, questions, steps),
       [new TokenUsage { Source = "model", Tokens = host.Tokens }],
       host.Trajectory,
-      time.GetUtcNow() - started);
+      time.GetUtcNow() - started,
+      host.PremiumRequests);
   }
 
   private static async Task PrepareWorkspaceAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
@@ -90,7 +93,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, CopilotSdkOptions 
   private static async Task<string> CollectPatchAsync(WorkspaceInfo workspace, CancellationToken ct)
   {
     await ProcessRunner.GitAsync(workspace.Path, ct, "add", "--all");
-    return await ProcessRunner.GitAsync(workspace.Path, ct, "diff", "--cached", "--binary", workspace.BaseCommit);
+    return await ProcessRunner.GitOutputAsync(workspace.Path, ct, "diff", "--cached", "--binary", workspace.BaseCommit);
   }
 
   private static void CopyFolder(string source, string target)
@@ -113,6 +116,17 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, CopilotSdkOptions 
     public event Action? OverBudget;
 
     public long Tokens { get; private set; }
+
+    public double PremiumRequests
+    {
+      get
+      {
+        lock (_gate)
+        {
+          return _premiumRequests;
+        }
+      }
+    }
 
     public bool BudgetExceeded { get; private set; }
 

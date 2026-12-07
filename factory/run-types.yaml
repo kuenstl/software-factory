@@ -6,6 +6,9 @@
 # protectedPaths:    the patch guard rejects changes under these paths (milestone 6)
 # skills:            files under skills/ copied into the bundle's skills/ folder
 # budget:            overrides the defaults in budgets.yaml
+# taskLoop:          run as small tasks with a review per task (REQ-026, ADR-0026):
+#                    maxTasks (default 8), maxFixRounds per task (default 2; 0 reviews without fixing).
+#                    Instructions live in task-loop/. Runs on the fake and copilot-sdk executors.
 runTypes:
   implement-ticket:
     description: Implement an approved spec for one ticket, with tests.
@@ -24,6 +27,26 @@ runTypes:
     budget:
       maxPremiumRequests: 30
       timeoutMinutes: 45
+  implement-in-tasks:
+    description: Implement an approved spec as small tasks, each reviewed and fixed before the next (Superpowers task loop).
+    prompt: implement-in-tasks
+    defaultPromptVersion: v1
+    testCommand: dotnet test
+    definitionOfDone:
+      - Every acceptance criterion in spec.md is covered by at least one new or changed test.
+      - No existing test is deleted, skipped or weakened.
+      - Only files needed for the ticket are changed.
+    allowedTools: [read, write, "shell(dotnet build)", "shell(dotnet test)"]
+    deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/]
+    maxPatchLines: 600
+    skills: [skills/csharp-conventions.md]
+    budget:
+      maxPremiumRequests: 60
+      timeoutMinutes: 90
+    taskLoop:
+      maxTasks: 8
+      maxFixRounds: 2
   add-tests:
     description: Add missing tests for existing behaviour without changing production code.
     prompt: add-tests

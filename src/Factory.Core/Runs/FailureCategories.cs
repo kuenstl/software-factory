@@ -13,6 +13,7 @@ public static class FailureCategories
     (_, ExecutionStatus.Blocked) => FailureCategory.Spec,
     (_, ExecutionStatus.TimedOut or ExecutionStatus.BudgetExceeded) => FailureCategory.Context,
     (RunStatus.Failed, _) when result.TestsFailed > 0 => FailureCategory.Prompt,
+    (RunStatus.Failed, _) when result.OpenQuestions.Any(TaskLoop.TaskLoopRules.IsReviewFailure) => FailureCategory.Prompt,
     (RunStatus.Failed, _) => FailureCategory.Infrastructure,
     (RunStatus.Succeeded, _) when result.ScenariosTotal is > 0 && result.ScenariosPassed < result.ScenariosTotal => FailureCategory.MissingTests,
     _ => null,

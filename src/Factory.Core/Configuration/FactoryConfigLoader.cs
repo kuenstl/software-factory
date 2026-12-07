@@ -53,13 +53,41 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var zones = ReadRiskZones(zonesFile, problems);
     var autoPost = ReadAutoPost(zonesFile, problems);
 
+    var taskLoop = runTypes?.Values.Any(r => r.TaskLoop is not null) == true ? ReadTaskLoop(directory, problems) : null;
+
     if (problems.Count > 0 || budgets is null || runTypes is null || zones is null)
     {
       return new ConfigLoadResult(null, problems);
     }
 
     var version = await versions.GetVersionAsync(directory, ct);
-    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost), []);
+    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, taskLoop), []);
+  }
+
+  // Required only when a run type is a task loop (REQ-026); the implementer template is checked like a run prompt.
+  private static TaskLoopDocuments? ReadTaskLoop(string directory, List<ConfigProblem> problems)
+  {
+    string? Read(string file)
+    {
+      var path = Path.Combine(directory, file);
+      if (File.Exists(path))
+      {
+        return File.ReadAllText(path);
+      }
+
+      problems.Add(new ConfigProblem(file, null, "required file is missing: a run type has a taskLoop"));
+      return null;
+    }
+
+    var planner = Read(TaskLoopDocuments.PlannerFile);
+    var implementer = Read(TaskLoopDocuments.ImplementerFile);
+    var reviewer = Read(TaskLoopDocuments.ReviewerFile);
+    if (implementer is not null)
+    {
+      problems.AddRange(PromptTemplate.Check(implementer, taskTemplate: true).Select(p => new ConfigProblem(TaskLoopDocuments.ImplementerFile, null, p)));
+    }
+
+    return planner is null || implementer is null || reviewer is null ? null : new TaskLoopDocuments(planner, implementer, reviewer);
   }
 
   private static T? Parse<T>(string directory, string file, List<ConfigProblem> problems)
@@ -98,6 +126,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     [nameof(BudgetEntry)] = " in a budget",
     [nameof(RunTypeEntry)] = " in a run type",
     [nameof(RiskZoneEntry)] = " in a zone",
+    [nameof(TaskLoopEntry)] = " under taskLoop",
   };
 
   private static string Readable(string message)
@@ -226,6 +255,18 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     }
 
     var budget = defaults is null ? null : Budget(entry.Budget, defaults, $"run type {name}: budget", RunTypesFile, problems);
+    TaskLoopSettings? taskLoop = null;
+    if (entry.TaskLoop is { } loop)
+    {
+      var maxTasks = Positive(loop.MaxTasks, $"run type {name}: taskLoop.maxTasks", RunTypesFile, problems, required: false);
+      if (loop.MaxFixRounds < 0)
+      {
+        Problem($"taskLoop.maxFixRounds must be 0 or more (is {loop.MaxFixRounds})");
+      }
+
+      taskLoop = new TaskLoopSettings(maxTasks ?? TaskLoopSettings.DefaultMaxTasks, loop.MaxFixRounds ?? TaskLoopSettings.DefaultMaxFixRounds);
+    }
+
     if (problems.Count > count || budget is null)
     {
       return null;
@@ -244,7 +285,8 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       entry.ProtectedPaths ?? [],
       entry.MaxPatchLines!.Value,
       entry.Skills ?? [],
-      budget);
+      budget,
+      taskLoop);
   }
 
   private static IReadOnlyList<ZoneTier> ReadAutoPost(RiskZonesFile? file, List<ConfigProblem> problems)

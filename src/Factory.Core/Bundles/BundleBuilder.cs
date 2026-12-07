@@ -53,7 +53,7 @@ public static partial class BundleBuilder
       ["ticket.summary"] = ticket.Summary,
       ["spec"] = request.Spec,
       ["impactFiles"] = string.Join('\n', impactFiles.Select(f => "- " + f)),
-      ["definitionOfDone"] = string.Join('\n', new[] { $"`{runType.TestCommand}` passes." }.Concat(runType.DefinitionOfDone).Select(d => "- " + d)),
+      ["definitionOfDone"] = DefinitionOfDone(runType),
       ["testCommand"] = runType.TestCommand,
       ["runType"] = runType.Name,
       ["promptVersion"] = version,
@@ -77,6 +77,10 @@ public static partial class BundleBuilder
 
     return new ContextBundle(directory, task, spec, prompt, impactFiles, manifest);
   }
+
+  /// <summary>The value of <c>{{definitionOfDone}}</c>: the test command passes, then the run type's own items.</summary>
+  public static string DefinitionOfDone(RunTypeConfig runType) =>
+    string.Join('\n', new[] { $"`{runType.TestCommand}` passes." }.Concat(runType.DefinitionOfDone).Select(d => "- " + d));
 
   private static string TaskMarkdown(Domain.Ticket ticket)
   {

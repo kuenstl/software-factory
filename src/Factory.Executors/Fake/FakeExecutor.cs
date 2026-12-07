@@ -11,6 +11,8 @@ namespace Factory.Executors.Fake;
 /// (REQ-001). A ticket with a file <c>Fake/Patches/&lt;ticket key&gt;.diff</c>
 /// succeeds with that patch; any other ticket ends <see cref="ExecutionStatus.Blocked"/>
 /// with an open question, as a real agent should when it cannot proceed.
+/// In a task bundle of the task loop (REQ-026) it returns <c>&lt;key&gt;.task&lt;N&gt;.diff</c>
+/// (<c>.task&lt;N&gt;.fix&lt;R&gt;.diff</c> for fix round R); see <see cref="LoadTaskPatch"/>.
 /// </summary>
 public sealed class FakeExecutor : IExecutor
 {
@@ -35,7 +37,9 @@ public sealed class FakeExecutor : IExecutor
   {
     ct.ThrowIfCancellationRequested();
     var manifest = bundle.Manifest;
-    var patch = LoadPatch(manifest.TicketKey, manifest.PromptVersion);
+    var patch = manifest.Step is { } step
+      ? LoadTaskPatch(manifest.TicketKey, manifest.PromptVersion, step)
+      : LoadPatch(manifest.TicketKey, manifest.PromptVersion);
     var result = patch is null ? Blocked(manifest) : Succeeded(manifest, patch);
     return Task.FromResult(result);
   }
@@ -46,6 +50,30 @@ public sealed class FakeExecutor : IExecutor
   /// </summary>
   public static string? LoadPatch(string ticketKey, string? promptVersion = null) =>
     (promptVersion is null ? null : Resource($"{ticketKey}.{promptVersion}")) ?? Resource(ticketKey);
+
+  /// <summary>
+  /// The canned patch of one task session: <c>&lt;key&gt;.task&lt;N&gt;.diff</c>, or <c>&lt;key&gt;.task&lt;N&gt;.fix&lt;R&gt;.diff</c>
+  /// in fix round R. A ticket without task patches gets its whole canned patch in task 1, round 0.
+  /// Any other session has nothing left to change and returns an empty patch; <c>null</c> when the ticket has no canned patch.
+  /// </summary>
+  public static string? LoadTaskPatch(string ticketKey, string? promptVersion, TaskStep step)
+  {
+    var name = $"{ticketKey}.task{step.Task}" + (step.Round > 0 ? $".fix{step.Round}" : "");
+    if (Resource(name) is { } patch)
+    {
+      return patch;
+    }
+
+    var whole = LoadPatch(ticketKey, promptVersion);
+    if (whole is null)
+    {
+      return null;
+    }
+
+    var hasTaskPatches = typeof(FakeExecutor).Assembly.GetManifestResourceNames()
+      .Any(n => n.StartsWith($"{ResourcePrefix}{ticketKey}.task", StringComparison.Ordinal));
+    return !hasTaskPatches && step is { Task: 1, Round: 0 } ? whole : "";
+  }
 
   private static string? Resource(string name)
   {
@@ -61,7 +89,14 @@ public sealed class FakeExecutor : IExecutor
 
   private static ExecutionResult Succeeded(RunManifest manifest, string patch)
   {
-    var steps = new[]
+    var steps = manifest.Step is { } step
+      ? new[]
+      {
+        $"Read task-brief.md: task {step.Task}, round {step.Round}",
+        patch.Length == 0 ? "Nothing left to change for this task" : "Changed the files of the task test-first",
+        $"Ran `{manifest.TestCommand}`: all tests passed",
+      }
+      : new[]
     {
       "Read task.md, spec.md and the impact files",
       "Changed src/Acme.Thermostat/Thermostat.cs",

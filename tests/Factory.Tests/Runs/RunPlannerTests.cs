@@ -49,6 +49,30 @@ public class RunPlannerTests
   }
 
   [Fact]
+  public void Plan_WhenATaskLoopRunTypeIsOnAnExecutorWithoutTaskLoop_ShouldRefuse()
+  {
+    var config = TaskLoopConfig();
+
+    var problems = RunPlanner.Plan(Request(["ACME-101"], ["v2"], executor: "teamcity"), Approved, config, ["fake", "teamcity"], 0, taskLoopExecutors: ["fake"]).Problems;
+
+    Assert.Equal(["Run type implement-ticket runs as a task loop, which executor teamcity does not support"], problems);
+  }
+
+  [Fact]
+  public void Plan_WhenATaskLoopRunTypeIsOnAnExecutorWithTaskLoop_ShouldPlan() =>
+    Assert.True(RunPlanner.Plan(Request(["ACME-101"], ["v2"]), Approved, TaskLoopConfig(), ["fake"], 0, taskLoopExecutors: ["fake"]).Accepted);
+
+  [Fact]
+  public void Plan_WhenTheRunTypeIsNoTaskLoop_ShouldIgnoreTheTaskLoopExecutors() =>
+    Assert.True(RunPlanner.Plan(Request(["ACME-101"], ["v2"], executor: "teamcity"), Approved, Config(), ["teamcity"], 0, taskLoopExecutors: ["fake"]).Accepted);
+
+  private static Factory.Core.Configuration.FactoryConfig TaskLoopConfig()
+  {
+    var config = Config();
+    return config with { RunTypes = new Dictionary<string, Factory.Core.Configuration.RunTypeConfig> { ["implement-ticket"] = RunType() with { TaskLoop = new(8, 2) } } };
+  }
+
+  [Fact]
   public void GroupExperiments_WhenOneTicketHasTwoRuns_ShouldGroupOnlyThose()
   {
     var runs = new List<Run> { new() { Id = 4, TicketKey = "ACME-101" }, new() { Id = 5, TicketKey = "ACME-101" }, new() { Id = 6, TicketKey = "ACME-102" } };

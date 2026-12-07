@@ -78,4 +78,12 @@ public class PromptTemplateTests
   }
 
   private static int CountOf(string text, string part) => (text.Length - text.Replace(part, "").Length) / part.Length;
+
+  [Fact]
+  public void Check_WhenARunPromptUsesATaskPlaceholder_ShouldReportIt() =>
+    Assert.Contains("unknown placeholder {{task.brief}}", PromptTemplate.Check("## Goal\n## Constraints\n## Definition of done\n## When blocked\n{{task.brief}}"));
+
+  [Fact]
+  public void Check_WhenTheTaskTemplateUsesATaskPlaceholder_ShouldAcceptIt() =>
+    Assert.Empty(PromptTemplate.Check("## Goal\n## Constraints\n## Definition of done\n## When blocked\n{{task.brief}} {{round}}", taskTemplate: true));
 }
