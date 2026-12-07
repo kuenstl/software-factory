@@ -36,6 +36,16 @@ public class RunPlannerTests
   }
 
   [Fact]
+  public void Plan_WhenATicketOrVersionIsChosenTwice_ShouldRefuseInsteadOfPlanningItTwice()
+  {
+    var outcome = RunPlanner.Plan(Request(["ACME-101", "ACME-101"], ["v2", "v2"]), Approved, Config(), ["fake"], 0);
+
+    Assert.Empty(outcome.Runs);
+    Assert.Contains("ACME-101 is chosen more than once", outcome.Problems);
+    Assert.Contains("Prompt version v2 is chosen more than once", outcome.Problems);
+  }
+
+  [Fact]
   public void Plan_WhenTheNightWouldExceedItsLimit_ShouldRefuse() =>
     Assert.Contains(RunPlanner.Plan(Request(["ACME-101"], ["v1", "v2"]), Approved, Config(), ["fake"], 2).Problems, p => p.Contains("the limit is 3"));
 

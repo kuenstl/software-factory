@@ -99,7 +99,7 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   [Fact]
   public async Task LoadAsync_WhenTierIsUnknown_ShouldReportTheZone()
   {
-    _copy.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    _copy.BreakFirstZoneTier();
 
     var problem = Assert.Single((await _copy.LoadAsync()).Problems);
 
@@ -187,7 +187,7 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   public async Task LoadAsync_WhenSeveralFilesAreWrong_ShouldReportEveryProblemAtOnce()
   {
     _copy.Replace("run-types.yaml", "prompt: add-tests", "prompt: nope");
-    _copy.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    _copy.BreakFirstZoneTier();
     _copy.Replace("prompts/implement-ticket/v2.md", "## When blocked", "## If stuck");
 
     var result = await _copy.LoadAsync();
@@ -210,7 +210,7 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   [Fact]
   public async Task RequireValid_WhenThereAreProblems_ShouldThrowListingThem()
   {
-    _copy.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    _copy.BreakFirstZoneTier();
 
     var result = await _copy.LoadAsync();
 
@@ -248,7 +248,7 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   [InlineData("run-types.yaml", "testCommand: dotnet test", "testCommand: \"\"", "run type add-tests: testCommand is missing")]
   [InlineData("run-types.yaml", "maxPatchLines: 400", "maxPatchLines:", "run type add-tests: maxPatchLines is missing")]
   [InlineData("budgets.yaml", "  maxParallelRuns: 2\n", "", "night.maxParallelRuns is missing")]
-  [InlineData("risk-zones.yaml", "- paths: [\"tests/**\", \"docs/**\", \"**/*.md\"]", "- paths: []", "zone 3: paths must list at least one glob")]
+  [InlineData("risk-zones.yaml", "- paths: [\"tests/**\", \"docs/**\", \"**/*.md\"]", "- paths: []", "zone 4: paths must list at least one glob")]
   [InlineData("risk-zones.yaml", "autoPost: []", "autoPost: [urgent]", "autoPost: \"urgent\" must be high, medium or low")]
   public async Task LoadAsync_WhenAValueIsMissingOrWrong_ShouldReportIt(string file, string oldText, string newText, string message)
   {

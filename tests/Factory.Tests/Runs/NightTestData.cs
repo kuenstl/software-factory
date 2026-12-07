@@ -19,7 +19,7 @@ internal static class NightTestData
 
   public static string Diff(string path, string[] added, string[]? removed = null, bool deleted = false)
   {
-    var lines = new List<string> { $"diff --git a/{path} b/{path}", deleted ? "deleted file mode 100644" : "index 1..2 100644", $"--- a/{path}", deleted ? "+++ /dev/null" : $"+++ b/{path}", "@@ -1,1 +1,1 @@" };
+    var lines = new List<string> { $"diff --git a/{path} b/{path}", deleted ? "deleted file mode 100644" : "index 1..2 100644", $"--- a/{path}", deleted ? "+++ /dev/null" : $"+++ b/{path}", $"@@ -1,{(removed ?? []).Length} +1,{added.Length} @@" };
     lines.AddRange((removed ?? []).Select(l => "-" + l));
     lines.AddRange(added.Select(l => "+" + l));
     return string.Join('\n', lines) + "\n";

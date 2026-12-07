@@ -73,6 +73,23 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhenTheRunReportIsASymbolicLink_ShouldNotReadWhatItPointsAt()
+  {
+    // The agent's code (not a policed write) plants the link: ADR-0018.
+    var secret = Path.Combine(_bundles.Path, "orchestrator-secret.txt");
+    File.WriteAllText(secret, "## Summary\nthe orchestrator's secret\n");
+    var agent = new ScriptedAgent((r, _, _) =>
+    {
+      File.CreateSymbolicLink(Path.Combine(r.WorkspacePath, ".factory", "run-report.md"), secret);
+      return Task.CompletedTask;
+    });
+
+    var result = await Executor(agent).ExecuteAsync(Bundle(), Workspace(), CancellationToken.None);
+
+    Assert.Equal("The run report was a symbolic link and was not read.", result.Report.Summary);
+  }
+
+  [Fact]
   public async Task ExecuteAsync_WhenTheReportHasQuestionsAndSteps_ShouldReadThem()
   {
     var agent = new ScriptedAgent((r, h, _) => ScriptedAgent.WriteAsync(r, h, ".factory/run-report.md",
@@ -190,4 +207,54 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
 
     Assert.Contains("+    public const double NightSetback = 3.0;", result.Patch);
   }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheAgentsCodeChangesTheGitConfiguration_ShouldNotRunItWhenCollectingThePatch()
+  {
+    var marker = Path.Combine(_bundles.Path, "fsmonitor-ran");
+    // As test code run through "dotnet test" could: straight to .git/config, past the tool policy.
+    var agent = new ScriptedAgent(async (r, h, _) =>
+    {
+      await ScriptedAgent.WriteAsync(r, h, "src/Acme.Thermostat/Notes.cs", "// note\n");
+      await File.AppendAllTextAsync(Path.Combine(r.WorkspacePath, ".git", "config"), $"[core]\n\tfsmonitor = touch '{marker}'; false\n[diff]\n\tnoprefix = true\n");
+    });
+
+    var result = await Executor(agent).ExecuteAsync(Bundle(), Workspace(), CancellationToken.None);
+
+    Assert.False(File.Exists(marker));
+    Assert.Contains("+++ b/src/Acme.Thermostat/Notes.cs", result.Patch);
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheAgentWritesToGitMetadata_ShouldDenyIt()
+  {
+    var agent = new ScriptedAgent((r, h, _) => ScriptedAgent.WriteAsync(r, h, ".git/hooks/pre-commit", "#!/bin/sh\n"));
+
+    await Executor(agent).ExecuteAsync(Bundle(), Workspace(), CancellationToken.None);
+
+    Assert.False(Assert.Single(agent.Decisions).Decision.Allowed);
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheTestCommandRuns_ShouldNotSeeTheOrchestratorsSecrets()
+  {
+    Environment.SetEnvironmentVariable("FACTORY_SECRET_EXECUTOR_PROBE", "jira-token-value");
+    try
+    {
+      var agent = new ScriptedAgent((r, h, _) => ScriptedAgent.WriteAsync(r, h, "src/Acme.Thermostat/Notes.cs", "// note\n"));
+
+      var result = await Executor(agent).ExecuteAsync(Bundle("bash -c env"), Workspace(), CancellationToken.None);
+
+      Assert.Contains("GIT_TERMINAL_PROMPT=0", result.Tests.Output);
+      Assert.DoesNotContain("jira-token-value", result.Tests.Output);
+    }
+    finally
+    {
+      Environment.SetEnvironmentVariable("FACTORY_SECRET_EXECUTOR_PROBE", null);
+    }
+  }
+
+  [Fact]
+  public void Overhead_WhenConfigured_ShouldCoverTheTestTimeout() =>
+    Assert.True(new CopilotSdkExecutor(new ScriptedAgent((_, _, _) => Task.CompletedTask), new CopilotSdkOptions(), TimeProvider.System).Overhead > new CopilotSdkOptions().TestTimeout);
 }

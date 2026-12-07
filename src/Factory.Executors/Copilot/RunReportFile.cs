@@ -20,10 +20,46 @@ internal static class RunReportFile
     - Do not commit; the orchestrator collects your changes.
     """;
 
+  /// <summary>The longest run report read; the rest is cut (it becomes a pull request description).</summary>
+  public const int MaxLength = 64 * 1024;
+
+  /// <summary>
+  /// Reads the run report. A report that is, or lies in a folder that is, a symbolic link is not
+  /// read: the agent's code could point it at a file of the orchestrator, whose text would then be
+  /// published in the pull request (ADR-0018).
+  /// </summary>
   public static (string Summary, IReadOnlyList<string> OpenQuestions, IReadOnlyList<string> Steps) Read(string workspace)
   {
-    var path = Path.Combine(workspace, RelativePath);
-    return Parse(File.Exists(path) ? File.ReadAllText(path) : null);
+    var root = Path.GetFullPath(workspace).TrimEnd(Path.DirectorySeparatorChar);
+    var path = Path.Combine(root, RelativePath);
+    if (!File.Exists(path))
+    {
+      return Parse(null);
+    }
+
+    if (ThroughLink(root, path))
+    {
+      return ("The run report was a symbolic link and was not read.", [], []);
+    }
+
+    using var reader = new StreamReader(path);
+    var buffer = new char[MaxLength];
+    var read = reader.ReadBlock(buffer, 0, MaxLength);
+    return Parse(new string(buffer, 0, read));
+  }
+
+  private static bool ThroughLink(string root, string path)
+  {
+    for (var current = path; current is not null && current.Length > root.Length; current = Path.GetDirectoryName(current))
+    {
+      FileSystemInfo entry = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+      if (entry.LinkTarget is not null)
+      {
+        return true;
+      }
+    }
+
+    return new DirectoryInfo(root).LinkTarget is not null;
   }
 
   /// <summary>Reads a run report's text; <c>null</c> when the agent wrote none.</summary>

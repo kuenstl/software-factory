@@ -73,7 +73,7 @@ public class ArchitectureTests
   public void OutboundWrites_WhenCalledFromSource_ShouldOnlyGoThroughTheOutboundWriter()
   {
     // QUAL-006: every write to Jira, Bitbucket or TeamCity goes through OutboundWriter, which audits it.
-    string[] writes = ["AddCommentAsync(", "CreateSubTaskAsync(", "PushBranchAsync(", "CreatePullRequestAsync(", "AddPullRequestCommentAsync(", "TriggerBuildAsync("];
+    string[] writes = ["AddCommentAsync(", "CreateSubTaskAsync(", "PushBranchAsync(", "CreatePullRequestAsync(", "AddPullRequestCommentAsync(", "TriggerBuildAsync(", "CancelBuildAsync("];
     var source = RepositoryRoot.Combine("src");
     var offenders = Directory.EnumerateFiles(source, "*.*", SearchOption.AllDirectories)
       .Where(f => f.EndsWith(".cs", StringComparison.Ordinal) || f.EndsWith(".razor", StringComparison.Ordinal))

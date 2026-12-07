@@ -155,6 +155,31 @@ public sealed class TeamCityExecutorTests : IDisposable
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhenTheBuildNeverFinishes_ShouldCancelTheBuildAndEndItsLink()
+  {
+    var result = await Executor().ExecuteAsync(Bundle(), Workspace, CancellationToken.None);
+
+    const long firstBuild = 1_001; // the fake's first build id
+    Assert.Equal((ExecutionStatus.TimedOut, true, 0), (result.Status, _teamCity.WasCancelled(firstBuild), _links.Open));
+    Assert.Contains(_audit.Entries, e => e.Action == OutboundWriter.BuildCancel && e.Target == $"build {firstBuild}");
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheOrchestratorStopsTheRun_ShouldCancelTheBuildAndRethrow()
+  {
+    using var stop = new CancellationTokenSource();
+    _onWait = () =>
+    {
+      stop.Cancel();
+      stop.Token.ThrowIfCancellationRequested();
+    };
+
+    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Executor().ExecuteAsync(Bundle(), Workspace, stop.Token));
+
+    Assert.Equal((true, 0), (_teamCity.WasCancelled(1_001), _links.Open));
+  }
+
+  [Fact]
   public async Task ExecuteAsync_WhenTheAgentWasStoppedByItsTimeout_ShouldReturnThePatchWithoutTests()
   {
     AgentPublishes((AgentFiles.AgentExitCode, "124"), (AgentFiles.Patch, "diff --git a/x b/x\n"));

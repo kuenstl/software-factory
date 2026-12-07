@@ -30,4 +30,4 @@ tools, drops the token, runs the tests and returns the patch as artifacts.
 
 1. Apply EF Core migrations to `<DataDirectory>/factory.db`.
 2. Sync the configured Jira project's issues into `Ticket` snapshots; audit `tickets.sync`.
-3. Serve the UI. Every page requires an authenticated user (fallback policy); `/healthz` is anonymous.
+3. Serve the UI and the JSON API under `/api` (REQ-019, ADR-0019). Every page and endpoint requires an authenticated user (fallback policy); `/healthz` is anonymous. API writes also need the `X-Factory-Request` header.

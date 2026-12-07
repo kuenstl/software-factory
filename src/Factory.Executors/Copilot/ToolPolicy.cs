@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Factory.Core.Bundles;
+using Factory.Core.Guard;
 
 namespace Factory.Executors.Copilot;
 
@@ -80,12 +81,18 @@ public sealed partial class ToolPolicy
       return ToolDecision.Allow("the run report");
     }
 
-    if (relative.StartsWith(FactoryFolder + "/", StringComparison.Ordinal))
+    if (relative.StartsWith(FactoryFolder + "/", StringComparison.OrdinalIgnoreCase))
     {
       return ToolDecision.Deny("the bundle is read-only");
     }
 
-    var hit = _protectedPaths.FirstOrDefault(p => IsUnder(relative, p));
+    // Git's own files would let the agent run commands when the executor next calls git (core.fsmonitor, hooks).
+    if (ProtectedPaths.IsGitMetadata(relative))
+    {
+      return ToolDecision.Deny($"{relative} is git metadata");
+    }
+
+    var hit = ProtectedPaths.Hit(relative, _protectedPaths);
     return hit is null ? inside : ToolDecision.Deny($"{relative} is under the protected path {hit}");
   }
 
@@ -179,17 +186,33 @@ public sealed partial class ToolPolicy
   private bool IsInsideWorkspace(string path)
   {
     var full = System.IO.Path.GetFullPath(path, _workspace);
-    return full == _workspace || full.StartsWith(_workspace + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    return IsUnderWorkspace(full) && LinksStayInside(full);
+  }
+
+  private bool IsUnderWorkspace(string full) =>
+    full == _workspace || full.StartsWith(_workspace + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
+  // A symbolic link inside the workspace may point outside it: every existing part of the path is resolved.
+  private bool LinksStayInside(string full)
+  {
+    for (var current = full; current is not null && IsUnderWorkspace(current) && current != _workspace; current = System.IO.Path.GetDirectoryName(current))
+    {
+      FileSystemInfo entry = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+      if (entry.Exists && entry.LinkTarget is not null)
+      {
+        var target = entry.ResolveLinkTarget(returnFinalTarget: true);
+        if (target is null || !IsUnderWorkspace(System.IO.Path.GetFullPath(target.FullName)))
+        {
+          return false;
+        }
+      }
+    }
+
+    return true;
   }
 
   private string Relative(string path) =>
     System.IO.Path.GetRelativePath(_workspace, System.IO.Path.GetFullPath(path, _workspace)).Replace('\\', '/');
-
-  // "factory/" protects the folder; "AGENTS.md" protects the file.
-  private static bool IsUnder(string relative, string protectedPath) =>
-    protectedPath.EndsWith('/')
-      ? relative.StartsWith(protectedPath, StringComparison.Ordinal) || relative + "/" == protectedPath
-      : relative == protectedPath;
 
   [GeneratedRegex(@"&&|\|\||[;|&`<>]|\$\(|\r|\n")]
   private static partial Regex ChainOrSubstitution();

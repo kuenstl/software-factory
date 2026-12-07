@@ -17,6 +17,9 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, CopilotSdkOptions 
 
   public string Name => ExecutorName;
 
+  /// <summary>The test command, and the clone and the patch collection (git, five minutes each).</summary>
+  public TimeSpan Overhead => options.TestTimeout + TimeSpan.FromMinutes(10);
+
   public async Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
   {
     var started = time.GetUtcNow();
@@ -85,13 +88,33 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, CopilotSdkOptions 
     // The bundle and the run report live in .factory/, which git ignores locally, so they never reach the patch.
     await File.AppendAllTextAsync(Path.Combine(workspace.Path, ".git", "info", "exclude"), "\n/" + ToolPolicy.FactoryFolder + "/\n", ct);
     CopyFolder(bundle.Directory, Path.Combine(workspace.Path, ToolPolicy.FactoryFolder, "bundle"));
+
+    // Kept outside the workspace: collecting the patch restores it, whatever the agent's code did to .git/.
+    File.Copy(Path.Combine(workspace.Path, ".git", "config"), ConfigCopy(workspace), overwrite: true);
   }
 
+  /// <summary>
+  /// Collects the patch with the git configuration the executor wrote, not one the agent's code
+  /// may have changed (REQ-014 AC6): <c>.git/config</c> is restored and git runs
+  /// with no hooks, no file system monitor, no replacement objects, no external diff and no textconv.
+  /// </summary>
   private static async Task<string> CollectPatchAsync(WorkspaceInfo workspace, CancellationToken ct)
   {
+    var git = Path.Combine(workspace.Path, ".git");
+    if (new DirectoryInfo(git).LinkTarget is not null || !Directory.Exists(git))
+    {
+      throw new InvalidOperationException("The workspace's .git folder was replaced; the patch cannot be collected");
+    }
+
+    var config = Path.Combine(git, "config");
+    File.Delete(config); // a link the agent put there is removed, not written through
+    File.Copy(ConfigCopy(workspace), config);
+
     await ProcessRunner.GitAsync(workspace.Path, ct, "add", "--all");
-    return await ProcessRunner.GitAsync(workspace.Path, ct, "diff", "--cached", "--binary", workspace.BaseCommit);
+    return await ProcessRunner.GitAsync(workspace.Path, ct, "diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", workspace.BaseCommit);
   }
+
+  private static string ConfigCopy(WorkspaceInfo workspace) => Path.GetFullPath(workspace.Path).TrimEnd(Path.DirectorySeparatorChar) + ".gitconfig";
 
   private static void CopyFolder(string source, string target)
   {

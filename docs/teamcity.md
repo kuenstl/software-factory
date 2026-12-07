@@ -99,9 +99,14 @@ could not be checked when the framework was written.
       checked for TeamCity runs.
 - [ ] **Execution timeout:** `executionTimeoutMin` (90) is at least the longest
       `timeoutMinutes` of the run types plus `TestTimeout` (15) and the checkout.
-- [ ] **Clean workspace:** the script resets and cleans the checkout and removes
-      git hooks before the agent starts. Agents of the pool should still run
-      nothing but this configuration.
+- [ ] **Clean workspace:** the configuration asks for a clean checkout
+      (`cleanCheckout = true`), and the script rebuilds `.git/config`, removes
+      `.git/info` and the git hooks, and ignores the build user's git
+      configuration before the agent starts (ADR-0018). Agents of the pool should
+      still run nothing but this configuration, and agents that are wiped after
+      every build are better still (RISK-006).
+- [ ] **git 2.32 or later** on the agent: the script relies on
+      `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM` (RISK-009).
 - [ ] **Network during the tests:** the agent's own network access is denied by
       CLI rules, but the tests (code the agent wrote) run with the agent
       machine's network, without the Copilot token. If that is too much, block
@@ -116,8 +121,10 @@ could not be checked when the framework was written.
   (`--max-ai-credits`) but not by tokens. A run over budget ends `BudgetExceeded`
   with its patch.
 - When the orchestrator stops waiting (run timeout plus `QueueAllowance`, 30
-  minutes by default), TeamCity's execution timeout ends the build; the
-  orchestrator does not cancel builds.
+  minutes by default), or stops the run, it cancels the build and revokes its
+  bundle link (ADR-0018). If the cancel fails, TeamCity's execution timeout ends
+  the build. The token used by the orchestrator needs the permission to stop
+  builds of the AI configuration.
 - A link is in memory: when the orchestrator restarts while a build is queued,
   the build cannot download its bundle and the run ends `Failed`.
 - Demo mode runs the same executor against the fake TeamCity, whose simulated

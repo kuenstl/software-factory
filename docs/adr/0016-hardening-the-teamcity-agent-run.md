@@ -1,6 +1,6 @@
 # ADR-0016: Hardening the TeamCity agent run: the agent is treated as hostile after it starts
 
-- **Status:** Accepted
+- **Status:** Accepted; when the token is removed is superseded by ADR-0018
 - **Date:** 2026-11-23
 - **Requirements:** REQ-014, QUAL-001; AGENTS.md rule 5
 - **Supersedes:** the link lifetime of ADR-0015 (15 minutes)

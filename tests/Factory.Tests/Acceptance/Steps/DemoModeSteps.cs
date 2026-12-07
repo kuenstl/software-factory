@@ -25,7 +25,7 @@ public sealed class DemoModeSteps(DemoContext demo)
   public void GivenDemoModeWithABrokenConfiguration()
   {
     demo.Config = new FactoryConfigCopy();
-    demo.Config.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    demo.Config.BreakFirstZoneTier();
     demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
   }
 
@@ -61,6 +61,23 @@ public sealed class DemoModeSteps(DemoContext demo)
 
   [When("I open the overview page")]
   public Task WhenIOpenTheOverviewPage() => OpenAsync("/");
+
+  private int _status;
+
+  [When("another machine opens the overview page")]
+  public async Task WhenAnotherMachineOpensTheOverviewPage()
+  {
+    var context = await demo.RequireApp().Server.SendAsync(c =>
+    {
+      c.Request.Method = "GET";
+      c.Request.Path = "/";
+      c.Connection.RemoteIpAddress = IPAddress.Parse("10.1.2.3");
+    });
+    _status = context.Response.StatusCode;
+  }
+
+  [Then("it is not signed in")]
+  public void ThenItIsNotSignedIn() => Assert.Equal((int)HttpStatusCode.Unauthorized, _status);
 
   [When("I open the audit log page")]
   public Task WhenIOpenTheAuditLogPage() => OpenAsync("/audit");

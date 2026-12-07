@@ -1,5 +1,7 @@
 using System.Net;
 using Factory.Tests.Support;
+using Factory.Web.Hosting;
+using Microsoft.AspNetCore.Http;
 
 namespace Factory.Tests.Web;
 
@@ -20,6 +22,29 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
 
     Assert.Equal(HttpStatusCode.OK, response.StatusCode);
   }
+
+  [Fact]
+  public async Task Page_WhenRequestedFromAnotherMachine_ShouldNotSignTheDemoUserIn()
+  {
+    // ADR-0018: demo mode can run real agents, so it serves only this machine.
+    var context = await app.Server.SendAsync(c =>
+    {
+      c.Request.Method = "GET";
+      c.Request.Path = "/";
+      c.Connection.RemoteIpAddress = IPAddress.Parse("10.1.2.3");
+    });
+
+    Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
+  }
+
+  [Theory]
+  [InlineData("127.0.0.1", true)]
+  [InlineData("::1", true)]
+  [InlineData("::ffff:127.0.0.1", true)]
+  [InlineData("192.168.1.20", false)]
+  [InlineData("::ffff:10.0.0.1", false)]
+  public void IsLocal_WhenGivenAnAddress_ShouldAcceptOnlyLoopback(string address, bool local) =>
+    Assert.Equal(local, DemoAuthenticationHandler.IsLocal(IPAddress.Parse(address)));
 
   [Fact]
   public async Task Overview_WhenOpenedInDemoMode_ShouldListTheSyncedDemoTickets()
@@ -112,7 +137,7 @@ public sealed class BrokenConfigurationHealthTests : IDisposable
 
   public BrokenConfigurationHealthTests()
   {
-    _copy.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    _copy.BreakFirstZoneTier();
     _app = new DemoApp { ConfigDirectory = _copy.Directory };
   }
 

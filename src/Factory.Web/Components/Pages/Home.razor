@@ -1,7 +1,7 @@
 @page "/"
 @using Factory.Web.Hosting
 @inject AttentionSource Attention
-@inject IDbContextFactory<FactoryDbContext> Contexts
+@inject TicketQueries Tickets
 
 <PageTitle>Needs you · Software Factory</PageTitle>
 
@@ -78,11 +78,9 @@ else
   protected override async Task OnInitializedAsync()
   {
     _items = await Attention.LoadAsync();
-    await using var db = await Contexts.CreateDbContextAsync();
-    _tickets = await db.Tickets.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
-    _states = (await db.Refinements.AsNoTracking().ToListAsync())
-      .GroupBy(r => r.TicketKey)
-      .ToDictionary(g => g.Key, g => g.MaxBy(r => r.Id)!.State);
+    var rows = await Tickets.ListAsync();
+    _tickets = rows.Select(r => r.Ticket).ToList();
+    _states = rows.Where(r => r.State is not null).ToDictionary(r => r.Ticket.Key, r => r.State!.Value);
   }
 
   private static string StateName(RefinementState? state) => state switch

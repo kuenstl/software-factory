@@ -12,7 +12,9 @@ import jetbrains.buildServer.configs.kotlin.buildSteps.script
  * checks it out with its own read-only credentials. The build never pushes.
  *
  * Verified against the TeamCity docs (2025.11 / REST 2026.2): the file layout, version, BuildType,
- * params/param/password, script/scriptContent, requirements/startsWith, %parameter% references.
+ * params/param/password, script/scriptContent, requirements/startsWith, %parameter% references,
+ * and vcs { cleanCheckout } (Kotlin DSL VcsSettings: "all files in build's working directory will be
+ * deleted before the build is started").
  * UNVERIFIED (the DSL API reference was not reachable): vcs { root(DslContext.settingsRoot) },
  * artifactRules, failureConditions.executionTimeoutMin and a password with an empty default.
  */
@@ -37,6 +39,9 @@ object AiRun : BuildType({
 
     vcs {
         root(DslContext.settingsRoot)
+        // Every build starts from a fresh checkout: the tests of an earlier run on this agent
+        // could have written anything into the working directory and its .git/ (ADR-0018).
+        cleanCheckout = true
     }
 
     steps {

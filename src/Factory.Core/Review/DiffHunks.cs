@@ -57,12 +57,13 @@ public static partial class DiffHunks
       if (line.StartsWith("diff --git ", StringComparison.Ordinal))
       {
         Flush();
-        path = line.Split(' ')[^1] is var b && b.StartsWith("b/", StringComparison.Ordinal) ? b[2..] : null;
+        // The guard's reading of the header: quoted paths and paths with spaces (ADR-0018).
+        path = Guard.UnifiedDiff.HeaderPaths(line["diff --git ".Length..]).New;
       }
       else if (line.StartsWith("+++ ", StringComparison.Ordinal) && lines is null)
       {
-        var target = line[4..].Trim();
-        path = target == "/dev/null" ? path : target.StartsWith("b/", StringComparison.Ordinal) ? target[2..] : target;
+        var target = line[4..].TrimEnd('\t', ' ');
+        path = target == "/dev/null" ? path : Guard.UnifiedDiff.Strip(target);
       }
       else if (line.StartsWith("--- ", StringComparison.Ordinal) && lines is null)
       {

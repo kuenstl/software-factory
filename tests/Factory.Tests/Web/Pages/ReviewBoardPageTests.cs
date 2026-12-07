@@ -40,13 +40,14 @@ public sealed class ReviewBoardPageTests : IDisposable
   }
 
   [Fact]
-  public async Task Open_AfterANight_ShouldListTheHunksWithTheirTiersAndTheZoneThatWon()
+  public async Task Open_AfterANight_ShouldListTheHunksWithTheirTiersAndWhereEachCameFrom()
   {
     var board = await OpenAfterANightAsync();
 
     Assert.Contains("1 open pull request", board.Markup);
     Assert.Equal(3, board.FindAll("li.hunk").Count);
-    Assert.Contains("the zone wins", board.Markup);
+    // Since ADR-0018 a zone is the least tier and the reviewer may raise it.
+    Assert.Contains("Raised by the reviewer above the risk zone", board.Markup);
     Assert.Contains("2 findings kept, 1 dropped", board.Markup);
   }
 

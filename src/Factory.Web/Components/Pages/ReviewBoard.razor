@@ -1,4 +1,5 @@
 @page "/review"
+@using Factory.Core.Review
 @using Factory.Web.Hosting
 @inject ReviewService Reviews
 @inject AuthenticationStateProvider Auth
@@ -177,8 +178,9 @@ else
 
   private static string TierText(ReviewedHunk hunk) => hunk.TierSource switch
   {
-    var s when s.StartsWith("zone: ", StringComparison.Ordinal) =>
-      $"Risk zone: {s[6..].TrimEnd('.')}" + (hunk.ReviewerTier is { } r && r > hunk.Tier ? $" (the reviewer said {r.ToString().ToLowerInvariant()}; the zone wins)." : "."),
+    var s when s.StartsWith("zone: ", StringComparison.Ordinal) => $"Risk zone: {s[6..].TrimEnd('.')}.",
+    var s when s.StartsWith(ReviewRules.RaisedPrefix, StringComparison.Ordinal) =>
+      $"Raised by the reviewer above the risk zone: {s[ReviewRules.RaisedPrefix.Length..].TrimEnd('.')}.",
     "reviewer" => "Tier from the reviewer's classification.",
     _ => "Tier from the change size.",
   };

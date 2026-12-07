@@ -48,6 +48,15 @@ public sealed class BundleLinks(TimeProvider time)
     }
   }
 
+  /// <summary>Ends a link before it is used, e.g. when its run was stopped (REQ-014 AC13).</summary>
+  public void Revoke(string token)
+  {
+    lock (_gate)
+    {
+      _links.Remove(Hash(token));
+    }
+  }
+
   /// <summary>Links not yet used or expired, for tests and the health page.</summary>
   public int Open
   {

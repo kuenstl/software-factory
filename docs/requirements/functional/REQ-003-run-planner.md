@@ -15,7 +15,7 @@ As a developer, I want to plan runs for approved specs, so that the factory work
 3. The planner shows the expected budget against the nightly limit from `factory/budgets.yaml`.
 4. Only tickets with an approved refinement can be planned.
 5. A plan names its night: tonight (the window from `budgets.yaml` that starts today) or "start now", which runs as soon as a slot is free and still counts toward tonight.
-6. Planning is refused, with the reason, when a ticket has no approved refinement, a prompt version does not exist for the run type, the executor is not configured, or the night would exceed `maxRunsPerNight`.
+6. Planning is refused, with the reason, when a ticket has no approved refinement, a prompt version does not exist for the run type, the executor is not configured, the night would exceed `maxRunsPerNight`, a ticket or prompt version is chosen more than once, or the night (not "start now") is already over. Plans are made one at a time, so two people planning at once cannot pass the limit together (ADR-0018).
 7. The planner shows, for the selected night, how many runs are planned against `maxRunsPerNight` and the sum of the planned runs' token budgets.
 8. Each run records the commit of `factory/` it was planned with; the bundle is built when the run starts (REQ-011).
 9. Planning is recorded in the audit log.

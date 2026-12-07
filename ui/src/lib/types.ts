@@ -1,0 +1,261 @@
+// The JSON shapes of the factory's API, written by hand from src/Factory.Web/Api/ApiContracts.cs
+// (REQ-019) until an OpenAPI document generates them (docs/desktop-and-server.md, phase 1).
+// Names are camelCase, enums are their names. Ticket, PR and repository text is untrusted:
+// show it as text only (QUAL-004).
+
+export type AttentionKind = 'FixConfiguration' | 'Refine' | 'ApproveSpec' | 'PlanRun' | 'ReadReport' | 'DecideFindings';
+export type RefinementState = 'Grilling' | 'Drafted' | 'Approved';
+export type RunStatus = 'Planned' | 'Running' | 'Succeeded' | 'Failed' | 'Rejected' | 'Cancelled';
+
+export interface Me {
+  user: string;
+  mode: string;
+}
+
+export interface Overview {
+  items: AttentionItem[];
+  stages: StageCount[];
+  tickets: TicketRow[];
+}
+
+/** One thing that waits for a person; `page` is the route that clears it, e.g. `refinement/ACME-101`. */
+export interface AttentionItem {
+  kind: AttentionKind;
+  stage: number | null;
+  stageNumeral: string;
+  subject: string;
+  detail: string;
+  action: string;
+  ticketKey: string | null;
+  runId: number | null;
+  page: string;
+}
+
+export interface StageCount {
+  stage: number;
+  numeral: string;
+  name: string;
+  count: number;
+}
+
+export interface TicketRow {
+  key: string;
+  summary: string;
+  jiraStatus: string;
+  refinement: RefinementState | null;
+  criteria: number;
+}
+
+export interface NightWindow {
+  start: string;
+  end: string;
+  maxRunsPerNight: number;
+  maxParallelRuns: number;
+}
+
+export interface Health {
+  mode: string;
+  jira: string;
+  bitbucket: string;
+  teamCity: string;
+  executors: string[];
+  configDirectory: string;
+  configCommit: string | null;
+  configValid: boolean;
+  configProblems: string[];
+  runTypes: string[];
+  night: NightWindow | null;
+}
+
+export interface AuditEntry {
+  at: string;
+  actor: string;
+  action: string;
+  target: string;
+  details: string;
+}
+
+export interface RunSummary {
+  id: number;
+  ticketKey: string;
+  runType: string;
+  promptVersion: string;
+  executor: string;
+  status: RunStatus;
+  startsNow: boolean;
+  abTest: boolean;
+}
+
+export interface ReportRow {
+  run: RunSummary;
+  failureCategory: string | null;
+  scenariosPassed: number | null;
+  scenariosTotal: number | null;
+  verified: boolean;
+  testsPassed: number;
+  testsFailed: number;
+  tokens: number | null;
+  pullRequestId: number | null;
+  branch: string | null;
+  guardFindings: string[];
+  scenarioFailures: string[];
+}
+
+export interface Experiment {
+  group: string;
+  ticketKey: string;
+  runIds: number[];
+  /** The run id of the better version, or null when none could be scored. */
+  better: number | null;
+}
+
+export interface Suggestion {
+  ticketKey: string;
+  runId: number;
+  question: string;
+  target: string;
+}
+
+export interface MorningReport {
+  /** The night as yyyy-MM-dd. */
+  night: string;
+  rows: ReportRow[];
+  experiments: Experiment[];
+  suggestions: Suggestion[];
+}
+
+export type RefinementStep = 'Idea' | 'Why' | 'Rules' | 'Examples' | 'Plan' | 'Done';
+export type ChatAuthor = 'Agent' | 'User';
+
+export interface Ticket {
+  key: string;
+  summary: string;
+  description: string;
+  acceptanceCriteria: string[];
+  jiraStatus: string;
+}
+
+/** The refinement page: the ticket and its latest refinement, null until one is started. */
+export interface RefinementView {
+  ticket: Ticket;
+  refinement: Refinement | null;
+}
+
+export interface Refinement {
+  id: number;
+  ticketKey: string;
+  state: RefinementState;
+  step: RefinementStep;
+  /** The rule the current question is about, if any. */
+  currentRule: string | null;
+  messages: ChatMessage[];
+  /** The agent's proposed answer, prefilled in the composer. */
+  suggestion: string;
+  spec: string;
+  impactFiles: string[];
+  subTasks: SubTask[];
+  /** Shown to the signed-in user only; never sent to Jira or an agent (QUAL-002). */
+  hiddenScenarios: HiddenScenario[];
+  definitionOfReady: ReadyCheck[];
+  approvedBy: string | null;
+  approvedAt: string | null;
+}
+
+export interface ChatMessage {
+  from: ChatAuthor;
+  text: string;
+  at: string;
+}
+
+export interface SubTask {
+  summary: string;
+  description: string;
+  jiraKey: string | null;
+}
+
+export interface HiddenScenario {
+  fileName: string;
+  content: string;
+}
+
+export interface ReadyCheck {
+  label: string;
+  met: boolean;
+}
+
+/** The refinement after an answer; `problem` says why an answer was refused. */
+export interface ReplyResponse {
+  refinement: Refinement;
+  accepted: boolean;
+  problem: string | null;
+}
+
+export interface Planner {
+  /** The night as yyyy-MM-dd. */
+  night: string;
+  windowStart: string;
+  windowEnd: string;
+  budget: { runs: number; maxRuns: number; tokens: number };
+  runTypes: RunType[];
+  executors: string[];
+  approvedTickets: Ticket[];
+  runs: RunSummary[];
+}
+
+export interface RunType {
+  name: string;
+  description: string;
+  defaultPromptVersion: string;
+  promptVersions: string[];
+}
+
+export interface PlanRunsResponse {
+  accepted: boolean;
+  problems: string[];
+  runs: RunSummary[];
+}
+
+export type RiskTier = 'Low' | 'Medium' | 'High';
+export type FindingSeverity = 'Info' | 'Minor' | 'Major' | 'Critical';
+export type FindingStatus = 'Open' | 'Accepted' | 'Dismissed' | 'Posted';
+
+/** An open factory pull request on the review board; `review` is null until it was reviewed. */
+export interface BoardEntry {
+  pullRequestId: number;
+  title: string;
+  fromBranch: string;
+  toBranch: string;
+  review: Review | null;
+  findings: Finding[];
+}
+
+export interface Review {
+  reviewedAt: string;
+  droppedFindings: number;
+  /** Highest risk first. Diff and context are repository content: text only. */
+  hunks: Hunk[];
+}
+
+export interface Hunk {
+  filePath: string;
+  tier: RiskTier;
+  tierSource: string;
+  signals: string[];
+  categories: string[];
+  contextName: string;
+  diff: string;
+  context: string;
+  specSection: string;
+}
+
+export interface Finding {
+  id: number;
+  /** Index into the review's hunks; outside them for a finding of an earlier review. */
+  hunkIndex: number;
+  filePath: string;
+  line: number;
+  severity: FindingSeverity;
+  reason: string;
+  category: string;
+  status: FindingStatus;
+}

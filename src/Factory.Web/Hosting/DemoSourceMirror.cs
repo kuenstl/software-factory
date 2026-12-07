@@ -1,4 +1,5 @@
 using Factory.Core.Ports;
+using Factory.Core.Secrets;
 using Factory.Executors.Copilot;
 
 namespace Factory.Web.Hosting;
@@ -35,11 +36,8 @@ public sealed class DemoSourceMirror(string folder, string mirror) : ISourceMirr
 
   private static async Task<string> Git(string dir, CancellationToken ct, params string[] args)
   {
-    var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = dir, RedirectStandardOutput = true, RedirectStandardError = true };
-    foreach (var arg in args)
-    {
-      start.ArgumentList.Add(arg);
-    }
+    // Isolated (ADR-0018): agent code running as this account may have written ~/.gitconfig.
+    var start = GitIsolation.StartInfo(dir, args, scrubSecrets: true);
 
     using var process = System.Diagnostics.Process.Start(start)!;
     var output = process.StandardOutput.ReadToEndAsync(ct);

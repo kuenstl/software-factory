@@ -16,6 +16,13 @@ public interface IBuildServer
   /// <exception cref="KeyNotFoundException">The build configuration does not exist.</exception>
   Task<Build> TriggerBuildAsync(string buildTypeId, string branch, IReadOnlyDictionary<string, string> parameters, IReadOnlyDictionary<string, string>? passwords = null, CancellationToken ct = default);
 
+  /// <summary>
+  /// Outbound write: cancels a queued or running build and does not queue it again (REQ-014 AC13).
+  /// A finished build is left as it is.
+  /// </summary>
+  /// <exception cref="KeyNotFoundException">The build does not exist.</exception>
+  Task CancelBuildAsync(long id, string comment, CancellationToken ct = default);
+
   /// <summary>A queued, running or finished build, or <c>null</c> when it does not exist.</summary>
   Task<Build?> GetBuildAsync(long id, CancellationToken ct = default);
 

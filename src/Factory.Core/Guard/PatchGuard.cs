@@ -29,17 +29,51 @@ public static partial class PatchGuard
   public static GuardResult Check(string patch, RunTypeConfig runType)
   {
     var findings = new List<GuardFinding>();
-    var files = UnifiedDiff.Parse(patch);
+    var diff = UnifiedDiff.Read(patch);
+    var files = diff.Files;
+
+    // What the guard cannot read it cannot check, but git apply might still apply it (REQ-012 AC8).
+    findings.AddRange(diff.Problems.Select(p => new GuardFinding(GuardSeverity.Reject, p)));
 
     foreach (var file in files)
     {
       foreach (var path in new[] { file.OldPath, file.NewPath }.OfType<string>().Distinct())
       {
-        var hit = runType.ProtectedPaths.FirstOrDefault(p => IsUnder(path, p));
-        if (hit is not null)
+        if (ProtectedPaths.Hit(path, runType.ProtectedPaths) is { } hit)
         {
           findings.Add(new(GuardSeverity.Reject, $"changes {path}, which is under the protected path {hit}"));
         }
+
+        if (ProtectedPaths.IsGitMetadata(path))
+        {
+          findings.Add(new(GuardSeverity.Reject, $"changes {path}, which is git metadata"));
+        }
+      }
+
+      if (file.Binary)
+      {
+        findings.Add(new(GuardSeverity.Reject, $"changes {file.Path} as a binary patch, which the guard cannot check"));
+      }
+
+      if (file.Modes?.FirstOrDefault(m => m is SymbolicLink or Submodule) is { } mode)
+      {
+        findings.Add(new(GuardSeverity.Reject, $"makes {file.Path} a {(mode == SymbolicLink ? "symbolic link" : "submodule")}"));
+      }
+
+      if (IsBuildFile(file.Path) && file.Added.FirstOrDefault(l => TestSwitch().IsMatch(l)) is { } line)
+      {
+        // A build setting can skip tests without touching a test file (ADR-0018).
+        findings.Add(new(GuardSeverity.Reject, $"changes which tests run in {file.Path}: {Shorten(line.Trim())}"));
+      }
+      else if (IsBuildFile(file.Path) && file.Added.Any(l => BuildCommand().IsMatch(l)))
+      {
+        findings.Add(new(GuardSeverity.Flag, $"adds a build step that runs a command in {file.Path}"));
+      }
+
+      if (file.OldPath is { } oldPath && IsTestFile(oldPath) && file.NewPath is { } newPath && file.IsRenamed && !IsTestFile(newPath))
+      {
+        findings.Add(new(GuardSeverity.Reject, $"moves the test file {oldPath} to {newPath}, which is not a test file"));
+        continue;
       }
 
       if (!IsTestFile(file.Path))
@@ -79,6 +113,12 @@ public static partial class PatchGuard
     return new GuardResult(findings);
   }
 
+  /// <summary>Git's file mode of a symbolic link.</summary>
+  public const string SymbolicLink = "120000";
+
+  /// <summary>Git's file mode of a submodule (a gitlink).</summary>
+  public const string Submodule = "160000";
+
   /// <summary>A path with a test(s) folder, or a file named *Test, *Tests, *Spec or *.feature (REQ-012 business rule).</summary>
   public static bool IsTestFile(string path)
   {
@@ -91,12 +131,23 @@ public static partial class PatchGuard
       || parts[^1].EndsWith(".feature", StringComparison.OrdinalIgnoreCase);
   }
 
+  /// <summary>An MSBuild or test-run settings file: <c>*.csproj</c>, <c>*.props</c>, <c>*.targets</c>, <c>*.runsettings</c>, ...</summary>
+  public static bool IsBuildFile(string path) =>
+    BuildFileExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+
+  private static readonly string[] BuildFileExtensions = [".csproj", ".fsproj", ".vbproj", ".proj", ".props", ".targets", ".runsettings", ".rsp"];
+
   private static bool IsAssertion(string line) => Assertion().IsMatch(line);
 
-  private static bool IsUnder(string path, string protectedPath) =>
-    protectedPath.EndsWith('/')
-      ? path.StartsWith(protectedPath, StringComparison.Ordinal) || path.Contains("/" + protectedPath, StringComparison.Ordinal)
-      : path == protectedPath || path.EndsWith("/" + protectedPath, StringComparison.Ordinal); // e.g. AGENTS.md in any folder
+  private static string Shorten(string line) => line.Length <= 80 ? line : line[..80] + "…";
+
+  // Settings that decide which tests are built or run (MSBuild and VSTest).
+  [GeneratedRegex(@"IsTestProject|TestCaseFilter|RunSettingsFilePath|VSTest\w*|<Compile\s+Remove", RegexOptions.IgnoreCase)]
+  private static partial Regex TestSwitch();
+
+  // MSBuild elements that run a command at build time.
+  [GeneratedRegex(@"<Exec\b|<Target\b|<UsingTask\b", RegexOptions.IgnoreCase)]
+  private static partial Regex BuildCommand();
 
   [GeneratedRegex(@"Skip\s*=|\[Ignore|\[Skip|\.Skip\(|@Ignore|@Disabled", RegexOptions.IgnoreCase)]
   private static partial Regex SkipOrIgnore();

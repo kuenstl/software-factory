@@ -12,7 +12,7 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0003](0003-demo-mode-with-fakes.md) | Demo mode with in-memory fakes and a FakeExecutor | Accepted |
 | [ADR-0004](0004-ef-core-with-sqlite.md) | EF Core with SQLite | Accepted |
 | [ADR-0005](0005-testing-stack.md) | xUnit and Reqnroll in one test project; documentation checks as tests | Accepted |
-| [ADR-0006](0006-dotnet-10-blazor-server.md) | .NET 10 LTS, Blazor interactive server, pinned packages | Accepted |
+| [ADR-0006](0006-dotnet-10-blazor-server.md) | .NET 10 LTS, Blazor interactive server, pinned packages | Accepted; the Blazor UI is superseded by ADR-0019 |
 | [ADR-0007](0007-connectors-rest-git-and-recordings.md) | Connectors over plain HttpClient, pushes with git, recordings from vendor docs | Accepted |
 | [ADR-0008](0008-factory-configuration-and-bundles.md) | Factory configuration in YAML and Markdown, bundles as validated folder plus zip | Accepted |
 | [ADR-0009](0009-ui-in-the-company-brand.md) | The UI follows the Künstl brand, with self-hosted fonts and a "Needs you" overview | Superseded by ADR-0011 |
@@ -20,8 +20,14 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0011](0011-clean-light-ui-with-green-accents.md) | A clean, light UI with green accents replaces the print-style brand look | Accepted |
 | [ADR-0012](0012-refinement-chat.md) | Refinement as a pure state machine, agents behind a port, one outbound writer | Accepted |
 | [ADR-0013](0013-night-pipeline-in-the-orchestrator.md) | The night runs in the orchestrator: in-process scheduler, guard before verification, verification on a clean clone | Accepted |
-| [ADR-0014](0014-risk-based-review.md) | Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request | Accepted |
+| [ADR-0014](0014-risk-based-review.md) | Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request | Accepted; "the zone always wins" is superseded by ADR-0018 |
 | [ADR-0015](0015-teamcity-executor.md) | TeamCity executor: one-time bundle link, Copilot CLI on the agent, results as artifacts | Accepted; the link lifetime is superseded by ADR-0016 |
-| [ADR-0016](0016-hardening-the-teamcity-agent-run.md) | Hardening the TeamCity agent run: the agent is treated as hostile after it starts | Accepted |
+| [ADR-0016](0016-hardening-the-teamcity-agent-run.md) | Hardening the TeamCity agent run: the agent is treated as hostile after it starts | Accepted; when the token is removed is superseded by ADR-0018 |
+| [ADR-0017](0017-untrusted-code-outside-the-tool-policy.md) | Code the agent wrote runs outside the tool policy: no secrets in its environment, git that runs nothing, a guard that rejects what it cannot read | Accepted |
+| [ADR-0018](0018-agent-code-shares-the-orchestrators-account.md) | Agent code shares the orchestrator's account: isolated git, guarded outbound writes, a verified base | Accepted |
+| [ADR-0019](0019-spa-ui-over-a-json-api.md) | A SvelteKit single-page UI over a JSON API replaces the Blazor Server UI | Accepted |
+| [ADR-0020](0020-desktop-app-with-tauri-and-a-backend-sidecar.md) | Desktop app with Tauri and the backend as a per-user sidecar | Accepted |
+| [ADR-0021](0021-hosting-on-windows-server.md) | The same backend runs on a Windows Server as a service for the team | Accepted |
+| [ADR-0022](0022-svelte-ui-under-ui-during-the-migration.md) | The Svelte UI is served under /ui/ while the Blazor pages remain | Accepted |
 | [ADR-0024](0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted |
 | [ADR-0025](0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Accepted |

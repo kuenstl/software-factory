@@ -11,13 +11,13 @@ As a reviewer, I want factory pull requests split into hunks sorted by risk with
 ### Acceptance criteria
 
 1. The review engine fetches the diff from Bitbucket and splits it into hunks with the surrounding function or method.
-2. Each hunk gets a tier from `factory/risk-zones.yaml` first, then from an AI classification (bug risk, missing tests, spec deviation); the zone always wins. Change size and test changes are additional signals.
+2. Each hunk gets a tier from `factory/risk-zones.yaml` first, then from an AI classification (bug risk, missing tests, spec deviation); the zone's tier is the least the hunk gets: the reviewer may raise it, never lower it (ADR-0018). Change size and test changes are additional signals.
 3. A fresh-context reviewer session that never saw the implementation reviews each hunk with its context, the matching spec section and the acceptance criteria.
 4. A second independent pass (different model or reordered prompt) runs; only findings both passes agree on are kept.
 5. The review board lists open factory pull requests, hunks sorted by risk, and findings the user can accept or dismiss.
 6. Posting is a separate explicit action: one Bitbucket comment per kept finding, anchored to the line, with severity and reason (optionally auto-post per tier).
 7. Tiers are advisory; merge policy is enforced by Bitbucket merge checks. Never auto-merge.
-8. The surrounding function or method is taken from the pull request's new file version: the orchestrator applies the diff to a clean clone of the local source mirror at the run's base commit. For C# the enclosing member is found by its declaration and braces; otherwise, and when nothing encloses the hunk, the context is the hunk with 5 lines around it.
+8. The surrounding function or method is taken from the pull request's new file version: the orchestrator applies the diff to a clean clone of the local source mirror at the run's base commit. For C# the enclosing member is found by its declaration and braces; otherwise, and when nothing encloses the hunk, the context is the hunk with 5 lines around it. A file is never read through a symbolic link, so a patch cannot show the reviewer a file of the orchestrator.
 9. The matching spec section is the rule section of the approved spec that shares the most words with the hunk and its context; when no rule shares a word, the whole Rules section.
 10. Each pass is a new reviewer session that gets only the hunk, its context, the spec section, the acceptance criteria and the reviewer instructions (`factory/review/reviewer.md` and `factory/review/skills/*.md`); never the run report, the trajectory or the pull request description. The second pass gets the same data in a different order and, when configured, a different model.
 11. The review runs after the pull request is opened (REQ-005 AC4) and again on "Review again". A new review replaces the open findings of the pull request; accepted, dismissed and posted findings stay.
@@ -26,7 +26,9 @@ As a reviewer, I want factory pull requests split into hunks sorted by risk with
 
 ### Business rules
 
-- A hunk's tier is the tier of the first risk zone its file matches. Only when no zone matches does the reviewer's classification decide; without either, a hunk of more than 40 changed lines is medium, any other low.
+- A hunk's tier is the tier of the first risk zone its file matches, or the reviewer's tier when that is higher (shown as raised by the reviewer). When no zone matches, the reviewer's classification decides; without either, a hunk of more than 40 changed lines is medium, any other low.
+- Build, package and CI files (`*.csproj`, `*.props`, `*.targets`, `*.runsettings`, `nuget.config`, `global.json`, `.teamcity/`, `.github/`) are a high zone in the demo configuration.
+- Review diffs are read like the patch guard reads them: git's quoted paths and paths with spaces name the right file.
 - Change size (changed lines) and test changes ("changes tests", or "no test changed in this pull request" for production code) are shown as signals and order hunks within a tier.
 - Hunks are sorted by tier (high first), then by kept findings, then by changed lines, then by path.
 - Two findings agree when both passes report them on the same file within 2 lines of each other. The kept finding has the lower of the two severities and the first pass's reason and category. A finding only one pass reports is dropped and counted.

@@ -1,0 +1,34 @@
+<script lang="ts">
+  import { base } from '#lib/paths.ts';
+  import { refinementAction, refinementLabel, tally } from '#lib/format.ts';
+  import type { PageData } from './$types';
+
+  let { data }: { data: PageData } = $props();
+  const open = $derived(data.tickets.filter((t) => t.refinement !== 'Approved').length);
+</script>
+
+<svelte:head><title>Refine · Software Factory</title></svelte:head>
+
+<header class="page-head">
+  <div class="page-title">
+    <h1>Refine</h1>
+    <span class="tally">{tally(open, 'to refine', 'to refine')}</span>
+  </div>
+  <p class="lead">Turn a Jira ticket into an approved spec, hidden scenarios and agent-sized sub-tasks. The agent asks before it writes.</p>
+</header>
+
+<div class="table-wrap">
+  <table class="table stack" id="refinements">
+    <thead><tr><th>Key</th><th>Summary</th><th>Refinement</th><th></th></tr></thead>
+    <tbody>
+      {#each data.tickets as ticket (ticket.key)}
+        <tr>
+          <td class="key">{ticket.key}</td>
+          <td>{ticket.summary}</td>
+          <td><span class="state" class:filled={ticket.refinement === 'Approved'}>{refinementLabel(ticket.refinement)}</span></td>
+          <td class="num"><a class="button" href="{base()}/refinement/{encodeURIComponent(ticket.key)}">{refinementAction(ticket.refinement)}</a></td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+</div>

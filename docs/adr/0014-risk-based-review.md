@@ -1,6 +1,6 @@
 # ADR-0014: Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request
 
-- **Status:** Accepted
+- **Status:** Accepted; "the zone always wins" is superseded by ADR-0018
 - **Date:** 2026-11-22
 - **Requirements:** REQ-007, REQ-005, QUAL-004, QUAL-006
 

@@ -22,6 +22,10 @@ public sealed class FactoryConfigCopy : IDisposable
   public void Write(string relative, string content) => File.WriteAllText(PathOf(relative), content);
 
   /// <summary>Replaces text that must exist in the file, so a test cannot silently edit nothing.</summary>
+  /// <summary>Gives the first risk zone, and only that one, the unknown tier <c>critical</c>: one problem in zone 1.</summary>
+  public void BreakFirstZoneTier() =>
+    Replace("risk-zones.yaml", "tier: high\n    reason: Build,", "tier: critical\n    reason: Build,");
+
   public void Replace(string relative, string oldText, string newText)
   {
     var content = Read(relative);

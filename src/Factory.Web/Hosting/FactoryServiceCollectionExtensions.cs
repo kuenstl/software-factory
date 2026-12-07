@@ -47,6 +47,8 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<FactoryConfigSource>();
     services.AddSingleton<AttentionSource>();
     services.AddSingleton<OutboundWriter>();
+    // No outbound write may carry one of the factory's own tokens (ADR-0018); each mode adds the names it uses.
+    services.AddSingleton<SecretLeakCheck>();
     services.AddSingleton<RefinementService>();
     var sourceRepository = Path.GetFullPath(options.SourceRepository, contentRoot);
     services.AddSingleton(new BundleStore(Path.Combine(dataDirectory, "bundles")));
@@ -69,6 +71,7 @@ public static class FactoryServiceCollectionExtensions
     var copilot = configuration.GetSection(CopilotSdkOptions.Section).Get<CopilotSdkOptions>() ?? new CopilotSdkOptions();
     if (copilot.Enabled)
     {
+      services.AddSingleton(new GuardedSecret(copilot.TokenSecret));
       services.AddSingleton<IRefinementAgent>(sp => new CopilotRefinementAgent(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
       services.AddSingleton(copilot);
       services.AddSingleton<IAgentRuntime, CopilotSdkRuntime>();
@@ -127,6 +130,9 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton(jira);
     services.AddSingleton(bitbucket);
     services.AddSingleton(teamCity);
+    services.AddSingleton(new GuardedSecret(jira.TokenSecret));
+    services.AddSingleton(new GuardedSecret(bitbucket.TokenSecret));
+    services.AddSingleton(new GuardedSecret(teamCity.TokenSecret));
     services.AddSingleton<IGitPusher, GitCliPusher>();
 
     services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
@@ -171,6 +177,7 @@ public static class FactoryServiceCollectionExtensions
     }
 
     services.AddSingleton(options);
+    services.AddSingleton(new GuardedSecret(options.CopilotTokenSecret));
     services.AddSingleton<IExecutor>(sp => new TeamCityExecutor(
       sp.GetRequiredService<OutboundWriter>(), sp.GetRequiredService<IBuildServer>(), sp.GetRequiredService<BundleLinks>(),
       sp.GetRequiredService<ISecretProvider>(), options, sp.GetRequiredService<TimeProvider>()));
