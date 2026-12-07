@@ -4,8 +4,8 @@ namespace Factory.Web.Hosting;
 
 /// <summary>
 /// Development only (QUAL-005): reads secret <c>jira-token</c> from the
-/// environment variable <c>FACTORY_SECRET_JIRA_TOKEN</c>. Production uses
-/// the DPAPI-NG provider (milestone 9).
+/// environment variable <c>FACTORY_SECRET_JIRA_TOKEN</c>. Production uses the
+/// <c>ProtectedFileSecretProvider</c> or the vault stub; startup refuses this one there.
 /// </summary>
 public sealed class EnvironmentSecretProvider : ISecretProvider
 {

@@ -66,11 +66,10 @@ holds a token. Planner and reviewer have no tools. Supported on `fake` and
 | Mode | Connectors | Executor | Auth |
 | --- | --- | --- | --- |
 | `Demo` (default) | In-memory fakes seeded from `DemoData` | `FakeExecutor`, `TeamCityExecutor` (fake TeamCity, simulated agent) | Fixed dev user |
-| `Production` | Real clients (`AddFactoryConnectors`) | Copilot SDK / TeamCity | Windows auth + AD group (milestone 9) |
+| `Production` | Real clients (`AddFactoryConnectors`), Bitbucket source mirror | Copilot SDK, TeamCity | Windows authentication (Negotiate) + AD group, HTTPS only, secrets from `ProtectedFile` or `Vault` (ADR-0017, docs/deploy-windows.md) |
 
-`Production` still fails at startup with a message until Windows
-authentication and the production secrets providers exist (milestone 9,
-ADR-0003). The connectors themselves are wired and tested.
+`Production` starts only fully configured: it names the missing or unsafe
+setting otherwise (REQ-008 AC7). Deployment: `docs/deploy-windows.md`.
 
 ## Connector configuration
 

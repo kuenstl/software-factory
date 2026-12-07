@@ -19,6 +19,13 @@ Demo mode wires in-memory fakes for Jira, Bitbucket and TeamCity, a
 FakeExecutor with canned patches for [`samples/demo-repo`](samples/demo-repo),
 and signs in a fixed dev user.
 
+## Run it for a team (production mode)
+
+On Windows Server as a service under a gMSA, with Windows sign-in for one AD
+group, tokens in a DPAPI-NG protected file and HTTPS only: see
+[docs/deploy-windows.md](docs/deploy-windows.md). The TeamCity executor's setup
+is in [docs/teamcity.md](docs/teamcity.md).
+
 ## Status
 
 | Milestone | State |
@@ -32,7 +39,7 @@ and signs in a fixed dev user.
 | 6. Planner, scheduler, patch guard, verification, results, morning report | Done (demo mode; a Bitbucket mirror for production is not built yet) |
 | 7. Risk-based review | Done (demo reviewer; the Copilot reviewer is checked by hand like the executor) |
 | 8. TeamCity executor | Done against the fake TeamCity; the first run on a real agent follows the checklist in `docs/teamcity.md` |
-| 9. Hardening | Not started |
+| 9. Hardening | Done: production mode with Windows authentication, protected secrets, the Bitbucket mirror, health and audit pages, `docs/deploy-windows.md` |
 
 The plan is in [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md); rules for
 contributors and agents in [AGENTS.md](AGENTS.md).

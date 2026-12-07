@@ -5,8 +5,13 @@
 
 <header class="page-head">
   <h1>Audit log</h1>
-  <p class="lead">Who started, approved or posted what, and when. Newest first.</p>
+  <p class="lead">Who started, approved or posted what, and when. Newest first; the latest @Max entries.</p>
 </header>
+
+<div class="panel form filter">
+  <label for="audit-filter">Show only entries containing</label>
+  <input id="audit-filter" type="text" placeholder="e.g. ACME-101, bitbucket.comment, factory" @bind="_filter" @bind:event="oninput" />
+</div>
 
 @if (_entries is null)
 {
@@ -22,7 +27,7 @@ else
   <table class="table stack" id="audit">
     <thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
     <tbody>
-      @foreach (var entry in _entries)
+      @foreach (var entry in Shown)
       {
         <tr>
           <td class="when">@entry.At.UtcDateTime.ToString("yyyy-MM-dd HH:mm")</td>
@@ -38,7 +43,13 @@ else
 }
 
 @code {
-  private IReadOnlyList<AuditEntry>? _entries;
+  private const int Max = 500;
 
-  protected override async Task OnInitializedAsync() => _entries = await Audit.ListAsync(200);
+  private IReadOnlyList<AuditEntry>? _entries;
+  private string _filter = "";
+
+  private IEnumerable<AuditEntry> Shown => _entries!.Where(e => _filter.Length == 0
+    || new[] { e.Actor, e.Action, e.Target, e.Details }.Any(f => f.Contains(_filter.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+  protected override async Task OnInitializedAsync() => _entries = await Audit.ListAsync(Max);
 }

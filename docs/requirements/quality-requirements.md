@@ -9,12 +9,12 @@ How well the factory must work. The security properties come from the
 | [QUAL-002](#qual-002-hidden-scenarios-stay-in-the-orchestrator) | Hidden scenarios stay in the orchestrator | Accepted | Hidden scenarios are stored only in the factory database and never written into a bundle, workspace, Jira or Bitbucket. Bundle validation fails on any `.feature` file and on any hidden scenario text in a bundle file (milestone 3). |
 | [QUAL-003](#qual-003-runs-without-customer-systems) | Runs without customer systems | Implemented | Every external system has an interface and an in-memory fake; demo mode runs the full flow with `dotnet run` (REQ-001). All tests run against the fakes. |
 | [QUAL-004](#qual-004-untrusted-input) | Untrusted input | Accepted | Ticket text, PR comments and repository content reach prompts only as clearly delimited data. Agents never get network or push tools. |
-| [QUAL-005](#qual-005-secrets) | Secrets | Accepted | Tokens come from a secrets provider (environment variables for dev, DPAPI-NG file bound to the gMSA via Data Protection, vault stub). Never from `appsettings.json`, never logged, masked in output. |
+| [QUAL-005](#qual-005-secrets) | Secrets | Implemented | Tokens come from a secrets provider (environment variables for dev, DPAPI-NG file bound to the gMSA via Data Protection, vault stub). Never from `appsettings.json`, never logged, masked in output. |
 | [QUAL-006](#qual-006-one-audited-write-path) | One audited write path | Accepted | Every outbound write (Jira comment, branch push, PR, Bitbucket comment) goes through one place in the code and is recorded in the audit log. |
 | [QUAL-007](#qual-007-reproducible-runs) | Reproducible runs | Accepted | Every run stores the git commit of `factory/` and its bundle; a failed night can be replayed. Fakes and the FakeExecutor are deterministic. |
 | [QUAL-008](#qual-008-traceability) | Traceability | Implemented | Requirement files, the index, `traceability.md`, Gherkin tags and the ADR index agree (DocumentationTests). |
 | [QUAL-009](#qual-009-readable-for-workshop-participants) | Readable for workshop participants | Accepted | Small classes, plain dependency injection, XML doc comments on extension points. |
-| [QUAL-010](#qual-010-transport-and-sensitive-data) | Transport and sensitive data | Accepted | HTTPS only outside demo mode. Trajectories and run reports are stored with restricted file permissions and are never exposed without authentication. |
+| [QUAL-010](#qual-010-transport-and-sensitive-data) | Transport and sensitive data | Implemented | HTTPS only outside demo mode. Trajectories and run reports are stored with restricted file permissions and are never exposed without authentication. |
 
 ## QUAL-001: Executors never hold tokens
 
@@ -42,8 +42,11 @@ cannot close (ADR-0008).
 
 Milestone 2 added the `ISecretProvider` port, the development provider
 (`FACTORY_SECRET_<NAME>` environment variables) and the bearer handler that
-reads tokens per request. The DPAPI-NG provider and the vault stub follow in
-milestone 9.
+reads tokens per request. Milestone 9 added the `ProtectedFile` provider (values
+encrypted with ASP.NET Core Data Protection and bound to their names; key ring
+encrypted with DPAPI-NG to a rule such as the gMSA's SID), the `secrets` command
+that stores values read from standard input, the `Vault` stub, and the startup
+check that refuses the environment provider outside development.
 
 ## QUAL-006: One audited write path
 
@@ -67,5 +70,12 @@ Participants extend the framework during the workshop.
 
 ## QUAL-010: Transport and sensitive data
 
-Connector base URLs must be HTTPS (checked at startup since milestone 2). The
-orchestrator's own HTTPS and file permissions follow in milestone 9.
+Connector base URLs must be HTTPS (checked at startup since milestone 2). Since
+milestone 9 the orchestrator answers only HTTPS requests outside demo mode (403
+otherwise, except `/healthz`) with HSTS, restricts its data folder at startup to
+the service account, the operators' group (`Factory:ServiceAccountSid`,
+`Factory:OperatorsGroupSid`), SYSTEM and Administrators, and writes trajectories
+and the secrets file the same way; it logs a warning instead of failing when it may
+not change the permissions. The mirror's git config is rewritten at every refresh
+and the Bitbucket token reaches only `clone` and `fetch`. Every page needs a signed-in member of the allowed group; the only
+anonymous endpoints are `/healthz` and the one-time bundle links (REQ-014).

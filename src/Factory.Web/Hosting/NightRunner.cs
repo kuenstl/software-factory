@@ -152,6 +152,7 @@ public sealed class NightRunner(
       : await ExecuteAsync(stored.Bundle, token => taskLoop.RunAsync(
           new TaskLoopRequest(executor, stored.Bundle, workspace, runType, factory.TaskLoop!, refinement.Spec, ticket.AcceptanceCriteria), token), ct);
     var result = ResultOf(execution, source.Commit);
+    result.TrajectoryPath = await SaveTrajectoryAsync(run.Id, execution.Trajectory, ct);
 
     if (execution.Status != ExecutionStatus.Succeeded)
     {
@@ -309,6 +310,18 @@ public sealed class NightRunner(
     await using var db = await contexts.CreateDbContextAsync(ct);
     change(await db.Runs.SingleAsync(r => r.Id == runId, ct));
     await db.SaveChangesAsync(ct);
+  }
+
+  /// <summary>The trajectory is sensitive (QUAL-010): a file only the service account can read.</summary>
+  private async Task<string> SaveTrajectoryAsync(int runId, IReadOnlyList<string> trajectory, CancellationToken ct)
+  {
+    var folder = Path.Combine(DataDirectory, "trajectories");
+    Directory.CreateDirectory(folder);
+    Factory.Web.Secrets.FilePermissions.RestrictToOwner(folder);
+    var file = Path.Combine(folder, $"run-{runId}.jsonl");
+    await File.WriteAllLinesAsync(file, trajectory, ct);
+    Factory.Web.Secrets.FilePermissions.RestrictToOwner(file);
+    return file;
   }
 
   private string Fresh(string kind, int runId)

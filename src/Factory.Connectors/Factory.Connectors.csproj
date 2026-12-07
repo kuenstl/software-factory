@@ -5,4 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Factory.Core\Factory.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Factory.Tests" />
+  </ItemGroup>
 </Project>
