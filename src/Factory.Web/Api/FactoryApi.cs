@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Factory.Core.Configuration;
 using Factory.Core.Ports;
 using Factory.Web.Hosting;
 
@@ -67,6 +68,10 @@ public static class FactoryApi
     catch (Exception e) when (e is RefinementRefusedException or InvalidOperationException)
     {
       return Results.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
+    }
+    catch (InvalidFactoryConfigException e)
+    {
+      return Results.Problem(e.Message, statusCode: StatusCodes.Status409Conflict, title: "The factory configuration is invalid");
     }
     catch (ConnectorException e)
     {

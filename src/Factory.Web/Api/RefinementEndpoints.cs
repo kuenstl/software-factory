@@ -25,8 +25,13 @@ internal static class RefinementEndpoints
 
     group.MapPost("/{id:int}/reply", async (int id, ReplyRequest request, RefinementService refinements, CancellationToken ct) =>
     {
+      if (request.Answer is null)
+      {
+        return Results.Problem("An answer is required.", statusCode: StatusCodes.Status400BadRequest);
+      }
+
       var (refinement, outcome) = await refinements.ReplyAsync(id, request.Answer, ct);
-      return new ReplyResponse(RefinementDto.From(refinement), outcome.Accepted, outcome.Problem);
+      return Results.Ok(new ReplyResponse(RefinementDto.From(refinement), outcome.Accepted, outcome.Problem));
     });
 
     group.MapPost("/{id:int}/restart", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>

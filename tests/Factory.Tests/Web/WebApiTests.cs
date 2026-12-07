@@ -72,6 +72,17 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
+  public async Task Reply_WhenTheAnswerIsMissing_ShouldBeABadRequest()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-102/start");
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+
+    var response = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/reply", new { });
+
+    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+  }
+
+  [Fact]
   public async Task Planner_WhenRead_ShouldOfferTheRunTypesAndExecutors()
   {
     var planner = await GetAsync<PlannerDto>("/api/runs/planner");
@@ -138,5 +149,33 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
     var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body, options: WebApiSteps.Json) };
     request.Headers.Add(FactoryApi.RequestHeader, "1");
     return app.CreateClient().SendAsync(request);
+  }
+}
+
+/// <summary>REQ-019 AC4: a broken factory/ is a refusal with its problems, not a server error.</summary>
+public sealed class BrokenConfigurationApiTests : IDisposable
+{
+  private readonly FactoryConfigCopy _copy = new();
+  private readonly DemoApp _app;
+
+  public BrokenConfigurationApiTests()
+  {
+    _copy.BreakFirstZoneTier();
+    _app = new DemoApp { ConfigDirectory = _copy.Directory };
+  }
+
+  [Fact]
+  public async Task Planner_WhenTheConfigurationIsInvalid_ShouldBeAConflictListingTheProblem()
+  {
+    var response = await _app.CreateClient().GetAsync("/api/runs/planner");
+
+    Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    Assert.Contains("risk-zones.yaml", await response.Content.ReadAsStringAsync());
+  }
+
+  public void Dispose()
+  {
+    _app.Dispose();
+    _copy.Dispose();
   }
 }
