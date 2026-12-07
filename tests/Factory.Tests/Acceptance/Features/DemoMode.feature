@@ -6,7 +6,7 @@ Feature: Demo mode
   Scenario: The overview lists the demo tickets synced from the fake Jira
     Given the factory runs in demo mode
     When I open the overview page
-    Then I see the tickets ACME-101, ACME-102, ACME-103, ACME-104
+    Then I see the tickets ACME-101, ACME-102, ACME-103, ACME-104, ACME-105, ACME-106
 
   Scenario: A fixed dev user is signed in
     Given the factory runs in demo mode

@@ -54,8 +54,9 @@ public sealed class FactoryConfigurationSteps : IDisposable
   [Then("there are no problems")]
   public void ThenThereAreNoProblems() => Assert.True(_result!.IsValid, string.Join(Environment.NewLine, _result.Problems));
 
-  [Then(@"^the run types (.+), (.+) and (.+) are available$")]
-  public void ThenTheRunTypesAreAvailable(string a, string b, string c) => Assert.Equal(new[] { a, b, c }.Order(), _result!.RequireValid().RunTypes.Keys.Order());
+  [Then(@"^the run types (.+) and ([\w-]+) are available$")]
+  public void ThenTheRunTypesAreAvailable(string list, string last) =>
+    Assert.Equal(list.Split(", ").Append(last).Order(), _result!.RequireValid().RunTypes.Keys.Order());
 
   [Then(@"^the problems name (\S+), (\S+) and (\S+)$")]
   public void ThenTheProblemsName(string a, string b, string c) =>

@@ -32,7 +32,7 @@ else
     <h2 id="plan-heading">New runs</h2>
     <form class="panel form" @onsubmit="PlanAsync">
       <fieldset>
-        <legend>Approved specs</legend>
+        <legend>@(ReportOnly ? "Tickets" : "Approved specs")</legend>
         @if (_approved.Count == 0)
         {
           <p class="empty-line">No approved spec yet. <a href="refinement">Refine a ticket</a> first.</p>
@@ -44,12 +44,13 @@ else
       </fieldset>
 
       <label for="run-type">Run type</label>
-      <select id="run-type" @bind="_runType" @bind:after="ResetVersions">
+      <select id="run-type" @bind="_runType" @bind:after="RunTypeChangedAsync">
         @foreach (var runType in _runTypes.Values)
         {
           <option value="@runType.Name">@runType.Name: @runType.Description</option>
         }
       </select>
+      <p class="detail" id="autonomy">Autonomy: <span class="mono">@Factory.Core.Configuration.RunTypeConfig.AutonomyName(_runTypes[_runType].Autonomy)</span>. @AutonomyText(_runTypes[_runType].Autonomy)</p>
 
       <fieldset>
         <legend>Prompt versions</legend>
@@ -151,6 +152,23 @@ else
     await RefreshAsync();
   }
 
+  private bool ReportOnly => _runTypes is not null && _runTypes[_runType].Autonomy == Factory.Core.Configuration.Autonomy.Report;
+
+  /// <summary>What a level means, in the planner's words (REQ-024 AC5).</summary>
+  private static string AutonomyText(Factory.Core.Configuration.Autonomy autonomy) => autonomy switch
+  {
+    Factory.Core.Configuration.Autonomy.Report => "The agent only reports findings; any change is rejected and nothing leaves the factory. No approved spec needed.",
+    Factory.Core.Configuration.Autonomy.Branch => "A verified patch is pushed to a branch and named in Jira; you decide whether it becomes a pull request.",
+    _ => "A verified patch becomes a pull request with a Jira comment and the risk-based review.",
+  };
+
+  private async Task RunTypeChangedAsync()
+  {
+    ResetVersions();
+    _tickets.Clear();
+    await RefreshAsync();
+  }
+
   private void ResetVersions()
   {
     _versions.Clear();
@@ -175,7 +193,9 @@ else
     _budget = await Planning.BudgetAsync(_night);
     await using var db = await Contexts.CreateDbContextAsync();
     var approvedKeys = await db.Refinements.AsNoTracking().Where(r => r.State == RefinementState.Approved).Select(r => r.TicketKey).Distinct().ToListAsync();
-    _approved = await db.Tickets.AsNoTracking().Where(t => approvedKeys.Contains(t.Key)).OrderBy(t => t.Id).ToListAsync();
+    _approved = ReportOnly
+      ? await db.Tickets.AsNoTracking().OrderBy(t => t.Id).ToListAsync()
+      : await db.Tickets.AsNoTracking().Where(t => approvedKeys.Contains(t.Key)).OrderBy(t => t.Id).ToListAsync();
     _runs = await db.Runs.AsNoTracking().Where(r => r.Night == _night).OrderBy(r => r.Id).ToListAsync();
   }
 

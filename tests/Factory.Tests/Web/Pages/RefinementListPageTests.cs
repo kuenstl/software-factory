@@ -36,7 +36,8 @@ public sealed class RefinementListPageTests : IDisposable
     Assert.Contains("In conversation", Row("ACME-103"));
     Assert.Contains("Continue", Row("ACME-103"));
     Assert.Contains("Not refined", Row("ACME-104"));
-    Assert.Contains("3 to refine", list.Markup);
+    Assert.Contains("Not refined", Row("ACME-105"));
+    Assert.Contains("5 to refine", list.Markup); // ACME-102 to ACME-106; the demo has ACME-105 and ACME-106 since REQ-022 and REQ-025
   }
 
   [Fact]

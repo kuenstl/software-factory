@@ -45,8 +45,9 @@ public sealed class RunPlannerPageTests : IDisposable
     Assert.Equal("Plan 2 runs", planner.Find("#plan").TextContent);
     await planner.Find("form").SubmitAsync(EventArgs.Empty);
 
+    // The page re-renders after the planning call returns; wait for it rather than race it.
+    planner.WaitForAssertion(() => Assert.Equal(2, planner.FindAll("#runs tbody tr").Count));
     var rows = planner.FindAll("#runs tbody tr");
-    Assert.Equal(2, rows.Count);
     Assert.All(rows, r => Assert.Contains("(A/B)", r.TextContent));
     Assert.All(rows, r => Assert.Contains("now", r.QuerySelector("td.when")!.TextContent));
     Assert.StartsWith("2 of", planner.Find("#budget").TextContent);
@@ -62,7 +63,7 @@ public sealed class RunPlannerPageTests : IDisposable
     await Check(planner, "ACME-101");
     await planner.Find("form").SubmitAsync(EventArgs.Empty);
 
-    Assert.Single(planner.FindAll("#runs tbody tr"));
+    planner.WaitForAssertion(() => Assert.Single(planner.FindAll("#runs tbody tr")));
     Assert.Contains("in the window", planner.Find("#runs td.when").TextContent);
   }
 

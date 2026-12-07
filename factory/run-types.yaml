@@ -8,6 +8,9 @@
 #                    settings are listed because they can switch tests off without a test file (ADR-0018).
 # skills:            files under skills/ copied into the bundle's skills/ folder
 # budget:            overrides the defaults in budgets.yaml
+# autonomy:          how far the factory takes a run on its own (REQ-024): report (findings
+#                    only, no change allowed, no approved spec needed), branch (verified branch,
+#                    no pull request) or pull-request (default: pull request and review)
 runTypes:
   implement-ticket:
     description: Implement an approved spec for one ticket, with tests.
@@ -51,6 +54,40 @@ runTypes:
     deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
     protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
     maxPatchLines: 200
+    skills: [skills/csharp-conventions.md]
+    budget:
+      timeoutMinutes: 30
+  refactor:
+    description: Restructure existing code without changing its behaviour; characterisation tests first.
+    prompt: refactor
+    defaultPromptVersion: v1
+    testCommand: dotnet test
+    definitionOfDone:
+      - Behaviour is unchanged; every existing test passes without being changed.
+      - Code without tests gets characterisation tests before it is restructured.
+      - The public API stays the same unless the spec says otherwise.
+    allowedTools: [read, write, "shell(dotnet build)", "shell(dotnet test)"]
+    deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/]
+    maxPatchLines: 400
+    skills: [skills/csharp-conventions.md]
+    budget:
+      timeoutMinutes: 45
+  tech-debt-scan:
+    description: Read the code and report tech debt as candidates for new tickets; change nothing.
+    prompt: tech-debt-scan
+    defaultPromptVersion: v1
+    testCommand: dotnet test
+    autonomy: report
+    definitionOfDone:
+      - No file is changed.
+      - Every finding names a file and says what is wrong and why it matters.
+      - Findings are ordered by how much they slow the team down, the worst first.
+    allowedTools: [read, "shell(dotnet build)", "shell(dotnet test)"]
+    deniedTools: [write, "shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/]
+    # The guard rejects any change at autonomy report; the size limit only has to be valid.
+    maxPatchLines: 1
     skills: [skills/csharp-conventions.md]
     budget:
       timeoutMinutes: 30

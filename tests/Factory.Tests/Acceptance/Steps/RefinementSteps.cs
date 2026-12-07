@@ -92,7 +92,7 @@ public sealed class RefinementSteps(DemoContext demo)
   {
     var comment = (await Jira.GetIssueAsync(key))!.Comments[^1].Body;
     Assert.Contains("# Spec: ACME-101", comment);
-    Assert.Contains("- ACME-105 The target is lowered at night", comment);
+    Assert.Contains("- ACME-107 The target is lowered at night", comment);
   }
 
   [Then("the comment contains no hidden scenario")]

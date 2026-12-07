@@ -16,7 +16,7 @@ A small self-hosted orchestrator that runs AI coding agents against the team's o
 The orchestrator is the only component that holds Jira, Bitbucket and TeamCity tokens; agents get a context bundle and a workspace, never tokens or push rights. Hidden acceptance scenarios score each run without the agent ever seeing them. Behaviour is changed through versioned files in `factory/`, not code.
 
 ## Operating Context
-Workflow in four stages: refine a ticket (chat, spec, hidden scenarios) → plan runs for the night (run type, prompt versions, A/B, budget) → morning report (status, failures by cause, scenario scores, guard rejections, tokens) → risk-based review board (hunks by tier, findings to post to Bitbucket). Supporting pages: health and settings, audit log. Demo mode runs everything on a laptop with in-memory fakes.
+Workflow in four stages: refine a ticket (chat, spec, hidden scenarios) → plan runs for the night (run type, prompt versions, A/B, budget) → morning report (status, failures by cause, scenario scores, guard rejections, tokens) → risk-based review board (hunks by tier, findings to post to Bitbucket). Supporting pages: station times (wait and work per station, the bottleneck), health and settings, audit log. Demo mode runs everything on a laptop with in-memory fakes.
 
 ## Capabilities and Constraints
 - Blazor Server (interactive server rendering) on .NET 10; one plain stylesheet `wwwroot/app.css`, no CSS framework.

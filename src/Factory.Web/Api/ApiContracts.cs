@@ -124,14 +124,43 @@ public sealed record PlanRunsRequest(IReadOnlyList<string> TicketKeys, string Ru
 public sealed record PlanRunsResponse(bool Accepted, IReadOnlyList<string> Problems, IReadOnlyList<RunDto> Runs);
 
 /// <summary>The morning report of one night (REQ-006).</summary>
-public sealed record MorningReportDto(DateOnly Night, IReadOnlyList<ReportRowDto> Rows, IReadOnlyList<ExperimentDto> Experiments, IReadOnlyList<SuggestionDto> Suggestions)
+public sealed record MorningReportDto(
+  DateOnly Night, IReadOnlyList<ReportRowDto> Rows, IReadOnlyList<ExperimentDto> Experiments, IReadOnlyList<SuggestionDto> Suggestions, IReadOnlyList<ScanFindingDto> Findings)
 {
   public static MorningReportDto From(MorningReportData report) => new(
     report.Night,
     report.Rows.Select(ReportRowDto.From).ToList(),
     report.Experiments.Select(e => new ExperimentDto(e.Group, e.TicketKey, e.Runs.Select(r => r.Run.Id).ToList(), e.Better?.Run.Id)).ToList(),
-    report.Suggestions.Select(s => new SuggestionDto(s.TicketKey, s.RunId, s.Question, s.Target)).ToList());
+    report.Suggestions.Select(s => new SuggestionDto(s.TicketKey, s.RunId, s.Question, s.Target)).ToList(),
+    report.FindingsOrEmpty.Select(f => new ScanFindingDto(f.TicketKey, f.RunId, f.RunType, f.Text)).ToList());
 }
+
+/// <summary>A finding of a report-level run such as the tech-debt scan (REQ-025).</summary>
+public sealed record ScanFindingDto(string TicketKey, int RunId, string RunType, string Text);
+
+/// <summary>
+/// Time per station (REQ-023). Durations are formatted as the Blazor page shows them
+/// (<see cref="StationTimes.Format"/>), so both UIs read the same text.
+/// </summary>
+public sealed record StationReportDto(IReadOnlyList<Station> StationOrder, IReadOnlyList<StationSummaryDto> Stations, Station? Bottleneck, IReadOnlyList<TicketFlowDto> Flows)
+{
+  public static StationReportDto From(StationReport report) => new(
+    Enum.GetValues<Station>(),
+    report.Stations.Select(s => new StationSummaryDto(s.Station, s.Runs, StationTimes.Format(s.MedianWait), StationTimes.Format(s.MedianWork), StationTimes.Format(s.MedianLead))).ToList(),
+    report.Bottleneck,
+    report.Flows.Select(f => new TicketFlowDto(
+      f.RunId, f.TicketKey, f.RunType, StationTimes.Format(f.Lead),
+      f.Stations.Select(s => new StationSpanDto(s.Station, StationTimes.Format(s.Wait), StationTimes.Format(s.Work), StationTimes.Format(s.Lead))).ToList())).ToList());
+}
+
+/// <summary>One station over all finished runs (REQ-023).</summary>
+public sealed record StationSummaryDto(Station Station, int Runs, string MedianWait, string MedianWork, string MedianLead);
+
+/// <summary>One run's way through the stations (REQ-023).</summary>
+public sealed record TicketFlowDto(int RunId, string TicketKey, string RunType, string Lead, IReadOnlyList<StationSpanDto> Stations);
+
+/// <summary>The time one run spent at one station (REQ-023).</summary>
+public sealed record StationSpanDto(Station Station, string Wait, string Work, string Lead);
 
 /// <summary>One run of the report with its result, if it has one.</summary>
 public sealed record ReportRowDto(

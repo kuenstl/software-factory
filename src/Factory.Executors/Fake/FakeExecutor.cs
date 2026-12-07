@@ -9,7 +9,9 @@ namespace Factory.Executors.Fake;
 /// Returns a canned patch and run report for the demo repository
 /// (<c>samples/demo-repo</c>), without an agent. Used in demo mode and tests
 /// (REQ-001). A ticket with a file <c>Fake/Patches/&lt;ticket key&gt;.diff</c>
-/// succeeds with that patch; any other ticket ends <see cref="ExecutionStatus.Blocked"/>
+/// succeeds with that patch; a ticket with a file <c>Fake/Reports/&lt;ticket key&gt;.md</c> (a run
+/// report, e.g. the tech-debt scan of ACME-106) succeeds with that report and no patch (REQ-025);
+/// any other ticket ends <see cref="ExecutionStatus.Blocked"/>
 /// with an open question, as a real agent should when it cannot proceed.
 /// </summary>
 public sealed class FakeExecutor : IExecutor
@@ -39,7 +41,9 @@ public sealed class FakeExecutor : IExecutor
     ct.ThrowIfCancellationRequested();
     var manifest = bundle.Manifest;
     var patch = LoadPatch(manifest.TicketKey, manifest.PromptVersion);
-    var result = patch is null ? Blocked(manifest) : Succeeded(manifest, patch);
+    var result = patch is not null ? Succeeded(manifest, patch)
+      : LoadReport(manifest.TicketKey) is { } report ? Reported(manifest, report)
+      : Blocked(manifest);
     return Task.FromResult(result);
   }
 
@@ -50,9 +54,12 @@ public sealed class FakeExecutor : IExecutor
   public static string? LoadPatch(string ticketKey, string? promptVersion = null) =>
     (promptVersion is null ? null : Resource($"{ticketKey}.{promptVersion}")) ?? Resource(ticketKey);
 
-  private static string? Resource(string name)
+  /// <summary>The canned run report of <paramref name="ticketKey"/> (<c>Fake/Reports/&lt;key&gt;.md</c>), or <c>null</c>.</summary>
+  public static string? LoadReport(string ticketKey) => Resource(ticketKey, typeof(FakeExecutor).Namespace + ".Reports.", ".md");
+
+  private static string? Resource(string name, string? prefix = null, string extension = ".diff")
   {
-    using var stream = typeof(FakeExecutor).Assembly.GetManifestResourceStream(ResourcePrefix + name + ".diff");
+    using var stream = typeof(FakeExecutor).Assembly.GetManifestResourceStream((prefix ?? ResourcePrefix) + name + extension);
     if (stream is null)
     {
       return null;
@@ -64,21 +71,32 @@ public sealed class FakeExecutor : IExecutor
 
   private static ExecutionResult Succeeded(RunManifest manifest, string patch)
   {
-    var steps = new[]
-    {
-      "Read task.md, spec.md and the impact files",
-      "Changed src/Acme.Thermostat/Thermostat.cs",
-      "Added tests in tests/Acme.Thermostat.Tests/ThermostatTests.cs",
-      $"Ran `{manifest.TestCommand}`: all tests passed",
-    };
+    var files = ChangedFiles(patch);
+    var steps = files.Select(f => f.StartsWith("tests/", StringComparison.Ordinal) ? $"Added tests in {f}" : $"Changed {f}")
+      .Prepend("Read task.md, spec.md and the impact files")
+      .Append($"Ran `{manifest.TestCommand}`: all tests passed")
+      .ToArray();
     return new ExecutionResult(
       ExecutionStatus.Succeeded,
       patch,
-      new TestResults(manifest.TestCommand, Passed: CountAddedTests(patch) + 4, Failed: 0, Skipped: 0, Output: "Passed! (canned)"),
+      new TestResults(manifest.TestCommand, Passed: CountAddedTests(patch) + DemoRepositoryTests, Failed: 0, Skipped: 0, Output: "Passed! (canned)"),
       new RunReport($"Implemented {manifest.TicketKey} as specified (canned demo result).", [], steps),
       CannedTokens(),
       Trajectory(manifest, steps),
       CannedDuration);
+  }
+
+  private static ExecutionResult Reported(RunManifest manifest, string report)
+  {
+    var (summary, findings, steps) = Copilot.RunReportFile.Parse(report);
+    return new ExecutionResult(
+      ExecutionStatus.Succeeded,
+      "",
+      new TestResults(manifest.TestCommand, DemoRepositoryTests, 0, 0, "Passed! (canned)"),
+      new RunReport(summary, findings, steps),
+      CannedTokens(),
+      Trajectory(manifest, steps),
+      TimeSpan.FromMinutes(4));
   }
 
   private static ExecutionResult Blocked(RunManifest manifest)
@@ -94,6 +112,18 @@ public sealed class FakeExecutor : IExecutor
       Trajectory(manifest, steps),
       TimeSpan.FromMinutes(2));
   }
+
+  /// <summary>The tests of samples/demo-repo before any patch (one per [Fact]).</summary>
+  private const int DemoRepositoryTests = 5;
+
+  // The files a patch changes, from its "+++ b/" lines, production code first.
+  private static IReadOnlyList<string> ChangedFiles(string patch) => patch
+    .Split('\n')
+    .Where(l => l.StartsWith("+++ b/", StringComparison.Ordinal))
+    .Select(l => l["+++ b/".Length..].TrimEnd('\r'))
+    .OrderBy(f => f.StartsWith("tests/", StringComparison.Ordinal))
+    .ThenBy(f => f, StringComparer.Ordinal)
+    .ToList();
 
   // A [Fact] or [Theory] line added by the patch counts as one test; good enough for a canned result.
   private static int CountAddedTests(string patch) => patch

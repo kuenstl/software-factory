@@ -49,6 +49,21 @@ public class ConnectorWiringTests
       (services.GetRequiredService<JiraOptions>().TokenSecret, services.GetRequiredService<BitbucketOptions>().TokenSecret, services.GetRequiredService<TeamCityOptions>().TokenSecret));
   }
 
+  [Fact]
+  public void AddFactoryConnectors_WhenConfigured_ShouldMirrorBitbucketInTheDataDirectory()
+  {
+    // REQ-021: the real connectors replace the demo mirror with one fetched from Bitbucket.
+    var configuration = new ConfigurationBuilder().AddInMemoryCollection(HttpsSettings()).Build();
+    var services = new ServiceCollection();
+    services.AddSingleton<ISecretProvider>(new StaticSecrets("t"));
+    services.AddSingleton(new SourceMirrorFolder("/data/mirror"));
+    services.AddSingleton<ISourceMirror>(new DemoSourceMirror("/demo", "/data/mirror"));
+    services.AddFactoryConnectors(configuration);
+    using var provider = services.BuildServiceProvider();
+
+    Assert.IsType<BitbucketSourceMirror>(provider.GetRequiredService<ISourceMirror>());
+  }
+
   [Theory]
   [InlineData("http://jira.example.test")]
   [InlineData("jira.example.test")]
