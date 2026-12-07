@@ -115,7 +115,7 @@ the customer's Jira; converting to wiki markup (`h1.`, `*`) is a small change in
 - Tokens come from `ISecretProvider` by name (`jira-token`, `bitbucket-token`, `teamcity-token`), added by `BearerTokenHandler` per request. Each client is registered with `RedactLoggedHeaders(_ => true)`, so `IHttpClientFactory`'s request logging never writes a header value.
 - 404 → `null` for reads documented to return "nothing", `KeyNotFoundException` otherwise; other errors → `ConnectorException` with the server's messages, never a token.
 
-## coverlet.msbuild (coverage gate, ADR-0017)
+## coverlet.msbuild (coverage gate, ADR-0024)
 
 `coverlet.msbuild` 10.1.0 (MIT, published 2026-09-27). Properties used in
 `Factory.Tests.csproj`, as documented in coverlet's
@@ -128,7 +128,7 @@ the customer's Jira; converting to wiki markup (`h1.`, `*`) is a small change in
 threshold, `dotnet test` exits non-zero with "The total branch coverage is
 below the specified 80".
 
-## bUnit (page tests, ADR-0018)
+## bUnit (page tests, ADR-0025)
 
 `bunit` 2.15.2 (MIT, published 2026-11-10, `lib/net10.0`). Checked against the
 package's own XML docs (`bunit.xml`): `BunitContext` (v2 name of the test

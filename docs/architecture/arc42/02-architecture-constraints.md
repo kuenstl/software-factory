@@ -10,4 +10,4 @@
 | Only the orchestrator holds Jira, Bitbucket and TeamCity tokens; executors never push | AGENTS.md rule 4, QUAL-001 |
 | Untrusted input enters prompts only as delimited data; agents get no network or push tools | AGENTS.md rule 5, QUAL-004 |
 | Every behaviour change names a requirement and has a Gherkin scenario | AGENTS.md rule 1, QUAL-008 |
-| Coverage of `src/` does not fall below the gate | QUAL-011, ADR-0017 |
+| Coverage of `src/` does not fall below the gate | QUAL-011, ADR-0024 |

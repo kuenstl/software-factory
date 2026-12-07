@@ -1,4 +1,4 @@
-# ADR-0017: arc42 documentation, a ratcheting coverage gate and CI
+# ADR-0024: arc42 documentation, a ratcheting coverage gate and CI
 
 - **Status:** Accepted
 - **Date:** 2026-11-24

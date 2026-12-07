@@ -1,6 +1,6 @@
 # Architecture
 
-Moved to the arc42 set in [architecture/arc42/](architecture/arc42/) (ADR-0017):
+Moved to the arc42 set in [architecture/arc42/](architecture/arc42/) (ADR-0024):
 
 - [§3 Context and scope](architecture/arc42/03-context-and-scope.md): trust boundary
 - [§5 Building block view](architecture/arc42/05-building-block-view.md): projects and dependency rules

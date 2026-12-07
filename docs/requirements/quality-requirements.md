@@ -15,7 +15,7 @@ How well the factory must work. The security properties come from the
 | [QUAL-008](#qual-008-traceability) | Traceability | Implemented | Requirement files, the index, `traceability.md`, Gherkin tags, the ADR index and the arc42 §9 decision log agree, and all twelve arc42 sections exist (DocumentationTests). |
 | [QUAL-009](#qual-009-readable-for-workshop-participants) | Readable for workshop participants | Accepted | Small classes, plain dependency injection, XML doc comments on extension points. |
 | [QUAL-010](#qual-010-transport-and-sensitive-data) | Transport and sensitive data | Accepted | HTTPS only outside demo mode. Trajectories and run reports are stored with restricted file permissions and are never exposed without authentication. |
-| [QUAL-011](#qual-011-coverage-gate) | Coverage gate | Implemented | Total line and branch coverage of `src/` stays at or above the thresholds in `Factory.Tests.csproj` (94% line, 85% branch since ADR-0018); `dotnet test -p:CollectCoverage=true` fails below them. Thresholds only go up. |
+| [QUAL-011](#qual-011-coverage-gate) | Coverage gate | Implemented | Total line and branch coverage of `src/` stays at or above the thresholds in `Factory.Tests.csproj` (94% line, 85% branch since ADR-0025); `dotnet test -p:CollectCoverage=true` fails below them. Thresholds only go up. |
 
 ## QUAL-001: Executors never hold tokens
 
@@ -61,7 +61,7 @@ replayed (ADR-0008).
 ## QUAL-008: Traceability
 
 `tests/Factory.Tests/Documentation/DocumentationTests.cs` runs with every `dotnet test`.
-Since ADR-0017 it also checks the arc42 set under `docs/architecture/arc42/`:
+Since ADR-0024 it also checks the arc42 set under `docs/architecture/arc42/`:
 all twelve sections exist, and every ADR has exactly one row in the §9
 decision log with the ADR's own status and date.
 
@@ -76,10 +76,10 @@ orchestrator's own HTTPS and file permissions follow in milestone 9.
 
 ## QUAL-011: Coverage gate
 
-Source: ADR-0017 (aligning the factory with the team's other
+Source: ADR-0024 (aligning the factory with the team's other
 requirements-first repositories). Measured with `coverlet.msbuild` over the
 five `Factory.*` src assemblies; EF Core migrations and generated code
 (`[GeneratedCode]`, `[CompilerGenerated]`) are left out, and so is `tools/`.
 CI runs the gate on every push and pull request. A change may raise the
-thresholds, never lower them. They started at 88% line / 76% branch (ADR-0017) and were raised to 94% / 85% with the page tests of ADR-0018. Known gaps are listed
+thresholds, never lower them. They started at 88% line / 76% branch (ADR-0024) and were raised to 94% / 85% with the page tests of ADR-0025. Known gaps are listed
 in arc42 §11.

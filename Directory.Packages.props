@@ -8,9 +8,9 @@
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageVersion Include="Reqnroll.xUnit" Version="3.3.4" />
-    <!-- Coverage gate of the test project (QUAL-011, ADR-0017). MIT, published 2026-09-27. -->
+    <!-- Coverage gate of the test project (QUAL-011, ADR-0024). MIT, published 2026-09-27. -->
     <PackageVersion Include="coverlet.msbuild" Version="10.1.0" />
-    <!-- Component tests of the Blazor pages (ADR-0018). MIT, published 2026-11-10. -->
+    <!-- Component tests of the Blazor pages (ADR-0025). MIT, published 2026-11-10. -->
     <PackageVersion Include="bunit" Version="2.15.2" />
     <!-- Reads factory/*.yaml (ADR-0008). MIT, published 2026-06-26. -->
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />

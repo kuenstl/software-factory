@@ -25,7 +25,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
 | `samples/demo-repo` | The repository agents change in demo mode. |
 | `teamcity/` | The AI build configuration (Kotlin DSL) and the agent script it runs; setup in `docs/teamcity.md`. |
-| `.github/workflows/` | CI: format check, tests with the coverage gate, demo repository tests (ADR-0017). |
+| `.github/workflows/` | CI: format check, tests with the coverage gate, demo repository tests (ADR-0024). |
 | `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
 | `PRODUCT.md`, `DESIGN.md` | Product truth and the UI's design system (light UI, Künstl green; ADR-0011). Read `DESIGN.md` before changing a page. |
 | `docs/` | [Brief](docs/IMPLEMENTATION.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture (arc42)](docs/architecture/arc42/), [API notes](docs/api-notes.md), [risks](docs/architecture/arc42/11-risks-and-technical-debt.md). |

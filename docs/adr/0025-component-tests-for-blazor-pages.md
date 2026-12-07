@@ -1,4 +1,4 @@
-# ADR-0018: Component tests for the Blazor pages with bUnit
+# ADR-0025: Component tests for the Blazor pages with bUnit
 
 - **Status:** Accepted
 - **Date:** 2026-11-24
@@ -6,7 +6,7 @@
 
 ## Context
 
-When the coverage gate was added (ADR-0017), the least-covered code was in
+When the coverage gate was added (ADR-0024), the least-covered code was in
 the Blazor pages' event handlers. That covers sending an answer, approving a
 draft, planning runs, and accepting or posting a finding.
 `WebApplicationFactory` tests only see the pages' first server-side render.

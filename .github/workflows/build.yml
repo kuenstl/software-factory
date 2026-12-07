@@ -1,4 +1,4 @@
-# CI (ADR-0017): format check, the full test suite with the coverage gate
+# CI (ADR-0024): format check, the full test suite with the coverage gate
 # (QUAL-011), and the demo repository's own tests. Same commands as AGENTS.md.
 name: Build
 

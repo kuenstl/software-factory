@@ -39,10 +39,10 @@ tools (`ToolPolicy`).
 `Factory.Core/Outbound/OutboundWriter` performs and audits every outbound
 write, failures included. The audit log is `EfAuditLog` (REQ-009).
 
-## Testing (ADR-0005, ADR-0017)
+## Testing (ADR-0005, ADR-0024)
 
 One xUnit project, `tests/Factory.Tests`: unit tests per folder, Reqnroll
 features under `Acceptance/Features` tagged `@REQ-###`, `ArchitectureTests`,
 `DocumentationTests` (QUAL-008), `WebApplicationFactory` tests in demo
-mode, and bUnit component tests of the pages (`Web/Pages`, ADR-0018). `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` adds the
+mode, and bUnit component tests of the pages (`Web/Pages`, ADR-0025). `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` adds the
 coverage gate (QUAL-011).

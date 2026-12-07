@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Factory.Tests.Support;
 
 /// <summary>
-/// Renders one Blazor page with bUnit against the services of a demo-mode app (ADR-0018),
+/// Renders one Blazor page with bUnit against the services of a demo-mode app (ADR-0025),
 /// so its event handlers run against the same fakes as the acceptance scenarios.
 /// The signed-in user is the demo user.
 /// </summary>

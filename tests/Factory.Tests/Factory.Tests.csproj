@@ -6,7 +6,7 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <!--
-    Coverage gate (QUAL-011, ADR-0017). Off by default so a plain `dotnet test` stays fast;
+    Coverage gate (QUAL-011, ADR-0024). Off by default so a plain `dotnet test` stays fast;
     `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` measures src/ and fails below the thresholds.
     Thresholds ratchet: raise them when coverage rises, never lower them to go green.
     Left out: EF Core migrations (scaffolded) and compiler/source-generated code ([GeneratedRegex], Razor).

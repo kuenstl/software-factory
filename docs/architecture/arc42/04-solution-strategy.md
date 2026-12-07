@@ -8,4 +8,4 @@
 | Behaviour by configuration, not code | Versioned `factory/` folder (prompts, run types, risk zones) | ADR-0008 |
 | Rules stay testable | Pure rules in Core (refinement state machine, planner, guard, review rules); I/O at the edges | ADR-0012, ADR-0013, ADR-0014 |
 | One audited write path | `OutboundWriter` performs and audits every outbound write | ADR-0012, QUAL-006 |
-| Requirements stay true | Requirements, Gherkin, traceability, ADRs and arc42 checked by `DocumentationTests`; coverage gated | ADR-0005, ADR-0017 |
+| Requirements stay true | Requirements, Gherkin, traceability, ADRs and arc42 checked by `DocumentationTests`; coverage gated | ADR-0005, ADR-0024 |
