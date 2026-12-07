@@ -324,3 +324,13 @@ export function mergePieces(tokens: Token[], segments: Segment[]): Piece[] {
 
   return pieces;
 }
+
+/** Tokens of every line of a plain piece of code, such as a hunk's context; block comments carry over. */
+export function highlightText(text: string, language: Language | null): Token[][] {
+  let state = START;
+  return text.replace(/\r/g, '').split('\n').map((line) => {
+    const result = tokenizeLine(line, language, state);
+    state = result.state;
+    return result.tokens;
+  });
+}

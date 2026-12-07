@@ -803,12 +803,12 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 .diff mark { color: inherit; border-radius: 2px; }
 .diff .added mark { background: var(--diff-added-word); }
 .diff .removed mark { background: var(--diff-removed-word); }
-.diff .tok-keyword { color: var(--syntax-keyword); }
-.diff .tok-type, .diff .tok-tag { color: var(--syntax-type); }
-.diff .tok-string { color: var(--syntax-string); }
-.diff .tok-number { color: var(--syntax-number); }
-.diff .tok-comment { color: var(--syntax-comment); font-style: italic; }
-.diff .tok-key { color: var(--syntax-key); }
+.tok-keyword { color: var(--syntax-keyword); }
+.tok-type, .tok-tag { color: var(--syntax-type); }
+.tok-string { color: var(--syntax-string); }
+.tok-number { color: var(--syntax-number); }
+.tok-comment { color: var(--syntax-comment); font-style: italic; }
+.tok-key { color: var(--syntax-key); }
 .diff-raw { margin: 0; padding: 0.75rem 1.125rem; border-top: 1px solid var(--border); overflow-x: auto; font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; }
 .diff-findings { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface); font-family: var(--font-sans); font-size: var(--text-md); line-height: 1.5; }
 

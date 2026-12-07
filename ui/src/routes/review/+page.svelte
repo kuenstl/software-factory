@@ -2,6 +2,7 @@
   import { invalidateAll } from '$app/navigation';
   import { tick } from 'svelte';
   import { attempt, send } from '#lib/api.ts';
+  import CodeBlock from '#lib/components/CodeBlock.svelte';
   import DiffView from '#lib/components/DiffView.svelte';
   import { fileList, step } from '#lib/diff.ts';
   import { plural, tierText } from '#lib/format.ts';
@@ -263,7 +264,7 @@
                 <details class="hunk-code">
                   <summary>Context and spec section</summary>
                   <h3>{hunk.contextName.length > 0 ? `Context: ${hunk.contextName}` : 'Context'}</h3>
-                  <pre>{hunk.context}</pre>
+                  <CodeBlock path={hunk.filePath} text={hunk.context} />
                   <h3>Spec section given to the reviewer</h3>
                   <pre>{hunk.specSection}</pre>
                 </details>

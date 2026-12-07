@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseHunk } from './diff';
-import { highlightLines, languageOf, mergePieces, tokenizeLine, type Token } from './syntax';
+import { highlightLines, highlightText, languageOf, mergePieces, tokenizeLine, type Token } from './syntax';
 
 const kinds = (tokens: Token[]) => tokens.filter((t) => t.kind !== 'plain').map((t) => [t.kind, t.text]);
 const cs = languageOf('src/Acme.Thermostat/Thermostat.cs');
@@ -162,6 +162,18 @@ describe('review findings on the tokenizer', () => {
       ['keyword', 'ForEach'],
       ['keyword', 'in'],
       ['keyword', 'If']
+    ]);
+  });
+});
+
+describe('highlightText', () => {
+  it('highlightText_WhenABlockCommentSpansLines_ShouldCarryItOver', () => {
+    const lines = highlightText('/* a\nb */ int c;', cs);
+
+    expect(lines[0]).toEqual([{ text: '/* a', kind: 'comment' }]);
+    expect(kinds(lines[1])).toEqual([
+      ['comment', 'b */'],
+      ['keyword', 'int']
     ]);
   });
 });
