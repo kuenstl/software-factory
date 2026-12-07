@@ -1,0 +1,69 @@
+<script lang="ts">
+  import MilestoneNotice from '#lib/components/MilestoneNotice.svelte';
+  import { clock, tally } from '#lib/format.ts';
+  import type { PageData } from './$types';
+
+  let { data }: { data: PageData } = $props();
+  const health = $derived(data.health);
+</script>
+
+<svelte:head><title>Health &amp; settings · Software Factory</title></svelte:head>
+
+<header class="page-head">
+  <h1>Health &amp; settings</h1>
+  <p class="lead">How the factory is wired, and whether its configuration in <code>factory/</code> is valid.</p>
+</header>
+<MilestoneNotice feature="Connectivity checks and token expiry" milestone={9} requirement="REQ-008" />
+
+<section aria-labelledby="wiring-heading">
+  <h2 id="wiring-heading">Wiring</h2>
+  <div class="table-wrap">
+    <table class="table keyed" id="wiring">
+      <tbody>
+        <tr><th>Mode</th><td>{health.mode}</td></tr>
+        <tr><th>Jira</th><td>{health.jira}</td></tr>
+        <tr><th>Bitbucket</th><td>{health.bitbucket}</td></tr>
+        <tr><th>TeamCity</th><td>{health.teamCity}</td></tr>
+        <tr><th>Executors</th><td>{health.executors.join(', ')}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="config-heading">
+  <h2 id="config-heading">Factory configuration</h2>
+  <div class="table-wrap">
+    <table class="table keyed" id="factory-config">
+      <tbody>
+        <tr><th>Folder</th><td><code>{health.configDirectory}</code></td></tr>
+        <tr><th>Commit</th><td><code>{health.configCommit ?? '—'}</code></td></tr>
+        <tr>
+          <th>Status</th>
+          <td>
+            {#if health.configValid}
+              <span class="state filled">Valid</span>
+            {:else}
+              <span class="state bad">{tally(health.configProblems.length, 'problem', 'problems')}</span>
+            {/if}
+          </td>
+        </tr>
+        {#if health.configValid}
+          <tr><th>Run types</th><td>{health.runTypes.join(', ')}</td></tr>
+        {/if}
+        {#if health.night}
+          <tr>
+            <th>Night</th>
+            <td>{clock(health.night.start)}–{clock(health.night.end)}, at most {health.night.maxRunsPerNight} runs, {health.night.maxParallelRuns} in parallel</td>
+          </tr>
+        {/if}
+      </tbody>
+    </table>
+  </div>
+  {#if !health.configValid}
+    <ul class="problems" id="config-problems">
+      {#each health.configProblems as problem, i (i)}
+        <li><code>{problem}</code></li>
+      {/each}
+    </ul>
+  {/if}
+</section>

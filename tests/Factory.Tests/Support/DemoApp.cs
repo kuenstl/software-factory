@@ -15,6 +15,9 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   /// <summary>A factory/ folder other than this repository's, e.g. a broken copy.</summary>
   public string? ConfigDirectory { get; init; }
 
+  /// <summary>A built web UI (REQ-020) other than <c>wwwroot/ui</c>.</summary>
+  public string? UiDirectory { get; init; }
+
   /// <summary>Registers the CopilotSdkExecutor (it is never started in tests).</summary>
   public bool CopilotSdkEnabled { get; init; }
 
@@ -43,6 +46,11 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     if (CopilotSdkEnabled)
     {
       builder.UseSetting("Factory:Executors:CopilotSdk:Enabled", "true");
+    }
+
+    if (UiDirectory is not null)
+    {
+      builder.UseSetting("Factory:UiDirectory", UiDirectory);
     }
 
     if (ConfigDirectory is not null)

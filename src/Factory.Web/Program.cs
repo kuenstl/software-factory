@@ -45,6 +45,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseWebUi();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -53,6 +54,7 @@ app.MapStaticAssets().AllowAnonymous();
 app.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous();
 app.MapBundleLinks();
 app.MapFactoryApi();
+app.MapWebUi();
 app.MapRazorComponents<App>()
   .AddInteractiveServerRenderMode();
 
