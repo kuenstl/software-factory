@@ -205,7 +205,7 @@ describe('second review findings on the tokenizer', () => {
 
 describe('highlightText with line numbers', () => {
   it('highlightText_WhenLinesStartWithTheirNumber_ShouldKeepTheNumberApart', () => {
-    const [line] = highlightText('35:     int a = 1;', cs);
+    const [line] = highlightText('35:     int a = 1;', cs, true);
 
     expect(line.number).toBe('35: ');
     expect(kinds(line.tokens)).toEqual([
@@ -222,12 +222,44 @@ describe('Markdown specs', () => {
     expect(tokenizeLine('### Rule 1: The target is lowered at night', md).tokens).toEqual([{ text: '### Rule 1: The target is lowered at night', kind: 'key' }]);
   });
 
-  it('tokenizeLine_WhenGivenAGherkinBullet_ShouldMarkTheMarkerStepWordsAndCode', () => {
+  it('tokenizeLine_WhenGivenAGherkinBullet_ShouldMarkTheMarkerTheLeadingStepWordAndCode', () => {
     expect(kinds(tokenizeLine('- Given a target of 20 °C, when it is `05:59`, Then it is 17', md).tokens)).toEqual([
       ['tag', '- '],
       ['keyword', 'Given'],
-      ['string', '`05:59`'],
-      ['keyword', 'Then']
+      ['string', '`05:59`']
+    ]);
+  });
+});
+
+describe('third review findings on the tokenizer', () => {
+  const md = languageOf('spec.md');
+
+  it('highlightText_WhenNotNumbered_ShouldKeepATimeAtTheStartOfALine', () => {
+    const [line] = highlightText('06:30 lowers the target', md);
+
+    expect(line.number).toBe('');
+    expect(line.tokens.map((t) => t.text).join('')).toBe('06:30 lowers the target');
+  });
+
+  it('tokenizeLine_WhenGivenAFeatureFile_ShouldMarkCommentsTagsAndStepWords', () => {
+    const feature = languageOf('tests/Acceptance/Features/ReviewDiffView.feature');
+
+    expect(kinds(tokenizeLine('# language: en', feature).tokens)).toEqual([['comment', '# language: en']]);
+    expect(kinds(tokenizeLine('@REQ-021 @slow', feature).tokens)).toEqual([
+      ['tag', '@REQ-021'],
+      ['tag', '@slow']
+    ]);
+    expect(kinds(tokenizeLine('  Scenario Outline: Every hunk', feature).tokens)).toEqual([
+      ['keyword', 'Scenario'],
+      ['keyword', 'Outline']
+    ]);
+  });
+
+  it('tokenizeLine_WhenProseUsesAStepWordMidLine_ShouldNotMarkIt', () => {
+    expect(kinds(tokenizeLine('But the boiler keeps its minimum. And it never stops.', md).tokens)).toEqual([['keyword', 'But']]);
+    expect(kinds(tokenizeLine('- Given a target, Then it is lowered', md).tokens)).toEqual([
+      ['tag', '- '],
+      ['keyword', 'Given']
     ]);
   });
 });

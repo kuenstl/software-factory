@@ -274,7 +274,7 @@
                 <details class="hunk-code">
                   <summary>Context and spec section</summary>
                   <h3>{hunk.contextName.length > 0 ? `Context: ${hunk.contextName}` : 'Context'}</h3>
-                  <CodeBlock path={hunk.filePath} text={hunk.context} />
+                  <CodeBlock path={hunk.filePath} text={hunk.context} numbered />
                   <h3>Spec section given to the reviewer</h3>
                   <CodeBlock path="spec.md" text={hunk.specSection} />
                 </details>

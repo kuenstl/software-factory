@@ -36,6 +36,10 @@ export interface Language {
   backtick?: 'escaped' | 'raw';
   /** A quote right after a letter or digit is text, as in `don't` (shell words, YAML values). */
   quotesOnlyBetweenWords?: boolean;
+  /** `@name` is a tag (Gherkin). */
+  atTags?: boolean;
+  /** Keywords count only as a line's first words, after any list marker (Gherkin and Markdown step words). */
+  keywordsAtLineStart?: boolean;
 }
 
 const words = (list: string) => new Set(list.split(/\s+/).filter(Boolean));
@@ -64,7 +68,7 @@ const POWERSHELL = words(`begin break catch class continue data do dynamicparam 
   function if in param process return switch throw trap try until using var while`);
 const LITERALS = words('true false null yes no on off');
 /** Gherkin step words, as specs write them in Markdown (REQ-002). */
-const GHERKIN = words('Feature Rule Background Scenario Example Examples Given When Then And But');
+const GHERKIN = words('Feature Rule Background Scenario Outline Example Examples Given When Then And But');
 
 const code = (
   name: string,
@@ -87,7 +91,8 @@ const LANGUAGES: Record<string, Language> = {
   yaml: { name: 'YAML', family: 'yaml', lineComments: ['#'], block: null, keywords: LITERALS, pascalTypes: false, commentAfterSpace: true, quotesOnlyBetweenWords: true },
   xml: { name: 'XML', family: 'xml', lineComments: [], block: ['<!--', '-->'], keywords: new Set(), pascalTypes: false },
   json: { name: 'JSON', family: 'json', lineComments: [], block: null, keywords: LITERALS, pascalTypes: false },
-  md: { name: 'Markdown', family: 'markdown', lineComments: [], block: null, keywords: GHERKIN, pascalTypes: false }
+  feature: code('Gherkin', GHERKIN, false, ['#'], null, { commentAfterSpace: true, atTags: true, keywordsAtLineStart: true }),
+  md: { name: 'Markdown', family: 'markdown', lineComments: [], block: null, keywords: GHERKIN, pascalTypes: false, keywordsAtLineStart: true }
 };
 
 const EXTENSIONS: Record<string, string> = {
@@ -97,7 +102,7 @@ const EXTENSIONS: Record<string, string> = {
   yml: 'yaml', yaml: 'yaml',
   xml: 'xml', csproj: 'xml', props: 'xml', targets: 'xml', runsettings: 'xml', config: 'xml', xaml: 'xml', svg: 'xml', resx: 'xml', nuspec: 'xml',
   json: 'json',
-  md: 'md', markdown: 'md', feature: 'md'
+  md: 'md', markdown: 'md', feature: 'feature'
 };
 
 /** The language of a file by its extension; `null` when it is not known, and the lines stay plain. */
@@ -161,6 +166,14 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
   let { inBlock, inTag } = state;
   let i = 0;
   const atLineStart = (at: number) => text.slice(0, at).trim().length === 0;
+  /** Whether only white space, a list marker and other keywords come before `at`. */
+  const stepPosition = (at: number) =>
+    !language.keywordsAtLineStart ||
+    text
+      .slice(0, at)
+      .replace(/^\s*([-*+]|\d+\.)\s/, '')
+      .split(/\s+/)
+      .every((w) => w.length === 0 || language.keywords.has(w));
 
   while (i < text.length) {
     const rest = text.slice(i);
@@ -200,7 +213,7 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
           : span
             ? [span[0], 'string']
             : word
-              ? [word[0], language.keywords.has(word[0]) ? 'keyword' : 'plain']
+              ? [word[0], language.keywords.has(word[0]) && stepPosition(i) ? 'keyword' : 'plain']
               : [text[i], 'plain'];
       push(tokens, found, kind);
       i += found.length;
@@ -284,12 +297,19 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
       continue;
     }
 
+    const tag = language.atTags ? /^@[\w-]+/.exec(rest) : null;
+    if (tag) {
+      push(tokens, tag[0], 'tag');
+      i += tag[0].length;
+      continue;
+    }
+
     const word = IDENTIFIER.exec(rest);
     if (word) {
       const name = word[0];
       const bare = name.replace(/^[@$]/, '');
       const lookup = language.ignoreCase ? bare.toLowerCase() : bare;
-      const kind: TokenKind = language.keywords.has(lookup) || language.keywords.has(name)
+      const kind: TokenKind = (language.keywords.has(lookup) || language.keywords.has(name)) && stepPosition(i)
         ? 'keyword'
         : language.pascalTypes && /^[A-Z][a-z0-9]/.test(bare) && language.family === 'code'
           ? 'type'
@@ -367,12 +387,13 @@ export interface NumberedLine {
 
 /**
  * Tokens of every line of a plain piece of code, such as a hunk's context; block comments carry over.
- * A leading `<number>: ` is kept apart, so the line number is not read as code.
+ * With `numbered`, a leading `<number>: ` (the orchestrator's context format) is kept apart, so it is
+ * not read as code; without it a line such as `06:30 …` in a spec stays whole.
  */
-export function highlightText(text: string, language: Language | null): NumberedLine[] {
+export function highlightText(text: string, language: Language | null, numbered = false): NumberedLine[] {
   let state = START;
   return text.replace(/\r/g, '').split('\n').map((line) => {
-    const number = /^\s*\d+: ?/.exec(line)?.[0] ?? '';
+    const number = numbered ? (/^\s*\d+: ?/.exec(line)?.[0] ?? '') : '';
     const result = tokenizeLine(line.slice(number.length), language, state);
     state = result.state;
     return { number, tokens: result.tokens };

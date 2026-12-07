@@ -2,9 +2,9 @@
 <script lang="ts">
   import { highlightText, languageOf } from '#lib/syntax.ts';
 
-  let { path, text }: { path: string; text: string } = $props();
+  let { path, text, numbered = false }: { path: string; text: string; /** Lines start with `<number>: `, as the hunk's context does. */ numbered?: boolean } = $props();
 
-  const lines = $derived(highlightText(text, languageOf(path)));
+  const lines = $derived(highlightText(text, languageOf(path), numbered));
 </script>
 
 <pre class="code-block">{#each lines as line, i (i)}{#if i > 0}{'\n'}{/if}{#if line.number}<span class="ln">{line.number}</span>{/if}{#each line.tokens as token, t (t)}{#if token.kind === 'plain'}{token.text}{:else}<span class="tok-{token.kind}">{token.text}</span>{/if}{/each}{/each}</pre>
