@@ -1,0 +1,40 @@
+# CI (ADR-0024): format check, the full test suite with the coverage gate
+# (QUAL-011), and the demo repository's own tests. Same commands as AGENTS.md.
+name: Build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Some tests create git commits in temporary repositories.
+      - name: Git identity for test repositories
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@localhost"
+
+      - name: Restore
+        run: dotnet restore SoftwareFactory.sln
+
+      # Migrations are scaffolded by `dotnet ef` and left as generated.
+      - name: Format check
+        run: dotnet format SoftwareFactory.sln --verify-no-changes --no-restore --exclude src/Factory.Persistence/Migrations
+
+      - name: Tests with coverage gate (QUAL-011)
+        run: dotnet test SoftwareFactory.sln --no-restore -p:CollectCoverage=true
+
+      - name: Demo repository tests
+        run: dotnet test samples/demo-repo/Acme.Thermostat.sln

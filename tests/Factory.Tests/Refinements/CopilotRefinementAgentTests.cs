@@ -55,4 +55,30 @@ public sealed class CopilotRefinementAgentTests : IDisposable
 
     Assert.Equal(new AgentTurn("Which files?", "src/A.cs"), turn);
   }
+
+  [Theory]
+  [InlineData(RefinementStep.Idea, "Step: idea.")]
+  [InlineData(RefinementStep.Why, "Step: why.")]
+  [InlineData(RefinementStep.Rules, "Step: rules.")]
+  [InlineData(RefinementStep.Examples, "Step: examples for the rule")]
+  [InlineData(RefinementStep.Plan, "Step: plan.")]
+  [InlineData(RefinementStep.Done, "The conversation is finished.")]
+  public void Prompt_WhenBuiltForAStep_ShouldNameThatStep(RefinementStep step, string expected) =>
+    Assert.Contains(expected, CopilotRefinementAgent.Prompt(Prompt(step)));
+
+  [Theory]
+  [InlineData("{\"question\": \"Who?\"")]
+  [InlineData("{not json}")]
+  [InlineData("{\"suggestion\": \"only a suggestion\"}")]
+  [InlineData("[1, 2] {\"question\": 3}")]
+  public void Parse_WhenTheJsonHasNoUsableQuestion_ShouldUseTheTextAsTheQuestion(string message) =>
+    Assert.Equal(new AgentTurn(message, ""), CopilotRefinementAgent.Parse(message, Prompt()));
+
+  [Fact]
+  public void Parse_WhenTheAgentSaysNothing_ShouldAskAboutTheStep() =>
+    Assert.Equal(new AgentTurn("What should I know about why?", ""), CopilotRefinementAgent.Parse(null, Prompt()));
+
+  [Fact]
+  public void Parse_WhenTheJsonHasNoSuggestion_ShouldProposeNothing() =>
+    Assert.Equal(new AgentTurn("Who?", ""), CopilotRefinementAgent.Parse("{\"question\": \"Who?\", \"suggestion\": 5}", Prompt()));
 }

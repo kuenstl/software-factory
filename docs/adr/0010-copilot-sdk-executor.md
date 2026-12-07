@@ -40,7 +40,7 @@ token, and executors must never hold one.
   runtime's tool names, which are not a documented contract; kept as a later
   hardening once verified.
 - Running the agent in a container: stronger isolation, not available on the
-  customer's Windows VM; recorded as RISK-001 in [docs/risks.md](../risks.md).
+  customer's Windows VM; recorded as RISK-001 in [arc42 §11](../architecture/arc42/11-risks-and-technical-debt.md).
 
 ## Consequences
 

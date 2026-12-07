@@ -1,4 +1,4 @@
-# Risks and technical debt
+# 11. Risks and technical debt
 
 Knowingly accepted shortcuts and open risks. Identifiers are never reused.
 
@@ -14,3 +14,17 @@ Knowingly accepted shortcuts and open risks. Identifiers are never reused.
 | RISK-008 | The Copilot SDK passes `GitHubToken` to the CLI process through an environment variable (documented for the SDK's Java client; the .NET package could not be inspected). Whether the CLI hides it from the agent's shell commands, as `--secret-env-vars` does on TeamCity, is not verified, so `dotnet test` in a CopilotSdkExecutor session may see the Copilot token. | The token is a guarded secret: the factory refuses to publish it (ADR-0018). | Check with a logged-in run (docs/copilot-executor.md); if the shell sees it, pass `--secret-env-vars` through the SDK's CLI arguments once that option is verified for SDK 1.0.34. |
 | RISK-009 | Git isolation needs git 2.32 or later (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`); an older git reads `~/.gitconfig` again. Hosts that relied on global git settings for pushes (proxy, CA) must move them to `Factory:Bitbucket:GitConfig`. | `GIT_CONFIG_COUNT` already needed git 2.31. | Check the git version at startup on the health page (REQ-008). |
 | RISK-010 | Desktop hosting (ADR-0020) will put the API on a loopback port. Without more checks any web page could reach it through DNS rebinding, and every local process of the user can read the token file. | Not shipped yet: today the backend runs in demo mode with the demo sign-in limited to this machine, and every API write needs the `X-Factory-Request` header (REQ-019). | Per-start token, loopback `Host` check and CORS for the Tauri origins only before the desktop app ships (REQ-017 AC3, AC4). |
+
+## Technical debt: test coverage (QUAL-011)
+
+Coverage of `src/` was 88.5% line / 76.3% branch when the gate was added
+(ADR-0024). It was 94.9% / 86.1% after the page tests of ADR-0025, fell below the
+gate with the API and hardening code merged from main, and is 94.9% / 86.8% with the
+tests of the diff reader, the API after a night and the secret checks. The gate
+is set at 94% / 85%. What remains uncovered:
+
+| Area | Why | Next step |
+| --- | --- | --- |
+| `CopilotSdkRuntime` | Runs only against the live Copilot service (manual check in docs/copilot-executor.md) | Stays outside automated tests |
+| Connector error branches (`JiraClient`, `BitbucketClient`, `RestCalls`) | Recordings cover the documented responses, not every malformed one | Add recordings when a real server shows a new shape |
+| Review board "earlier findings" | Needs a review whose diff no longer contains a decided finding's file | Page test once the demo has such a patch |

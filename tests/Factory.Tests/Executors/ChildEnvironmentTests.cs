@@ -38,4 +38,13 @@ public class ChildEnvironmentTests
   [Fact]
   public void VariableName_WhenASecretIsNamed_ShouldBeOneTheChildEnvironmentRemoves() =>
     Assert.True(ChildEnvironment.IsSecret(EnvironmentSecretProvider.VariableName("bitbucket-token")));
+
+  [Fact]
+  public void Current_WhenRead_ShouldHoldThisProcesssVariablesWithoutSecrets()
+  {
+    var current = ChildEnvironment.Current();
+
+    Assert.NotEmpty(current);
+    Assert.DoesNotContain(current.Keys, ChildEnvironment.IsSecret);
+  }
 }
