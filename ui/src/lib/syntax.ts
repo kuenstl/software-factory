@@ -16,7 +16,7 @@ export interface Piece extends Token {
   changed: boolean;
 }
 
-type Family = 'code' | 'yaml' | 'xml' | 'json';
+type Family = 'code' | 'yaml' | 'xml' | 'json' | 'markdown';
 
 /** How one language is read. */
 export interface Language {
@@ -63,6 +63,8 @@ const SHELL = words(`if then else elif fi case esac for while until do done in f
 const POWERSHELL = words(`begin break catch class continue data do dynamicparam else elseif end exit filter finally for foreach
   function if in param process return switch throw trap try until using var while`);
 const LITERALS = words('true false null yes no on off');
+/** Gherkin step words, as specs write them in Markdown (REQ-002). */
+const GHERKIN = words('Feature Rule Background Scenario Example Examples Given When Then And But');
 
 const code = (
   name: string,
@@ -84,7 +86,8 @@ const LANGUAGES: Record<string, Language> = {
   ps1: code('PowerShell', POWERSHELL, false, ['#'], ['<#', '#>'], { ignoreCase: true }),
   yaml: { name: 'YAML', family: 'yaml', lineComments: ['#'], block: null, keywords: LITERALS, pascalTypes: false, commentAfterSpace: true, quotesOnlyBetweenWords: true },
   xml: { name: 'XML', family: 'xml', lineComments: [], block: ['<!--', '-->'], keywords: new Set(), pascalTypes: false },
-  json: { name: 'JSON', family: 'json', lineComments: [], block: null, keywords: LITERALS, pascalTypes: false }
+  json: { name: 'JSON', family: 'json', lineComments: [], block: null, keywords: LITERALS, pascalTypes: false },
+  md: { name: 'Markdown', family: 'markdown', lineComments: [], block: null, keywords: GHERKIN, pascalTypes: false }
 };
 
 const EXTENSIONS: Record<string, string> = {
@@ -93,7 +96,8 @@ const EXTENSIONS: Record<string, string> = {
   java: 'java', kt: 'kt', kts: 'kt', go: 'go', py: 'py', sh: 'sh', bash: 'sh', ps1: 'ps1', psm1: 'ps1',
   yml: 'yaml', yaml: 'yaml',
   xml: 'xml', csproj: 'xml', props: 'xml', targets: 'xml', runsettings: 'xml', config: 'xml', xaml: 'xml', svg: 'xml', resx: 'xml', nuspec: 'xml',
-  json: 'json'
+  json: 'json',
+  md: 'md', markdown: 'md', feature: 'md'
 };
 
 /** The language of a file by its extension; `null` when it is not known, and the lines stay plain. */
@@ -181,6 +185,26 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
     if (comment && (!language.commentAfterSpace || i === 0 || /\s/.test(text[i - 1]))) {
       push(tokens, rest, 'comment');
       break;
+    }
+
+    if (language.family === 'markdown') {
+      // Headings and list markers at the start, `code` spans, and Gherkin step words; the rest is prose.
+      const heading = i === 0 ? /^#{1,6}\s.*$/.exec(text) : null;
+      const bullet = atLineStart(i) ? /^([-*+]|\d+\.)\s/.exec(rest) : null;
+      const span = /^`[^`]*`/.exec(rest);
+      const word = /^\w+/.exec(rest);
+      const [found, kind]: [string, TokenKind] = heading
+        ? [heading[0], 'key']
+        : bullet
+          ? [bullet[0], 'tag']
+          : span
+            ? [span[0], 'string']
+            : word
+              ? [word[0], language.keywords.has(word[0]) ? 'keyword' : 'plain']
+              : [text[i], 'plain'];
+      push(tokens, found, kind);
+      i += found.length;
+      continue;
     }
 
     if (language.family === 'xml') {

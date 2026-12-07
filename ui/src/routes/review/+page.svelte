@@ -276,7 +276,7 @@
                   <h3>{hunk.contextName.length > 0 ? `Context: ${hunk.contextName}` : 'Context'}</h3>
                   <CodeBlock path={hunk.filePath} text={hunk.context} />
                   <h3>Spec section given to the reviewer</h3>
-                  <pre>{hunk.specSection}</pre>
+                  <CodeBlock path="spec.md" text={hunk.specSection} />
                 </details>
               {/if}
             </li>

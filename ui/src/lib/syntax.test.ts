@@ -214,3 +214,20 @@ describe('highlightText with line numbers', () => {
     ]);
   });
 });
+
+describe('Markdown specs', () => {
+  const md = languageOf('spec.md');
+
+  it('tokenizeLine_WhenGivenAHeading_ShouldMarkTheWholeLine', () => {
+    expect(tokenizeLine('### Rule 1: The target is lowered at night', md).tokens).toEqual([{ text: '### Rule 1: The target is lowered at night', kind: 'key' }]);
+  });
+
+  it('tokenizeLine_WhenGivenAGherkinBullet_ShouldMarkTheMarkerStepWordsAndCode', () => {
+    expect(kinds(tokenizeLine('- Given a target of 20 °C, when it is `05:59`, Then it is 17', md).tokens)).toEqual([
+      ['tag', '- '],
+      ['keyword', 'Given'],
+      ['string', '`05:59`'],
+      ['keyword', 'Then']
+    ]);
+  });
+});
