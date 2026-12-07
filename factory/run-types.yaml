@@ -6,7 +6,7 @@
 # protectedPaths:    the patch guard rejects changes under these paths (milestone 6)
 # skills:            files under skills/ copied into the bundle's skills/ folder
 # budget:            overrides the defaults in budgets.yaml
-# taskLoop:          run as small tasks with a review per task (REQ-017, ADR-0017):
+# taskLoop:          run as small tasks with a review per task (REQ-026, ADR-0026):
 #                    maxTasks (default 8), maxFixRounds per task (default 2; 0 reviews without fixing).
 #                    Instructions live in task-loop/. Runs on the fake and copilot-sdk executors.
 runTypes:

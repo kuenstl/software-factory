@@ -7,7 +7,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.TaskLoop;
 
-/// <summary>REQ-017 AC2: the Copilot-backed planner reads untrusted JSON and delimits its inputs.</summary>
+/// <summary>REQ-026 AC2: the Copilot-backed planner reads untrusted JSON and delimits its inputs.</summary>
 public class CopilotTaskPlannerTests
 {
   private static readonly PlannedTask Night = new(1, "The target is lowered at night", "Lower the target, one test for each example:\n- when it is 23:00, then 17 °C\n- when it is 05:59, then 17 °C", []);

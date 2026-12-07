@@ -20,4 +20,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-014](functional/REQ-014-executors.md) | Executors | Implemented | 4, 8 |
 | [REQ-015](functional/REQ-015-connectors.md) | Real connectors | Implemented | 2 |
 | [REQ-016](functional/REQ-016-needs-you-overview.md) | "Needs you" overview | Implemented | UI |
-| [REQ-017](functional/REQ-017-task-loop.md) | Implementation in small tasks with a review per task | Implemented | 9 |
+| [REQ-026](functional/REQ-026-task-loop.md) | Implementation in small tasks with a review per task | Implemented | 9 |

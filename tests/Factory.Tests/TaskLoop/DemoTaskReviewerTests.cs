@@ -7,7 +7,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.TaskLoop;
 
-/// <summary>REQ-017 AC11: the demo task reviewer finds the thermostat deviations in a task diff.</summary>
+/// <summary>REQ-026 AC11: the demo task reviewer finds the thermostat deviations in a task diff.</summary>
 public class DemoTaskReviewerTests
 {
   private static readonly PlannedTask Night = new(1, "The target is lowered at night", "Lower the target, one test for each example:\n- when it is 23:00, then 17 °C\n- when it is 05:59, then 17 °C", []);

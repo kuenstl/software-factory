@@ -5,7 +5,7 @@ using Factory.Core.TaskLoop;
 namespace Factory.Executors.Copilot;
 
 /// <summary>
-/// The task loop's planner backed by a fresh Copilot session with no tools (REQ-017 AC2).
+/// The task loop's planner backed by a fresh Copilot session with no tools (REQ-026 AC2).
 /// Ticket, spec and impact files reach the prompt only as delimited data (QUAL-004); the
 /// answer is untrusted and read field by field.
 /// </summary>

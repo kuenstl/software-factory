@@ -1,6 +1,6 @@
 namespace Factory.Core.TaskLoop;
 
-/// <summary>What happens to a task after its last allowed review (REQ-017 AC6).</summary>
+/// <summary>What happens to a task after its last allowed review (REQ-026 AC6).</summary>
 public enum TaskOutcome
 {
   /// <summary>Spec compliant, no critical or important finding.</summary>
@@ -13,7 +13,7 @@ public enum TaskOutcome
   Failed,
 }
 
-/// <summary>The task loop's rules and ledger lines (REQ-017 AC5–AC7). Pure.</summary>
+/// <summary>The task loop's rules and ledger lines (REQ-026 AC5–AC7). Pure.</summary>
 public static class TaskLoopRules
 {
   /// <summary>A review that is not spec compliant or has a critical or important finding starts a fix round.</summary>
@@ -33,7 +33,7 @@ public static class TaskLoopRules
 
   public static string ImplementedLine(int task, int round) => $"Task {task}: implemented (round {round})";
 
-  /// <summary>The session's tests passed and it changed nothing (REQ-017 AC3).</summary>
+  /// <summary>The session's tests passed and it changed nothing (REQ-026 AC3).</summary>
   public static string NoChangeLine(int task, int round) => $"Task {task}: no change (round {round})";
 
   /// <summary>E.g. <c>Task 1: review: not spec compliant, 2 important</c>.</summary>
@@ -49,7 +49,7 @@ public static class TaskLoopRules
   /// <summary>
   /// E.g. <c>Task 1: fix round 1/2 (2 addressed, 0 open)</c>, after the round's re-review. A finding of the last
   /// round is addressed when the re-review no longer reports it (same file and text); a blocking finding the
-  /// re-review reports for the first time is new (REQ-017 AC7).
+  /// re-review reports for the first time is new (REQ-026 AC7).
   /// </summary>
   public static string FixRoundLine(int task, int round, int maxRounds, IReadOnlyList<TaskFinding> previous, TaskReview review)
   {

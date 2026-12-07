@@ -8,7 +8,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of TaskLoop.feature (REQ-017).</summary>
+/// <summary>Step bindings of TaskLoop.feature (REQ-026).</summary>
 [Binding]
 public sealed class TaskLoopSteps(DemoContext demo)
 {

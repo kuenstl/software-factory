@@ -2,7 +2,7 @@ using Factory.Core.TaskLoop;
 
 namespace Factory.Tests.TaskLoop;
 
-/// <summary>REQ-017 AC5–AC7: when a fix round starts, what the cap decides, and the ledger lines.</summary>
+/// <summary>REQ-026 AC5–AC7: when a fix round starts, what the cap decides, and the ledger lines.</summary>
 public class TaskLoopRulesTests
 {
   private static readonly TaskFinding Minor = new(TaskFindingSeverity.Minor, "a.cs", 3, "name");

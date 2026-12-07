@@ -18,7 +18,7 @@ public static partial class PromptTemplate
   /// <summary>Placeholders whose values come from the configuration or are validated (ticket keys).</summary>
   public static readonly IReadOnlySet<string> TrustedPlaceholders = new HashSet<string> { "ticket.key", "definitionOfDone", "testCommand", "runType", "promptVersion" };
 
-  /// <summary>Placeholders only the task loop's implementer template knows (REQ-017); they come from model output, so they are untrusted.</summary>
+  /// <summary>Placeholders only the task loop's implementer template knows (REQ-026); they come from model output, so they are untrusted.</summary>
   public static readonly IReadOnlySet<string> TaskUntrustedPlaceholders = new HashSet<string> { "task.title", "task.brief", "findings" };
 
   /// <summary>Placeholders only the task loop's implementer template knows, set by the orchestrator.</summary>

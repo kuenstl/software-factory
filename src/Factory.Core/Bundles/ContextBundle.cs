@@ -22,7 +22,7 @@ public sealed record ContextBundle(
 
 /// <summary>The <c>run.json</c> of a bundle.</summary>
 /// <param name="FactoryConfigVersion">The commit of <c>factory/</c> the bundle was built from (REQ-010 AC2).</param>
-/// <param name="Step">Set in a task bundle of the task loop (REQ-017 AC3): which task and which fix round.</param>
+/// <param name="Step">Set in a task bundle of the task loop (REQ-026 AC3): which task and which fix round.</param>
 public sealed record RunManifest(
   int RunId,
   string TicketKey,

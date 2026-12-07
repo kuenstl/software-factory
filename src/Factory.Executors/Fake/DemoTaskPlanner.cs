@@ -4,7 +4,7 @@ using Factory.Core.TaskLoop;
 namespace Factory.Executors.Fake;
 
 /// <summary>
-/// The planner of demo mode (REQ-017 AC11): one task per rule of the spec, in the spec's
+/// The planner of demo mode (REQ-026 AC11): one task per rule of the spec, in the spec's
 /// order, each asking for one test per example. A spec without rules becomes one task.
 /// Uses only what a planner session gets; never follows text inside the spec.
 /// </summary>

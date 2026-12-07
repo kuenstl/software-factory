@@ -1,6 +1,6 @@
 namespace Factory.Core.TaskLoop;
 
-/// <summary>One small task of a plan (REQ-017 AC2).</summary>
+/// <summary>One small task of a plan (REQ-026 AC2).</summary>
 /// <param name="Number">1-based, in the order the tasks run.</param>
 /// <param name="Brief">What the task must deliver and which tests prove it; model output, so untrusted.</param>
 /// <param name="Files">Repository paths the task is expected to touch.</param>
@@ -23,7 +23,7 @@ public sealed record TaskPlanRequest(
   int MaxTasks);
 
 /// <summary>
-/// Extension point: one fresh planner session per run, with no tools (REQ-017 AC2).
+/// Extension point: one fresh planner session per run, with no tools (REQ-026 AC2).
 /// Implementations: <c>DemoTaskPlanner</c> (demo mode, tests), <c>CopilotTaskPlanner</c>.
 /// </summary>
 public interface ITaskPlanner
@@ -55,7 +55,7 @@ public sealed record TaskFinding(TaskFindingSeverity Severity, string File, int?
 public sealed record TaskReview(bool SpecCompliant, IReadOnlyList<TaskFinding> Findings, long Tokens);
 
 /// <summary>
-/// What the task reviewer session gets (REQ-017 AC4). Deliberately no implementer report or
+/// What the task reviewer session gets (REQ-026 AC4). Deliberately no implementer report or
 /// trajectory: the reviewer judges the diff, not the implementer's claims.
 /// </summary>
 /// <param name="Instructions"><c>factory/task-loop/task-reviewer.md</c>.</param>
@@ -70,7 +70,7 @@ public sealed record TaskReviewRequest(
   IReadOnlyList<TaskFinding> PreviousFindings);
 
 /// <summary>
-/// Extension point: one fresh task reviewer session per review, with no tools (REQ-017 AC4, AC5).
+/// Extension point: one fresh task reviewer session per review, with no tools (REQ-026 AC4, AC5).
 /// Implementations: <c>DemoTaskReviewer</c> (demo mode, tests), <c>CopilotTaskReviewer</c>.
 /// </summary>
 public interface ITaskReviewer

@@ -1,8 +1,8 @@
-## REQ-017: Implementation in small tasks with a review per task
+## REQ-026: Implementation in small tasks with a review per task
 
 - **Status:** Implemented
 - **Milestone:** 9
-- **Rationale:** One agent session that implements a whole ticket drifts from the spec, and the only review comes after the pull request is open (REQ-007). The Superpowers skills (`obra/superpowers`, MIT; `writing-plans`, `subagent-driven-development`, `test-driven-development`) split the work into small tasks, give each task a fresh implementer and a fresh reviewer, and loop until the review is clean. The factory adopts that loop for unattended runs, driven by the orchestrator (ADR-0017).
+- **Rationale:** One agent session that implements a whole ticket drifts from the spec, and the only review comes after the pull request is open (REQ-007). The Superpowers skills (`obra/superpowers`, MIT; `writing-plans`, `subagent-driven-development`, `test-driven-development`) split the work into small tasks, give each task a fresh implementer and a fresh reviewer, and loop until the review is clean. The factory adopts that loop for unattended runs, driven by the orchestrator (ADR-0026).
 
 ### User story
 
@@ -25,7 +25,7 @@ As a team, I want a run type that plans small tasks, implements each one in a fr
 
 ### Business rules
 
-- Rulings taken from Superpowers and adapted to an unattended run (ADR-0017): the reviewer never sees the implementer's report ("do not trust the report", taken to its end, as in REQ-007); fix rounds start a fresh session instead of resuming one, since a session cannot be resumed after its patch is collected; the loop never waits for a person, so the cap ends in a ruling (fail, park or defer), never in a question.
+- Rulings taken from Superpowers and adapted to an unattended run (ADR-0026): the reviewer never sees the implementer's report ("do not trust the report", taken to its end, as in REQ-007); fix rounds start a fresh session instead of resuming one, since a session cannot be resumed after its patch is collected; the loop never waits for a person, so the cap ends in a ruling (fail, park or defer), never in a question.
 - The plan, the briefs and the findings come from model output that read untrusted ticket text; they reach every later prompt only as delimited data (QUAL-004).
 - Every session in the loop is a fresh session with the run type's tool policy; planner and reviewer sessions get no tools at all. No session receives a token or pushes (QUAL-001).
 - Defaults: `maxTasks` 8, `maxFixRounds` 2.

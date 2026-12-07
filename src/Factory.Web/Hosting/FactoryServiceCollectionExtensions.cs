@@ -64,7 +64,7 @@ public static class FactoryServiceCollectionExtensions
     // The risk-based review (REQ-007): the Copilot reviewer when enabled, else the demo reviewer.
     services.AddSingleton<ReviewService>();
     services.AddSingleton<IPatchedFiles, GitPatchedFiles>();
-    // The task loop (REQ-017): planner and task reviewer are Copilot sessions when enabled, else the demo ones.
+    // The task loop (REQ-026): planner and task reviewer are Copilot sessions when enabled, else the demo ones.
     services.AddSingleton<TaskLoopRunner>();
     services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, Path.Combine(dataDirectory, "mirror")));
 

@@ -4,7 +4,7 @@ namespace Factory.Executors.Copilot;
 
 /// <summary>
 /// One fresh Copilot session with no tools at all: the model reads only the prompt and
-/// answers in text. Used by the task loop's planner and reviewer (REQ-017).
+/// answers in text. Used by the task loop's planner and reviewer (REQ-026).
 /// </summary>
 internal static class NoToolsSession
 {

@@ -5,7 +5,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.TaskLoop;
 
-/// <summary>REQ-017 AC3, AC5: the bundle of one task session, built from the run's bundle.</summary>
+/// <summary>REQ-026 AC3, AC5: the bundle of one task session, built from the run's bundle.</summary>
 public sealed class TaskBundlesTests : IDisposable
 {
   private readonly TempDirectory _temp = new();

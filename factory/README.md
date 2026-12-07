@@ -14,7 +14,7 @@ edits). The health page shows the validation result.
 | `skills/` | Skill files copied into a run's bundle |
 | `refinement/` | Refinement agent instructions and the spec template (milestone 5) |
 | `review/` | Reviewer instructions and review skills (milestone 7) |
-| `task-loop/` | Planner, implementer and task reviewer of the task loop (REQ-017); required when a run type has `taskLoop` |
+| `task-loop/` | Planner, implementer and task reviewer of the task loop (REQ-026); required when a run type has `taskLoop` |
 
 Every prompt template needs the sections `## Goal`, `## Constraints`,
 `## Definition of done` and `## When blocked`. Placeholders:

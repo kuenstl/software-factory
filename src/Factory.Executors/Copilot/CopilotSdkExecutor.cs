@@ -50,7 +50,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, CopilotSdkOptions 
     if (status == ExecutionStatus.Succeeded)
     {
       tests = await TestCommand.RunAsync(workspace.Path, manifest.TestCommand, options.TestTimeout, ct);
-      // In a task loop a session may rightly change nothing: earlier tasks did it, or it disputes a finding (REQ-017 AC3).
+      // In a task loop a session may rightly change nothing: earlier tasks did it, or it disputes a finding (REQ-026 AC3).
       var emptyIsFailure = manifest.Step is null;
       status = patch.Length == 0 && questions.Count > 0 ? ExecutionStatus.Blocked
         : tests.Failed > 0 || (patch.Length == 0 && emptyIsFailure) ? ExecutionStatus.Failed

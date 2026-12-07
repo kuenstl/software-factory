@@ -19,7 +19,7 @@ Short on purpose; decisions and their alternatives are in [adr/](adr/).
   No project references; YamlDotNet is its only package (ADR-0008).
 - **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog`.
 - **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/`, `TeamCity/`, shared `Http/`) and the fakes in `Fakes/` (ADR-0007).
-- **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010), `TeamCityExecutor` (Copilot CLI on a TeamCity agent; ADR-0015, `teamcity/`, docs/teamcity.md). `tools/Factory.CopilotCheck` is the manual check. `TaskLoop/TaskLoopRunner` runs a task loop run type on an executor (ADR-0017).
+- **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010), `TeamCityExecutor` (Copilot CLI on a TeamCity agent; ADR-0015, `teamcity/`, docs/teamcity.md). `tools/Factory.CopilotCheck` is the manual check. `TaskLoop/TaskLoopRunner` runs a task loop run type on an executor (ADR-0026).
 - **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`. The UI follows `DESIGN.md` (ADR-0009).
 
 Enforced by `tests/Factory.Tests/Architecture/ArchitectureTests.cs`:
@@ -46,7 +46,7 @@ password parameter), and returns its result as artifacts.
 
 ## Task loop
 
-A run type with `taskLoop` (REQ-017, ADR-0017) replaces the single executor call
+A run type with `taskLoop` (REQ-026, ADR-0026) replaces the single executor call
 by the loop of the Superpowers skills, with the orchestrator as the controller:
 
 ```

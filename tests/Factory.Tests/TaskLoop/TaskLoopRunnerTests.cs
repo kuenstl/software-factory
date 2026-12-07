@@ -7,7 +7,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.TaskLoop;
 
-/// <summary>REQ-017: the loop of plan, task sessions, task reviews and fix rounds, on a real git repository.</summary>
+/// <summary>REQ-026: the loop of plan, task sessions, task reviews and fix rounds, on a real git repository.</summary>
 public sealed class TaskLoopRunnerTests : IAsyncLifetime
 {
   private readonly FactoryConfigCopy _copy = new();

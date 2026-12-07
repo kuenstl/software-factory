@@ -1,8 +1,8 @@
-# ADR-0017: Small tasks with a review per task, driven by the orchestrator (Superpowers task loop)
+# ADR-0026: Small tasks with a review per task, driven by the orchestrator (Superpowers task loop)
 
 - **Status:** Accepted
 - **Date:** 2026-11-23
-- **Requirements:** REQ-017, REQ-007, REQ-014, QUAL-001, QUAL-004; AGENTS.md rules 4–6
+- **Requirements:** REQ-026, REQ-007, REQ-014, QUAL-001, QUAL-004; AGENTS.md rules 4–6
 
 ## Context
 

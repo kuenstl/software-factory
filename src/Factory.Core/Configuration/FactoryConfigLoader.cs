@@ -64,7 +64,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, taskLoop), []);
   }
 
-  // Required only when a run type is a task loop (REQ-017); the implementer template is checked like a run prompt.
+  // Required only when a run type is a task loop (REQ-026); the implementer template is checked like a run prompt.
   private static TaskLoopDocuments? ReadTaskLoop(string directory, List<ConfigProblem> problems)
   {
     string? Read(string file)

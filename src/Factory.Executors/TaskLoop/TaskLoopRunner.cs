@@ -8,7 +8,7 @@ using Factory.Executors.Fake;
 
 namespace Factory.Executors.TaskLoop;
 
-/// <summary>What one task loop run needs (REQ-017).</summary>
+/// <summary>What one task loop run needs (REQ-026).</summary>
 /// <param name="Executor">The run's executor; every task session runs on it.</param>
 /// <param name="Bundle">The run's bundle; task bundles are derived from it.</param>
 /// <param name="Workspace">The run's workspace; the loop keeps its checkouts and task bundles under its path.</param>
@@ -23,8 +23,8 @@ public sealed record TaskLoopRequest(
   IReadOnlyList<string> AcceptanceCriteria);
 
 /// <summary>
-/// Runs a ticket as small tasks, as Superpowers' subagent-driven development does (REQ-017,
-/// ADR-0017): a fresh planner session splits the spec into tasks; each task gets a fresh
+/// Runs a ticket as small tasks, as Superpowers' subagent-driven development does (REQ-026,
+/// ADR-0026): a fresh planner session splits the spec into tasks; each task gets a fresh
 /// implementer session on the run's executor and then a fresh reviewer session; open findings
 /// start fix rounds up to the run type's cap. Accepted task changes are committed to a local
 /// loop repository, so the next session clones a checkout that already holds them and its patch
@@ -34,7 +34,7 @@ public sealed record TaskLoopRequest(
 /// </summary>
 public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer, TimeProvider time)
 {
-  /// <summary>The executors that clone from <see cref="WorkspaceInfo.SourceRepository"/>, which the loop points at its own repository (REQ-017 AC10).</summary>
+  /// <summary>The executors that clone from <see cref="WorkspaceInfo.SourceRepository"/>, which the loop points at its own repository (REQ-026 AC10).</summary>
   public static readonly IReadOnlyList<string> SupportedExecutors = [FakeExecutor.ExecutorName, CopilotSdkExecutor.ExecutorName];
 
   public const string PlannerSource = "planner";
@@ -60,7 +60,7 @@ public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer,
     }
     catch (OperationCanceledException)
     {
-      // The run's timeout (or a shutdown, which the caller tells apart) stops the loop; the ledger and the committed tasks stay (REQ-017 AC7).
+      // The run's timeout (or a shutdown, which the caller tells apart) stops the loop; the ledger and the committed tasks stay (REQ-026 AC7).
       state.Step("Stopped: the run's time is up");
       var patch = Directory.Exists(loop) ? await CumulativePatchAsync(loop, request.Workspace.BaseCommit, CancellationToken.None) : "";
       return state.Result(ExecutionStatus.TimedOut, patch, $"The task loop for {manifest.TicketKey} stopped after the run's timeout of {manifest.Budget.Timeout}.", Elapsed(started));
@@ -103,7 +103,7 @@ public sealed class TaskLoopRunner(ITaskPlanner planner, ITaskReviewer reviewer,
       TaskReview? review = null;
       for (var round = 0; round <= settings.MaxFixRounds; round++)
       {
-        // Each session gets only what is left of the run's budget (REQ-017 AC9).
+        // Each session gets only what is left of the run's budget (REQ-026 AC9).
         var budgeted = request.Bundle with { Manifest = manifest with { Budget = state.Remaining() } };
         var directory = Path.Combine(root, $"task-{task.Number}-round-{round}");
         var bundle = TaskBundles.Write(Path.Combine(root, "bundles", $"task-{task.Number}-round-{round}"), budgeted, task, plan.Tasks.Count, round, open, request.Documents, request.RunType);

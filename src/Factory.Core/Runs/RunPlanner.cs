@@ -27,14 +27,14 @@ public sealed record NightBudget(DateOnly Night, int Runs, int MaxRuns, long Tok
 /// <summary>Turns a plan request into runs, or refuses it (REQ-003). Pure.</summary>
 public static class RunPlanner
 {
-  /// <summary>Why a task loop run type cannot run on an executor (REQ-017 AC10); also the reason a run started that way fails.</summary>
+  /// <summary>Why a task loop run type cannot run on an executor (REQ-026 AC10); also the reason a run started that way fails.</summary>
   public static string TaskLoopNotSupported(string runType, string executor) =>
     $"Run type {runType} runs as a task loop, which executor {executor} does not support";
 
   /// <param name="approvedRefinements">Approved refinement id by ticket key.</param>
   /// <param name="executors">Names of the configured executors.</param>
   /// <param name="alreadyPlanned">Runs already planned for the same night.</param>
-  /// <param name="taskLoopExecutors">Executors that can run a task loop run type (REQ-017 AC10); <c>null</c>: all.</param>
+  /// <param name="taskLoopExecutors">Executors that can run a task loop run type (REQ-026 AC10); <c>null</c>: all.</param>
   public static PlanOutcome Plan(
     PlanRequest request,
     IReadOnlyDictionary<string, int> approvedRefinements,

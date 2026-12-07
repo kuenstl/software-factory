@@ -11,7 +11,7 @@ namespace Factory.Executors.Fake;
 /// (REQ-001). A ticket with a file <c>Fake/Patches/&lt;ticket key&gt;.diff</c>
 /// succeeds with that patch; any other ticket ends <see cref="ExecutionStatus.Blocked"/>
 /// with an open question, as a real agent should when it cannot proceed.
-/// In a task bundle of the task loop (REQ-017) it returns <c>&lt;key&gt;.task&lt;N&gt;.diff</c>
+/// In a task bundle of the task loop (REQ-026) it returns <c>&lt;key&gt;.task&lt;N&gt;.diff</c>
 /// (<c>.task&lt;N&gt;.fix&lt;R&gt;.diff</c> for fix round R); see <see cref="LoadTaskPatch"/>.
 /// </summary>
 public sealed class FakeExecutor : IExecutor

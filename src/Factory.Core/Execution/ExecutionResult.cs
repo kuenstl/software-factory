@@ -14,7 +14,7 @@ public enum ExecutionStatus
 /// <summary>What an executor returns for one bundle.</summary>
 /// <param name="Patch">Unified diff against <see cref="WorkspaceInfo.BaseCommit"/>; empty when nothing changed.</param>
 /// <param name="Trajectory">The agent's steps as JSON lines.</param>
-/// <param name="PremiumRequests">Premium requests the session used, when the executor knows; the task loop adds them up (REQ-017 AC9).</param>
+/// <param name="PremiumRequests">Premium requests the session used, when the executor knows; the task loop adds them up (REQ-026 AC9).</param>
 public sealed record ExecutionResult(
   ExecutionStatus Status,
   string Patch,

@@ -7,7 +7,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.TaskLoop;
 
-/// <summary>REQ-017 AC11: the demo planner plans one task per spec rule.</summary>
+/// <summary>REQ-026 AC11: the demo planner plans one task per spec rule.</summary>
 public class DemoTaskPlannerTests
 {
   [Fact]

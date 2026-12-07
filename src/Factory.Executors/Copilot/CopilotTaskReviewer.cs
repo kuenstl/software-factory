@@ -5,7 +5,7 @@ using Factory.Core.TaskLoop;
 namespace Factory.Executors.Copilot;
 
 /// <summary>
-/// The task loop's reviewer backed by a fresh Copilot session with no tools (REQ-017 AC4, AC5).
+/// The task loop's reviewer backed by a fresh Copilot session with no tools (REQ-026 AC4, AC5).
 /// It gets the brief, the spec, the acceptance criteria, the task's diff and the findings of the
 /// last round, all delimited (QUAL-004), and never the implementer's report. A missing or
 /// unreadable answer counts as "not spec compliant", so an unreviewed task never passes.

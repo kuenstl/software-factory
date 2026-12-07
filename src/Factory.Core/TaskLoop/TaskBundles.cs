@@ -7,7 +7,7 @@ using Factory.Core.Configuration;
 namespace Factory.Core.TaskLoop;
 
 /// <summary>
-/// Writes the bundle of one task session (REQ-017 AC3, AC5): the run's bundle files, plus
+/// Writes the bundle of one task session (REQ-026 AC3, AC5): the run's bundle files, plus
 /// <c>task-brief.md</c>, a prompt rendered from <c>task-loop/implementer.md</c> and a
 /// <c>run.json</c> that names the task and the fix round. The brief, the title and the
 /// findings come from model output and are delimited as untrusted data (QUAL-004).

@@ -5,7 +5,7 @@ using Factory.Core.TaskLoop;
 namespace Factory.Executors.Fake;
 
 /// <summary>
-/// The task reviewer of demo mode (REQ-017 AC11). It runs the thermostat checks of the
+/// The task reviewer of demo mode (REQ-026 AC11). It runs the thermostat checks of the
 /// <see cref="DemoHunkReviewer"/> on every hunk of the task's diff against the task's brief:
 /// a night end earlier than an example and an example without a test make the task not
 /// spec compliant, rated important. Uses only what a task reviewer session gets.
