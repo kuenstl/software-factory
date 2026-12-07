@@ -1,5 +1,6 @@
 @page "/refinement"
-@inject IDbContextFactory<FactoryDbContext> Contexts
+@using Factory.Web.Hosting
+@inject TicketQueries Tickets
 
 <PageTitle>Refine · Software Factory</PageTitle>
 
@@ -45,12 +46,7 @@ else
 
   protected override async Task OnInitializedAsync()
   {
-    await using var db = await Contexts.CreateDbContextAsync();
-    var tickets = await db.Tickets.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
-    var latest = (await db.Refinements.AsNoTracking().ToListAsync())
-      .GroupBy(r => r.TicketKey)
-      .ToDictionary(g => g.Key, g => g.MaxBy(r => r.Id)!.State);
-    _rows = tickets.Select(t => new Row(t, latest.TryGetValue(t.Key, out var s) ? s : null)).ToList();
+    _rows = (await Tickets.ListAsync()).Select(r => new Row(r.Ticket, r.State)).ToList();
   }
 
   internal static string StateName(RefinementState? state) => state switch

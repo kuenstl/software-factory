@@ -20,13 +20,13 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `src/Factory.Persistence` | EF Core + SQLite, migrations, audit log. |
 | `src/Factory.Connectors` | Jira, Bitbucket, TeamCity REST clients, git pusher and in-memory fakes (`Fakes/`, `DemoData`). Port contracts in `tests/.../Connectors/Contracts/`. |
 | `src/Factory.Executors` | Executors (`Fake/`, `Copilot/`, `TeamCity/`). Never references Connectors. Manual Copilot check: `tools/Factory.CopilotCheck` (docs/copilot-executor.md). |
-| `src/Factory.Web` | Blazor UI, composition root (`Hosting/FactoryServiceCollectionExtensions.cs`). |
+| `src/Factory.Web` | JSON API (`Api/`, REQ-019), Blazor UI until the Svelte UI replaces it (ADR-0019), composition root (`Hosting/FactoryServiceCollectionExtensions.cs`). Writes need the `X-Factory-Request` header. |
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
 | `samples/demo-repo` | The repository agents change in demo mode. |
 | `teamcity/` | The AI build configuration (Kotlin DSL) and the agent script it runs; setup in `docs/teamcity.md`. |
 | `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
 | `PRODUCT.md`, `DESIGN.md` | Product truth and the UI's design system (light UI, Künstl green; ADR-0011). Read `DESIGN.md` before changing a page. |
-| `docs/` | [Brief](docs/IMPLEMENTATION.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture](docs/architecture.md), [API notes](docs/api-notes.md), [risks](docs/risks.md). |
+| `docs/` | [Brief](docs/IMPLEMENTATION.md), [desktop app and server hosting](docs/desktop-and-server.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture](docs/architecture.md), [API notes](docs/api-notes.md), [risks](docs/risks.md). |
 
 ## Rules
 
