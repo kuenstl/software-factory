@@ -1,8 +1,8 @@
-## REQ-018: Refactoring runs
+## REQ-022: Refactoring runs
 
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
-- **Rationale:** Every workshop team takes one refactoring through all stations; a refactoring is judged by behaviour that did not change (ADR-0018).
+- **Rationale:** Every workshop team takes one refactoring through all stations; a refactoring is judged by behaviour that did not change (ADR-0023).
 
 ### User story
 

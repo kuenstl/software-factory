@@ -1,8 +1,8 @@
-## REQ-019: Time per station
+## REQ-023: Time per station
 
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
-- **Rationale:** The complete factory run of the workshop measures the time per station and names the bottleneck (ADR-0018).
+- **Rationale:** The complete factory run of the workshop measures the time per station and names the bottleneck (ADR-0023).
 
 ### User story
 

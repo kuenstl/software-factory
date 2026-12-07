@@ -20,8 +20,8 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-014](functional/REQ-014-executors.md) | Executors | Implemented | 4, 8 |
 | [REQ-015](functional/REQ-015-connectors.md) | Real connectors | Implemented | 2 |
 | [REQ-016](functional/REQ-016-needs-you-overview.md) | "Needs you" overview | Implemented | UI |
-| [REQ-017](functional/REQ-017-source-mirror.md) | Source mirror of the Bitbucket repository | Implemented | 9 |
-| [REQ-018](functional/REQ-018-refactoring-runs.md) | Refactoring runs | Implemented | Workshop 2026 |
-| [REQ-019](functional/REQ-019-station-times.md) | Time per station | Implemented | Workshop 2026 |
-| [REQ-020](functional/REQ-020-autonomy-levels.md) | Autonomy levels | Implemented | Workshop 2026 |
-| [REQ-021](functional/REQ-021-tech-debt-scan.md) | Tech-debt scan | Implemented | Workshop 2026 |
+| [REQ-021](functional/REQ-021-source-mirror.md) | Source mirror of the Bitbucket repository | Implemented | 9 |
+| [REQ-022](functional/REQ-022-refactoring-runs.md) | Refactoring runs | Implemented | Workshop 2026 |
+| [REQ-023](functional/REQ-023-station-times.md) | Time per station | Implemented | Workshop 2026 |
+| [REQ-024](functional/REQ-024-autonomy-levels.md) | Autonomy levels | Implemented | Workshop 2026 |
+| [REQ-025](functional/REQ-025-tech-debt-scan.md) | Tech-debt scan | Implemented | Workshop 2026 |

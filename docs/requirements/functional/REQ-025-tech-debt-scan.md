@@ -1,8 +1,8 @@
-## REQ-021: Tech-debt scan
+## REQ-025: Tech-debt scan
 
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
-- **Rationale:** Scaling out implementation includes a nightly tech-debt scan that feeds the backlog without touching the code (ADR-0018).
+- **Rationale:** Scaling out implementation includes a nightly tech-debt scan that feeds the backlog without touching the code (ADR-0023).
 
 ### User story
 
@@ -10,11 +10,11 @@ As a team, I want the factory to scan our code for tech debt at night and list w
 
 ### Acceptance criteria
 
-1. `factory/run-types.yaml` has a `tech-debt-scan` run type at autonomy `report` (REQ-020) with a prompt `prompts/tech-debt-scan/v1.md`; it may read and run the build and tests, but not write.
+1. `factory/run-types.yaml` has a `tech-debt-scan` run type at autonomy `report` (REQ-024) with a prompt `prompts/tech-debt-scan/v1.md`; it may read and run the build and tests, but not write.
 2. The prompt says what counts as tech debt and asks for one finding per bullet under `## Open questions`, worst first, each naming a file.
 3. A scan can be planned for any synced ticket; the demo Jira has the standing ticket ACME-106 for it.
 4. The morning report lists the open questions of succeeded report-level runs as findings, candidates for new tickets, and not as suggested improvements.
-5. A scan changes no file and writes nothing to Jira or Bitbucket (REQ-020 AC2).
+5. A scan changes no file and writes nothing to Jira or Bitbucket (REQ-024 AC2).
 6. In demo mode the FakeExecutor answers ACME-106 with a canned run report: real findings about the demo repository and no patch.
 
 ### Out of scope

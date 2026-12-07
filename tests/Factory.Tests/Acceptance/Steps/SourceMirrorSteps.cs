@@ -5,7 +5,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of SourceMirror.feature (REQ-017). A local bare repository stands in for Bitbucket.</summary>
+/// <summary>Step bindings of SourceMirror.feature (REQ-021). A local bare repository stands in for Bitbucket.</summary>
 [Binding]
 public sealed class SourceMirrorSteps : IDisposable
 {

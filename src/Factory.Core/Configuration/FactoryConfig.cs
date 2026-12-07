@@ -29,7 +29,7 @@ public sealed record FactoryConfig(
 }
 
 /// <summary>
-/// How far the factory takes a run of a run type on its own (REQ-020, ADR-0018). There is no
+/// How far the factory takes a run of a run type on its own (REQ-024, ADR-0023). There is no
 /// level above <see cref="PullRequest"/>: merging is always a person's decision.
 /// </summary>
 public enum Autonomy

@@ -1,4 +1,4 @@
-@REQ-020
+@REQ-024
 Feature: Autonomy levels
   Each run type says how far the factory takes a run on its own: only a
   report, a verified branch, or a pull request with review. Merging is

@@ -1,8 +1,8 @@
-# ADR-0018: Additions for the 2026 workshop agenda
+# ADR-0023: Additions for the 2026 workshop agenda
 
 - **Status:** Accepted
 - **Date:** 2026-11-25
-- **Requirements:** REQ-017, REQ-018, REQ-019, REQ-020, REQ-021, QUAL-001, QUAL-005
+- **Requirements:** REQ-021, REQ-022, REQ-023, REQ-024, REQ-025, QUAL-001, QUAL-005
 
 ## Context
 
@@ -25,26 +25,26 @@ This is that decision.
 
 Each addition takes the simplest form that serves the agenda block:
 
-1. **Source mirror (REQ-017).** Outside demo mode, `BitbucketSourceMirror` keeps a git working
+1. **Source mirror (REQ-021).** Outside demo mode, `BitbucketSourceMirror` keeps a git working
    copy in `<DataDirectory>/mirror`. Before each run and review it fetches the base branch with
    the orchestrator's Bitbucket token (the token reaches git only through `GIT_CONFIG_*`, as for
    pushing), checks it out detached and removes everything else in the folder. Executors,
    verification and the Copilot refinement agent read that folder and never need a token. Git
    runs with the ADR-0017 settings, in the mirror and in the pusher. The production mode itself
    still waits for Windows authentication and the secret providers (milestone 9).
-2. **Refactoring runs (REQ-018).** A `refactor` run type whose definition of done is
+2. **Refactoring runs (REQ-022).** A `refactor` run type whose definition of done is
    "behaviour unchanged": existing tests stay as they are and characterisation tests come
    first. The demo repository gets a `HeatingSchedule` without tests and the demo Jira a
    refactoring ticket for it, with a canned patch for the FakeExecutor.
-3. **Time per station (REQ-019).** Derived from timestamps the factory already stores
+3. **Time per station (REQ-023).** Derived from timestamps the factory already stores
    (refinement, planning, the run, the review); nothing new is measured. Work and waiting are
    shown apart, as in the value stream map of day 1; the bottleneck is the station with the
    longest median lead time.
-4. **Autonomy levels (REQ-020).** Each run type declares how far the factory may take a run on
+4. **Autonomy levels (REQ-024).** Each run type declares how far the factory may take a run on
    its own: `report` (no change to the code, findings only), `branch` (a verified branch, no
    pull request) or `pull-request` (today's behaviour and the default). There is no level
    above that: auto-merge stays out of scope.
-5. **Tech-debt scan (REQ-021).** A `tech-debt-scan` run type at autonomy `report`. It reads
+5. **Tech-debt scan (REQ-025).** A `tech-debt-scan` run type at autonomy `report`. It reads
    the repository and reports findings; the morning report lists them as candidates for new
    tickets. Like every run it is planned for a ticket (a standing one in the demo Jira); a
    report-level run does not need an approved refinement.

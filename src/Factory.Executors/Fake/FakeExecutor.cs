@@ -10,7 +10,7 @@ namespace Factory.Executors.Fake;
 /// (<c>samples/demo-repo</c>), without an agent. Used in demo mode and tests
 /// (REQ-001). A ticket with a file <c>Fake/Patches/&lt;ticket key&gt;.diff</c>
 /// succeeds with that patch; a ticket with a file <c>Fake/Reports/&lt;ticket key&gt;.md</c> (a run
-/// report, e.g. the tech-debt scan of ACME-106) succeeds with that report and no patch (REQ-021);
+/// report, e.g. the tech-debt scan of ACME-106) succeeds with that report and no patch (REQ-025);
 /// any other ticket ends <see cref="ExecutionStatus.Blocked"/>
 /// with an open question, as a real agent should when it cannot proceed.
 /// </summary>

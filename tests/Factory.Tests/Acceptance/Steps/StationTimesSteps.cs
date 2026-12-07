@@ -3,7 +3,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of StationTimes.feature (REQ-019).</summary>
+/// <summary>Step bindings of StationTimes.feature (REQ-023).</summary>
 [Binding]
 public sealed class StationTimesSteps(DemoContext demo)
 {

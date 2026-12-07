@@ -1,8 +1,8 @@
-## REQ-017: Source mirror of the Bitbucket repository
+## REQ-021: Source mirror of the Bitbucket repository
 
 - **Status:** Implemented
 - **Milestone:** 9
-- **Rationale:** Runs and reviews must start from the current code of the team's repository, without giving executors a token (ADR-0018, RISK-005).
+- **Rationale:** Runs and reviews must start from the current code of the team's repository, without giving executors a token (ADR-0023, RISK-005).
 
 ### User story
 

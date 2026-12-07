@@ -67,7 +67,7 @@ public class MorningReportTests
   [Fact]
   public void Build_WhenAReportLevelRunHasOpenQuestions_ShouldListThemAsFindingsNotSuggestions()
   {
-    // REQ-021 AC4: a scan's items are candidates for tickets, not advice for the prompt or spec.
+    // REQ-025 AC4: a scan's items are candidates for tickets, not advice for the prompt or spec.
     var scan = Run(1, "v1", RunStatus.Succeeded, 0, 0);
     scan.RunType = "tech-debt-scan";
     scan.Result!.OpenQuestions = ["src/A.cs: duplicated loop"];

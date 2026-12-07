@@ -38,7 +38,7 @@ public class RunPlannerTests
   [Fact]
   public void Plan_WhenTheRunTypeIsReportOnly_ShouldPlanATicketWithoutAnApprovedRefinement()
   {
-    // REQ-020 AC4: a report-level run changes nothing, so it needs no approved spec.
+    // REQ-024 AC4: a report-level run changes nothing, so it needs no approved spec.
     var config = Config() with { RunTypes = new Dictionary<string, Factory.Core.Configuration.RunTypeConfig> { ["implement-ticket"] = RunType() with { Autonomy = Factory.Core.Configuration.Autonomy.Report } } };
 
     var outcome = RunPlanner.Plan(Request(["ACME-103"], ["v2"]), Approved, config, ["fake"], 0);

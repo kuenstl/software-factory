@@ -48,7 +48,7 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<AttentionSource>();
     services.AddSingleton<OutboundWriter>();
     services.AddSingleton<RefinementService>();
-    // The mirror is always <DataDirectory>/mirror (REQ-017). Demo mode fills it from
+    // The mirror is always <DataDirectory>/mirror (REQ-021). Demo mode fills it from
     // SourceRepository; otherwise it is fetched from Bitbucket and the agents read it.
     var mirrorFolder = new SourceMirrorFolder(Path.Combine(dataDirectory, "mirror"));
     services.AddSingleton(mirrorFolder);
@@ -132,7 +132,7 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton(bitbucket);
     services.AddSingleton(teamCity);
     services.AddSingleton<IGitPusher, GitCliPusher>();
-    // The source mirror fetches with the orchestrator's Bitbucket token (REQ-017, ADR-0018).
+    // The source mirror fetches with the orchestrator's Bitbucket token (REQ-021, ADR-0023).
     var factory = Bind<FactoryOptions>(configuration, FactoryOptions.Section);
     var repo = new RepositoryRef(factory.BitbucketProjectKey, factory.BitbucketRepositorySlug);
     services.Replace(ServiceDescriptor.Singleton<ISourceMirror>(sp => new BitbucketSourceMirror(
@@ -192,5 +192,5 @@ public static class FactoryServiceCollectionExtensions
     configuration.GetSection(section).Get<T>() ?? new T();
 }
 
-/// <summary>Where the orchestrator keeps its source mirror: <c>&lt;DataDirectory&gt;/mirror</c> (REQ-017).</summary>
+/// <summary>Where the orchestrator keeps its source mirror: <c>&lt;DataDirectory&gt;/mirror</c> (REQ-021).</summary>
 public sealed record SourceMirrorFolder(string Path);

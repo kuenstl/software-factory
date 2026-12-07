@@ -126,7 +126,7 @@ public sealed class NightRunner(
     await using (var db = await contexts.CreateDbContextAsync(ct))
     {
       run = await db.Runs.AsNoTracking().SingleAsync(r => r.Id == runId, ct);
-      // Report-level runs may be planned without a refinement (REQ-020 AC4).
+      // Report-level runs may be planned without a refinement (REQ-024 AC4).
       refinement = run.RefinementId is { } refinementId ? await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == refinementId, ct) : null;
       ticket = await db.Tickets.AsNoTracking().SingleAsync(t => t.Key == run.TicketKey, ct);
     }
@@ -160,7 +160,7 @@ public sealed class NightRunner(
 
     if (runType.Autonomy == Autonomy.Report)
     {
-      // Nothing to verify or publish: the report is the result (REQ-020 AC2).
+      // Nothing to verify or publish: the report is the result (REQ-024 AC2).
       await FinishAsync(run.Id, RunStatus.Succeeded, result, ct);
       return;
     }
@@ -242,7 +242,7 @@ public sealed class NightRunner(
   /// <summary>
   /// Branch, pull request, Jira comment and the review request (REQ-005), all audited. The branch
   /// and the pull request are recorded on the result as soon as each exists. At autonomy
-  /// <see cref="Autonomy.Branch"/> it stops after the branch and names it in Jira (REQ-020 AC3).
+  /// <see cref="Autonomy.Branch"/> it stops after the branch and names it in Jira (REQ-024 AC3).
   /// </summary>
   private async Task PublishAsync(Run run, Ticket ticket, RunResult result, Autonomy autonomy, CancellationToken ct)
   {

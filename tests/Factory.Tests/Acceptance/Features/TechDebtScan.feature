@@ -1,4 +1,4 @@
-@REQ-021
+@REQ-025
 Feature: Tech-debt scan
   A report-level run reads the code and reports tech debt. It changes
   nothing and writes nothing outside the factory; the morning report lists

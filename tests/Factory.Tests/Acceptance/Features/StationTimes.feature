@@ -1,4 +1,4 @@
-@REQ-019
+@REQ-023
 Feature: Time per station
   The factory shows where a ticket's time goes, from refinement to review,
   with waiting and working apart, and names the bottleneck. Nothing new is

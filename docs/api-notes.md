@@ -84,7 +84,7 @@ and "Bearer Auth example for HTTP Git operations: `git clone -c http.extraHeader
 - Tried locally with git 2.43 against a bare repository; requires git on the orchestrator VM.
 - The project key is lower-cased in the clone URL, as in the documentation's example.
 
-### Keeping the source mirror (git over HTTPS, `BitbucketSourceMirror`, REQ-017)
+### Keeping the source mirror (git over HTTPS, `BitbucketSourceMirror`, REQ-021)
 
 Same clone URL and token header as pushing. Every git call of `GitRunner` (pusher and
 mirror) adds `-c core.hooksPath=/dev/null -c core.fsmonitor=false --no-replace-objects` (ADR-0017).

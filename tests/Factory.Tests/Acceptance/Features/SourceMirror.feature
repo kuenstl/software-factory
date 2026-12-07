@@ -1,4 +1,4 @@
-@REQ-017
+@REQ-021
 Feature: Source mirror of the Bitbucket repository
   Outside demo mode the orchestrator keeps a working copy of the team's
   repository. It fetches the base branch before every run and review, so

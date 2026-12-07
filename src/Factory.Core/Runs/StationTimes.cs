@@ -2,7 +2,7 @@ using Factory.Core.Domain;
 
 namespace Factory.Core.Runs;
 
-/// <summary>The stations a ticket passes through the factory (REQ-019), in order.</summary>
+/// <summary>The stations a ticket passes through the factory (REQ-023), in order.</summary>
 public enum Station
 {
   Refinement,
@@ -14,7 +14,7 @@ public enum Station
 
 /// <summary>
 /// The time one run spent at one station: <see cref="Wait"/> before the station started working
-/// on it, <see cref="Work"/> while it did (REQ-019 AC2).
+/// on it, <see cref="Work"/> while it did (REQ-023 AC2).
 /// </summary>
 public sealed record StationSpan(Station Station, TimeSpan Wait, TimeSpan Work)
 {
@@ -37,8 +37,8 @@ public sealed record StationSummary(Station Station, int Runs, TimeSpan MedianWa
 public sealed record StationReport(IReadOnlyList<TicketFlow> Flows, IReadOnlyList<StationSummary> Stations, Station? Bottleneck);
 
 /// <summary>
-/// Time per station and the bottleneck (REQ-019), derived from the timestamps the factory already
-/// stores (ADR-0018). Pure.
+/// Time per station and the bottleneck (REQ-023), derived from the timestamps the factory already
+/// stores (ADR-0023). Pure.
 /// </summary>
 public static class StationTimes
 {
@@ -69,7 +69,7 @@ public static class StationTimes
   /// Refinement: chat start to approval. Planning: approval to the run being planned (all waiting).
   /// Implementation: planned to started (waiting for the night or a slot), then the executor's own
   /// duration. Verification: the rest of the run (guard, verification, publishing). Review: run
-  /// finished to the AI review, when there is one (REQ-019 AC1).
+  /// finished to the AI review, when there is one (REQ-023 AC1).
   /// </summary>
   private static TicketFlow FlowOf(Run run, Domain.Refinement refinement, DateTimeOffset? reviewedAt)
   {

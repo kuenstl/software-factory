@@ -4,7 +4,7 @@ using Factory.Core.Secrets;
 namespace Factory.Connectors.Bitbucket;
 
 /// <summary>
-/// The orchestrator's local copy of the Bitbucket repository (REQ-017, ADR-0018). Before every run
+/// The orchestrator's local copy of the Bitbucket repository (REQ-021, ADR-0023). Before every run
 /// and review it fetches the base branch with the orchestrator's Bitbucket token and checks the
 /// working tree out at that commit, so executors, verification and the refinement agent read the
 /// current code without a token. The folder holds nothing but the mirror: local changes are

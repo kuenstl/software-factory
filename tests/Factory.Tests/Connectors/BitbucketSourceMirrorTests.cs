@@ -4,7 +4,7 @@ using Factory.Tests.Support;
 namespace Factory.Tests.Connectors;
 
 /// <summary>
-/// REQ-017: the source mirror against a local bare repository that stands in for Bitbucket.
+/// REQ-021: the source mirror against a local bare repository that stands in for Bitbucket.
 /// Each test has its own remote and mirror.
 /// </summary>
 public sealed class BitbucketSourceMirrorTests : IAsyncLifetime

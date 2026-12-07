@@ -6,7 +6,7 @@
 # protectedPaths:    the patch guard rejects changes under these paths (milestone 6)
 # skills:            files under skills/ copied into the bundle's skills/ folder
 # budget:            overrides the defaults in budgets.yaml
-# autonomy:          how far the factory takes a run on its own (REQ-020): report (findings
+# autonomy:          how far the factory takes a run on its own (REQ-024): report (findings
 #                    only, no change allowed, no approved spec needed), branch (verified branch,
 #                    no pull request) or pull-request (default: pull request and review)
 runTypes:

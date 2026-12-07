@@ -13,7 +13,7 @@ public sealed record Experiment(string Group, string TicketKey, IReadOnlyList<Re
 /// <summary>An open question turned into a suggested improvement (REQ-006 AC4, AC7).</summary>
 public sealed record Suggestion(string TicketKey, int RunId, string Question, string Target);
 
-/// <summary>An item a report-level run found, e.g. tech debt: a candidate for a new ticket (REQ-021 AC4).</summary>
+/// <summary>An item a report-level run found, e.g. tech debt: a candidate for a new ticket (REQ-025 AC4).</summary>
 public sealed record Finding(string TicketKey, int RunId, string RunType, string Text);
 
 public sealed record MorningReportData(DateOnly Night, IReadOnlyList<ReportRow> Rows, IReadOnlyList<Experiment> Experiments, IReadOnlyList<Suggestion> Suggestions, IReadOnlyList<Finding>? Findings = null)
@@ -27,7 +27,7 @@ public sealed record MorningReportData(DateOnly Night, IReadOnlyList<ReportRow> 
 /// <summary>Builds the morning report of one night from its runs (REQ-006). Pure.</summary>
 public static partial class MorningReport
 {
-  /// <param name="reportRunTypes">Run types at autonomy <c>report</c> (REQ-020): their open questions are findings.</param>
+  /// <param name="reportRunTypes">Run types at autonomy <c>report</c> (REQ-024): their open questions are findings.</param>
   public static MorningReportData Build(DateOnly night, IEnumerable<Run> runs, IReadOnlySet<string>? reportRunTypes = null)
   {
     reportRunTypes ??= new HashSet<string>();

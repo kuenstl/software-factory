@@ -61,7 +61,7 @@ public sealed class GitVerifierTests : IAsyncLifetime
   [Fact]
   public async Task VerifyAsync_WhenTheRefactoringKeepsTheBehaviour_ShouldPassTestsAndEveryHiddenScenario()
   {
-    // REQ-018: 5 demo tests, 15 + 1 + 2 characterisation test cases.
+    // REQ-022: 5 demo tests, 15 + 1 + 2 characterisation test cases.
     var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-105")!, "ACME-105");
 
     Assert.Equal((23, 0), (result.Tests.Passed, result.Tests.Failed));

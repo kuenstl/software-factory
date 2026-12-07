@@ -154,7 +154,7 @@ else
 
   private bool ReportOnly => _runTypes is not null && _runTypes[_runType].Autonomy == Factory.Core.Configuration.Autonomy.Report;
 
-  /// <summary>What a level means, in the planner's words (REQ-020 AC5).</summary>
+  /// <summary>What a level means, in the planner's words (REQ-024 AC5).</summary>
   private static string AutonomyText(Factory.Core.Configuration.Autonomy autonomy) => autonomy switch
   {
     Factory.Core.Configuration.Autonomy.Report => "The agent only reports findings; any change is rejected and nothing leaves the factory. No approved spec needed.",

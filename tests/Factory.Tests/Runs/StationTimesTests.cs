@@ -3,7 +3,7 @@ using Factory.Core.Runs;
 
 namespace Factory.Tests.Runs;
 
-/// <summary>REQ-019: time per station from stored timestamps.</summary>
+/// <summary>REQ-023: time per station from stored timestamps.</summary>
 public class StationTimesTests
 {
   private static readonly DateTimeOffset Monday = new(2026, 11, 23, 9, 0, 0, TimeSpan.Zero);

@@ -12,7 +12,7 @@ public class PatchGuardTests
   [Fact]
   public void Check_WhenTheRunTypeIsReportOnlyAndThePatchChangesAFile_ShouldReject()
   {
-    // REQ-020 AC2: autonomy report allows no change at all, not even a harmless one.
+    // REQ-024 AC2: autonomy report allows no change at all, not even a harmless one.
     var result = PatchGuard.Check(Diff("docs/notes.md", ["x"]), RunType() with { Autonomy = Autonomy.Report });
 
     Assert.Contains(result.Findings, f => f.Severity == GuardSeverity.Reject && f.Reason.Contains("runs at autonomy report, which allows no changes"));

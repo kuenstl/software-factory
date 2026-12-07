@@ -1,8 +1,8 @@
-## REQ-020: Autonomy levels
+## REQ-024: Autonomy levels
 
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
-- **Rationale:** The workshop decides per kind of work how far agents may go alone; the factory must make that decision explicit and enforce it (ADR-0018).
+- **Rationale:** The workshop decides per kind of work how far agents may go alone; the factory must make that decision explicit and enforce it (ADR-0023).
 
 ### User story
 

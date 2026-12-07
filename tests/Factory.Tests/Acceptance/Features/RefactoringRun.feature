@@ -1,4 +1,4 @@
-@REQ-018
+@REQ-022
 Feature: Refactoring runs
   A refactoring changes the structure of code, not its behaviour. The
   refactor run type pins the behaviour with characterisation tests first;
