@@ -92,4 +92,16 @@ describe('attempt', () => {
 
     expect(await attempt(() => send('POST', '/runs', {}, offline))).toBe('The factory cannot be reached. Is the backend running?');
   });
+
+  it('attempt_WhenTheAnswerIsNotJson_ShouldSayTheFactoryAnswered', async () => {
+    const proxy = fakeFetch(new Response('<html>Sign in</html>', { status: 200 }));
+
+    expect(await attempt(() => send('POST', '/runs', {}, proxy))).toBe('The factory answered, but not with JSON. Is a proxy in between?');
+  });
+
+  it('attempt_WhenTheWriteHasABug_ShouldThrowIt', async () => {
+    const bug = new Error('refinement is null');
+
+    await expect(attempt(async () => Promise.reject(bug))).rejects.toBe(bug);
+  });
 });

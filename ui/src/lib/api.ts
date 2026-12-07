@@ -61,15 +61,36 @@ function statusText(response: Response): string {
   return `The factory answered ${response.status}${response.statusText ? ' ' + response.statusText : ''}.`;
 }
 
+/** What a page shows when a request did not reach the backend (REQ-020 AC2). */
+export const UNREACHABLE = 'The factory cannot be reached. Is the backend running?';
+
+/** Whether a request failed before the backend answered: fetch rejects with a TypeError then. */
+export function isUnreachable(e: unknown): boolean {
+  return e instanceof TypeError;
+}
+
 /**
  * Runs a write for a page: `null` when it was done, else the reason the API or the network gave,
- * for the page to show next to the form (REQ-020 AC2).
+ * for the page to show next to the form (REQ-020 AC2). An answer that is not JSON names itself;
+ * any other error is a bug and is thrown on.
  */
 export async function attempt(write: () => Promise<unknown>): Promise<string | null> {
   try {
     await write();
     return null;
   } catch (e) {
-    return e instanceof ApiError ? e.message : 'The factory cannot be reached. Is the backend running?';
+    if (e instanceof ApiError) {
+      return e.message;
+    }
+
+    if (isUnreachable(e)) {
+      return UNREACHABLE;
+    }
+
+    if (e instanceof SyntaxError) {
+      return 'The factory answered, but not with JSON. Is a proxy in between?';
+    }
+
+    throw e;
   }
 }

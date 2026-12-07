@@ -75,16 +75,20 @@
     problem = null;
     let response: ReplyResponse | undefined;
     const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer })));
-    busy = false;
     if (refused !== null || !response) {
       problem = refused;
+      busy = false;
       return;
     }
 
     if (response.accepted) {
+      // Send stays off until the next question has loaded, so the answer cannot go twice.
       await invalidateAll();
+      busy = false;
       return;
     }
+
+    busy = false;
 
     // A refused answer keeps what was typed for an example, else offers the agent's suggestion again.
     const typed = answer;

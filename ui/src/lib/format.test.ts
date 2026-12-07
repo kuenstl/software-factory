@@ -7,7 +7,6 @@ import {
   REFINEMENT_STEPS,
   refinementAction,
   refinementLabel,
-  refinementName,
   runStateClass,
   scenarioScore,
   stepDone,
@@ -41,11 +40,6 @@ describe('format', () => {
   it('tally_WhenOneOrMany_ShouldPickTheWord', () => {
     expect(tally(1, 'ticket', 'tickets')).toBe('1 ticket');
     expect(tally(4, 'ticket', 'tickets')).toBe('4 tickets');
-  });
-
-  it('refinementName_WhenNotStarted_ShouldSayNotRefined', () => {
-    expect(refinementName(null)).toBe('Not refined');
-    expect(refinementName('Approved')).toBe('Approved');
   });
 
   it('runStateClass_WhenTheRunFailed_ShouldBeBad', () => {
