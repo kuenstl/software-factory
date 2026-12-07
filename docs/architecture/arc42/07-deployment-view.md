@@ -23,4 +23,5 @@ ADR-0003). The connectors themselves are wired and tested.
 
 `.github/workflows/build.yml` runs on every push and pull request: format
 check, the full test suite with the coverage gate (QUAL-011), and the demo
-repository's own tests (ADR-0024).
+repository's own tests (ADR-0024). A second job checks the Svelte UI: types,
+Vitest, and Playwright against the backend in demo mode (ADR-0026).

@@ -38,3 +38,53 @@ jobs:
 
       - name: Demo repository tests
         run: dotnet test samples/demo-repo/Acme.Thermostat.sln
+
+  # The Svelte UI (REQ-020, ADR-0026): types, Vitest, and Playwright against the
+  # backend in demo mode.
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      # Demo runs create git commits in their workspaces.
+      - name: Git identity for demo runs
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@localhost"
+
+      - name: Install
+        run: npm ci
+
+      - name: Types
+        run: npm run check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Browser
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests against demo mode
+        run: npm run e2e
+
+      - name: Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: ui/playwright-report
+          retention-days: 7

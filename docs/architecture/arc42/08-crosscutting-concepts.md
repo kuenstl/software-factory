@@ -39,10 +39,15 @@ tools (`ToolPolicy`).
 `Factory.Core/Outbound/OutboundWriter` performs and audits every outbound
 write, failures included. The audit log is `EfAuditLog` (REQ-009).
 
-## Testing (ADR-0005, ADR-0024)
+## Testing (ADR-0005, ADR-0024, ADR-0026)
 
 One xUnit project, `tests/Factory.Tests`: unit tests per folder, Reqnroll
 features under `Acceptance/Features` tagged `@REQ-###`, `ArchitectureTests`,
 `DocumentationTests` (QUAL-008), `WebApplicationFactory` tests in demo
 mode, and bUnit component tests of the pages (`Web/Pages`, ADR-0025). `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` adds the
 coverage gate (QUAL-011).
+
+The Svelte UI has Vitest tests of its modules (`ui/src/lib/*.test.ts`) and
+Playwright tests of the built UI in Chromium against the backend in demo mode
+(`ui/e2e`, `npm run e2e`, ADR-0026). A Playwright test fails on any error in the
+browser.

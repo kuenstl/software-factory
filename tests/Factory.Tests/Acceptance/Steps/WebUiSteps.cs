@@ -10,11 +10,16 @@ public sealed class WebUiSteps(DemoContext demo)
   /// <summary>Stands in for the output of <c>npm run build</c>: the tests never need Node.</summary>
   public const string BuiltIndex = "<!doctype html><title>Software Factory</title><div id=\"svelte\"></div>";
 
+  /// <summary>Stands in for a script of the built UI.</summary>
+  public const string BuiltScript = "export const start = 1;";
+
   [Given("the factory runs in demo mode with a built UI")]
   public void GivenDemoModeWithABuiltUi()
   {
     demo.Ui = new TempDirectory();
     File.WriteAllText(Path.Combine(demo.Ui.Path, "index.html"), BuiltIndex);
+    Directory.CreateDirectory(Path.Combine(demo.Ui.Path, "_app"));
+    File.WriteAllText(Path.Combine(demo.Ui.Path, "_app", "start.js"), BuiltScript);
     demo.App = new DemoApp { UiDirectory = demo.Ui.Path };
   }
 
@@ -37,6 +42,30 @@ public sealed class WebUiSteps(DemoContext demo)
 
   [When("the browser opens {word}")]
   public async Task WhenTheBrowserOpens(string path) => demo.Response = await demo.RequireApp().CreateClient().GetAsync(path);
+
+  [When("the browser opens {word} accepting gzip")]
+  public async Task WhenTheBrowserOpensAcceptingGzip(string path)
+  {
+    using var request = new HttpRequestMessage(HttpMethod.Get, path);
+    request.Headers.AcceptEncoding.ParseAdd("gzip, deflate, br");
+    demo.Response = await demo.RequireApp().CreateClient().SendAsync(request);
+  }
+
+  [Then("the response is the UI's script as JavaScript")]
+  public async Task ThenTheResponseIsTheScript()
+  {
+    Assert.True(demo.Response!.IsSuccessStatusCode, $"status {(int)demo.Response.StatusCode}");
+    Assert.Equal("text/javascript", demo.Response.Content.Headers.ContentType?.MediaType);
+    Assert.Equal(BuiltScript, await demo.Response.Content.ReadAsStringAsync());
+  }
+
+  [Then("^the backend project keeps ui out of its static web assets$")]
+  public void ThenTheProjectKeepsTheUiOutOfStaticWebAssets() =>
+    Assert.Contains("<Content Remove=\"wwwroot/ui/**\" />", UiSource.WebProject());
+
+  [Then("^the backend project publishes the built UI$")]
+  public void ThenTheProjectPublishesTheUi() =>
+    Assert.Contains("RelativePath=\"wwwroot/ui/%(RecursiveDir)%(Filename)%(Extension)\"", UiSource.WebProject());
 
   [Then("the response is the UI's index.html")]
   public async Task ThenTheResponseIsTheIndex()

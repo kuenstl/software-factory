@@ -26,4 +26,17 @@
     <Exec Command="npm ci" WorkingDirectory="$(MSBuildProjectDirectory)/../../ui" />
     <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)/../../ui" />
   </Target>
+  <!-- The built UI is served by Hosting/WebUi.cs, not as static web assets: MapStaticAssets would
+       answer /ui/ from a manifest taken at build time, which goes stale when the UI is rebuilt while
+       the backend runs and served its gzip variants empty (ADR-0026). Publish copies the folder as is;
+       the glob runs at execution time, after BuildWebUi. -->
+  <ItemGroup>
+    <Content Remove="wwwroot/ui/**" />
+  </ItemGroup>
+  <Target Name="PublishWebUi" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <WebUiFile Include="wwwroot/ui/**" />
+      <ResolvedFileToPublish Include="@(WebUiFile)" RelativePath="wwwroot/ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

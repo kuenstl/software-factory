@@ -40,7 +40,7 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
 | Hosting | Kestrel on localhost, demo sign-in | Desktop: loopback, per-start token, Host check, CORS for Tauri only. Server: Windows Service, HTTPS, Negotiate + AD group |
 | Real mode | `Factory:Mode` other than Demo throws (milestone 9) | DPAPI secrets providers, real connectors wired; needed for any real install |
 | Packaging | `dotnet run` | self-contained single-file backend, Tauri app with sidecar, NSIS installer; server install script |
-| Tests | acceptance steps read HTML | steps read the API (started: `WebApi.feature`); Vitest and Playwright for `ui/` |
+| Tests | acceptance steps read HTML | steps read the API (started: `WebApi.feature`); Vitest and Playwright for `ui/` (both running) |
 
 ## Phases
 
@@ -60,7 +60,9 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    Done: layout and navigation, overview, refinement list and chat, run planner,
    morning report, review board, health, audit log. A scenario in `WebUi.feature`
    fails when a Blazor page has no Svelte page or is missing from `PORTED_PAGES`.
-   Next: Playwright against demo mode.
+   Playwright drives the built UI in Chromium against the backend in demo mode
+   (`npm run e2e`, `ui/e2e/`, ADR-0026): every page, and a demo day from refinement
+   to posted review findings; CI runs it in the `ui` job.
 3. **Hostings.** Desktop and Server as in ADR-0020 and ADR-0021, plus the
    milestone 9 secrets providers and real mode.
 4. **Tauri app.** `desktop/src-tauri`: sidecar from
