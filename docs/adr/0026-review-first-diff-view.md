@@ -1,4 +1,4 @@
-# ADR-0024: A review-first diff view with findings at their lines
+# ADR-0026: A review-first diff view with findings at their lines
 
 - **Status:** Accepted
 - **Date:** 2026-12-07

@@ -1,0 +1,40 @@
+# 5. Building block view
+
+## Level 1: projects and dependency rules
+
+```
+                 Factory.Web  (composition root, Blazor UI, endpoints, scheduler)
+                 /     |     \          \
+   Factory.Connectors  |  Factory.Executors  Factory.Persistence
+                 \     |     /          /
+                    Factory.Core  (domain model + ports)
+```
+
+- **Factory.Core** — entities (`Ticket`, `Refinement`, `Run`, `RunResult`,
+  `ReviewFinding`, `AuditEntry`), ports (`Ports/`, `Execution/IExecutor`,
+  `Audit/IAuditLog`, `Secrets/`, `Configuration/IConfigVersionSource`), the
+  factory configuration (`Configuration/`) and context bundles (`Bundles/`).
+  No project references; YamlDotNet is its only package (ADR-0008).
+- **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog` (ADR-0004).
+- **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/`, `TeamCity/`, shared `Http/`) and the fakes in `Fakes/` (ADR-0007).
+- **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010), `TeamCityExecutor` (Copilot CLI on a TeamCity agent; ADR-0015, `teamcity/`, docs/teamcity.md). `tools/Factory.CopilotCheck` is the manual check.
+- **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`. The UI follows `DESIGN.md` (ADR-0011).
+
+Enforced by `tests/Factory.Tests/Architecture/ArchitectureTests.cs`:
+Core references nothing; Connectors and Executors reference only Core;
+**Executors never reference Connectors** (QUAL-001); no source file outside
+`OutboundWriter` calls a port's write method (QUAL-006).
+
+## Level 2: Factory.Core
+
+| Folder | Content |
+| --- | --- |
+| `Domain/` | Entities, `Attention` (REQ-016) |
+| `Refinement/` | `RefinementConversation`, `RefinementDraft`, `GherkinExamples` (REQ-002) |
+| `Runs/` | `RunPlanner`, `NightClock`, `FailureCategories`, `MorningReport` (REQ-003, REQ-006) |
+| `Guard/` | `PatchGuard`, `UnifiedDiff` (REQ-012) |
+| `Verification/` | Verification ports (REQ-013) |
+| `Review/` | `DiffHunks`, `CodeContext`, `PathGlob`, `ReviewRules` (REQ-007) |
+| `Bundles/` | `BundleStore`, `BundleValidator` (REQ-011) |
+| `Configuration/` | `FactoryConfigLoader`, prompt templates (REQ-010) |
+| `Outbound/` | `OutboundWriter` (QUAL-006) |

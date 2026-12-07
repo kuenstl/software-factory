@@ -1,4 +1,4 @@
-// What the review board keeps in the browser (REQ-026 AC2, AC6, ADR-0024): the layout choice and the
+// What the review board keeps in the browser (REQ-026 AC2, AC6, ADR-0026): the layout choice and the
 // hunks marked reviewed. Marks belong to one review of a pull request, so a new review starts unmarked.
 
 export type Layout = 'unified' | 'split';

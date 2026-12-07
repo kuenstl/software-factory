@@ -1,4 +1,4 @@
-// Syntax highlighting for the diff view (REQ-026 AC9, ADR-0024): a small tokenizer of our own that
+// Syntax highlighting for the diff view (REQ-026 AC9, ADR-0026): a small tokenizer of our own that
 // returns plain text pieces with a kind, never HTML, so repository content stays text (QUAL-004).
 // It is deliberately approximate: comments, strings, numbers, keywords, type names, keys and tags.
 import type { DiffLine } from './diff';

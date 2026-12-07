@@ -64,7 +64,7 @@
   --critical-border: #f4c7c1;
   --warning: #8a4b00;
   --focus: #2f7a58;
-  /* Diff lines (REQ-026, ADR-0024): the one place colour tints content, always with a +/- marker */
+  /* Diff lines (REQ-026, ADR-0026): the one place colour tints content, always with a +/- marker */
   --diff-added: #eaf5ee;
   --diff-added-word: #c4e4cf;
   --diff-removed: #fcefed;
@@ -762,7 +762,7 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .hunk-code h3 { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin-top: 0.75rem; }
 .hunk-code pre { margin: 0.5rem 0 0; padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; }
 
-/* ---------- Diff view (REQ-026, ADR-0024) ---------- */
+/* ---------- Diff view (REQ-026, ADR-0026) ---------- */
 /* Token colours use :is(.diff, .code-block) so they also win over `.diff mark { color: inherit }`. */
 
 .review-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }

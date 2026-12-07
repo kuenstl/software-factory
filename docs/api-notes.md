@@ -126,6 +126,34 @@ the customer's Jira; converting to wiki markup (`h1.`, `*`) is a small change in
 - Tokens come from `ISecretProvider` by name (`jira-token`, `bitbucket-token`, `teamcity-token`), added by `BearerTokenHandler` per request. Each client is registered with `RedactLoggedHeaders(_ => true)`, so `IHttpClientFactory`'s request logging never writes a header value.
 - 404 → `null` for reads documented to return "nothing", `KeyNotFoundException` otherwise; other errors → `ConnectorException` with the server's messages, never a token.
 
+## coverlet.msbuild (coverage gate, ADR-0024)
+
+`coverlet.msbuild` 10.1.0 (MIT, published 2026-09-27). Properties used in
+`Factory.Tests.csproj`, as documented in coverlet's
+[MSBuildIntegration.md](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/MSBuildIntegration.md):
+`CollectCoverage`, `Include` (filter expressions `[assembly]type`),
+`ExcludeByFile` (globs), `ExcludeByAttribute` (attribute names),
+`Threshold` and `ThresholdType` (comma-separated, `line,branch`),
+`ThresholdStat=total` (the total over all modules, not each module),
+`CoverletOutputFormat`, `CoverletOutput`. Tried locally: below the
+threshold, `dotnet test` exits non-zero with "The total branch coverage is
+below the specified 80".
+
+## bUnit (page tests, ADR-0025)
+
+`bunit` 2.15.2 (MIT, published 2026-11-10, `lib/net10.0`). Checked against the
+package's own XML docs (`bunit.xml`): `BunitContext` (v2 name of the test
+context), `Render<T>(Action<ComponentParameterCollectionBuilder<T>>)`,
+`BunitServiceProvider.AddFallbackServiceProvider(IServiceProvider)`,
+`BunitContext.AddAuthorization()` returning `BunitAuthorizationContext`
+with `SetAuthorized(string, AuthorizationState)`,
+`EventHandlerDispatchExtensions.ClickAsync/SubmitAsync/ChangeAsync/InputAsync`,
+`RenderedComponentExtensions.Find/FindAll`, `WaitForAssertion`. Tried locally:
+the fallback must be a service *scope* (Blazor resolves
+`ComponentsActivitySource` per circuit and throws from the root provider), and
+bUnit's container answers `IEnumerable<T>` itself (empty) instead of asking the
+fallback.
+
 ## YamlDotNet (milestone 3)
 
 `YamlDotNet` 18.1.0 (MIT, published 2026-06-26, targets net10.0), used only in

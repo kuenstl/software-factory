@@ -1,8 +1,8 @@
 // GHCP001: the SDK marks PermissionDecision as experimental (documented in its README).
 #pragma warning disable GHCP001
+using Factory.Core.Secrets;
 using GitHub.Copilot;
 using GitHub.Copilot.Rpc;
-using Factory.Core.Secrets;
 
 namespace Factory.Executors.Copilot;
 

@@ -1,4 +1,4 @@
-// The diff view of the review board (REQ-026, ADR-0024): pure functions over the hunk text the API
+// The diff view of the review board (REQ-026, ADR-0026): pure functions over the hunk text the API
 // returns. Everything here produces plain strings; the page renders them as text only (QUAL-004).
 import type { Finding, Hunk, RiskTier } from './types';
 

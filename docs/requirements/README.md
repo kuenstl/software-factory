@@ -23,5 +23,7 @@ a requirement may not add behaviour that is not in it without a recorded decisio
 - Gherkin features under `tests/Factory.Tests/Acceptance/Features/` carry the
   tag `@REQ-###` of the requirement they verify.
 - Open questions are written into the requirement, never guessed away.
+- Coverage of `src/` may not fall below the thresholds of QUAL-011; check with
+  `dotnet test SoftwareFactory.sln -p:CollectCoverage=true`.
 
 New requirement: copy [templates/requirement-template.md](../../templates/requirement-template.md).
