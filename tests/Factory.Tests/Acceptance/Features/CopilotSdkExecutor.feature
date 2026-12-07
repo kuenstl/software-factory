@@ -9,7 +9,7 @@ Feature: Copilot SDK executor
     And an agent that applies the ACME-101 change and writes a run report
     When the Copilot SDK executor runs the bundle
     Then the run succeeds with a patch that changes src/Acme.Thermostat/Thermostat.cs
-    And the test command ran with 9 passed and 0 failed
+    And the test command ran with 10 passed and 0 failed
     And the report's summary is "Implemented night mode."
     And the patch does not contain the bundle or the run report
 

@@ -25,11 +25,16 @@ public sealed class DemoNightSteps(DemoContext demo)
 
   private IServiceProvider Services => demo.RequireApp().Services;
 
+  [Given(@"^(ACME-\d+) is refined and approved$")]
+  public Task GivenOneRefinedAndApproved(string key) => RefineAndApproveAsync(key);
+
   [Given(@"^(ACME-\d+) and (ACME-\d+) are refined and approved$")]
-  public async Task GivenRefinedAndApproved(string first, string second)
+  public Task GivenRefinedAndApproved(string first, string second) => RefineAndApproveAsync(first, second);
+
+  private async Task RefineAndApproveAsync(params string[] keys)
   {
     var refinements = Services.GetRequiredService<RefinementService>();
-    foreach (var key in new[] { first, second })
+    foreach (var key in keys)
     {
       var refinement = await refinements.StartAsync(key, User);
       while (refinement.Step != RefinementStep.Done)
@@ -132,6 +137,14 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Equal("main", pullRequest.ToBranch);
   }
 
+  [Then(@"^the run report names the files ([\w./-]+) and ([\w./-]+)$")]
+  public async Task ThenTheRunReportNamesTheFiles(string production, string tests)
+  {
+    var steps = Assert.Single(await RunsAsync()).Result!.StepsTaken;
+    Assert.Contains($"Changed {production}", steps);
+    Assert.Contains($"Added tests in {tests}", steps);
+  }
+
   [Then("the pull request description holds the run report")]
   public async Task ThenTheDescriptionHoldsTheReport()
   {
@@ -169,6 +182,40 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Equal(RunStatus.Rejected, run.Status);
     Assert.Contains(run.Result!.GuardFindings, f => f.StartsWith("reject:") && f.Contains(reason));
   }
+
+  [Then(@"^Bitbucket has the branch (factory/[\w-]+)$")]
+  public async Task ThenBitbucketHasTheBranch(string branch) =>
+    Assert.Contains(await Bitbucket.ListBranchesAsync(Repo), b => b.Name == branch);
+
+  [Then(@"^Jira has a comment on (ACME-\d+) naming the branch (factory/[\w-]+)$")]
+  public async Task ThenJiraNamesTheBranch(string key, string branch)
+  {
+    var comment = (await Services.GetRequiredService<IIssueTracker>().GetIssueAsync(key))!.Comments[^1].Body;
+    Assert.Contains($"pushed {branch}", comment);
+    Assert.DoesNotContain("pull request #", comment);
+  }
+
+  [Then("the run succeeded without verification or anything written outside the factory")]
+  public async Task ThenTheRunSucceededWithoutWrites()
+  {
+    var run = Assert.Single(await RunsAsync());
+    Assert.Equal(RunStatus.Succeeded, run.Status);
+    Assert.False(run.Result!.Verified);
+    Assert.Null(run.Result.Branch);
+    var writes = await Services.GetRequiredService<Factory.Core.Audit.IAuditLog>().ListAsync(200);
+    Assert.DoesNotContain(writes, e => e.Action is OutboundWriter.JiraComment or OutboundWriter.JiraSubTask or OutboundWriter.BranchPush or OutboundWriter.PullRequest or OutboundWriter.PullRequestComment);
+  }
+
+  [Then(@"^the morning report lists (\d+) findings of (ACME-\d+)$")]
+  public async Task ThenTheMorningReportListsFindings(int count, string key)
+  {
+    var findings = (await ReportAsync()).FindingsOrEmpty;
+    Assert.Equal(count, findings.Count);
+    Assert.All(findings, f => Assert.Equal(key, f.TicketKey));
+  }
+
+  [Then("the morning report suggests no improvements")]
+  public async Task ThenTheMorningReportSuggestsNothing() => Assert.Empty((await ReportAsync()).Suggestions);
 
   [Then("Bitbucket has no pull request")]
   public async Task ThenBitbucketHasNoPullRequest() => Assert.Empty(await Bitbucket.ListPullRequestsAsync(Repo));
@@ -238,7 +285,9 @@ public sealed class DemoNightSteps(DemoContext demo)
   private async Task<MorningReportData> ReportAsync()
   {
     var runs = await RunsAsync();
-    return MorningReport.Build(runs[0].Night, runs);
+    var config = (await Services.GetRequiredService<FactoryConfigSource>().LoadAsync()).RequireValid();
+    var reportRunTypes = config.RunTypes.Values.Where(t => t.Autonomy == Factory.Core.Configuration.Autonomy.Report).Select(t => t.Name).ToHashSet();
+    return MorningReport.Build(runs[0].Night, runs, reportRunTypes);
   }
 
   private async Task<string> PageAsync()

@@ -24,7 +24,7 @@ public sealed class InMemoryJiraContractTests : IssueTrackerContract
   {
     var subTask = await CreateTracker().CreateSubTaskAsync("ACME-101", "x", "");
 
-    Assert.Equal("ACME-105", subTask.Key);
+    Assert.Equal("ACME-107", subTask.Key);
   }
 }
 

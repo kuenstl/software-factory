@@ -84,6 +84,16 @@ and "Bearer Auth example for HTTP Git operations: `git clone -c http.extraHeader
 - Tried locally with git 2.43 against a bare repository; requires git on the orchestrator VM.
 - The project key is lower-cased in the clone URL, as in the documentation's example.
 
+### Keeping the source mirror (git over HTTPS, `BitbucketSourceMirror`, REQ-021)
+
+Same clone URL and token header as pushing. Every git call of `GitRunner` (pusher and
+mirror) adds `-c core.hooksPath=/dev/null -c core.fsmonitor=false --no-replace-objects` (ADR-0017).
+
+- Steps per refresh: `git init` (once), `git fetch --prune --no-tags <url> +refs/heads/<base>:refs/heads/<base>`,
+  `git rev-parse --verify refs/heads/<base>^{commit}`, `git checkout --force --detach <commit>`, `git clean -d --force -x`.
+  The working tree stays detached, so git allows the fetch to update `refs/heads/<base>`.
+- Tried locally with git 2.43 against a bare repository (`BitbucketSourceMirrorTests`).
+
 ## TeamCity — REST API (`/app/rest`, JSON, `TeamCityClient`)
 
 Auth: access token as `Authorization: Bearer <token>` ("The preferred way to

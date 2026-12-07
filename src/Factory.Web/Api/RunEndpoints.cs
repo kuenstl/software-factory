@@ -4,7 +4,7 @@ using Factory.Web.Hosting;
 
 namespace Factory.Web.Api;
 
-/// <summary>The run planner (REQ-003) and the morning report (REQ-006).</summary>
+/// <summary>The run planner (REQ-003), the morning report (REQ-006) and the station times (REQ-023).</summary>
 internal static class RunEndpoints
 {
   public static void MapRunEndpoints(this RouteGroupBuilder api)
@@ -43,5 +43,7 @@ internal static class RunEndpoints
       var report = await runs.MorningReportAsync(night is null ? null : DateOnly.ParseExact(night, "yyyy-MM-dd"), ct);
       return Results.Ok(MorningReportDto.From(report));
     });
+
+    api.MapGet("/stations", async (RunQueries runs, CancellationToken ct) => StationReportDto.From(await runs.StationTimesAsync(ct)));
   }
 }

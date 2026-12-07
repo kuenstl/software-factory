@@ -61,7 +61,7 @@ else
               <td data-label="Hidden scenarios">@(result?.ScenariosTotal is > 0 ? $"{result.ScenariosPassed} of {result.ScenariosTotal}" : "–")</td>
               <td data-label="Tests">@(result is null || !result.Verified ? "–" : $"{result.TestsPassed} passed, {result.TestsFailed} failed")</td>
               <td class="num" data-label="Tokens">@(result is null ? "–" : result.TokenUsage.Sum(t => t.Tokens).ToString("N0"))</td>
-              <td data-label="Pull request">@(result?.PullRequestId is { } id ? $"#{id} {result.Branch}" : "–")</td>
+              <td data-label="Pull request">@(result?.PullRequestId is { } id ? $"#{id} {result.Branch}" : result?.Branch is { } branch ? $"{branch} (no pull request)" : "–")</td>
             </tr>
           }
         </tbody>
@@ -109,6 +109,25 @@ else
           <p class="state @(experiment.Better is null ? "" : "filled")">@(experiment.Better is null ? "No winner: no version could be scored" : $"Better: {experiment.Better.Run.PromptVersion} (higher scenario score, then fewer tokens)")</p>
         </div>
       }
+    </section>
+  }
+
+  @if (_report.FindingsOrEmpty.Count > 0)
+  {
+    <section aria-labelledby="findings-list-heading">
+      <h2 id="findings-list-heading">Findings <span class="tally">@_report.FindingsOrEmpty.Count</span></h2>
+      <p class="detail">From report-level runs such as the tech-debt scan. Nothing was changed; each finding is a candidate for a new ticket.</p>
+      <div class="table-wrap">
+        <table class="table stack" id="scan-findings">
+          <thead><tr><th>Run</th><th>Ticket</th><th>Finding</th></tr></thead>
+          <tbody>
+            @foreach (var finding in _report.FindingsOrEmpty)
+            {
+              <tr><td class="key">@finding.RunId</td><td class="key">@finding.TicketKey <span class="detail">@finding.RunType</span></td><td>@finding.Text</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </section>
   }
 

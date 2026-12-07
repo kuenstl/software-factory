@@ -9,6 +9,7 @@ describe('pageHref', () => {
     expect(pageHref('refinement/ACME-101', '/ui')).toBe('/ui/refinement/ACME-101');
     expect(pageHref('runs', '/ui')).toBe('/ui/runs');
     expect(pageHref('review', '/ui')).toBe('/ui/review');
+    expect(pageHref('stations', '/ui')).toBe('/ui/stations');
   });
 
   it('pageHref_WhenTheUiLacksThePage_ShouldLinkTheBlazorPage', () => {

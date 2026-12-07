@@ -67,8 +67,12 @@ public static class RunPlanner
       problems.Add($"Executor {request.Executor} is not configured");
     }
 
-    problems.AddRange(request.TicketKeys.Where(k => !approvedRefinements.ContainsKey(k))
-      .Select(k => $"{k} has no approved refinement"));
+    // A report-level run changes nothing, so it needs no approved spec (REQ-024 AC4).
+    if (runType?.Autonomy != Autonomy.Report)
+    {
+      problems.AddRange(request.TicketKeys.Where(k => !approvedRefinements.ContainsKey(k))
+        .Select(k => $"{k} has no approved refinement"));
+    }
 
     var count = request.TicketKeys.Count * request.PromptVersions.Count;
     var max = config.Budgets.Night.MaxRunsPerNight;
@@ -87,7 +91,7 @@ public static class RunPlanner
       .SelectMany(key => request.PromptVersions.Select(version => new Run
       {
         TicketKey = key,
-        RefinementId = approvedRefinements[key],
+        RefinementId = approvedRefinements.TryGetValue(key, out var refinement) ? refinement : null,
         RunType = request.RunType,
         PromptVersion = version,
         Executor = request.Executor,

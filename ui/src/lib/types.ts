@@ -122,6 +122,49 @@ export interface MorningReport {
   rows: ReportRow[];
   experiments: Experiment[];
   suggestions: Suggestion[];
+  /** Findings of report-level runs such as the tech-debt scan (REQ-025). */
+  findings: ScanFinding[];
+}
+
+export interface ScanFinding {
+  ticketKey: string;
+  runId: number;
+  runType: string;
+  text: string;
+}
+
+/** The stations a run passes, in order (REQ-023). */
+export type Station = 'Refinement' | 'Planning' | 'Implementation' | 'Verification' | 'Review';
+
+/** Time per station (REQ-023); durations are already formatted, e.g. "3 h 20 min". */
+export interface StationReport {
+  stationOrder: Station[];
+  stations: StationSummary[];
+  bottleneck: Station | null;
+  flows: TicketFlow[];
+}
+
+export interface StationSummary {
+  station: Station;
+  runs: number;
+  medianWait: string;
+  medianWork: string;
+  medianLead: string;
+}
+
+export interface TicketFlow {
+  runId: number;
+  ticketKey: string;
+  runType: string;
+  lead: string;
+  stations: StationSpan[];
+}
+
+export interface StationSpan {
+  station: Station;
+  wait: string;
+  work: string;
+  lead: string;
 }
 
 export type RefinementStep = 'Idea' | 'Why' | 'Rules' | 'Examples' | 'Plan' | 'Done';

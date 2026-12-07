@@ -178,18 +178,21 @@ public sealed class NightRunner(
   {
     var factory = (await config.LoadAsync(ct)).RequireValid();
     Run run;
-    Refinement refinement;
+    Refinement? refinement;
     Ticket ticket;
     await using (var db = await contexts.CreateDbContextAsync(ct))
     {
       run = await db.Runs.AsNoTracking().SingleAsync(r => r.Id == runId, ct);
-      refinement = await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == run.RefinementId, ct);
+      // Report-level runs may be planned without a refinement (REQ-024 AC4).
+      refinement = run.RefinementId is { } refinementId ? await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == refinementId, ct) : null;
       ticket = await db.Tickets.AsNoTracking().SingleAsync(t => t.Key == run.TicketKey, ct);
     }
 
+    var hidden = refinement?.HiddenScenarios ?? [];
+
     await audit.RecordAsync(Actor, "run.start", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}", ct);
     var runType = factory.RunType(run.RunType);
-    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement.Spec, refinement.ImpactFiles, run.RunType, run.PromptVersion), factory, refinement.HiddenScenarios.Select(h => h.Content));
+    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", refinement?.ImpactFiles ?? [], run.RunType, run.PromptVersion), factory, hidden.Select(h => h.Content));
     await UpdateAsync(run.Id, r => r.BundlePath = stored.ZipPath, ct);
 
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
@@ -212,8 +215,15 @@ public sealed class NightRunner(
       return;
     }
 
+    if (runType.Autonomy == Autonomy.Report)
+    {
+      // Nothing to verify or publish: the report is the result (REQ-024 AC2).
+      await FinishAsync(run.Id, RunStatus.Succeeded, result, ct);
+      return;
+    }
+
     var verification = await verifier.VerifyAsync(
-      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, refinement.HiddenScenarios, Fresh("verify", run.Id)), ct);
+      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, hidden, Fresh("verify", run.Id)), ct);
     result.Verified = verification.PatchApplied;
     result.TestsPassed = verification.Tests.Passed;
     result.TestsFailed = verification.Tests.Failed;
@@ -233,7 +243,7 @@ public sealed class NightRunner(
 
     try
     {
-      await PublishAsync(run, ticket, result, ct);
+      await PublishAsync(run, ticket, result, runType.Autonomy, ct);
     }
     catch (Exception e) when (e is not OperationCanceledException)
     {
@@ -246,7 +256,10 @@ public sealed class NightRunner(
     }
 
     await FinishAsync(run.Id, RunStatus.Succeeded, result, ct);
-    await ReviewAsync(result.PullRequestId!.Value, ct);
+    if (result.PullRequestId is { } pullRequestId)
+    {
+      await ReviewAsync(pullRequestId, ct);
+    }
   }
 
   private static async Task<ExecutionResult> ExecuteAsync(IExecutor executor, ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
@@ -285,15 +298,22 @@ public sealed class NightRunner(
 
   /// <summary>
   /// Branch, pull request, Jira comment and the review request (REQ-005), all audited. The branch
-  /// and the pull request are recorded on the result as soon as each exists.
+  /// and the pull request are recorded on the result as soon as each exists. At autonomy
+  /// <see cref="Autonomy.Branch"/> it stops after the branch and names it in Jira (REQ-024 AC3).
   /// </summary>
-  private async Task PublishAsync(Run run, Ticket ticket, RunResult result, CancellationToken ct)
+  private async Task PublishAsync(Run run, Ticket ticket, RunResult result, Autonomy autonomy, CancellationToken ct)
   {
     var repo = new RepositoryRef(options.Value.BitbucketProjectKey, options.Value.BitbucketRepositorySlug);
     var branch = $"factory/{run.TicketKey}-{run.Id}";
     var title = $"{run.TicketKey}: {ticket.Summary} (run {run.Id})";
     await outbound.PushBitbucketBranchAsync(Actor, repo, branch, options.Value.BaseBranch, result.Patch, title, result.BaseCommit is { Length: > 0 } verified ? verified : null, ct);
     result.Branch = branch;
+    if (autonomy == Autonomy.Branch)
+    {
+      await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory pushed {branch} in {repo} (run {run.Id}, verified); a person decides whether it becomes a pull request.", ct);
+      return;
+    }
+
     var pullRequest = await outbound.CreateBitbucketPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result), branch, options.Value.BaseBranch), ct);
     result.PullRequestId = pullRequest.Id;
     await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory opened pull request #{pullRequest.Id} in {repo} from {branch}: {title}", ct);

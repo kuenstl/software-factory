@@ -143,13 +143,42 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   }
 
   [Fact]
+  public async Task LoadAsync_WhenARunTypeNamesNoAutonomy_ShouldDefaultToPullRequest()
+  {
+    var config = (await _copy.LoadAsync()).RequireValid();
+
+    Assert.Equal(Autonomy.PullRequest, config.RunType("implement-ticket").Autonomy);
+  }
+
+  [Theory]
+  [InlineData("report", Autonomy.Report)]
+  [InlineData("branch", Autonomy.Branch)]
+  [InlineData("pull-request", Autonomy.PullRequest)]
+  public async Task LoadAsync_WhenARunTypeNamesAnAutonomy_ShouldReadIt(string text, Autonomy level)
+  {
+    _copy.Replace("run-types.yaml", "  add-tests:\n", $"  add-tests:\n    autonomy: {text}\n");
+
+    Assert.Equal(level, (await _copy.LoadAsync()).RequireValid().RunType("add-tests").Autonomy);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenTheAutonomyIsUnknown_ShouldReportIt()
+  {
+    _copy.Replace("run-types.yaml", "  add-tests:\n", "  add-tests:\n    autonomy: merge\n");
+
+    var problems = (await _copy.LoadAsync()).Problems;
+
+    Assert.Contains(problems, p => p.Message.Contains("autonomy 'merge' is not one of report, branch, pull-request"));
+  }
+
+  [Fact]
   public async Task LoadAsync_WhenSkillIsMissing_ShouldReportIt()
   {
     File.Delete(_copy.PathOf("skills/csharp-conventions.md"));
 
     var problems = (await _copy.LoadAsync()).Problems;
 
-    Assert.Equal(3, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
+    Assert.Equal(5, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
   }
 
   [Theory]
