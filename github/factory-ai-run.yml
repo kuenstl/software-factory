@@ -1,0 +1,67 @@
+# The Software Factory's AI run on GitHub Actions (REQ-017 AC5, AC6; docs/github.md).
+# Copy to .github/workflows/factory-ai-run.yml in the product repository. Only the orchestrator
+# dispatches it. It gets no orchestrator token: it checks out with its own read-only GITHUB_TOKEN and
+# takes the Copilot token from the repository secret COPILOT_GITHUB_TOKEN. It never pushes.
+#
+# Verified against the GitHub docs (workflow syntax, workflow_dispatch inputs, run-name,
+# permissions, timeout-minutes, actions/checkout@v6, actions/upload-artifact@v4).
+name: Software Factory AI run
+run-name: Software Factory run ${{ inputs.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The factory's run id
+        required: true
+        type: string
+      bundle_branch:
+        description: The branch that holds bundle.zip
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    # A repository variable picks the runner, e.g. a label of your self-hosted runners.
+    runs-on: ${{ vars.FACTORY_RUNNER || 'ubuntu-latest' }}
+    # At least the longest run timeout in factory/ (40 min) plus the test timeout (15 min) and setup.
+    timeout-minutes: 90
+    steps:
+      - name: Check out the product repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the bundle
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.bundle_branch }}
+          path: .factory-bundle
+          persist-credentials: false
+
+      - name: Unpack the bundle
+        run: |
+          rm -rf .factory factory-out
+          mkdir -p .factory
+          unzip -q .factory-bundle/bundle.zip -d .factory
+          rm -rf .factory-bundle
+
+      - name: Install the Copilot CLI
+        run: npm install --global @github/copilot@1.0.112
+
+      - name: Run the agent
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+        run: bash .factory/agent/run.sh
+
+      - name: Publish the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-out
+          path: factory-out/
+          if-no-files-found: warn

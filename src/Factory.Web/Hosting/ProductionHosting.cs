@@ -46,13 +46,25 @@ public static class ProductionHosting
     services.AddFactoryConnectors(configuration);
 
     // The mirror lives at Factory:SourceRepository; agents read it and executors clone from it (ADR-0010).
-    var repo = new RepositoryRef(factory.BitbucketProjectKey, factory.BitbucketRepositorySlug);
-    var bitbucket = configuration.GetSection(Factory.Connectors.Bitbucket.BitbucketOptions.Section).Get<Factory.Connectors.Bitbucket.BitbucketOptions>() ?? new();
     var folder = Path.GetFullPath(factory.SourceRepository, environment.ContentRootPath);
-    services.AddSingleton<ISourceMirror>(sp => new GitSourceMirror(
-      BitbucketClient.CloneUrlOf(bitbucket, repo),
-      async ct => await sp.GetRequiredService<ISecretProvider>().GetSecretAsync(bitbucket.TokenSecret, ct),
-      folder));
+    if (factory.Providers.Code == CodeProvider.GitHub)
+    {
+      var github = configuration.GetSection(Factory.Connectors.GitHub.GitHubOptions.Section).Get<Factory.Connectors.GitHub.GitHubOptions>() ?? new();
+      services.AddSingleton<ISourceMirror>(sp => new GitSourceMirror(
+        Factory.Connectors.GitHub.GitHubSourceControl.CloneUrlOf(github, new RepositoryRef(github.Owner, github.Repository)),
+        async ct => await sp.GetRequiredService<ISecretProvider>().GetSecretAsync(github.TokenSecret, ct),
+        folder,
+        new GitAuth(github.GitUser)));
+    }
+    else
+    {
+      var repo = new RepositoryRef(factory.BitbucketProjectKey, factory.BitbucketRepositorySlug);
+      var bitbucket = configuration.GetSection(Factory.Connectors.Bitbucket.BitbucketOptions.Section).Get<Factory.Connectors.Bitbucket.BitbucketOptions>() ?? new();
+      services.AddSingleton<ISourceMirror>(sp => new GitSourceMirror(
+        BitbucketClient.CloneUrlOf(bitbucket, repo),
+        async ct => await sp.GetRequiredService<ISecretProvider>().GetSecretAsync(bitbucket.TokenSecret, ct),
+        folder));
+    }
 
     services.AddHostedService<StartupSync>();
     services.AddAuthentication(NegotiateDefaults.AuthenticationScheme).AddNegotiate();

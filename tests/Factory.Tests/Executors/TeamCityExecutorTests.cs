@@ -53,7 +53,7 @@ public sealed class TeamCityExecutorTests : IDisposable
   }
 
   private TeamCityExecutor Executor(TimeSpan? poll = null) => new(
-    new OutboundWriter(DemoData.CreateJira(_time), DemoData.CreateBitbucket(_time), _teamCity, _audit),
+    new OutboundWriter(DemoData.CreateJira(_time), DemoData.CreateBitbucket(_time), _teamCity, new Factory.Core.Ports.NoBoard(), new Factory.Core.Ports.NoWorkflows(), _audit),
     _teamCity, _links, new OneSecret(),
     new TeamCityExecutorOptions { OrchestratorUrl = "https://factory.example.test", PollInterval = poll ?? TimeSpan.FromSeconds(15), QueueAllowance = TimeSpan.FromMinutes(5) },
     _time,
@@ -130,7 +130,7 @@ public sealed class TeamCityExecutorTests : IDisposable
     await Executor().ExecuteAsync(Bundle(), Workspace, CancellationToken.None);
 
     var entry = Assert.Single(_audit.Entries, e => e.Action == OutboundWriter.BuildTrigger);
-    Assert.Equal(("factory", "build 1001; password parameters: env.COPILOT_GITHUB_TOKEN"), (entry.Actor, entry.Details));
+    Assert.Equal(("factory", "TeamCity: build 1001; password parameters: env.COPILOT_GITHUB_TOKEN"), (entry.Actor, entry.Details));
     Assert.DoesNotContain(_audit.Entries, e => e.Details.Contains(Token));
   }
 
@@ -285,7 +285,7 @@ public sealed class TeamCityExecutorTests : IDisposable
       }
     };
     var executor = new TeamCityExecutor(
-      new OutboundWriter(DemoData.CreateJira(_time), DemoData.CreateBitbucket(_time), _teamCity, _audit), _teamCity, _links, new OneSecret(),
+      new OutboundWriter(DemoData.CreateJira(_time), DemoData.CreateBitbucket(_time), _teamCity, new Factory.Core.Ports.NoBoard(), new Factory.Core.Ports.NoWorkflows(), _audit), _teamCity, _links, new OneSecret(),
       new TeamCityExecutorOptions { OrchestratorUrl = "https://factory.example.test" }, _time,
       (delay, _) =>
       {

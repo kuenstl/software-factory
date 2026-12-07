@@ -1,0 +1,1 @@
+{ "number": 11, "title": "Earlier run", "body": null, "state": "closed", "merged_at": "2026-11-21T12:00:00Z", "user": { "login": "factory-bot" }, "created_at": "2026-11-21T06:10:00Z", "head": { "ref": "factory/THERMOSTAT-100-2", "sha": "aaaa" }, "base": { "ref": "main", "sha": "bbbb" } }

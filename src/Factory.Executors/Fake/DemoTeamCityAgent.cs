@@ -35,7 +35,15 @@ public sealed class DemoTeamCityAgent(BundleLinks links)
       return (false, artifacts);
     }
 
-    using var zip = new ZipArchive(new MemoryStream(bundle.Zip), ZipArchiveMode.Read);
+    return await RunBundleAsync(bundle.Zip, ct);
+  }
+
+  /// <summary>What the agent script publishes for a bundle zip, keyed <c>factory-out/…</c>; also the demo GitHub runner.</summary>
+  public static async Task<(bool Succeeded, IReadOnlyDictionary<string, byte[]> Artifacts)> RunBundleAsync(byte[] bundleZip, CancellationToken ct = default)
+  {
+    var artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    void Put(string path, string text) => artifacts[path] = Encoding.UTF8.GetBytes(text);
+    using var zip = new ZipArchive(new MemoryStream(bundleZip), ZipArchiveMode.Read);
     string Entry(string name)
     {
       using var reader = new StreamReader(zip.GetEntry(name)!.Open());

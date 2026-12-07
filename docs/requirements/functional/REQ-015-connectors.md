@@ -23,7 +23,7 @@ As a team, I want real Jira DC, Bitbucket DC and TeamCity clients behind the sam
 
 ### Out of scope
 
-- GitHub-hosted repositories.
+- GitHub: REQ-017 adds it as a further provider (ADR-0019).
 - Running the contract tests against a live system (a subclass of the contract can do that against a test instance; see `IssueTrackerContract`).
 
 ### Open questions

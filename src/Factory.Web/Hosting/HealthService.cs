@@ -44,11 +44,11 @@ public sealed class HealthService(
   public async Task<IReadOnlyList<ConnectivityCheck>> CheckAsync(CancellationToken ct = default)
   {
     var o = options.Value;
-    var repo = new RepositoryRef(o.BitbucketProjectKey, o.BitbucketRepositorySlug);
+    var repo = o.Repository;
     return
     [
-      await Check("Jira", async t => $"{Count((await jira.ListIssuesAsync(o.JiraProjectKey, t)).Count, "issue")} in {o.JiraProjectKey}", ct),
-      await Check("Bitbucket", async t => $"{Count((await bitbucket.ListBranchesAsync(repo, t)).Count, "branch")} in {repo}", ct),
+      await Check(TicketsName, async t => $"{Count((await jira.ListIssuesAsync(o.JiraProjectKey, t)).Count, "issue")} in {o.JiraProjectKey}", ct),
+      await Check(CodeName, async t => $"{Count((await bitbucket.ListBranchesAsync(repo, t)).Count, "branch")} in {repo}", ct),
       // Reading a build that does not exist proves the server and the token without queuing anything.
       UsesTeamCity
         ? await Check("TeamCity", async t => { await teamCity.GetBuildAsync(1, t); return "reachable"; }, ct)
@@ -58,8 +58,14 @@ public sealed class HealthService(
     ];
   }
 
+  // Demo mode's fakes keep the names Jira and Bitbucket.
+  private string TicketsName => options.Value.Providers.Tickets == TicketProvider.GitHub && !Demo ? "GitHub issues" : "Jira";
+
+  private string CodeName => options.Value.Providers.Code == CodeProvider.GitHub && !Demo ? "GitHub code" : "Bitbucket";
+
   private bool UsesTeamCity => executors.Any(e => e.Name == "teamcity");
 
+  // GitHub Actions takes the Copilot token from a repository secret; the orchestrator does not hold it.
   private bool UsesCopilot => executors.Any(e => e.Name is "copilot-sdk" or "teamcity");
 
   public async Task<IReadOnlyList<TokenExpiry>> TokensAsync(CancellationToken ct = default)
@@ -108,8 +114,37 @@ public sealed class HealthService(
     string Name<T>(string section, Func<T, string> pick)
       where T : new() => pick(configuration.GetSection(section).Get<T>() ?? new T());
 
-    yield return (Name<JiraOptions>(JiraOptions.Section, x => x.TokenSecret), "Jira");
-    yield return (Name<BitbucketOptions>(BitbucketOptions.Section, x => x.TokenSecret), "Bitbucket");
+    // The providers of REQ-018: one GitHub token serves tickets, code and Actions.
+    var providers = options.Value.Providers;
+    var github = Name<Factory.Connectors.GitHub.GitHubOptions>(Factory.Connectors.GitHub.GitHubOptions.Section, x => x.TokenSecret);
+    var gitHubUses = new List<string>();
+    if (providers.Tickets == TicketProvider.Jira)
+    {
+      yield return (Name<JiraOptions>(JiraOptions.Section, x => x.TokenSecret), "Jira");
+    }
+    else
+    {
+      gitHubUses.Add("issues");
+    }
+
+    if (providers.Code == CodeProvider.Bitbucket)
+    {
+      yield return (Name<BitbucketOptions>(BitbucketOptions.Section, x => x.TokenSecret), "Bitbucket");
+    }
+    else
+    {
+      gitHubUses.Add("code");
+    }
+
+    if (executors.Any(e => e.Name == "github-actions") && !Demo)
+    {
+      gitHubUses.Add("Actions");
+    }
+
+    if (gitHubUses.Count > 0)
+    {
+      yield return (github, "GitHub " + string.Join(", ", gitHubUses));
+    }
     if (UsesTeamCity)
     {
       yield return (Name<TeamCityOptions>(TeamCityOptions.Section, x => x.TokenSecret), "TeamCity");
@@ -125,6 +160,10 @@ public sealed class HealthService(
   private async Task<ConnectivityCheck> CopilotAsync(CancellationToken ct)
   {
     var uses = executors.Select(e => e.Name).Where(n => n is "copilot-sdk" or "teamcity").ToList();
+    if (uses.Count == 0 && executors.Any(e => e.Name == "github-actions"))
+    {
+      return new ConnectivityCheck("Copilot", true, "github-actions takes the Copilot token from the repository secret COPILOT_GITHUB_TOKEN");
+    }
     var secret = configuration.GetSection(CopilotSdkOptions.Section).Get<CopilotSdkOptions>()?.TokenSecret ?? "copilot-token";
     if (uses.Count == 0)
     {

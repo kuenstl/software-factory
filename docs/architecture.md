@@ -18,7 +18,7 @@ Short on purpose; decisions and their alternatives are in [adr/](adr/).
   factory configuration (`Configuration/`) and context bundles (`Bundles/`).
   No project references; YamlDotNet is its only package (ADR-0008).
 - **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog`.
-- **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/`, `TeamCity/`, shared `Http/`) and the fakes in `Fakes/` (ADR-0007).
+- **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/`, `TeamCity/`, `GitHub/`, shared `Http/`), selected per system by `Factory:Providers` (ADR-0019), and the fakes in `Fakes/` (ADR-0007).
 - **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010), `TeamCityExecutor` (Copilot CLI on a TeamCity agent; ADR-0015, `teamcity/`, docs/teamcity.md). `tools/Factory.CopilotCheck` is the manual check.
 - **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`. The UI follows `DESIGN.md` (ADR-0009).
 

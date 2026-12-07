@@ -20,3 +20,5 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-014](functional/REQ-014-executors.md) | Executors | Implemented | 4, 8 |
 | [REQ-015](functional/REQ-015-connectors.md) | Real connectors | Implemented | 2 |
 | [REQ-016](functional/REQ-016-needs-you-overview.md) | "Needs you" overview | Implemented | UI |
+| [REQ-017](functional/REQ-017-github.md) | GitHub as tickets, code and AI builds | Implemented | 10 |
+| [REQ-018](functional/REQ-018-providers.md) | Providers selected by configuration | Implemented | 10 |

@@ -7,7 +7,7 @@ namespace Factory.Connectors.Bitbucket;
 /// environment (<c>GIT_CONFIG_COUNT</c>), never on the command line or in a config file, and is
 /// masked in every error.
 /// </summary>
-internal sealed class GitRunner(string folder, string? token)
+internal sealed class GitRunner(string folder, string? token, GitAuth? auth = null)
 {
   public async Task<string> RunAsync(CancellationToken ct, params string[] args) =>
     await TryAsync(ct, args) is { } error
@@ -40,7 +40,7 @@ internal sealed class GitRunner(string folder, string? token)
     {
       start.Environment["GIT_CONFIG_COUNT"] = "1";
       start.Environment["GIT_CONFIG_KEY_0"] = "http.extraHeader";
-      start.Environment["GIT_CONFIG_VALUE_0"] = "Authorization: Bearer " + token;
+      start.Environment["GIT_CONFIG_VALUE_0"] = (auth ?? GitAuth.Bearer).Header(token);
     }
 
     using var process = Process.Start(start) ?? throw new InvalidOperationException("git could not be started; is it installed on the orchestrator?");
@@ -71,5 +71,22 @@ internal sealed class GitRunner(string folder, string? token)
     return process.ExitCode == 0 ? null : Mask(_lastRawError);
   }
 
-  private string Mask(string text) => string.IsNullOrEmpty(token) ? text : text.Replace(token, "***", StringComparison.Ordinal);
+  private string Mask(string text) => string.IsNullOrEmpty(token)
+    ? text
+    : text.Replace(token, "***", StringComparison.Ordinal).Replace((auth ?? GitAuth.Bearer).Header(token), "Authorization: ***", StringComparison.Ordinal);
+}
+
+/// <summary>
+/// How a token authenticates git over HTTPS: Bitbucket documents a bearer header for HTTP access
+/// tokens; GitHub documents the token as the HTTP password (<c>x-access-token</c> as user for app
+/// installation tokens; docs/api-notes.md).
+/// </summary>
+/// <param name="BasicUser"><c>null</c>: <c>Authorization: Bearer</c>; else HTTP Basic with this user and the token as password.</param>
+public sealed record GitAuth(string? BasicUser)
+{
+  public static readonly GitAuth Bearer = new((string?)null);
+
+  public string Header(string token) => BasicUser is null
+    ? "Authorization: Bearer " + token
+    : "Authorization: Basic " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(BasicUser + ":" + token));
 }

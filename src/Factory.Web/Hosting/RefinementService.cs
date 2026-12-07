@@ -158,7 +158,7 @@ public sealed class RefinementService(
 
     foreach (var subTask in refinement.SubTasks.Where(s => s.JiraKey is null))
     {
-      var created = await outbound.CreateJiraSubTaskAsync(user, refinement.TicketKey, subTask.Summary, subTask.Description, ct);
+      var created = await outbound.CreateTicketSubTaskAsync(user, refinement.TicketKey, subTask.Summary, subTask.Description, ct);
       subTask.JiraKey = created.Key;
       // A new list, so EF Core sees the JSON column change.
       refinement.SubTasks = refinement.SubTasks.ToList();
@@ -168,7 +168,7 @@ public sealed class RefinementService(
     var keys = refinement.SubTasks.Select(s => s.JiraKey!).ToList();
     if (refinement.SpecCommentId is null)
     {
-      var comment = await outbound.AddJiraCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user), ct);
+      var comment = await outbound.CommentOnTicketAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user), ct);
       refinement.SpecCommentId = comment.Id;
       await db.SaveChangesAsync(CancellationToken.None);
     }
@@ -178,7 +178,21 @@ public sealed class RefinementService(
     refinement.ApprovedAt = time.GetUtcNow();
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "refinement.approve", refinement.TicketKey, $"refinement {refinement.Id}, sub-tasks {string.Join(", ", keys)}", ct);
+    await MoveCardAsync(user, refinement.TicketKey, ct);
     return refinement;
+  }
+
+  // The approval stands even when the board cannot be updated; the audit log records the failed move.
+  private async Task MoveCardAsync(string user, string ticketKey, CancellationToken ct)
+  {
+    try
+    {
+      await outbound.MoveTicketAsync(user, ticketKey, Factory.Core.Ports.BoardStage.Refined, ct);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      // already audited as ticket.move.failed
+    }
   }
 
   private async Task<AgentTurn> AskAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
