@@ -123,3 +123,139 @@ export interface MorningReport {
   experiments: Experiment[];
   suggestions: Suggestion[];
 }
+
+export type RefinementStep = 'Idea' | 'Why' | 'Rules' | 'Examples' | 'Plan' | 'Done';
+export type ChatAuthor = 'Agent' | 'User';
+
+export interface Ticket {
+  key: string;
+  summary: string;
+  description: string;
+  acceptanceCriteria: string[];
+  jiraStatus: string;
+}
+
+/** The refinement page: the ticket and its latest refinement, null until one is started. */
+export interface RefinementView {
+  ticket: Ticket;
+  refinement: Refinement | null;
+}
+
+export interface Refinement {
+  id: number;
+  ticketKey: string;
+  state: RefinementState;
+  step: RefinementStep;
+  /** The rule the current question is about, if any. */
+  currentRule: string | null;
+  messages: ChatMessage[];
+  /** The agent's proposed answer, prefilled in the composer. */
+  suggestion: string;
+  spec: string;
+  impactFiles: string[];
+  subTasks: SubTask[];
+  /** Shown to the signed-in user only; never sent to Jira or an agent (QUAL-002). */
+  hiddenScenarios: HiddenScenario[];
+  definitionOfReady: ReadyCheck[];
+  approvedBy: string | null;
+  approvedAt: string | null;
+}
+
+export interface ChatMessage {
+  from: ChatAuthor;
+  text: string;
+  at: string;
+}
+
+export interface SubTask {
+  summary: string;
+  description: string;
+  jiraKey: string | null;
+}
+
+export interface HiddenScenario {
+  fileName: string;
+  content: string;
+}
+
+export interface ReadyCheck {
+  label: string;
+  met: boolean;
+}
+
+/** The refinement after an answer; `problem` says why an answer was refused. */
+export interface ReplyResponse {
+  refinement: Refinement;
+  accepted: boolean;
+  problem: string | null;
+}
+
+export interface Planner {
+  /** The night as yyyy-MM-dd. */
+  night: string;
+  windowStart: string;
+  windowEnd: string;
+  budget: { runs: number; maxRuns: number; tokens: number };
+  runTypes: RunType[];
+  executors: string[];
+  approvedTickets: Ticket[];
+  runs: RunSummary[];
+}
+
+export interface RunType {
+  name: string;
+  description: string;
+  defaultPromptVersion: string;
+  promptVersions: string[];
+}
+
+export interface PlanRunsResponse {
+  accepted: boolean;
+  problems: string[];
+  runs: RunSummary[];
+}
+
+export type RiskTier = 'Low' | 'Medium' | 'High';
+export type FindingSeverity = 'Info' | 'Minor' | 'Major' | 'Critical';
+export type FindingStatus = 'Open' | 'Accepted' | 'Dismissed' | 'Posted';
+
+/** An open factory pull request on the review board; `review` is null until it was reviewed. */
+export interface BoardEntry {
+  pullRequestId: number;
+  title: string;
+  fromBranch: string;
+  toBranch: string;
+  review: Review | null;
+  findings: Finding[];
+}
+
+export interface Review {
+  reviewedAt: string;
+  droppedFindings: number;
+  /** Highest risk first. Diff and context are repository content: text only. */
+  hunks: Hunk[];
+}
+
+export interface Hunk {
+  filePath: string;
+  tier: RiskTier;
+  tierSource: string;
+  signals: string[];
+  categories: string[];
+  contextName: string;
+  diff: string;
+  context: string;
+  specSection: string;
+}
+
+export interface Finding {
+  id: number;
+  /** Index into the review's hunks; outside them for a finding of an earlier review. */
+  hunkIndex: number;
+  filePath: string;
+  line: number;
+  severity: FindingSeverity;
+  reason: string;
+  category: string;
+  status: FindingStatus;
+}

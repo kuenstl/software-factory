@@ -2,7 +2,7 @@
 // yet is the Blazor page at the same route outside the UI's base path (REQ-020 AC5).
 
 /** First path segments of the pages this UI has; '' is the overview. */
-export const PORTED_PAGES: readonly string[] = ['', 'morning-report', 'health', 'audit'];
+export const PORTED_PAGES: readonly string[] = ['', 'refinement', 'runs', 'morning-report', 'review', 'health', 'audit'];
 
 /**
  * The link for an API page route such as `refinement/ACME-101` or `health`:

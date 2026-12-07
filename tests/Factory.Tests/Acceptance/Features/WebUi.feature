@@ -19,5 +19,9 @@ Feature: Web UI
     And the browser opens /ui/_app/start.js
     Then the response status is 200
 
+  Scenario: The UI has every page of the Blazor UI
+    Then every page of the Blazor UI has a page under ui/src/routes
+    And the UI links every page of the Blazor UI inside itself
+
   Scenario: The UI shows untrusted text as text only
     Then no file under ui/src renders HTML from data

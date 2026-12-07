@@ -1,4 +1,4 @@
-import type { RefinementState, ReportRow, RunStatus } from './types';
+import type { Hunk, RefinementState, RefinementStep, ReportRow, RunStatus } from './types';
 
 /** "1 open", "3 open"; "1 ticket", "4 tickets". */
 export function tally(count: number, one: string, many: string): string {
@@ -61,4 +61,74 @@ export function testResult(row: ReportRow): string {
 /** How many runs of the report have a status. */
 export function countRuns(rows: ReportRow[], ...statuses: RunStatus[]): number {
   return rows.filter((r) => statuses.includes(r.run.status)).length;
+}
+
+/** The refinement state on the refinement pages, as the Blazor pages named it. */
+export function refinementLabel(state: RefinementState | null): string {
+  switch (state) {
+    case null:
+      return 'Not refined';
+    case 'Grilling':
+      return 'In conversation';
+    case 'Drafted':
+      return 'Draft ready';
+    default:
+      return state;
+  }
+}
+
+/** The button of a ticket in the refinement list. */
+export function refinementAction(state: RefinementState | null): string {
+  switch (state) {
+    case null:
+      return 'Refine';
+    case 'Grilling':
+      return 'Continue';
+    case 'Drafted':
+      return 'Review draft';
+    default:
+      return 'View';
+  }
+}
+
+/** The steps of the refinement conversation, in order; Done is after the last. */
+export const REFINEMENT_STEPS: readonly RefinementStep[] = ['Idea', 'Why', 'Rules', 'Examples', 'Plan'];
+
+/** The name of a refinement step. */
+export function stepName(step: RefinementStep): string {
+  return step === 'Why' ? 'Why it matters' : step;
+}
+
+/** Whether the conversation is past `step`. */
+export function stepDone(current: RefinementStep, step: RefinementStep): boolean {
+  const order = [...REFINEMENT_STEPS, 'Done'];
+  return order.indexOf(current) > order.indexOf(step);
+}
+
+/** The non-empty, trimmed lines of a text area. */
+export function lines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+}
+
+/** "1 finding", "3 findings". */
+export function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/** Why a hunk has its risk tier (Factory.Core ReviewRules). */
+export function tierText(hunk: Hunk): string {
+  const source = hunk.tierSource;
+  const raised = 'reviewer above zone: ';
+  if (source.startsWith('zone: ')) {
+    return `Risk zone: ${source.slice(6).replace(/\.+$/, '')}.`;
+  }
+
+  if (source.startsWith(raised)) {
+    return `Raised by the reviewer above the risk zone: ${source.slice(raised.length).replace(/\.+$/, '')}.`;
+  }
+
+  return source === 'reviewer' ? "Tier from the reviewer's classification." : 'Tier from the change size.';
 }

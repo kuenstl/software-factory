@@ -60,3 +60,16 @@ function statusText(response: Response): string {
 
   return `The factory answered ${response.status}${response.statusText ? ' ' + response.statusText : ''}.`;
 }
+
+/**
+ * Runs a write for a page: `null` when it was done, else the reason the API or the network gave,
+ * for the page to show next to the form (REQ-020 AC2).
+ */
+export async function attempt(write: () => Promise<unknown>): Promise<string | null> {
+  try {
+    await write();
+    return null;
+  } catch (e) {
+    return e instanceof ApiError ? e.message : 'The factory cannot be reached. Is the backend running?';
+  }
+}
