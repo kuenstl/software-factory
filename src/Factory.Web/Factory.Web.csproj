@@ -17,4 +17,10 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Factory.Tests" />
   </ItemGroup>
+  <!-- The web UI (REQ-020): `-p:BuildUi=true` builds ui/ into wwwroot/ui before the backend, e.g. for
+       `dotnet publish`. Off by default, so the .NET build and tests never need Node. -->
+  <Target Name="BuildWebUi" BeforeTargets="BeforeBuild" Condition="'$(BuildUi)' == 'true'">
+    <Exec Command="npm ci" WorkingDirectory="$(MSBuildProjectDirectory)/../../ui" />
+    <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)/../../ui" />
+  </Target>
 </Project>

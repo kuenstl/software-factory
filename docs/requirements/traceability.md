@@ -26,6 +26,7 @@ match the requirement's own file and index row (DocumentationTests).
 | [REQ-017](functional/REQ-017-desktop-app-and-installer.md) | Proposed | — | — | — |
 | [REQ-018](functional/REQ-018-server-hosting.md) | Proposed | — | — | — |
 | [REQ-019](functional/REQ-019-web-api.md) | Implemented | `Acceptance/Features/WebApi.feature` | `Web/WebApiTests` | `Factory.Web/Api/*`, `Factory.Web/Hosting/TicketQueries.cs`, `Factory.Web/Hosting/RunQueries.cs` |
+| [REQ-020](functional/REQ-020-web-ui.md) | Accepted | `Acceptance/Features/WebUi.feature` | `Web/WebUiTests`; Vitest in `ui/src/lib/*.test.ts` | `ui/`, `Factory.Web/Hosting/WebUi.cs` |
 
 ## Quality requirements
 

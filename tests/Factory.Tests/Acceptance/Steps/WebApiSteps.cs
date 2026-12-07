@@ -15,11 +15,10 @@ public sealed class WebApiSteps(DemoContext demo)
   /// <summary>How the API writes JSON: camelCase, enums by name.</summary>
   public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
-  private HttpResponseMessage? _response;
   private RefinementDto? _refinement;
 
   [When("the client reads {word}")]
-  public async Task WhenTheClientReads(string path) => _response = await Client().GetAsync(path);
+  public async Task WhenTheClientReads(string path) => demo.Response = await Client().GetAsync(path);
 
   [When("another machine reads {word}")]
   public async Task WhenAnotherMachineReads(string path)
@@ -30,7 +29,7 @@ public sealed class WebApiSteps(DemoContext demo)
       c.Request.Path = path;
       c.Connection.RemoteIpAddress = IPAddress.Parse("10.1.2.3");
     });
-    _response = new HttpResponseMessage((HttpStatusCode)context.Response.StatusCode);
+    demo.Response = new HttpResponseMessage((HttpStatusCode)context.Response.StatusCode);
   }
 
   [Then(@"^the response lists ""Refine"" for (ACME-\d+), (ACME-\d+), (ACME-\d+) and (ACME-\d+) in stage I$")]
@@ -73,10 +72,10 @@ public sealed class WebApiSteps(DemoContext demo)
 
   [When(@"^the client starts refining (ACME-\d+) without the request header$")]
   public async Task WhenTheClientStartsWithoutTheHeader(string key) =>
-    _response = await Client().PostAsync($"/api/refinements/{key}/start", null);
+    demo.Response = await Client().PostAsync($"/api/refinements/{key}/start", null);
 
   [Then("the response status is {int}")]
-  public void ThenTheResponseStatusIs(int status) => Assert.Equal(status, (int)_response!.StatusCode);
+  public void ThenTheResponseStatusIs(int status) => Assert.Equal(status, (int)demo.Response!.StatusCode);
 
   [Then(@"^(ACME-\d+) has no refinement$")]
   public async Task ThenHasNoRefinement(string key)
@@ -90,17 +89,17 @@ public sealed class WebApiSteps(DemoContext demo)
   // The body is buffered, so several Then steps can read one response.
   private async Task<T> ReadAsync<T>()
   {
-    Assert.Equal(HttpStatusCode.OK, _response!.StatusCode);
-    await _response.Content.LoadIntoBufferAsync();
-    return JsonSerializer.Deserialize<T>(await _response.Content.ReadAsStringAsync(), Json)!;
+    Assert.Equal(HttpStatusCode.OK, demo.Response!.StatusCode);
+    await demo.Response.Content.LoadIntoBufferAsync();
+    return JsonSerializer.Deserialize<T>(await demo.Response.Content.ReadAsStringAsync(), Json)!;
   }
 
   private async Task<T> WriteAsync<T>(HttpMethod method, string path, object? body)
   {
     using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body, options: Json) };
     request.Headers.Add(FactoryApi.RequestHeader, "1");
-    _response = await Client().SendAsync(request);
-    Assert.True(_response.IsSuccessStatusCode, await _response.Content.ReadAsStringAsync());
-    return (await _response.Content.ReadFromJsonAsync<T>(Json))!;
+    demo.Response = await Client().SendAsync(request);
+    Assert.True(demo.Response.IsSuccessStatusCode, await demo.Response.Content.ReadAsStringAsync());
+    return (await demo.Response.Content.ReadFromJsonAsync<T>(Json))!;
   }
 }
