@@ -2,8 +2,7 @@
 @page "/morning-report/{Night}"
 @using Factory.Core.Runs
 @using Factory.Web.Hosting
-@inject IDbContextFactory<FactoryDbContext> Contexts
-@inject RunPlanningService Planning
+@inject RunQueries Runs
 
 <PageTitle>Morning report · Software Factory</PageTitle>
 
@@ -138,19 +137,6 @@ else
 
   private MorningReportData? _report;
 
-  protected override async Task OnParametersSetAsync()
-  {
-    var night = DateOnly.TryParseExact(Night, "yyyy-MM-dd", out var parsed) ? parsed : await LatestNightAsync();
-    await using var db = await Contexts.CreateDbContextAsync();
-    var runs = await db.Runs.AsNoTracking().Include(r => r.Result).Where(r => r.Night == night).ToListAsync();
-    _report = Factory.Core.Runs.MorningReport.Build(night, runs);
-  }
-
-  // Without a date: the latest night that has runs, else tonight.
-  private async Task<DateOnly> LatestNightAsync()
-  {
-    await using var db = await Contexts.CreateDbContextAsync();
-    var nights = await db.Runs.AsNoTracking().Select(r => r.Night).Distinct().ToListAsync();
-    return nights.Count > 0 ? nights.Max() : await Planning.TonightAsync();
-  }
+  protected override async Task OnParametersSetAsync() =>
+    _report = await Runs.MorningReportAsync(DateOnly.TryParseExact(Night, "yyyy-MM-dd", out var parsed) ? parsed : null);
 }

@@ -25,7 +25,7 @@ public sealed class DemoModeSteps(DemoContext demo)
   public void GivenDemoModeWithABrokenConfiguration()
   {
     demo.Config = new FactoryConfigCopy();
-    demo.Config.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    demo.Config.BreakFirstZoneTier();
     demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
   }
 

@@ -23,6 +23,9 @@ match the requirement's own file and index row (DocumentationTests).
 | [REQ-014](functional/REQ-014-executors.md) | Implemented | `Acceptance/Features/CopilotSdkExecutor.feature`, `Acceptance/Features/TeamCityExecutor.feature` | `Executors/ToolPolicyTests`, `Executors/CopilotSdkExecutorTests`, `Executors/TestCommandTests`, `Executors/TeamCityExecutorTests`, `Executors/BundleLinksTests`, `Executors/AgentScriptTests` (planted git configuration, linked run report), `Connectors/TeamCityClientTests` (cancel) | `Factory.Executors/Copilot/*`, `Factory.Executors/TeamCity/*`, `Factory.Executors/Fake/DemoTeamCityAgent.cs`, `Factory.Core/Execution/BundleLinks.cs`, `Factory.Web/Hosting/BundleEndpoint.cs`, `teamcity/` |
 | [REQ-016](functional/REQ-016-needs-you-overview.md) | Implemented | `Acceptance/Features/NeedsYou.feature` | `Domain/AttentionTests`, `Web/DemoModeTests` | `Factory.Core/Domain/Attention.cs`, `Pages/Home.razor`, `Layout/NavMenu.razor` |
 | [REQ-015](functional/REQ-015-connectors.md) | Implemented | `Acceptance/Features/Connectors.feature` | `Connectors/Contracts/*`, `Connectors/JiraClientTests`, `Connectors/BitbucketClientTests`, `Connectors/TeamCityClientTests`, `Connectors/GitCliPusherTests`, `Web/ConnectorWiringTests` | `Factory.Core/Secrets/GitIsolation.cs`, `Factory.Connectors/Jira/*`, `Factory.Connectors/Bitbucket/*`, `Factory.Connectors/TeamCity/*`, `Factory.Connectors/Http/*`, `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`) |
+| [REQ-017](functional/REQ-017-desktop-app-and-installer.md) | Proposed | — | — | — |
+| [REQ-018](functional/REQ-018-server-hosting.md) | Proposed | — | — | — |
+| [REQ-019](functional/REQ-019-web-api.md) | Implemented | `Acceptance/Features/WebApi.feature` | `Web/WebApiTests` | `Factory.Web/Api/*`, `Factory.Web/Hosting/TicketQueries.cs`, `Factory.Web/Hosting/RunQueries.cs` |
 
 ## Quality requirements
 
@@ -37,4 +40,4 @@ match the requirement's own file and index row (DocumentationTests).
 | [QUAL-007](quality-requirements.md#qual-007-reproducible-runs) | Accepted | `Connectors/Contracts/InMemoryContractTests` (deterministic commits), `Web/GitConfigVersionSourceTests`, `ContextBundle.feature` (replay) |
 | [QUAL-008](quality-requirements.md#qual-008-traceability) | Implemented | `Documentation/DocumentationTests` |
 | [QUAL-009](quality-requirements.md#qual-009-readable-for-workshop-participants) | Accepted | Review |
-| [QUAL-010](quality-requirements.md#qual-010-transport-and-sensitive-data) | Accepted | `Web/ConnectorWiringTests` (connector URLs HTTPS only); host HTTPS in milestone 9 |
+| [QUAL-010](quality-requirements.md#qual-010-transport-and-sensitive-data) | Accepted | `Web/ConnectorWiringTests` (connector URLs HTTPS only), `Web/WebApiTests` and `WebApi.feature` (API needs a sign-in and a header on writes); host HTTPS in milestone 9, desktop token and server sign-in in milestone 10 |

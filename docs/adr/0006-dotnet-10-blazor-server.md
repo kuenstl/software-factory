@@ -1,6 +1,6 @@
 # ADR-0006: .NET 10 LTS, Blazor interactive server, pinned packages
 
-- **Status:** Accepted
+- **Status:** Accepted; the Blazor UI is superseded by ADR-0019
 - **Date:** 2026-11-19
 - **Requirements:** QUAL-009
 

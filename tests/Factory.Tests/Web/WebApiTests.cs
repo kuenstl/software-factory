@@ -1,0 +1,181 @@
+using System.Net;
+using System.Net.Http.Json;
+using Factory.Executors.Fake;
+using Factory.Tests.Acceptance.Steps;
+using Factory.Tests.Support;
+using Factory.Web.Api;
+
+namespace Factory.Tests.Web;
+
+/// <summary>REQ-019: the JSON API in demo mode. One app per test class.</summary>
+public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
+{
+  [Fact]
+  public async Task Me_WhenSignedIn_ShouldNameTheDemoUserAndTheMode()
+  {
+    var me = await GetAsync<MeDto>("/api/me");
+
+    Assert.Equal(new MeDto("demo.developer", "Demo"), me);
+  }
+
+  [Fact]
+  public async Task Overview_WhenRead_ShouldWriteEnumsByName()
+  {
+    var json = await app.CreateClient().GetStringAsync("/api/overview");
+
+    Assert.Contains("\"kind\":\"Refine\"", json);
+  }
+
+  [Fact]
+  public async Task Overview_WhenRead_ShouldListEveryTicketWithItsRefinementState()
+  {
+    var overview = await GetAsync<OverviewDto>("/api/overview");
+
+    Assert.Equal(["ACME-101", "ACME-102", "ACME-103", "ACME-104"], overview.Tickets.Select(t => t.Key).Take(4));
+    Assert.Equal(4, overview.Stages.Count);
+  }
+
+  [Fact]
+  public async Task UnknownApiPath_WhenRequested_ShouldBeNotFound()
+  {
+    var response = await app.CreateClient().GetAsync("/api/does-not-exist");
+
+    Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+  }
+
+  [Fact]
+  public async Task Write_WhenTheRequestHeaderIsMissing_ShouldBeRefused()
+  {
+    var response = await app.CreateClient().PostAsync("/api/review/pull-requests/1/post", null);
+
+    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+  }
+
+  [Fact]
+  public async Task RefinementView_WhenTheTicketIsUnknown_ShouldBeNotFound()
+  {
+    var response = await app.CreateClient().GetAsync("/api/refinements/ACME-999");
+
+    Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+  }
+
+  [Fact]
+  public async Task Approve_WhenTheRefinementIsStillAConversation_ShouldBeAConflict()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-103/start");
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+
+    var response = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/approve");
+
+    Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    Assert.Contains("Only a draft can be approved.", await response.Content.ReadAsStringAsync());
+  }
+
+  [Fact]
+  public async Task Reply_WhenTheAnswerIsMissing_ShouldBeABadRequest()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-102/start");
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+
+    var response = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/reply", new { });
+
+    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+  }
+
+  [Fact]
+  public async Task Planner_WhenRead_ShouldOfferTheRunTypesAndExecutors()
+  {
+    var planner = await GetAsync<PlannerDto>("/api/runs/planner");
+
+    Assert.NotEmpty(planner.RunTypes);
+    Assert.Contains(FakeExecutor.ExecutorName, planner.Executors);
+  }
+
+  [Fact]
+  public async Task PlanRuns_WhenNoTicketIsApproved_ShouldReturnTheProblems()
+  {
+    var response = await SendAsync(HttpMethod.Post, "/api/runs", new PlanRunsRequest(["ACME-104"], "implement-ticket", ["v1"], FakeExecutor.ExecutorName, false));
+    var outcome = (await response.Content.ReadFromJsonAsync<PlanRunsResponse>(WebApiSteps.Json))!;
+
+    Assert.False(outcome.Accepted);
+    Assert.NotEmpty(outcome.Problems);
+  }
+
+  [Fact]
+  public async Task MorningReport_WhenTheNightIsNotADate_ShouldBeABadRequest()
+  {
+    var response = await app.CreateClient().GetAsync("/api/morning-report?night=yesterday");
+
+    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+  }
+
+  [Fact]
+  public async Task MorningReport_WhenANightHasNoRuns_ShouldBeEmpty()
+  {
+    var report = await GetAsync<MorningReportDto>("/api/morning-report?night=2026-01-01");
+
+    Assert.Equal((new DateOnly(2026, 1, 1), 0), (report.Night, report.Rows.Count));
+  }
+
+  [Fact]
+  public async Task ReviewBoard_WhenRead_ShouldBeAList()
+  {
+    var response = await app.CreateClient().GetAsync("/api/review");
+
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+  }
+
+  [Fact]
+  public async Task Health_WhenRead_ShouldShowTheDemoWiringAndAValidConfiguration()
+  {
+    var health = await GetAsync<HealthDto>("/api/health");
+
+    Assert.Equal(("Demo", true), (health.Mode, health.ConfigValid));
+    Assert.StartsWith("InMemory", health.Jira);
+  }
+
+  [Fact]
+  public async Task Audit_WhenAppStarted_ShouldRecordTheTicketSync()
+  {
+    var entries = await GetAsync<List<AuditEntryDto>>("/api/audit");
+
+    Assert.Contains(entries, e => e.Action == "tickets.sync");
+  }
+
+  private async Task<T> GetAsync<T>(string path) => (await app.CreateClient().GetFromJsonAsync<T>(path, WebApiSteps.Json))!;
+
+  private Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null)
+  {
+    var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body, options: WebApiSteps.Json) };
+    request.Headers.Add(FactoryApi.RequestHeader, "1");
+    return app.CreateClient().SendAsync(request);
+  }
+}
+
+/// <summary>REQ-019 AC4: a broken factory/ is a refusal with its problems, not a server error.</summary>
+public sealed class BrokenConfigurationApiTests : IDisposable
+{
+  private readonly FactoryConfigCopy _copy = new();
+  private readonly DemoApp _app;
+
+  public BrokenConfigurationApiTests()
+  {
+    _copy.BreakFirstZoneTier();
+    _app = new DemoApp { ConfigDirectory = _copy.Directory };
+  }
+
+  [Fact]
+  public async Task Planner_WhenTheConfigurationIsInvalid_ShouldBeAConflictListingTheProblem()
+  {
+    var response = await _app.CreateClient().GetAsync("/api/runs/planner");
+
+    Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    Assert.Contains("risk-zones.yaml", await response.Content.ReadAsStringAsync());
+  }
+
+  public void Dispose()
+  {
+    _app.Dispose();
+    _copy.Dispose();
+  }
+}

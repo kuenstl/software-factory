@@ -137,7 +137,7 @@ public sealed class BrokenConfigurationHealthTests : IDisposable
 
   public BrokenConfigurationHealthTests()
   {
-    _copy.Replace("risk-zones.yaml", "tier: high", "tier: critical");
+    _copy.BreakFirstZoneTier();
     _app = new DemoApp { ConfigDirectory = _copy.Directory };
   }
 

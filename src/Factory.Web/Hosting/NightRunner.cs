@@ -21,7 +21,7 @@ namespace Factory.Web.Hosting;
 /// REQ-012, REQ-013): bundle, executor, patch guard, verification, failure
 /// category, then branch, pull request and Jira comment through the
 /// <see cref="OutboundWriter"/>. The <see cref="NightScheduler"/> calls
-/// <see cref="TickAsync"/>; tests call it by hand.
+/// <see cref="TickAsync(bool, CancellationToken)"/>; tests call it by hand.
 /// </summary>
 public sealed class NightRunner(
   IDbContextFactory<FactoryDbContext> contexts,

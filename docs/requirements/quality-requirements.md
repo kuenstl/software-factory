@@ -88,3 +88,9 @@ Participants extend the framework during the workshop.
 
 Connector base URLs must be HTTPS (checked at startup since milestone 2). The
 orchestrator's own HTTPS and file permissions follow in milestone 9.
+
+Since REQ-019 the JSON API needs a signed-in user for every request and the
+`X-Factory-Request` header for every write (ADR-0019). Milestone 10 adds the two
+hostings: on a desktop the backend listens on loopback only and needs a per-start
+token and a loopback `Host` header (ADR-0020); on a server it needs HTTPS and
+Windows authentication restricted to an AD group (ADR-0021).

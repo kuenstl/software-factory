@@ -88,14 +88,14 @@ public sealed class ConnectorSteps : IDisposable
 
   [Given("the orchestrator pushed the {word} patch as {word}")]
   public Task GivenTheOrchestratorPushed(string ticket, string branch) =>
-    _pusher.PushAsync(_remote, PushToken, branch, "main", FakeExecutor.LoadPatch(ticket)!, ticket, CancellationToken.None);
+    _pusher.PushAsync(_remote, PushToken, branch, "main", null, FakeExecutor.LoadPatch(ticket)!, ticket, CancellationToken.None);
 
   [When("the orchestrator pushes the {word} patch as {word}")]
   public async Task WhenTheOrchestratorPushes(string ticket, string branch)
   {
     try
     {
-      await _pusher.PushAsync(_remote, PushToken, branch, "main", FakeExecutor.LoadPatch(ticket)!, ticket, CancellationToken.None);
+      await _pusher.PushAsync(_remote, PushToken, branch, "main", null, FakeExecutor.LoadPatch(ticket)!, ticket, CancellationToken.None);
     }
     catch (InvalidOperationException e)
     {

@@ -1,4 +1,5 @@
 using Factory.Core;
+using Factory.Web.Api;
 using Factory.Web.Components;
 using Factory.Web.Hosting;
 using Microsoft.AspNetCore.Authorization;
@@ -27,6 +28,8 @@ builder.Services.AddAuthorizationBuilder()
   .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddCascadingAuthenticationState();
 
+builder.Services.AddFactoryApi();
+
 builder.Services.AddRazorComponents()
   .AddInteractiveServerComponents();
 
@@ -49,6 +52,7 @@ app.UseAntiforgery();
 app.MapStaticAssets().AllowAnonymous();
 app.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous();
 app.MapBundleLinks();
+app.MapFactoryApi();
 app.MapRazorComponents<App>()
   .AddInteractiveServerRenderMode();
 
