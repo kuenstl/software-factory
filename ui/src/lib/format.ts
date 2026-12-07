@@ -5,11 +5,6 @@ export function tally(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** The refinement column of the ticket list. */
-export function refinementName(state: RefinementState | null): string {
-  return state ?? 'Not refined';
-}
-
 /** The CSS class of a run's state badge (app.css: filled for success, bad for failure). */
 export function runStateClass(status: RunStatus): string {
   switch (status) {
@@ -63,7 +58,7 @@ export function countRuns(rows: ReportRow[], ...statuses: RunStatus[]): number {
   return rows.filter((r) => statuses.includes(r.run.status)).length;
 }
 
-/** The refinement state on the refinement pages, as the Blazor pages named it. */
+/** The refinement state on every page: the overview, the refinement list and the chat, as the Blazor refinement list named it. */
 export function refinementLabel(state: RefinementState | null): string {
   switch (state) {
     case null:

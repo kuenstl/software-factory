@@ -1,7 +1,7 @@
 <script lang="ts">
   import { base } from '#lib/paths.ts';
   import Icon from '#lib/components/Icon.svelte';
-  import { refinementName, tally } from '#lib/format.ts';
+  import { refinementLabel, tally } from '#lib/format.ts';
   import { pageHref } from '#lib/routes.ts';
   import type { PageData } from './$types';
 
@@ -51,7 +51,7 @@
             <td class="key">{ticket.key}</td>
             <td>{ticket.summary}</td>
             <td data-label="Jira">{ticket.jiraStatus}</td>
-            <td><span class="state" class:filled={ticket.refinement === 'Approved'}>{refinementName(ticket.refinement)}</span></td>
+            <td><span class="state" class:filled={ticket.refinement === 'Approved'}>{refinementLabel(ticket.refinement)}</span></td>
             <td class="num" data-label="Criteria">{ticket.criteria}</td>
           </tr>
         {/each}

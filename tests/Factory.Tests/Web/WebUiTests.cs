@@ -84,6 +84,18 @@ public sealed class WebUiTests : IDisposable
   public void RendersHtml_WhenTheSourceShowsText_ShouldBeFalse() =>
     Assert.False(UiSource.RendersHtml("<p>{ticket.description}</p>"));
 
+  [Theory]
+  [InlineData(".", new[] { "" })]
+  [InlineData("refinement", new[] { "refinement" })]
+  [InlineData("refinement/[key]", new[] { "refinement/*" })]
+  [InlineData("morning-report/[[night]]", new[] { "morning-report", "morning-report/*" })]
+  public void RouteShapes_WhenGivenARouteDirectory_ShouldWriteItLikeABlazorRoute(string directory, string[] expected) =>
+    Assert.Equal(expected, UiSource.RouteShapes(directory));
+
+  [Fact]
+  public void BlazorRoutes_WhenAPageHasAParameter_ShouldKeepItsWholeRoute() =>
+    Assert.Contains("refinement/*", UiSource.BlazorRoutes());
+
   public void Dispose()
   {
     _app.Dispose();

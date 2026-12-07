@@ -1,6 +1,6 @@
 <script lang="ts">
   import { invalidateAll } from '$app/navigation';
-  import { attempt, send } from '#lib/api.ts';
+  import { attempt, send, UNREACHABLE } from '#lib/api.ts';
   import { plural, tierText } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
   import type { Finding } from '#lib/types.ts';
@@ -12,12 +12,18 @@
   let busy = $state(false);
   let problem = $state<string | null>(null);
 
-  /** Runs a write and reloads the board either way, as the Blazor page did; a refusal stays on screen. */
+  /**
+   * Runs a write and reloads the board when the backend answered, done or refused, as the Blazor page did;
+   * a refusal stays on screen. When it cannot be reached the board stays as it was, with the reason.
+   */
   async function write(action: () => Promise<unknown>) {
     busy = true;
     problem = null;
     const refused = await attempt(action);
-    await invalidateAll();
+    if (refused !== UNREACHABLE) {
+      await invalidateAll();
+    }
+
     problem = refused;
     busy = false;
   }

@@ -59,7 +59,8 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    UI does not have yet go to the Blazor page (`ui/src/lib/routes.ts`).
    Done: layout and navigation, overview, refinement list and chat, run planner,
    morning report, review board, health, audit log. A scenario in `WebUi.feature`
-   fails when a Blazor page has no Svelte page or is missing from `PORTED_PAGES`.
+   fails when a Blazor route (parameters included) has no Svelte page, or its first
+   segment is missing from `PORTED_PAGES`.
    Next: Playwright against demo mode.
 3. **Hostings.** Desktop and Server as in ADR-0020 and ADR-0021, plus the
    milestone 9 secrets providers and real mode.

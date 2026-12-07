@@ -24,27 +24,64 @@ public static partial class UiSource
     || source.Contains("insertAdjacentHTML", StringComparison.Ordinal);
 
   /// <summary>
-  /// The first path segment of every Blazor page in <c>Factory.Web/Components/Pages</c>, <c>""</c> for the
-  /// overview; without the framework's error and not-found pages, which the UI has as <c>+error.svelte</c>.
+  /// The route of every Blazor page in <c>Factory.Web/Components/Pages</c>, without the leading slash and
+  /// with each parameter as <c>*</c> (<c>refinement/*</c>), <c>""</c> for the overview; without the framework's
+  /// error and not-found pages, which the UI has as <c>+error.svelte</c>.
   /// </summary>
-  public static IReadOnlyList<string> BlazorPages() =>
+  public static IReadOnlyList<string> BlazorRoutes() =>
     Directory.EnumerateFiles(RepositoryRoot.Combine("src", "Factory.Web", "Components", "Pages"), "*.razor")
-      .SelectMany(f => PageDirective().Matches(File.ReadAllText(f)).Select(m => m.Groups["first"].Value))
-      .Where(p => p is not ("Error" or "not-found"))
+      .SelectMany(f => PageDirective().Matches(File.ReadAllText(f)).Select(m => m.Groups["route"].Value))
+      .Where(r => r is not ("Error" or "not-found"))
+      .Select(r => BlazorParameter().Replace(r, "*"))
       .Distinct()
       .Order(StringComparer.Ordinal)
       .ToList();
 
-  /// <summary>The first path segment of every page under <c>ui/src/routes</c>, <c>""</c> for the root page.</summary>
-  public static IReadOnlyList<string> RouteSections()
+  /// <summary>The first path segment of every Blazor page, <c>""</c> for the overview.</summary>
+  public static IReadOnlyList<string> BlazorPages() =>
+    BlazorRoutes().Select(r => r.Split('/')[0]).Distinct().ToList();
+
+  /// <summary>
+  /// The route of every page under <c>ui/src/routes</c> in the shape of <see cref="BlazorRoutes"/>: each
+  /// parameter <c>[key]</c> as <c>*</c>, an optional one <c>[[night]]</c> as both the route with and without it.
+  /// </summary>
+  public static IReadOnlyList<string> UiRoutes()
   {
     var routes = RepositoryRoot.Combine("ui", "src", "routes");
     return Directory.EnumerateFiles(routes, "+page.svelte", SearchOption.AllDirectories)
       .Select(f => Path.GetRelativePath(routes, Path.GetDirectoryName(f)!).Replace('\\', '/'))
-      .Select(d => d == "." ? "" : d.Split('/')[0])
+      .SelectMany(RouteShapes)
       .Distinct()
+      .Order(StringComparer.Ordinal)
       .ToList();
   }
+
+  /// <summary>
+  /// The routes a directory under <c>ui/src/routes</c> serves, as <see cref="UiRoutes"/> writes them:
+  /// <c>"."</c> is <c>""</c>, <c>refinement/[key]</c> is <c>refinement/*</c>, <c>morning-report/[[night]]</c>
+  /// is both <c>morning-report</c> and <c>morning-report/*</c>.
+  /// </summary>
+  public static IReadOnlyList<string> RouteShapes(string directory)
+  {
+    var shapes = new List<string> { "" };
+    var segments = directory == "." ? Array.Empty<string>() : directory.Split('/');
+    foreach (var segment in segments)
+    {
+      if (segment.StartsWith("[[", StringComparison.Ordinal))
+      {
+        shapes = shapes.SelectMany(s => new[] { s, Join(s, "*") }).ToList();
+      }
+      else
+      {
+        var part = segment.StartsWith('[') ? "*" : segment;
+        shapes = shapes.Select(s => Join(s, part)).ToList();
+      }
+    }
+
+    return shapes;
+  }
+
+  private static string Join(string route, string segment) => route == "" ? segment : $"{route}/{segment}";
 
   /// <summary>The pages the UI links inside itself: <c>PORTED_PAGES</c> in <c>ui/src/lib/routes.ts</c> (REQ-020 AC5).</summary>
   public static IReadOnlyList<string> PortedPages()
@@ -54,8 +91,11 @@ public static partial class UiSource
     return list.Success ? Quoted().Matches(list.Groups["items"].Value).Select(m => m.Groups["value"].Value).ToList() : [];
   }
 
-  [GeneratedRegex(@"^@page ""/(?<first>[^/""]*)", RegexOptions.Multiline)]
+  [GeneratedRegex(@"^@page ""/(?<route>[^""]*)""", RegexOptions.Multiline)]
   private static partial Regex PageDirective();
+
+  [GeneratedRegex(@"\{[^}]*\}")]
+  private static partial Regex BlazorParameter();
 
   [GeneratedRegex(@"PORTED_PAGES[^=]*=\s*\[(?<items>[^\]]*)\]")]
   private static partial Regex PortedPagesList();

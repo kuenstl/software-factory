@@ -48,7 +48,7 @@ public sealed class WebUiSteps(DemoContext demo)
 
   [Then("^every page of the Blazor UI has a page under ui/src/routes$")]
   public void ThenEveryBlazorPageHasAUiRoute() =>
-    Assert.Empty(UiSource.BlazorPages().Except(UiSource.RouteSections()));
+    Assert.Empty(UiSource.BlazorRoutes().Except(UiSource.UiRoutes()));
 
   [Then("^the UI links every page of the Blazor UI inside itself$")]
   public void ThenTheUiLinksEveryPageInsideItself() =>
