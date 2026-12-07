@@ -18,7 +18,9 @@ Knowingly accepted shortcuts and open risks. Identifiers are never reused.
 ## Technical debt: test coverage (QUAL-011)
 
 Coverage of `src/` was 88.5% line / 76.3% branch when the gate was added
-(ADR-0024). It is 94.9% / 86.1% since the page tests of ADR-0025, and the gate
+(ADR-0024). It was 94.9% / 86.1% after the page tests of ADR-0025, fell below the
+gate with the API and hardening code merged from main, and is 94.9% / 86.8% with the
+tests of the diff reader, the API after a night and the secret checks. The gate
 is set at 94% / 85%. What remains uncovered:
 
 | Area | Why | Next step |
