@@ -1,9 +1,9 @@
 import { expect, test } from './fixtures.ts';
 
-// Every page of the UI opens inside /ui/ against the demo backend (REQ-020 AC1, AC4, AC5).
+// Every page of the UI opens from the navigation against the demo backend (REQ-020 AC1, AC4, AC7).
 
-test('Navigation_WhenEveryLinkIsFollowed_ShouldOpenEachPageInsideTheUi', async ({ page }) => {
-  await page.goto('/ui/');
+test('Navigation_WhenEveryLinkIsFollowed_ShouldOpenEachPageOfTheUi', async ({ page }) => {
+  await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Needs you' })).toBeVisible();
   await expect(page.getByText('Demo mode')).toBeVisible();
 
@@ -21,33 +21,33 @@ test('Navigation_WhenEveryLinkIsFollowed_ShouldOpenEachPageInsideTheUi', async (
   for (const [link, heading] of pages) {
     await nav.getByRole('link', { name: link }).click();
     await expect(page.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible();
-    expect(new URL(page.url()).pathname).toMatch(/^\/ui\//);
+    expect(new URL(page.url()).pathname).toMatch(/^\/[a-z-]*$/);
     await expect(nav.getByRole('link', { name: link })).toHaveClass(/active/);
   }
 });
 
 test('DeepLink_WhenARefinementIsOpenedDirectly_ShouldShowTheTicket', async ({ page }) => {
   // ACME-103: a ticket the demo day (demo-day.spec.ts) leaves alone.
-  await page.goto('/ui/refinement/ACME-103');
+  await page.goto('/refinement/ACME-103');
   await expect(page.getByRole('heading', { level: 1, name: 'Refine ACME-103' })).toBeVisible();
   await expect(page.locator('header .lead')).toHaveText('Warn when the battery is low');
 });
 
 test('Overview_WhenATicketIsOpened_ShouldGoToItsRefinement', async ({ page }) => {
-  await page.goto('/ui/');
+  await page.goto('/');
   await page.getByRole('listitem').filter({ hasText: 'ACME-104' }).getByRole('link', { name: 'Refine' }).click();
-  await expect(page).toHaveURL(/\/ui\/refinement\/ACME-104$/);
+  await expect(page).toHaveURL(/\/refinement\/ACME-104$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Refine ACME-104' })).toBeVisible();
 });
 
 test('Refusal_WhenTheTicketIsUnknown_ShouldShowTheReasonInsideTheFrame', async ({ page }) => {
-  await page.goto('/ui/refinement/NOPE-1');
+  await page.goto('/refinement/NOPE-1');
   await expect(page.getByText('Ticket NOPE-1 is not synced from Jira')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });
 
 test('Health_WhenOpened_ShouldShowTheDemoWiring', async ({ page }) => {
-  await page.goto('/ui/health');
+  await page.goto('/health');
   await expect(page.getByRole('heading', { level: 2, name: 'Wiring' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Factory configuration' })).toBeVisible();
 });

@@ -4,7 +4,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-020: the backend serves the built Svelte UI under /ui/.</summary>
+/// <summary>REQ-020: the backend serves the built Svelte UI at the root.</summary>
 public sealed class WebUiTests : IDisposable
 {
   private readonly TempDirectory _ui = new();
@@ -19,10 +19,10 @@ public sealed class WebUiTests : IDisposable
   }
 
   [Theory]
-  [InlineData("/ui")]
-  [InlineData("/ui/")]
-  [InlineData("/ui/audit")]
-  [InlineData("/ui/refinement/ACME-101")]
+  [InlineData("/")]
+  [InlineData("/audit")]
+  [InlineData("/refinement/ACME-101")]
+  [InlineData("/morning-report/2026-12-07")]
   public async Task Page_WhenOpened_ShouldBeTheIndex(string path)
   {
     var html = await _app.CreateClient().GetStringAsync(path);
@@ -33,7 +33,7 @@ public sealed class WebUiTests : IDisposable
   [Fact]
   public async Task File_WhenItExists_ShouldBeServed()
   {
-    var response = await _app.CreateClient().GetAsync("/ui/_app/start.js");
+    var response = await _app.CreateClient().GetAsync("/_app/start.js");
 
     Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     Assert.Equal("export {};", await response.Content.ReadAsStringAsync());
@@ -42,7 +42,7 @@ public sealed class WebUiTests : IDisposable
   [Fact]
   public async Task File_WhenMissing_ShouldBeNotFound()
   {
-    var response = await _app.CreateClient().GetAsync("/ui/_app/missing.js");
+    var response = await _app.CreateClient().GetAsync("/_app/missing.js");
 
     Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
   }
@@ -53,7 +53,7 @@ public sealed class WebUiTests : IDisposable
     using var empty = new TempDirectory();
     using var app = new DemoApp { UiDirectory = empty.Path };
 
-    var response = await app.CreateClient().GetAsync("/ui/audit");
+    var response = await app.CreateClient().GetAsync("/audit");
 
     Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     Assert.Contains("npm run build", await response.Content.ReadAsStringAsync());
@@ -66,13 +66,28 @@ public sealed class WebUiTests : IDisposable
     var ui = Path.Combine(parent.Path, "ui");
     using var app = new DemoApp { UiDirectory = ui };
     var client = app.CreateClient();
-    Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/ui/_app/start.js")).StatusCode);
+    Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/_app/start.js")).StatusCode);
 
     Directory.CreateDirectory(Path.Combine(ui, "_app"));
     File.WriteAllText(Path.Combine(ui, "_app", "start.js"), "export {};");
 
-    Assert.Equal("export {};", await client.GetStringAsync("/ui/_app/start.js"));
+    Assert.Equal("export {};", await client.GetStringAsync("/_app/start.js"));
   }
+
+  [Theory]
+  [InlineData("/api/does-not-exist")]
+  [InlineData("/api/refinements/ACME-101/unknown")]
+  public async Task ApiPath_WhenUnknown_ShouldBeNotFoundAndNotTheIndex(string path)
+  {
+    var response = await _app.CreateClient().GetAsync(path);
+
+    Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    Assert.NotEqual(WebUiSteps.BuiltIndex, await response.Content.ReadAsStringAsync());
+  }
+
+  [Fact]
+  public async Task Healthz_WhenTheUiIsServedAtTheRoot_ShouldStillAnswerOk() =>
+    Assert.Equal("ok", await _app.CreateClient().GetStringAsync("/healthz"));
 
   [Theory]
   [InlineData("<p>{@html ticket.description}</p>")]

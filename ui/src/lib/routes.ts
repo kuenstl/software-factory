@@ -1,17 +1,10 @@
-// Which pages the Svelte UI has. While the migration runs (ADR-0019), a page it does not have
-// yet is the Blazor page at the same route outside the UI's base path (REQ-020 AC5).
-
-/** First path segments of the pages this UI has; '' is the overview. */
-export const PORTED_PAGES: readonly string[] = ['', 'refinement', 'runs', 'morning-report', 'review', 'stations', 'health', 'audit'];
+// The UI's pages and the navigation's notion of the current page (REQ-020).
 
 /**
- * The link for an API page route such as `refinement/ACME-101` or `health`:
- * inside the UI when it has the page, else the Blazor page.
+ * The link for an API page route such as `refinement/ACME-101` or `health`.
  */
 export function pageHref(page: string, base: string): string {
-  const path = page.replace(/^\/+/, '');
-  const first = path.split('/')[0];
-  return PORTED_PAGES.includes(first) ? `${base}/${path}` : `/${path}`;
+  return `${base}/${page.replace(/^\/+/, '')}`;
 }
 
 /** The route of each workflow stage in the navigation, by the API's stage number (Factory.Core Stage: Refine = 1). */

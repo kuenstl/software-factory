@@ -1,21 +1,26 @@
 @REQ-020
 Feature: Web UI
-  The Svelte UI in ui/ is served under /ui/ and reads everything through the API,
-  so the desktop app and a team server can ship the same pages.
+  The Svelte UI in ui/ is the factory's only UI. The backend serves it at the root, and it
+  reads everything through the API, so the desktop app and a team server can ship the same pages.
 
   Scenario: A deep link opens the UI
     Given the factory runs in demo mode with a built UI
-    When the browser opens /ui/morning-report/2026-12-07
+    When the browser opens /morning-report/2026-12-07
     Then the response is the UI's index.html
 
   Scenario: A missing file of the UI is not the UI
     Given the factory runs in demo mode with a built UI
-    When the browser opens /ui/_app/missing.js
+    When the browser opens /_app/missing.js
+    Then the response status is 404
+
+  Scenario: An unknown API path is not the UI
+    Given the factory runs in demo mode with a built UI
+    When the browser opens /api/does-not-exist
     Then the response status is 404
 
   Scenario: A script of the UI is served as JavaScript to a browser that accepts gzip
     Given the factory runs in demo mode with a built UI
-    When the browser opens /ui/_app/start.js accepting gzip
+    When the browser opens /_app/start.js accepting gzip
     Then the response is the UI's script as JavaScript
 
   Scenario: The UI is served from its folder, not from the backend's static web assets
@@ -25,12 +30,12 @@ Feature: Web UI
   Scenario: The UI is built while the factory runs
     Given the factory runs in demo mode before the UI is built
     When the UI is built
-    And the browser opens /ui/_app/start.js
+    And the browser opens /_app/start.js
     Then the response status is 200
 
-  Scenario: The UI has every page of the Blazor UI
-    Then every page of the Blazor UI has a page under ui/src/routes
-    And the UI links every page of the Blazor UI inside itself
+  Scenario: The UI is the only UI
+    Then the backend has no pages of its own
+    And ui/src/routes has the pages /, /refinement, /runs, /morning-report, /review, /stations, /health and /audit
 
   Scenario: The UI shows untrusted text as text only
     Then no file under ui/src renders HTML from data

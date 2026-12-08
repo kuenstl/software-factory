@@ -1,4 +1,4 @@
-<!-- A line icon from Lucide (ISC licence, lucide-static 0.554.0), the same set as the Blazor UI's Icon.razor. -->
+<!-- A line icon from Lucide (ISC licence, lucide-static 0.554.0). -->
 <script lang="ts">
   type Name = 'inbox' | 'timer' | 'health' | 'audit' | 'info' | 'alert' | 'x' | 'check';
   let { name }: { name: Name } = $props();

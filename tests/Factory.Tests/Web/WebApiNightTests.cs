@@ -8,20 +8,20 @@ namespace Factory.Tests.Web;
 /// <summary>REQ-019: the JSON API after a demo night, so the report and the review board have content.</summary>
 public sealed class WebApiNightTests : IDisposable
 {
-  private readonly PageHarness _page = new();
+  private readonly DemoHarness _demo = new();
 
-  public void Dispose() => _page.Dispose();
+  public void Dispose() => _demo.Dispose();
 
   private async Task RunNightAsync()
   {
-    await _page.ApproveAsync("ACME-101", "ACME-102");
-    await _page.PlanNowAsync("ACME-101", "v1", "v2");
-    await _page.PlanNowAsync("ACME-102", "v2");
-    await _page.TickAsync(); // at most two runs at a time
-    await _page.TickAsync();
+    await _demo.ApproveAsync("ACME-101", "ACME-102");
+    await _demo.PlanNowAsync("ACME-101", "v1", "v2");
+    await _demo.PlanNowAsync("ACME-102", "v2");
+    await _demo.TickAsync(); // at most two runs at a time
+    await _demo.TickAsync();
   }
 
-  private async Task<T> GetAsync<T>(string path) => (await _page.App.CreateClient().GetFromJsonAsync<T>(path, WebApiSteps.Json))!;
+  private async Task<T> GetAsync<T>(string path) => (await _demo.App.CreateClient().GetFromJsonAsync<T>(path, WebApiSteps.Json))!;
 
   [Fact]
   public async Task MorningReport_AfterANight_ShouldListEveryRunWithItsResult()
@@ -57,8 +57,8 @@ public sealed class WebApiNightTests : IDisposable
   [Fact]
   public async Task RunPlanner_AfterPlanning_ShouldListTheRunsOfTonight()
   {
-    await _page.ApproveAsync("ACME-101");
-    await _page.PlanNowAsync("ACME-101", "v1", "v2");
+    await _demo.ApproveAsync("ACME-101");
+    await _demo.PlanNowAsync("ACME-101", "v1", "v2");
 
     var planner = await GetAsync<PlannerDto>("/api/runs/planner");
 

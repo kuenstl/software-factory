@@ -24,7 +24,6 @@ As a reviewer, I want each hunk shown as a readable diff with the findings at th
 
 - Reviewed marks shared between reviewers or kept on the server.
 - Writing a new comment on a line: the board posts only the reviewers' kept findings (REQ-007 AC12).
-- The Blazor review page: it keeps its plain diff until it is removed (ADR-0019).
 
 ### Open questions
 

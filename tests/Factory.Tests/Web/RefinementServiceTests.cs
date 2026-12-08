@@ -8,7 +8,7 @@ namespace Factory.Tests.Web;
 /// <summary>REQ-002: the refinement service refuses edits that would break the conversation or the approval.</summary>
 public sealed class RefinementServiceTests : IDisposable
 {
-  private readonly PageHarness _app = new();
+  private readonly DemoHarness _app = new();
 
   public void Dispose() => _app.Dispose();
 
@@ -16,7 +16,7 @@ public sealed class RefinementServiceTests : IDisposable
 
   private async Task<Refinement> DraftAsync(string key)
   {
-    var refinement = await Service.StartAsync(key, PageHarness.User);
+    var refinement = await Service.StartAsync(key, DemoHarness.User);
     while (refinement.Step != RefinementStep.Done)
     {
       (refinement, _) = await Service.ReplyAsync(refinement.Id, refinement.Suggestion);
@@ -28,9 +28,9 @@ public sealed class RefinementServiceTests : IDisposable
   [Fact]
   public async Task StartAsync_WhenARefinementIsRunning_ShouldReturnIt()
   {
-    var first = await Service.StartAsync("ACME-101", PageHarness.User);
+    var first = await Service.StartAsync("ACME-101", DemoHarness.User);
 
-    var second = await Service.StartAsync("ACME-101", PageHarness.User);
+    var second = await Service.StartAsync("ACME-101", DemoHarness.User);
 
     Assert.Equal(first.Id, second.Id);
   }
@@ -38,7 +38,7 @@ public sealed class RefinementServiceTests : IDisposable
   [Fact]
   public async Task UpdateDraftAsync_WhenStillGrilling_ShouldRefuse()
   {
-    var refinement = await Service.StartAsync("ACME-101", PageHarness.User);
+    var refinement = await Service.StartAsync("ACME-101", DemoHarness.User);
 
     var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(refinement.Id, "spec", [], []));
 
@@ -60,7 +60,7 @@ public sealed class RefinementServiceTests : IDisposable
   {
     var draft = await DraftAsync("ACME-101");
 
-    var restarted = await Service.RestartAsync(draft.Id, PageHarness.User);
+    var restarted = await Service.RestartAsync(draft.Id, DemoHarness.User);
 
     Assert.Equal((RefinementState.Grilling, RefinementStep.Idea), (restarted.State, restarted.Step));
   }

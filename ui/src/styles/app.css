@@ -690,24 +690,6 @@ input, textarea { caret-color: var(--accent-text); }
   *, *::before, *::after { transition: none !important; }
 }
 
-/* ---------- Blazor's error bar ---------- */
-
-#blazor-error-ui {
-  background: var(--critical-soft);
-  color: var(--text);
-  border-top: 1px solid var(--critical-border);
-  bottom: 0;
-  display: none;
-  left: 0;
-  padding: 0.75rem 1.25rem;
-  position: fixed;
-  width: 100%;
-  z-index: 1000;
-}
-
-#blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: 0.9rem; top: 0.75rem; display: inline-flex; color: var(--muted); }
-#blazor-error-ui .dismiss:hover { color: var(--text); }
-
 /* ---------- Night: planner and morning report ---------- */
 
 select {

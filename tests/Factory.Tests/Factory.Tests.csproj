@@ -28,7 +28,6 @@
     <PackageReference Include="Reqnroll.xUnit" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="coverlet.msbuild" PrivateAssets="all" />
-    <PackageReference Include="bunit" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Factory.Core\Factory.Core.csproj" />

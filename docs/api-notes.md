@@ -139,20 +139,18 @@ the customer's Jira; converting to wiki markup (`h1.`, `*`) is a small change in
 threshold, `dotnet test` exits non-zero with "The total branch coverage is
 below the specified 80".
 
-## bUnit (page tests, ADR-0025)
+## ASP.NET Core hosting of the web UI (ADR-0028)
 
-`bunit` 2.15.2 (MIT, published 2026-11-10, `lib/net10.0`). Checked against the
-package's own XML docs (`bunit.xml`): `BunitContext` (v2 name of the test
-context), `Render<T>(Action<ComponentParameterCollectionBuilder<T>>)`,
-`BunitServiceProvider.AddFallbackServiceProvider(IServiceProvider)`,
-`BunitContext.AddAuthorization()` returning `BunitAuthorizationContext`
-with `SetAuthorized(string, AuthorizationState)`,
-`EventHandlerDispatchExtensions.ClickAsync/SubmitAsync/ChangeAsync/InputAsync`,
-`RenderedComponentExtensions.Find/FindAll`, `WaitForAssertion`. Tried locally:
-the fallback must be a service *scope* (Blazor resolves
-`ComponentsActivitySource` per circuit and throws from the root provider), and
-bUnit's container answers `IEnumerable<T>` itself (empty) instead of asking the
-fallback.
+Checked against the ASP.NET Core 10 reference docs (learn.microsoft.com, `Microsoft.AspNetCore.Builder`
+and `Microsoft.Extensions.DependencyInjection`) and compiled with warnings as errors:
+`IServiceCollection.AddProblemDetails()` with `IApplicationBuilder.UseExceptionHandler()` (no path)
+writes an unhandled exception as problem details; `UseStaticFiles(StaticFileOptions)` with
+`FileProvider` and no `RequestPath` serves the built UI at the root; the route
+`/{**path:nonfile}` is a catch-all that skips paths with a file extension, and literal
+routes (`/api/...`, `/healthz`, the bundle links) take precedence over it. Tried in the web tests
+(`Web/WebUiTests`): an unknown `/api` path is 404, not `index.html`.
+
+bUnit (ADR-0025) left with the Blazor pages.
 
 ## YamlDotNet (milestone 3)
 
