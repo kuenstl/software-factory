@@ -32,7 +32,9 @@ content root). The health page shows its commit and validation result.
 
 Ticket text, specs, PR comments and repository content enter prompts and
 bundles only inside `<untrusted-data>` blocks. Agents get no network or push
-tools (`ToolPolicy`).
+tools (`ToolPolicy`). The Svelte UI shows them as text only: no `{@html}` (REQ-020
+AC3); the review board's diff view and syntax highlighting build text pieces, never
+HTML strings (REQ-026, ADR-0026).
 
 ## One audited write path (QUAL-006)
 

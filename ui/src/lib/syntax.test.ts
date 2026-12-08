@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest';
+import { parseHunk } from './diff';
+import { highlightLines, highlightText, languageOf, mergePieces, tokenizeLine, type Token } from './syntax';
+
+const kinds = (tokens: Token[]) => tokens.filter((t) => t.kind !== 'plain').map((t) => [t.kind, t.text]);
+const cs = languageOf('src/Acme.Thermostat/Thermostat.cs');
+
+describe('languageOf', () => {
+  it('languageOf_WhenGivenKnownExtensions_ShouldNameTheLanguage', () => {
+    expect(['a/B.cs', 'x.tsx', 'build/x.csproj', 'factory/risk-zones.yaml', 'a.JSON'].map((p) => languageOf(p)?.name)).toEqual(['C#', 'TypeScript', 'XML', 'YAML', 'JSON']);
+  });
+
+  it('languageOf_WhenTheExtensionIsUnknown_ShouldBeNull', () => {
+    expect([languageOf('README'), languageOf('notes.txt')]).toEqual([null, null]);
+  });
+});
+
+describe('tokenizeLine', () => {
+  it('tokenizeLine_WhenGivenCSharp_ShouldMarkKeywordsTypesNumbersAndComments', () => {
+    const { tokens } = tokenizeLine('  private static readonly TimeOnly NightEnd = new(6, 0); // morning', cs);
+
+    expect(kinds(tokens)).toEqual([
+      ['keyword', 'private'],
+      ['keyword', 'static'],
+      ['keyword', 'readonly'],
+      ['type', 'TimeOnly'],
+      ['type', 'NightEnd'],
+      ['keyword', 'new'],
+      ['number', '6'],
+      ['number', '0'],
+      ['comment', '// morning']
+    ]);
+  });
+
+  it('tokenizeLine_WhenTheTextIsJoined_ShouldGiveBackTheLine', () => {
+    const line = 'var s = $"{a} \\" b" + @"c""d" + \'x\'; /* c */ y';
+    expect(tokenizeLine(line, cs).tokens.map((t) => t.text).join('')).toBe(line);
+  });
+
+  it('tokenizeLine_WhenAStringHoldsCommentMarks_ShouldKeepItAString', () => {
+    expect(kinds(tokenizeLine('var url = "http://x/*y";', cs).tokens)).toEqual([
+      ['keyword', 'var'],
+      ['string', '"http://x/*y"']
+    ]);
+  });
+
+  it('tokenizeLine_WhenACSharpVerbatimStringDoublesItsQuote_ShouldEndAtTheRealQuote', () => {
+    expect(kinds(tokenizeLine('@"a""b" x', cs).tokens)).toEqual([['string', '@"a""b"']]);
+  });
+
+  it('tokenizeLine_WhenABlockCommentStaysOpen_ShouldCarryItToTheNextLine', () => {
+    const first = tokenizeLine('int a; /* starts', cs);
+    const second = tokenizeLine('still */ int b;', cs, first.state);
+
+    expect(first.state.inBlock).toBe(true);
+    expect(kinds(second.tokens)).toEqual([
+      ['comment', 'still */'],
+      ['keyword', 'int']
+    ]);
+    expect(second.state.inBlock).toBe(false);
+  });
+
+  it('tokenizeLine_WhenANumberIsPartOfAName_ShouldNotMarkIt', () => {
+    expect(kinds(tokenizeLine('x2 = 3.5f;', languageOf('a.cs')).tokens)).toEqual([['number', '3.5f']]);
+  });
+
+  it('tokenizeLine_WhenGivenYaml_ShouldMarkKeysCommentsAndLiterals', () => {
+    const yaml = languageOf('factory/risk-zones.yaml');
+
+    expect(kinds(tokenizeLine('  - path: "src/**" # production', yaml).tokens)).toEqual([
+      ['key', 'path'],
+      ['string', '"src/**"'],
+      ['comment', '# production']
+    ]);
+    expect(kinds(tokenizeLine('autoPost: true', yaml).tokens)).toEqual([
+      ['key', 'autoPost'],
+      ['keyword', 'true']
+    ]);
+  });
+
+  it('tokenizeLine_WhenAYamlValueHoldsAHash_ShouldNotStartAComment', () => {
+    expect(kinds(tokenizeLine('color: a#b', languageOf('x.yml')).tokens)).toEqual([['key', 'color']]);
+  });
+
+  it('tokenizeLine_WhenGivenXml_ShouldMarkTagsAttributesAndValues', () => {
+    expect(kinds(tokenizeLine('<PackageReference Include="xunit" Version="2.9.0" />', languageOf('a.csproj')).tokens)).toEqual([
+      ['tag', '<PackageReference'],
+      ['key', 'Include'],
+      ['string', '"xunit"'],
+      ['key', 'Version'],
+      ['string', '"2.9.0"'],
+      ['tag', '/>']
+    ]);
+  });
+
+  it('tokenizeLine_WhenGivenJson_ShouldTellKeysFromValues', () => {
+    expect(kinds(tokenizeLine('"name": "ui", "n": 3, "ok": true', languageOf('package.json')).tokens)).toEqual([
+      ['key', '"name"'],
+      ['string', '"ui"'],
+      ['key', '"n"'],
+      ['number', '3'],
+      ['key', '"ok"'],
+      ['keyword', 'true']
+    ]);
+  });
+
+  it('tokenizeLine_WhenTheLanguageIsUnknown_ShouldKeepTheLinePlain', () => {
+    expect(tokenizeLine('if (x) // y', null).tokens).toEqual([{ text: 'if (x) // y', kind: 'plain' }]);
+  });
+});
+
+describe('highlightLines', () => {
+  it('highlightLines_WhenAnAddedLineOpensABlockComment_ShouldNotColourTheRemovedSide', () => {
+    const lines = parseHunk(['@@ -1 +1 @@', '+/* opened', '-int old;', '+int added;'].join('\n')).lines;
+
+    const tokens = highlightLines(lines, cs);
+
+    expect(tokens[1].old[0]).toEqual({ text: 'int', kind: 'keyword' });
+    expect(tokens[2].new).toEqual([{ text: 'int added;', kind: 'comment' }]);
+  });
+});
+
+describe('mergePieces', () => {
+  it('mergePieces_WhenAChangedWordSplitsAToken_ShouldKeepBothKindAndChange', () => {
+    const tokens: Token[] = [
+      { text: 'new', kind: 'keyword' },
+      { text: '(', kind: 'plain' },
+      { text: '5', kind: 'number' },
+      { text: ');', kind: 'plain' }
+    ];
+
+    expect(mergePieces(tokens, [{ text: 'new(', changed: false }, { text: '5', changed: true }, { text: ');', changed: false }])).toEqual([
+      { text: 'new', kind: 'keyword', changed: false },
+      { text: '(', kind: 'plain', changed: false },
+      { text: '5', kind: 'number', changed: true },
+      { text: ');', kind: 'plain', changed: false }
+    ]);
+  });
+});
+
+describe('review findings on the tokenizer', () => {
+  it('tokenizeLine_WhenAShellHashIsInsideAWord_ShouldNotStartAComment', () => {
+    expect(kinds(tokenizeLine('echo ${#arr[@]} items # count', languageOf('run.sh')).tokens)).toEqual([
+      ['keyword', 'echo'],
+      ['comment', '# count']
+    ]);
+  });
+
+  it('tokenizeLine_WhenGoHasARawString_ShouldReadItWithoutEscapes', () => {
+    expect(kinds(tokenizeLine('re := `a"b\\` + x', languageOf('main.go')).tokens)).toEqual([['string', '`a"b\\`']]);
+  });
+
+  it('tokenizeLine_WhenCSharpHasARawStringLiteral_ShouldEndAtTheSameQuotes', () => {
+    expect(kinds(tokenizeLine('var j = """{"a": 1}""" + y;', cs).tokens)).toEqual([
+      ['keyword', 'var'],
+      ['string', '"""{"a": 1}"""']
+    ]);
+  });
+
+  it('tokenizeLine_WhenPowerShellKeywordsAreCapitalised_ShouldStillMarkThem', () => {
+    expect(kinds(tokenizeLine('ForEach ($x in $y) { If ($x) {} }', languageOf('setup.ps1')).tokens)).toEqual([
+      ['keyword', 'ForEach'],
+      ['keyword', 'in'],
+      ['keyword', 'If']
+    ]);
+  });
+});
+
+describe('highlightText', () => {
+  it('highlightText_WhenABlockCommentSpansLines_ShouldCarryItOver', () => {
+    const lines = highlightText('/* a\nb */ int c;', cs);
+
+    expect(lines[0].tokens).toEqual([{ text: '/* a', kind: 'comment' }]);
+    expect(kinds(lines[1].tokens)).toEqual([
+      ['comment', 'b */'],
+      ['keyword', 'int']
+    ]);
+  });
+});
+
+describe('second review findings on the tokenizer', () => {
+  it('highlightLines_WhenAnAddedLineCommentsOutContext_ShouldColourTheContextOnTheNewSideOnly', () => {
+    const lines = parseHunk(['@@ -1 +1 @@', '+/*', ' int a;', '+*/'].join('\n')).lines;
+
+    const [, context] = highlightLines(lines, cs);
+
+    expect(context.new).toEqual([{ text: 'int a;', kind: 'comment' }]);
+    expect(context.old[0]).toEqual({ text: 'int', kind: 'keyword' });
+  });
+
+  it('tokenizeLine_WhenAYamlValueHasAnApostrophe_ShouldKeepItTextAndFindTheComment', () => {
+    expect(kinds(tokenizeLine("description: don't retry # flaky", languageOf('a.yaml')).tokens)).toEqual([
+      ['key', 'description'],
+      ['comment', '# flaky']
+    ]);
+  });
+
+  it('tokenizeLine_WhenAShellWordHasAnApostrophe_ShouldKeepItText', () => {
+    expect(kinds(tokenizeLine("echo don't 'quoted'", languageOf('a.sh')).tokens)).toEqual([
+      ['keyword', 'echo'],
+      ['string', "'quoted'"]
+    ]);
+  });
+});
+
+describe('highlightText with line numbers', () => {
+  it('highlightText_WhenLinesStartWithTheirNumber_ShouldKeepTheNumberApart', () => {
+    const [line] = highlightText('35:     int a = 1;', cs, true);
+
+    expect(line.number).toBe('35: ');
+    expect(kinds(line.tokens)).toEqual([
+      ['keyword', 'int'],
+      ['number', '1']
+    ]);
+  });
+});
+
+describe('Markdown specs', () => {
+  const md = languageOf('spec.md');
+
+  it('tokenizeLine_WhenGivenAHeading_ShouldMarkTheWholeLine', () => {
+    expect(tokenizeLine('### Rule 1: The target is lowered at night', md).tokens).toEqual([{ text: '### Rule 1: The target is lowered at night', kind: 'key' }]);
+  });
+
+  it('tokenizeLine_WhenGivenAGherkinBullet_ShouldMarkTheMarkerTheLeadingStepWordAndCode', () => {
+    expect(kinds(tokenizeLine('- Given a target of 20 °C, when it is `05:59`, Then it is 17', md).tokens)).toEqual([
+      ['tag', '- '],
+      ['keyword', 'Given'],
+      ['string', '`05:59`']
+    ]);
+  });
+});
+
+describe('third review findings on the tokenizer', () => {
+  const md = languageOf('spec.md');
+
+  it('highlightText_WhenNotNumbered_ShouldKeepATimeAtTheStartOfALine', () => {
+    const [line] = highlightText('06:30 lowers the target', md);
+
+    expect(line.number).toBe('');
+    expect(line.tokens.map((t) => t.text).join('')).toBe('06:30 lowers the target');
+  });
+
+  it('tokenizeLine_WhenGivenAFeatureFile_ShouldMarkCommentsTagsAndStepWords', () => {
+    const feature = languageOf('tests/Acceptance/Features/ReviewDiffView.feature');
+
+    expect(kinds(tokenizeLine('# language: en', feature).tokens)).toEqual([['comment', '# language: en']]);
+    expect(kinds(tokenizeLine('@REQ-026 @slow', feature).tokens)).toEqual([
+      ['tag', '@REQ-026'],
+      ['tag', '@slow']
+    ]);
+    expect(kinds(tokenizeLine('  Scenario Outline: Every hunk', feature).tokens)).toEqual([
+      ['keyword', 'Scenario'],
+      ['keyword', 'Outline']
+    ]);
+  });
+
+  it('tokenizeLine_WhenProseUsesAStepWordMidLine_ShouldNotMarkIt', () => {
+    expect(kinds(tokenizeLine('But the boiler keeps its minimum. And it never stops.', md).tokens)).toEqual([['keyword', 'But']]);
+    expect(kinds(tokenizeLine('- Given a target, Then it is lowered', md).tokens)).toEqual([
+      ['tag', '- '],
+      ['keyword', 'Given']
+    ]);
+  });
+});

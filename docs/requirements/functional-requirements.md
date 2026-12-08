@@ -29,3 +29,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-023](functional/REQ-023-station-times.md) | Time per station | Implemented | Workshop 2026 |
 | [REQ-024](functional/REQ-024-autonomy-levels.md) | Autonomy levels | Implemented | Workshop 2026 |
 | [REQ-025](functional/REQ-025-tech-debt-scan.md) | Tech-debt scan | Implemented | Workshop 2026 |
+| [REQ-026](functional/REQ-026-diff-review-view.md) | Diff review view on the review board | Implemented | 10 |
