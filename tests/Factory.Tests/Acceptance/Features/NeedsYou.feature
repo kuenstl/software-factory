@@ -17,4 +17,4 @@ Feature: "Needs you" overview
   Scenario: Every ticket stays listed
     Given the factory runs in demo mode
     When I open the overview page
-    Then the ticket list shows ACME-101 "Night mode lowers the target temperature" as "Not refined"
+    Then the ticket list shows ACME-101 "Night mode lowers the target temperature" as not refined

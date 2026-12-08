@@ -19,10 +19,10 @@ Feature: Demo mode
     When another machine opens the overview page
     Then it is not signed in
 
-  Scenario: The shell links every feature page
+  Scenario: The navigation names every workflow stage
     Given the factory runs in demo mode
     When I open the overview page
-    Then I can navigate to Needs you, Refine, Plan, Morning report, Review, Health & settings, Audit log
+    Then the navigation has the stages I Refine, II Plan, III Morning report and IV Review
 
   Scenario: The ticket sync is recorded in the audit log
     Given the factory runs in demo mode

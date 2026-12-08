@@ -1,9 +1,11 @@
+using System.Net.Http.Json;
 using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Outbound;
 using Factory.Core.Ports;
 using Factory.Core.Review;
 using Factory.Persistence;
+using Factory.Web.Api;
 using Factory.Web.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -163,18 +165,20 @@ public sealed class ReviewBoardSteps(DemoContext demo)
   [Then("the review board lists the v1 and the v2 pull request")]
   public async Task ThenTheBoardListsBoth()
   {
-    var page = await PageAsync();
+    var board = await ShownBoardAsync();
     foreach (var version in new[] { "v1", "v2" })
     {
-      Assert.Contains($"id=\"pr-{(await EntryAsync(version)).PullRequest.Id}\"", page);
+      var id = (await EntryAsync(version)).PullRequest.Id;
+      Assert.Contains(board, e => e.PullRequestId == id);
     }
   }
 
   [Then("the review board shows the reason of each kept finding")]
   public async Task ThenTheBoardShowsTheReasons()
   {
-    var page = System.Net.WebUtility.HtmlDecode(await PageAsync());
-    Assert.All((await EntryAsync("v1")).Findings, f => Assert.Contains(f.Reason, page));
+    var entry = await EntryAsync("v1");
+    var shown = (await ShownBoardAsync()).Single(e => e.PullRequestId == entry.PullRequest.Id);
+    Assert.Equal(entry.Findings.Select(f => f.Reason).Order(), shown.Findings.Select(f => f.Reason).Order());
   }
 
   private async Task<BoardEntry> EntryAsync(string version)
@@ -197,9 +201,10 @@ public sealed class ReviewBoardSteps(DemoContext demo)
     return bitbucket.CommentsOf((await EntryAsync(version)).PullRequest.Id);
   }
 
-  private async Task<string> PageAsync()
+  /// <summary>The review board as the UI reads it from the API (REQ-019).</summary>
+  private async Task<List<BoardEntryDto>> ShownBoardAsync()
   {
     using var client = demo.RequireApp().CreateClient();
-    return await client.GetStringAsync("/review");
+    return (await client.GetFromJsonAsync<List<BoardEntryDto>>("/api/review", WebApiSteps.Json))!;
   }
 }

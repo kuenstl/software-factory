@@ -1,6 +1,5 @@
 using Factory.Core;
 using Factory.Web.Api;
-using Factory.Web.Components;
 using Factory.Web.Hosting;
 using Microsoft.AspNetCore.Authorization;
 
@@ -23,15 +22,12 @@ switch (mode)
       $"Factory:Mode={mode} is not available yet: it needs Windows authentication and the production secrets providers (milestone 9). Only Demo mode is implemented.");
 }
 
-// Every page and endpoint needs a signed-in user unless it says otherwise.
+// Every endpoint needs a signed-in user unless it says otherwise; the UI's files do not (WebUi).
 builder.Services.AddAuthorizationBuilder()
   .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
-builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddProblemDetails();
 
 builder.Services.AddFactoryApi();
-
-builder.Services.AddRazorComponents()
-  .AddInteractiveServerComponents();
 
 var app = builder.Build();
 if (OperatingSystem.IsLinux() && !hardened)
@@ -41,22 +37,18 @@ if (OperatingSystem.IsLinux() && !hardened)
 
 if (!app.Environment.IsDevelopment())
 {
-  app.UseExceptionHandler("/Error", createScopeForErrors: true);
+  // An unexpected error is problem details without its stack trace; the UI shows the title.
+  app.UseExceptionHandler();
 }
 
-app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseWebUi();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseAntiforgery();
 
-app.MapStaticAssets().AllowAnonymous();
 app.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous();
 app.MapBundleLinks();
 app.MapFactoryApi();
 app.MapWebUi();
-app.MapRazorComponents<App>()
-  .AddInteractiveServerRenderMode();
 
 await app.InitializeFactoryAsync();
 app.Run();

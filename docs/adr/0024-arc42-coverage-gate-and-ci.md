@@ -1,6 +1,6 @@
 # ADR-0024: arc42 documentation, a ratcheting coverage gate and CI
 
-- **Status:** Accepted
+- **Status:** Accepted; coverlet.msbuild is superseded by ADR-0029
 - **Date:** 2026-11-24
 - **Requirements:** QUAL-008, QUAL-011
 

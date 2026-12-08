@@ -1,20 +1,27 @@
 using System.Net;
+using System.Net.Http.Json;
 using Factory.Core.Bundles;
+using Factory.Core.Domain;
 using Factory.Core.Execution;
 using Factory.Executors.Fake;
 using Factory.Tests.Support;
+using Factory.Web.Api;
 using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
 /// <summary>
-/// Step bindings of DemoMode.feature (REQ-001). Reqnroll creates one instance
+/// Step bindings of DemoMode.feature (REQ-001) and NeedsYou.feature (REQ-016); the pages' data is
+/// read from the API, as the UI reads it. Reqnroll creates one instance
 /// per scenario and disposes it afterwards, so scenarios share no state.
 /// </summary>
 [Binding]
 public sealed class DemoModeSteps(DemoContext demo)
 {
-  private string _html = "";
+  private OverviewDto? _overview;
+  private MeDto? _me;
+  private List<AuditEntryDto>? _audit;
+  private int _status;
   private ContextBundle? _bundle;
   private ExecutionResult? _result;
 
@@ -40,37 +47,34 @@ public sealed class DemoModeSteps(DemoContext demo)
   [Then(@"^""Refine"" is listed for (.+) and (ACME-\d+) in stage I$")]
   public void ThenRefineIsListedFor(string list, string last)
   {
-    var subjects = InboxRows().Where(r => r.Contains("data-kind=\"Refine\"") && r.Contains(">I</span>") && r.Contains(">Refine</a>"))
-      .Select(r => System.Text.RegularExpressions.Regex.Match(r, "class=\"subject\">([^<]+)<").Groups[1].Value);
+    var subjects = Overview.Items.Where(i => i is { Kind: AttentionKind.Refine, StageNumeral: "I", Action: "Refine" }).Select(i => i.Subject);
     Assert.Equal(list.Split(", ").Append(last), subjects);
   }
 
   [Then("the navigation shows {int} items for I Refine")]
   public void ThenTheNavigationShowsTheCount(int count) =>
-    Assert.Matches($"<span>Refine</span>\\s*<span class=\"count[^\"]*\" aria-label=\"{count} open\">{count}</span>", _html);
+    Assert.Equal(count, Overview.Stages.Single(s => (s.Numeral, s.Name) == ("I", "Refine")).Count);
 
   [Then("the first item is {string} with {int} problem")]
   public void ThenTheFirstItemIs(string action, int problems)
   {
-    var first = InboxRows().First();
-    Assert.Contains($">{action}</a>", first);
-    Assert.Contains($"<span class=\"detail\">{problems} problem</span>", first);
+    var first = Overview.Items[0];
+    Assert.Equal((action, $"{problems} problem"), (first.Action, first.Detail));
   }
 
-  [Then(@"^the ticket list shows (ACME-\d+) ""(.+)"" as ""(.+)""$")]
-  public void ThenTheTicketListShows(string key, string summary, string state)
+  [Then(@"^the ticket list shows (ACME-\d+) ""(.+)"" as not refined$")]
+  public void ThenTheTicketListShows(string key, string summary)
   {
-    var table = _html[_html.IndexOf("id=\"tickets\"", StringComparison.Ordinal)..];
-    var row = table[table.IndexOf($"<td class=\"key\">{key}</td>", StringComparison.Ordinal)..];
-    row = row[..row.IndexOf("</tr>", StringComparison.Ordinal)];
-    Assert.Contains($"<td>{summary}</td>", row);
-    Assert.Contains($">{state}</span>", row);
+    var row = Assert.Single(Overview.Tickets, t => t.Key == key);
+    Assert.Equal((summary, (RefinementState?)null), (row.Summary, row.Refinement));
   }
 
   [When("I open the overview page")]
-  public Task WhenIOpenTheOverviewPage() => OpenAsync("/");
-
-  private int _status;
+  public async Task WhenIOpenTheOverviewPage()
+  {
+    _overview = await GetAsync<OverviewDto>("/api/overview");
+    _me = await GetAsync<MeDto>("/api/me");
+  }
 
   [When("another machine opens the overview page")]
   public async Task WhenAnotherMachineOpensTheOverviewPage()
@@ -78,7 +82,7 @@ public sealed class DemoModeSteps(DemoContext demo)
     var context = await demo.RequireApp().Server.SendAsync(c =>
     {
       c.Request.Method = "GET";
-      c.Request.Path = "/";
+      c.Request.Path = "/api/overview";
       c.Connection.RemoteIpAddress = IPAddress.Parse("10.1.2.3");
     });
     _status = context.Response.StatusCode;
@@ -88,41 +92,25 @@ public sealed class DemoModeSteps(DemoContext demo)
   public void ThenItIsNotSignedIn() => Assert.Equal((int)HttpStatusCode.Unauthorized, _status);
 
   [When("I open the audit log page")]
-  public Task WhenIOpenTheAuditLogPage() => OpenAsync("/audit");
+  public async Task WhenIOpenTheAuditLogPage() => _audit = await GetAsync<List<AuditEntryDto>>("/api/audit");
 
   [Then(@"^I see the tickets (.+)$")]
-  public void ThenISeeTheTickets(string keys)
-  {
-    foreach (var key in keys.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-    {
-      Assert.Contains($"<td class=\"key\">{key}</td>", _html);
-    }
-  }
+  public void ThenISeeTheTickets(string keys) =>
+    Assert.Equal(keys.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), Overview.Tickets.Select(t => t.Key));
 
   [Then("I am signed in as {string}")]
-  public void ThenIAmSignedInAs(string user) => Assert.Contains($"Signed in as <strong>{user}</strong>", _html);
+  public void ThenIAmSignedInAs(string user) => Assert.Equal(user, _me!.User);
 
   [Then("the page shows that demo mode is active")]
-  public void ThenThePageShowsThatDemoModeIsActive() => Assert.Contains("Demo mode</span>", _html);
+  public void ThenThePageShowsThatDemoModeIsActive() => Assert.Equal("Demo", _me!.Mode);
 
-  [Then("I can navigate to Needs you, Refine, Plan, Morning report, Review, Health & settings, Audit log")]
-  public void ThenICanNavigateToEveryFeaturePage()
-  {
-    var nav = _html[_html.IndexOf("<nav class=\"nav\"", StringComparison.Ordinal)..];
-    nav = nav[..nav.IndexOf("</nav>", StringComparison.Ordinal)];
-    foreach (var (label, href) in new[] { ("Needs you", ""), ("Refine", "refinement"), ("Plan", "runs"), ("Morning report", "morning-report"), ("Review", "review"), ("Health &amp; settings", "health"), ("Audit log", "audit") })
-    {
-      Assert.Contains($"href=\"{href}\"", nav);
-      Assert.Contains($"<span>{label}</span>", nav);
-    }
-  }
+  [Then(@"^the navigation has the stages (.+) and (.+)$")]
+  public void ThenTheNavigationHasTheStages(string list, string last) =>
+    Assert.Equal(list.Split(", ").Append(last), Overview.Stages.Select(s => $"{s.Numeral} {s.Name}"));
 
   [Then("I see an entry {string} by {string}")]
-  public void ThenISeeAnEntryBy(string action, string actor)
-  {
-    Assert.Contains($"<code>{action}</code>", _html);
-    Assert.Matches($"<td data-label=\"Who\">{actor}</td>", _html);
-  }
+  public void ThenISeeAnEntryBy(string action, string actor) =>
+    Assert.Contains(_audit!, e => (e.Action, e.Actor) == (action, actor));
 
   [Given("a context bundle for the demo ticket {word}")]
   public void GivenAContextBundleForTheDemoTicket(string key) => _bundle = TestBundles.For(key);
@@ -157,17 +145,8 @@ public sealed class DemoModeSteps(DemoContext demo)
   [Then("there is no patch")]
   public void ThenThereIsNoPatch() => Assert.Equal("", _result!.Patch);
 
-  private IEnumerable<string> InboxRows()
-  {
-    var inbox = _html[_html.IndexOf("id=\"inbox\"", StringComparison.Ordinal)..];
-    inbox = inbox[..inbox.IndexOf("</ol>", StringComparison.Ordinal)];
-    return inbox.Split("<li", StringSplitOptions.RemoveEmptyEntries).Skip(1);
-  }
+  private OverviewDto Overview => _overview ?? throw new InvalidOperationException("Open the overview page first.");
 
-  private async Task OpenAsync(string path)
-  {
-    var response = await demo.RequireApp().CreateClient().GetAsync(path);
-    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    _html = await response.Content.ReadAsStringAsync();
-  }
+  private async Task<T> GetAsync<T>(string path) =>
+    (await demo.RequireApp().CreateClient().GetFromJsonAsync<T>(path, WebApiSteps.Json))!;
 }

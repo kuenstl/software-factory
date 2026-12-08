@@ -126,33 +126,34 @@ the customer's Jira; converting to wiki markup (`h1.`, `*`) is a small change in
 - Tokens come from `ISecretProvider` by name (`jira-token`, `bitbucket-token`, `teamcity-token`), added by `BearerTokenHandler` per request. Each client is registered with `RedactLoggedHeaders(_ => true)`, so `IHttpClientFactory`'s request logging never writes a header value.
 - 404 → `null` for reads documented to return "nothing", `KeyNotFoundException` otherwise; other errors → `ConnectorException` with the server's messages, never a token.
 
-## coverlet.msbuild (coverage gate, ADR-0024)
+## coverlet.collector (coverage gate, ADR-0029)
 
-`coverlet.msbuild` 10.1.0 (MIT, published 2026-09-27). Properties used in
-`Factory.Tests.csproj`, as documented in coverlet's
-[MSBuildIntegration.md](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/MSBuildIntegration.md):
-`CollectCoverage`, `Include` (filter expressions `[assembly]type`),
-`ExcludeByFile` (globs), `ExcludeByAttribute` (attribute names),
-`Threshold` and `ThresholdType` (comma-separated, `line,branch`),
-`ThresholdStat=total` (the total over all modules, not each module),
-`CoverletOutputFormat`, `CoverletOutput`. Tried locally: below the
-threshold, `dotnet test` exits non-zero with "The total branch coverage is
-below the specified 80".
+`coverlet.collector` 10.1.0 (MIT), replacing `coverlet.msbuild` 10.1.0 (ADR-0024). Checked against
+coverlet's [VSTestIntegration.md](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/VSTestIntegration.md)
+and [KnownIssues.md](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/KnownIssues.md).
+The data collector is `friendlyName="XPlat code coverage"`. Its runsettings `Configuration` takes
+`Format`, `Include` (`[assembly]type`), `ExcludeByFile` (globs) and `ExcludeByAttribute`, comma-separated.
+It writes `coverage.cobertura.xml` into a new GUID folder under the results directory and has no
+threshold validation. KnownIssues "VSTest stops process execution early" names the collector as the fix
+for msbuild losing a module's hits when VSTest kills the test host.
 
-## bUnit (page tests, ADR-0025)
+The VSTest MSBuild properties come from the SDK's `Microsoft.TestPlatform.targets` (.NET SDK 10.0.115):
+`VSTestCollect`, `VSTestSetting` (defaults to `RunSettingsFilePath`) and `VSTestResultsDirectory`.
+Tried locally: the full suite measures 95.47% line / 87.28% branch with every module present, and a
+filtered run fails with "The total line coverage 1.4% is below the specified 94%".
 
-`bunit` 2.15.2 (MIT, published 2026-11-10, `lib/net10.0`). Checked against the
-package's own XML docs (`bunit.xml`): `BunitContext` (v2 name of the test
-context), `Render<T>(Action<ComponentParameterCollectionBuilder<T>>)`,
-`BunitServiceProvider.AddFallbackServiceProvider(IServiceProvider)`,
-`BunitContext.AddAuthorization()` returning `BunitAuthorizationContext`
-with `SetAuthorized(string, AuthorizationState)`,
-`EventHandlerDispatchExtensions.ClickAsync/SubmitAsync/ChangeAsync/InputAsync`,
-`RenderedComponentExtensions.Find/FindAll`, `WaitForAssertion`. Tried locally:
-the fallback must be a service *scope* (Blazor resolves
-`ComponentsActivitySource` per circuit and throws from the root provider), and
-bUnit's container answers `IEnumerable<T>` itself (empty) instead of asking the
-fallback.
+## ASP.NET Core hosting of the web UI (ADR-0028)
+
+Checked against the ASP.NET Core 10 reference docs (learn.microsoft.com, `Microsoft.AspNetCore.Builder`
+and `Microsoft.Extensions.DependencyInjection`) and compiled with warnings as errors:
+`IServiceCollection.AddProblemDetails()` with `IApplicationBuilder.UseExceptionHandler()` (no path)
+writes an unhandled exception as problem details; `UseStaticFiles(StaticFileOptions)` with
+`FileProvider` and no `RequestPath` serves the built UI at the root; the route
+`/{**path:nonfile}` is a catch-all that skips paths with a file extension, and literal
+routes (`/api/...`, `/healthz`, the bundle links) take precedence over it. Tried in the web tests
+(`Web/WebUiTests`): an unknown `/api` path is 404, not `index.html`.
+
+bUnit (ADR-0025) left with the Blazor pages.
 
 ## YamlDotNet (milestone 3)
 

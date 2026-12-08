@@ -18,7 +18,7 @@
   let busy = $state(false);
   let problem = $state<string | null>(null);
 
-  /** Runs a write and reloads the board either way, as the Blazor page did; a refusal stays on screen. */
+  /** Runs a write and reloads the board either way; a refusal stays on screen. */
   async function write(action: () => Promise<unknown>) {
     busy = true;
     problem = null;

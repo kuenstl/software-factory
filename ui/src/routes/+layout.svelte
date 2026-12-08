@@ -1,5 +1,5 @@
 <script lang="ts">
-  import '../../../src/Factory.Web/wwwroot/app.css';
+  import '../styles/app.css';
   import { base } from '#lib/paths.ts';
   import { page } from '$app/state';
   import GitterwerkMark from '#lib/components/GitterwerkMark.svelte';
