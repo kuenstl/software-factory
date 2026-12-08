@@ -33,3 +33,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0024](0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted |
 | [ADR-0025](0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Accepted |
 | [ADR-0026](0026-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted |
+| [ADR-0027](0027-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted |

@@ -54,6 +54,10 @@ public static partial class UiSource
     return list.Success ? Quoted().Matches(list.Groups["items"].Value).Select(m => m.Groups["value"].Value).ToList() : [];
   }
 
+  /// <summary>The backend's project file, which decides how the built UI is served and published (ADR-0027).</summary>
+  public static string WebProject() =>
+    File.ReadAllText(RepositoryRoot.Combine("src", "Factory.Web", "Factory.Web.csproj"));
+
   [GeneratedRegex(@"^@page ""/(?<first>[^/""]*)", RegexOptions.Multiline)]
   private static partial Regex PageDirective();
 

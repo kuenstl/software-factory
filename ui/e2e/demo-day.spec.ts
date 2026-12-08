@@ -1,0 +1,105 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+
+// A demo day through the UI, stage by stage (REQ-020 AC1, AC2; REQ-002, REQ-003, REQ-006,
+// REQ-007): each step builds on the one before, so they run in order.
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+});
+
+test.afterAll(async () => {
+  await page.close();
+});
+
+/** Sends the proposed answer and waits for the agent's next message. */
+async function acceptProposal() {
+  const messages = page.locator('#messages > li');
+  const before = await messages.count();
+  await expect(page.locator('#answer')).not.toHaveValue('');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(messages).toHaveCount(before + 2);
+}
+
+test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => {
+  await page.goto('/ui/refinement/ACME-101');
+  await page.getByRole('button', { name: 'Start refinement' }).click();
+  await expect(page.locator('#messages > li')).toHaveCount(1);
+  await expect(page.locator('#messages')).toContainText('what does this ticket change?');
+
+  // The demo agent proposes every answer; Send accepts it, until the draft is there.
+  const approve = page.getByRole('button', { name: 'Approve and write to Jira' });
+  const send = page.getByRole('button', { name: 'Send' });
+  for (let step = 0; step < 12 && (await send.isVisible()); step++) {
+    await acceptProposal();
+  }
+
+  await expect(page.locator('#ready li')).toHaveCount(4);
+  await approve.click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Approved spec' })).toBeVisible();
+  await expect(page.getByText('Approved', { exact: true })).toBeVisible();
+});
+
+test('Example_WhenItLacksGivenWhenThen_ShouldShowTheRefusalInThePage', async () => {
+  await page.goto('/ui/refinement/ACME-102');
+  await page.getByRole('button', { name: 'Start refinement' }).click();
+  await expect(page.locator('#messages > li')).toHaveCount(1);
+  // Idea, why it matters and the rules take the proposals; the first example does not.
+  for (let step = 0; step < 3; step++) {
+    await acceptProposal();
+  }
+
+  await page.locator('#answer').fill('it should reject 40 degrees');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('alert')).toContainText('Given');
+  await expect(page.locator('#answer')).toHaveValue('it should reject 40 degrees');
+});
+
+test('RunPlanner_WhenTwoPromptVersionsStartNow_ShouldListAnAbPair', async () => {
+  await page.goto('/ui/runs');
+  await page.getByRole('checkbox', { name: /ACME-101/ }).check();
+  // v2 is the default; v1 next to it makes an A/B pair. In the demo, v1's pull request has findings.
+  await page.getByRole('checkbox', { name: 'v1', exact: true }).check();
+  await page.getByRole('radio', { name: /Start now/ }).check();
+  await page.getByRole('button', { name: 'Plan 2 runs' }).click();
+  await expect(page.locator('#runs tbody tr')).toHaveCount(2);
+  await expect(page.locator('#runs')).toContainText('(A/B)');
+  await expect(page.locator('#budget')).toContainText('2 of');
+});
+
+test('MorningReport_WhenTheRunsHaveFinished_ShouldShowThemAndTheirComparison', async () => {
+  // The scheduler starts runs planned for now within 30 seconds.
+  await expect(async () => {
+    await page.goto('/ui/morning-report');
+    await expect(page.locator('#summary')).toContainText('0 not finished', { timeout: 1_000 });
+  }).toPass({ timeout: 75_000, intervals: [2_000] });
+  await expect(page.locator('#summary')).toContainText('2 succeeded');
+  await expect(page.locator('#report tbody tr')).toHaveCount(2);
+  await expect(page.getByRole('heading', { level: 2, name: 'A/B comparisons' })).toBeVisible();
+});
+
+test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToBitbucket', async () => {
+  await page.goto('/ui/review');
+  await expect(page.locator('section.review')).toHaveCount(2);
+  const review = page.locator('section.review').filter({ has: page.locator('.finding-row') });
+  await expect(review).toHaveCount(1);
+  await expect(review.locator('.hunk').first()).toBeVisible();
+
+  const [first, second] = [review.locator('.finding-row').nth(0), review.locator('.finding-row').nth(1)];
+  await first.getByRole('button', { name: 'Accept' }).click();
+  await expect(first.getByRole('button', { name: 'Accept' })).toHaveAttribute('aria-pressed', 'true');
+  await second.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(second.getByRole('button', { name: 'Dismiss' })).toHaveAttribute('aria-pressed', 'true');
+
+  await review.getByRole('button', { name: 'Post 1 accepted finding to Bitbucket' }).click();
+  await expect(first.getByText('Posted')).toBeVisible();
+  await expect(second.getByRole('button', { name: 'Dismiss' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('AuditLog_AfterTheDemoDay_ShouldListTheWritesOfTheDemoUser', async () => {
+  await page.goto('/ui/audit');
+  await expect(page.locator('main')).toContainText('demo.developer');
+});

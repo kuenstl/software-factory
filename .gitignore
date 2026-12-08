@@ -18,3 +18,5 @@ App_Data/
 
 # The web UI build (ui/, npm run build) and its tooling
 src/Factory.Web/wwwroot/ui/
+ui/test-results/
+ui/playwright-report/

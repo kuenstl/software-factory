@@ -13,6 +13,15 @@ Feature: Web UI
     When the browser opens /ui/_app/missing.js
     Then the response status is 404
 
+  Scenario: A script of the UI is served as JavaScript to a browser that accepts gzip
+    Given the factory runs in demo mode with a built UI
+    When the browser opens /ui/_app/start.js accepting gzip
+    Then the response is the UI's script as JavaScript
+
+  Scenario: The UI is served from its folder, not from the backend's static web assets
+    Then the backend project keeps ui out of its static web assets
+    And the backend project publishes the built UI
+
   Scenario: The UI is built while the factory runs
     Given the factory runs in demo mode before the UI is built
     When the UI is built
