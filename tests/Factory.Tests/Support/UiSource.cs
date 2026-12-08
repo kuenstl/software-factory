@@ -58,6 +58,24 @@ public static partial class UiSource
   public static string WebProject() =>
     File.ReadAllText(RepositoryRoot.Combine("src", "Factory.Web", "Factory.Web.csproj"));
 
+  /// <summary>
+  /// The first path segment of every page a Playwright spec in <c>ui/e2e</c> opens directly with
+  /// <c>page.goto('/ui/…')</c>, <c>""</c> for the overview (REQ-020 AC7, ADR-0027).
+  /// </summary>
+  public static IReadOnlyList<string> EndToEndPages() =>
+    Directory.EnumerateFiles(RepositoryRoot.Combine("ui", "e2e"), "*.spec.ts")
+      .SelectMany(f => OpenedSections(File.ReadAllText(f)))
+      .Distinct()
+      .Order(StringComparer.Ordinal)
+      .ToList();
+
+  /// <summary>The first path segment of every UI route a spec's source opens with <c>goto('/ui/…')</c>.</summary>
+  public static IEnumerable<string> OpenedSections(string source) =>
+    OpenedPage().Matches(source).Select(m => m.Groups["route"].Value.Split('/', '?', '#')[0]);
+
+  [GeneratedRegex(@"\.goto\(\s*['`]/ui/(?<route>[^'`]*)['`]")]
+  private static partial Regex OpenedPage();
+
   [GeneratedRegex(@"^@page ""/(?<first>[^/""]*)", RegexOptions.Multiline)]
   private static partial Regex PageDirective();
 

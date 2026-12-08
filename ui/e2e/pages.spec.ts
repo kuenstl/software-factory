@@ -46,6 +46,12 @@ test('Refusal_WhenTheTicketIsUnknown_ShouldShowTheReasonInsideTheFrame', async (
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });
 
+test('StationTimes_WhenOpened_ShouldExplainWhereATicketsTimeGoes', async ({ page }) => {
+  await page.goto('/ui/stations');
+  await expect(page.getByRole('heading', { level: 1, name: 'Station times' })).toBeVisible();
+  await expect(page.getByText("Where a ticket's time goes, from refinement to review")).toBeVisible();
+});
+
 test('Health_WhenOpened_ShouldShowTheDemoWiring', async ({ page }) => {
   await page.goto('/ui/health');
   await expect(page.getByRole('heading', { level: 2, name: 'Wiring' })).toBeVisible();

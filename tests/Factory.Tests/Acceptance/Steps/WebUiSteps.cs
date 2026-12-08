@@ -83,6 +83,10 @@ public sealed class WebUiSteps(DemoContext demo)
   public void ThenTheUiLinksEveryPageInsideItself() =>
     Assert.Empty(UiSource.BlazorPages().Except(UiSource.PortedPages()));
 
+  [Then("^every page the UI links inside itself is opened by a spec under ui/e2e$")]
+  public void ThenEveryPageHasAnEndToEndTest() =>
+    Assert.Empty(UiSource.PortedPages().Except(UiSource.EndToEndPages()));
+
   [Then("^no file under ui/src renders HTML from data$")]
   public void ThenNoFileRendersHtml() => Assert.Empty(UiSource.FilesRenderingHtml());
 }

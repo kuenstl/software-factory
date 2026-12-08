@@ -32,5 +32,8 @@ Feature: Web UI
     Then every page of the Blazor UI has a page under ui/src/routes
     And the UI links every page of the Blazor UI inside itself
 
+  Scenario: Every page of the UI has an end-to-end test
+    Then every page the UI links inside itself is opened by a spec under ui/e2e
+
   Scenario: The UI shows untrusted text as text only
     Then no file under ui/src renders HTML from data
