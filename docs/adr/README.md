@@ -28,9 +28,11 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0019](0019-spa-ui-over-a-json-api.md) | A SvelteKit single-page UI over a JSON API replaces the Blazor Server UI | Accepted |
 | [ADR-0020](0020-desktop-app-with-tauri-and-a-backend-sidecar.md) | Desktop app with Tauri and the backend as a per-user sidecar | Accepted |
 | [ADR-0021](0021-hosting-on-windows-server.md) | The same backend runs on a Windows Server as a service for the team | Accepted |
-| [ADR-0022](0022-svelte-ui-under-ui-during-the-migration.md) | The Svelte UI is served under /ui/ while the Blazor pages remain | Accepted |
+| [ADR-0022](0022-svelte-ui-under-ui-during-the-migration.md) | The Svelte UI is served under /ui/ while the Blazor pages remain | Superseded by ADR-0028 |
 | [ADR-0023](0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted |
-| [ADR-0024](0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted |
-| [ADR-0025](0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Accepted |
+| [ADR-0024](0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted; coverlet.msbuild is superseded by ADR-0029 |
+| [ADR-0025](0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Superseded by ADR-0028 |
 | [ADR-0026](0026-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted |
 | [ADR-0027](0027-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted |
+| [ADR-0028](0028-svelte-ui-at-the-root-without-blazor.md) | The Svelte UI is served at the root and the Blazor pages are removed | Accepted |
+| [ADR-0029](0029-coverage-with-the-coverlet-collector.md) | Coverage is measured with coverlet's VSTest collector | Accepted |

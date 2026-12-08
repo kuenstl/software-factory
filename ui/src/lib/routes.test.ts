@@ -2,31 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { isCurrent, pageHref, stagePage } from './routes';
 
 describe('pageHref', () => {
-  it('pageHref_WhenTheUiHasThePage_ShouldStayInsideTheUi', () => {
-    expect(pageHref('health', '/ui')).toBe('/ui/health');
-    expect(pageHref('morning-report', '/ui')).toBe('/ui/morning-report');
-    expect(pageHref('', '/ui')).toBe('/ui/');
-    expect(pageHref('refinement/ACME-101', '/ui')).toBe('/ui/refinement/ACME-101');
-    expect(pageHref('runs', '/ui')).toBe('/ui/runs');
-    expect(pageHref('review', '/ui')).toBe('/ui/review');
-    expect(pageHref('stations', '/ui')).toBe('/ui/stations');
+  it('pageHref_WhenServedAtTheRoot_ShouldLinkThePageAtItsRoute', () => {
+    expect(pageHref('health', '')).toBe('/health');
+    expect(pageHref('', '')).toBe('/');
+    expect(pageHref('refinement/ACME-101', '')).toBe('/refinement/ACME-101');
+    expect(pageHref('/stations', '')).toBe('/stations');
   });
 
-  it('pageHref_WhenTheUiLacksThePage_ShouldLinkTheBlazorPage', () => {
-    expect(pageHref('settings/agents', '/ui')).toBe('/settings/agents');
+  it('pageHref_WhenServedUnderABasePath_ShouldStayUnderIt', () => {
+    expect(pageHref('morning-report', '/app')).toBe('/app/morning-report');
+    expect(pageHref('', '/app')).toBe('/app/');
   });
 });
 
 describe('isCurrent', () => {
   it('isCurrent_WhenOnTheOverview_ShouldMatchOnlyTheOverview', () => {
-    expect(isCurrent('', '/ui/', '/ui')).toBe(true);
-    expect(isCurrent('', '/ui', '/ui')).toBe(true);
-    expect(isCurrent('', '/ui/audit', '/ui')).toBe(false);
+    expect(isCurrent('', '/', '')).toBe(true);
+    expect(isCurrent('', '/audit', '')).toBe(false);
   });
 
   it('isCurrent_WhenOnASubPage_ShouldMatchItsSection', () => {
-    expect(isCurrent('morning-report', '/ui/morning-report/2026-12-07', '/ui')).toBe(true);
-    expect(isCurrent('morning-report', '/ui/morning-reports', '/ui')).toBe(false);
+    expect(isCurrent('morning-report', '/morning-report/2026-12-07', '')).toBe(true);
+    expect(isCurrent('morning-report', '/morning-reports', '')).toBe(false);
+  });
+
+  it('isCurrent_WhenServedUnderABasePath_ShouldIgnoreIt', () => {
+    expect(isCurrent('', '/app', '/app')).toBe(true);
+    expect(isCurrent('audit', '/app/audit', '/app')).toBe(true);
   });
 });
 

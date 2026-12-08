@@ -25,7 +25,7 @@ async function acceptProposal() {
 }
 
 test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => {
-  await page.goto('/ui/refinement/ACME-101');
+  await page.goto('/refinement/ACME-101');
   await page.getByRole('button', { name: 'Start refinement' }).click();
   await expect(page.locator('#messages > li')).toHaveCount(1);
   await expect(page.locator('#messages')).toContainText('what does this ticket change?');
@@ -44,7 +44,7 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
 });
 
 test('Example_WhenItLacksGivenWhenThen_ShouldShowTheRefusalInThePage', async () => {
-  await page.goto('/ui/refinement/ACME-102');
+  await page.goto('/refinement/ACME-102');
   await page.getByRole('button', { name: 'Start refinement' }).click();
   await expect(page.locator('#messages > li')).toHaveCount(1);
   // Idea, why it matters and the rules take the proposals; the first example does not.
@@ -59,7 +59,7 @@ test('Example_WhenItLacksGivenWhenThen_ShouldShowTheRefusalInThePage', async () 
 });
 
 test('RunPlanner_WhenTwoPromptVersionsStartNow_ShouldListAnAbPair', async () => {
-  await page.goto('/ui/runs');
+  await page.goto('/runs');
   await page.getByRole('checkbox', { name: /ACME-101/ }).check();
   // v2 is the default; v1 next to it makes an A/B pair. In the demo, v1's pull request has findings.
   await page.getByRole('checkbox', { name: 'v1', exact: true }).check();
@@ -73,7 +73,7 @@ test('RunPlanner_WhenTwoPromptVersionsStartNow_ShouldListAnAbPair', async () => 
 test('MorningReport_WhenTheRunsHaveFinished_ShouldShowThemAndTheirComparison', async () => {
   // The scheduler starts runs planned for now within 30 seconds.
   await expect(async () => {
-    await page.goto('/ui/morning-report');
+    await page.goto('/morning-report');
     await expect(page.locator('#summary')).toContainText('0 not finished', { timeout: 1_000 });
   }).toPass({ timeout: 75_000, intervals: [2_000] });
   await expect(page.locator('#summary')).toContainText('2 succeeded');
@@ -82,7 +82,7 @@ test('MorningReport_WhenTheRunsHaveFinished_ShouldShowThemAndTheirComparison', a
 });
 
 test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToBitbucket', async () => {
-  await page.goto('/ui/review');
+  await page.goto('/review');
   await expect(page.locator('section.review')).toHaveCount(2);
   const review = page.locator('section.review').filter({ has: page.locator('.finding-row') });
   await expect(review).toHaveCount(1);
@@ -100,6 +100,6 @@ test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToBitbucket', async () => {
 });
 
 test('AuditLog_AfterTheDemoDay_ShouldListTheWritesOfTheDemoUser', async () => {
-  await page.goto('/ui/audit');
+  await page.goto('/audit');
   await expect(page.locator('main')).toContainText('demo.developer');
 });

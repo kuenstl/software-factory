@@ -1,5 +1,8 @@
 using System.Net;
+using System.Net.Http.Json;
+using Factory.Tests.Acceptance.Steps;
 using Factory.Tests.Support;
+using Factory.Web.Api;
 using Factory.Web.Hosting;
 using Microsoft.AspNetCore.Http;
 
@@ -9,15 +12,15 @@ namespace Factory.Tests.Web;
 public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
 {
   [Theory]
-  [InlineData("/")]
-  [InlineData("/refinement")]
-  [InlineData("/runs")]
-  [InlineData("/morning-report")]
-  [InlineData("/review")]
-  [InlineData("/health")]
-  [InlineData("/audit")]
-  [InlineData("/stations")]
-  public async Task Page_WhenOpenedInDemoMode_ShouldRender(string path)
+  [InlineData("/api/overview")]
+  [InlineData("/api/refinements")]
+  [InlineData("/api/runs/planner")]
+  [InlineData("/api/morning-report")]
+  [InlineData("/api/review")]
+  [InlineData("/api/health")]
+  [InlineData("/api/audit")]
+  [InlineData("/api/stations")]
+  public async Task Page_WhenItsDataIsReadInDemoMode_ShouldAnswer(string path)
   {
     var response = await app.CreateClient().GetAsync(path);
 
@@ -25,13 +28,13 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
-  public async Task Page_WhenRequestedFromAnotherMachine_ShouldNotSignTheDemoUserIn()
+  public async Task Api_WhenRequestedFromAnotherMachine_ShouldNotSignTheDemoUserIn()
   {
     // ADR-0018: demo mode can run real agents, so it serves only this machine.
     var context = await app.Server.SendAsync(c =>
     {
       c.Request.Method = "GET";
-      c.Request.Path = "/";
+      c.Request.Path = "/api/overview";
       c.Connection.RemoteIpAddress = IPAddress.Parse("10.1.2.3");
     });
 
@@ -48,71 +51,47 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
     Assert.Equal(local, DemoAuthenticationHandler.IsLocal(IPAddress.Parse(address)));
 
   [Fact]
-  public async Task Overview_WhenOpenedInDemoMode_ShouldListTheSyncedDemoTickets()
+  public async Task Overview_WhenReadInDemoMode_ShouldListTheSyncedDemoTickets()
   {
-    var html = await app.CreateClient().GetStringAsync("/");
+    var overview = await GetAsync<OverviewDto>("/api/overview");
 
-    Assert.All(new[] { "ACME-101", "ACME-102", "ACME-103", "ACME-104" }, key => Assert.Contains(key, html));
+    Assert.All(new[] { "ACME-101", "ACME-102", "ACME-103", "ACME-104" }, key => Assert.Contains(overview.Tickets, t => t.Key == key));
   }
 
   [Fact]
-  public async Task Layout_WhenOpenedInDemoMode_ShouldShowTheDevUserAndTheDemoBadge()
+  public async Task Me_WhenReadInDemoMode_ShouldNameTheDevUser()
   {
-    var html = await app.CreateClient().GetStringAsync("/");
+    var me = await GetAsync<MeDto>("/api/me");
 
-    Assert.Contains("Signed in as <strong>demo.developer</strong>", html);
-  }
-
-  [Fact]
-  public async Task Layout_WhenRendered_ShouldLinkEveryFeaturePage()
-  {
-    var html = await app.CreateClient().GetStringAsync("/");
-
-    Assert.All(
-      new[] { "refinement", "runs", "morning-report", "review", "stations", "health", "audit" },
-      href => Assert.Contains($"href=\"{href}\"", html));
-  }
-
-  [Fact]
-  public async Task AuditLog_WhenAppStarted_ShouldRecordTheTicketSync()
-  {
-    var html = await app.CreateClient().GetStringAsync("/audit");
-
-    Assert.Contains("tickets.sync", html);
+    Assert.Equal(("demo.developer", "Demo"), (me.User, me.Mode));
   }
 
   [Fact]
   public async Task Health_WhenInDemoMode_ShouldShowTheFakesAndTheFakeExecutor()
   {
-    var html = await app.CreateClient().GetStringAsync("/health");
+    var health = await GetAsync<HealthDto>("/api/health");
 
-    Assert.All(new[] { "InMemoryJira", "InMemoryBitbucket", "InMemoryTeamCity", "fake" }, name => Assert.Contains(name, html));
+    Assert.All(new[] { (health.Jira, "InMemoryJira"), (health.Bitbucket, "InMemoryBitbucket"), (health.TeamCity, "InMemoryTeamCity") }, c => Assert.StartsWith(c.Item2, c.Item1));
+    Assert.Contains("fake", health.Executors);
   }
 
   [Fact]
   public async Task Health_WhenRepositoryConfigurationIsValid_ShouldShowItsStatusAndRunTypes()
   {
-    var html = await app.CreateClient().GetStringAsync("/health");
+    var health = await GetAsync<HealthDto>("/api/health");
 
-    Assert.Contains("<tr><th>Status</th><td><span class=\"state filled\">Valid</span></td></tr>", html);
-    Assert.Contains("<tr><th>Run types</th><td>implement-ticket, add-tests, fix-flaky-test, refactor, tech-debt-scan</td></tr>", html);
+    Assert.True(health.ConfigValid);
+    Assert.Empty(health.ConfigProblems);
+    Assert.Equal(["implement-ticket", "add-tests", "fix-flaky-test", "refactor", "tech-debt-scan"], health.RunTypes);
   }
 
   [Fact]
-  public async Task RefinementChat_WhenATicketIsNotRefinedYet_ShouldOfferToStart()
+  public async Task RefinementView_WhenATicketIsNotRefinedYet_ShouldHaveTheTicketAndNoRefinement()
   {
-    var html = await app.CreateClient().GetStringAsync("/refinement/ACME-103");
+    var view = await GetAsync<RefinementViewDto>("/api/refinements/ACME-103");
 
-    Assert.Contains("Warn when the battery is low", html);
-    Assert.Contains("id=\"start\"", html);
-  }
-
-  [Fact]
-  public async Task RefinementList_WhenOpened_ShouldLinkEveryTicketToItsChat()
-  {
-    var html = await app.CreateClient().GetStringAsync("/refinement");
-
-    Assert.All(new[] { "ACME-101", "ACME-102", "ACME-103", "ACME-104" }, key => Assert.Contains($"href=\"refinement/{key}\"", html));
+    Assert.Equal("Warn when the battery is low", view.Ticket.Summary);
+    Assert.Null(view.Refinement);
   }
 
   [Fact]
@@ -128,9 +107,11 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
 
     Assert.True(File.Exists(Path.Combine(app.DataDirectory, "factory.db")));
   }
+
+  private async Task<T> GetAsync<T>(string path) => (await app.CreateClient().GetFromJsonAsync<T>(path, WebApiSteps.Json))!;
 }
 
-/// <summary>REQ-010 AC7: the health page lists the problems of a broken configuration.</summary>
+/// <summary>REQ-010 AC7: the health page's data lists the problems of a broken configuration.</summary>
 public sealed class BrokenConfigurationHealthTests : IDisposable
 {
   private readonly FactoryConfigCopy _copy = new();
@@ -151,9 +132,9 @@ public sealed class BrokenConfigurationHealthTests : IDisposable
   [Fact]
   public async Task Health_WhenConfigurationHasProblems_ShouldListThem()
   {
-    var html = await _app.CreateClient().GetStringAsync("/health");
+    var health = (await _app.CreateClient().GetFromJsonAsync<HealthDto>("/api/health", WebApiSteps.Json))!;
 
-    Assert.Contains("<span class=\"state bad\">1 problem</span>", html);
-    Assert.Contains("risk-zones.yaml: zone 1: tier &quot;critical&quot; must be high, medium or low", html);
+    Assert.False(health.ConfigValid);
+    Assert.Equal("risk-zones.yaml: zone 1: tier \"critical\" must be high, medium or low", Assert.Single(health.ConfigProblems));
   }
 }

@@ -19,7 +19,7 @@ The orchestrator is the only component that holds Jira, Bitbucket and TeamCity t
 Workflow in four stages: refine a ticket (chat, spec, hidden scenarios) → plan runs for the night (run type, prompt versions, A/B, budget) → morning report (status, failures by cause, scenario scores, guard rejections, tokens) → risk-based review board (hunks by tier, findings to post to Bitbucket). Supporting pages: station times (wait and work per station, the bottleneck), health and settings, audit log. Demo mode runs everything on a laptop with in-memory fakes.
 
 ## Capabilities and Constraints
-- Blazor Server (interactive server rendering) on .NET 10; one plain stylesheet `wwwroot/app.css`, no CSS framework.
+- A SvelteKit single-page UI (`ui/`) over the .NET 10 backend's JSON API (ADR-0019, ADR-0028); one plain stylesheet `ui/src/styles/app.css`, no CSS framework.
 - Must work at phone width and in light and dark themes.
 - Windows authentication restricted to an AD group outside demo mode.
 - UI language: English (confirmed 2026-11-20); code, docs and Jira field names are English too.

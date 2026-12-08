@@ -3,7 +3,7 @@
 ## Level 1: projects and dependency rules
 
 ```
-                 Factory.Web  (composition root, Blazor UI, endpoints, scheduler)
+                 Factory.Web  (composition root, JSON API, serves ui/, scheduler)
                  /     |     \          \
    Factory.Connectors  |  Factory.Executors  Factory.Persistence
                  \     |     /          /
@@ -18,7 +18,8 @@
 - **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog` (ADR-0004).
 - **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/`, `TeamCity/`, shared `Http/`) and the fakes in `Fakes/` (ADR-0007).
 - **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010), `TeamCityExecutor` (Copilot CLI on a TeamCity agent; ADR-0015, `teamcity/`, docs/teamcity.md). `tools/Factory.CopilotCheck` is the manual check.
-- **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`. The UI follows `DESIGN.md` (ADR-0011).
+- **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`, serves the JSON API (`Api/`, REQ-019) and the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028). It has no pages of its own.
+- **ui/** (not a .NET project) — the SvelteKit UI over `/api` (REQ-020, ADR-0019). It follows `DESIGN.md` (ADR-0011).
 
 Enforced by `tests/Factory.Tests/Architecture/ArchitectureTests.cs`:
 Core references nothing; Connectors and Executors reference only Core;

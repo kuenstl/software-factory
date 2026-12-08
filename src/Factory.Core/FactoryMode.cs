@@ -48,7 +48,7 @@ public class FactoryOptions
   public string BitbucketRepositorySlug { get; set; } = "thermostat";
 
   /// <summary>
-  /// The built web UI (REQ-020), served under <c>/ui/</c>: the output of <c>npm run build</c> in
+  /// The built web UI (REQ-020), served at the root: the output of <c>npm run build</c> in
   /// <c>ui/</c>. Relative to the content root or absolute.
   /// </summary>
   public string UiDirectory { get; set; } = "wwwroot/ui";

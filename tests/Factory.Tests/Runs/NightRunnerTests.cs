@@ -136,14 +136,14 @@ public sealed class NightRunnerTests
 
   private static async Task<Run> RunWithAsync(Func<CancellationToken, Task<ExecutionResult>> executor, Func<NightRunner, Task>? tick = null)
   {
-    using var page = new PageHarness(new DemoApp { ExtraServices = s => s.AddSingleton<IExecutor>(new ScriptedExecutor(executor)) });
-    await page.ApproveAsync("ACME-101");
-    await page.PlanNowAsync("ACME-101", ["v2"], ScriptedExecutor.ExecutorName);
+    using var demo = new DemoHarness(new DemoApp { ExtraServices = s => s.AddSingleton<IExecutor>(new ScriptedExecutor(executor)) });
+    await demo.ApproveAsync("ACME-101");
+    await demo.PlanNowAsync("ACME-101", ["v2"], ScriptedExecutor.ExecutorName);
 
-    var runner = page.Service<NightRunner>();
+    var runner = demo.Service<NightRunner>();
     await (tick ?? (r => r.TickAsync()))(runner);
 
-    await using var db = await page.Service<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    await using var db = await demo.Service<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
     return await db.Runs.Include(r => r.Result).SingleAsync();
   }
 

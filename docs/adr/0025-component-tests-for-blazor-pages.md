@@ -1,6 +1,6 @@
 # ADR-0025: Component tests for the Blazor pages with bUnit
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0028
 - **Date:** 2026-11-24
 - **Requirements:** QUAL-011, REQ-002, REQ-003, REQ-006, REQ-007
 

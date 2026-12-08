@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Outbound;
@@ -6,6 +7,7 @@ using Factory.Core.Runs;
 using Factory.Executors.Fake;
 using Factory.Persistence;
 using Factory.Tests.Support;
+using Factory.Web.Api;
 using Factory.Web.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -229,7 +231,8 @@ public sealed class DemoNightSteps(DemoContext demo)
     var row = Assert.Single((await ReportAsync()).Rows, r => r.Run.TicketKey == key);
     Assert.Equal(RunStatus.Rejected, row.Run.Status);
     Assert.Contains(row.Result!.GuardFindings, f => f.Contains("adds a skip or ignore"));
-    Assert.Contains("adds a skip or ignore", await PageAsync());
+    var shown = Assert.Single((await ShownReportAsync()).Rows, r => r.Run.TicketKey == key);
+    Assert.Contains(shown.GuardFindings, f => f.Contains("adds a skip or ignore"));
   }
 
   [Then(@"^it shows the scenario scores (\d+) of (\d+) for (v\d+) and (\d+) of (\d+) for (v\d+)$")]
@@ -240,9 +243,9 @@ public sealed class DemoNightSteps(DemoContext demo)
     var second = rows.Single(r => r.Run.TicketKey == "ACME-101" && r.Run.PromptVersion == b).Result!;
     Assert.Equal((passedA, totalA), (first.ScenariosPassed!.Value, first.ScenariosTotal!.Value));
     Assert.Equal((passedB, totalB), (second.ScenariosPassed!.Value, second.ScenariosTotal!.Value));
-    var page = await PageAsync();
-    Assert.Contains($"{passedA} of {totalA}", page);
-    Assert.Contains($"{passedB} of {totalB}", page);
+    var shown = (await ShownReportAsync()).Rows.Where(r => r.Run.TicketKey == "ACME-101").ToDictionary(r => r.Run.PromptVersion);
+    Assert.Equal((passedA, totalA), (shown[a].ScenariosPassed!.Value, shown[a].ScenariosTotal!.Value));
+    Assert.Equal((passedB, totalB), (shown[b].ScenariosPassed!.Value, shown[b].ScenariosTotal!.Value));
   }
 
   [Then(@"^the A/B comparison of (ACME-\d+) names (v\d+) as the better version$")]
@@ -290,10 +293,11 @@ public sealed class DemoNightSteps(DemoContext demo)
     return MorningReport.Build(runs[0].Night, runs, reportRunTypes);
   }
 
-  private async Task<string> PageAsync()
+  /// <summary>The morning report as the UI reads it from the API (REQ-019).</summary>
+  private async Task<MorningReportDto> ShownReportAsync()
   {
     var night = (await RunsAsync())[0].Night;
     using var client = demo.RequireApp().CreateClient();
-    return System.Net.WebUtility.HtmlDecode(await client.GetStringAsync($"/morning-report/{night:yyyy-MM-dd}"));
+    return (await client.GetFromJsonAsync<MorningReportDto>($"/api/morning-report?night={night:yyyy-MM-dd}", WebApiSteps.Json))!;
   }
 }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coverage of src/ for the gate in Factory.Tests.csproj (QUAL-011, ADR-0029). Used only with -p:CollectCoverage=true. -->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[Factory.Core]*,[Factory.Persistence]*,[Factory.Connectors]*,[Factory.Executors]*,[Factory.Web]*</Include>
+          <!-- EF Core migrations are scaffolded; generated code is the compiler's and the source generators'. -->
+          <ExcludeByFile>**/Migrations/*.cs</ExcludeByFile>
+          <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

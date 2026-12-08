@@ -2,7 +2,7 @@
 
 | Constraint | Background |
 | --- | --- |
-| .NET 10 LTS, Blazor interactive server, centrally pinned packages | ADR-0006 |
+| .NET 10 LTS, centrally pinned packages; a SvelteKit UI over a JSON API | ADR-0006, ADR-0019, ADR-0028 |
 | Runs on the customer's Windows VM; workshop participants use Windows | ADR-0005, ADR-0010 |
 | Jira DC, Bitbucket DC and TeamCity on-prem; reached only over their REST APIs and git | ADR-0007 |
 | No API is used that is not verified against its package or official docs (`docs/api-notes.md`) | AGENTS.md rule 2 |

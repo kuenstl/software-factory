@@ -17,7 +17,7 @@ ADR-0003). The connectors themselves are wired and tested.
 | --- | --- |
 | Customer Windows VM | `Factory.Web` (orchestrator, UI, scheduler), SQLite database and data folder, the local source mirror, `git` on `PATH`; the CopilotSdkExecutor runs in this process |
 | TeamCity agent | The AI build configuration from `teamcity/` (Kotlin DSL) and its agent script; setup in [docs/teamcity.md](../../teamcity.md) |
-| Developer laptop | Demo mode: `dotnet run --project src/Factory.Web` |
+| Developer laptop | Demo mode: `npm run build` in `ui/` once, then `dotnet run --project src/Factory.Web` |
 
 ## Continuous integration
 
