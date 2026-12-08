@@ -47,7 +47,7 @@ One xUnit project, `tests/Factory.Tests`: unit tests per folder, Reqnroll
 features under `Acceptance/Features` tagged `@REQ-###`, `ArchitectureTests`,
 `DocumentationTests` (QUAL-008), `WebApplicationFactory` tests in demo
 mode; the acceptance steps read the API as the UI does (ADR-0028). `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` adds the
-coverage gate (QUAL-011).
+coverage gate (QUAL-011), measured with coverlet's VSTest collector (ADR-0029).
 
 The Svelte UI has Vitest tests of its modules (`ui/src/lib/*.test.ts`) and
 Playwright tests of the built UI in Chromium against the backend in demo mode

@@ -126,18 +126,21 @@ the customer's Jira; converting to wiki markup (`h1.`, `*`) is a small change in
 - Tokens come from `ISecretProvider` by name (`jira-token`, `bitbucket-token`, `teamcity-token`), added by `BearerTokenHandler` per request. Each client is registered with `RedactLoggedHeaders(_ => true)`, so `IHttpClientFactory`'s request logging never writes a header value.
 - 404 → `null` for reads documented to return "nothing", `KeyNotFoundException` otherwise; other errors → `ConnectorException` with the server's messages, never a token.
 
-## coverlet.msbuild (coverage gate, ADR-0024)
+## coverlet.collector (coverage gate, ADR-0029)
 
-`coverlet.msbuild` 10.1.0 (MIT, published 2026-09-27). Properties used in
-`Factory.Tests.csproj`, as documented in coverlet's
-[MSBuildIntegration.md](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/MSBuildIntegration.md):
-`CollectCoverage`, `Include` (filter expressions `[assembly]type`),
-`ExcludeByFile` (globs), `ExcludeByAttribute` (attribute names),
-`Threshold` and `ThresholdType` (comma-separated, `line,branch`),
-`ThresholdStat=total` (the total over all modules, not each module),
-`CoverletOutputFormat`, `CoverletOutput`. Tried locally: below the
-threshold, `dotnet test` exits non-zero with "The total branch coverage is
-below the specified 80".
+`coverlet.collector` 10.1.0 (MIT), replacing `coverlet.msbuild` 10.1.0 (ADR-0024). Checked against
+coverlet's [VSTestIntegration.md](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/VSTestIntegration.md)
+and [KnownIssues.md](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/KnownIssues.md).
+The data collector is `friendlyName="XPlat code coverage"`. Its runsettings `Configuration` takes
+`Format`, `Include` (`[assembly]type`), `ExcludeByFile` (globs) and `ExcludeByAttribute`, comma-separated.
+It writes `coverage.cobertura.xml` into a new GUID folder under the results directory and has no
+threshold validation. KnownIssues "VSTest stops process execution early" names the collector as the fix
+for msbuild losing a module's hits when VSTest kills the test host.
+
+The VSTest MSBuild properties come from the SDK's `Microsoft.TestPlatform.targets` (.NET SDK 10.0.115):
+`VSTestCollect`, `VSTestSetting` (defaults to `RunSettingsFilePath`) and `VSTestResultsDirectory`.
+Tried locally: the full suite measures 95.47% line / 87.28% branch with every module present, and a
+filtered run fails with "The total line coverage 1.4% is below the specified 94%".
 
 ## ASP.NET Core hosting of the web UI (ADR-0028)
 

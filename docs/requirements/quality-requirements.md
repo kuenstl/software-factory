@@ -102,9 +102,9 @@ Windows authentication restricted to an AD group (ADR-0021).
 ## QUAL-011: Coverage gate
 
 Source: ADR-0024 (aligning the factory with the team's other
-requirements-first repositories). Measured with `coverlet.msbuild` over the
+requirements-first repositories). Measured with coverlet's VSTest collector (ADR-0029) over the
 five `Factory.*` src assemblies; EF Core migrations and generated code
 (`[GeneratedCode]`, `[CompilerGenerated]`) are left out, and so is `tools/`.
 CI runs the gate on every push and pull request. A change may raise the
-thresholds, never lower them. They started at 88% line / 76% branch (ADR-0024) and were raised to 94% / 85% with the page tests of ADR-0025. Known gaps are listed
+thresholds, never lower them. They started at 88% line / 76% branch (ADR-0024) and were raised to 94% / 85% with the page tests of ADR-0025; they stayed there when those tests left with the Blazor pages (ADR-0028). Known gaps are listed
 in arc42 §11.

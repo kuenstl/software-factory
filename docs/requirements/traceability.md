@@ -48,4 +48,4 @@ match the requirement's own file and index row (DocumentationTests).
 | [QUAL-008](quality-requirements.md#qual-008-traceability) | Implemented | `Documentation/DocumentationTests` (requirements, Gherkin tags, ADR index, arc42 §9 log and sections) |
 | [QUAL-009](quality-requirements.md#qual-009-readable-for-workshop-participants) | Accepted | Review |
 | [QUAL-010](quality-requirements.md#qual-010-transport-and-sensitive-data) | Accepted | `Web/ConnectorWiringTests` (connector URLs HTTPS only), `Web/WebApiTests` and `WebApi.feature` (API needs a sign-in and a header on writes); host HTTPS in milestone 9, desktop token and server sign-in in milestone 10 |
-| [QUAL-011](quality-requirements.md#qual-011-coverage-gate) | Implemented | `Factory.Tests.csproj` coverlet threshold (94% line, 85% branch), `.github/workflows/build.yml` |
+| [QUAL-011](quality-requirements.md#qual-011-coverage-gate) | Implemented | `Factory.Tests.csproj` `CoverageGate` over the coverlet collector's report (94% line, 85% branch; ADR-0029), `tests/Factory.Tests/coverage.runsettings`, `.github/workflows/build.yml` |
