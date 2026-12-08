@@ -6,8 +6,8 @@ Feature: "Needs you" overview
   Scenario: Fresh demo tickets wait for refinement
     Given the factory runs in demo mode
     When I open the overview page
-    Then "Refine" is listed for ACME-101, ACME-102, ACME-103, ACME-104, ACME-105 and ACME-106 in stage I
-    And the navigation shows 6 items for I Refine
+    Then "Refine" is listed for ACME-101, ACME-102, ACME-103, ACME-104, ACME-105, ACME-106, ACME-107 and ACME-108 in stage I
+    And the navigation shows 8 items for I Refine
 
   Scenario: A broken configuration comes first
     Given the factory runs in demo mode with a broken factory configuration

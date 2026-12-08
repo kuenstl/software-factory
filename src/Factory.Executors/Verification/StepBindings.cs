@@ -24,7 +24,8 @@ public static class DemoThermostatBindings
     "tests/Acme.Thermostat.Tests",
     ["Acme.Thermostat"],
     "var t = new Thermostat(20.0); var time = new TimeOnly(12, 0); var rejected = false; "
-      + "var schedule = new HeatingSchedule(); var day = DayOfWeek.Monday; var hour = 12; var baseTarget = 20.0;",
+      + "var schedule = new HeatingSchedule(); var day = DayOfWeek.Monday; var hour = 12; var baseTarget = 20.0; "
+      + "var statistics = new UsageStatistics();",
     [
       Bind($@"^a (?:thermostat with a )?target of {Number} °C$", m => $"t = new Thermostat({D(m, 1)});"),
       Bind(@"^(?:it is|the time is) (\d{1,2}):(\d{2})$", m => $"time = new TimeOnly({int.Parse(m.Groups[1].Value)}, {int.Parse(m.Groups[2].Value)});"),
@@ -35,15 +36,20 @@ public static class DemoThermostatBindings
       // The heating schedule (ACME-105).
       Bind($@"^a base target of {Number} °C$", m => $"baseTarget = {D(m, 1)};"),
       Bind(@"^holiday mode is on$", _ => "schedule.HolidayMode = true;"),
-      Bind(@"^it is (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (\d{1,2}):00$", m => $"day = DayOfWeek.{Day(m)}; hour = {int.Parse(m.Groups[2].Value)};"),
+      Bind(@"^it is (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (\d{1,2}):00$", m => $"day = DayOfWeek.{Capitalized(m)}; hour = {int.Parse(m.Groups[2].Value)};"),
       Bind($@"^the scheduled target is {Number} °C$", m => $"Assert.Equal({D(m, 1)}, schedule.TargetFor(day, hour, baseTarget));"),
       Bind(@"^the period is (\w+)$", m => $"Assert.Equal(\"{m.Groups[1].Value}\", schedule.Describe(day, hour));"),
+      // The energy screen's usage statistics (bug ACME-107).
+      Bind(@"^no heating hours are recorded$", _ => "statistics = new UsageStatistics();"),
+      Bind($@"^{Number} hours are recorded on each of (\d+) days$", m => $"for (var i = 0; i < {int.Parse(m.Groups[2].Value)}; i++) {{ statistics.Record({D(m, 1)}); }}"),
+      Bind(@"^the energy screen opens$", _ => "_ = statistics.HoursPerDay.Count;"),
+      Bind($@"^the average of the last (week|month) is {Number} hours?$", m => $"Assert.Equal({D(m, 2)}, statistics.AverageLast{Capitalized(m)}());"),
     ]);
 
   private static StepBinding Bind(string pattern, Func<Match, string> code) =>
     new(new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), code);
 
-  private static string Day(Match m) => char.ToUpperInvariant(m.Groups[1].Value[0]) + m.Groups[1].Value[1..].ToLowerInvariant();
+  private static string Capitalized(Match m) => char.ToUpperInvariant(m.Groups[1].Value[0]) + m.Groups[1].Value[1..].ToLowerInvariant();
 
   private static string D(Match m, int group) =>
     double.Parse(m.Groups[group].Value, CultureInfo.InvariantCulture).ToString("0.0###", CultureInfo.InvariantCulture) + "d";

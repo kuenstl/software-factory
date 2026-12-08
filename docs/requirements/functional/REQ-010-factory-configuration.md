@@ -18,11 +18,12 @@ As a workshop participant, I want to change prompts, run types, risk zones and b
 6. The recorded commit is the last commit that touched `factory/`; when `factory/` has uncommitted changes the commit is suffixed `-dirty`, and when the folder is not in a git repository it is `unversioned`.
 7. The health page shows the configuration folder, its commit and the validation result.
 8. The repository's own `factory/` passes validation.
+9. A run type may name a `model`; the bundle's `run.json` carries it and the executor asks for it instead of its own configured model (REQ-014 AC15). Without it the executor's setting applies. A model that is empty or contains a space is a problem.
 
 ### Business rules
 
-- Placeholders: `{{ticket.key}}`, `{{ticket.summary}}`, `{{spec}}`, `{{impactFiles}}`, `{{definitionOfDone}}`, `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}`.
-- Values that come from tickets, specs or the repository (`ticket.summary`, `spec`, `impactFiles`) are inserted as delimited untrusted data (QUAL-004); the others come from the configuration itself.
+- Placeholders: `{{ticket.key}}`, `{{ticket.summary}}`, `{{spec}}`, `{{impactFiles}}`, `{{definitionOfDone}}`, `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}`, `{{runHistory}}` (REQ-029).
+- Values that come from tickets, specs, the repository or earlier runs (`ticket.summary`, `spec`, `impactFiles`, `runHistory`) are inserted as delimited untrusted data (QUAL-004); the others come from the configuration itself.
 - `{{definitionOfDone}}` lists the run type's test command first, then its `definitionOfDone` items.
 - A run type's budget overrides the defaults in `budgets.yaml` field by field.
 - Skills of a run type are files under `factory/skills/`, listed in `run-types.yaml` (the bundle's `skills/` folder needs a source; the brief's layout lists only the reviewer's skills).

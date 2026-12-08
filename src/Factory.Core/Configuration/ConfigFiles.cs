@@ -21,6 +21,8 @@ internal sealed class RunTypeEntry
   public List<string>? ProtectedPaths { get; set; }
   public int? MaxPatchLines { get; set; }
   public string? Autonomy { get; set; }
+  public bool? VerifyFailToPass { get; set; }
+  public string? Model { get; set; }
   public List<string>? Skills { get; set; }
   public BudgetEntry? Budget { get; set; }
 }

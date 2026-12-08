@@ -5,25 +5,38 @@ namespace Factory.Core.Verification;
 
 /// <summary>What to verify: a patch on a base commit of the source repository (REQ-013).</summary>
 /// <param name="Directory">An empty folder for the verification checkout.</param>
+/// <param name="FailToPass">Run the hidden scenarios on the base commit too, before the patch is applied (REQ-027).</param>
 public sealed record VerificationRequest(
   string SourceRepository,
   string BaseCommit,
   string Patch,
   string TestCommand,
   IReadOnlyList<HiddenScenario> HiddenScenarios,
-  string Directory);
+  string Directory,
+  bool FailToPass = false);
 
 /// <summary>One hidden scenario's outcome.</summary>
 public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passed, string Message);
 
 /// <param name="PatchApplied">False when <c>git apply</c> refused the patch; nothing else ran.</param>
+/// <param name="BaseScenarios">The hidden scenarios' outcomes on the unpatched base commit; empty unless
+/// <see cref="VerificationRequest.FailToPass"/> was asked for (REQ-027).</param>
 public sealed record VerificationResult(
   bool PatchApplied,
   TestResults Tests,
   IReadOnlyList<ScenarioOutcome> Scenarios,
-  string Mutation)
+  string Mutation,
+  IReadOnlyList<ScenarioOutcome>? BaseScenarios = null)
 {
   public int ScenariosPassed => Scenarios.Count(s => s.Passed);
+
+  /// <summary>Scenarios that failed on the base commit: the ones that reproduce the bug.</summary>
+  public IReadOnlyList<ScenarioOutcome> Reproducing => (BaseScenarios ?? []).Where(s => !s.Passed).ToList();
+
+  /// <summary>Reproducing scenarios that still fail with the patch: the bug is not fixed.</summary>
+  public IReadOnlyList<ScenarioOutcome> StillFailing => Reproducing
+    .Where(r => !Scenarios.Any(s => s.Passed && s.Feature == r.Feature && s.Scenario == r.Scenario))
+    .ToList();
 }
 
 /// <summary>

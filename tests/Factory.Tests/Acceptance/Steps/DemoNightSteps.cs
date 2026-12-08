@@ -15,7 +15,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of DemoNight.feature (REQ-003…006, REQ-012, REQ-013).</summary>
+/// <summary>Step bindings of DemoNight.feature (REQ-003…006, REQ-012, REQ-013) and of the run types' features (REQ-022, REQ-024, REQ-025, REQ-027…029).</summary>
 [Binding]
 public sealed class DemoNightSteps(DemoContext demo)
 {
@@ -260,6 +260,66 @@ public sealed class DemoNightSteps(DemoContext demo)
   {
     var row = (await ReportAsync()).Rows.Single(r => r.Run.PromptVersion == "v1");
     Assert.Equal(category, FailureCategories.Name(row.Category!.Value));
+  }
+
+  [Then(@"^(\d+) hidden scenarios reproduced the bug on the base commit$")]
+  public async Task ThenScenariosReproducedTheBug(int count) =>
+    Assert.Equal(count, Assert.Single(await RunsAsync()).Result!.ScenariosReproducing);
+
+  [Then("the pull request description reports the fail-to-pass check")]
+  public async Task ThenTheDescriptionReportsFailToPass()
+  {
+    var description = Assert.Single(await Bitbucket.ListPullRequestsAsync(Repo)).Description;
+    var run = Assert.Single(await RunsAsync());
+    Assert.Contains($"Fail-to-pass: {run.Result!.ScenariosReproducing} hidden scenarios failed on {run.Result.BaseCommit} and pass with the patch", description);
+  }
+
+  [Then("the run failed, categorised {string}, because {string}")]
+  public async Task ThenTheRunFailedBecause(string category, string reason)
+  {
+    var run = Assert.Single(await RunsAsync());
+    Assert.Equal(RunStatus.Failed, run.Status);
+    Assert.Equal(category, FailureCategories.Name(run.Result!.FailureCategory!.Value));
+    Assert.Contains(reason, run.Result.Summary);
+    Assert.Null(run.Result.Branch);
+  }
+
+  [Then(@"^the findings of (ACME-\d+) name the kind ""(\w+)"" and the run type ""([\w-]+)""$")]
+  public async Task ThenTheFindingsNameKindAndRunType(string key, string kind, string runType)
+  {
+    var findings = (await ReportAsync()).FindingsOrEmpty.Where(f => f.TicketKey == key).Select(f => f.Text).ToList();
+    Assert.StartsWith($"kind: {kind}", findings[0]);
+    Assert.StartsWith($"run type: {runType}", findings[1]);
+  }
+
+  [Then(@"^the prompt of the (ACME-\d+) run holds the run of (ACME-\d+) as untrusted data$")]
+  public async Task ThenThePromptHoldsTheRun(string key, string earlier)
+  {
+    var runs = await RunsAsync();
+    var run = runs.Single(r => r.TicketKey == key);
+    var before = runs.Single(r => r.TicketKey == earlier);
+    Assert.Equal(RunStatus.Succeeded, run.Status);
+    using var zip = System.IO.Compression.ZipFile.OpenRead(run.BundlePath!);
+    using var reader = new StreamReader(zip.GetEntry(Factory.Core.Bundles.BundleFiles.Prompt)!.Open());
+    var prompt = reader.ReadToEnd();
+    var block = prompt[prompt.IndexOf("<untrusted-data source=\"runHistory\">", StringComparison.Ordinal)..];
+    block = block[..block.IndexOf(Factory.Core.Configuration.UntrustedData.ClosingTag, StringComparison.Ordinal)];
+    Assert.Contains($"- run {before.Id} {earlier} {before.RunType} {before.PromptVersion}: succeeded", block);
+  }
+
+  [Then(@"^the morning report lists (\d+) proposals of (ACME-\d+), each naming a file under factory/$")]
+  public async Task ThenTheMorningReportListsProposals(int count, string key)
+  {
+    var proposals = (await ReportAsync()).FindingsOrEmpty.Where(f => f.TicketKey == key).ToList();
+    Assert.Equal(count, proposals.Count);
+    Assert.All(proposals, p => Assert.StartsWith("factory/", p.Text));
+  }
+
+  [Then("nothing was written outside the factory")]
+  public async Task ThenNothingWasWritten()
+  {
+    var writes = await Services.GetRequiredService<Factory.Core.Audit.IAuditLog>().ListAsync(200);
+    Assert.DoesNotContain(writes, e => e.Action is OutboundWriter.JiraComment or OutboundWriter.JiraSubTask or OutboundWriter.BranchPush or OutboundWriter.PullRequest or OutboundWriter.PullRequestComment);
   }
 
   private ISourceControl Bitbucket => Services.GetRequiredService<ISourceControl>();

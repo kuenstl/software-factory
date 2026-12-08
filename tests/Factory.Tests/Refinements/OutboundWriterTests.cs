@@ -44,7 +44,7 @@ public class OutboundWriterTests
   {
     await _writer.CreateJiraSubTaskAsync("alice", "ACME-101", "Add setback", "");
 
-    Assert.Equal("created ACME-107: Add setback", _audit.Entries.Single().Details);
+    Assert.Equal("created ACME-109: Add setback", _audit.Entries.Single().Details);
   }
 
   [Fact]

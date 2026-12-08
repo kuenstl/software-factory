@@ -6,6 +6,7 @@ using Factory.Core.Execution;
 using Factory.Core.Ports;
 using Factory.Core.Review;
 using Factory.Core.Runs;
+using Factory.Core.Verification;
 using Factory.Executors.Fake;
 using Factory.Executors.TeamCity;
 using Factory.Persistence;
@@ -219,5 +220,47 @@ public sealed class NightRunnerTests
     Assert.Contains("- Hidden scenario failed: night.feature: Night mode: expected 18", report);
     Assert.Contains("- Patch guard: size: 12 lines", report);
     Assert.DoesNotContain("- None", report);
+  }
+
+  private static ScenarioOutcome Outcome(string scenario, bool passed) => new("acme-107.feature", scenario, passed, "");
+
+  private static VerificationResult FailToPass(IReadOnlyList<ScenarioOutcome> before, IReadOnlyList<ScenarioOutcome> after, bool applied = true) =>
+    new(applied, new TestResults("dotnet test", 7, 0, 0, ""), after, NoMutationTesting.NotRun, before);
+
+  [Fact]
+  public void FailToPassProblem_WhenThePatchTurnsEveryReproducingScenarioGreen_ShouldFindNone()
+  {
+    var result = new RunResult();
+
+    var problem = NightRunner.FailToPassProblem(
+      FailToPass([Outcome("empty week", false), Outcome("recorded days", true)], [Outcome("empty week", true), Outcome("recorded days", true)]), result);
+
+    Assert.Null(problem);
+    Assert.Equal(1, result.ScenariosReproducing);
+  }
+
+  [Fact]
+  public void FailToPassProblem_WhenNoScenarioFailsOnTheBaseCommit_ShouldBlameTheSpec()
+  {
+    var problem = NightRunner.FailToPassProblem(FailToPass([Outcome("recorded days", true)], [Outcome("recorded days", true)]), new RunResult());
+
+    Assert.Equal(FailureCategory.Spec, problem!.Value.Category);
+    Assert.Contains("the bug is not reproduced", problem.Value.Reason);
+  }
+
+  [Fact]
+  public void FailToPassProblem_WhenAReproducingScenarioStillFails_ShouldSayTheBugIsNotFixed()
+  {
+    var problem = NightRunner.FailToPassProblem(
+      FailToPass([Outcome("empty week", false), Outcome("empty month", false)], [Outcome("empty week", true), Outcome("empty month", false)]), new RunResult());
+
+    Assert.Equal(FailureCategory.Prompt, problem!.Value.Category);
+    Assert.StartsWith("1 of 2 reproducing hidden scenarios still fail", problem.Value.Reason);
+  }
+
+  [Fact]
+  public void FailToPassProblem_WhenThePatchDidNotApply_ShouldLeaveItToTheUsualFailure()
+  {
+    Assert.Null(NightRunner.FailToPassProblem(FailToPass([Outcome("empty week", false)], [], applied: false), new RunResult()));
   }
 }

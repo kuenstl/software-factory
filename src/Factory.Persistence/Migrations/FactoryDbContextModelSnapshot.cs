@@ -328,6 +328,9 @@ namespace Factory.Persistence.Migrations
                     b.Property<int?>("ScenariosPassed")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ScenariosReproducing")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("ScenariosTotal")
                         .HasColumnType("INTEGER");
 

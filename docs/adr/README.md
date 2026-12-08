@@ -36,3 +36,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0027](0027-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted |
 | [ADR-0028](0028-svelte-ui-at-the-root-without-blazor.md) | The Svelte UI is served at the root and the Blazor pages are removed | Accepted |
 | [ADR-0029](0029-coverage-with-the-coverlet-collector.md) | Coverage is measured with coverlet's VSTest collector | Accepted |
+| [ADR-0030](0030-bug-fixing-triage-model-routing-and-retrospectives.md) | Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives | Accepted |

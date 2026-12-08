@@ -48,6 +48,9 @@ public enum Autonomy
 /// <param name="PromptTemplates">Template text by version, e.g. <c>v1</c>, <c>v2</c>.</param>
 /// <param name="Skills">Paths relative to <c>factory/</c>, e.g. <c>skills/csharp-conventions.md</c>.</param>
 /// <param name="Autonomy"><c>autonomy</c>: <c>report</c>, <c>branch</c> or <c>pull-request</c> (default).</param>
+/// <param name="VerifyFailToPass"><c>verifyFailToPass</c>: verification runs the hidden scenarios on the base commit
+/// first, and at least one must fail there and pass with the patch (REQ-027).</param>
+/// <param name="Model"><c>model</c>: the model id the executor asks for; <c>null</c> keeps the executor's own setting (REQ-010 AC9).</param>
 public sealed record RunTypeConfig(
   string Name,
   string Description,
@@ -62,7 +65,9 @@ public sealed record RunTypeConfig(
   int MaxPatchLines,
   IReadOnlyList<string> Skills,
   RunBudget Budget,
-  Autonomy Autonomy = Autonomy.PullRequest)
+  Autonomy Autonomy = Autonomy.PullRequest,
+  bool VerifyFailToPass = false,
+  string? Model = null)
 {
   /// <summary>The level as written in <c>run-types.yaml</c>.</summary>
   public static string AutonomyName(Autonomy autonomy) => autonomy switch

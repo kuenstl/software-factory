@@ -85,6 +85,30 @@ public static class DemoData
       null,
       [],
       []),
+    new(
+      "ACME-107",
+      "Bug",
+      "The energy screen shows NaN before any heating hours are recorded",
+      "Steps: install a new thermostat and open the energy screen on the first day, before any heating hours are recorded.\n"
+      + "Expected: the averages of the last week and the last month show 0 h.\n"
+      + "Actual: both show NaN h. (Found by the tech-debt scan of ACME-106.)",
+      "To Do",
+      null,
+      [
+        "With no recorded day, the averages of the last week and of the last month are 0 hours",
+        "Recorded days are averaged as before",
+      ],
+      []),
+    new(
+      "ACME-108",
+      "Task",
+      "Weekly factory retrospective",
+      "A standing ticket for the factory-retrospective run type: the agent reads the factory's recent runs and proposes "
+      + "changes to its prompts, skills and run types. Nothing is changed; the team decides what goes into factory/.",
+      "To Do",
+      null,
+      [],
+      []),
   ];
 
   public static InMemoryJira CreateJira(TimeProvider time) => new(time, Issues);

@@ -267,6 +267,19 @@ public sealed class TeamCityExecutorTests : IDisposable
   }
 
   [Theory]
+  [InlineData(null, "gpt-x", "--model=gpt-x")]
+  [InlineData("cheap-model", "gpt-x", "--model=cheap-model")]
+  [InlineData("cheap-model", null, "--model=cheap-model")]
+  public void Arguments_WhenTheRunTypeNamesAModel_ShouldPreferItToTheExecutorsModel(string? runTypeModel, string? executorModel, string expected)
+  {
+    var manifest = TestBundles.For("ACME-101").Manifest with { Model = runTypeModel };
+
+    var args = CopilotCli.Arguments(manifest, executorModel);
+
+    Assert.Equal(expected, Assert.Single(args, a => a.StartsWith("--model=", StringComparison.Ordinal)));
+  }
+
+  [Theory]
   [InlineData("shell(dotnet test)\n--allow-all")]
   [InlineData("github(create_issue)")]
   public void Arguments_WhenAPatternIsUnknownOrHasALineBreak_ShouldRefuse(string pattern) =>

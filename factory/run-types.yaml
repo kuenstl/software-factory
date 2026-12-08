@@ -11,6 +11,10 @@
 # autonomy:          how far the factory takes a run on its own (REQ-024): report (findings
 #                    only, no change allowed, no approved spec needed), branch (verified branch,
 #                    no pull request) or pull-request (default: pull request and review)
+# verifyFailToPass:  verification runs the hidden scenarios on the base commit first; at least one must
+#                    fail there and every one of those must pass with the patch (REQ-027). Default false.
+# model:             the model id the executor asks for (REQ-010 AC9); without it the executor's own
+#                    setting applies. E.g. a cheaper model for report-only runs.
 runTypes:
   implement-ticket:
     description: Implement an approved spec for one ticket, with tests.
@@ -91,3 +95,55 @@ runTypes:
     skills: [skills/csharp-conventions.md]
     budget:
       timeoutMinutes: 30
+  fix-bug:
+    description: Fix one reported bug; a failing test reproduces it first, the hidden scenarios must go from red to green.
+    prompt: fix-bug
+    defaultPromptVersion: v1
+    testCommand: dotnet test
+    verifyFailToPass: true
+    definitionOfDone:
+      - A new test reproduces the bug; it fails without the fix and passes with it.
+      - The run report names the cause of the bug and the reproducing test.
+      - No existing test is deleted, skipped or weakened.
+      - Only files needed for the fix are changed.
+    allowedTools: [read, write, "shell(dotnet build)", "shell(dotnet test)"]
+    deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
+    maxPatchLines: 300
+    skills: [skills/csharp-conventions.md, skills/reproduce-bug.md]
+    budget:
+      timeoutMinutes: 40
+  triage:
+    description: Read a new ticket and the code it is about; report its kind, what is missing and the run type that fits; change nothing.
+    prompt: triage
+    defaultPromptVersion: v1
+    testCommand: dotnet test
+    autonomy: report
+    definitionOfDone:
+      - No file is changed.
+      - The findings name the kind of work and the run type that fits, or say that a person must decide.
+      - Every missing piece of information is written as a question to the reporter.
+    allowedTools: [read, "shell(dotnet build)", "shell(dotnet test)"]
+    deniedTools: [write, "shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
+    maxPatchLines: 1
+    skills: [skills/csharp-conventions.md]
+    budget:
+      maxPremiumRequests: 5
+      timeoutMinutes: 15
+  factory-retrospective:
+    description: Read the factory's recent runs and propose changes to prompts, skills and run types; change nothing.
+    prompt: factory-retrospective
+    defaultPromptVersion: v1
+    testCommand: dotnet test
+    autonomy: report
+    definitionOfDone:
+      - No file is changed.
+      - Every proposal names a file under factory/, what to change, and the runs that show why.
+    allowedTools: [read]
+    deniedTools: [write, "shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
+    maxPatchLines: 1
+    budget:
+      maxPremiumRequests: 5
+      timeoutMinutes: 15

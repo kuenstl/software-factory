@@ -1,0 +1,25 @@
+@REQ-027
+Feature: Bug-fix runs
+  A bug fix is judged by a bug that is gone. The fix-bug run type reproduces
+  the bug with a test first; the factory checks on its own that the hidden
+  scenarios fail on the base commit and pass with the patch (fail-to-pass).
+
+  Background:
+    Given the factory runs in demo mode
+
+  Scenario: A fix that turns the reproducing scenarios green becomes a pull request
+    Given ACME-107 is refined and approved
+    When I plan ACME-107 with fix-bug v1 to start now
+    And the scheduler ticks
+    Then the run succeeded with 3 of 3 hidden scenarios passed
+    And 2 hidden scenarios reproduced the bug on the base commit
+    And Bitbucket has a pull request "ACME-107: The energy screen shows NaN before any heating hours are recorded (run 1)" from factory/ACME-107-1
+    And the pull request description reports the fail-to-pass check
+    And the run report names the files src/Acme.Thermostat/UsageStatistics.cs and tests/Acme.Thermostat.Tests/UsageStatisticsTests.cs
+
+  Scenario: A bug the hidden scenarios do not reproduce is not published
+    Given ACME-105 is refined and approved
+    When I plan ACME-105 with fix-bug v1 to start now
+    And the scheduler ticks
+    Then the run failed, categorised "spec", because "the bug is not reproduced"
+    And Bitbucket has no pull request

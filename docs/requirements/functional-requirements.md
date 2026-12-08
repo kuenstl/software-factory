@@ -30,3 +30,6 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-024](functional/REQ-024-autonomy-levels.md) | Autonomy levels | Implemented | Workshop 2026 |
 | [REQ-025](functional/REQ-025-tech-debt-scan.md) | Tech-debt scan | Implemented | Workshop 2026 |
 | [REQ-026](functional/REQ-026-diff-review-view.md) | Diff review view on the review board | Implemented | 10 |
+| [REQ-027](functional/REQ-027-bug-fix-runs.md) | Bug-fix runs | Implemented | Workshop 2026 |
+| [REQ-028](functional/REQ-028-triage-runs.md) | Triage runs | Implemented | Workshop 2026 |
+| [REQ-029](functional/REQ-029-factory-retrospective.md) | Factory retrospective | Implemented | Workshop 2026 |

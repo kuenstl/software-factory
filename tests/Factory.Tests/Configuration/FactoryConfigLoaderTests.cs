@@ -172,13 +172,61 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   }
 
   [Fact]
+  public async Task LoadAsync_WhenARunTypeNamesNoVerifyFailToPass_ShouldNotVerifyIt()
+  {
+    var config = (await _copy.LoadAsync()).RequireValid();
+
+    Assert.False(config.RunType("implement-ticket").VerifyFailToPass);
+    Assert.True(config.RunType("fix-bug").VerifyFailToPass);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenAReportRunTypeVerifiesFailToPass_ShouldReportIt()
+  {
+    _copy.Replace("run-types.yaml", "  triage:\n", "  triage:\n    verifyFailToPass: true\n");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal("run type triage: verifyFailToPass needs a verified run; autonomy report verifies nothing", problem.Message);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenARunTypeNamesNoModel_ShouldLeaveItToTheExecutor()
+  {
+    var config = (await _copy.LoadAsync()).RequireValid();
+
+    Assert.All(config.RunTypes.Values, r => Assert.Null(r.Model));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenARunTypeNamesAModel_ShouldReadIt()
+  {
+    _copy.Replace("run-types.yaml", "  add-tests:\n", "  add-tests:\n    model: small-model-1\n");
+
+    Assert.Equal("small-model-1", (await _copy.LoadAsync()).RequireValid().RunType("add-tests").Model);
+  }
+
+  [Theory]
+  [InlineData("\"\"")]
+  [InlineData("\"two words\"")]
+  public async Task LoadAsync_WhenTheModelIsNotAModelId_ShouldReportIt(string model)
+  {
+    _copy.Replace("run-types.yaml", "  add-tests:\n", $"  add-tests:\n    model: {model}\n");
+
+    var problems = (await _copy.LoadAsync()).Problems;
+
+    Assert.Contains(problems, p => p.Message.StartsWith("run type add-tests: model", StringComparison.Ordinal) && p.Message.EndsWith("must be a model id without spaces", StringComparison.Ordinal));
+  }
+
+  [Fact]
   public async Task LoadAsync_WhenSkillIsMissing_ShouldReportIt()
   {
     File.Delete(_copy.PathOf("skills/csharp-conventions.md"));
 
     var problems = (await _copy.LoadAsync()).Problems;
 
-    Assert.Equal(5, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
+    // One problem per run type that lists the skill: every run type but factory-retrospective.
+    Assert.Equal(7, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
   }
 
   [Theory]

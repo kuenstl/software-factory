@@ -9,10 +9,12 @@ namespace Factory.Core.Bundles;
 /// <param name="Spec">The approved spec (Markdown).</param>
 /// <param name="ImpactFiles">Repository-relative paths from the impact analysis.</param>
 /// <param name="PromptVersion">A template version of the run type, or <c>null</c> for its default.</param>
+/// <param name="RunHistory">The <c>{{runHistory}}</c> of a factory retrospective (REQ-029); empty for other runs.</param>
 public sealed record BundleRequest(
   int RunId,
   Ticket Ticket,
   string Spec,
   IReadOnlyList<string> ImpactFiles,
   string RunType,
-  string? PromptVersion = null);
+  string? PromptVersion = null,
+  string RunHistory = "");
