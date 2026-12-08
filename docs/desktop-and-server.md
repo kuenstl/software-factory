@@ -60,8 +60,9 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    Done: layout and navigation, overview, refinement list and chat, run planner,
    morning report, review board, health, audit log. A scenario in `WebUi.feature`
    fails when a Blazor page has no Svelte page or is missing from `PORTED_PAGES`.
+   The review board has a review-first diff view the Blazor page lacks (REQ-026, ADR-0026).
    Playwright drives the built UI in Chromium against the backend in demo mode
-   (`npm run e2e`, `ui/e2e/`, ADR-0026): every page, and a demo day from refinement
+   (`npm run e2e`, `ui/e2e/`, ADR-0027): every page, and a demo day from refinement
    to posted review findings; CI runs it in the `ui` job.
 3. **Hostings.** Desktop and Server as in ADR-0020 and ADR-0021, plus the
    milestone 9 secrets providers and real mode.

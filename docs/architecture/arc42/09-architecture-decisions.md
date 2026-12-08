@@ -41,4 +41,5 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0023](../../adr/0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted | 2026-11-25 |
 | [ADR-0024](../../adr/0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted | 2026-11-24 |
 | [ADR-0025](../../adr/0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Accepted | 2026-11-24 |
-| [ADR-0026](../../adr/0026-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted | 2026-12-07 |
+| [ADR-0026](../../adr/0026-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted | 2026-12-07 |
+| [ADR-0027](../../adr/0027-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted | 2026-12-07 |

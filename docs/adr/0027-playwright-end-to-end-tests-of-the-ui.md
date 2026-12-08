@@ -1,4 +1,4 @@
-# ADR-0026: Playwright end-to-end tests of the Svelte UI against demo mode
+# ADR-0027: Playwright end-to-end tests of the Svelte UI against demo mode
 
 - **Status:** Accepted
 - **Date:** 2026-12-07

@@ -32,4 +32,5 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0023](0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted |
 | [ADR-0024](0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted |
 | [ADR-0025](0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Accepted |
-| [ADR-0026](0026-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted |
+| [ADR-0026](0026-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted |
+| [ADR-0027](0027-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted |

@@ -28,7 +28,7 @@
   </Target>
   <!-- The built UI is served by Hosting/WebUi.cs, not as static web assets: MapStaticAssets would
        answer /ui/ from a manifest taken at build time, which goes stale when the UI is rebuilt while
-       the backend runs and served its gzip variants empty (ADR-0026). Publish copies the folder as is;
+       the backend runs and served its gzip variants empty (ADR-0027). Publish copies the folder as is;
        the glob runs at execution time, after BuildWebUi. -->
   <ItemGroup>
     <Content Remove="wwwroot/ui/**" />

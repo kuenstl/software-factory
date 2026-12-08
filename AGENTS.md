@@ -11,7 +11,7 @@ dotnet test SoftwareFactory.sln --filter Category=REQ-001     # acceptance scena
 dotnet test samples/demo-repo/Acme.Thermostat.sln             # the demo repository's own tests
 dotnet run --project src/Factory.Web                          # UI in demo mode: http://localhost:5114
 cd ui && npm ci && npm run check && npm test                  # the Svelte UI: types and Vitest
-cd ui && npm run e2e                                          # build the UI, Playwright against demo mode on :5199 (ADR-0026)
+cd ui && npm run e2e                                          # build the UI, Playwright against demo mode on :5199 (ADR-0027)
 cd ui && npm run dev                                          # Svelte UI on http://localhost:5173/ui/, /api goes to :5114
 cd ui && npm run build                                        # into src/Factory.Web/wwwroot/ui, served at /ui/
 dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Persistence   # after model changes

@@ -39,7 +39,7 @@ jobs:
       - name: Demo repository tests
         run: dotnet test samples/demo-repo/Acme.Thermostat.sln
 
-  # The Svelte UI (REQ-020, ADR-0026): types, Vitest, and Playwright against the
+  # The Svelte UI (REQ-020, ADR-0027): types, Vitest, and Playwright against the
   # backend in demo mode.
   ui:
     runs-on: ubuntu-latest

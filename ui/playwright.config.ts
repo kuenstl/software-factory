@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// End-to-end tests of the built UI against the backend in demo mode (REQ-020, ADR-0026).
+// End-to-end tests of the built UI against the backend in demo mode (REQ-020, ADR-0027).
 // `npm run e2e` builds the UI into the backend's web root, starts the backend on its own port
 // with a fresh data folder, and drives Chromium through /ui/.
 
