@@ -10,6 +10,8 @@ dotnet test SoftwareFactory.sln -p:CollectCoverage=true       # the same plus th
 dotnet test SoftwareFactory.sln --filter Category=REQ-001     # acceptance scenarios of one requirement
 dotnet test samples/demo-repo/Acme.Thermostat.sln             # the demo repository's own tests
 dotnet run --project src/Factory.Web                          # demo mode: http://localhost:5114 (build ui/ first)
+dotnet run --project src/Factory.Web -- --Factory:Hosting=Desktop   # desktop backend: free loopback port, address and token in backend.json (ADR-0030)
+dotnet run --project src/Factory.Web -- secrets set jira-token      # store a token from stdin (Factory:Secrets=Protected)
 cd ui && npm ci && npm run check && npm test                  # the Svelte UI: types and Vitest
 cd ui && npm run e2e                                          # build the UI, Playwright against demo mode on :5199 (ADR-0027)
 cd ui && npm run dev                                          # Svelte UI on http://localhost:5173/, /api goes to :5114

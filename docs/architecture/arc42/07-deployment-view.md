@@ -11,6 +11,16 @@
 authentication and the production secrets providers exist (milestone 9,
 ADR-0003). The connectors themselves are wired and tested.
 
+## Hostings (ADR-0030)
+
+`Factory:Hosting` is independent of the mode.
+
+| Hosting | Listens on | Sign-in |
+| --- | --- | --- |
+| `Laptop` (default) | the configured URL (`launchSettings.json`: `http://localhost:5114`) | demo mode: fixed dev user for requests from this machine |
+| `Desktop` | `http://127.0.0.1:<free port>`; `Host` must be `localhost` or `127.0.0.1` | `Authorization: Bearer <per-start token>` from `backend.json`, signed in as the account the backend runs as; one backend per user (`backend.lock`) |
+| `Server` | not built yet (REQ-018); stops the start | Windows authentication + AD group |
+
 ## Nodes
 
 | Node | Runs |

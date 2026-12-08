@@ -39,6 +39,10 @@ public static class FactoryServiceCollectionExtensions
     var database = Path.Combine(dataDirectory, "factory.db");
     services.AddDbContextFactory<FactoryDbContext>(db => db.UseSqlite($"Data Source={database}"));
     services.AddSingleton<IAuditLog, EfAuditLog>();
+    // The store of the orchestrator's tokens (QUAL-005, ADR-0030); demo mode wraps it in DemoSecretProvider.
+    services.AddSingleton(new SecretStoreProvider(options.Secrets == SecretStore.Protected
+      ? ProtectedSecretStore.Open(dataDirectory)
+      : new EnvironmentSecretProvider()));
     services.AddSingleton<TicketSync>();
 
     // Factory configuration and context bundles (REQ-010, REQ-011).
@@ -108,9 +112,17 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<IExecutor, FakeExecutor>();
     services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
     services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();
-    services.AddSingleton<ISecretProvider>(new DemoSecretProvider(new EnvironmentSecretProvider()));
+    services.AddSingleton<ISecretProvider>(sp => new DemoSecretProvider(sp.GetRequiredService<SecretStoreProvider>().Store));
     services.AddTeamCityExecutor(new TeamCityExecutorOptions { Enabled = true, PollInterval = TimeSpan.FromSeconds(2) });
+    return services;
+  }
 
+  /// <summary>
+  /// Laptop hosting in demo mode (REQ-001 AC3): every request from this machine is signed in as the
+  /// fixed dev user. Desktop hosting signs in with its token instead (<c>DesktopHosting</c>).
+  /// </summary>
+  public static IServiceCollection AddDemoSignIn(this IServiceCollection services)
+  {
     services.AddAuthentication(DemoAuthenticationHandler.SchemeName)
       .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DemoAuthenticationHandler>(DemoAuthenticationHandler.SchemeName, null);
     return services;
@@ -198,6 +210,9 @@ public static class FactoryServiceCollectionExtensions
     where T : new() =>
     configuration.GetSection(section).Get<T>() ?? new T();
 }
+
+/// <summary>The configured store of the orchestrator's tokens (<c>Factory:Secrets</c>), before a mode wraps it.</summary>
+public sealed record SecretStoreProvider(ISecretProvider Store);
 
 /// <summary>Where the orchestrator keeps its source mirror: <c>&lt;DataDirectory&gt;/mirror</c> (REQ-021).</summary>
 public sealed record SourceMirrorFolder(string Path);
