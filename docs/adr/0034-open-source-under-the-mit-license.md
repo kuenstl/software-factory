@@ -1,4 +1,4 @@
-# ADR-0033: Open source under the MIT License
+# ADR-0034: Open source under the MIT License
 
 - **Status:** Accepted
 - **Date:** 2026-12-09

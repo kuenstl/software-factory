@@ -61,8 +61,17 @@ internal static class RestCalls
   {
     using (response)
     {
-      return await response.Content.ReadFromJsonAsync<T>(Json, ct)
-        ?? throw new ConnectorException(system, response.StatusCode, "empty response body");
+      try
+      {
+        return await response.Content.ReadFromJsonAsync<T>(Json, ct)
+          ?? throw new ConnectorException(system, response.StatusCode, "empty response body");
+      }
+      catch (JsonException e)
+      {
+        // E.g. an SSO or proxy login page answered with 200 instead of the system itself.
+        var type = response.Content.Headers.ContentType?.MediaType ?? "no content type";
+        throw new ConnectorException(system, response.StatusCode, $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri?.AbsolutePath} answered with a body that is not the expected JSON ({type}): {e.Message}");
+      }
     }
   }
 

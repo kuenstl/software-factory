@@ -9,7 +9,7 @@
     <!-- XML doc comments are required on extension points, not on every member or record parameter. -->
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <!-- Open source under the MIT License (LICENSE, ADR-0033). -->
+    <!-- Open source under the MIT License (LICENSE, ADR-0034). -->
     <Authors>Michael Künstl</Authors>
     <Copyright>Copyright (c) 2026 Michael Künstl</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

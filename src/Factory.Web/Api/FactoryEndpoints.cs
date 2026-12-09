@@ -14,7 +14,7 @@ internal static class FactoryEndpoints
   {
     api.MapGet("/health", async (
       IOptions<FactoryOptions> options, IEnumerable<IExecutor> executors, IIssueTracker jira, ISourceControl bitbucket, IBuildServer teamCity,
-      FactoryConfigSource config, CancellationToken ct) =>
+      FactoryConfigSource config, TicketSync sync, CancellationToken ct) =>
     {
       var o = options.Value;
       var loaded = await config.LoadAsync(ct);
@@ -29,7 +29,8 @@ internal static class FactoryEndpoints
         loaded.IsValid,
         loaded.Problems.Select(p => p.ToString()).ToList(),
         loaded.Config?.RunTypes.Keys.ToList() ?? [],
-        loaded.Config?.Budgets.Night);
+        loaded.Config?.Budgets.Night,
+        sync.Last);
     });
 
     api.MapGet("/audit", async (int? limit, IAuditLog audit, CancellationToken ct) =>

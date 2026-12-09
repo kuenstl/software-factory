@@ -11,8 +11,8 @@ namespace Factory.Web.Hosting;
 /// Demo mode only (REQ-001 AC3): every request from this machine is signed in as the fixed
 /// dev user from <see cref="FactoryOptions.DemoUser"/>. A request from another machine is not
 /// signed in and gets 401 (ADR-0018): demo mode can run real agents (the Copilot executor), so
-/// it must not be open to the network. Production uses Windows authentication restricted to an
-/// AD group (milestone 9).
+/// it must not be open to the network. Real mode refuses this hosting (REQ-031): it signs in
+/// with the desktop token, and on a server with Windows authentication (REQ-018).
 /// </summary>
 public sealed class DemoAuthenticationHandler(
   IOptionsMonitor<AuthenticationSchemeOptions> options,

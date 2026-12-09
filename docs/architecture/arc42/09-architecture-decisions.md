@@ -18,7 +18,7 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | --- | --- | --- | --- |
 | [ADR-0001](../../adr/0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | 2026-11-19 |
 | [ADR-0002](../../adr/0002-solution-layout.md) | Solution layout and dependency direction | Accepted | 2026-11-19 |
-| [ADR-0003](../../adr/0003-demo-mode-with-fakes.md) | Demo mode with in-memory fakes and a FakeExecutor | Accepted | 2026-11-19 |
+| [ADR-0003](../../adr/0003-demo-mode-with-fakes.md) | Demo mode with in-memory fakes and a FakeExecutor | Accepted; "`Production` mode fails at startup" is superseded by ADR-0033 | 2026-11-19 |
 | [ADR-0004](../../adr/0004-ef-core-with-sqlite.md) | EF Core with SQLite | Accepted | 2026-11-19 |
 | [ADR-0005](../../adr/0005-testing-stack.md) | xUnit and Reqnroll in one test project; documentation checks as tests | Accepted | 2026-11-19 |
 | [ADR-0006](../../adr/0006-dotnet-10-blazor-server.md) | .NET 10 LTS, Blazor interactive server, pinned packages | Accepted; the Blazor UI is superseded by ADR-0019 | 2026-11-19 |
@@ -48,4 +48,5 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0030](../../adr/0030-desktop-hosting-and-the-protected-secret-store.md) | Desktop hosting serves the UI itself, and tokens are kept with Data Protection | Accepted | 2026-12-08 |
 | [ADR-0031](../../adr/0031-bug-fixing-triage-model-routing-and-retrospectives.md) | Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives | Accepted | 2026-12-08 |
 | [ADR-0032](../../adr/0032-live-updates-over-server-sent-events.md) | Live updates are Server-Sent Events that name the changed areas | Accepted | 2026-12-09 |
-| [ADR-0033](../../adr/0033-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted | 2026-12-09 |
+| [ADR-0033](../../adr/0033-real-mode-on-the-desktop-backend.md) | Real mode runs on the desktop backend with the protected store and the Copilot agent | Accepted | 2026-12-09 |
+| [ADR-0034](../../adr/0034-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted | 2026-12-09 |

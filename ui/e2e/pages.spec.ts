@@ -56,4 +56,6 @@ test('Health_WhenOpened_ShouldShowTheDemoWiring', async ({ page }) => {
   await page.goto('/health');
   await expect(page.getByRole('heading', { level: 2, name: 'Wiring' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Factory configuration' })).toBeVisible();
+  // The demo Jira answers at start, so the last sync names its tickets (REQ-031 AC5).
+  await expect(page.locator('#ticket-sync')).toContainText(/\d+ tickets at /);
 });
