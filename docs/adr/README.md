@@ -40,4 +40,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0031](0031-bug-fixing-triage-model-routing-and-retrospectives.md) | Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives | Accepted |
 | [ADR-0032](0032-live-updates-over-server-sent-events.md) | Live updates are Server-Sent Events that name the changed areas | Accepted |
 | [ADR-0033](0033-real-mode-on-the-desktop-backend.md) | Real mode runs on the desktop backend with the protected store and the Copilot agent | Accepted |
-| [ADR-0034](0034-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted |
+| [ADR-0036](0036-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted |

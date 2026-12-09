@@ -35,7 +35,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `.github/workflows/` | CI: format check, tests with the coverage gate, demo repository tests (ADR-0024). |
 | `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
 | `PRODUCT.md`, `DESIGN.md` | Product truth and the UI's design system (light UI, Künstl green; ADR-0011). Read `DESIGN.md` before changing a page. |
-| `LICENSE`, `THIRD-PARTY-NOTICES.md` | MIT License (ADR-0034); every bundled third-party asset is listed with its license. `CONTRIBUTING.md`, `SECURITY.md` for contributors and reporters. |
+| `LICENSE`, `THIRD-PARTY-NOTICES.md` | MIT License (ADR-0036); every bundled third-party asset is listed with its license. `CONTRIBUTING.md`, `SECURITY.md` for contributors and reporters. |
 | `docs/` | [Brief](docs/IMPLEMENTATION.md), [desktop app and server hosting](docs/desktop-and-server.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture (arc42)](docs/architecture/arc42/), [API notes](docs/api-notes.md), [risks](docs/architecture/arc42/11-risks-and-technical-debt.md). |
 
 ## Rules

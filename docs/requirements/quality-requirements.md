@@ -115,7 +115,7 @@ in arc42 §11.
 
 ## QUAL-012: Licensing and third-party notices
 
-Source: ADR-0034 (open source under the MIT License). The fonts in
+Source: ADR-0036 (open source under the MIT License). The fonts in
 `ui/src/styles/fonts` keep the SIL OFL 1.1 (`OFL-Geist.txt`); the Lucide icons in
 `Icon.svelte` keep the ISC License; svelte, @sveltejs/kit and devalue are compiled into the
 built UI (found from the build's source maps) and keep the MIT License.
