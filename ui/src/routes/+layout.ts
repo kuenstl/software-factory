@@ -1,4 +1,5 @@
 import { adoptToken } from '#lib/api.ts';
+import { areaKey } from '#lib/live.ts';
 import { loadShell } from '#lib/shell.ts';
 import type { LayoutLoad } from './$types';
 
@@ -16,7 +17,9 @@ if (typeof window !== 'undefined') {
 
 // The navigation shows the open items per stage; reading url.pathname loads them again on every page change.
 // loadShell never throws, so a refusal is shown inside the frame, not on SvelteKit's bare fallback page.
-export const load: LayoutLoad = async ({ fetch, url }) => {
+// The counts follow the areas they are made of (REQ-030).
+export const load: LayoutLoad = async ({ fetch, url, depends }) => {
   void url.pathname;
+  depends(areaKey('tickets'), areaKey('refinements'), areaKey('runs'), areaKey('reviews'));
   return loadShell(fetch);
 };

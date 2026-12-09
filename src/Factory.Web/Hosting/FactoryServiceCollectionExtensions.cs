@@ -37,7 +37,12 @@ public static class FactoryServiceCollectionExtensions
     var dataDirectory = Path.GetFullPath(options.DataDirectory, contentRoot);
     Directory.CreateDirectory(dataDirectory);
     var database = Path.Combine(dataDirectory, "factory.db");
-    services.AddDbContextFactory<FactoryDbContext>(db => db.UseSqlite($"Data Source={database}"));
+    // Every save is announced to the open pages (REQ-030, ADR-0032).
+    services.AddSingleton<ChangeFeed>();
+    services.AddSingleton<ChangeFeedInterceptor>();
+    services.AddDbContextFactory<FactoryDbContext>((provider, db) => db
+      .UseSqlite($"Data Source={database}")
+      .AddInterceptors(provider.GetRequiredService<ChangeFeedInterceptor>()));
     services.AddSingleton<IAuditLog, EfAuditLog>();
     // The store of the orchestrator's tokens (QUAL-005, ADR-0030); demo mode wraps it in DemoSecretProvider.
     services.AddSingleton(new SecretStoreProvider(options.Secrets == SecretStore.Protected

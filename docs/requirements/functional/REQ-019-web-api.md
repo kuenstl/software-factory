@@ -20,7 +20,7 @@ As a developer of the factory's UI, I want everything the pages show and do avai
 
 ### Out of scope
 
-- Live updates (SignalR); the UI reloads after a write until the hub exists.
+- Live updates: the event stream `/api/events` is REQ-030.
 - Public API clients and versioning: the API serves the factory's own UI.
 
 ### Open questions

@@ -20,7 +20,7 @@ As a developer, I want the factory's pages as a web UI over the API, so that the
 
 ### Out of scope
 
-- Live updates: the UI reloads after a write until the SignalR hub exists (REQ-019).
+- Live updates: following the event stream is REQ-030.
 
 ### Open questions
 
