@@ -5,7 +5,7 @@ How well the factory must work. The security properties come from the
 
 | Requirement | Title | Status | Scenario / measure |
 | --- | --- | --- | --- |
-| [QUAL-001](#qual-001-executors-never-hold-tokens) | Executors never hold tokens | Accepted | Only the orchestrator holds Jira, Bitbucket and TeamCity tokens. `Factory.Executors` must not reference `Factory.Connectors` (ArchitectureTests); bundles and TeamCity build parameters carry no tokens except the Copilot token for the TeamCity build. The agent runtimes on the orchestrator hold only their model credential (the Copilot token or the Anthropic API key, ADR-0037). |
+| [QUAL-001](#qual-001-executors-never-hold-tokens) | Executors never hold tokens | Accepted | Only the orchestrator holds Jira, Bitbucket and TeamCity tokens. `Factory.Executors` must not reference `Factory.Connectors` (ArchitectureTests); bundles and TeamCity build parameters carry no tokens except the Copilot token for the TeamCity build. The agent runtimes on the orchestrator hold only their model credential (the Copilot token or the Anthropic API key, ADR-0039). |
 | [QUAL-002](#qual-002-hidden-scenarios-stay-in-the-orchestrator) | Hidden scenarios stay in the orchestrator | Accepted | Hidden scenarios are stored only in the factory database and never written into a bundle, workspace, Jira or Bitbucket. Bundle validation fails on any `.feature` file and on any hidden scenario text in a bundle file (milestone 3). |
 | [QUAL-003](#qual-003-runs-without-customer-systems) | Runs without customer systems | Implemented | Every external system has an interface and an in-memory fake; demo mode runs the full flow with `dotnet run` (REQ-001). All tests run against the fakes. |
 | [QUAL-004](#qual-004-untrusted-input) | Untrusted input | Accepted | Ticket text, PR comments and repository content reach prompts only as clearly delimited data. Agents never get network or push tools. |
@@ -122,4 +122,5 @@ built UI (found from the build's source maps) and keep the MIT License.
 `npm run build` copies `LICENSE` and `THIRD-PARTY-NOTICES.md` into
 `src/Factory.Web/wwwroot/ui` (`ui/scripts/copy-notices.mjs`). A new bundled asset or a
 new package in the bundle gets its notice in the same change; a runtime dependency under
-a copyleft license needs an ADR first.
+a copyleft license needs an ADR first. The desktop app's Rust crates are listed by license,
+and a copyleft one by name (ADR-0038).

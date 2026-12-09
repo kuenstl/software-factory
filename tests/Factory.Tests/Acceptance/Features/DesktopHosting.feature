@@ -21,6 +21,17 @@ Feature: Desktop hosting
     Then backend.json names a loopback address and the token of this start
     And only the user can read backend.json
 
+  Scenario: The app stops the backend
+    Given the factory runs as a desktop backend
+    When the app stops the backend with the token of this start
+    Then the response status is 202
+    And the backend shuts down
+
+  Scenario: Only a desktop backend can be stopped from outside
+    Given the factory runs in demo mode
+    When the client stops the backend
+    Then the response status is 404
+
   Scenario: Only one backend runs per user
     Given the factory runs as a desktop backend
     When a second desktop backend starts for the same user

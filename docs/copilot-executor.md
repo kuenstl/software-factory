@@ -56,7 +56,7 @@ in `docs/api-notes.md` can be closed.
 It then appears on the health page next to `fake`, and the refinement chat uses a Copilot agent (read-only in the source repository) instead of the demo agent. The scheduler starts runs
 on it from milestone 6.
 
-## Claude instead of, or next to, Copilot (ADR-0037)
+## Claude instead of, or next to, Copilot (ADR-0039)
 
 The same executor runs on Claude when `Factory:Executors:Claude:Enabled` is true. It
 appears as `claude` next to `copilot-sdk`; a run names the one it uses. Store the Anthropic

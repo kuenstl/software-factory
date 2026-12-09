@@ -21,7 +21,7 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-015](functional/REQ-015-connectors.md) | Real connectors | Implemented | 2 |
 | [REQ-016](functional/REQ-016-needs-you-overview.md) | "Needs you" overview | Implemented | UI |
 | [REQ-017](functional/REQ-017-desktop-app-and-installer.md) | Desktop app and installer | Accepted | 10 |
-| [REQ-018](functional/REQ-018-server-hosting.md) | Hosting on Windows Server | Proposed | 10 |
+| [REQ-018](functional/REQ-018-server-hosting.md) | Hosting on Windows Server | Implemented | 10 |
 | [REQ-019](functional/REQ-019-web-api.md) | Web API | Implemented | 10 |
 | [REQ-020](functional/REQ-020-web-ui.md) | Web UI | Implemented | 10 |
 | [REQ-021](functional/REQ-021-source-mirror.md) | Source mirror of the Bitbucket repository | Implemented | 9 |

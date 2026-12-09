@@ -52,4 +52,6 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0034](../../adr/0034-source-control-system-chosen-in-the-orchestrator-settings.md) | The source control system is chosen in the orchestrator's settings | Accepted; naming superseded by ADR-0035 | 2026-12-09 |
 | [ADR-0035](../../adr/0035-neutral-names-and-github-actions-build-server.md) | Vendor-neutral names, and GitHub Actions as a build server | Accepted | 2026-12-09 |
 | [ADR-0036](../../adr/0036-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted | 2026-12-09 |
-| [ADR-0037](../../adr/0037-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted | 2026-12-09 |
+| [ADR-0037](../../adr/0037-server-hosting-details.md) | Server hosting signs in with Negotiate and an AD role, on one HTTPS endpoint | Accepted | 2026-12-09 |
+| [ADR-0038](../../adr/0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted | 2026-12-09 |
+| [ADR-0039](../../adr/0039-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted | 2026-12-09 |

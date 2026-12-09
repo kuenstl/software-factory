@@ -8,7 +8,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Executors;
 
-/// <summary>REQ-014 AC16, ADR-0037: the Claude runtime over recorded Messages API answers.</summary>
+/// <summary>REQ-014 AC16, ADR-0039: the Claude runtime over recorded Messages API answers.</summary>
 public sealed class ClaudeRuntimeTests : IDisposable
 {
   private readonly TempDirectory _workspace = new();
@@ -335,7 +335,7 @@ public sealed class ClaudeRuntimeTests : IDisposable
   }
 }
 
-/// <summary>ADR-0037: the tools of the Claude runtime, apart from the model.</summary>
+/// <summary>ADR-0039: the tools of the Claude runtime, apart from the model.</summary>
 public sealed class ClaudeToolsTests : IDisposable
 {
   private readonly TempDirectory _workspace = new();
@@ -449,7 +449,7 @@ public sealed class ClaudeToolsTests : IDisposable
   }
 }
 
-/// <summary>ADR-0037: how the Claude runtime splits a command it runs without a shell.</summary>
+/// <summary>ADR-0039: how the Claude runtime splits a command it runs without a shell.</summary>
 public sealed class CommandLineTests
 {
   [Theory]

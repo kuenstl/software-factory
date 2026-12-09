@@ -7,7 +7,7 @@ namespace Factory.Executors.Claude;
 /// POSIX shell: single quotes keep everything literally; inside double quotes a backslash escapes
 /// <c>"</c>, <c>\</c>, <c>$</c> and <c>`</c>; outside quotes a backslash escapes the next character.
 /// Nothing else is interpreted (the policy denies chaining, pipes, redirection and substitution).
-/// The policy decides on <see cref="Canonical"/> of these words, so it sees what runs (ADR-0037).
+/// The policy decides on <see cref="Canonical"/> of these words, so it sees what runs (ADR-0039).
 /// </summary>
 internal static class CommandLine
 {

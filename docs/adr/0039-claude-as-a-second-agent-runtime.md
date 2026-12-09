@@ -1,4 +1,4 @@
-# ADR-0037: Claude as a second agent runtime, with a tool loop the factory owns
+# ADR-0039: Claude as a second agent runtime, with a tool loop the factory owns
 
 - **Status:** Accepted
 - **Date:** 2026-12-09

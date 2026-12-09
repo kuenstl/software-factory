@@ -1,6 +1,6 @@
 @REQ-014
 Feature: Claude executor
-  Runs an agent on the orchestrator VM on Claude instead of the Copilot SDK (ADR-0037),
+  Runs an agent on the orchestrator VM on Claude instead of the Copilot SDK (ADR-0039),
   with the same bundle, workspace, tool policy and result. Claude's answers are recorded
   here; a live session with an Anthropic API key is a manual check (docs/copilot-executor.md).
 

@@ -31,7 +31,7 @@ public sealed class RealModeTests
   [Fact]
   public void Problems_WhenOnlyClaudeIsEnabled_ShouldBeEmpty()
   {
-    // Claude alone serves the refinement chat and the review (ADR-0037).
+    // Claude alone serves the refinement chat and the review (ADR-0039).
     Assert.Empty(RealMode.Problems(Good(), new CopilotSdkOptions(), new ClaudeOptions { Enabled = true }, new BuildAgentExecutorOptions()));
   }
 

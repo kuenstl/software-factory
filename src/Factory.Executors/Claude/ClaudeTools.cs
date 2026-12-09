@@ -10,7 +10,7 @@ public sealed record ToolOutcome(string Text, bool IsError)
 }
 
 /// <summary>
-/// The tools the Claude runtime offers (ADR-0037). Claude asks, the runtime maps the call onto a
+/// The tools the Claude runtime offers (ADR-0039). Claude asks, the runtime maps the call onto a
 /// <see cref="ToolRequest"/> for the policy (<see cref="ToRequest"/>) and runs it here only when the
 /// policy allowed it (<see cref="RunAsync"/>). The input is the model's: every field is checked.
 /// Shell commands run without a shell and with the orchestrator's secrets removed (QUAL-001).

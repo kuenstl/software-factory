@@ -11,7 +11,7 @@ public sealed class CopilotSdkOptions : AgentOptions
   /// <summary>
   /// Secret name of the Copilot token (a GitHub token with Copilot access). When it is not
   /// configured, the logged-in user of the orchestrator's account is used. Besides the Claude
-  /// API key (ADR-0037), this is the only token an executor may hold (QUAL-001).
+  /// API key (ADR-0039), this is the only token an executor may hold (QUAL-001).
   /// </summary>
   public string TokenSecret { get; set; } = "copilot-token";
 }

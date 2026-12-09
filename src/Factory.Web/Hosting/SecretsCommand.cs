@@ -15,9 +15,10 @@ public static class SecretsCommand
   public const string Usage = "usage: secrets set <name> (value on standard input) | secrets remove <name> | secrets list";
 
   /// <summary>Runs the command; returns the process exit code.</summary>
-  public static async Task<int> RunAsync(IReadOnlyList<string> args, string dataDirectory, TextReader input, TextWriter output, TextWriter error)
+  public static async Task<int> RunAsync(
+    IReadOnlyList<string> args, string dataDirectory, string? keyProtectionDescriptor, TextReader input, TextWriter output, TextWriter error)
   {
-    var store = ProtectedSecretStore.Open(dataDirectory);
+    var store = ProtectedSecretStore.Open(dataDirectory, keyProtectionDescriptor);
     try
     {
       switch (args)

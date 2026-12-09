@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Factory.Core.Secrets;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.XmlEncryption;
 
 namespace Factory.Web.Hosting;
 
@@ -23,14 +24,22 @@ public sealed partial class ProtectedSecretStore(string directory, IDataProtecti
 
   public string Directory { get; } = directory;
 
-  /// <summary>The store of a data folder, with its own key ring under <c>keys/</c>.</summary>
-  public static ProtectedSecretStore Open(string dataDirectory)
+  /// <summary>
+  /// The store of a data folder, with its own key ring under <c>keys/</c>. On Windows the keys are
+  /// encrypted with DPAPI for the user, or, with <paramref name="dpapiNgDescriptor"/> (server hosting,
+  /// REQ-018 AC6), with DPAPI-NG for the principals the descriptor names.
+  /// </summary>
+  public static ProtectedSecretStore Open(string dataDirectory, string? dpapiNgDescriptor = null)
   {
     var keys = new DirectoryInfo(OwnerOnly(Path.Combine(dataDirectory, "keys")));
     var provider = DataProtectionProvider.Create(keys, b =>
     {
       b.SetApplicationName(ApplicationName);
-      if (OperatingSystem.IsWindows())
+      if (OperatingSystem.IsWindows() && !string.IsNullOrWhiteSpace(dpapiNgDescriptor))
+      {
+        b.ProtectKeysWithDpapiNG(dpapiNgDescriptor, DpapiNGProtectionDescriptorFlags.None);
+      }
+      else if (OperatingSystem.IsWindows())
       {
         b.ProtectKeysWithDpapi();
       }

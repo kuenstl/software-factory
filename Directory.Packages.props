@@ -15,7 +15,10 @@
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
     <!-- Agent runtime of the CopilotSdkExecutor (ADR-0010). MIT. Drives the Copilot CLI runtime 1.0.112. -->
     <PackageVersion Include="GitHub.Copilot.SDK" Version="1.0.34" />
-    <!-- Agent runtime of the Claude executor (ADR-0037): the official Anthropic C# SDK, Messages API. MIT. -->
+    <!-- Server hosting (REQ-018, ADR-0021): Windows authentication and the Windows Service host. MIT, Microsoft. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.Negotiate" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15" />
+    <!-- Agent runtime of the Claude executor (ADR-0039): the official Anthropic C# SDK, Messages API. Apache-2.0. -->
     <PackageVersion Include="Anthropic" Version="13.19.0" />
   </ItemGroup>
 </Project>

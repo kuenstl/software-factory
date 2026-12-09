@@ -2,7 +2,7 @@ using Factory.Executors.Copilot;
 
 namespace Factory.Executors.Claude;
 
-/// <summary>The <c>Factory:Executors:Claude</c> configuration section (REQ-014 AC16, ADR-0037).</summary>
+/// <summary>The <c>Factory:Executors:Claude</c> configuration section (REQ-014 AC16, ADR-0039).</summary>
 public sealed class ClaudeOptions : AgentOptions
 {
   public const string Section = "Factory:Executors:Claude";

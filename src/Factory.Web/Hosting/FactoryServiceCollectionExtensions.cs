@@ -50,7 +50,7 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<IAuditLog, EfAuditLog>();
     // The store of the orchestrator's tokens (QUAL-005, ADR-0030); demo mode wraps it in DemoSecretProvider.
     services.AddSingleton(new SecretStoreProvider(options.Secrets == SecretStore.Protected
-      ? ProtectedSecretStore.Open(dataDirectory)
+      ? ProtectedSecretStore.Open(dataDirectory, Server.ServerOptions.KeyProtectionDescriptorOf(configuration))
       : new EnvironmentSecretProvider()));
     services.AddSingleton<TicketSync>();
 
@@ -84,7 +84,7 @@ public static class FactoryServiceCollectionExtensions
     services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, mirrorFolder.Path));
 
     // The agent executors on this machine (REQ-014): Copilot SDK ("copilot-sdk") and Claude
-    // ("claude", ADR-0037), in any mode, each when configured; a run names the one it uses.
+    // ("claude", ADR-0039), in any mode, each when configured; a run names the one it uses.
     // They get the secret provider only for their own credential (the Copilot token, the
     // Anthropic API key); they never see Jira, Bitbucket or TeamCity tokens (QUAL-001).
     var copilot = configuration.GetSection(CopilotSdkOptions.Section).Get<CopilotSdkOptions>() ?? new CopilotSdkOptions();

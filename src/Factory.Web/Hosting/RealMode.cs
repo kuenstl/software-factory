@@ -28,7 +28,7 @@ public static class RealMode
 
     if (!copilot.Enabled && !claude.Enabled)
     {
-      problems.Add("Neither Factory:Executors:CopilotSdk:Enabled nor Factory:Executors:Claude:Enabled is true, but the refinement chat and the review need an agent (ADR-0037)");
+      problems.Add("Neither Factory:Executors:CopilotSdk:Enabled nor Factory:Executors:Claude:Enabled is true, but the refinement chat and the review need an agent (ADR-0039)");
     }
 
     if (factory.Hosting == FactoryHosting.Desktop && buildAgent.Enabled)

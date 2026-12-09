@@ -12,7 +12,7 @@ namespace Factory.Executors.Copilot;
 /// Holds no Jira, Bitbucket or TeamCity token and never pushes (QUAL-001).
 /// The runtime decides which model provider runs the agent: the Copilot SDK
 /// (<see cref="CopilotSdkRuntime"/>, executor <c>copilot-sdk</c>) or Claude
-/// (<see cref="Claude.ClaudeRuntime"/>, executor <c>claude</c>, ADR-0037).
+/// (<see cref="Claude.ClaudeRuntime"/>, executor <c>claude</c>, ADR-0039).
 /// </summary>
 /// <param name="name">The executor's name, as runs and the run planner name it.</param>
 public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions options, TimeProvider time, string name = CopilotSdkExecutor.ExecutorName) : IExecutor

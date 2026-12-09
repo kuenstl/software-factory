@@ -7,7 +7,7 @@ using Factory.Executors.Copilot;
 namespace Factory.Executors.Claude;
 
 /// <summary>
-/// The agent runtime backed by Claude (ADR-0037): the official Anthropic C# SDK (package
+/// The agent runtime backed by Claude (ADR-0039): the official Anthropic C# SDK (package
 /// <c>Anthropic</c> 13.19.0, docs/api-notes.md) and a tool loop the factory owns. Claude gets only
 /// the tools in <see cref="ClaudeTools"/>; every call goes through <see cref="IAgentHost.Decide"/>
 /// first, and the runtime itself runs a call only when it was allowed. A denied call returns the
@@ -57,7 +57,7 @@ public sealed class ClaudeRuntime : IAgentRuntime
       var usage = response.Usage;
       // Claude has no premium requests: the run's token budget is what limits it. Cache reads
       // are left out: every turn resends the conversation, and counting that cached prefix again
-      // on every turn would grow the count with the square of the turns (ADR-0037).
+      // on every turn would grow the count with the square of the turns (ADR-0039).
       host.ReportUsage(usage.InputTokens + (usage.CacheCreationInputTokens ?? 0), usage.OutputTokens, 0);
 
       // The whole answer goes back unchanged: thinking and fallback blocks must be kept.

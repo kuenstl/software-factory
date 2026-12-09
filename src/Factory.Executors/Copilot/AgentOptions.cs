@@ -2,7 +2,7 @@ namespace Factory.Executors.Copilot;
 
 /// <summary>
 /// What every agent runtime on the orchestrator VM is configured with: the Copilot SDK
-/// (<see cref="CopilotSdkOptions"/>) and Claude (<see cref="Claude.ClaudeOptions"/>, ADR-0037).
+/// (<see cref="CopilotSdkOptions"/>) and Claude (<see cref="Claude.ClaudeOptions"/>, ADR-0039).
 /// The executor, the refinement agent and the reviewer read only these.
 /// </summary>
 public abstract class AgentOptions

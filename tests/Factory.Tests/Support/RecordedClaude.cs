@@ -6,7 +6,7 @@ using Factory.Core.Secrets;
 namespace Factory.Tests.Support;
 
 /// <summary>
-/// The Anthropic Messages API as recorded answers, for the Claude runtime's tests (ADR-0037). Each
+/// The Anthropic Messages API as recorded answers, for the Claude runtime's tests (ADR-0039). Each
 /// request takes the next answer; every request body is kept, so a test can read what Claude was sent.
 /// </summary>
 public sealed class RecordedClaude : HttpMessageHandler

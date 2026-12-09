@@ -25,7 +25,7 @@ public enum FactoryHosting
   /// </summary>
   Desktop,
 
-  /// <summary>A Windows Service on a team server with Windows authentication (REQ-018, not implemented yet).</summary>
+  /// <summary>A Windows Service on a team server: HTTPS only, Windows authentication, one AD group (REQ-018, ADR-0037).</summary>
   Server,
 }
 
