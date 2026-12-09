@@ -20,4 +20,20 @@ public sealed class ProductionModeTests
 
     Assert.Contains("Only Demo mode is implemented", error.Message);
   }
+
+  [Fact]
+  public void Startup_WhenHostingIsServer_ShouldFailUntilWindowsAuthenticationExists()
+  {
+    using var data = new TempDirectory();
+    using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+    {
+      b.UseSetting("Factory:Hosting", "Server");
+      b.UseSetting("Factory:DataDirectory", data.Path);
+      b.UseSetting("Factory:SchedulerEnabled", "false");
+    });
+
+    var error = Assert.Throws<InvalidOperationException>(() => app.Services);
+
+    Assert.Contains("REQ-018", error.Message);
+  }
 }

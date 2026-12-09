@@ -18,6 +18,15 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   /// <summary>A built web UI (REQ-020) other than <c>wwwroot/ui</c>.</summary>
   public string? UiDirectory { get; init; }
 
+  /// <summary>
+  /// Desktop hosting (REQ-017) with its state folder here, e.g. shared by two apps to test the lock.
+  /// Null means laptop hosting.
+  /// </summary>
+  public string? DesktopStateDirectory { get; init; }
+
+  /// <summary><c>Factory:Secrets</c>, e.g. <c>Protected</c> (QUAL-005).</summary>
+  public string? Secrets { get; init; }
+
   /// <summary>Registers the CopilotSdkExecutor (it is never started in tests).</summary>
   public bool CopilotSdkEnabled { get; init; }
 
@@ -43,6 +52,17 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     // UseSetting, not ConfigureAppConfiguration: Program.cs reads these before Build().
     builder.UseSetting("Factory:Mode", "Demo");
     builder.UseSetting("Factory:DataDirectory", _data.Path);
+    if (DesktopStateDirectory is not null)
+    {
+      builder.UseSetting("Factory:Hosting", "Desktop");
+      builder.UseSetting("Factory:StateDirectory", DesktopStateDirectory);
+    }
+
+    if (Secrets is not null)
+    {
+      builder.UseSetting("Factory:Secrets", Secrets);
+    }
+
     if (CopilotSdkEnabled)
     {
       builder.UseSetting("Factory:Executors:CopilotSdk:Enabled", "true");

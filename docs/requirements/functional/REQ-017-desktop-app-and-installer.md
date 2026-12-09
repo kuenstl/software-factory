@@ -1,6 +1,6 @@
 ## REQ-017: Desktop app and installer
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Milestone:** 10
 - **Rationale:** A developer should get the factory running on a PC with one installer and keep it working through the night without a terminal (ADR-0020).
 
@@ -18,6 +18,17 @@ As a developer, I want to install the factory with one installer and open it as 
 6. A tray icon shows whether the backend runs and offers "Open" and "Stop backend".
 7. The app can connect to a team server (REQ-018) by URL instead of a local backend.
 8. Only one backend runs per user, however often the app or the logon task starts it.
+
+### Progress
+
+- **AC3, AC4 and AC8 are built** (`Factory:Hosting=Desktop`, ADR-0030) and tested in
+  `DesktopHosting.feature` and `Web/DesktopHostingTests`. The webview opens
+  `<url>/#token=<token>` from `backend.json`, and the UI sends the token as a bearer
+  header.
+- **AC5's secrets provider is built** (`Factory:Secrets=Protected`, filled by
+  `Factory.Web secrets set <name>` until the wizard exists). The wizard is not.
+- **AC1, AC2, AC6 and AC7** wait for the Tauri app and the installer (phases 4
+  and 5 of `docs/desktop-and-server.md`).
 
 ### Out of scope
 

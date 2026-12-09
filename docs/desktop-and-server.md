@@ -38,8 +38,8 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
 | Decisions | ADR-0006 Blazor Server; brief: laptop only, no login | ADR-0019..0021 (done) |
 | Backend API | none: pages inject services and the database | JSON API under `/api` (done, REQ-019); SignalR hub for live updates |
 | UI | Blazor pages with logic inline | SvelteKit SPA in `ui/`, served at `/` (done; Blazor removed, ADR-0028) |
-| Hosting | Kestrel on localhost, demo sign-in | Desktop: loopback, per-start token, Host check, CORS for Tauri only. Server: Windows Service, HTTPS, Negotiate + AD group |
-| Real mode | `Factory:Mode` other than Demo throws (milestone 9) | DPAPI secrets providers, real connectors wired; needed for any real install |
+| Hosting | Kestrel on localhost, demo sign-in | Desktop: loopback, per-start token, Host check, no CORS (done, ADR-0030). Server: Windows Service, HTTPS, Negotiate + AD group |
+| Real mode | `Factory:Mode` other than Demo throws (milestone 9) | Protected secret store (done, ADR-0030), real connectors wired; needed for any real install |
 | Packaging | `dotnet run` | self-contained single-file backend, Tauri app with sidecar, NSIS installer; server install script |
 | Tests | acceptance steps read HTML | steps read the API (done); Vitest and Playwright for `ui/` (both running) |
 
@@ -62,7 +62,15 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    (`npm run e2e`, `ui/e2e/`, ADR-0027): every page, and a demo day from refinement
    to posted review findings; CI runs it in the `ui` job.
 3. **Hostings.** Desktop and Server as in ADR-0020 and ADR-0021, plus the
-   milestone 9 secrets providers and real mode.
+   milestone 9 secrets providers and real mode. *Desktop hosting is done*
+   (`Factory:Hosting=Desktop`, `Hosting/Desktop/`, ADR-0030). It takes a lock per
+   user, binds `127.0.0.1:0`, writes `backend.json` (url, token, process id) to the
+   user's state folder, allows only loopback `Host` names, and signs a request in
+   only with the bearer token. The UI takes the token from `#token=` and has no CORS.
+   *The protected secret store is done* (`Factory:Secrets=Protected`, Data Protection,
+   DPAPI on Windows, `Factory.Web secrets set <name>`). Still open: server hosting
+   (REQ-018), and real mode, i.e. `Factory:Mode=Production` wiring
+   `AddFactoryConnectors` and the executors.
 4. **Tauri app.** `desktop/src-tauri`: sidecar from
    `dotnet publish src/Factory.Web -c Release -r <rid> --self-contained -p:PublishSingleFile=true`,
    renamed `factory-backend-<target-triple>`; start it detached when `/healthz` does
