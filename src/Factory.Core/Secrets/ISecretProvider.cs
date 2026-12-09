@@ -13,6 +13,16 @@ public interface ISecretProvider
   Task<string> GetSecretAsync(string name, CancellationToken ct = default);
 }
 
+/// <summary>
+/// A secret is stored but cannot be read, e.g. its key ring is lost or another user stored it.
+/// The message names the secret, never a value.
+/// </summary>
+public sealed class SecretUnreadableException(string name, string reason, Exception? inner = null)
+  : Exception($"Secret '{name}' cannot be decrypted: {reason}. Store it again.", inner)
+{
+  public string SecretName { get; } = name;
+}
+
 /// <summary>A secret is missing. The message names the secret, never a value.</summary>
 public sealed class SecretNotFoundException(string name)
   : Exception($"Secret '{name}' is not configured")

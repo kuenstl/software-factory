@@ -39,7 +39,7 @@ public sealed class ProtectedSecretStoreTests : IDisposable
     await ProtectedSecretStore.Open(_data.Path).SetSecretAsync("jira-token", "value");
     Directory.Delete(Path.Combine(_data.Path, "keys"), recursive: true);
 
-    var error = await Assert.ThrowsAsync<InvalidOperationException>(() => ProtectedSecretStore.Open(_data.Path).GetSecretAsync("jira-token"));
+    var error = await Assert.ThrowsAsync<SecretUnreadableException>(() => ProtectedSecretStore.Open(_data.Path).GetSecretAsync("jira-token"));
 
     Assert.Contains("Store it again", error.Message);
   }

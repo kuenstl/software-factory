@@ -32,6 +32,17 @@ public class JiraClientTests
   }
 
   [Fact]
+  public async Task ListIssuesAsync_WhenASignInPageAnswersInsteadOfJira_ShouldThrowAConnectorError()
+  {
+    // An SSO or proxy page that answers 200 with HTML (REQ-031 AC5: reported, not a crash).
+    _http.Expect(HttpMethod.Get, $"/rest/api/2/search?jql={Jql}&startAt=0&maxResults=2&fields={Fields}", HttpStatusCode.OK, "jira/sso-login-page.html", "text/html");
+
+    var error = await Assert.ThrowsAsync<ConnectorException>(() => _jira.ListIssuesAsync("ACME"));
+
+    Assert.Contains("not the expected JSON (text/html)", error.Message);
+  }
+
+  [Fact]
   public async Task ListIssuesAsync_WhenFieldsAreSet_ShouldMapStatusTypeAndAcceptanceCriteria()
   {
     _http.Expect(HttpMethod.Get, $"/rest/api/2/search?jql={Jql}&startAt=0&maxResults=2&fields={Fields}", HttpStatusCode.OK, "jira/search-page1.json")

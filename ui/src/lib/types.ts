@@ -65,6 +65,14 @@ export interface Health {
   configProblems: string[];
   runTypes: string[];
   night: NightWindow | null;
+  ticketSync: TicketSyncStatus | null;
+}
+
+/** How the last ticket sync from Jira ended (REQ-031 AC5): a count, or the error that stopped it. */
+export interface TicketSyncStatus {
+  at: string;
+  tickets: number | null;
+  error: string | null;
 }
 
 export interface AuditEntry {

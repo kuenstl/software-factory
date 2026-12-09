@@ -9,7 +9,7 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | --- | --- | --- |
 | [ADR-0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [ADR-0002](0002-solution-layout.md) | Solution layout and dependency direction | Accepted |
-| [ADR-0003](0003-demo-mode-with-fakes.md) | Demo mode with in-memory fakes and a FakeExecutor | Accepted |
+| [ADR-0003](0003-demo-mode-with-fakes.md) | Demo mode with in-memory fakes and a FakeExecutor | Accepted; "`Production` mode fails at startup" is superseded by ADR-0033 |
 | [ADR-0004](0004-ef-core-with-sqlite.md) | EF Core with SQLite | Accepted |
 | [ADR-0005](0005-testing-stack.md) | xUnit and Reqnroll in one test project; documentation checks as tests | Accepted |
 | [ADR-0006](0006-dotnet-10-blazor-server.md) | .NET 10 LTS, Blazor interactive server, pinned packages | Accepted; the Blazor UI is superseded by ADR-0019 |
@@ -39,5 +39,6 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0030](0030-desktop-hosting-and-the-protected-secret-store.md) | Desktop hosting serves the UI itself, and tokens are kept with Data Protection | Accepted |
 | [ADR-0031](0031-bug-fixing-triage-model-routing-and-retrospectives.md) | Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives | Accepted |
 | [ADR-0032](0032-live-updates-over-server-sent-events.md) | Live updates are Server-Sent Events that name the changed areas | Accepted |
+| [ADR-0033](0033-real-mode-on-the-desktop-backend.md) | Real mode runs on the desktop backend with the protected store and the Copilot agent | Accepted |
 | [ADR-0034](0034-source-control-system-chosen-in-the-orchestrator-settings.md) | The source control system is chosen in the orchestrator's settings | Accepted; naming superseded by ADR-0035 |
 | [ADR-0035](0035-neutral-names-and-github-actions-build-server.md) | Vendor-neutral names, and GitHub Actions as a build server | Accepted |

@@ -19,7 +19,7 @@ As a workshop participant, I want to run the whole factory on my laptop with `do
 
 ### Out of scope
 
-- Real connectors (REQ-015), production authentication (REQ-008, milestone 9).
+- Real connectors (REQ-015) and real mode (REQ-031).
 - Seeding runs, refinements or findings into the database; later milestones add demo flows through the use cases.
 
 ### Open questions

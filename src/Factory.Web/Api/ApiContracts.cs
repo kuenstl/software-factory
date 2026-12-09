@@ -231,7 +231,8 @@ public sealed record HealthDto(
   bool ConfigValid,
   IReadOnlyList<string> ConfigProblems,
   IReadOnlyList<string> RunTypes,
-  NightWindow? Night);
+  NightWindow? Night,
+  TicketSyncStatus? TicketSync);
 
 public sealed record AuditEntryDto(DateTimeOffset At, string Actor, string Action, string Target, string Details)
 {

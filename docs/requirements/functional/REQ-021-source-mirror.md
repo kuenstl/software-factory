@@ -21,7 +21,7 @@ As a team, I want every night run to start from the current base branch in Bitbu
 ### Out of scope
 
 - Several repositories per factory.
-- Starting production mode, which waits for Windows authentication and the secret providers (REQ-008, milestone 9).
+- Starting real mode (REQ-031).
 
 ### Open questions
 

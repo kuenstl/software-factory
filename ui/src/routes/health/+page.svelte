@@ -1,6 +1,6 @@
 <script lang="ts">
   import MilestoneNotice from '#lib/components/MilestoneNotice.svelte';
-  import { clock, tally } from '#lib/format.ts';
+  import { clock, tally, ticketSyncText } from '#lib/format.ts';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -25,6 +25,15 @@
         <tr><th>Source control</th><td>{health.sourceControl}</td></tr>
         <tr><th>Build server</th><td>{health.buildServer}</td></tr>
         <tr><th>Executors</th><td>{health.executors.join(', ')}</td></tr>
+        <tr>
+          <th>Tickets from Jira</th>
+          <td id="ticket-sync">
+            {#if health.ticketSync?.error}
+              <span class="state bad">Not synced</span>
+            {/if}
+            {ticketSyncText(health.ticketSync)}
+          </td>
+        </tr>
       </tbody>
     </table>
   </div>
