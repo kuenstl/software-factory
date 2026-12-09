@@ -1,0 +1,77 @@
+import type { Route } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+
+// The refinement chat as a conversation (REQ-002 AC13-AC15).
+// ACME-107: a ticket the other specs leave alone. The tests run in order, on one refinement.
+test.describe.configure({ mode: 'serial' });
+
+const messages = '#messages > li';
+
+test('RefinementChat_WhenEnterIsPressed_ShouldSendTheAnswer', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  await page.getByRole('button', { name: 'Start refinement' }).click();
+  await expect(page.locator(messages)).toHaveCount(1);
+  await expect(page.getByRole('log', { name: 'Conversation' })).toContainText('what does this ticket change?');
+  await expect(page.locator('#suggested')).toBeVisible();
+
+  await page.locator('#answer').press('Enter');
+  await expect(page.locator(messages)).toHaveCount(3);
+  await expect(page.locator(`${messages}.you`)).toHaveCount(1);
+});
+
+test('RefinementChat_WhenShiftEnterIsPressed_ShouldStartANewLine', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  const answer = page.locator('#answer');
+  await answer.fill('first line');
+  await expect(page.locator('#suggested')).toHaveCount(0);
+  await answer.press('Shift+Enter');
+  await answer.pressSequentially('second line');
+  await expect(answer).toHaveValue('first line\nsecond line');
+  await expect(page.locator(messages)).toHaveCount(3);
+});
+
+test('RefinementChat_WhenTheAnswerIsEmpty_ShouldNotOfferSend', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  await page.locator('#answer').fill('   ');
+  await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+  await page.locator('#answer').fill('Developers see a number, not NaN, on the first day.');
+  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled();
+});
+
+test('RefinementChat_WhileTheReplyIsPending_ShouldShowTheAnswerAndThatTheAgentThinks', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/refinements/*/reply', async (route: Route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.locator('#answer').fill('Developers see a number, not NaN, on the first day.');
+  await page.locator('#answer').press('Enter');
+  await expect(page.locator('#pending')).toContainText('Developers see a number, not NaN, on the first day.');
+  await expect(page.locator('#pending')).toContainText('Thinking');
+  release();
+  await expect(page.locator(messages)).toHaveCount(5);
+  await expect(page.locator('#pending')).toHaveCount(0);
+  // The newest turn and the answer box are in view.
+  await expect(page.locator(messages).last()).toBeInViewport();
+  await expect(page.locator('#answer')).toBeInViewport();
+});
+
+test('StartOver_WhenCancelled_ShouldKeepTheConversation', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  await page.getByRole('button', { name: 'Start over' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Start over?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep the conversation' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(messages)).toHaveCount(5);
+});
+
+test('StartOver_WhenConfirmed_ShouldBeginAgain', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await page.getByRole('dialog', { name: 'Start over?' }).getByRole('button', { name: 'Start over' }).click();
+  await expect(page.locator(messages)).toHaveCount(1);
+});
