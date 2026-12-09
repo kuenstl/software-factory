@@ -2,7 +2,7 @@
 
 The Software Factory is licensed under the [MIT License](LICENSE). This file lists
 third-party material that is **checked into this repository** and ships with the
-built UI, and the licenses of the packages the build pulls in.
+built UI, the packages compiled into the built UI, and the licenses of the packages the build pulls in.
 
 ## Bundled in the repository
 
@@ -19,12 +19,12 @@ The fonts stay under the OFL; the MIT License of this project does not apply to 
 
 - Files: the SVG paths in `ui/src/lib/components/Icon.svelte` (from `lucide-static` 0.554.0)
 - License: ISC; some icons (`info`, `x`, `check` among them) derive from Feather (MIT).
-  The license text as published by the Lucide project:
+  The `LICENSE` of Lucide at tag 0.554.0, verbatim:
 
 ```text
 ISC License
 
-Copyright (c) 2026 Lucide Icons and Contributors
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2023 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2025.
 
 Permission to use, copy, modify, and/or distribute this software for any
 purpose with or without fee is hereby granted, provided that the above
@@ -40,9 +40,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ---
 
-The MIT License (MIT) (for the Lucide icons derived from Feather)
+The MIT License (MIT) (for portions derived from Feather)
 
-Copyright (c) 2013-present Cole Bemis
+Copyright (c) 2013-2023 Cole Bemis
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -61,6 +61,55 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## Bundled into the built UI
+
+`npm run build` compiles the UI into `src/Factory.Web/wwwroot/ui`. Besides this
+project's own code, that bundle contains parts of three npm packages (found from the
+build's source maps). The build copies `LICENSE` and this file next to the bundle
+(`ui/scripts/copy-notices.mjs`), so their notices ship with it.
+
+### svelte 5.60.2
+
+License: MIT. Its `LICENSE`, verbatim:
+
+```text
+Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### @sveltejs/kit 3.5.0
+
+License: MIT. Its `LICENSE`, verbatim:
+
+```text
+Copyright (c) 2020 [these people](https://github.com/sveltejs/kit/graphs/contributors)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### devalue 6.0.4
+
+License: MIT. Its `LICENSE`, verbatim:
+
+```text
+Copyright (c) 2018-19 [these people](https://github.com/rich-harris/devalue/graphs/contributors)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ## Packages restored at build time
@@ -82,9 +131,8 @@ These are not checked in; NuGet and npm download them. Versions are pinned in
 | TypeScript, Playwright | UI build and tests (dev only) | Apache-2.0 |
 | lightningcss (through Vite) | CSS processing at build time (dev only) | MPL-2.0 |
 
-All npm packages are development dependencies: the built UI in
-`src/Factory.Web/wwwroot/ui` contains the compiled Svelte runtime (MIT) and this
-project's own code, not the build tools. lightningcss is the only package under a
+All npm packages are development dependencies; only the three listed under
+"Bundled into the built UI" end up in the bundle, the build tools do not. lightningcss is the only package under a
 copyleft license (MPL-2.0, file-level); it runs during the build and is not bundled.
 
 The GitHub Copilot SDK drives the Copilot CLI, which is **not** part of this repository.

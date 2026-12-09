@@ -7,7 +7,9 @@ Bitbucket and TeamCity, so security reports are welcome and taken seriously.
 
 Please **do not open a public issue**. Report it privately through GitHub's
 [private vulnerability reporting](https://github.com/kuenstl/software-factory/security/advisories/new)
-for this repository. Include the affected version or commit, the steps to reproduce
+for this repository. If that form is not available, contact the maintainer
+privately through their [GitHub profile](https://github.com/kuenstl) and ask for a
+private channel; do not put details in the first message. Include the affected version or commit, the steps to reproduce
 and the impact you see.
 
 You will get an answer within a few working days. Fixes are released on `main`;
