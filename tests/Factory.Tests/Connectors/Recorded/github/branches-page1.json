@@ -1,0 +1,4 @@
+[
+  { "name": "main", "commit": { "sha": "8d51122def5632836d1cb1026e879069e10a1e13", "url": "https://api.github.com/repos/acme/thermostat/commits/8d51122def5632836d1cb1026e879069e10a1e13" }, "protected": true },
+  { "name": "Release", "commit": { "sha": "1111111111111111111111111111111111111111", "url": "https://api.github.com/repos/acme/thermostat/commits/1111111111111111111111111111111111111111" }, "protected": false }
+]

@@ -1,0 +1,43 @@
+[
+{
+  "url": "https://api.github.com/repos/acme/thermostat/pulls/8",
+  "id": 108,
+  "node_id": "PR_kwDOexample8",
+  "html_url": "https://github.com/acme/thermostat/pull/8",
+  "number": 8,
+  "state": "open",
+  "locked": false,
+  "title": "ACME-102",
+  "user": { "login": "svc-software-factory", "id": 4242, "type": "User" },
+  "body": "Run report of ACME-102",
+  "created_at": "2025-11-20T20:00:00Z",
+  "updated_at": "2025-11-20T20:00:00Z",
+  "closed_at": null,
+  "merged_at": null,
+  "draft": false,
+  "head": { "label": "acme:factory/ACME-102-1", "ref": "factory/ACME-102-1", "sha": "4444444444444444444444444444444444444444", "user": { "login": "acme" }, "repo": { "name": "thermostat", "full_name": "acme/thermostat" } },
+  "base": { "label": "acme:main", "ref": "main", "sha": "8d51122def5632836d1cb1026e879069e10a1e13", "user": { "login": "acme" }, "repo": { "name": "thermostat", "full_name": "acme/thermostat" } },
+  "author_association": "MEMBER"
+}
+,
+{
+  "url": "https://api.github.com/repos/acme/thermostat/pulls/7",
+  "id": 107,
+  "node_id": "PR_kwDOexample7",
+  "html_url": "https://github.com/acme/thermostat/pull/7",
+  "number": 7,
+  "state": "open",
+  "locked": false,
+  "title": "ACME-101",
+  "user": { "login": "svc-software-factory", "id": 4242, "type": "User" },
+  "body": "Run report of ACME-101",
+  "created_at": "2025-11-19T20:00:00Z",
+  "updated_at": "2025-11-19T20:00:00Z",
+  "closed_at": null,
+  "merged_at": null,
+  "draft": false,
+  "head": { "label": "acme:factory/ACME-101-1", "ref": "factory/ACME-101-1", "sha": "babecafebabecafebabecafebabecafebabecafe", "user": { "login": "acme" }, "repo": { "name": "thermostat", "full_name": "acme/thermostat" } },
+  "base": { "label": "acme:main", "ref": "main", "sha": "8d51122def5632836d1cb1026e879069e10a1e13", "user": { "login": "acme" }, "repo": { "name": "thermostat", "full_name": "acme/thermostat" } },
+  "author_association": "MEMBER"
+}
+]

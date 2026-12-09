@@ -16,6 +16,9 @@ customer system was reachable, so nothing here was tried against a live server.
 | Bitbucket DC | REST intro 10.5 | https://developer.atlassian.com/server/bitbucket/rest/v1005/intro/ |
 | Bitbucket DC | HTTP access tokens (REST and git over HTTPS) | https://confluence.atlassian.com/bitbucketserver/http-access-tokens-939515499.html |
 | TeamCity | REST API reference 2026.2: start builds, build details, finished builds (artifacts), authentication, Build/Files/File entities | https://www.jetbrains.com/help/teamcity/rest/start-and-cancel-builds.html, …/get-build-details.html, …/manage-finished-builds.html, …/teamcity-rest-api-documentation.html, …/build.html, …/files.html, …/file.html |
+| GitHub | REST API (version 2022-11-28): branches, pulls, pull review comments, issue comments, authentication, getting started (User-Agent, media types), pagination | https://docs.github.com/en/rest/branches/branches, …/rest/pulls/pulls, …/rest/pulls/comments, …/rest/issues/comments, …/rest/authentication/authenticating-to-the-rest-api, …/rest/using-the-rest-api/getting-started-with-the-rest-api, …/rest/using-the-rest-api/using-pagination-in-the-rest-api |
+| GitHub | Enterprise Server REST quickstart (`http(s)://HOSTNAME/api/v3`) | https://docs.github.com/en/enterprise-server@latest/rest/quickstart |
+| GitHub | Tokens over git HTTPS: personal access tokens, GitHub App installation tokens | https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#using-a-personal-access-token-on-the-command-line, https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation |
 | git | 2.43 (installed): `GIT_CONFIG_COUNT`/`KEY_n`/`VALUE_n`, `--force-with-lease=<ref>:` with empty expectation | tried locally (see "git" below) |
 
 ## Jira Data Center — REST API 2 (`JiraClient`)
@@ -84,7 +87,7 @@ and "Bearer Auth example for HTTP Git operations: `git clone -c http.extraHeader
 - Tried locally with git 2.43 against a bare repository; requires git on the orchestrator VM.
 - The project key is lower-cased in the clone URL, as in the documentation's example.
 
-### Keeping the source mirror (git over HTTPS, `BitbucketSourceMirror`, REQ-021)
+### Keeping the source mirror (git over HTTPS, `GitSourceMirror`, REQ-021)
 
 Same clone URL and token header as pushing. Every git call of `GitRunner` (pusher and
 mirror) adds `-c core.hooksPath=/dev/null -c core.fsmonitor=false --no-replace-objects` (ADR-0017).
@@ -92,7 +95,45 @@ mirror) adds `-c core.hooksPath=/dev/null -c core.fsmonitor=false --no-replace-o
 - Steps per refresh: `git init` (once), `git fetch --prune --no-tags <url> +refs/heads/<base>:refs/heads/<base>`,
   `git rev-parse --verify refs/heads/<base>^{commit}`, `git checkout --force --detach <commit>`, `git clean -d --force -x`.
   The working tree stays detached, so git allows the fetch to update `refs/heads/<base>`.
-- Tried locally with git 2.43 against a bare repository (`BitbucketSourceMirrorTests`).
+- Tried locally with git 2.43 against a bare repository (`GitSourceMirrorTests`).
+
+## GitHub — REST API (`GitHubClient`, REQ-031)
+
+Read on 2026-12-09 from docs.github.com; not tried against a live GitHub.
+Base URL `https://api.github.com`, Enterprise Server `https://HOSTNAME/api/v3`.
+Auth: "In most cases, you can use `Authorization: Bearer` or `Authorization: token` to pass a token";
+the client sends Bearer. Every request carries `Accept: application/vnd.github+json`,
+`X-GitHub-Api-Version` and `User-Agent: software-factory` ("All API requests must include a valid
+`User-Agent` header. Requests with no `User-Agent` header will be rejected."). The current docs show
+version `2026-03-10` in their examples; the client sends `2022-11-28` (configurable,
+`Factory:GitHub:ApiVersion`) because Enterprise Server releases may not know the newer one.
+Paging: `per_page` (max 100) and `page` (from 1); the client reads until a page is shorter than
+`per_page` instead of following the `Link` header.
+
+| Port method | Call | Notes |
+| --- | --- | --- |
+| `ListBranchesAsync` | `GET /repos/{owner}/{repo}/branches?per_page&page` → `[{name, commit:{sha}}]` | sorted ordinally client-side, like the fake |
+| `ListPullRequestsAsync` | `GET /repos/{o}/{r}/pulls?state=open&sort=created&direction=desc&per_page&page` | |
+| `GetPullRequestAsync` | `GET /repos/{o}/{r}/pulls/{n}` → `{number, title, body?, state: open\|closed, merged_at?, head:{ref, sha}, base:{ref}, user:{login}, created_at}`; 404 → `null` | `closed` with `merged_at` → `Merged`, without → `Declined` |
+| `CreatePullRequestAsync` | `POST /repos/{o}/{r}/pulls` body `{title, body, head, base}` → 201 | 422 "Validation failed" |
+| `GetPullRequestDiffAsync` | `GET /repos/{o}/{r}/pulls/{n}` with `Accept: application/vnd.github.diff` | the documented diff media type of "Get a pull request" |
+| `AddPullRequestCommentAsync` (line) | `GET …/pulls/{n}` for `head.sha`, then `POST /repos/{o}/{r}/pulls/{n}/comments` body `{body, commit_id, path, line, side: RIGHT}` → 201 `{id, body, user, created_at}` | `RIGHT` is additions or context; "Not using the latest commit SHA may render your comment outdated" |
+| `AddPullRequestCommentAsync` (general) | `POST /repos/{o}/{r}/issues/{n}/comments` body `{body}` → 201 | "Every pull request is an issue"; the review comments page points here for timeline comments |
+
+Pushing and the mirror use the same git steps as Bitbucket (`GitCliPusher`, `GitSourceMirror`),
+clone URL `{GitUrl}/{owner}/{repo}.git`. The docs only show the token as the HTTP password
+("you can enter it instead of your password when performing Git operations over HTTPS"; for
+installation tokens `https://x-access-token:TOKEN@github.com/owner/repo.git`, and "the username is not
+used to authenticate you" for personal access tokens), never Bearer for git. So git sends
+`Authorization: Basic base64(x-access-token:<token>)` through `http.<remote>.extraHeader`,
+the same header a username and password in the URL would produce, without the token in the URL.
+
+Gaps:
+- **UNVERIFIED:** the error body. The docs show no schema; the client reads `message` and
+  `errors[].message` (`error-422.json` is built on that assumption).
+- **UNVERIFIED:** git over HTTPS with the Basic header against a live GitHub; it is the documented
+  user name/password pair in header form.
+- The token needs the `Contents` (read and write) and `Pull requests` (read and write) permissions.
 
 ## TeamCity — REST API (`/app/rest`, JSON, `TeamCityClient`)
 
@@ -122,8 +163,8 @@ the customer's Jira; converting to wiki markup (`h1.`, `*`) is a small change in
 
 ## Common behaviour (all clients)
 
-- Base URLs come from `Factory:Jira|Bitbucket|TeamCity:BaseUrl`, must be absolute `https://` (checked at startup) and may contain a context path.
-- Tokens come from `ISecretProvider` by name (`jira-token`, `bitbucket-token`, `teamcity-token`), added by `BearerTokenHandler` per request. Each client is registered with `RedactLoggedHeaders(_ => true)`, so `IHttpClientFactory`'s request logging never writes a header value.
+- Base URLs come from `Factory:Jira|Bitbucket|GitHub|TeamCity:BaseUrl`, must be absolute `https://` (checked at startup) and may contain a context path.
+- Tokens come from `ISecretProvider` by name (`jira-token`, `bitbucket-token` or `github-token`, `teamcity-token`), added by `BearerTokenHandler` per request. Each client is registered with `RedactLoggedHeaders(_ => true)`, so `IHttpClientFactory`'s request logging never writes a header value.
 - 404 → `null` for reads documented to return "nothing", `KeyNotFoundException` otherwise; other errors → `ConnectorException` with the server's messages, never a token.
 
 ## coverlet.collector (coverage gate, ADR-0029)

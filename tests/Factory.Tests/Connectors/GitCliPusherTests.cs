@@ -1,4 +1,5 @@
 using Factory.Connectors.Bitbucket;
+using Factory.Connectors.Git;
 using Factory.Executors.Fake;
 using Factory.Tests.Support;
 

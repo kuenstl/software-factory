@@ -35,7 +35,8 @@ public sealed class RecordedHttp : HttpMessageHandler
   protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
   {
     var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-    var sent = new SentRequest(request.Method, request.RequestUri!.PathAndQuery, request.Headers.Authorization?.ToString(), request.Headers.Accept.ToString(), body, request.Content?.Headers.ContentType?.MediaType);
+    var sent = new SentRequest(request.Method, request.RequestUri!.PathAndQuery, request.Headers.Authorization?.ToString(), request.Headers.Accept.ToString(), body, request.Content?.Headers.ContentType?.MediaType,
+      request.Headers.ToDictionary(h => h.Key, h => string.Join(" ", h.Value), StringComparer.OrdinalIgnoreCase));
     Requests.Add(sent);
     if (!_exchanges.TryDequeue(out var next) || next.Method != sent.Method || next.PathAndQuery != sent.PathAndQuery)
     {
@@ -45,7 +46,7 @@ public sealed class RecordedHttp : HttpMessageHandler
     return new HttpResponseMessage(next.Status) { Content = new StringContent(next.Body, Encoding.UTF8, next.ContentType) };
   }
 
-  public sealed record SentRequest(HttpMethod Method, string PathAndQuery, string? Authorization, string Accept, string? Body, string? ContentType);
+  public sealed record SentRequest(HttpMethod Method, string PathAndQuery, string? Authorization, string Accept, string? Body, string? ContentType, IReadOnlyDictionary<string, string> Headers);
 
   private sealed record Exchange(HttpMethod Method, string PathAndQuery, HttpStatusCode Status, string Body, string ContentType);
 }

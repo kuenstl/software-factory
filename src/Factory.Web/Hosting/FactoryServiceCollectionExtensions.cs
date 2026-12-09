@@ -1,5 +1,7 @@
 using Factory.Connectors.Bitbucket;
 using Factory.Connectors.Fakes;
+using Factory.Connectors.Git;
+using Factory.Connectors.GitHub;
 using Factory.Connectors.Http;
 using Factory.Connectors.Jira;
 using Factory.Connectors.TeamCity;
@@ -60,7 +62,7 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<SecretLeakCheck>();
     services.AddSingleton<RefinementService>();
     // The mirror is always <DataDirectory>/mirror (REQ-021). Demo mode fills it from
-    // SourceRepository; otherwise it is fetched from Bitbucket and the agents read it.
+    // SourceRepository; otherwise it is fetched from Bitbucket or GitHub and the agents read it.
     var mirrorFolder = new SourceMirrorFolder(Path.Combine(dataDirectory, "mirror"));
     services.AddSingleton(mirrorFolder);
     var sourceRepository = options.Mode == FactoryMode.Demo ? Path.GetFullPath(options.SourceRepository, contentRoot) : mirrorFolder.Path;
@@ -134,49 +136,78 @@ public static class FactoryServiceCollectionExtensions
   }
 
   /// <summary>
-  /// The real Jira DC, Bitbucket DC and TeamCity clients (REQ-015), configured
-  /// from <c>Factory:Jira</c>, <c>Factory:Bitbucket</c> and <c>Factory:TeamCity</c>.
-  /// Tokens come from the registered <see cref="ISecretProvider"/> through
-  /// <see cref="BearerTokenHandler"/>; base URLs must be HTTPS.
+  /// The real Jira DC and TeamCity clients (REQ-015) and the source control client that
+  /// <c>Factory:SourceControl</c> names: Bitbucket DC (<c>Factory:Bitbucket</c>) or GitHub
+  /// (<c>Factory:GitHub</c>, REQ-031). Tokens come from the registered <see cref="ISecretProvider"/>
+  /// through <see cref="BearerTokenHandler"/>; base URLs must be HTTPS.
   /// </summary>
   public static IServiceCollection AddFactoryConnectors(this IServiceCollection services, IConfiguration configuration)
   {
     var jira = Bind<JiraOptions>(configuration, JiraOptions.Section);
-    var bitbucket = Bind<BitbucketOptions>(configuration, BitbucketOptions.Section);
     var teamCity = Bind<TeamCityOptions>(configuration, TeamCityOptions.Section);
     // Validated now, so a wrong or non-HTTPS URL stops the start instead of the first night run.
     var jiraUri = jira.BaseUri("Jira");
-    var bitbucketUri = bitbucket.BaseUri("Bitbucket");
     var teamCityUri = teamCity.BaseUri("TeamCity");
     services.AddSingleton(jira);
-    services.AddSingleton(bitbucket);
     services.AddSingleton(teamCity);
     services.AddSingleton(new GuardedSecret(jira.TokenSecret));
-    services.AddSingleton(new GuardedSecret(bitbucket.TokenSecret));
     services.AddSingleton(new GuardedSecret(teamCity.TokenSecret));
-    services.AddSingleton<IGitPusher, GitCliPusher>();
-    // The source mirror fetches with the orchestrator's Bitbucket token (REQ-021, ADR-0023).
+
     var factory = Bind<FactoryOptions>(configuration, FactoryOptions.Section);
     var repo = new RepositoryRef(factory.BitbucketProjectKey, factory.BitbucketRepositorySlug);
-    services.Replace(ServiceDescriptor.Singleton<ISourceMirror>(sp => new BitbucketSourceMirror(
-      sp.GetRequiredService<BitbucketClient>().CloneUrl(repo), sp.GetRequiredService<SourceMirrorFolder>().Path,
-      sp.GetRequiredService<ISecretProvider>(), bitbucket)));
+    switch (factory.SourceControl)
+    {
+      case SourceControlSystem.GitHub:
+        AddGitHub(services, Bind<GitHubOptions>(configuration, GitHubOptions.Section), repo);
+        break;
+      default:
+        AddBitbucket(services, Bind<BitbucketOptions>(configuration, BitbucketOptions.Section), repo);
+        break;
+    }
 
     services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
       .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
-      .RedactLoggedHeaders(_ => true);
-    services.AddHttpClient<BitbucketClient>(http => http.BaseAddress = bitbucketUri)
-      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), bitbucket.TokenSecret))
       .RedactLoggedHeaders(_ => true);
     services.AddHttpClient<TeamCityClient>(http => http.BaseAddress = teamCityUri)
       .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), teamCity.TokenSecret))
       .RedactLoggedHeaders(_ => true);
 
     services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
-    services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<BitbucketClient>());
     services.AddTransient<IBuildServer>(sp => sp.GetRequiredService<TeamCityClient>());
     services.AddTeamCityExecutor(Bind<TeamCityExecutorOptions>(configuration, TeamCityExecutorOptions.Section));
     return services;
+  }
+
+  private static void AddBitbucket(IServiceCollection services, BitbucketOptions bitbucket, RepositoryRef repo)
+  {
+    var baseUri = bitbucket.BaseUri("Bitbucket");
+    services.AddSingleton(bitbucket);
+    services.AddSingleton(new GuardedSecret(bitbucket.TokenSecret));
+    services.AddSingleton<IGitPusher>(new GitCliPusher(bitbucket));
+    services.AddHttpClient<BitbucketClient>(http => http.BaseAddress = baseUri)
+      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), bitbucket.TokenSecret))
+      .RedactLoggedHeaders(_ => true);
+    services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<BitbucketClient>());
+    // The source mirror fetches with the orchestrator's token (REQ-021, ADR-0023).
+    services.Replace(ServiceDescriptor.Singleton<ISourceMirror>(sp => new GitSourceMirror(
+      sp.GetRequiredService<BitbucketClient>().CloneUrl(repo), sp.GetRequiredService<SourceMirrorFolder>().Path,
+      sp.GetRequiredService<ISecretProvider>(), bitbucket, BitbucketClient.SystemName)));
+  }
+
+  private static void AddGitHub(IServiceCollection services, GitHubOptions github, RepositoryRef repo)
+  {
+    var baseUri = github.BaseUri("GitHub");
+    github.GitUri();
+    services.AddSingleton(github);
+    services.AddSingleton(new GuardedSecret(github.TokenSecret));
+    services.AddSingleton<IGitPusher>(new GitCliPusher(github));
+    services.AddHttpClient<GitHubClient>(http => http.BaseAddress = baseUri)
+      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), github.TokenSecret))
+      .RedactLoggedHeaders(_ => true);
+    services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<GitHubClient>());
+    services.Replace(ServiceDescriptor.Singleton<ISourceMirror>(sp => new GitSourceMirror(
+      sp.GetRequiredService<GitHubClient>().CloneUrl(repo), sp.GetRequiredService<SourceMirrorFolder>().Path,
+      sp.GetRequiredService<ISecretProvider>(), github, GitHubClient.SystemName)));
   }
 
   /// <summary>

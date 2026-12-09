@@ -1,4 +1,6 @@
 using Factory.Connectors.Bitbucket;
+using Factory.Connectors.Git;
+using Factory.Connectors.GitHub;
 using Factory.Connectors.Jira;
 using Factory.Connectors.TeamCity;
 using Factory.Core.Ports;
@@ -61,7 +63,7 @@ public class ConnectorWiringTests
     services.AddFactoryConnectors(configuration);
     using var provider = services.BuildServiceProvider();
 
-    Assert.IsType<BitbucketSourceMirror>(provider.GetRequiredService<ISourceMirror>());
+    Assert.IsType<GitSourceMirror>(provider.GetRequiredService<ISourceMirror>());
   }
 
   [Theory]
@@ -76,6 +78,71 @@ public class ConnectorWiringTests
     var error = Assert.Throws<InvalidOperationException>(() => Build(settings));
 
     Assert.Contains("Factory:Jira:BaseUrl must be an absolute https:// URL", error.Message);
+  }
+
+  private static Dictionary<string, string?> GitHubSettings() => new()
+  {
+    ["Factory:SourceControl"] = "GitHub",
+    ["Factory:BitbucketProjectKey"] = "acme",
+    ["Factory:Jira:BaseUrl"] = "https://jira.example.test",
+    ["Factory:TeamCity:BaseUrl"] = "https://teamcity.example.test",
+  };
+
+  private static ServiceProvider BuildWithMirror(Dictionary<string, string?> settings)
+  {
+    var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+    var services = new ServiceCollection();
+    services.AddSingleton<ISecretProvider>(new StaticSecrets("t"));
+    services.AddSingleton(new SourceMirrorFolder("/data/mirror"));
+    services.AddSingleton<ISourceMirror>(new DemoSourceMirror("/demo", "/data/mirror"));
+    services.AddFactoryConnectors(configuration);
+    return services.BuildServiceProvider();
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenSourceControlIsGitHub_ShouldResolveTheGitHubClientWithoutBitbucketSettings()
+  {
+    // REQ-031 AC1, AC2: github.com is the default, so the API URL may be left out; Bitbucket is not configured at all.
+    using var services = BuildWithMirror(GitHubSettings());
+
+    Assert.IsType<GitHubClient>(services.GetRequiredService<ISourceControl>());
+    Assert.IsType<GitSourceMirror>(services.GetRequiredService<ISourceMirror>());
+    Assert.Null(services.GetService<BitbucketOptions>());
+    Assert.Equal(("github-token", "https://github.com/acme/thermostat.git"),
+      (services.GetRequiredService<GitHubOptions>().TokenSecret, services.GetRequiredService<GitHubClient>().CloneUrl(new RepositoryRef("acme", "thermostat"))));
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenSourceControlIsGitHub_ShouldGuardOnlyTheGitHubToken()
+  {
+    // REQ-031 AC4: the leak check knows the token of the configured system (ADR-0018).
+    using var services = BuildWithMirror(GitHubSettings());
+
+    var guarded = services.GetServices<Factory.Core.Secrets.GuardedSecret>().Select(g => g.Name).Order();
+
+    Assert.Equal(["github-token", "jira-token", "teamcity-token"], guarded);
+  }
+
+  [Theory]
+  [InlineData("Factory:GitHub:BaseUrl", "http://github.example.test/api/v3")]
+  [InlineData("Factory:GitHub:GitUrl", "http://github.example.test")]
+  public void AddFactoryConnectors_WhenAGitHubUrlIsNotHttps_ShouldRefuseToStart(string key, string url)
+  {
+    var settings = GitHubSettings();
+    settings[key] = url;
+
+    var error = Assert.Throws<InvalidOperationException>(() => BuildWithMirror(settings));
+
+    Assert.Contains($"{key} must be an absolute https:// URL", error.Message);
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenSourceControlIsNotSet_ShouldUseBitbucket()
+  {
+    using var services = Build(HttpsSettings());
+
+    Assert.Null(services.GetService<GitHubOptions>());
+    Assert.IsType<BitbucketClient>(services.GetRequiredService<ISourceControl>());
   }
 
   [Fact]

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Developer (browser) | Refinement answers, run plans, review decisions | UI pages, morning report |
 | Jira Data Center | Tickets | Sub-tasks, comments |
-| Bitbucket Data Center | Repository, pull request diffs | Branches, pull requests, line comments |
+| Bitbucket Data Center or GitHub (`Factory:SourceControl`, ADR-0033) | Repository, pull request diffs | Branches, pull requests, line comments |
 | TeamCity | Build state, result artifacts | Agent builds (TeamCityExecutor) |
 | GitHub Copilot (SDK / CLI) | Agent answers, patches | Prompts with delimited data, never customer tokens |
 

@@ -81,7 +81,17 @@ public class FactoryOptions
   /// <summary>The Jira project whose tickets the factory works on.</summary>
   public string JiraProjectKey { get; set; } = "ACME";
 
-  /// <summary>The Bitbucket project and repository the agents change.</summary>
+  /// <summary>
+  /// Where the repository the agents change is hosted (REQ-031): <see cref="SourceControlSystem.Bitbucket"/>
+  /// (default, <c>Factory:Bitbucket</c>) or <see cref="SourceControlSystem.GitHub"/> (<c>Factory:GitHub</c>).
+  /// Demo mode always uses the in-memory fake.
+  /// </summary>
+  public SourceControlSystem SourceControl { get; set; } = SourceControlSystem.Bitbucket;
+
+  /// <summary>
+  /// The repository the agents change: on Bitbucket the project key and repository slug, on GitHub the
+  /// owner (user or organisation) and repository name.
+  /// </summary>
   public string BitbucketProjectKey { get; set; } = "ACME";
 
   public string BitbucketRepositorySlug { get; set; } = "thermostat";
@@ -94,4 +104,14 @@ public class FactoryOptions
 
   /// <summary>The user name signed in in demo mode.</summary>
   public string DemoUser { get; set; } = "demo.developer";
+}
+
+/// <summary>The systems that can host the repository the agents change (<c>Factory:SourceControl</c>, REQ-031).</summary>
+public enum SourceControlSystem
+{
+  /// <summary>Bitbucket Data Center (REQ-015).</summary>
+  Bitbucket,
+
+  /// <summary>github.com or GitHub Enterprise Server.</summary>
+  GitHub,
 }

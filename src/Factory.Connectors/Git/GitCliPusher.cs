@@ -1,21 +1,21 @@
 using System.Text.RegularExpressions;
 using Factory.Core.Secrets;
 
-namespace Factory.Connectors.Bitbucket;
+namespace Factory.Connectors.Git;
 
 /// <summary>
 /// Pushes with the <c>git</c> command line in a throw-away folder: fetch the
 /// base branch, check out the verified base commit, apply the patch, commit,
 /// push to a new branch. The token reaches git through <c>GIT_CONFIG_*</c>
-/// environment variables as <c>http.&lt;remote&gt;.extraHeader</c>, the form Bitbucket
-/// documents for HTTP access tokens, so it never appears in a process argument
+/// environment variables as <c>http.&lt;remote&gt;.extraHeader</c>, in the form the system
+/// documents (<see cref="GitConnectorOptions.GitAuthorization"/>), so it never appears in a process argument
 /// list and is sent to the remote only. Git runs isolated (<see cref="GitIsolation"/>,
 /// ADR-0018): no global or system configuration, no hooks, no redirects, so code that
 /// wrote the account's <c>~/.gitconfig</c> never sees the token. The push uses
 /// <c>--force-with-lease=&lt;ref&gt;:</c> with an empty expected value, so an
 /// existing branch is never overwritten.
 /// </summary>
-public sealed partial class GitCliPusher(BitbucketOptions options) : IGitPusher
+public sealed partial class GitCliPusher(GitConnectorOptions options) : IGitPusher
 {
   public async Task<string> PushAsync(string remoteUrl, string? token, string branch, string baseBranch, string? baseCommit, string patch, string commitMessage, CancellationToken ct)
   {

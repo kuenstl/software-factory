@@ -7,7 +7,7 @@ namespace Factory.Web.Hosting;
 /// <summary>
 /// Demo mode's source repository (ADR-0010): a git copy of the configured
 /// folder (samples/demo-repo) under the data directory, created once.
-/// Outside demo mode the <see cref="Factory.Connectors.Bitbucket.BitbucketSourceMirror"/> fetches it from Bitbucket (REQ-021).
+/// Outside demo mode the <see cref="Factory.Connectors.Git.GitSourceMirror"/> fetches it from Bitbucket or GitHub (REQ-021).
 /// </summary>
 public sealed class DemoSourceMirror(string folder, string mirror) : ISourceMirror
 {

@@ -25,7 +25,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | --- | --- |
 | `src/Factory.Core` | Domain model and all ports (`IIssueTracker`, `ISourceControl`, `IBuildServer`, `IExecutor`, `IAuditLog`). No references. |
 | `src/Factory.Persistence` | EF Core + SQLite, migrations, audit log. |
-| `src/Factory.Connectors` | Jira, Bitbucket, TeamCity REST clients, git pusher and in-memory fakes (`Fakes/`, `DemoData`). Port contracts in `tests/.../Connectors/Contracts/`. |
+| `src/Factory.Connectors` | Jira, Bitbucket or GitHub (`Factory:SourceControl`, ADR-0033), TeamCity REST clients, git pusher and mirror (`Git/`) and in-memory fakes (`Fakes/`, `DemoData`). Port contracts in `tests/.../Connectors/Contracts/`. |
 | `src/Factory.Executors` | Executors (`Fake/`, `Copilot/`, `TeamCity/`). Never references Connectors. Manual Copilot check: `tools/Factory.CopilotCheck` (docs/copilot-executor.md). |
 | `src/Factory.Web` | JSON API (`Api/`, REQ-019), serves the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028), no pages of its own; composition root (`Hosting/FactoryServiceCollectionExtensions.cs`). Writes need the `X-Factory-Request` header. |
 | `ui` | The factory's only UI (SvelteKit 3, TypeScript, REQ-020) over `/api`; styles and fonts in `src/styles`. Imports use `#lib/…`; text from tickets, PRs and diffs never through `{@html}`. |

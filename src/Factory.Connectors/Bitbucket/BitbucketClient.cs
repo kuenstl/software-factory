@@ -1,3 +1,4 @@
+using Factory.Connectors.Git;
 using Factory.Connectors.Http;
 using Factory.Core.Ports;
 using Factory.Core.Secrets;
