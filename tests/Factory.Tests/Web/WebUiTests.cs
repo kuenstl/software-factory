@@ -99,6 +99,10 @@ public sealed class WebUiTests : IDisposable
   public void RendersHtml_WhenTheSourceShowsText_ShouldBeFalse() =>
     Assert.False(UiSource.RendersHtml("<p>{ticket.description}</p>"));
 
+  [Fact]
+  public void OpenedSections_WhenASpecOpensPages_ShouldBeTheirFirstSegments() =>
+    Assert.Equal(["", "refinement", "morning-report"], UiSource.OpenedSections("await page.goto('/');\nawait page.goto('/refinement/ACME-101');\nawait page.goto( `/morning-report/${night}`);\nawait request.get('/api/health');"));
+
   public void Dispose()
   {
     _app.Dispose();

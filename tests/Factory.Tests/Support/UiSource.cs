@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
+
 namespace Factory.Tests.Support;
 
 /// <summary>Reads the Svelte UI's sources in <c>ui/src</c> (REQ-020).</summary>
-public static class UiSource
+public static partial class UiSource
 {
   /// <summary>
   /// Files that render a string as HTML: Svelte's <c>{@html}</c> tag, or <c>innerHTML</c> /
@@ -46,4 +48,22 @@ public static class UiSource
   /// <summary>The backend's project file, which decides how the built UI is served and published (ADR-0027).</summary>
   public static string WebProject() =>
     File.ReadAllText(RepositoryRoot.Combine("src", "Factory.Web", "Factory.Web.csproj"));
+
+  /// <summary>
+  /// The first path segment of every page a Playwright spec in <c>ui/e2e</c> opens directly with
+  /// <c>page.goto('/…')</c>, <c>""</c> for the overview (REQ-020 AC7, ADR-0027).
+  /// </summary>
+  public static IReadOnlyList<string> EndToEndPages() =>
+    Directory.EnumerateFiles(RepositoryRoot.Combine("ui", "e2e"), "*.spec.ts")
+      .SelectMany(f => OpenedSections(File.ReadAllText(f)))
+      .Distinct()
+      .Order(StringComparer.Ordinal)
+      .ToList();
+
+  /// <summary>The first path segment of every page a spec's source opens with <c>goto('/…')</c>.</summary>
+  public static IEnumerable<string> OpenedSections(string source) =>
+    OpenedPage().Matches(source).Select(m => m.Groups["route"].Value.Split('/', '?', '#')[0]);
+
+  [GeneratedRegex(@"\.goto\(\s*['`]/(?<route>[^'`]*)['`]")]
+  private static partial Regex OpenedPage();
 }

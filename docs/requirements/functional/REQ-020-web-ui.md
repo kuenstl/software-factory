@@ -16,7 +16,7 @@ As a developer, I want the factory's pages as a web UI over the API, so that the
 4. The backend serves the built UI at `/`. A path without a file extension answers with the UI's `index.html`, so a deep link opens the right page; a missing file is 404, and so is an unknown path under `/api`. The data still needs a signed-in user (REQ-019 AC2). A UI built while the backend runs is served without a restart, and `dotnet publish -p:BuildUi=true` ships it.
 5. Every link of the UI stays inside the UI.
 6. The UI uses the design system of `DESIGN.md`: `ui/src/styles/app.css`, its tokens and fonts, bundled into the build.
-7. Every page works in a browser against the backend in demo mode, tested with Playwright (`npm run e2e`, ADR-0027): each page opens from the navigation without an error in the browser, and a demo day goes through refinement, the run planner, the morning report and the review board. The backend serves the UI's files from its folder with their content type, also to a browser that accepts gzip.
+7. Every page works in a browser against the backend in demo mode, tested with Playwright (`npm run e2e`, ADR-0027): each page opens from the navigation without an error in the browser, every page under `ui/src/routes` is also opened directly by a spec (`page.goto('/…')`), and a demo day goes through refinement, the run planner, the morning report and the review board. The backend serves the UI's files from its folder with their content type, also to a browser that accepts gzip.
 
 ### Out of scope
 
