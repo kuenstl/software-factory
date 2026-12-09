@@ -53,7 +53,7 @@ public sealed partial class ProtectedSecretStore(string directory, IDataProtecti
     }
     catch (CryptographicException e)
     {
-      throw new InvalidOperationException($"Secret '{name}' cannot be decrypted: it was stored by another user or with a lost key ring. Store it again.", e);
+      throw new SecretUnreadableException(name, "it was stored by another user or with a lost key ring", e);
     }
   }
 

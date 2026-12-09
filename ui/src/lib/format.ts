@@ -1,4 +1,4 @@
-import type { Hunk, RefinementState, RefinementStep, ReportRow, RunStatus } from './types';
+import type { Hunk, RefinementState, RefinementStep, ReportRow, RunStatus, TicketSyncStatus } from './types';
 
 /** "1 open", "3 open"; "1 ticket", "4 tickets". */
 export function tally(count: number, one: string, many: string): string {
@@ -29,6 +29,17 @@ export function utcMinute(iso: string): string {
   const date = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+}
+
+/** The health page's line for the last ticket sync (REQ-031 AC5). */
+export function ticketSyncText(sync: TicketSyncStatus | null): string {
+  if (sync === null) {
+    return 'Not synced yet';
+  }
+
+  return sync.error === null
+    ? `${tally(sync.tickets ?? 0, 'ticket', 'tickets')} at ${utcMinute(sync.at)} UTC`
+    : `Failed at ${utcMinute(sync.at)} UTC: ${sync.error}`;
 }
 
 /** "2026-12-07" → "7 Dec 2026". */

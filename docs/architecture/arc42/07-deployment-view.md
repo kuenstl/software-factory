@@ -5,11 +5,13 @@
 | Mode | Connectors | Executor | Auth |
 | --- | --- | --- | --- |
 | `Demo` (default) | In-memory fakes seeded from `DemoData` | `FakeExecutor`, `TeamCityExecutor` (fake TeamCity, simulated agent) | Fixed dev user |
-| `Production` | Real clients (`AddFactoryConnectors`) | Copilot SDK / TeamCity | Windows auth + AD group (milestone 9) |
+| `Production` | Real clients (`AddFactoryConnectors`), source mirror from Bitbucket | Copilot SDK; TeamCity once server hosting exists | The hosting's: desktop token now, Windows auth + AD group with REQ-018 |
 
-`Production` still fails at startup with a message until Windows
-authentication and the production secrets providers exist (milestone 9,
-ADR-0003). The connectors themselves are wired and tested.
+`Production` (REQ-031, ADR-0033) starts only with `Factory:Hosting=Desktop`,
+`Factory:Secrets=Protected` and the Copilot SDK executor on, and without the
+TeamCityExecutor behind a desktop backend. Otherwise the start stops and names
+every problem. A Jira that does not answer at start does not stop it: the health
+page shows why the ticket sync failed.
 
 ## Hostings (ADR-0030)
 
