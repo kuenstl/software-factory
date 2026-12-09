@@ -27,5 +27,6 @@ is set at 94% / 85%. What remains uncovered:
 | Area | Why | Next step |
 | --- | --- | --- |
 | `CopilotSdkRuntime` | Runs only against the live Copilot service (manual check in docs/copilot-executor.md) | Stays outside automated tests |
+| `ClaudeRuntime` against the live API | The tests drive the real Anthropic SDK over recorded answers; a live session needs an API key (docs/copilot-executor.md) | Manual check with a key |
 | Connector error branches (`JiraClient`, `BitbucketClient`, `RestCalls`) | Recordings cover the documented responses, not every malformed one | Add recordings when a real server shows a new shape |
 | Review board "earlier findings" | Needs a review whose diff no longer contains a decided finding's file | Page test once the demo has such a patch |

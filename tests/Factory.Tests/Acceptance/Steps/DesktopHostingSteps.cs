@@ -89,7 +89,16 @@ public sealed class DesktopHostingSteps(DemoContext demo) : IDisposable
   public async Task WhenTheClientStopsTheBackend() => demo.Response = await StopAsync(demo.RequireApp().CreateClient());
 
   [Then("the backend shuts down")]
-  public void ThenTheBackendShutsDown() => Assert.True(_lifetime!.ApplicationStopping.IsCancellationRequested);
+  public async Task ThenTheBackendShutsDown()
+  {
+    // The backend stops once the 202 is sent, which can be just after the client has read it:
+    // wait for the stop signal itself, at most 10 seconds, rather than checking it at once.
+    var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    using (_lifetime!.ApplicationStopping.Register(() => stopping.TrySetResult()))
+    {
+      await stopping.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+  }
 
   private static Task<HttpResponseMessage> StopAsync(HttpClient client)
   {

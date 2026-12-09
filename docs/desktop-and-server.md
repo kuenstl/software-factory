@@ -150,7 +150,7 @@ project in `appsettings.json` next to the backend, environment variables (`Facto
 ```
 
 A setup that would half work stops the start, naming every problem: laptop hosting,
-environment secrets, no Copilot executor, or the build-agent executor on a desktop backend
+environment secrets, neither the Copilot nor the Claude executor (`"Claude": { "Enabled": true }` works in place of Copilot, ADR-0039), or the build-agent executor on a desktop backend
 (ADR-0033). The health page shows whether the tickets were synced from Jira at start,
 and if not, why.
 

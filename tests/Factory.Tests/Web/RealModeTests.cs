@@ -4,6 +4,7 @@ using Factory.Core;
 using Factory.Core.Domain;
 using Factory.Core.Ports;
 using Factory.Executors.BuildAgent;
+using Factory.Executors.Claude;
 using Factory.Executors.Copilot;
 using Factory.Persistence;
 using Factory.Tests.Support;
@@ -24,14 +25,21 @@ public sealed class RealModeTests
   [Fact]
   public void Problems_WhenTheSetupIsComplete_ShouldBeEmpty()
   {
-    Assert.Empty(RealMode.Problems(Good(), new CopilotSdkOptions { Enabled = true }, new BuildAgentExecutorOptions()));
+    Assert.Empty(RealMode.Problems(Good(), new CopilotSdkOptions { Enabled = true }, new ClaudeOptions(), new BuildAgentExecutorOptions()));
+  }
+
+  [Fact]
+  public void Problems_WhenOnlyClaudeIsEnabled_ShouldBeEmpty()
+  {
+    // Claude alone serves the refinement chat and the review (ADR-0039).
+    Assert.Empty(RealMode.Problems(Good(), new CopilotSdkOptions(), new ClaudeOptions { Enabled = true }, new BuildAgentExecutorOptions()));
   }
 
   [Fact]
   public void Problems_WhenTheBuildAgentExecutorRunsBehindAServer_ShouldNotNameIt()
   {
     // Only a loopback desktop backend is out of the build agents' reach (ADR-0030).
-    var problems = RealMode.Problems(Good(FactoryHosting.Server), new CopilotSdkOptions { Enabled = true }, new BuildAgentExecutorOptions { Enabled = true });
+    var problems = RealMode.Problems(Good(FactoryHosting.Server), new CopilotSdkOptions { Enabled = true }, new ClaudeOptions(), new BuildAgentExecutorOptions { Enabled = true });
 
     Assert.Empty(problems);
   }
@@ -40,7 +48,7 @@ public sealed class RealModeTests
   public void EnsureCanStart_WhenEverythingIsMissing_ShouldNameEachProblemOnItsOwnLine()
   {
     var error = Assert.Throws<InvalidOperationException>(() => RealMode.EnsureCanStart(
-      new FactoryOptions { Mode = FactoryMode.Production }, new CopilotSdkOptions(), new BuildAgentExecutorOptions()));
+      new FactoryOptions { Mode = FactoryMode.Production }, new CopilotSdkOptions(), new ClaudeOptions(), new BuildAgentExecutorOptions()));
 
     Assert.Equal(4, error.Message.Split(Environment.NewLine).Length);
   }

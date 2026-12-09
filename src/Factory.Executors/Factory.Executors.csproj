@@ -14,6 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="GitHub.Copilot.SDK" />
+    <PackageReference Include="Anthropic" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Fake\Patches\*.diff" />
