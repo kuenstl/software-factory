@@ -42,6 +42,12 @@ a checkout, how "Stop backend" works, and what the UI in the webview may do with
   Ubuntu. CI builds and tests the app on `windows-latest` and `ubuntu-24.04` and keeps the
   installers as artifacts.
 
+- **Licenses (QUAL-012).** The app compiles in one crate under a copyleft license,
+  option-ext (MPL-2.0, file-level), unmodified, through Tauri's `dirs`. That is accepted:
+  MPL-2.0 asks only that its own files stay available, which crates.io does, and the notice
+  is in `THIRD-PARTY-NOTICES.md`. The other MPL-2.0 crates (cssparser, selectors) run only in
+  build-time macros.
+
 ## Alternatives
 
 - **The shell plugin's `sidecar()`.** Rejected for the start, see above.

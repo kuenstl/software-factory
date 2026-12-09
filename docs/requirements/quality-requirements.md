@@ -16,6 +16,7 @@ How well the factory must work. The security properties come from the
 | [QUAL-009](#qual-009-readable-for-workshop-participants) | Readable for workshop participants | Accepted | Small classes, plain dependency injection, XML doc comments on extension points. |
 | [QUAL-010](#qual-010-transport-and-sensitive-data) | Transport and sensitive data | Accepted | HTTPS only outside demo mode. Trajectories and run reports are stored with restricted file permissions and are never exposed without authentication. |
 | [QUAL-011](#qual-011-coverage-gate) | Coverage gate | Implemented | Total line and branch coverage of `src/` stays at or above the thresholds in `Factory.Tests.csproj` (94% line, 85% branch since ADR-0025); `dotnet test -p:CollectCoverage=true` fails below them. Thresholds only go up. |
+| [QUAL-012](#qual-012-licensing-and-third-party-notices) | Licensing and third-party notices | Implemented | The repository is MIT-licensed (`LICENSE`). Every third-party asset checked in and every package compiled into the built UI is listed with its license text in `THIRD-PARTY-NOTICES.md`, and the UI build ships `LICENSE` and the notices next to the bundle. |
 
 ## QUAL-001: Executors never hold tokens
 
@@ -111,3 +112,15 @@ five `Factory.*` src assemblies; EF Core migrations and generated code
 CI runs the gate on every push and pull request. A change may raise the
 thresholds, never lower them. They started at 88% line / 76% branch (ADR-0024) and were raised to 94% / 85% with the page tests of ADR-0025; they stayed there when those tests left with the Blazor pages (ADR-0028). Known gaps are listed
 in arc42 §11.
+
+## QUAL-012: Licensing and third-party notices
+
+Source: ADR-0036 (open source under the MIT License). The fonts in
+`ui/src/styles/fonts` keep the SIL OFL 1.1 (`OFL-Geist.txt`); the Lucide icons in
+`Icon.svelte` keep the ISC License; svelte, @sveltejs/kit and devalue are compiled into the
+built UI (found from the build's source maps) and keep the MIT License.
+`npm run build` copies `LICENSE` and `THIRD-PARTY-NOTICES.md` into
+`src/Factory.Web/wwwroot/ui` (`ui/scripts/copy-notices.mjs`). A new bundled asset or a
+new package in the bundle gets its notice in the same change; a runtime dependency under
+a copyleft license needs an ADR first. The desktop app's Rust crates are listed by license,
+and a copyleft one by name (ADR-0038).

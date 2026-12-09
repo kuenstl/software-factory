@@ -37,3 +37,10 @@ and signs in a fixed dev user.
 
 The plan is in [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md); rules for
 contributors and agents in [AGENTS.md](AGENTS.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Bundled fonts and icons keep their own licenses
+(SIL OFL 1.1 and ISC); they and the build dependencies are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Contributions: see
+[CONTRIBUTING.md](CONTRIBUTING.md); security reports: see [SECURITY.md](SECURITY.md).
