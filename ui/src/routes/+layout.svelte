@@ -3,7 +3,7 @@
   import { base } from '#lib/paths.ts';
   import { invalidate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
-  import GitterwerkMark from '#lib/components/GitterwerkMark.svelte';
+  import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { areaKey, follow, type LiveState } from '#lib/live.ts';
   import { isCurrent, pageHref, stagePage } from '#lib/routes.ts';
@@ -29,7 +29,7 @@
 
 <div class="shell">
   <aside class="sidebar">
-    <a class="brand" href="{base()}/"><GitterwerkMark /><span>Software Factory</span></a>
+    <a class="brand" href="{base()}/"><FactoryMark /><span>Software Factory</span></a>
     <nav class="nav" aria-label="Main">
       <a href="{base()}/" class:active={isCurrent('', page.url.pathname, base())}>
         <Icon name="inbox" /><span>Needs you</span>

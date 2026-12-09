@@ -26,7 +26,7 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0008](../../adr/0008-factory-configuration-and-bundles.md) | Factory configuration in YAML and Markdown, bundles as validated folder plus zip | Accepted | 2026-11-20 |
 | [ADR-0009](../../adr/0009-ui-in-the-company-brand.md) | The UI follows the Künstl brand, with self-hosted fonts and a "Needs you" overview | Superseded by ADR-0011 | 2026-11-20 |
 | [ADR-0010](../../adr/0010-copilot-sdk-executor.md) | Copilot SDK executor with a local source repository and a policy in code | Accepted | 2026-11-20 |
-| [ADR-0011](../../adr/0011-clean-light-ui-with-green-accents.md) | A clean, light UI with green accents replaces the print-style brand look | Accepted | 2026-11-20 |
+| [ADR-0011](../../adr/0011-clean-light-ui-with-green-accents.md) | A clean, light UI with green accents replaces the print-style brand look | Accepted; mark superseded by ADR-0040 | 2026-11-20 |
 | [ADR-0012](../../adr/0012-refinement-chat.md) | Refinement as a pure state machine, agents behind a port, one outbound writer | Accepted | 2026-11-21 |
 | [ADR-0013](../../adr/0013-night-pipeline-in-the-orchestrator.md) | The night runs in the orchestrator: in-process scheduler, guard before verification, verification on a clean clone | Accepted | 2026-11-21 |
 | [ADR-0014](../../adr/0014-risk-based-review.md) | Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request | Accepted; "the zone always wins" is superseded by ADR-0018 | 2026-11-22 |
@@ -54,3 +54,4 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0036](../../adr/0036-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted | 2026-12-09 |
 | [ADR-0037](../../adr/0037-server-hosting-details.md) | Server hosting signs in with Negotiate and an AD role, on one HTTPS endpoint | Accepted | 2026-12-09 |
 | [ADR-0038](../../adr/0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted | 2026-12-09 |
+| [ADR-0040](../../adr/0040-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted | 2026-12-09 |

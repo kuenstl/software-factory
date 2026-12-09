@@ -1,14 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <!-- Gitterwerk: the Künstl 3×3 lattice on a rounded green tile; the last cell is finished in green -->
+  <!-- The Software Factory mark (ADR-0040): a white factory, sawtooth roof and chimney, on a rounded green tile -->
   <rect width="16" height="16" rx="3.5" fill="#1F4D3A"/>
-  <g fill="#FFFFFF">
-    <rect x="3" y="3" width="2.6" height="2.6" rx="0.5"/>
-    <rect x="6.7" y="3" width="2.6" height="2.6" rx="0.5"/>
-    <rect x="10.4" y="3" width="2.6" height="2.6" rx="0.5"/>
-    <rect x="3" y="6.7" width="2.6" height="2.6" rx="0.5"/>
-    <rect x="6.7" y="6.7" width="2.6" height="2.6" rx="0.5"/>
-    <rect x="10.4" y="6.7" width="2.6" height="2.6" rx="0.5"/>
-    <rect x="3" y="10.4" width="2.6" height="2.6" rx="0.5"/>
-    <rect x="6.7" y="10.4" width="2.6" height="2.6" rx="0.5"/>
-  </g>
+  <path fill="#FFFFFF" fill-rule="evenodd" d="M3.25 12.75V3.75H5.25V8.25L9 6V8.25L12.75 6V12.75ZM4.5 9.75V11.25H6V9.75ZM7.25 9.75V11.25H8.75V9.75ZM10 9.75V11.25H11.5V9.75Z"/>
 </svg>

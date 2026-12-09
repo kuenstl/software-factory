@@ -1,6 +1,6 @@
 # ADR-0011: A clean, light UI with green accents replaces the print-style brand look
 
-- **Status:** Accepted
+- **Status:** Accepted; mark superseded by ADR-0040
 - **Date:** 2026-11-20
 - **Requirements:** REQ-016, QUAL-009
 - **Supersedes:** [ADR-0009](0009-ui-in-the-company-brand.md)
