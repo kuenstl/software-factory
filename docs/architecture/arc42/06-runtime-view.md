@@ -22,7 +22,7 @@
 
 ## TeamCity agent run (REQ-014, ADR-0015, ADR-0016)
 
-The TeamCityExecutor starts a build with a one-time bundle link; the agent
+The BuildAgentExecutor starts a build with a one-time bundle link; the agent
 script reads everything it needs first, runs the Copilot CLI without network
 tools, drops the token, runs the tests and returns the patch as artifacts.
 

@@ -1,4 +1,5 @@
 using Factory.Connectors.Bitbucket;
+using Factory.Connectors.Git;
 using Factory.Tests.Support;
 
 namespace Factory.Tests.Connectors;
@@ -7,18 +8,18 @@ namespace Factory.Tests.Connectors;
 /// REQ-021: the source mirror against a local bare repository that stands in for Bitbucket.
 /// Each test has its own remote and mirror.
 /// </summary>
-public sealed class BitbucketSourceMirrorTests : IAsyncLifetime
+public sealed class GitSourceMirrorTests : IAsyncLifetime
 {
   private readonly TempDirectory _temp = new();
   private DemoRemote _remote = null!;
-  private BitbucketSourceMirror _mirror = null!;
+  private GitSourceMirror _mirror = null!;
   private string _folder = "";
 
   public async Task InitializeAsync()
   {
     _remote = await DemoRemote.CreateAsync(_temp.Path);
     _folder = Path.Combine(_temp.Path, "data", "mirror");
-    _mirror = new BitbucketSourceMirror(_remote.Path, _folder, new StaticSecrets("token-9f2a"), new BitbucketOptions());
+    _mirror = new GitSourceMirror(_remote.Path, _folder, new StaticSecrets("token-9f2a"), new BitbucketOptions(), "Bitbucket");
   }
 
   public Task DisposeAsync()

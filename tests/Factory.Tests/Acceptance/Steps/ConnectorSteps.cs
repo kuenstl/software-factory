@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Factory.Connectors.Bitbucket;
+using Factory.Connectors.Git;
 using Factory.Connectors.Jira;
 using Factory.Connectors.TeamCity;
 using Factory.Core.Ports;

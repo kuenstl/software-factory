@@ -74,7 +74,7 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    store without a demo wrapper and the Copilot agent. It starts only on a desktop
    backend with the protected store and the Copilot executor. A Jira that does not
    answer leaves the start running, and the health page shows why. Still open: server
-   hosting (REQ-018), and with it the TeamCityExecutor in real mode.
+   hosting (REQ-018), and with it the build-agent executor (TeamCity or GitHub Actions) in real mode.
 4. **Tauri app.** `desktop/src-tauri`: sidecar from
    `dotnet publish src/Factory.Web -c Release -r <rid> --self-contained -p:PublishSingleFile=true`,
    renamed `factory-backend-<target-triple>`; start it detached when `/healthz` does
@@ -108,8 +108,7 @@ project in `appsettings.json` next to the backend, environment variables (`Facto
     "Hosting": "Desktop",
     "Secrets": "Protected",
     "JiraProjectKey": "ACME",
-    "BitbucketProjectKey": "ACME",
-    "BitbucketRepositorySlug": "thermostat",
+    "Repository": { "Owner": "ACME", "Name": "thermostat" },
     "Jira": { "BaseUrl": "https://jira.example.com" },
     "Bitbucket": { "BaseUrl": "https://bitbucket.example.com" },
     "TeamCity": { "BaseUrl": "https://teamcity.example.com" },
@@ -119,7 +118,7 @@ project in `appsettings.json` next to the backend, environment variables (`Facto
 ```
 
 A setup that would half work stops the start, naming every problem: laptop hosting,
-environment secrets, no Copilot executor, or the TeamCityExecutor on a desktop backend
+environment secrets, no Copilot executor, or the build-agent executor on a desktop backend
 (ADR-0033). The health page shows whether the tickets were synced from Jira at start,
 and if not, why.
 

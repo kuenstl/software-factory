@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# The Software Factory's AI run on a TeamCity agent (REQ-014 AC2, AC12).
+# The Software Factory's AI run on a build agent (REQ-014 AC2, AC12, REQ-033).
 #
+# Shared by TeamCity (teamcity/.teamcity/settings.kts) and GitHub Actions (github-actions/factory-ai-run.yml).
 # The orchestrator ships this script inside the bundle zip as .factory/agent/run.sh; the build step
-# in .teamcity/settings.kts downloads the zip from the one-time link, extracts it to .factory/ in the
+# downloads the zip from the one-time link, extracts it to .factory/ in the
 # checkout of the product repository and starts this script there.
 #
 # Needs on the agent: bash, git, coreutils `timeout`, the Copilot CLI as `copilot` on PATH, and the
-# run type's test tools (e.g. dotnet). COPILOT_GITHUB_TOKEN comes from a TeamCity password parameter.
+# run type's test tools (e.g. dotnet). COPILOT_GITHUB_TOKEN comes from a TeamCity password parameter or a
+# GitHub Actions repository secret.
 # The script never pushes. It always exits 0 so the artifacts are published; the orchestrator
 # decides the run's status from them.
 set -uo pipefail
@@ -56,7 +58,7 @@ fail() { echo "$1" >> "$out/agent-stderr.txt"; exit 0; }
 reset_git_dir || fail "The checkout has no .git folder; no patch can be collected."
 # A clean tree at the base commit: nothing from an earlier run on this agent survives.
 git checkout --quiet --force --detach "$base" 2>> "$out/agent-stderr.txt" \
-  || fail "The base commit $base is not in this checkout (TeamCity's checkout may be shallow or of another repository)."
+  || fail "The base commit $base is not in this checkout (the build's checkout may be shallow or of another repository)."
 git reset --quiet --hard "$base"
 git clean -ffdxq -e /.factory/ -e "/$out/"
 # The bundle, the agent's files and the artifacts never become part of the patch.

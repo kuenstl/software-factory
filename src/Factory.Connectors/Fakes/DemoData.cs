@@ -13,7 +13,7 @@ public static class DemoData
 
   public static RepositoryRef Repository { get; } = new(ProjectKey, "thermostat");
 
-  /// <summary>The TeamCity build configuration the TeamCityExecutor triggers (milestone 8).</summary>
+  /// <summary>The TeamCity build configuration the BuildAgentExecutor triggers (milestone 8).</summary>
   public const string AiBuildType = "SoftwareFactory_AiRun";
 
   public static IReadOnlyList<Issue> Issues { get; } =

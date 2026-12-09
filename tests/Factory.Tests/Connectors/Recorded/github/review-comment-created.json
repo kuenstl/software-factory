@@ -1,0 +1,17 @@
+{
+  "url": "https://api.github.com/repos/acme/thermostat/pulls/comments/42",
+  "id": 42,
+  "node_id": "PRRC_kwDOexample42",
+  "pull_request_review_id": 4201,
+  "path": "src/Acme.Thermostat/Thermostat.cs",
+  "commit_id": "babecafebabecafebabecafebabecafebabecafe",
+  "original_commit_id": "babecafebabecafebabecafebabecafebabecafe",
+  "user": { "login": "svc-software-factory", "id": 4242, "type": "User" },
+  "body": "Major: night window is not tested at 06:00",
+  "created_at": "2025-11-20T06:15:00Z",
+  "updated_at": "2025-11-20T06:15:00Z",
+  "html_url": "https://github.com/acme/thermostat/pull/7#discussion_r42",
+  "line": 10,
+  "side": "RIGHT",
+  "author_association": "MEMBER"
+}

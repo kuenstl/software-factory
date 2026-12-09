@@ -49,3 +49,5 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0031](../../adr/0031-bug-fixing-triage-model-routing-and-retrospectives.md) | Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives | Accepted | 2026-12-08 |
 | [ADR-0032](../../adr/0032-live-updates-over-server-sent-events.md) | Live updates are Server-Sent Events that name the changed areas | Accepted | 2026-12-09 |
 | [ADR-0033](../../adr/0033-real-mode-on-the-desktop-backend.md) | Real mode runs on the desktop backend with the protected store and the Copilot agent | Accepted | 2026-12-09 |
+| [ADR-0034](../../adr/0034-source-control-system-chosen-in-the-orchestrator-settings.md) | The source control system is chosen in the orchestrator's settings | Accepted; naming superseded by ADR-0035 | 2026-12-09 |
+| [ADR-0035](../../adr/0035-neutral-names-and-github-actions-build-server.md) | Vendor-neutral names, and GitHub Actions as a build server | Accepted | 2026-12-09 |

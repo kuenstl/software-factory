@@ -25,13 +25,15 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | --- | --- |
 | `src/Factory.Core` | Domain model and all ports (`IIssueTracker`, `ISourceControl`, `IBuildServer`, `IExecutor`, `IAuditLog`). No references. |
 | `src/Factory.Persistence` | EF Core + SQLite, migrations, audit log. |
-| `src/Factory.Connectors` | Jira, Bitbucket, TeamCity REST clients, git pusher and in-memory fakes (`Fakes/`, `DemoData`). Port contracts in `tests/.../Connectors/Contracts/`. |
-| `src/Factory.Executors` | Executors (`Fake/`, `Copilot/`, `TeamCity/`). Never references Connectors. Manual Copilot check: `tools/Factory.CopilotCheck` (docs/copilot-executor.md). |
+| `src/Factory.Connectors` | Jira, Bitbucket or GitHub (`Factory:SourceControl`), TeamCity or GitHub Actions (`Factory:BuildServer`, ADR-0034, ADR-0035) REST clients, git pusher and mirror (`Git/`) and in-memory fakes (`Fakes/`, `DemoData`). Port contracts in `tests/.../Connectors/Contracts/`. |
+| `src/Factory.Executors` | Executors (`Fake/`, `Copilot/`, `BuildAgent/` for TeamCity or GitHub Actions). Never references Connectors. Manual Copilot check: `tools/Factory.CopilotCheck` (docs/copilot-executor.md). |
 | `src/Factory.Web` | JSON API (`Api/`, REQ-019), serves the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028), no pages of its own; composition root (`Hosting/FactoryServiceCollectionExtensions.cs`). Writes need the `X-Factory-Request` header. |
 | `ui` | The factory's only UI (SvelteKit 3, TypeScript, REQ-020) over `/api`; styles and fonts in `src/styles`. Imports use `#lib/…`; text from tickets, PRs and diffs never through `{@html}`. |
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
 | `samples/demo-repo` | The repository agents change in demo mode. |
-| `teamcity/` | The AI build configuration (Kotlin DSL) and the agent script it runs; setup in `docs/teamcity.md`. |
+| `agent/` | The agent script the build-agent executor runs on TeamCity and GitHub Actions (`factory-ai-run.sh`). |
+| `teamcity/` | The TeamCity AI build configuration (Kotlin DSL); setup in `docs/teamcity.md`. |
+| `github-actions/` | The GitHub Actions AI workflow to copy into the product repository; setup in `docs/github-actions.md` (REQ-033). |
 | `.github/workflows/` | CI: format check, tests with the coverage gate, demo repository tests (ADR-0024). |
 | `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
 | `PRODUCT.md`, `DESIGN.md` | Product truth and the UI's design system (light UI, Künstl green; ADR-0011). Read `DESIGN.md` before changing a page. |

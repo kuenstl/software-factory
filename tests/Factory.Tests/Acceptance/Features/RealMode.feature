@@ -30,7 +30,7 @@ Feature: Real mode
       | Factory:Hosting                       | Laptop      | Factory:Hosting=Laptop                   |
       | Factory:Secrets                       | Environment | Factory:Secrets=Environment              |
       | Factory:Executors:CopilotSdk:Enabled  | false       | Factory:Executors:CopilotSdk:Enabled     |
-      | Factory:Executors:TeamCity:Enabled    | true        | Factory:Executors:TeamCity:Enabled       |
+      | Factory:Executors:BuildAgent:Enabled  | true        | Factory:Executors:BuildAgent:Enabled     |
 
   Scenario: A start that stops names every problem at once
     Given real mode is configured with Factory:Hosting set to "Laptop"

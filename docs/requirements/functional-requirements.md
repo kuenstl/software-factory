@@ -35,3 +35,5 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-029](functional/REQ-029-factory-retrospective.md) | Factory retrospective | Implemented | Workshop 2026 |
 | [REQ-030](functional/REQ-030-live-updates.md) | Live updates | Implemented | 10 |
 | [REQ-031](functional/REQ-031-real-mode.md) | Real mode | Implemented | 9 |
+| [REQ-032](functional/REQ-032-source-control-choice.md) | Choosing the source control system | Implemented | 10 |
+| [REQ-033](functional/REQ-033-build-server-choice.md) | Choosing the build server: TeamCity or GitHub Actions | Implemented | 10 |

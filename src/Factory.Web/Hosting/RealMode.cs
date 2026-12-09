@@ -1,6 +1,6 @@
 using Factory.Core;
+using Factory.Executors.BuildAgent;
 using Factory.Executors.Copilot;
-using Factory.Executors.TeamCity;
 
 namespace Factory.Web.Hosting;
 
@@ -12,7 +12,7 @@ namespace Factory.Web.Hosting;
 public static class RealMode
 {
   /// <summary>The problems of a real-mode setup; empty when it may start.</summary>
-  public static IReadOnlyList<string> Problems(FactoryOptions factory, CopilotSdkOptions copilot, TeamCityExecutorOptions teamCity)
+  public static IReadOnlyList<string> Problems(FactoryOptions factory, CopilotSdkOptions copilot, BuildAgentExecutorOptions buildAgent)
   {
     var problems = new List<string>();
     if (factory.Hosting == FactoryHosting.Laptop)
@@ -30,18 +30,18 @@ public static class RealMode
       problems.Add("Factory:Executors:CopilotSdk:Enabled is false, but the refinement chat and the review need the Copilot agent");
     }
 
-    if (factory.Hosting == FactoryHosting.Desktop && teamCity.Enabled)
+    if (factory.Hosting == FactoryHosting.Desktop && buildAgent.Enabled)
     {
-      problems.Add("Factory:Executors:TeamCity:Enabled needs a backend TeamCity agents can reach; a desktop backend listens on loopback only (ADR-0030)");
+      problems.Add("Factory:Executors:BuildAgent:Enabled needs a backend the build agents (TeamCity agents or GitHub Actions runners) can reach; a desktop backend listens on loopback only (ADR-0030)");
     }
 
     return problems;
   }
 
   /// <summary>Throws when <see cref="Problems"/> names any.</summary>
-  public static void EnsureCanStart(FactoryOptions factory, CopilotSdkOptions copilot, TeamCityExecutorOptions teamCity)
+  public static void EnsureCanStart(FactoryOptions factory, CopilotSdkOptions copilot, BuildAgentExecutorOptions buildAgent)
   {
-    var problems = Problems(factory, copilot, teamCity);
+    var problems = Problems(factory, copilot, buildAgent);
     if (problems.Count > 0)
     {
       throw new InvalidOperationException(

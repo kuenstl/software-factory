@@ -50,7 +50,7 @@
     </nav>
     <div class="sidebar-foot">
       {#if data.me?.mode === 'Demo'}
-        <span class="mode" title="Jira, Bitbucket and TeamCity are in-memory fakes">Demo mode</span>
+        <span class="mode" title="The issue tracker, source control and build server are in-memory fakes">Demo mode</span>
       {/if}
       {#if data.me}
         <span class="live state" class:filled={live === 'live'} id="live" role="status">{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</span>

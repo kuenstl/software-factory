@@ -3,8 +3,8 @@ using Factory.Connectors.Fakes;
 using Factory.Core;
 using Factory.Core.Domain;
 using Factory.Core.Ports;
+using Factory.Executors.BuildAgent;
 using Factory.Executors.Copilot;
-using Factory.Executors.TeamCity;
 using Factory.Persistence;
 using Factory.Tests.Support;
 using Factory.Web.Hosting;
@@ -24,14 +24,14 @@ public sealed class RealModeTests
   [Fact]
   public void Problems_WhenTheSetupIsComplete_ShouldBeEmpty()
   {
-    Assert.Empty(RealMode.Problems(Good(), new CopilotSdkOptions { Enabled = true }, new TeamCityExecutorOptions()));
+    Assert.Empty(RealMode.Problems(Good(), new CopilotSdkOptions { Enabled = true }, new BuildAgentExecutorOptions()));
   }
 
   [Fact]
-  public void Problems_WhenTheTeamCityExecutorRunsBehindAServer_ShouldNotNameIt()
+  public void Problems_WhenTheBuildAgentExecutorRunsBehindAServer_ShouldNotNameIt()
   {
-    // Only a loopback desktop backend is out of the TeamCity agents' reach (ADR-0030).
-    var problems = RealMode.Problems(Good(FactoryHosting.Server), new CopilotSdkOptions { Enabled = true }, new TeamCityExecutorOptions { Enabled = true });
+    // Only a loopback desktop backend is out of the build agents' reach (ADR-0030).
+    var problems = RealMode.Problems(Good(FactoryHosting.Server), new CopilotSdkOptions { Enabled = true }, new BuildAgentExecutorOptions { Enabled = true });
 
     Assert.Empty(problems);
   }
@@ -40,7 +40,7 @@ public sealed class RealModeTests
   public void EnsureCanStart_WhenEverythingIsMissing_ShouldNameEachProblemOnItsOwnLine()
   {
     var error = Assert.Throws<InvalidOperationException>(() => RealMode.EnsureCanStart(
-      new FactoryOptions { Mode = FactoryMode.Production }, new CopilotSdkOptions(), new TeamCityExecutorOptions()));
+      new FactoryOptions { Mode = FactoryMode.Production }, new CopilotSdkOptions(), new BuildAgentExecutorOptions()));
 
     Assert.Equal(4, error.Message.Split(Environment.NewLine).Length);
   }

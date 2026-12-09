@@ -1,0 +1,20 @@
+{
+  "url": "https://api.github.com/repos/acme/thermostat/pulls/9",
+  "id": 109,
+  "node_id": "PR_kwDOexample9",
+  "html_url": "https://github.com/acme/thermostat/pull/9",
+  "number": 9,
+  "state": "open",
+  "locked": false,
+  "title": "ACME-101 night mode",
+  "user": { "login": "svc-software-factory", "id": 4242, "type": "User" },
+  "body": "Run report of ACME-101 night mode",
+  "created_at": "2025-11-20T21:00:00Z",
+  "updated_at": "2025-11-20T21:00:00Z",
+  "closed_at": null,
+  "merged_at": null,
+  "draft": false,
+  "head": { "label": "acme:factory/ACME-101-3", "ref": "factory/ACME-101-3", "sha": "3333333333333333333333333333333333333333", "user": { "login": "acme" }, "repo": { "name": "thermostat", "full_name": "acme/thermostat" } },
+  "base": { "label": "acme:main", "ref": "main", "sha": "8d51122def5632836d1cb1026e879069e10a1e13", "user": { "login": "acme" }, "repo": { "name": "thermostat", "full_name": "acme/thermostat" } },
+  "author_association": "MEMBER"
+}

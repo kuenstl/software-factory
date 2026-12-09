@@ -7,7 +7,7 @@ using Factory.Core.Ports;
 namespace Factory.Connectors.Http;
 
 /// <summary>
-/// The small amount of HTTP plumbing the three REST clients share: JSON
+/// The small amount of HTTP plumbing the REST clients share: JSON
 /// settings, URL escaping and turning error responses into
 /// <see cref="KeyNotFoundException"/> (404) or <see cref="ConnectorException"/>.
 /// </summary>
@@ -75,7 +75,8 @@ internal static class RestCalls
     }
   }
 
-  // Jira: {"errorMessages":[...],"errors":{field:msg}}; Bitbucket: {"errors":[{"message":...}]}; TeamCity: plain text.
+  // Jira: {"errorMessages":[...],"errors":{field:msg}}; Bitbucket: {"errors":[{"message":...}]};
+  // GitHub: {"message":...,"errors":[{"message"?:...}]} (UNVERIFIED: no documented schema); TeamCity: plain text.
   private static async Task<string> ErrorDetailAsync(HttpResponseMessage response, CancellationToken ct)
   {
     var text = await response.Content.ReadAsStringAsync(ct);
@@ -91,6 +92,11 @@ internal static class RestCalls
       var root = doc.RootElement;
       if (root.ValueKind == JsonValueKind.Object)
       {
+        if (root.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
+        {
+          messages.Add(message.GetString()!);
+        }
+
         if (root.TryGetProperty("errorMessages", out var jiraMessages) && jiraMessages.ValueKind == JsonValueKind.Array)
         {
           messages.AddRange(jiraMessages.EnumerateArray().Select(m => m.ToString()));

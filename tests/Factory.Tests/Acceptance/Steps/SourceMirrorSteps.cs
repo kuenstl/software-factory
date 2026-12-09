@@ -1,4 +1,5 @@
 using Factory.Connectors.Bitbucket;
+using Factory.Connectors.Git;
 using Factory.Core.Ports;
 using Factory.Tests.Support;
 using Reqnroll;
@@ -11,7 +12,7 @@ public sealed class SourceMirrorSteps : IDisposable
 {
   private readonly TempDirectory _temp = new();
   private DemoRemote _remote = null!;
-  private BitbucketSourceMirror _mirror = null!;
+  private GitSourceMirror _mirror = null!;
   private string _folder = "";
   private SourceSnapshot? _snapshot;
   private Exception? _error;
@@ -21,7 +22,7 @@ public sealed class SourceMirrorSteps : IDisposable
   {
     _remote = await DemoRemote.CreateAsync(_temp.Path);
     _folder = Path.Combine(_temp.Path, "mirror");
-    _mirror = new BitbucketSourceMirror(_remote.Path, _folder, new StaticSecrets("t"), new BitbucketOptions());
+    _mirror = new GitSourceMirror(_remote.Path, _folder, new StaticSecrets("t"), new BitbucketOptions(), "Bitbucket");
   }
 
   [Given("the source mirror was refreshed")]

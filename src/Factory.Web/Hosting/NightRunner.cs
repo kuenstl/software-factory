@@ -359,10 +359,10 @@ public sealed class NightRunner(
   /// </summary>
   private async Task PublishAsync(Run run, Ticket ticket, RunResult result, Autonomy autonomy, CancellationToken ct)
   {
-    var repo = new RepositoryRef(options.Value.BitbucketProjectKey, options.Value.BitbucketRepositorySlug);
+    var repo = new RepositoryRef(options.Value.Repository.Owner, options.Value.Repository.Name);
     var branch = $"factory/{run.TicketKey}-{run.Id}";
     var title = $"{run.TicketKey}: {ticket.Summary} (run {run.Id})";
-    await outbound.PushBitbucketBranchAsync(Actor, repo, branch, options.Value.BaseBranch, result.Patch, title, result.BaseCommit is { Length: > 0 } verified ? verified : null, ct);
+    await outbound.PushRepositoryBranchAsync(Actor, repo, branch, options.Value.BaseBranch, result.Patch, title, result.BaseCommit is { Length: > 0 } verified ? verified : null, ct);
     result.Branch = branch;
     if (autonomy == Autonomy.Branch)
     {
@@ -370,7 +370,7 @@ public sealed class NightRunner(
       return;
     }
 
-    var pullRequest = await outbound.CreateBitbucketPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result), branch, options.Value.BaseBranch), ct);
+    var pullRequest = await outbound.OpenPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result), branch, options.Value.BaseBranch), ct);
     result.PullRequestId = pullRequest.Id;
     await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory opened pull request #{pullRequest.Id} in {repo} from {branch}: {title}", ct);
     await audit.RecordAsync(Actor, "review.requested", $"{repo} #{pullRequest.Id}", "awaits the risk-based review (REQ-007)", ct);

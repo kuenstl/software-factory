@@ -25,4 +25,4 @@ As a team lead, I want to install the factory on a Windows Server as a service, 
 
 ### Open questions
 
-- Whether verification and the CopilotSdkExecutor may run on the server at all, or only the TeamCityExecutor (RISK-001, RISK-004).
+- Whether verification and the CopilotSdkExecutor may run on the server at all, or only the BuildAgentExecutor (RISK-001, RISK-004).

@@ -81,7 +81,7 @@ test('MorningReport_WhenTheRunsHaveFinished_ShouldShowThemAndTheirComparison', a
   await expect(page.getByRole('heading', { level: 2, name: 'A/B comparisons' })).toBeVisible();
 });
 
-test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToBitbucket', async () => {
+test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToThePullRequest', async () => {
   await page.goto('/review');
   await expect(page.locator('section.review')).toHaveCount(2);
   const review = page.locator('section.review').filter({ has: page.locator('.finding-row') });
@@ -94,7 +94,7 @@ test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToBitbucket', async () => {
   await second.getByRole('button', { name: 'Dismiss' }).click();
   await expect(second.getByRole('button', { name: 'Dismiss' })).toHaveAttribute('aria-pressed', 'true');
 
-  await review.getByRole('button', { name: 'Post 1 accepted finding to Bitbucket' }).click();
+  await review.getByRole('button', { name: 'Post 1 accepted finding to the pull request' }).click();
   await expect(first.getByText('Posted')).toBeVisible();
   await expect(second.getByRole('button', { name: 'Dismiss' })).toHaveAttribute('aria-pressed', 'true');
 });

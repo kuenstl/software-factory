@@ -1,0 +1,3 @@
+[
+  { "name": "factory/ACME-101-1", "commit": { "sha": "babecafebabecafebabecafebabecafebabecafe", "url": "https://api.github.com/repos/acme/thermostat/commits/babecafebabecafebabecafebabecafebabecafe" }, "protected": false }
+]

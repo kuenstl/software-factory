@@ -9,14 +9,14 @@ using Factory.Core.Execution;
 using Factory.Core.Outbound;
 using Factory.Core.Ports;
 using Factory.Core.Secrets;
+using Factory.Executors.BuildAgent;
 using Factory.Executors.Fake;
-using Factory.Executors.TeamCity;
 using Factory.Tests.Support;
 
 namespace Factory.Tests.Executors;
 
-/// <summary>REQ-014 AC2, AC3, AC7–AC9 for the TeamCityExecutor, against the fake TeamCity.</summary>
-public sealed class TeamCityExecutorTests : IDisposable
+/// <summary>REQ-014 AC2, AC3, AC7–AC9 for the BuildAgentExecutor, against the fake TeamCity.</summary>
+public sealed class BuildAgentExecutorTests : IDisposable
 {
   private const string Token = "copilot-secret-value";
   private readonly TempDirectory _temp = new();
@@ -25,7 +25,7 @@ public sealed class TeamCityExecutorTests : IDisposable
   private readonly ListAudit _audit = new();
   private readonly BundleLinks _links;
 
-  public TeamCityExecutorTests() => _links = new BundleLinks(_time);
+  public BuildAgentExecutorTests() => _links = new BundleLinks(_time);
 
   public void Dispose() => _temp.Dispose();
 
@@ -52,10 +52,10 @@ public sealed class TeamCityExecutorTests : IDisposable
       name == "copilot-token" ? Task.FromResult(Token) : throw new SecretNotFoundException(name);
   }
 
-  private TeamCityExecutor Executor(TimeSpan? poll = null) => new(
+  private BuildAgentExecutor Executor(TimeSpan? poll = null, bool sendToken = true, ISecretProvider? secrets = null) => new(
     new OutboundWriter(DemoData.CreateJira(_time), DemoData.CreateBitbucket(_time), _teamCity, _audit),
-    _teamCity, _links, new OneSecret(),
-    new TeamCityExecutorOptions { OrchestratorUrl = "https://factory.example.test", PollInterval = poll ?? TimeSpan.FromSeconds(15), QueueAllowance = TimeSpan.FromMinutes(5) },
+    _teamCity, _links, secrets ?? new OneSecret(),
+    new BuildAgentExecutorOptions { OrchestratorUrl = "https://factory.example.test", PollInterval = poll ?? TimeSpan.FromSeconds(15), QueueAllowance = TimeSpan.FromMinutes(5), SendCopilotToken = sendToken },
     _time,
     (delay, _) =>
     {
@@ -105,7 +105,7 @@ public sealed class TeamCityExecutorTests : IDisposable
     Assert.True(result.Tests.Passed > 0);
     Assert.Contains("demo TeamCity agent", result.Report.Summary);
     Assert.Equal(10_600, Assert.Single(result.TokenUsage).Tokens);
-    Assert.Contains(result.Trajectory, l => l.Contains("Queued TeamCity build"));
+    Assert.Contains(result.Trajectory, l => l.Contains("Queued build"));
   }
 
   [Fact]
@@ -116,10 +116,29 @@ public sealed class TeamCityExecutorTests : IDisposable
     await Executor().ExecuteAsync(Bundle(), Workspace, CancellationToken.None);
 
     var parameters = _teamCity.ParametersOf(1_001);
-    Assert.Equal([TeamCityExecutor.BundleUrlParameter, TeamCityExecutor.RunIdParameter], parameters.Keys.Order());
-    Assert.StartsWith("https://factory.example.test/factory/bundles/", parameters[TeamCityExecutor.BundleUrlParameter]);
+    Assert.Equal([BuildAgentExecutor.BundleUrlParameter, BuildAgentExecutor.RunIdParameter], parameters.Keys.Order());
+    Assert.StartsWith("https://factory.example.test/factory/bundles/", parameters[BuildAgentExecutor.BundleUrlParameter]);
     Assert.DoesNotContain(parameters.Values, v => v.Contains(Token));
-    Assert.Equal([TeamCityExecutor.TokenParameter], _teamCity.PasswordNamesOf(1_001));
+    Assert.Equal([BuildAgentExecutor.TokenParameter], _teamCity.PasswordNamesOf(1_001));
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheBuildServerHoldsTheToken_ShouldSendNoPasswordAndReadNoSecret()
+  {
+    // REQ-033 AC3: on GitHub Actions the Copilot token is a repository secret, never a dispatch input.
+    AgentPublishes((AgentFiles.AgentExitCode, "0\n"));
+
+    // NoSecrets throws for every name: the run gets through only if the executor reads no secret.
+    var result = await Executor(sendToken: false, secrets: new NoSecrets()).ExecuteAsync(Bundle(), Workspace, CancellationToken.None);
+
+    Assert.Contains(result.Trajectory, l => l.Contains("Queued build"));
+    Assert.Empty(_teamCity.PasswordNamesOf(1_001));
+    Assert.Equal([BuildAgentExecutor.BundleUrlParameter, BuildAgentExecutor.RunIdParameter], _teamCity.ParametersOf(1_001).Keys.Order());
+  }
+
+  private sealed class NoSecrets : ISecretProvider
+  {
+    public Task<string> GetSecretAsync(string name, CancellationToken ct = default) => throw new SecretNotFoundException(name);
   }
 
   [Fact]
@@ -234,7 +253,7 @@ public sealed class TeamCityExecutorTests : IDisposable
   [Fact]
   public void Zip_WhenBuilt_ShouldHoldBundleScriptAndArgumentsButNoSecret()
   {
-    using var zip = new ZipArchive(new MemoryStream(TeamCityExecutor.Zip(Bundle(), Workspace, model: null)));
+    using var zip = new ZipArchive(new MemoryStream(BuildAgentExecutor.Zip(Bundle(), Workspace, model: null)));
     var names = zip.Entries.Select(e => e.FullName).ToList();
     string Read(string name)
     {
@@ -290,16 +309,16 @@ public sealed class TeamCityExecutorTests : IDisposable
   [InlineData("not json", null)]
   [InlineData("", null)]
   public void UsageTokens_WhenReadingTheUsageFile_ShouldSumTheTokenCounts(string json, long? expected) =>
-    Assert.Equal(expected, TeamCityExecutor.UsageTokens(json));
+    Assert.Equal(expected, BuildAgentExecutor.UsageTokens(json));
 
   [Theory]
   [InlineData("http://factory.example.test", false)]
   [InlineData("https://factory.example.test", true)]
   [InlineData("http://localhost:5114", true)]
-  public void AddTeamCityExecutor_WhenTheOrchestratorUrlIsClearText_ShouldRefuseUnlessLocal(string url, bool accepted)
+  public void AddBuildAgentExecutor_WhenTheOrchestratorUrlIsClearText_ShouldRefuseUnlessLocal(string url, bool accepted)
   {
     var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
-    var add = () => Factory.Web.Hosting.FactoryServiceCollectionExtensions.AddTeamCityExecutor(services, new TeamCityExecutorOptions { Enabled = true, OrchestratorUrl = url });
+    var add = () => Factory.Web.Hosting.FactoryServiceCollectionExtensions.AddBuildAgentExecutor(services, new BuildAgentExecutorOptions { Enabled = true, OrchestratorUrl = url });
 
     if (accepted)
     {
@@ -322,9 +341,9 @@ public sealed class TeamCityExecutorTests : IDisposable
         DemoAgent();
       }
     };
-    var executor = new TeamCityExecutor(
+    var executor = new BuildAgentExecutor(
       new OutboundWriter(DemoData.CreateJira(_time), DemoData.CreateBitbucket(_time), _teamCity, _audit), _teamCity, _links, new OneSecret(),
-      new TeamCityExecutorOptions { OrchestratorUrl = "https://factory.example.test" }, _time,
+      new BuildAgentExecutorOptions { OrchestratorUrl = "https://factory.example.test" }, _time,
       (delay, _) =>
       {
         _time.Advance(delay);
@@ -338,11 +357,11 @@ public sealed class TeamCityExecutorTests : IDisposable
   }
 
   [Fact]
-  public void AddTeamCityExecutor_WhenTheLinkExpiresBeforeTheQueueAllowance_ShouldRefuse()
+  public void AddBuildAgentExecutor_WhenTheLinkExpiresBeforeTheQueueAllowance_ShouldRefuse()
   {
-    var options = new TeamCityExecutorOptions { Enabled = true, LinkLifetime = TimeSpan.FromMinutes(15), QueueAllowance = TimeSpan.FromMinutes(30) };
+    var options = new BuildAgentExecutorOptions { Enabled = true, LinkLifetime = TimeSpan.FromMinutes(15), QueueAllowance = TimeSpan.FromMinutes(30) };
 
-    var error = Assert.Throws<InvalidOperationException>(() => Factory.Web.Hosting.FactoryServiceCollectionExtensions.AddTeamCityExecutor(new Microsoft.Extensions.DependencyInjection.ServiceCollection(), options));
+    var error = Assert.Throws<InvalidOperationException>(() => Factory.Web.Hosting.FactoryServiceCollectionExtensions.AddBuildAgentExecutor(new Microsoft.Extensions.DependencyInjection.ServiceCollection(), options));
 
     Assert.Contains("LinkLifetime", error.Message);
   }
@@ -372,9 +391,9 @@ public sealed class TeamCityExecutorTests : IDisposable
   [Fact]
   public void Zip_WhenThePromptIsTooLongForOneArgument_ShouldRefuseWithTheSize()
   {
-    var bundle = Bundle() with { Prompt = new string('x', TeamCityExecutor.MaxPromptBytes + 1) };
+    var bundle = Bundle() with { Prompt = new string('x', BuildAgentExecutor.MaxPromptBytes + 1) };
 
-    var error = Assert.Throws<ArgumentException>(() => TeamCityExecutor.Zip(bundle, Workspace, null));
+    var error = Assert.Throws<ArgumentException>(() => BuildAgentExecutor.Zip(bundle, Workspace, null));
 
     Assert.Contains("at most 100 KiB", error.Message);
   }
@@ -382,7 +401,7 @@ public sealed class TeamCityExecutorTests : IDisposable
   [Fact]
   public void Zip_WhenBuilt_ShouldCarryTheTestTimeout()
   {
-    using var zip = new ZipArchive(new MemoryStream(TeamCityExecutor.Zip(Bundle(), Workspace, null, TimeSpan.FromMinutes(20))));
+    using var zip = new ZipArchive(new MemoryStream(BuildAgentExecutor.Zip(Bundle(), Workspace, null, TimeSpan.FromMinutes(20))));
     using var reader = new StreamReader(zip.GetEntry(AgentFiles.TestTimeoutMinutes)!.Open());
 
     Assert.Equal("20", reader.ReadToEnd().Trim());
@@ -390,7 +409,7 @@ public sealed class TeamCityExecutorTests : IDisposable
 
   [Fact]
   public void UsageTokens_WhenTheFileAlsoHasTotals_ShouldNotCountThemTwice() =>
-    Assert.Equal(250_000L, TeamCityExecutor.UsageTokens("""{"totalTokens":250000,"models":[{"inputTokens":200000,"outputTokens":50000}]}"""));
+    Assert.Equal(250_000L, BuildAgentExecutor.UsageTokens("""{"totalTokens":250000,"models":[{"inputTokens":200000,"outputTokens":50000}]}"""));
 
   [Fact]
   public async Task ExecuteAsync_WhenTheBuildCouldNotStartTheAgent_ShouldSayWhyFromTheScript()

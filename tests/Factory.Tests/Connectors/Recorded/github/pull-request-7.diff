@@ -1,0 +1,14 @@
+diff --git a/src/Acme.Thermostat/Thermostat.cs b/src/Acme.Thermostat/Thermostat.cs
+index 59702bb..7153a6b 100644
+--- a/src/Acme.Thermostat/Thermostat.cs
++++ b/src/Acme.Thermostat/Thermostat.cs
+@@ -6,6 +6,9 @@ public sealed class Thermostat
+     /// <summary>The band around the target in which the thermostat holds.</summary>
+     public const double Hysteresis = 0.5;
+ 
++    /// <summary>How much night mode lowers the target (ACME-101).</summary>
++    public const double NightSetback = 3.0;
++
+     public Thermostat(double targetTemperature = 20.0)
+     {
+         TargetTemperature = targetTemperature;
