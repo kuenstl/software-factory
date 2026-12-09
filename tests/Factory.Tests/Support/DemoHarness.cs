@@ -1,4 +1,3 @@
-using Bunit;
 using Factory.Core.Domain;
 using Factory.Core.Execution;
 using Factory.Core.Refinement;
@@ -10,30 +9,19 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Factory.Tests.Support;
 
 /// <summary>
-/// Renders one Blazor page with bUnit against the services of a demo-mode app (ADR-0025),
-/// so its event handlers run against the same fakes as the acceptance scenarios.
-/// The signed-in user is the demo user.
+/// A started demo-mode app and the steps the acceptance scenarios take to fill it: refine and
+/// approve tickets, plan runs and tick the night runner. The acting user is the demo user.
 /// </summary>
-public sealed class PageHarness : IDisposable
+public sealed class DemoHarness : IDisposable
 {
-  public PageHarness(DemoApp? app = null)
+  public DemoHarness(DemoApp? app = null)
   {
     App = app ?? new DemoApp();
     // Starting the host runs the startup work (migrations, ticket sync) as in a real request.
     _ = App.Services;
-    // A scope, because Blazor resolves some framework services per circuit.
-    _scope = App.Services.CreateScope();
-    Bunit.Services.AddFallbackServiceProvider(_scope.ServiceProvider);
-    // bUnit's container answers IEnumerable<T> itself (empty), so the executors are passed on explicitly.
-    Bunit.Services.AddSingleton(_scope.ServiceProvider.GetServices<IExecutor>());
-    Bunit.AddAuthorization().SetAuthorized(User);
   }
 
-  private readonly IServiceScope _scope;
-
   public DemoApp App { get; }
-
-  public BunitContext Bunit { get; } = new();
 
   public T Service<T>()
     where T : notnull => (T)App.Services.GetService(typeof(T))!;
@@ -70,10 +58,5 @@ public sealed class PageHarness : IDisposable
 
   public const string User = "demo.developer";
 
-  public void Dispose()
-  {
-    Bunit.Dispose();
-    _scope.Dispose();
-    App.Dispose();
-  }
+  public void Dispose() => App.Dispose();
 }

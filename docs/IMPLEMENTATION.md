@@ -37,7 +37,7 @@ In milestone 1, write `docs/reuse-from-agent-pipeline.md` listing what you porte
 
 ## Tech stack
 
-- .NET (current LTS), ASP.NET Core, Blazor (interactive server rendering) for the UI.
+- .NET (current LTS), ASP.NET Core, Blazor (interactive server rendering) for the UI. Since milestone 10 the UI is a SvelteKit app in `ui/` over a JSON API (ADR-0019, ADR-0028).
 - GitHub Copilot SDK for .NET as the agent runtime in the orchestrator. Pin the version.
 - EF Core with SQLite for run history, refinements, findings and the audit log.
 - xUnit for tests. Integration tests use the fakes.
@@ -52,7 +52,7 @@ src/
   Factory.Core/          domain model, run planner, context bundle, risk engine, patch guard
   Factory.Connectors/    Jira, Bitbucket, TeamCity clients + in-memory fakes
   Factory.Executors/     IExecutor, CopilotSdkExecutor, FakeExecutor
-  Factory.Web/           Blazor UI, minimal API endpoints, background scheduler
+  Factory.Web/           Blazor UI, minimal API endpoints, background scheduler (now: JSON API, serves ui/)
 tests/
   Factory.Tests/
 factory/                 the team's factory configuration (see below), versioned in git
@@ -179,7 +179,7 @@ Each milestone ends with green tests and a commit.
 7. **Risk-based review.** Hunk extraction, risk zones, AI classification, fresh-context reviewer, two-pass agreement, review board, Bitbucket comments. Done when a demo PR shows risk-sorted hunks and posts comments to the fake Bitbucket.
 8. **Overnight operation on the laptop.** Keep-awake during the night window, pre-flight check, interruption handling and resume, parallel runs in separate worktrees, the "ready for tonight" check on the health page, an optional Scheduled Task that starts the app at logon. Done when a demo night survives a simulated restart and network loss in tests and the morning report shows the interrupted runs.
 9. **Hardening.** Secrets providers, audit log page, health page with token expiry and BitLocker check, localhost-only binding with a startup check, and a setup guide in `docs/setup-laptop.md`: install from Part A of the preparation document, power and sleep settings, Windows Update active hours, token setup and rotation as a PowerShell script, NuGet and npm sources pointing to Artifactory, starting the factory for the night.
-10. **Desktop app and server hosting** (ADR-0019, ADR-0020, ADR-0021). A JSON API for every page (REQ-019, done), a SvelteKit UI in `ui/` that replaces the Blazor pages, desktop hosting with a per-start token and a Tauri app in `desktop/` with the backend as sidecar and a per-user NSIS installer (REQ-017), and server hosting as a Windows Service with Windows authentication and an install script (REQ-018). The plan is in `docs/desktop-and-server.md`.
+10. **Desktop app and server hosting** (ADR-0019, ADR-0020, ADR-0021). A JSON API for every page (REQ-019, done), a SvelteKit UI in `ui/` that replaced the Blazor pages (done, ADR-0028), desktop hosting with a per-start token and a Tauri app in `desktop/` with the backend as sidecar and a per-user NSIS installer (REQ-017), and server hosting as a Windows Service with Windows authentication and an install script (REQ-018). The plan is in `docs/desktop-and-server.md`.
 
 ## Out of scope
 

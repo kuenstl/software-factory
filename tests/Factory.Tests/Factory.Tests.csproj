@@ -6,29 +6,56 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <!--
-    Coverage gate (QUAL-011, ADR-0024). Off by default so a plain `dotnet test` stays fast;
-    `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` measures src/ and fails below the thresholds.
+    Coverage gate (QUAL-011, ADR-0024, ADR-0029). Off by default so a plain `dotnet test` stays fast;
+    `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` measures src/ with coverlet's VSTest
+    collector (coverage.runsettings) and fails below the thresholds. The collector writes its hits
+    when the run ends, inside the test host; coverlet.msbuild wrote them at process exit, which VSTest
+    may cut short, and then lost a whole module (ADR-0029).
     Thresholds ratchet: raise them when coverage rises, never lower them to go green.
-    Left out: EF Core migrations (scaffolded) and compiler/source-generated code ([GeneratedRegex], Razor).
   -->
   <PropertyGroup>
-    <Include>[Factory.Core]*,[Factory.Persistence]*,[Factory.Connectors]*,[Factory.Executors]*,[Factory.Web]*</Include>
-    <ExcludeByFile>**/Migrations/*.cs</ExcludeByFile>
-    <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
-    <Threshold>94,85</Threshold>
-    <ThresholdType>line,branch</ThresholdType>
-    <ThresholdStat>total</ThresholdStat>
-    <CoverletOutputFormat>cobertura</CoverletOutputFormat>
-    <CoverletOutput>$(MSBuildThisFileDirectory)../../TestResults/coverage/</CoverletOutput>
+    <CoverageLineThreshold>94</CoverageLineThreshold>
+    <CoverageBranchThreshold>85</CoverageBranchThreshold>
+    <CoverageReport>$(MSBuildThisFileDirectory)../../TestResults/coverage/coverage.cobertura.xml</CoverageReport>
+    <CoverageRunDirectory>$(MSBuildThisFileDirectory)../../TestResults/coverage-run/</CoverageRunDirectory>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CollectCoverage)' == 'true'">
+    <VSTestCollect>XPlat Code Coverage</VSTestCollect>
+    <VSTestSetting>$(MSBuildThisFileDirectory)coverage.runsettings</VSTestSetting>
+    <VSTestResultsDirectory>$(CoverageRunDirectory)</VSTestResultsDirectory>
+  </PropertyGroup>
+  <!-- One report per run: the collector writes into a new GUID folder each time. -->
+  <Target Name="CleanCoverageRun" BeforeTargets="VSTest" Condition="'$(CollectCoverage)' == 'true'">
+    <RemoveDir Directories="$(CoverageRunDirectory)" />
+  </Target>
+  <Target Name="CoverageGate" AfterTargets="VSTest" Condition="'$(CollectCoverage)' == 'true'">
+    <ItemGroup>
+      <CoverageRunReport Include="$(CoverageRunDirectory)**/coverage.cobertura.xml" />
+    </ItemGroup>
+    <Error Condition="'@(CoverageRunReport)' == ''" Text="No coverage report under $(CoverageRunDirectory): the coverage collector did not run." />
+    <Error Condition="'@(CoverageRunReport->Count())' != '1'" Text="More than one coverage report under $(CoverageRunDirectory): @(CoverageRunReport)" />
+    <Copy SourceFiles="@(CoverageRunReport)" DestinationFiles="$(CoverageReport)" />
+    <XmlPeek XmlInputPath="$(CoverageReport)" Query="/coverage/@line-rate">
+      <Output TaskParameter="Result" PropertyName="CoverageLineRate" />
+    </XmlPeek>
+    <XmlPeek XmlInputPath="$(CoverageReport)" Query="/coverage/@branch-rate">
+      <Output TaskParameter="Result" PropertyName="CoverageBranchRate" />
+    </XmlPeek>
+    <PropertyGroup>
+      <CoverageLine>$([System.Math]::Round($([MSBuild]::Multiply($(CoverageLineRate), 100)), 2))</CoverageLine>
+      <CoverageBranch>$([System.Math]::Round($([MSBuild]::Multiply($(CoverageBranchRate), 100)), 2))</CoverageBranch>
+    </PropertyGroup>
+    <Message Importance="High" Text="Coverage of src/: $(CoverageLine)% line (gate $(CoverageLineThreshold)%), $(CoverageBranch)% branch (gate $(CoverageBranchThreshold)%). Report: $(CoverageReport)" />
+    <Error Condition="$(CoverageLine) &lt; $(CoverageLineThreshold)" Text="The total line coverage $(CoverageLine)% is below the specified $(CoverageLineThreshold)% (QUAL-011)." />
+    <Error Condition="$(CoverageBranch) &lt; $(CoverageBranchThreshold)" Text="The total branch coverage $(CoverageBranch)% is below the specified $(CoverageBranchThreshold)% (QUAL-011)." />
+  </Target>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Reqnroll.xUnit" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
-    <PackageReference Include="coverlet.msbuild" PrivateAssets="all" />
-    <PackageReference Include="bunit" />
+    <PackageReference Include="coverlet.collector" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Factory.Core\Factory.Core.csproj" />

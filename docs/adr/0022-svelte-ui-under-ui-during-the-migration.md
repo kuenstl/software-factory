@@ -1,6 +1,6 @@
 # ADR-0022: The Svelte UI is served under /ui/ while the Blazor pages remain
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0028
 - **Date:** 2026-12-07
 - **Requirements:** REQ-020, REQ-019, QUAL-004
 

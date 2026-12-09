@@ -3,7 +3,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of WebUi.feature (REQ-020): the backend serves the built Svelte UI under /ui/.</summary>
+/// <summary>Step bindings of WebUi.feature (REQ-020): the backend serves the built Svelte UI at the root.</summary>
 [Binding]
 public sealed class WebUiSteps(DemoContext demo)
 {
@@ -75,17 +75,19 @@ public sealed class WebUiSteps(DemoContext demo)
     Assert.Equal(BuiltIndex, await demo.Response.Content.ReadAsStringAsync());
   }
 
-  [Then("^every page of the Blazor UI has a page under ui/src/routes$")]
-  public void ThenEveryBlazorPageHasAUiRoute() =>
-    Assert.Empty(UiSource.BlazorPages().Except(UiSource.RouteSections()));
+  [Then("^the backend has no pages of its own$")]
+  public void ThenTheBackendHasNoPages() => Assert.Empty(UiSource.BackendPages());
 
-  [Then("^the UI links every page of the Blazor UI inside itself$")]
-  public void ThenTheUiLinksEveryPageInsideItself() =>
-    Assert.Empty(UiSource.BlazorPages().Except(UiSource.PortedPages()));
+  [Then("^ui/src/routes has the pages (.+)$")]
+  public void ThenTheUiHasThePages(string pages)
+  {
+    var expected = pages.Split([", ", " and "], StringSplitOptions.None).Select(p => p.TrimStart('/'));
+    Assert.Empty(expected.Except(UiSource.RouteSections()));
+  }
 
-  [Then("^every page the UI links inside itself is opened by a spec under ui/e2e$")]
+  [Then("^every page under ui/src/routes is opened by a spec under ui/e2e$")]
   public void ThenEveryPageHasAnEndToEndTest() =>
-    Assert.Empty(UiSource.PortedPages().Except(UiSource.EndToEndPages()));
+    Assert.Empty(UiSource.RouteSections().Except(UiSource.EndToEndPages()));
 
   [Then("^no file under ui/src renders HTML from data$")]
   public void ThenNoFileRendersHtml() => Assert.Empty(UiSource.FilesRenderingHtml());

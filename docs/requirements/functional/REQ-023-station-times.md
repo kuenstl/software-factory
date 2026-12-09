@@ -16,7 +16,7 @@ As a team, I want to see how long tickets wait and work at each station of the f
 4. The station with the longest median lead time is marked as the bottleneck.
 5. The times come from timestamps the factory already stores; negative spans (clock skew, an executor reporting more than the run took) count as zero.
 6. Without finished runs the page says there is nothing to measure yet.
-7. The station times are available as JSON at `GET /api/stations` (REQ-019) with durations already formatted, and the Svelte UI has the page at `/ui/stations` (REQ-020).
+7. The station times are available as JSON at `GET /api/stations` (REQ-019) with durations already formatted, and the UI has the page at `/stations` (REQ-020).
 
 ### Out of scope
 

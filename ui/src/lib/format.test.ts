@@ -79,7 +79,7 @@ describe('format', () => {
 });
 
 describe('refinement', () => {
-  it('refinementLabel_WhenGivenEachState_ShouldNameItLikeTheBlazorPage', () => {
+  it('refinementLabel_WhenGivenEachState_ShouldNameIt', () => {
     expect([null, 'Grilling', 'Drafted', 'Approved'].map((s) => refinementLabel(s as RefinementState | null))).toEqual([
       'Not refined',
       'In conversation',

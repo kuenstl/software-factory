@@ -6,7 +6,8 @@ the background, and keep hosting the same thing on a Windows Server. Decisions:
 [ADR-0019](adr/0019-spa-ui-over-a-json-api.md),
 [ADR-0020](adr/0020-desktop-app-with-tauri-and-a-backend-sidecar.md),
 [ADR-0021](adr/0021-hosting-on-windows-server.md),
-[ADR-0022](adr/0022-svelte-ui-under-ui-during-the-migration.md). Requirements:
+[ADR-0022](adr/0022-svelte-ui-under-ui-during-the-migration.md),
+[ADR-0028](adr/0028-svelte-ui-at-the-root-without-blazor.md). Requirements:
 [REQ-017](requirements/functional/REQ-017-desktop-app-and-installer.md),
 [REQ-018](requirements/functional/REQ-018-server-hosting.md),
 [REQ-019](requirements/functional/REQ-019-web-api.md),
@@ -36,31 +37,27 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
 | --- | --- | --- |
 | Decisions | ADR-0006 Blazor Server; brief: laptop only, no login | ADR-0019..0021 (done) |
 | Backend API | none: pages inject services and the database | JSON API under `/api` (done, REQ-019); SignalR hub for live updates |
-| UI | Blazor pages with logic inline | SvelteKit SPA in `ui/` (every page under `/ui/`; Blazor still at `/`) |
+| UI | Blazor pages with logic inline | SvelteKit SPA in `ui/`, served at `/` (done; Blazor removed, ADR-0028) |
 | Hosting | Kestrel on localhost, demo sign-in | Desktop: loopback, per-start token, Host check, CORS for Tauri only. Server: Windows Service, HTTPS, Negotiate + AD group |
 | Real mode | `Factory:Mode` other than Demo throws (milestone 9) | DPAPI secrets providers, real connectors wired; needed for any real install |
 | Packaging | `dotnet run` | self-contained single-file backend, Tauri app with sidecar, NSIS installer; server install script |
-| Tests | acceptance steps read HTML | steps read the API (started: `WebApi.feature`); Vitest and Playwright for `ui/` (both running) |
+| Tests | acceptance steps read HTML | steps read the API (done); Vitest and Playwright for `ui/` (both running) |
 
 ## Phases
 
 1. **API next to Blazor (done).** `Factory.Web/Api/*`: one file per area, records in
    `ApiContracts.cs`, sign-in on every endpoint, `X-Factory-Request` on writes,
-   problem details for refusals. Pages and API share `TicketQueries` and
+   problem details for refusals. The queries live in `TicketQueries` and
    `RunQueries`. Next: a SignalR hub for the refinement chat and night progress;
    OpenAPI document and generated TypeScript types.
-2. **Svelte UI (started, REQ-020).** `ui/` with SvelteKit 3, TypeScript and
-   `adapter-static` (SPA fallback). Routes as today: `/`, `/refinement`,
-   `/refinement/[key]`, `/runs`, `/review`, `/morning-report/[date]`, `/audit`,
-   `/health`. The layout imports `wwwroot/app.css` (tokens, fonts, `DESIGN.md`). Text
-   from tickets, PRs and diffs as text only. `npm run build` writes into
-   `wwwroot/ui`; `dotnet build -p:BuildUi=true` runs it first. The backend serves it
-   under `/ui/` (`Hosting/WebUi.cs`) next to the Blazor pages; links to a page the
-   UI does not have yet go to the Blazor page (`ui/src/lib/routes.ts`).
-   Done: layout and navigation, overview, refinement list and chat, run planner,
-   morning report, review board, health, audit log. A scenario in `WebUi.feature`
-   fails when a Blazor page has no Svelte page or is missing from `PORTED_PAGES`.
-   The review board has a review-first diff view the Blazor page lacks (REQ-026, ADR-0026).
+2. **Svelte UI (done, REQ-020).** `ui/` with SvelteKit 3, TypeScript and
+   `adapter-static` (SPA fallback). Routes: `/`, `/refinement`, `/refinement/[key]`,
+   `/runs`, `/morning-report/[[night]]`, `/review`, `/stations`, `/health`, `/audit`.
+   The layout imports `ui/src/styles/app.css` (tokens, fonts, `DESIGN.md`). Text from
+   tickets, PRs and diffs as text only. `npm run build` writes into `wwwroot/ui`;
+   `dotnet build -p:BuildUi=true` runs it first. The backend serves it
+   (`Hosting/WebUi.cs`); until phase 6 that was under `/ui/` next to the Blazor pages
+   (ADR-0022). The review board has a review-first diff view (REQ-026, ADR-0026).
    Playwright drives the built UI in Chromium against the backend in demo mode
    (`npm run e2e`, `ui/e2e/`, ADR-0027): every page, and a demo day from refinement
    to posted review findings; CI runs it in the `ui` job.
@@ -74,7 +71,9 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    first-run wizard (git, mode, tokens, night window, logon task via `schtasks`);
    `deploy/windows-server/install.ps1` and `uninstall.ps1`; `docs/setup-dev-pc.md`
    and `docs/setup-windows-server.md`.
-6. **Remove Blazor** once the Svelte UI and Playwright cover every page.
+6. **Remove Blazor (done, ADR-0028).** The Razor components, bUnit and the static web
+   assets are gone; the backend serves the UI at `/` (base path `''`, no `PORTED_PAGES`), the
+   stylesheet and fonts live in `ui/src/styles`, and every acceptance step reads the API.
 
 ## Prerequisites on a dev PC, by role
 

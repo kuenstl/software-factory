@@ -43,7 +43,7 @@ export function clock(time: string): string {
   return time.slice(0, 5);
 }
 
-/** 12345 → "12,345", as the Blazor page wrote it. */
+/** 12345 → "12,345". */
 export function thousands(n: number): string {
   return n.toLocaleString('en-US');
 }
@@ -63,7 +63,7 @@ export function countRuns(rows: ReportRow[], ...statuses: RunStatus[]): number {
   return rows.filter((r) => statuses.includes(r.run.status)).length;
 }
 
-/** The refinement state on the refinement pages, as the Blazor pages named it. */
+/** The refinement state as the refinement pages name it. */
 export function refinementLabel(state: RefinementState | null): string {
   switch (state) {
     case null:

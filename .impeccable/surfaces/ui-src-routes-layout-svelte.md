@@ -1,13 +1,13 @@
 ---
 version: 1
-slug: "src-factory-web-components-layout-mainlayout-razor"
-primary_target: "src/Factory.Web/Components/Layout/MainLayout.razor"
-related_targets: ["src/Factory.Web/wwwroot/app.css"]
+slug: "ui-src-routes-layout-svelte"
+primary_target: "ui/src/routes/+layout.svelte"
+related_targets: ["ui/src/styles/app.css"]
 ---
 
 # Operator UI (app shell and all pages)
 
-Scope: the whole Blazor operator UI. Mode: Operate. Users: C# developers at a desk and on a workshop projector.
+Scope: the whole operator UI (the Svelte UI in ui/; until ADR-0028 the Blazor pages). Mode: Operate. Users: C# developers at a desk and on a workshop projector.
 Redesign 2026-11-20: the user rejected the boxed, outlined, heavy-ruled look as old-fashioned; only the Künstl green is kept. Wanted: clean, modern, functional; light app with green accents; balanced density.
 
 ## Direction contract
