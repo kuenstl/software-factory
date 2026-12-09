@@ -13,6 +13,13 @@ Feature: Real mode
     Given the factory starts in real mode as a desktop backend
     Then the health page says the tickets could not be synced because "jira-token" is not configured
 
+  Scenario: A Jira that does not answer does not keep the backend from starting
+    Given real mode waits at most 0.05 seconds for the ticket sync at start
+    And Jira does not answer
+    When the factory starts
+    Then the factory is running
+    And the health page says the tickets could not be synced because "Jira did not answer within 0.05 s"
+
   Scenario Outline: Real mode refuses an unsafe or incomplete setup
     Given real mode is configured with <setting> set to "<value>"
     When the factory starts

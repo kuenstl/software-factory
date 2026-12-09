@@ -1,6 +1,10 @@
+using System.Globalization;
 using System.Net.Http.Json;
+using Factory.Core.Domain;
+using Factory.Core.Ports;
 using Factory.Tests.Support;
 using Factory.Web.Api;
+using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
@@ -20,6 +24,19 @@ public sealed class RealModeSteps : IDisposable
 
   [When("the factory starts")]
   public void WhenTheFactoryStarts() => _start = Record.Exception(() => _app.Services);
+
+  [Given("real mode waits at most {double} seconds for the ticket sync at start")]
+  public void GivenAStartupSyncTimeout(double seconds) =>
+    _app.Settings["Factory:StartupSyncTimeout"] = TimeSpan.FromSeconds(seconds).ToString("c", CultureInfo.InvariantCulture);
+
+  [Given("Jira does not answer")]
+  public void GivenJiraDoesNotAnswer() => _app.ExtraServices = s => s.AddSingleton<IIssueTracker, SilentJira>();
+
+  [Then("the factory is running")]
+  public void ThenTheFactoryIsRunning() => Assert.Null(_start);
+
+  [Then("the health page says the tickets could not be synced because {string}")]
+  public async Task ThenTheSyncFailedBecause(string error) => Assert.Equal(error, (await HealthAsync()).TicketSync?.Error);
 
   [Then("the start stops naming {string}")]
   public void ThenTheStartStopsNaming(string named) =>
@@ -49,4 +66,20 @@ public sealed class RealModeSteps : IDisposable
     (await _app.CreateSignedInClient().GetFromJsonAsync<HealthDto>("/api/health", WebApiSteps.Json))!;
 
   public void Dispose() => _app.Dispose();
+
+  /// <summary>A Jira behind a VPN that is not up yet: every call waits until it is cancelled.</summary>
+  private sealed class SilentJira : IIssueTracker
+  {
+    public async Task<IReadOnlyList<Issue>> ListIssuesAsync(string projectKey, CancellationToken ct = default)
+    {
+      await Task.Delay(Timeout.Infinite, ct);
+      return [];
+    }
+
+    public Task<Issue?> GetIssueAsync(string key, CancellationToken ct = default) => throw new NotSupportedException();
+
+    public Task<IssueComment> AddCommentAsync(string issueKey, string body, CancellationToken ct = default) => throw new NotSupportedException();
+
+    public Task<Issue> CreateSubTaskAsync(string parentKey, string summary, string description, CancellationToken ct = default) => throw new NotSupportedException();
+  }
 }

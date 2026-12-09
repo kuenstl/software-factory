@@ -14,7 +14,7 @@ As a developer, I want to start the factory against our real Jira, Bitbucket and
 2. Real mode needs a hosting that signs people in. With `Factory:Hosting=Laptop`, which signs in every request from this machine as the demo user, the start stops.
 3. Real mode reads the tokens only from the protected secret store (`Factory:Secrets=Protected`, QUAL-005). With the `FACTORY_SECRET_*` environment variables the start stops.
 4. Real mode needs the Copilot SDK executor (`Factory:Executors:CopilotSdk:Enabled`), because the refinement chat and the review need its agent. Without it the start stops. On a desktop backend the TeamCityExecutor is refused too, because TeamCity agents cannot reach a loopback backend for their bundle (ADR-0030).
-5. A start that stops names every problem of the setup at once. A Jira that cannot be reached at start, or a token that is not stored yet, does not stop the start: the last ticket snapshots stay, and the health page shows why the sync failed. After a good sync it shows how many tickets were synced, and when.
+5. A start that stops names every problem of the setup at once. A Jira problem at start does not stop the start: Jira cannot be reached, answers with an error or with something that is not Jira's JSON (e.g. a sign-in page), or does not answer within `Factory:StartupSyncTimeout` (10 s by default). The same holds for a token that is not stored or cannot be decrypted. The last ticket snapshots stay, and the health page shows why the sync failed. After a good sync it shows how many tickets were synced, and when.
 
 ### Business rules
 

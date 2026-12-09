@@ -1,5 +1,7 @@
+using Factory.Core;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
 
@@ -22,7 +24,8 @@ public static class FactoryStartup
     }
 
     var sync = app.Services.GetRequiredService<TicketSync>();
-    if (!await sync.TrySyncAsync(SystemActor))
+    var timeout = app.Services.GetRequiredService<IOptions<FactoryOptions>>().Value.StartupSyncTimeout;
+    if (!await sync.TrySyncAsync(SystemActor, timeout))
     {
       app.Logger.LogWarning("Tickets could not be synced from Jira at start: {Error}", sync.Last?.Error);
     }

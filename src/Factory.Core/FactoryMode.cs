@@ -78,6 +78,12 @@ public class FactoryOptions
   /// <summary>The branch runs start from and pull requests target.</summary>
   public string BaseBranch { get; set; } = "main";
 
+  /// <summary>
+  /// How long the ticket sync at start may take before the backend listens anyway (REQ-031 AC5):
+  /// a Jira that does not answer must not keep the app from opening.
+  /// </summary>
+  public TimeSpan StartupSyncTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
   /// <summary>Whether the night scheduler ticks on its own (REQ-004). Tests turn it off and tick by hand.</summary>
   public bool SchedulerEnabled { get; set; } = true;
 

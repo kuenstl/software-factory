@@ -34,11 +34,20 @@ answer at start.
     agent. The demo agents' canned answers would look real.
   - **the TeamCityExecutor is on behind a desktop backend.** TeamCity agents cannot
     reach a loopback backend for their bundle (ADR-0030).
-- A Jira that cannot be reached at start, or a token that is not stored yet, does not
-  stop the start. `TicketSync.TrySyncAsync` keeps the last snapshots and records the
-  error. The health page shows the last sync: its count or its error. Only connector,
-  HTTP, missing-secret and timeout errors are caught. Any other error is a bug and still
-  stops the start.
+- A Jira problem at start does not stop the start. `TicketSync.TrySyncAsync` keeps the
+  last snapshots and records the error, and the health page shows the last sync: its
+  count or its error. It catches:
+  - connector errors, including a 200 whose body is not JSON, which `RestCalls` now
+    reports as a connector error;
+  - HTTP errors, a 404 (`KeyNotFoundException`) and HttpClient's timeout;
+  - a token that is missing or cannot be decrypted (`SecretUnreadableException`).
+
+  Any other error is a bug and still stops the start.
+- The sync at start may take at most `Factory:StartupSyncTimeout` (10 s), because the
+  backend only listens after it. A bounded wait keeps demo mode and the tests
+  deterministic: their tickets are there when the first page loads. A sync in the
+  background after the host has started would open the app at once, but every caller
+  would then have to handle tickets that are not there yet.
 
 ## Alternatives
 

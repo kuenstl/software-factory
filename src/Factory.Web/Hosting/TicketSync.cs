@@ -27,24 +27,47 @@ public sealed class TicketSync(
   public TicketSyncStatus? Last { get; private set; }
 
   /// <summary>
-  /// Like <see cref="SyncAsync"/>, but a Jira that cannot be reached or a missing token leaves the
-  /// snapshots as they are and is reported in <see cref="Last"/> instead of thrown (REQ-031 AC5).
+  /// Like <see cref="SyncAsync"/>, but a Jira that cannot be reached, answers with an error or does
+  /// not answer within <paramref name="timeout"/>, and a token that is missing or cannot be read,
+  /// leave the snapshots as they are and are reported in <see cref="Last"/> instead of thrown
+  /// (REQ-031 AC5). Any other error is a bug and is thrown.
   /// </summary>
   /// <returns>Whether the sync succeeded.</returns>
-  public async Task<bool> TrySyncAsync(string actor, CancellationToken ct = default)
+  public async Task<bool> TrySyncAsync(string actor, TimeSpan? timeout = null, CancellationToken ct = default)
   {
+    using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    if (timeout is { } after)
+    {
+      limit.CancelAfter(after);
+    }
+
     try
     {
-      await SyncAsync(actor, ct);
+      await SyncAsync(actor, limit.Token);
       return true;
     }
-    catch (Exception e) when (e is ConnectorException or HttpRequestException or SecretNotFoundException
-      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+    catch (OperationCanceledException) when (!ct.IsCancellationRequested && limit.IsCancellationRequested)
+    {
+      return Failed($"Jira did not answer within {timeout!.Value.TotalSeconds:0.##} s");
+    }
+    catch (Exception e) when (!ct.IsCancellationRequested && IsJiraOrTokenProblem(e))
     {
       // The messages name the system, the status and the secret, never a token.
-      Last = new TicketSyncStatus(time.GetUtcNow(), null, e.Message);
-      return false;
+      return Failed(e.Message);
     }
+  }
+
+  /// <summary>What a sync may run into that is not the factory's fault.</summary>
+  private static bool IsJiraOrTokenProblem(Exception e) =>
+    e is ConnectorException or HttpRequestException or KeyNotFoundException
+      or SecretNotFoundException or SecretUnreadableException
+      // HttpClient's own timeout.
+      or TaskCanceledException;
+
+  private bool Failed(string error)
+  {
+    Last = new TicketSyncStatus(time.GetUtcNow(), null, error);
+    return false;
   }
 
   /// <returns>The number of tickets synced.</returns>

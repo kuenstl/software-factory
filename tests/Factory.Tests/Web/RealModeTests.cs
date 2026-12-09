@@ -86,6 +86,41 @@ public sealed class RealModeTests
     Assert.Equal((false, null, "Jira: GET /rest/api/2/search failed with 503", before), (synced, sync.Last!.Tickets, sync.Last.Error, await TicketCountAsync(app)));
   }
 
+  public static TheoryData<Exception> JiraAndTokenProblems() => new()
+  {
+    // A base URL without Jira's context path, or a proxy that answers 404 during maintenance.
+    new KeyNotFoundException("Project ACME does not exist"),
+    new Factory.Core.Secrets.SecretUnreadableException("jira-token", "it was stored by another user or with a lost key ring"),
+    new Factory.Core.Secrets.SecretNotFoundException("jira-token"),
+    new HttpRequestException("Name or service not known (jira.example.test:443)"),
+  };
+
+  [Theory]
+  [MemberData(nameof(JiraAndTokenProblems))]
+  public async Task TrySyncAsync_WhenJiraOrTheTokenIsTheProblem_ShouldReportIt(Exception problem)
+  {
+    var jira = new SwitchableJira();
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IIssueTracker>(sp => jira.Wrap(DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()))) };
+    var sync = app.Services.GetRequiredService<TicketSync>();
+    jira.Failure = problem;
+
+    Assert.False(await sync.TrySyncAsync("test"));
+    Assert.Equal(problem.Message, sync.Last!.Error);
+  }
+
+  [Fact]
+  public async Task TrySyncAsync_WhenJiraDoesNotAnswerInTime_ShouldReportTheTimeout()
+  {
+    // A Jira behind a VPN that is not up yet: the backend must listen anyway (REQ-031 AC5).
+    var jira = new SwitchableJira();
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IIssueTracker>(sp => jira.Wrap(DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()))) };
+    var sync = app.Services.GetRequiredService<TicketSync>();
+    jira.Hangs = true;
+
+    Assert.False(await sync.TrySyncAsync("test", TimeSpan.FromMilliseconds(50)));
+    Assert.Equal("Jira did not answer within 0.05 s", sync.Last!.Error);
+  }
+
   [Fact]
   public async Task TrySyncAsync_WhenJiraAnswers_ShouldReportTheCount()
   {
@@ -117,7 +152,7 @@ public sealed class RealModeTests
     await cancelled.CancelAsync();
     jira.Failure = new TaskCanceledException();
 
-    await Assert.ThrowsAsync<TaskCanceledException>(() => sync.TrySyncAsync("test", cancelled.Token));
+    await Assert.ThrowsAsync<TaskCanceledException>(() => sync.TrySyncAsync("test", ct: cancelled.Token));
   }
 
   [Fact]
@@ -143,12 +178,22 @@ public sealed class RealModeTests
   {
     public Exception? Failure { get; set; }
 
+    /// <summary>Listing the issues waits until it is cancelled.</summary>
+    public bool Hangs { get; set; }
+
     public IIssueTracker Wrap(IIssueTracker inner) => new Tracker(inner, this);
 
     private sealed class Tracker(IIssueTracker inner, SwitchableJira owner) : IIssueTracker
     {
-      public Task<IReadOnlyList<Issue>> ListIssuesAsync(string projectKey, CancellationToken ct = default) =>
-        owner.Failure is { } failure ? Task.FromException<IReadOnlyList<Issue>>(failure) : inner.ListIssuesAsync(projectKey, ct);
+      public async Task<IReadOnlyList<Issue>> ListIssuesAsync(string projectKey, CancellationToken ct = default)
+      {
+        if (owner.Hangs)
+        {
+          await Task.Delay(Timeout.Infinite, ct);
+        }
+
+        return owner.Failure is { } failure ? throw failure : await inner.ListIssuesAsync(projectKey, ct);
+      }
 
       public Task<Issue?> GetIssueAsync(string key, CancellationToken ct = default) => inner.GetIssueAsync(key, ct);
 

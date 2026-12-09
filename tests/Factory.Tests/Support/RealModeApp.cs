@@ -1,6 +1,7 @@
 using Factory.Web.Hosting.Desktop;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Factory.Tests.Support;
@@ -17,6 +18,9 @@ public sealed class RealModeApp : WebApplicationFactory<Program>
 
   /// <summary>Settings that replace the defaults below, e.g. <c>Factory:Hosting=Laptop</c>.</summary>
   public Dictionary<string, string> Settings { get; } = [];
+
+  /// <summary>Last changes to the services, e.g. a Jira that never answers.</summary>
+  public Action<IServiceCollection>? ExtraServices { get; set; }
 
   protected override void ConfigureWebHost(IWebHostBuilder builder)
   {
@@ -44,6 +48,7 @@ public sealed class RealModeApp : WebApplicationFactory<Program>
       builder.UseSetting(key, value);
     }
 
+    builder.ConfigureTestServices(services => ExtraServices?.Invoke(services));
     builder.UseEnvironment("Development");
   }
 
