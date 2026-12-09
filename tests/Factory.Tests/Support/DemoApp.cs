@@ -1,9 +1,12 @@
 using Factory.Core.Review;
 using Factory.Executors.Fake;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Factory.Tests.Support;
 
@@ -23,6 +26,18 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   /// Null means laptop hosting.
   /// </summary>
   public string? DesktopStateDirectory { get; init; }
+
+  /// <summary>
+  /// Server hosting (REQ-018) for this AD group, with <see cref="TestWindowsSignIn"/> in place of
+  /// Negotiate. Null means laptop hosting.
+  /// </summary>
+  public string? ServerGroup { get; init; }
+
+  /// <summary>Server settings left out on purpose, e.g. <c>Factory:Server:AllowedGroup</c>.</summary>
+  public HashSet<string> MissingServerSettings { get; } = [];
+
+  /// <summary>The Windows user every client of a server is signed in as, and their groups; null is anonymous.</summary>
+  public (string User, string[] Groups)? WindowsUser { get; set; }
 
   /// <summary><c>Factory:Secrets</c>, e.g. <c>Protected</c> (QUAL-005).</summary>
   public string? Secrets { get; init; }
@@ -45,6 +60,12 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     {
       services.AddSingleton<TimeProvider>(Time);
       services.AddSingleton<IHunkReviewer>(new RecordingHunkReviewer(new DemoHunkReviewer(), ReviewerRequests));
+      if (ServerGroup is not null)
+      {
+        services.AddAuthentication(TestWindowsSignIn.SchemeName)
+          .AddScheme<AuthenticationSchemeOptions, TestWindowsSignIn>(TestWindowsSignIn.SchemeName, null);
+      }
+
       ExtraServices?.Invoke(services);
     });
     // Tests tick the night runner by hand.
@@ -56,6 +77,23 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     {
       builder.UseSetting("Factory:Hosting", "Desktop");
       builder.UseSetting("Factory:StateDirectory", DesktopStateDirectory);
+    }
+
+    if (ServerGroup is not null)
+    {
+      var server = new Dictionary<string, string>
+      {
+        ["Factory:Hosting"] = "Server",
+        ["Factory:Secrets"] = "Protected",
+        ["Factory:Server:AllowedGroup"] = ServerGroup,
+        // TestServer never starts Kestrel, so the certificate is never looked up.
+        ["Factory:Server:CertificateThumbprint"] = "0000000000000000000000000000000000000000",
+        ["Factory:Server:KeyProtectionDescriptor"] = "SID=S-1-5-32-544",
+      };
+      foreach (var (key, value) in server.Where(s => !MissingServerSettings.Contains(s.Key)))
+      {
+        builder.UseSetting(key, value);
+      }
     }
 
     if (Secrets is not null)
@@ -82,6 +120,29 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   }
 
   public string DataDirectory => _data.Path;
+
+  protected override IHost CreateHost(IHostBuilder builder)
+  {
+    var host = base.CreateHost(builder);
+    if (ServerGroup is not null)
+    {
+      // Negotiate answers every request itself and needs Kestrel's connection items, which
+      // TestServer has not; TestWindowsSignIn signs people in instead.
+      host.Services.GetRequiredService<IAuthenticationSchemeProvider>().RemoveScheme(NegotiateDefaults.AuthenticationScheme);
+    }
+
+    return host;
+  }
+
+  protected override void ConfigureClient(HttpClient client)
+  {
+    base.ConfigureClient(client);
+    if (WindowsUser is var (user, groups))
+    {
+      client.DefaultRequestHeaders.Add(TestWindowsSignIn.UserHeader, user);
+      client.DefaultRequestHeaders.Add(TestWindowsSignIn.GroupsHeader, string.Join(',', groups));
+    }
+  }
 
   protected override void Dispose(bool disposing)
   {

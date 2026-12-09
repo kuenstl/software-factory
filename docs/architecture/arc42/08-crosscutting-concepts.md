@@ -16,11 +16,13 @@
 | `Factory:GitHub:BaseUrl` / `GitUrl` / `TokenSecret` | defaults `https://api.github.com`, `https://github.com`, `github-token`; Enterprise Server: `https://HOSTNAME/api/v3` and `https://HOSTNAME`; pushes go to `{GitUrl}/{owner}/{repo}.git` |
 | `Factory:GitHub:ApiVersion` | `X-GitHub-Api-Version`, default `2026-03-10` |
 | `Factory:TeamCity:BaseUrl` / `TokenSecret` | default secret `teamcity-token` |
+| `Factory:Server:AllowedGroup` / `Port` / `CertificateThumbprint` / `KeyProtectionDescriptor` | server hosting only (REQ-018, ADR-0037): the AD group, the HTTPS port (443), the certificate in `LocalMachine\My`, the DPAPI-NG descriptor of the secret store's keys |
 
 `Factory:Secrets` chooses the store. `Environment` (the default, for development)
 reads `FACTORY_SECRET_<NAME>` variables (e.g. `FACTORY_SECRET_JIRA_TOKEN`).
 `Protected` (ADR-0030) reads `<DataDirectory>/secrets/<name>.secret`, encrypted
-with ASP.NET Core Data Protection (DPAPI for the user on Windows), and is filled
+with ASP.NET Core Data Protection (DPAPI for the user on Windows; on a server DPAPI-NG for
+`Factory:Server:KeyProtectionDescriptor`, REQ-018), and is filled
 with `dotnet run --project src/Factory.Web -- secrets set jira-token`, which takes
 the value on standard input. Tokens are never put in `appsettings.json`. The orchestrator needs `git` on its `PATH`.
 

@@ -19,7 +19,7 @@ As a developer, I want to start the factory against our real Jira, Bitbucket and
 ### Business rules
 
 - Demo mode is unchanged (REQ-001).
-- Server hosting (REQ-018) will be a second hosting for real mode; until then `Factory:Hosting=Server` stops the start.
+- Server hosting (REQ-018) is the second hosting for real mode (ADR-0037).
 
 ### Out of scope
 

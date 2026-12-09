@@ -99,7 +99,7 @@ public sealed class SecretsCommandTests : IDisposable
 
   public void Dispose() => _data.Dispose();
 
-  private Task<int> Run(string input, params string[] args) => SecretsCommand.RunAsync(args, _data.Path, new StringReader(input), _output, _error);
+  private Task<int> Run(string input, params string[] args) => SecretsCommand.RunAsync(args, _data.Path, null, new StringReader(input), _output, _error);
 
   [Fact]
   public async Task RunAsync_WhenSettingFromStandardInput_ShouldStoreItAndListOnlyTheName()

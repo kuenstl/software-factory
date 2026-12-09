@@ -34,6 +34,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `agent/` | The agent script the build-agent executor runs on TeamCity and GitHub Actions (`factory-ai-run.sh`). |
 | `teamcity/` | The TeamCity AI build configuration (Kotlin DSL); setup in `docs/teamcity.md`. |
 | `github-actions/` | The GitHub Actions AI workflow to copy into the product repository; setup in `docs/github-actions.md` (REQ-033). |
+| `deploy/windows-server/` | `install.ps1` and `uninstall.ps1` of server hosting (REQ-018, ADR-0037); guide in `docs/setup-windows-server.md`. Server hosting code: `src/Factory.Web/Hosting/Server/`. |
 | `.github/workflows/` | CI: format check, tests with the coverage gate, demo repository tests (ADR-0024). |
 | `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
 | `PRODUCT.md`, `DESIGN.md` | Product truth and the UI's design system (light UI, Künstl green; ADR-0011). Read `DESIGN.md` before changing a page. |
