@@ -2,6 +2,7 @@ using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Ports;
+using Factory.Core.Secrets;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -21,6 +22,30 @@ public sealed class TicketSync(
   IOptions<FactoryOptions> options)
 {
   public const string AuditAction = "tickets.sync";
+
+  /// <summary>How the last sync ended; <c>null</c> before the first (REQ-031 AC5).</summary>
+  public TicketSyncStatus? Last { get; private set; }
+
+  /// <summary>
+  /// Like <see cref="SyncAsync"/>, but a Jira that cannot be reached or a missing token leaves the
+  /// snapshots as they are and is reported in <see cref="Last"/> instead of thrown (REQ-031 AC5).
+  /// </summary>
+  /// <returns>Whether the sync succeeded.</returns>
+  public async Task<bool> TrySyncAsync(string actor, CancellationToken ct = default)
+  {
+    try
+    {
+      await SyncAsync(actor, ct);
+      return true;
+    }
+    catch (Exception e) when (e is ConnectorException or HttpRequestException or SecretNotFoundException
+      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+    {
+      // The messages name the system, the status and the secret, never a token.
+      Last = new TicketSyncStatus(time.GetUtcNow(), null, e.Message);
+      return false;
+    }
+  }
 
   /// <returns>The number of tickets synced.</returns>
   public async Task<int> SyncAsync(string actor, CancellationToken ct = default)
@@ -48,6 +73,10 @@ public sealed class TicketSync(
 
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(actor, AuditAction, projectKey, $"{tickets.Count} tickets synced from Jira", ct);
+    Last = new TicketSyncStatus(now, tickets.Count, null);
     return tickets.Count;
   }
 }
+
+/// <summary>How a ticket sync ended: the number of tickets, or the error that stopped it.</summary>
+public sealed record TicketSyncStatus(DateTimeOffset At, int? Tickets, string? Error);

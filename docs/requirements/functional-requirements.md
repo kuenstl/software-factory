@@ -33,3 +33,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-027](functional/REQ-027-bug-fix-runs.md) | Bug-fix runs | Implemented | Workshop 2026 |
 | [REQ-028](functional/REQ-028-triage-runs.md) | Triage runs | Implemented | Workshop 2026 |
 | [REQ-029](functional/REQ-029-factory-retrospective.md) | Factory retrospective | Implemented | Workshop 2026 |
+| [REQ-031](functional/REQ-031-real-mode.md) | Real mode | Implemented | 9 |

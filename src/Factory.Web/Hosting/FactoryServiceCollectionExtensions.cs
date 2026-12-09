@@ -118,6 +118,23 @@ public static class FactoryServiceCollectionExtensions
   }
 
   /// <summary>
+  /// Real mode (REQ-031, ADR-0033): the real Jira, Bitbucket and TeamCity clients and the source
+  /// mirror fetched from Bitbucket (<see cref="AddFactoryConnectors"/>), tokens straight from the
+  /// protected store, and the Copilot agent registered by <see cref="AddFactoryCore"/>. No fake,
+  /// canned agent or demo sign-in. A setup <see cref="RealMode"/> refuses stops the start.
+  /// </summary>
+  public static IServiceCollection AddFactoryProduction(this IServiceCollection services, IConfiguration configuration)
+  {
+    RealMode.EnsureCanStart(
+      Bind<FactoryOptions>(configuration, FactoryOptions.Section),
+      Bind<CopilotSdkOptions>(configuration, CopilotSdkOptions.Section),
+      Bind<TeamCityExecutorOptions>(configuration, TeamCityExecutorOptions.Section));
+    services.AddSingleton<ISecretProvider>(sp => sp.GetRequiredService<SecretStoreProvider>().Store);
+    services.AddFactoryConnectors(configuration);
+    return services;
+  }
+
+  /// <summary>
   /// Laptop hosting in demo mode (REQ-001 AC3): every request from this machine is signed in as the
   /// fixed dev user. Desktop hosting signs in with its token instead (<c>DesktopHosting</c>).
   /// </summary>

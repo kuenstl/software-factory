@@ -6,7 +6,10 @@ public enum FactoryMode
   /// <summary>All external systems are in-memory fakes, the executor is the FakeExecutor, a fixed dev user is signed in.</summary>
   Demo,
 
-  /// <summary>Real Jira, Bitbucket and TeamCity, Windows authentication (milestones 2 and 9).</summary>
+  /// <summary>
+  /// Real Jira, Bitbucket and TeamCity and the Copilot agent (REQ-031, ADR-0033). Needs a hosting
+  /// that signs people in and the protected secret store.
+  /// </summary>
   Production,
 }
 
