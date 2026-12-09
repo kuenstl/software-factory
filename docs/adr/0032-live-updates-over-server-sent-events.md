@@ -30,12 +30,19 @@ the query string (`access_token`).
 - The `ChangeFeed` keeps, per subscriber, the areas not read yet and a wake-up signal of
   capacity one: a slow client gets each area once, and its memory stays bounded.
 - The stream ends when the client goes away or the application stops
-  (`IHostApplicationLifetime.ApplicationStopping`), so it never holds up a shutdown.
+  (`IHostApplicationLifetime.ApplicationStopping`), so it never holds up a shutdown. While
+  nothing changes it sends a `ping` event every 15 s (`ChangeFeed.KeepAlive`): proxies such as
+  nginx close a connection that is silent for 60 s, and the UI needs a sign of life to tell a
+  quiet stream from a dead one. An SSE comment would do the same, but
+  `TypedResults.ServerSentEvents` writes only events.
 - The UI reads the stream with `fetch` and a small parser (`ui/src/lib/live.ts`), with the
   same `Authorization` header as every other request, and connects again after 1 s, doubling
-  to at most 30 s. Each load function declares the areas it shows with
-  `depends('factory:<area>')`; a `changed` event calls `invalidate` for that area, and a
-  `ready` after a break calls `invalidateAll`. The sidebar shows "Live" or "Reconnecting…".
+  to at most 30 s, also when the stream has said nothing for 45 s (after a laptop slept, the
+  connection can look open while nothing arrives). Each load function declares the areas it
+  shows with `depends('factory:<area>')`; a `changed` event calls `invalidate` for that area,
+  and every `ready` calls `invalidateAll`, the first one included: the page loaded its data
+  before the stream was subscribed, and a change in between would otherwise stay unseen. The
+  sidebar shows "Live" or "Reconnecting…".
 
 ## Alternatives
 

@@ -13,9 +13,9 @@ As a developer, I want every open page to show what changed in the factory as it
 1. `GET /api/events` is a stream of Server-Sent Events for the signed-in user (REQ-019 AC2). It opens with a `ready` event, then sends a `changed` event whose data is an area when something in that area was saved: `tickets`, `refinements`, `runs`, `reviews` or `audit`. It carries no ticket, refinement or run data; the page reads that through the API as before.
 2. Every save to the factory database announces its areas, whichever service or background job saved it, so a run the night runner finishes is announced like a write of the UI. A save that fails announces nothing.
 3. Changes that arrive faster than a client reads them are merged: each area is sent at most once until the client has read it.
-4. The stream ends when the client goes away or the backend stops; it never keeps the backend from shutting down.
-5. The UI follows the stream in every page's frame with the same sign-in as its other requests (the desktop token in the `Authorization` header, never in the address). On a `changed` event it reads again only the data that depends on that area: the navigation counts and the open page. When the stream breaks, it connects again with a growing delay and reads everything again once it is back.
-6. A live update keeps what the user is typing: the refinement chat replaces its answer and draft only when the refinement itself changed.
+4. The stream ends when the client goes away or the backend stops; it never keeps the backend from shutting down. While nothing changes it sends a `ping` event every 15 seconds, so proxies keep it open and the UI can tell a quiet stream from a dead one.
+5. The UI follows the stream in every page's frame with the same sign-in as its other requests (the desktop token in the `Authorization` header, never in the address). On a `changed` event it reads again only the data that depends on that area: the navigation counts and the open page. Every `ready` reads everything again, because what changed before the stream opened (while the page loaded, or while the stream was broken) is unknown. When the stream breaks, or says nothing for 45 seconds, the UI connects again with a growing delay.
+6. A live update keeps what the user is typing: the refinement chat replaces its answer and draft only when the refinement itself changed, and an example the agent refuses stays as typed even when the refusal's own update arrives before the reply.
 
 ### Out of scope
 

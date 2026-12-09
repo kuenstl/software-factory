@@ -14,12 +14,13 @@
 
   const total = $derived(data.overview?.items.length ?? 0);
 
-  // Live updates (REQ-030): the counts and the open page read again what changed. After a break the
-  // stream cannot say what changed meanwhile, so everything is read again.
+  // Live updates (REQ-030): the counts and the open page read again what changed. Whenever the stream
+  // opens, what changed before (while the page loaded, or while it was broken) is unknown, so
+  // everything is read again.
   let live = $state<LiveState>('connecting');
   onMount(() =>
     follow({
-      onReady: (again) => void (again && invalidateAll()),
+      onReady: () => void invalidateAll(),
       onChange: (area) => void invalidate(areaKey(area)),
       onState: (state) => (live = state)
     })

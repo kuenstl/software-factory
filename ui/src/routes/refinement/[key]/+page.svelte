@@ -77,10 +77,13 @@
 
   async function reply(event: SubmitEvent) {
     event.preventDefault();
+    // Kept before sending: the refusal is saved, and its live update may replace the answer before
+    // the reply comes back (REQ-030 AC6).
+    const typed = answer;
     busy = true;
     problem = null;
     let response: ReplyResponse | undefined;
-    const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer })));
+    const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer: typed })));
     busy = false;
     if (refused !== null || !response) {
       problem = refused;
@@ -94,7 +97,6 @@
 
     // A refused answer keeps what was typed for an example, else offers the agent's suggestion again.
     // The refusal is saved too: its live update must not replace what this shows (REQ-030 AC6).
-    const typed = answer;
     shown = JSON.stringify([ticket.key, response.refinement]);
     show(response.refinement);
     problem = response.problem;

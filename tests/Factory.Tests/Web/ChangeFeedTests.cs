@@ -26,11 +26,11 @@ public sealed class ChangeFeedTests
     using var subscription = feed.Subscribe();
     feed.Publish(["runs"]);
     await using var reader = subscription.ReadAllAsync().GetAsyncEnumerator();
-    Assert.Equal("runs", await NextAsync(reader));
+    Assert.Equal(["runs"], await NextAsync(reader));
 
     feed.Publish(["runs"]);
 
-    Assert.Equal("runs", await NextAsync(reader));
+    Assert.Equal(["runs"], await NextAsync(reader));
   }
 
   [Fact]
@@ -63,12 +63,25 @@ public sealed class ChangeFeedTests
     var feed = new ChangeFeed();
     using var subscription = feed.Subscribe();
     using var stop = new CancellationTokenSource();
-    await using var reader = subscription.ReadAllAsync(stop.Token).GetAsyncEnumerator();
+    await using var reader = subscription.ReadAllAsync(ct: stop.Token).GetAsyncEnumerator();
     var next = reader.MoveNextAsync().AsTask();
 
     await stop.CancelAsync();
 
     Assert.False(await next.WaitAsync(Patience));
+  }
+
+  [Fact]
+  public async Task ReadAllAsync_WhenNothingChangesForAWhile_ShouldSayItWasQuiet()
+  {
+    var feed = new ChangeFeed();
+    using var subscription = feed.Subscribe();
+    await using var reader = subscription.ReadAllAsync(TimeSpan.FromMilliseconds(20)).GetAsyncEnumerator();
+
+    Assert.Empty(await NextAsync(reader));
+
+    feed.Publish(["audit"]);
+    Assert.Equal(["audit"], await NextAsync(reader));
   }
 
   [Fact]
@@ -90,13 +103,13 @@ public sealed class ChangeFeedTests
     await using var reader = subscription.ReadAllAsync().GetAsyncEnumerator();
     while (areas.Count < count)
     {
-      areas.Add(await NextAsync(reader));
+      areas.AddRange(await NextAsync(reader));
     }
 
     return areas;
   }
 
-  private static async Task<string> NextAsync(IAsyncEnumerator<string> reader)
+  private static async Task<IReadOnlyList<string>> NextAsync(IAsyncEnumerator<IReadOnlyList<string>> reader)
   {
     Assert.True(await reader.MoveNextAsync().AsTask().WaitAsync(Patience));
     return reader.Current;

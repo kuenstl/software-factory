@@ -53,57 +53,71 @@ export function parseEvents(text: string): { events: StreamEvent[]; rest: string
 export type LiveState = 'connecting' | 'live' | 'reconnecting';
 
 export interface FollowOptions {
-  /** The stream is open. `again` is true after it broke: what changed meanwhile is unknown. */
-  onReady(again: boolean): void;
+  /**
+   * The stream is open. What changed before it opened (while the page loaded, or while the stream
+   * was broken) is unknown, so the frame reads everything again.
+   */
+  onReady(): void;
   onChange(area: Area): void;
   onState?(state: LiveState): void;
   fetcher?: typeof fetch;
   /** Waits before the next attempt; tests pass one that does not wait. */
   wait?(ms: number, signal: AbortSignal): Promise<void>;
+  /** How long the stream may stay silent before it counts as dead; tests shorten it. */
+  silence?: number;
 }
+
+/**
+ * The backend sends a keep-alive every 15 s (`ChangeFeed.KeepAlive`); a stream silent for three
+ * times that is dead even if the connection looks open, e.g. after the laptop slept (REQ-030 AC5).
+ */
+export const SILENCE = 45_000;
 
 /** The delay before the n-th attempt to connect again (0-based): 1 s, doubling, at most 30 s. */
 export function retryDelay(attempt: number): number {
   return Math.min(30_000, 1000 * 2 ** attempt);
 }
 
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
+/** Waits `ms`, or less when `signal` aborts; leaves no listener behind either way. */
+export function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener('abort', () => {
+    const done = () => {
       clearTimeout(timer);
+      signal.removeEventListener('abort', done);
       resolve();
-    });
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done, { once: true });
   });
 }
 
 /**
  * Follows `/api/events` until the returned function is called. It reads the stream with `fetch`,
  * not `EventSource`, so the desktop token goes in the `Authorization` header and never in the
- * address (REQ-030 AC5). When the stream ends or fails it connects again after `retryDelay`.
+ * address (REQ-030 AC5). When the stream ends, fails or stays silent too long it connects again
+ * after `retryDelay`.
  */
 export function follow(options: FollowOptions): () => void {
   const fetcher = options.fetcher ?? fetch;
   const wait = options.wait ?? sleep;
+  const silence = options.silence ?? SILENCE;
   const stop = new AbortController();
   const signal = stop.signal;
 
   void (async () => {
     let attempt = 0;
-    let connected = false;
     options.onState?.('connecting');
     while (!signal.aborted) {
       let ready = false;
       try {
         const response = await fetcher('/api/events', { headers: { Accept: 'text/event-stream', ...authorization() }, signal });
         if (response.ok && response.body) {
-          for await (const event of readEvents(response.body, signal)) {
+          for await (const event of readEvents(response.body, signal, silence)) {
             if (event.type === 'ready') {
               ready = true;
               attempt = 0;
               options.onState?.('live');
-              options.onReady(connected);
-              connected = true;
+              options.onReady();
             } else if (event.type === 'changed' && isArea(event.data)) {
               options.onChange(event.data);
             }
@@ -126,7 +140,8 @@ export function follow(options: FollowOptions): () => void {
   return () => stop.abort();
 }
 
-async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal): AsyncGenerator<StreamEvent> {
+/** The events of one connection; it ends when the stream ends, is stopped or says nothing for `silence` ms. */
+async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal, silence: number): AsyncGenerator<StreamEvent> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   const cancel = () => void reader.cancel().catch(() => {});
@@ -134,7 +149,9 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
   try {
     let text = '';
     for (;;) {
-      const { done, value } = await reader.read();
+      // Cancelling makes the pending read end, as if the backend had closed the stream.
+      const timer = setTimeout(cancel, silence);
+      const { done, value } = await reader.read().finally(() => clearTimeout(timer));
       if (done) {
         return;
       }

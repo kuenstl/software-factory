@@ -60,6 +60,11 @@ public sealed class LiveUpdatesSteps(DemoContext demo) : IDisposable
     while (missing.Count > 0)
     {
       var item = await NextAsync();
+      if (item.EventType == "ping")
+      {
+        continue;
+      }
+
       Assert.Equal("changed", item.EventType);
       missing.Remove(item.Data);
     }

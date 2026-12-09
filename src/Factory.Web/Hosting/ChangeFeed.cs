@@ -15,6 +15,12 @@ public sealed class ChangeFeed
   private readonly Lock _gate = new();
   private readonly List<Subscription> _subscribers = [];
 
+  /// <summary>
+  /// How long a stream may stay silent before it sends a keep-alive, so proxies keep it open and
+  /// the UI can tell a quiet stream from a dead one (REQ-030 AC4, AC5). Tests shorten it.
+  /// </summary>
+  public TimeSpan KeepAlive { get; init; } = TimeSpan.FromSeconds(15);
+
   /// <summary>Announces areas to every subscriber; an area a subscriber has not read yet is not queued twice (REQ-030 AC3).</summary>
   public void Publish(IEnumerable<string> areas)
   {
@@ -76,17 +82,16 @@ public sealed class ChangeFeed
     private readonly Channel<bool> _signal = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
 
     /// <summary>
-    /// The changed areas as they come, until <paramref name="ct"/> is cancelled; then the sequence
-    /// ends instead of throwing, so a stream ends cleanly when the backend stops.
+    /// The changed areas in batches as they come, until <paramref name="ct"/> is cancelled; then
+    /// the sequence ends instead of throwing, so a stream ends cleanly when the backend stops.
+    /// When nothing changed for <paramref name="quiet"/>, an empty batch says so, for the stream to
+    /// send a keep-alive (REQ-030 AC4). Without <paramref name="quiet"/> it only waits.
     /// </summary>
-    public async IAsyncEnumerable<string> ReadAllAsync([EnumeratorCancellation] CancellationToken ct = default)
+    public async IAsyncEnumerable<IReadOnlyList<string>> ReadAllAsync(TimeSpan? quiet = null, [EnumeratorCancellation] CancellationToken ct = default)
     {
-      while (await WaitAsync(ct))
+      while (await WaitAsync(quiet, ct) is var woken and not Wake.Stopped)
       {
-        foreach (var area in Take())
-        {
-          yield return area;
-        }
+        yield return woken == Wake.Changed ? Take() : [];
       }
     }
 
@@ -112,22 +117,29 @@ public sealed class ChangeFeed
       }
     }
 
-    /// <summary><c>true</c> when there may be areas to take; <c>false</c> once cancelled.</summary>
-    private async Task<bool> WaitAsync(CancellationToken ct)
+    private enum Wake { Changed, Quiet, Stopped }
+
+    private async Task<Wake> WaitAsync(TimeSpan? quiet, CancellationToken ct)
     {
+      using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+      if (quiet is { } after)
+      {
+        timeout.CancelAfter(after);
+      }
+
       try
       {
-        if (!await _signal.Reader.WaitToReadAsync(ct))
+        if (!await _signal.Reader.WaitToReadAsync(timeout.Token))
         {
-          return false;
+          return Wake.Stopped;
         }
 
         _signal.Reader.TryRead(out _);
-        return true;
+        return Wake.Changed;
       }
       catch (OperationCanceledException)
       {
-        return false;
+        return ct.IsCancellationRequested ? Wake.Stopped : Wake.Quiet;
       }
     }
   }

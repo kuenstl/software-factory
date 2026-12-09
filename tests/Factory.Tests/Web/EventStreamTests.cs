@@ -33,6 +33,23 @@ public sealed class EventStreamTests : IDisposable
   }
 
   [Fact]
+  public async Task Events_WhenNothingChanges_ShouldSendKeepAlives()
+  {
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton(new ChangeFeed { KeepAlive = TimeSpan.FromMilliseconds(50) }) };
+    using var response = await OpenAsync(app.CreateClient());
+    var events = SseParser.Create(await response.Content.ReadAsStreamAsync()).EnumerateAsync().GetAsyncEnumerator();
+
+    var types = new List<string>();
+    while (types.Count < 3)
+    {
+      Assert.True(await events.MoveNextAsync().AsTask().WaitAsync(Patience));
+      types.Add(events.Current.EventType);
+    }
+
+    Assert.Equal(["ready", "ping", "ping"], types);
+  }
+
+  [Fact]
   public async Task Events_WhenTheDesktopBackendIsCalledWithItsToken_ShouldOpen()
   {
     using var app = new DemoApp { DesktopStateDirectory = _state.Path };

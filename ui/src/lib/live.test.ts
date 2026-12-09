@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOKEN_KEY } from './api';
-import { areaKey, follow, parseEvents, retryDelay, type Area, type LiveState } from './live';
+import { areaKey, follow, parseEvents, retryDelay, sleep, type Area, type LiveState } from './live';
 
 describe('parseEvents', () => {
   it('parseEvents_WhenWholeEventsArrive_ShouldReadTheirTypeAndData', () => {
@@ -56,14 +56,21 @@ function stream() {
 
 type Stream = ReturnType<typeof stream>;
 
-/** Answers each connection with the next stream, else refuses; records the requests. */
+/**
+ * Answers each connection with the next stream or status; once they are used up, a connection
+ * waits until it is aborted, so the follower does not spin. Records the requests.
+ */
 function fakeServer(streams: (Stream | number)[]) {
   const requests: RequestInit[] = [];
   const fetcher = (async (_url: string, init: RequestInit) => {
     requests.push(init);
     const next = streams.shift();
-    if (next === undefined || typeof next === 'number') {
-      return new Response('', { status: next ?? 503 });
+    if (next === undefined) {
+      return new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))));
+    }
+
+    if (typeof next === 'number') {
+      return new Response('', { status: next });
     }
 
     return new Response(next.body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
@@ -82,7 +89,7 @@ function recorder() {
     log,
     delays,
     states,
-    onReady: (again: boolean) => log.push(again ? 'ready again' : 'ready'),
+    onReady: () => log.push('ready'),
     onChange: (area: Area) => log.push(area),
     onState: (state: LiveState) => states.push(state),
     wait: async (ms: number) => void delays.push(ms)
@@ -107,7 +114,7 @@ describe('follow', () => {
     expect(server.requests[0].headers).toMatchObject({ Accept: 'text/event-stream' });
   });
 
-  it('follow_WhenTheStreamBreaks_ShouldConnectAgainAndSayWhatMayBeMissed', async () => {
+  it('follow_WhenTheStreamBreaks_ShouldConnectAgainAndReportReadyAgain', async () => {
     const first = stream();
     const second = stream();
     const server = fakeServer([first, second]);
@@ -122,7 +129,7 @@ describe('follow', () => {
     await settle();
     stop();
 
-    expect(r.log).toEqual(['ready', 'ready again']);
+    expect(r.log).toEqual(['ready', 'ready']);
     expect(r.delays).toEqual([1000]);
     expect(r.states).toEqual(['connecting', 'live', 'reconnecting', 'live']);
   });
@@ -153,6 +160,43 @@ describe('follow', () => {
     expect(server.requests[0].headers).toMatchObject({ Authorization: 'Bearer secret' });
   });
 
+  it('follow_WhenTheStreamGoesSilent_ShouldConnectAgain', async () => {
+    const first = stream();
+    const second = stream();
+    const server = fakeServer([first, second]);
+    const r = recorder();
+    const stop = follow({ ...r, fetcher: server.fetcher, silence: 30 });
+    first.send('event: ready\ndata: \n\n');
+    second.send('event: ready\ndata: \n\n');
+
+    // The first stream stays open but says nothing, as after the laptop slept.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    stop();
+
+    // On a slow machine the second stream may go silent too before the test stops.
+    expect(server.requests.length).toBeGreaterThanOrEqual(2);
+    expect(r.states.slice(0, 4)).toEqual(['connecting', 'live', 'reconnecting', 'live']);
+  });
+
+  it('follow_WhenKeepAlivesArrive_ShouldStayConnected', async () => {
+    const s = stream();
+    const server = fakeServer([s, stream()]);
+    const r = recorder();
+    const stop = follow({ ...r, fetcher: server.fetcher, silence: 300 });
+    s.send('event: ready\ndata: \n\n');
+
+    // Together longer than the silence, each gap well inside it.
+    for (let i = 0; i < 4; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      s.send('event: ping\ndata: \n\n');
+    }
+    await settle();
+    stop();
+
+    expect(server.requests).toHaveLength(1);
+    expect(r.log).toEqual(['ready']);
+  });
+
   it('follow_WhenStopped_ShouldNotConnectAgain', async () => {
     const s = stream();
     const server = fakeServer([s, stream()]);
@@ -167,5 +211,35 @@ describe('follow', () => {
     expect(server.requests).toHaveLength(1);
     expect(server.requests[0].signal?.aborted).toBe(true);
     expect(r.delays).toEqual([]);
+  });
+});
+
+describe('sleep', () => {
+  /** A signal that counts its listeners. */
+  function countingSignal() {
+    const listeners = new Set<EventListenerOrEventListenerObject>();
+    const signal = {
+      aborted: false,
+      addEventListener: (_: string, listener: EventListenerOrEventListenerObject) => void listeners.add(listener),
+      removeEventListener: (_: string, listener: EventListenerOrEventListenerObject) => void listeners.delete(listener)
+    } as unknown as AbortSignal;
+    return { signal, listeners };
+  }
+
+  it('sleep_WhenTheTimeIsUp_ShouldLeaveNoListenerOnTheSignal', async () => {
+    const { signal, listeners } = countingSignal();
+
+    await sleep(1, signal);
+
+    expect(listeners.size).toBe(0);
+  });
+
+  it('sleep_WhenAborted_ShouldEndAtOnce', async () => {
+    const stop = new AbortController();
+    const slept = sleep(60_000, stop.signal);
+
+    stop.abort();
+
+    await expect(slept).resolves.toBeUndefined();
   });
 });

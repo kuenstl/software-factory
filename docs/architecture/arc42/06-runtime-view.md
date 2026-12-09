@@ -38,4 +38,4 @@ tools, drops the token, runs the tests and returns the patch as artifacts.
 2. A service or the night runner saves to the database. `ChangeFeedInterceptor` reads the entity types of the save before it runs and, once it succeeded, announces their areas (`tickets`, `refinements`, `runs`, `reviews`, `audit`) on the `ChangeFeed`.
 3. Each open stream sends every area it has not sent yet as a `changed` event; areas that pile up are sent once.
 4. The UI calls `invalidate('factory:<area>')`: only the loads that depend on that area (the navigation counts, the open page) read the API again.
-5. When the stream breaks, the UI connects again after 1 s, doubling to at most 30 s, and reads everything again on the next `ready`. The stream ends when the backend stops.
+5. Every `ready` reads everything again, the first one included, so a change between the page's load and the subscription is not lost. While nothing changes the backend sends `ping` every 15 s; when the stream breaks or stays silent for 45 s, the UI connects again after 1 s, doubling to at most 30 s. The stream ends when the backend stops.
