@@ -4,7 +4,7 @@
 
 | Mode | Connectors | Executor | Auth |
 | --- | --- | --- | --- |
-| `Demo` (default) | In-memory fakes seeded from `DemoData` | `FakeExecutor`, `TeamCityExecutor` (fake TeamCity, simulated agent) | Fixed dev user |
+| `Demo` (default) | In-memory fakes seeded from `DemoData` | `FakeExecutor`, `BuildAgentExecutor` (fake TeamCity, simulated agent) | Fixed dev user |
 | `Production` | Real clients (`AddFactoryConnectors`) | Copilot SDK / TeamCity | Windows auth + AD group (milestone 9) |
 
 `Production` still fails at startup with a message until Windows
@@ -26,7 +26,8 @@ ADR-0003). The connectors themselves are wired and tested.
 | Node | Runs |
 | --- | --- |
 | Customer Windows VM | `Factory.Web` (orchestrator, UI, scheduler), SQLite database and data folder, the local source mirror, `git` on `PATH`; the CopilotSdkExecutor runs in this process |
-| TeamCity agent | The AI build configuration from `teamcity/` (Kotlin DSL) and its agent script; setup in [docs/teamcity.md](../../teamcity.md) |
+| TeamCity agent | The AI build configuration from `teamcity/` (Kotlin DSL) and the agent script from `agent/`; setup in [docs/teamcity.md](../../teamcity.md) |
+| GitHub Actions runner (instead, `Factory:BuildServer`) | Self-hosted, labelled `software-factory`; the workflow from `github-actions/` and the same agent script; setup in [docs/github-actions.md](../../github-actions.md) |
 | Developer laptop | Demo mode: `npm run build` in `ui/` once, then `dotnet run --project src/Factory.Web` |
 
 ## Continuous integration

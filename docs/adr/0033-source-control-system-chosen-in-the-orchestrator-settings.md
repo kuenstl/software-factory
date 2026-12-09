@@ -1,6 +1,6 @@
 # ADR-0033: The source control system is chosen in the orchestrator's settings
 
-- **Status:** Accepted
+- **Status:** Accepted; naming superseded by ADR-0034
 - **Date:** 2026-12-09
 - **Requirements:** REQ-031, REQ-015, REQ-021, QUAL-005
 

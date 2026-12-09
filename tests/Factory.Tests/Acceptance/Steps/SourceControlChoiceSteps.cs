@@ -20,7 +20,7 @@ public sealed class SourceControlChoiceSteps : IDisposable
 {
   private readonly Dictionary<string, string?> _settings = new()
   {
-    ["Factory:BitbucketProjectKey"] = "acme",
+    ["Factory:Repository:Owner"] = "acme",
     ["Factory:Jira:BaseUrl"] = "https://jira.example.test",
     ["Factory:Bitbucket:BaseUrl"] = "https://bitbucket.example.test",
     ["Factory:TeamCity:BaseUrl"] = "https://teamcity.example.test",

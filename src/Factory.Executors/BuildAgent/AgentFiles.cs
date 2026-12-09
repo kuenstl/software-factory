@@ -1,7 +1,7 @@
-namespace Factory.Executors.TeamCity;
+namespace Factory.Executors.BuildAgent;
 
 /// <summary>
-/// The contract between the TeamCityExecutor and the build script <c>teamcity/factory-ai-run.sh</c>:
+/// The contract between the BuildAgentExecutor and the build script <c>agent/factory-ai-run.sh</c>:
 /// what the bundle zip holds besides the bundle, and which artifacts the build publishes.
 /// </summary>
 public static class AgentFiles
@@ -15,10 +15,10 @@ public static class AgentFiles
   public const string TestTimeoutMinutes = "agent/test-timeout-minutes";
   public const string Script = "agent/run.sh";
 
-  /// <summary>teamcity/factory-ai-run.sh, embedded at build time.</summary>
+  /// <summary>agent/factory-ai-run.sh, embedded at build time.</summary>
   public static string ScriptText()
   {
-    using var stream = typeof(AgentFiles).Assembly.GetManifestResourceStream("Factory.Executors.TeamCity.factory-ai-run.sh")
+    using var stream = typeof(AgentFiles).Assembly.GetManifestResourceStream("Factory.Executors.BuildAgent.factory-ai-run.sh")
       ?? throw new InvalidOperationException("The agent script is not embedded");
     using var reader = new StreamReader(stream);
     return reader.ReadToEnd().Replace("\r\n", "\n");

@@ -1,0 +1,73 @@
+# The Software Factory's AI run on GitHub Actions (REQ-014 AC2, REQ-032, docs/github-actions.md).
+#
+# Copy this file to .github/workflows/factory-ai-run.yml of the product repository, on its base
+# branch (a workflow_dispatch workflow must be on the branch it is dispatched on). The orchestrator
+# dispatches it through the REST API with two inputs:
+#   factory_bundleUrl   one-time, short-lived link to the run's bundle zip
+#   factory_runId       the factory's run id, for people reading the run
+# Dispatch inputs are not secret, so the Copilot token is the repository (or environment) secret
+# COPILOT_GITHUB_TOKEN, given to the agent step only. The job's GITHUB_TOKEN can only read the
+# repository, and the checkout does not keep it, so the agent's code never holds a token that pushes.
+# The run never pushes; the orchestrator reads the result from the factory-out artifact.
+
+name: Software Factory AI run
+run-name: Software Factory run ${{ inputs.factory_runId }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      factory_bundleUrl:
+        description: One-time link to the run's bundle (set by the orchestrator)
+        required: true
+        type: string
+      factory_runId:
+        description: The factory's run id
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ai-run:
+    # A runner that reaches the orchestrator's OrchestratorUrl, with bash, git, curl, unzip, coreutils
+    # timeout, the Copilot CLI as `copilot` and the run type's test tools (e.g. dotnet).
+    runs-on: [self-hosted, linux, software-factory]
+    # At least the longest run timeout in factory/ (40 min) plus the test timeout (15 min) and the checkout.
+    timeout-minutes: 90
+    steps:
+      - name: Check out the product repository
+        uses: actions/checkout@v4
+        with:
+          # The script checks out the verified base commit, which may lie behind the tip.
+          fetch-depth: 0
+          # Nothing the agent runs finds the job's token in .git/config.
+          persist-credentials: false
+          # Every run starts from a fresh working directory (ADR-0018).
+          clean: true
+
+      - name: Download the bundle
+        env:
+          BUNDLE_URL: ${{ inputs.factory_bundleUrl }}
+        run: |
+          set -euo pipefail
+          rm -rf .factory factory-out
+          mkdir -p .factory
+          curl --fail --silent --show-error --proto '=https' --max-time 120 -o .factory/bundle.zip "$BUNDLE_URL"
+          unzip -q .factory/bundle.zip -d .factory
+          rm .factory/bundle.zip
+
+      - name: Run the agent
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+        run: bash .factory/agent/run.sh
+
+      # patch.diff, run-report.md, trajectory.jsonl, usage.json, test output and exit codes.
+      - name: Publish the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-out
+          path: factory-out/
+          if-no-files-found: ignore
+          retention-days: 7

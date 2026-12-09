@@ -56,8 +56,8 @@ export interface NightWindow {
 export interface Health {
   mode: string;
   jira: string;
-  bitbucket: string;
-  teamCity: string;
+  sourceControl: string;
+  buildServer: string;
   executors: string[];
   configDirectory: string;
   configCommit: string | null;

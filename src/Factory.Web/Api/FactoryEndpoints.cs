@@ -13,7 +13,7 @@ internal static class FactoryEndpoints
   public static void MapFactoryEndpoints(this RouteGroupBuilder api)
   {
     api.MapGet("/health", async (
-      IOptions<FactoryOptions> options, IEnumerable<IExecutor> executors, IIssueTracker jira, ISourceControl bitbucket, IBuildServer teamCity,
+      IOptions<FactoryOptions> options, IEnumerable<IExecutor> executors, IIssueTracker jira, ISourceControl sourceControl, IBuildServer buildServer,
       FactoryConfigSource config, CancellationToken ct) =>
     {
       var o = options.Value;
@@ -21,8 +21,8 @@ internal static class FactoryEndpoints
       return new HealthDto(
         o.Mode.ToString(),
         $"{jira.GetType().Name} (project {o.JiraProjectKey})",
-        $"{bitbucket.GetType().Name} ({o.BitbucketProjectKey}/{o.BitbucketRepositorySlug})",
-        teamCity.GetType().Name,
+        $"{sourceControl.GetType().Name} ({o.Repository})",
+        buildServer.GetType().Name,
         executors.Select(e => e.Name).ToList(),
         config.Directory,
         loaded.Config?.Version,

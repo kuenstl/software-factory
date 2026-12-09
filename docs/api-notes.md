@@ -16,9 +16,12 @@ customer system was reachable, so nothing here was tried against a live server.
 | Bitbucket DC | REST intro 10.5 | https://developer.atlassian.com/server/bitbucket/rest/v1005/intro/ |
 | Bitbucket DC | HTTP access tokens (REST and git over HTTPS) | https://confluence.atlassian.com/bitbucketserver/http-access-tokens-939515499.html |
 | TeamCity | REST API reference 2026.2: start builds, build details, finished builds (artifacts), authentication, Build/Files/File entities | https://www.jetbrains.com/help/teamcity/rest/start-and-cancel-builds.html, …/get-build-details.html, …/manage-finished-builds.html, …/teamcity-rest-api-documentation.html, …/build.html, …/files.html, …/file.html |
-| GitHub | REST API (version 2022-11-28): branches, pulls, pull review comments, issue comments, authentication, getting started (User-Agent, media types), pagination | https://docs.github.com/en/rest/branches/branches, …/rest/pulls/pulls, …/rest/pulls/comments, …/rest/issues/comments, …/rest/authentication/authenticating-to-the-rest-api, …/rest/using-the-rest-api/getting-started-with-the-rest-api, …/rest/using-the-rest-api/using-pagination-in-the-rest-api |
+| GitHub | REST API (version 2026-03-10): branches, pulls, pull review comments, issue comments, authentication, getting started (User-Agent, media types), pagination | https://docs.github.com/en/rest/branches/branches, …/rest/pulls/pulls, …/rest/pulls/comments, …/rest/issues/comments, …/rest/authentication/authenticating-to-the-rest-api, …/rest/using-the-rest-api/getting-started-with-the-rest-api, …/rest/using-the-rest-api/using-pagination-in-the-rest-api |
 | GitHub | Enterprise Server REST quickstart (`http(s)://HOSTNAME/api/v3`) | https://docs.github.com/en/enterprise-server@latest/rest/quickstart |
 | GitHub | Tokens over git HTTPS: personal access tokens, GitHub App installation tokens | https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#using-a-personal-access-token-on-the-command-line, https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation |
+| GitHub | Actions REST API (version 2026-03-10): workflow dispatch, workflow runs, artifacts | https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event, …/rest/actions/workflow-runs, …/rest/actions/artifacts |
+| GitHub | Workflow syntax (`workflow_dispatch` inputs, `permissions`), actions/upload-artifact README | https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions, https://github.com/actions/upload-artifact |
+| .NET | `SocketsHttpHandler` redirect handling (`RedirectHandler.cs`) | https://github.com/dotnet/runtime/blob/main/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/RedirectHandler.cs |
 | git | 2.43 (installed): `GIT_CONFIG_COUNT`/`KEY_n`/`VALUE_n`, `--force-with-lease=<ref>:` with empty expectation | tried locally (see "git" below) |
 
 ## Jira Data Center — REST API 2 (`JiraClient`)
@@ -104,9 +107,9 @@ Base URL `https://api.github.com`, Enterprise Server `https://HOSTNAME/api/v3`.
 Auth: "In most cases, you can use `Authorization: Bearer` or `Authorization: token` to pass a token";
 the client sends Bearer. Every request carries `Accept: application/vnd.github+json`,
 `X-GitHub-Api-Version` and `User-Agent: software-factory` ("All API requests must include a valid
-`User-Agent` header. Requests with no `User-Agent` header will be rejected."). The current docs show
-version `2026-03-10` in their examples; the client sends `2022-11-28` (configurable,
-`Factory:GitHub:ApiVersion`) because Enterprise Server releases may not know the newer one.
+`User-Agent` header. Requests with no `User-Agent` header will be rejected."). The client sends
+`X-GitHub-Api-Version: 2026-03-10`, the version the docs were read for (configurable,
+`Factory:GitHub:ApiVersion`, e.g. for an Enterprise Server release that does not know it).
 Paging: `per_page` (max 100) and `page` (from 1); the client reads until a page is shorter than
 `per_page` instead of following the `Link` header.
 
@@ -134,6 +137,36 @@ Gaps:
 - **UNVERIFIED:** git over HTTPS with the Basic header against a live GitHub; it is the documented
   user name/password pair in header form.
 - The token needs the `Contents` (read and write) and `Pull requests` (read and write) permissions.
+
+## GitHub Actions — REST API (`GitHubActionsClient`, REQ-032)
+
+Read on 2026-12-09 from docs.github.com; not tried against a live GitHub. Same base URL, token,
+headers and API version as `GitHubClient` (above); the repository is `Factory:Repository`.
+
+| Port method | Call | Notes |
+| --- | --- | --- |
+| `TriggerBuildAsync` | `POST /repos/{o}/{r}/actions/workflows/{workflow}/dispatches` body `{ref, inputs}` → 200 `{workflow_run_id, run_url, html_url}` | "You can also pass the workflow file name as a string"; "The maximum number of properties is 25"; a 204 or empty body is refused naming `ApiVersion` |
+| `GetBuildAsync` | `GET /repos/{o}/{r}/actions/runs/{id}` → `{id, status, conclusion, head_branch, path}`; 404 → `null` | the schema gives no enum; the values come from the `status` filter of "List workflow runs" |
+| `CancelBuildAsync` | `GetBuildAsync` first; unless `completed`, `POST /repos/{o}/{r}/actions/runs/{id}/cancel` → 202 | no comment field; 409 is documented without a reason (→ `ConnectorException`) |
+| `ListArtifactsAsync` | `GET /repos/{o}/{r}/actions/runs/{id}/artifacts?per_page&page` → `{total_count, artifacts[{id, name, expired}]}`, then each zip | expired artifacts are skipped |
+| `DownloadArtifactAsync` | `GET /repos/{o}/{r}/actions/artifacts/{id}/zip` → 302 to a URL that "expires after 1 minute" | from the zips read by `ListArtifactsAsync`, cached for the last run |
+
+- Input ids: the docs read do not state the allowed characters. The client replaces `.` with `_`
+  (`factory_bundleUrl`), which is safe.
+- The redirect of an artifact download is followed by `HttpClient`. `SocketsHttpHandler` clears the
+  token on every redirect it follows ("// Clear the authorization headers." then
+  `request.Headers.Authorization = null;` in `RedirectHandler.SendAsync`), so the token never reaches
+  the storage host.
+- `workflow_dispatch` "only receives events when the workflow file is on the default branch"; the
+  executor dispatches on `Factory:BaseBranch`.
+- upload-artifact: for a single folder (`path: factory-out/`) the README does not spell out the zip
+  layout; the folder's files are assumed at the zip's root (the least common ancestor rule for
+  several paths), giving `factory-out/patch.diff`.
+- `permissions`: "If you specify the access for any of these permissions, all of those that are not
+  specified are set to `none`", so `contents: read` is the job token's only permission.
+- **UNVERIFIED:** whether older API versions (e.g. `2022-11-28`) also return the run id from a dispatch;
+  the zip layout of a single-folder upload; the token permissions a fine-grained token needs (the
+  endpoint pages name only the classic `repo` scope).
 
 ## TeamCity — REST API (`/app/rest`, JSON, `TeamCityClient`)
 
@@ -242,7 +275,7 @@ UNVERIFIED (need a logged-in run):
 - the built-in tool names (the docs name `bash`, `grep`, `str_replace_editor`, `apply_patch`); the factory does not depend on them;
 - that the runtime passes its (replaced) environment on to the agent's shell commands unchanged.
 
-## Copilot CLI (milestone 8, TeamCityExecutor)
+## Copilot CLI (milestone 8, BuildAgentExecutor)
 
 **`@github/copilot` 1.0.112** (npm; the same runtime version as the SDK uses),
 verified from `copilot --help`, `copilot help permissions` and
@@ -260,7 +293,7 @@ The factory's tool patterns (`read`, `write`, `shell(<prefix>)`, `url`) are the
 CLI's rule syntax, so they are passed as written (`CopilotCli.Arguments`);
 `mcp` has no rule of its own: MCP servers are disabled instead.
 **UNVERIFIED:** the JSON shape of the usage file (the help names input, output,
-cache and reasoning tokens per model); `TeamCityExecutor.UsageTokens` sums every
+cache and reasoning tokens per model); `BuildAgentExecutor.UsageTokens` sums every
 number whose name ends in `tokens`, except totals. Reading the prompt from stdin
 is documented only with `--fleet` ("combine with -i, -p, or piped stdin"), so the
 prompt stays a `-p` argument (at most 100 KiB, below Linux's 128 KiB per argument).

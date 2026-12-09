@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Factory.Core.Bundles;
 using Factory.Core.Execution;
-using Factory.Executors.TeamCity;
+using Factory.Executors.BuildAgent;
 
 namespace Factory.Executors.Fake;
 
@@ -21,13 +21,13 @@ public sealed class DemoTeamCityAgent(BundleLinks links)
     var artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
     void Put(string path, string text) => artifacts[path] = Encoding.UTF8.GetBytes(text);
 
-    if (!passwordNames.Contains(TeamCityExecutor.TokenParameter))
+    if (!passwordNames.Contains(BuildAgentExecutor.TokenParameter))
     {
       Put("build.log", "No Copilot token; the agent did not start.");
       return (false, artifacts);
     }
 
-    var url = parameters.GetValueOrDefault(TeamCityExecutor.BundleUrlParameter) ?? "";
+    var url = parameters.GetValueOrDefault(BuildAgentExecutor.BundleUrlParameter) ?? "";
     var bundle = links.Redeem(url[(url.LastIndexOf('/') + 1)..]);
     if (bundle is null)
     {

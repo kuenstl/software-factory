@@ -4,7 +4,7 @@ using Factory.Connectors.Git;
 namespace Factory.Connectors.GitHub;
 
 /// <summary>
-/// The <c>Factory:GitHub</c> configuration section (REQ-031). <see cref="Http.ConnectorOptions.BaseUrl"/> is the
+/// The <c>Factory:GitHub</c> configuration section (REQ-031, REQ-032): source control and GitHub Actions share it. <see cref="Http.ConnectorOptions.BaseUrl"/> is the
 /// REST API: <c>https://api.github.com</c> for github.com, <c>https://HOSTNAME/api/v3</c> for GitHub Enterprise Server.
 /// </summary>
 public sealed class GitHubOptions : GitConnectorOptions
@@ -20,8 +20,11 @@ public sealed class GitHubOptions : GitConnectorOptions
   /// <summary>Where git clones from: <c>https://github.com</c>, or the Enterprise Server's address. HTTPS only.</summary>
   public string GitUrl { get; set; } = "https://github.com";
 
-  /// <summary>The REST API version sent as <c>X-GitHub-Api-Version</c>.</summary>
-  public string ApiVersion { get; set; } = "2022-11-28";
+  /// <summary>
+  /// The REST API version sent as <c>X-GitHub-Api-Version</c>: the one the docs were read for. A workflow
+  /// dispatch answers with the run id in it (REQ-032); an Enterprise Server may need an older version.
+  /// </summary>
+  public string ApiVersion { get; set; } = "2026-03-10";
 
   /// <summary>Page size for list calls (GitHub's maximum is 100, its default 30).</summary>
   public int PageSize { get; set; } = 100;

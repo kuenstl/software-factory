@@ -88,13 +88,15 @@ public class FactoryOptions
   /// </summary>
   public SourceControlSystem SourceControl { get; set; } = SourceControlSystem.Bitbucket;
 
-  /// <summary>
-  /// The repository the agents change: on Bitbucket the project key and repository slug, on GitHub the
-  /// owner (user or organisation) and repository name.
-  /// </summary>
-  public string BitbucketProjectKey { get; set; } = "ACME";
+  /// <summary>The repository the agents change (<c>Factory:Repository</c>).</summary>
+  public RepositoryOptions Repository { get; set; } = new();
 
-  public string BitbucketRepositorySlug { get; set; } = "thermostat";
+  /// <summary>
+  /// What runs the AI builds of the build-agent executor (REQ-032): <see cref="BuildServerSystem.TeamCity"/>
+  /// (default, <c>Factory:TeamCity</c>) or <see cref="BuildServerSystem.GitHubActions"/> (<c>Factory:GitHub</c>).
+  /// Demo mode always uses the in-memory fake.
+  /// </summary>
+  public BuildServerSystem BuildServer { get; set; } = BuildServerSystem.TeamCity;
 
   /// <summary>
   /// The built web UI (REQ-020), served at the root: the output of <c>npm run build</c> in
@@ -114,4 +116,26 @@ public enum SourceControlSystem
 
   /// <summary>github.com or GitHub Enterprise Server.</summary>
   GitHub,
+}
+
+/// <summary>The systems that can run the build-agent executor's AI builds (<c>Factory:BuildServer</c>, REQ-032).</summary>
+public enum BuildServerSystem
+{
+  /// <summary>TeamCity (REQ-014 AC2).</summary>
+  TeamCity,
+
+  /// <summary>GitHub Actions on github.com or GitHub Enterprise Server.</summary>
+  GitHubActions,
+}
+
+/// <summary>The <c>Factory:Repository</c> section: the repository the agents change (REQ-031).</summary>
+public sealed class RepositoryOptions
+{
+  /// <summary>The Bitbucket project key, or the GitHub user or organisation.</summary>
+  public string Owner { get; set; } = "ACME";
+
+  /// <summary>The Bitbucket repository slug, or the GitHub repository name.</summary>
+  public string Name { get; set; } = "thermostat";
+
+  public override string ToString() => $"{Owner}/{Name}";
 }

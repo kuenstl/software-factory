@@ -1,12 +1,12 @@
 using System.IO.Compression;
 using Factory.Core.Execution;
-using Factory.Executors.TeamCity;
+using Factory.Executors.BuildAgent;
 using Factory.Tests.Support;
 
 namespace Factory.Tests.Executors;
 
 /// <summary>
-/// REQ-014 AC2: teamcity/factory-ai-run.sh as a TeamCity agent runs it, with a stand-in for the
+/// REQ-014 AC2: agent/factory-ai-run.sh as a TeamCity agent runs it, with a stand-in for the
 /// Copilot CLI that edits a file and writes a run report. Needs bash and git, like the agents.
 /// </summary>
 public sealed class AgentScriptTests : IAsyncLifetime
@@ -58,7 +58,7 @@ public sealed class AgentScriptTests : IAsyncLifetime
       Directory.Delete(factory, recursive: true);
     }
 
-    ZipFile.ExtractToDirectory(new MemoryStream(TeamCityExecutor.Zip(bundle with { Manifest = manifest }, new WorkspaceInfo("", "main", baseCommit ?? _source.BaseCommit), null)), factory);
+    ZipFile.ExtractToDirectory(new MemoryStream(BuildAgentExecutor.Zip(bundle with { Manifest = manifest }, new WorkspaceInfo("", "main", baseCommit ?? _source.BaseCommit), null)), factory);
 
     var bin = Path.Combine(_temp.Path, "bin");
     Directory.CreateDirectory(bin);

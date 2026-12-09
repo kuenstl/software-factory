@@ -1,6 +1,6 @@
 # TeamCity executor: setup guide
 
-The TeamCityExecutor (REQ-014 AC2, ADR-0015) runs an agent run on a TeamCity
+The BuildAgentExecutor (REQ-014 AC2, ADR-0015) runs an agent run on a TeamCity
 build agent instead of the orchestrator VM. The orchestrator queues one build
 per run and reads the result from the build's artifacts. The build never pushes;
 the orchestrator checks, verifies and pushes the patch as for every executor.
@@ -8,14 +8,14 @@ the orchestrator checks, verifies and pushes the patch as for every executor.
 ## How a run flows
 
 1. The orchestrator builds the run's context bundle and zips it together with
-   the agent script (`teamcity/factory-ai-run.sh`), the prompt, the Copilot CLI
+   the agent script (`agent/factory-ai-run.sh`), the prompt, the Copilot CLI
    arguments, the base commit, the test command and the timeout.
 2. It issues a **one-time link** to that zip: 32 random bytes, valid once and for
    30 minutes (`LinkLifetime`, never shorter than `QueueAllowance`, since the
    build downloads it only when an agent starts it). Only the token's SHA-256
    is kept in memory.
 3. It queues the build configuration `SoftwareFactory_AiRun` through the REST API
-   (audited as `teamcity.build`) with
+   (audited as `build.trigger`) with
    - `factory.bundleUrl`: the link, `<OrchestratorUrl>/factory/bundles/<token>`
    - `factory.runId`: the run id, for people reading the build
    - `env.COPILOT_GITHUB_TOKEN`: the Copilot token, as a **password parameter**.
@@ -36,7 +36,7 @@ the orchestrator checks, verifies and pushes the patch as for every executor.
 1. **Build configuration.** Put `teamcity/.teamcity/settings.kts` into the
    product repository's `.teamcity/` folder, or merge `AiRun` into your
    versioned settings. Keep the id `SoftwareFactory_AiRun`, or set
-   `Factory:Executors:TeamCity:BuildTypeId` to yours. `.teamcity/` is a
+   `Factory:Executors:BuildAgent:BuildTypeId` to yours. `.teamcity/` is a
    protected path of every run type, so an agent can never change it.
 2. **VCS root.** The configuration uses `DslContext.settingsRoot`, the repository
    that holds the settings. TeamCity's credentials for it should be read-only.

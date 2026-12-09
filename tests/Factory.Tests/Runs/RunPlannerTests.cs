@@ -64,10 +64,10 @@ public class RunPlannerTests
   [Fact]
   public void Plan_WhenTheVersionOrExecutorIsUnknown_ShouldNameBoth()
   {
-    var problems = RunPlanner.Plan(Request(["ACME-101"], ["v9"], executor: "teamcity"), Approved, Config(), ["fake"], 0).Problems;
+    var problems = RunPlanner.Plan(Request(["ACME-101"], ["v9"], executor: "build-agent"), Approved, Config(), ["fake"], 0).Problems;
 
     Assert.Contains("implement-ticket has no prompt version v9", problems);
-    Assert.Contains("Executor teamcity is not configured", problems);
+    Assert.Contains("Executor build-agent is not configured", problems);
   }
 
   [Fact]

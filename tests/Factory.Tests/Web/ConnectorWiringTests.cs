@@ -83,7 +83,7 @@ public class ConnectorWiringTests
   private static Dictionary<string, string?> GitHubSettings() => new()
   {
     ["Factory:SourceControl"] = "GitHub",
-    ["Factory:BitbucketProjectKey"] = "acme",
+    ["Factory:Repository:Owner"] = "acme",
     ["Factory:Jira:BaseUrl"] = "https://jira.example.test",
     ["Factory:TeamCity:BaseUrl"] = "https://teamcity.example.test",
   };
@@ -136,6 +136,62 @@ public class ConnectorWiringTests
     Assert.Contains($"{key} must be an absolute https:// URL", error.Message);
   }
 
+  private static Dictionary<string, string?> ActionsSettings() => new()
+  {
+    ["Factory:BuildServer"] = "GitHubActions",
+    ["Factory:Repository:Owner"] = "acme",
+    ["Factory:Jira:BaseUrl"] = "https://jira.example.test",
+    ["Factory:Bitbucket:BaseUrl"] = "https://bitbucket.example.test",
+    ["Factory:Executors:BuildAgent:Enabled"] = "true",
+    ["Factory:Executors:BuildAgent:OrchestratorUrl"] = "https://factory.example.test",
+  };
+
+  private static ServiceProvider BuildForExecutor(Dictionary<string, string?> settings)
+  {
+    var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+    var services = new ServiceCollection();
+    services.AddSingleton<ISecretProvider>(new StaticSecrets("t"));
+    services.AddSingleton(TimeProvider.System);
+    services.AddFactoryConnectors(configuration);
+    return services.BuildServiceProvider();
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenTheBuildServerIsGitHubActions_ShouldResolveItWithoutTeamCitySettings()
+  {
+    // REQ-032 AC1: TeamCity is not configured at all.
+    using var services = BuildForExecutor(ActionsSettings());
+
+    Assert.IsType<GitHubActionsClient>(services.GetRequiredService<IBuildServer>());
+    Assert.Null(services.GetService<TeamCityOptions>());
+    Assert.Equal(["bitbucket-token", "github-token", "jira-token"], services.GetServices<Factory.Core.Secrets.GuardedSecret>().Select(g => g.Name).Where(n => n != "copilot-token").Order());
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenTheBuildServerIsGitHubActions_ShouldDispatchTheWorkflowWithoutTheCopilotToken()
+  {
+    // REQ-032 AC3: dispatch inputs are not secret, so the token stays a repository secret.
+    using var services = BuildForExecutor(ActionsSettings());
+
+    var options = services.GetRequiredService<Factory.Executors.BuildAgent.BuildAgentExecutorOptions>();
+
+    Assert.Equal((false, "factory-ai-run.yml"), (options.SendCopilotToken, options.BuildTypeId));
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenTheBuildServerIsTeamCity_ShouldSendTheCopilotTokenAsBefore()
+  {
+    var settings = ActionsSettings();
+    settings.Remove("Factory:BuildServer");
+    settings["Factory:TeamCity:BaseUrl"] = "https://teamcity.example.test";
+    using var services = BuildForExecutor(settings);
+
+    var options = services.GetRequiredService<Factory.Executors.BuildAgent.BuildAgentExecutorOptions>();
+
+    Assert.IsType<TeamCityClient>(services.GetRequiredService<IBuildServer>());
+    Assert.Equal((true, "SoftwareFactory_AiRun"), (options.SendCopilotToken, options.BuildTypeId));
+  }
+
   [Fact]
   public void AddFactoryConnectors_WhenSourceControlIsNotSet_ShouldUseBitbucket()
   {
@@ -181,13 +237,13 @@ public class EnvironmentSecretProviderTests
 public sealed class ExecutorWiringTests
 {
   [Fact]
-  public void Executors_WhenCopilotSdkIsNotEnabled_ShouldOfferTheFakeAndTheDemoTeamCityExecutor()
+  public void Executors_WhenCopilotSdkIsNotEnabled_ShouldOfferTheFakeAndTheDemoBuildAgentExecutor()
   {
     using var app = new DemoApp();
 
     var names = app.Services.GetServices<Factory.Core.Execution.IExecutor>().Select(e => e.Name);
 
-    Assert.Equal(["fake", "teamcity"], names);
+    Assert.Equal(["fake", "build-agent"], names);
   }
 
   [Fact]
@@ -197,6 +253,6 @@ public sealed class ExecutorWiringTests
 
     var names = app.Services.GetServices<Factory.Core.Execution.IExecutor>().Select(e => e.Name).Order();
 
-    Assert.Equal(["copilot-sdk", "fake", "teamcity"], names);
+    Assert.Equal(["build-agent", "copilot-sdk", "fake"], names);
   }
 }

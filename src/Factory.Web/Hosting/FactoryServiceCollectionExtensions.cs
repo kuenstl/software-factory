@@ -16,9 +16,9 @@ using Factory.Core.Refinement;
 using Factory.Core.Review;
 using Factory.Core.Secrets;
 using Factory.Core.Verification;
+using Factory.Executors.BuildAgent;
 using Factory.Executors.Copilot;
 using Factory.Executors.Fake;
-using Factory.Executors.TeamCity;
 using Factory.Executors.Verification;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +32,7 @@ public static class FactoryServiceCollectionExtensions
   /// <summary>Options, persistence and the audit log: the same in every mode.</summary>
   public static IServiceCollection AddFactoryCore(this IServiceCollection services, IConfiguration configuration, string contentRoot)
   {
+    RenamedSettings.Check(configuration);
     var options = configuration.GetSection(FactoryOptions.Section).Get<FactoryOptions>() ?? new FactoryOptions();
     services.Configure<FactoryOptions>(configuration.GetSection(FactoryOptions.Section));
     services.AddSingleton(TimeProvider.System);
@@ -98,7 +99,7 @@ public static class FactoryServiceCollectionExtensions
 
   /// <summary>
   /// Demo mode (REQ-001): every external system is an in-memory fake; the executors are the
-  /// <see cref="FakeExecutor"/> and the TeamCityExecutor against the fake TeamCity.
+  /// <see cref="FakeExecutor"/> and the BuildAgentExecutor against the fake TeamCity.
   /// </summary>
   public static IServiceCollection AddFactoryDemo(this IServiceCollection services)
   {
@@ -120,7 +121,7 @@ public static class FactoryServiceCollectionExtensions
     services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
     services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();
     services.AddSingleton<ISecretProvider>(sp => new DemoSecretProvider(sp.GetRequiredService<SecretStoreProvider>().Store));
-    services.AddTeamCityExecutor(new TeamCityExecutorOptions { Enabled = true, PollInterval = TimeSpan.FromSeconds(2) });
+    services.AddBuildAgentExecutor(new BuildAgentExecutorOptions { Enabled = true, PollInterval = TimeSpan.FromSeconds(2) });
     return services;
   }
 
@@ -136,46 +137,84 @@ public static class FactoryServiceCollectionExtensions
   }
 
   /// <summary>
-  /// The real Jira DC and TeamCity clients (REQ-015) and the source control client that
-  /// <c>Factory:SourceControl</c> names: Bitbucket DC (<c>Factory:Bitbucket</c>) or GitHub
-  /// (<c>Factory:GitHub</c>, REQ-031). Tokens come from the registered <see cref="ISecretProvider"/>
-  /// through <see cref="BearerTokenHandler"/>; base URLs must be HTTPS.
+  /// The real Jira DC client (REQ-015), the source control client that <c>Factory:SourceControl</c> names
+  /// (Bitbucket DC from <c>Factory:Bitbucket</c>, or GitHub from <c>Factory:GitHub</c>, REQ-031) and the
+  /// build server that <c>Factory:BuildServer</c> names (TeamCity from <c>Factory:TeamCity</c>, or GitHub
+  /// Actions from <c>Factory:GitHub</c>, REQ-032). Only the named systems are bound and validated. Tokens
+  /// come from the registered <see cref="ISecretProvider"/> through <see cref="BearerTokenHandler"/>;
+  /// base URLs must be HTTPS.
   /// </summary>
   public static IServiceCollection AddFactoryConnectors(this IServiceCollection services, IConfiguration configuration)
   {
     var jira = Bind<JiraOptions>(configuration, JiraOptions.Section);
-    var teamCity = Bind<TeamCityOptions>(configuration, TeamCityOptions.Section);
     // Validated now, so a wrong or non-HTTPS URL stops the start instead of the first night run.
     var jiraUri = jira.BaseUri("Jira");
-    var teamCityUri = teamCity.BaseUri("TeamCity");
     services.AddSingleton(jira);
-    services.AddSingleton(teamCity);
     services.AddSingleton(new GuardedSecret(jira.TokenSecret));
-    services.AddSingleton(new GuardedSecret(teamCity.TokenSecret));
-
-    var factory = Bind<FactoryOptions>(configuration, FactoryOptions.Section);
-    var repo = new RepositoryRef(factory.BitbucketProjectKey, factory.BitbucketRepositorySlug);
-    switch (factory.SourceControl)
-    {
-      case SourceControlSystem.GitHub:
-        AddGitHub(services, Bind<GitHubOptions>(configuration, GitHubOptions.Section), repo);
-        break;
-      default:
-        AddBitbucket(services, Bind<BitbucketOptions>(configuration, BitbucketOptions.Section), repo);
-        break;
-    }
-
     services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
       .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
       .RedactLoggedHeaders(_ => true);
-    services.AddHttpClient<TeamCityClient>(http => http.BaseAddress = teamCityUri)
+    services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
+
+    var factory = Bind<FactoryOptions>(configuration, FactoryOptions.Section);
+    var repo = new RepositoryRef(factory.Repository.Owner, factory.Repository.Name);
+    var usesGitHub = factory.SourceControl == SourceControlSystem.GitHub || factory.BuildServer == BuildServerSystem.GitHubActions;
+    var github = Bind<GitHubOptions>(configuration, GitHubOptions.Section);
+    if (usesGitHub)
+    {
+      var githubUri = github.BaseUri("GitHub");
+      services.AddSingleton(github);
+      services.AddSingleton(new GuardedSecret(github.TokenSecret));
+      services.AddHttpClient(GitHubHttpClient, http => http.BaseAddress = githubUri)
+        .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), github.TokenSecret))
+        .RedactLoggedHeaders(_ => true);
+    }
+
+    if (factory.SourceControl == SourceControlSystem.GitHub)
+    {
+      AddGitHub(services, github, repo);
+    }
+    else
+    {
+      AddBitbucket(services, Bind<BitbucketOptions>(configuration, BitbucketOptions.Section), repo);
+    }
+
+    var executor = Bind<BuildAgentExecutorOptions>(configuration, BuildAgentExecutorOptions.Section);
+    if (factory.BuildServer == BuildServerSystem.GitHubActions)
+    {
+      services.AddTransient<IBuildServer>(sp => new GitHubActionsClient(GitHubHttp(sp), github, repo));
+      // Dispatch inputs are not secret: the workflow reads the Copilot token from a repository secret.
+      executor.SendCopilotToken = false;
+      if (executor.BuildTypeId == new BuildAgentExecutorOptions().BuildTypeId)
+      {
+        executor.BuildTypeId = GitHubActionsWorkflow;
+      }
+    }
+    else
+    {
+      AddTeamCity(services, Bind<TeamCityOptions>(configuration, TeamCityOptions.Section));
+    }
+
+    services.AddBuildAgentExecutor(executor);
+    return services;
+  }
+
+  /// <summary>The workflow file the build-agent executor dispatches by default (github-actions/factory-ai-run.yml).</summary>
+  public const string GitHubActionsWorkflow = "factory-ai-run.yml";
+
+  private const string GitHubHttpClient = "github";
+
+  private static HttpClient GitHubHttp(IServiceProvider sp) => sp.GetRequiredService<IHttpClientFactory>().CreateClient(GitHubHttpClient);
+
+  private static void AddTeamCity(IServiceCollection services, TeamCityOptions teamCity)
+  {
+    var baseUri = teamCity.BaseUri("TeamCity");
+    services.AddSingleton(teamCity);
+    services.AddSingleton(new GuardedSecret(teamCity.TokenSecret));
+    services.AddHttpClient<TeamCityClient>(http => http.BaseAddress = baseUri)
       .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), teamCity.TokenSecret))
       .RedactLoggedHeaders(_ => true);
-
-    services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
     services.AddTransient<IBuildServer>(sp => sp.GetRequiredService<TeamCityClient>());
-    services.AddTeamCityExecutor(Bind<TeamCityExecutorOptions>(configuration, TeamCityExecutorOptions.Section));
-    return services;
   }
 
   private static void AddBitbucket(IServiceCollection services, BitbucketOptions bitbucket, RepositoryRef repo)
@@ -196,14 +235,9 @@ public static class FactoryServiceCollectionExtensions
 
   private static void AddGitHub(IServiceCollection services, GitHubOptions github, RepositoryRef repo)
   {
-    var baseUri = github.BaseUri("GitHub");
     github.GitUri();
-    services.AddSingleton(github);
-    services.AddSingleton(new GuardedSecret(github.TokenSecret));
     services.AddSingleton<IGitPusher>(new GitCliPusher(github));
-    services.AddHttpClient<GitHubClient>(http => http.BaseAddress = baseUri)
-      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), github.TokenSecret))
-      .RedactLoggedHeaders(_ => true);
+    services.AddTransient(sp => new GitHubClient(GitHubHttp(sp), github, sp.GetRequiredService<IGitPusher>(), sp.GetRequiredService<ISecretProvider>()));
     services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<GitHubClient>());
     services.Replace(ServiceDescriptor.Singleton<ISourceMirror>(sp => new GitSourceMirror(
       sp.GetRequiredService<GitHubClient>().CloneUrl(repo), sp.GetRequiredService<SourceMirrorFolder>().Path,
@@ -211,10 +245,10 @@ public static class FactoryServiceCollectionExtensions
   }
 
   /// <summary>
-  /// The TeamCityExecutor (REQ-014 AC2) and the one-time bundle links it hands out. In demo mode it
-  /// always runs, against the fake TeamCity; otherwise when <c>Factory:Executors:TeamCity:Enabled</c>.
+  /// The BuildAgentExecutor (REQ-014 AC2) and the one-time bundle links it hands out. In demo mode it
+  /// always runs, against the fake TeamCity; otherwise when <c>Factory:Executors:BuildAgent:Enabled</c>.
   /// </summary>
-  public static IServiceCollection AddTeamCityExecutor(this IServiceCollection services, TeamCityExecutorOptions options)
+  public static IServiceCollection AddBuildAgentExecutor(this IServiceCollection services, BuildAgentExecutorOptions options)
   {
     if (!options.Enabled)
     {
@@ -225,18 +259,18 @@ public static class FactoryServiceCollectionExtensions
     if (url.Scheme != Uri.UriSchemeHttps && !url.IsLoopback)
     {
       // The link is a bearer credential for the bundle: it must not travel in clear text.
-      throw new InvalidOperationException($"Factory:Executors:TeamCity:OrchestratorUrl must be https:// (got {options.OrchestratorUrl})");
+      throw new InvalidOperationException($"Factory:Executors:BuildAgent:OrchestratorUrl must be https:// (got {options.OrchestratorUrl})");
     }
 
     if (options.LinkLifetime < options.QueueAllowance)
     {
       throw new InvalidOperationException(
-        $"Factory:Executors:TeamCity:LinkLifetime ({options.LinkLifetime}) must be at least QueueAllowance ({options.QueueAllowance}): a queued build downloads its bundle when it starts");
+        $"Factory:Executors:BuildAgent:LinkLifetime ({options.LinkLifetime}) must be at least QueueAllowance ({options.QueueAllowance}): a queued build downloads its bundle when it starts");
     }
 
     services.AddSingleton(options);
     services.AddSingleton(new GuardedSecret(options.CopilotTokenSecret));
-    services.AddSingleton<IExecutor>(sp => new TeamCityExecutor(
+    services.AddSingleton<IExecutor>(sp => new BuildAgentExecutor(
       sp.GetRequiredService<OutboundWriter>(), sp.GetRequiredService<IBuildServer>(), sp.GetRequiredService<BundleLinks>(),
       sp.GetRequiredService<ISecretProvider>(), options, sp.GetRequiredService<TimeProvider>()));
     return services;

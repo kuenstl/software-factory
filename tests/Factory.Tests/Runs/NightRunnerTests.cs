@@ -7,8 +7,8 @@ using Factory.Core.Ports;
 using Factory.Core.Review;
 using Factory.Core.Runs;
 using Factory.Core.Verification;
+using Factory.Executors.BuildAgent;
 using Factory.Executors.Fake;
-using Factory.Executors.TeamCity;
 using Factory.Persistence;
 using Factory.Tests.Support;
 using Factory.Web.Hosting;
@@ -74,10 +74,10 @@ public sealed class NightRunnerTests
   [Fact]
   public void TimeLimit_WhenTheExecutorNeedsTimeAfterTheRun_ShouldAddIt()
   {
-    var executor = new TeamCityExecutor(null!, null!, null!, null!, new TeamCityExecutorOptions(), TimeProvider.System);
+    var executor = new BuildAgentExecutor(null!, null!, null!, null!, new BuildAgentExecutorOptions(), TimeProvider.System);
 
     Assert.Equal(TimeSpan.FromMinutes(45) + executor.Overhead, NightRunner.TimeLimit(new RunBudget(null, null, TimeSpan.FromMinutes(45)), executor));
-    Assert.True(executor.Overhead >= new TeamCityExecutorOptions().QueueAllowance + new TeamCityExecutorOptions().TestTimeout);
+    Assert.True(executor.Overhead >= new BuildAgentExecutorOptions().QueueAllowance + new BuildAgentExecutorOptions().TestTimeout);
   }
 
   private static async Task PlanAndTickAsync(DemoApp app)

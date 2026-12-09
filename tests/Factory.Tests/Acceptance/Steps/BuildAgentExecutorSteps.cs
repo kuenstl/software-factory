@@ -5,16 +5,16 @@ using Factory.Core.Audit;
 using Factory.Core.Execution;
 using Factory.Core.Outbound;
 using Factory.Core.Ports;
-using Factory.Executors.TeamCity;
+using Factory.Executors.BuildAgent;
 using Factory.Web.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of TeamCityExecutor.feature (REQ-014 AC2).</summary>
+/// <summary>Step bindings of BuildAgentExecutor.feature (REQ-014 AC2).</summary>
 [Binding]
-public sealed class TeamCityExecutorSteps(DemoContext demo)
+public sealed class BuildAgentExecutorSteps(DemoContext demo)
 {
   private BundleLink? _link;
   private HttpResponseMessage? _response;
@@ -29,14 +29,14 @@ public sealed class TeamCityExecutorSteps(DemoContext demo)
     var build = (await TeamCity.GetBuildAsync(1_001))!;
     Assert.Equal(buildType, build.BuildTypeId);
     var parameters = TeamCity.ParametersOf(build.Id);
-    Assert.Matches("^http://localhost:5114/factory/bundles/[A-Za-z0-9_-]{43}$", parameters[TeamCityExecutor.BundleUrlParameter]);
-    Assert.Equal("1", parameters[TeamCityExecutor.RunIdParameter]);
+    Assert.Matches("^http://localhost:5114/factory/bundles/[A-Za-z0-9_-]{43}$", parameters[BuildAgentExecutor.BundleUrlParameter]);
+    Assert.Equal("1", parameters[BuildAgentExecutor.RunIdParameter]);
   }
 
   [Then("the Copilot token was its only password parameter")]
   public void ThenTheTokenWasTheOnlyPassword()
   {
-    Assert.Equal([TeamCityExecutor.TokenParameter], TeamCity.PasswordNamesOf(1_001));
+    Assert.Equal([BuildAgentExecutor.TokenParameter], TeamCity.PasswordNamesOf(1_001));
     Assert.DoesNotContain(TeamCity.ParametersOf(1_001).Values, v => v.Contains(DemoSecretProvider.StandInCopilotToken));
   }
 

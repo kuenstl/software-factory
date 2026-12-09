@@ -14,7 +14,6 @@ namespace Factory.Connectors.GitHub;
 public sealed class GitHubClient(HttpClient http, GitHubOptions options, IGitPusher git, ISecretProvider secrets) : ISourceControl
 {
   public const string SystemName = "GitHub";
-  private const string Json = "application/vnd.github+json";
 
   public async Task<IReadOnlyList<Branch>> ListBranchesAsync(RepositoryRef repo, CancellationToken ct = default)
   {
@@ -87,17 +86,10 @@ public sealed class GitHubClient(HttpClient http, GitHubOptions options, IGitPus
     return response is null ? null : await RestCalls.ReadAsync<GitHubPullRequest>(response, SystemName, ct);
   }
 
-  private HttpRequestMessage Request(HttpMethod method, string path, object? body = null, string accept = Json)
-  {
-    var request = RestCalls.Request(method, path, body, accept);
-    // GitHub rejects requests without a User-Agent (docs/api-notes.md).
-    request.Headers.UserAgent.ParseAdd("software-factory");
-    request.Headers.Add("X-GitHub-Api-Version", options.ApiVersion);
-    return request;
-  }
+  private HttpRequestMessage Request(HttpMethod method, string path, object? body = null, string accept = GitHubRest.Json) =>
+    GitHubRest.Request(options, method, path, body, accept);
 
-  private static string RepoPath(RepositoryRef repo) =>
-    $"repos/{RestCalls.Segment(repo.ProjectKey)}/{RestCalls.Segment(repo.Slug)}";
+  private static string RepoPath(RepositoryRef repo) => GitHubRest.RepoPath(repo);
 
   /// <summary>Reads pages until one has fewer than <c>PageSize</c> entries; <paramref name="path"/> ends with <c>?</c> or <c>&amp;</c>.</summary>
   private async Task<List<T>> PagesAsync<T>(RepositoryRef repo, string path, CancellationToken ct)

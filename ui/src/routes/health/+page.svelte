@@ -22,8 +22,8 @@
       <tbody>
         <tr><th>Mode</th><td>{health.mode}</td></tr>
         <tr><th>Jira</th><td>{health.jira}</td></tr>
-        <tr><th>Bitbucket</th><td>{health.bitbucket}</td></tr>
-        <tr><th>TeamCity</th><td>{health.teamCity}</td></tr>
+        <tr><th>Source control</th><td>{health.sourceControl}</td></tr>
+        <tr><th>Build server</th><td>{health.buildServer}</td></tr>
         <tr><th>Executors</th><td>{health.executors.join(', ')}</td></tr>
       </tbody>
     </table>

@@ -9,11 +9,12 @@
 | `Factory:Jira:SubTaskIssueType` | default `Sub-task` |
 | `Factory:Jira:AcceptanceCriteriaField` | custom field id holding acceptance criteria, e.g. `customfield_10200` (optional) |
 | `Factory:SourceControl` | `Bitbucket` (default) or `GitHub` (REQ-031, ADR-0033); only that system's section is read |
-| `Factory:BitbucketProjectKey` / `BitbucketRepositorySlug` | the repository: Bitbucket project and slug, or GitHub owner and name |
+| `Factory:Repository:Owner` / `Name` | the repository: Bitbucket project key and slug, or GitHub owner and name (REQ-031 AC7: the old `Factory:BitbucketProjectKey` / `BitbucketRepositorySlug` stop the start) |
+| `Factory:BuildServer` | `TeamCity` (default) or `GitHubActions` (REQ-032, ADR-0034); only that system's settings are read |
 | `Factory:Bitbucket:BaseUrl` / `TokenSecret` | default secret `bitbucket-token`; pushes go to `{BaseUrl}/scm/{project}/{repo}.git` |
 | `Factory:Bitbucket:CommitterName` / `CommitterEmail` | identity of the pushed commits (the same keys under `Factory:GitHub`) |
 | `Factory:GitHub:BaseUrl` / `GitUrl` / `TokenSecret` | defaults `https://api.github.com`, `https://github.com`, `github-token`; Enterprise Server: `https://HOSTNAME/api/v3` and `https://HOSTNAME`; pushes go to `{GitUrl}/{owner}/{repo}.git` |
-| `Factory:GitHub:ApiVersion` | `X-GitHub-Api-Version`, default `2022-11-28` |
+| `Factory:GitHub:ApiVersion` | `X-GitHub-Api-Version`, default `2026-03-10` |
 | `Factory:TeamCity:BaseUrl` / `TokenSecret` | default secret `teamcity-token` |
 
 `Factory:Secrets` chooses the store. `Environment` (the default, for development)

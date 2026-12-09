@@ -7,7 +7,7 @@
 | Developer (browser) | Refinement answers, run plans, review decisions | UI pages, morning report |
 | Jira Data Center | Tickets | Sub-tasks, comments |
 | Bitbucket Data Center or GitHub (`Factory:SourceControl`, ADR-0033) | Repository, pull request diffs | Branches, pull requests, line comments |
-| TeamCity | Build state, result artifacts | Agent builds (TeamCityExecutor) |
+| TeamCity or GitHub Actions (`Factory:BuildServer`, ADR-0034) | Build state, result artifacts | Agent builds (BuildAgentExecutor) |
 | GitHub Copilot (SDK / CLI) | Agent answers, patches | Prompts with delimited data, never customer tokens |
 
 ## Technical context: the trust boundary
@@ -24,6 +24,6 @@ The orchestrator is the only component with Jira, Bitbucket and TeamCity
 tokens. Executors receive a context bundle and a workspace and return a
 patch; they never push. Hidden scenarios never cross the boundary.
 
-The TeamCityExecutor runs inside the orchestrator; across the boundary, the
+The BuildAgentExecutor runs inside the orchestrator; across the boundary, the
 TeamCity build gets only a one-time bundle link and the Copilot token (as a
 password parameter), and returns its result as artifacts (ADR-0015, ADR-0016).

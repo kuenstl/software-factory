@@ -8,16 +8,19 @@ using Factory.Core.Ports;
 using Factory.Core.Secrets;
 using Factory.Executors.Copilot;
 
-namespace Factory.Executors.TeamCity;
+namespace Factory.Executors.BuildAgent;
 
-/// <summary>Settings of the TeamCityExecutor (<c>Factory:Executors:TeamCity</c>).</summary>
-public sealed class TeamCityExecutorOptions
+/// <summary>Settings of the BuildAgentExecutor (<c>Factory:Executors:BuildAgent</c>).</summary>
+public sealed class BuildAgentExecutorOptions
 {
-  public const string Section = "Factory:Executors:TeamCity";
+  public const string Section = "Factory:Executors:BuildAgent";
 
   public bool Enabled { get; set; }
 
-  /// <summary>The dedicated AI build configuration (teamcity/.teamcity/settings.kts).</summary>
+  /// <summary>
+  /// The dedicated AI build: the TeamCity build configuration id (teamcity/.teamcity/settings.kts) or the
+  /// GitHub Actions workflow file name (github-actions/factory-ai-run.yml).
+  /// </summary>
   public string BuildTypeId { get; set; } = "SoftwareFactory_AiRun";
 
   /// <summary>The orchestrator's URL as the build agents reach it; the one-time bundle links start with it.</summary>
@@ -40,27 +43,33 @@ public sealed class TeamCityExecutorOptions
   /// <summary>The secret holding the Copilot token, the only secret the build gets.</summary>
   public string CopilotTokenSecret { get; set; } = "copilot-token";
 
+  /// <summary>
+  /// Whether the Copilot token travels with every build as a password parameter (TeamCity). GitHub Actions
+  /// has no secret dispatch inputs: there the token is a repository secret and this is <c>false</c> (REQ-032).
+  /// </summary>
+  public bool SendCopilotToken { get; set; } = true;
+
   /// <summary>Model id for the CLI; <c>null</c> lets the CLI choose.</summary>
   public string? Model { get; set; }
 }
 
 /// <summary>
-/// Runs the agent on a TeamCity build agent (REQ-014 AC2). Runs inside the orchestrator: it
+/// Runs the agent on a build agent of TeamCity or GitHub Actions (REQ-014 AC2, REQ-032). Runs inside the orchestrator: it
 /// queues the AI build through the audited <see cref="OutboundWriter"/> with a one-time bundle
-/// link and the Copilot token as the only password parameter, polls the build, and reads the
-/// patch, tests, run report, trajectory and usage from its artifacts. The build gets no Jira,
-/// Bitbucket or TeamCity token (QUAL-001) and never pushes.
+/// link and, on TeamCity, the Copilot token as the only password parameter, polls the build, and reads the
+/// patch, tests, run report, trajectory and usage from its artifacts. The build gets no issue tracker,
+/// source control or build server token (QUAL-001) and never pushes.
 /// </summary>
-public sealed class TeamCityExecutor(
+public sealed class BuildAgentExecutor(
   OutboundWriter outbound,
-  IBuildServer teamCity,
+  IBuildServer buildServer,
   BundleLinks links,
   ISecretProvider secrets,
-  TeamCityExecutorOptions options,
+  BuildAgentExecutorOptions options,
   TimeProvider time,
   Func<TimeSpan, CancellationToken, Task>? wait = null) : IExecutor
 {
-  public const string ExecutorName = "teamcity";
+  public const string ExecutorName = "build-agent";
 
   /// <summary>The build parameter that carries the one-time link.</summary>
   public const string BundleUrlParameter = "factory.bundleUrl";
@@ -87,15 +96,20 @@ public sealed class TeamCityExecutor(
     var trajectory = new List<string>();
     void Note(string step) => trajectory.Add(JsonSerializer.Serialize(new { seq = trajectory.Count + 1, run = manifest.RunId, source = "orchestrator", step }));
 
-    var token = await secrets.GetSecretAsync(options.CopilotTokenSecret, ct);
+    var passwords = new Dictionary<string, string>();
+    if (options.SendCopilotToken)
+    {
+      passwords[TokenParameter] = await secrets.GetSecretAsync(options.CopilotTokenSecret, ct);
+    }
+
     var link = links.Issue(manifest.RunId, Zip(bundle, workspace, options.Model, options.TestTimeout), options.LinkLifetime);
     var url = options.OrchestratorUrl.TrimEnd('/') + "/factory/bundles/" + link.Token;
-    var build = await outbound.TriggerTeamCityBuildAsync(
+    var build = await outbound.QueueBuildAsync(
       Actor, options.BuildTypeId, workspace.Branch,
       new Dictionary<string, string> { [BundleUrlParameter] = url, [RunIdParameter] = manifest.RunId.ToString(System.Globalization.CultureInfo.InvariantCulture) },
-      new Dictionary<string, string> { [TokenParameter] = token },
+      passwords,
       ct);
-    Note($"Queued TeamCity build {build.Id} of {options.BuildTypeId}; the bundle link expires at {link.ExpiresAt:u}");
+    Note($"Queued build {build.Id} of {options.BuildTypeId}; the bundle link expires at {link.ExpiresAt:u}");
 
     var wait = options.QueueAllowance + manifest.Budget.Timeout + options.TestTimeout;
     var deadline = started + wait;
@@ -110,7 +124,7 @@ public sealed class TeamCityExecutor(
         }
 
         await _wait(options.PollInterval, ct);
-        build = await teamCity.GetBuildAsync(build.Id, ct) ?? throw new InvalidOperationException($"TeamCity no longer knows build {build.Id}");
+        build = await buildServer.GetBuildAsync(build.Id, ct) ?? throw new InvalidOperationException($"The build server no longer knows build {build.Id}");
       }
     }
     catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -123,9 +137,9 @@ public sealed class TeamCityExecutor(
     links.Revoke(link.Token);
 
     Note($"Build {build.Id} finished: {build.StatusText}");
-    var artifacts = (await teamCity.ListArtifactsAsync(build.Id, ct)).Select(a => a.Path).ToHashSet(StringComparer.Ordinal);
+    var artifacts = (await buildServer.ListArtifactsAsync(build.Id, ct)).Select(a => a.Path).ToHashSet(StringComparer.Ordinal);
     async Task<string?> Read(string path) =>
-      artifacts.Contains(path) ? Encoding.UTF8.GetString(await teamCity.DownloadArtifactAsync(build.Id, path, ct)) : null;
+      artifacts.Contains(path) ? Encoding.UTF8.GetString(await buildServer.DownloadArtifactAsync(build.Id, path, ct)) : null;
 
     var agentExit = int.TryParse((await Read(AgentFiles.AgentExitCode))?.Trim(), out var code) ? code : (int?)null;
     var patch = await Read(AgentFiles.Patch) ?? "";
@@ -179,12 +193,12 @@ public sealed class TeamCityExecutor(
     links.Revoke(link.Token);
     try
     {
-      await outbound.CancelTeamCityBuildAsync(Actor, buildId, $"Software Factory: {reason}", CancellationToken.None);
+      await outbound.StopBuildAsync(Actor, buildId, $"Software Factory: {reason}", CancellationToken.None);
       note($"Cancelled build {buildId}: {reason}");
     }
     catch (Exception e) when (e is not OperationCanceledException)
     {
-      note($"Could not cancel build {buildId} ({e.Message}); TeamCity's execution timeout ends it");
+      note($"Could not cancel build {buildId} ({e.Message}); the build's own time limit ends it");
     }
   }
 
@@ -203,7 +217,7 @@ public sealed class TeamCityExecutor(
     var size = Encoding.UTF8.GetByteCount(prompt);
     if (size > MaxPromptBytes)
     {
-      throw new ArgumentException($"The prompt of run {bundle.Manifest.RunId} has {size / 1024} KiB; a TeamCity run takes at most {MaxPromptBytes / 1024} KiB. Shorten the spec or the skills, or use the Copilot SDK executor.");
+      throw new ArgumentException($"The prompt of run {bundle.Manifest.RunId} has {size / 1024} KiB; a build-agent run takes at most {MaxPromptBytes / 1024} KiB. Shorten the spec or the skills, or use the Copilot SDK executor.");
     }
 
     using var memory = new MemoryStream();

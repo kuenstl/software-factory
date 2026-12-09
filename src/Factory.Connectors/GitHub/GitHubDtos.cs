@@ -35,3 +35,18 @@ internal sealed record GitHubNewReviewComment(
   string Side);
 
 internal sealed record GitHubComment(long Id, string Body, GitHubUser? User, [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
+
+internal sealed record GitHubDispatch(string Ref, Dictionary<string, string> Inputs);
+
+internal sealed record GitHubDispatchResult([property: JsonPropertyName("workflow_run_id")] long WorkflowRunId);
+
+internal sealed record GitHubWorkflowRun(
+  long Id,
+  string? Status,
+  string? Conclusion,
+  [property: JsonPropertyName("head_branch")] string? HeadBranch,
+  string? Path);
+
+internal sealed record GitHubArtifact(long Id, string Name, bool Expired);
+
+internal sealed record GitHubArtifacts([property: JsonPropertyName("total_count")] int TotalCount, List<GitHubArtifact> Artifacts);

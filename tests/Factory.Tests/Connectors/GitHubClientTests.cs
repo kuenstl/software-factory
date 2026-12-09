@@ -173,7 +173,7 @@ public class GitHubClientTests
 
     var request = _http.Requests.Single();
     Assert.Equal(
-      ($"Bearer {RecordedHttp.Token}", "application/vnd.github+json", "software-factory", "2022-11-28"),
+      ($"Bearer {RecordedHttp.Token}", "application/vnd.github+json", "software-factory", "2026-03-10"),
       (request.Authorization, request.Accept, request.Headers["User-Agent"], request.Headers["X-GitHub-Api-Version"]));
   }
 
