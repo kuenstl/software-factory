@@ -51,3 +51,4 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0033](../../adr/0033-real-mode-on-the-desktop-backend.md) | Real mode runs on the desktop backend with the protected store and the Copilot agent | Accepted | 2026-12-09 |
 | [ADR-0034](../../adr/0034-source-control-system-chosen-in-the-orchestrator-settings.md) | The source control system is chosen in the orchestrator's settings | Accepted; naming superseded by ADR-0035 | 2026-12-09 |
 | [ADR-0035](../../adr/0035-neutral-names-and-github-actions-build-server.md) | Vendor-neutral names, and GitHub Actions as a build server | Accepted | 2026-12-09 |
+| [ADR-0036](../../adr/0036-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted | 2026-12-09 |

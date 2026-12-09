@@ -2,6 +2,7 @@
   "name": "software-factory-ui",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "imports": {
     "#lib/*": "./src/lib/*"
@@ -12,11 +13,11 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && node scripts/copy-notices.mjs",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "e2e": "vite build && playwright test"
+    "e2e": "npm run build && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
