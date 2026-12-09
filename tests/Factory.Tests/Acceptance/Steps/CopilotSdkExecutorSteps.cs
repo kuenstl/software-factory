@@ -1,5 +1,7 @@
+using System.Text.Json.Nodes;
 using Factory.Core.Bundles;
 using Factory.Core.Execution;
+using Factory.Executors.Claude;
 using Factory.Executors.Copilot;
 using Factory.Executors.Fake;
 using Factory.Tests.Support;
@@ -7,7 +9,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of CopilotSdkExecutor.feature (REQ-014). One instance per scenario.</summary>
+/// <summary>Step bindings of CopilotSdkExecutor.feature and ClaudeExecutor.feature (REQ-014). One instance per scenario.</summary>
 [Binding]
 public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
 {
@@ -16,6 +18,7 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
   private DemoSourceRepository? _source;
   private ContextBundle? _bundle;
   private ScriptedAgent? _agent;
+  private RecordedClaude? _claude;
   private ExecutionResult? _result;
   private TimeSpan? _timeout;
   private bool _quickTests;
@@ -141,8 +144,36 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
     Assert.DoesNotContain("secret-value-", _result.Tests.Output);
   }
 
+  [Given(@"^Claude answers with calls to run ""(.+)"", write ""(.+)"" and write ""(.+)""$")]
+  public void GivenClaudeAnswers(string command, string denied, string allowed)
+  {
+    _quickTests = true;
+    _claude = new RecordedClaude()
+      .Answer("tool_use",
+        RecordedClaude.ToolUse("t1", "run_command", new JsonObject { ["command"] = command }),
+        RecordedClaude.ToolUse("t2", "write_file", new JsonObject { ["path"] = denied, ["content"] = "# replaced\n" }),
+        RecordedClaude.ToolUse("t3", "write_file", new JsonObject { ["path"] = allowed, ["content"] = "// note\n" }))
+      .Answer("end_turn", RecordedClaude.Text("Done."));
+  }
+
+  [When("the Claude executor runs the bundle")]
+  public Task WhenTheClaudeExecutorRuns() =>
+    RunAsync(new CopilotSdkExecutor(new ClaudeRuntime(new ClaudeOptions(), new RecordedClaude.Key(), _claude!.Client()), new ClaudeOptions(), TimeProvider.System, ClaudeRuntime.ExecutorName));
+
+  [Then(@"^the patch does not change (\S+)$")]
+  public void ThenThePatchDoesNotChange(string file) => Assert.DoesNotContain($"+++ b/{file}", _result!.Patch);
+
+  [Then("Claude was told why {int} calls were denied")]
+  public void ThenClaudeWasTold(int count) =>
+    Assert.Equal(count, _claude!.ResultsIn(1).Values.Count(r => r.IsError && r.Content.StartsWith("Denied by the factory's tool policy", StringComparison.Ordinal)));
+
+  [Then("the {int} denials are in the trajectory")]
+  public void ThenTheDenialsAreInTheTrajectory(int count) => Assert.Equal(count, _result!.Trajectory.Count(l => l.Contains("\"allowed\":false")));
+
   [When("the Copilot SDK executor runs the bundle")]
-  public async Task WhenTheExecutorRuns()
+  public Task WhenTheExecutorRuns() => RunAsync(new CopilotSdkExecutor(_agent!, new CopilotSdkOptions(), TimeProvider.System));
+
+  private async Task RunAsync(CopilotSdkExecutor executor)
   {
     var bundle = _bundle!;
     var manifest = bundle.Manifest with
@@ -150,7 +181,6 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
       TestCommand = _testCommand ?? (_quickTests ? "git --version" : bundle.Manifest.TestCommand),
       Budget = _timeout is { } timeout ? bundle.Manifest.Budget with { Timeout = timeout } : bundle.Manifest.Budget,
     };
-    var executor = new CopilotSdkExecutor(_agent!, new CopilotSdkOptions(), TimeProvider.System);
     _result = await executor.ExecuteAsync(bundle with { Manifest = manifest }, new WorkspaceInfo(_source!.Workspace(), "main", _source.BaseCommit, _source.Path), CancellationToken.None);
   }
 

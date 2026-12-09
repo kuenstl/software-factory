@@ -15,5 +15,7 @@
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
     <!-- Agent runtime of the CopilotSdkExecutor (ADR-0010). MIT. Drives the Copilot CLI runtime 1.0.112. -->
     <PackageVersion Include="GitHub.Copilot.SDK" Version="1.0.34" />
+    <!-- Agent runtime of the Claude executor (ADR-0037): the official Anthropic C# SDK, Messages API. MIT. -->
+    <PackageVersion Include="Anthropic" Version="13.19.0" />
   </ItemGroup>
 </Project>

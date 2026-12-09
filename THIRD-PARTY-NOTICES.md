@@ -127,6 +127,7 @@ These are not checked in; NuGet and npm download them. Versions are pinned in
 | coverlet.collector | Coverage gate | MIT |
 | YamlDotNet | Factory configuration | MIT |
 | GitHub.Copilot.SDK | Copilot executor | MIT |
+| Anthropic | Claude executor (ADR-0037) | Apache-2.0 |
 | Svelte, SvelteKit, Vite, Vitest, svelte-check | UI build and tests (dev only) | MIT |
 | TypeScript, Playwright | UI build and tests (dev only) | Apache-2.0 |
 | lightningcss (through Vite) | CSS processing at build time (dev only) | MPL-2.0 |
@@ -137,6 +138,8 @@ copyleft license (MPL-2.0, file-level); it runs during the build and is not bund
 
 The GitHub Copilot SDK drives the Copilot CLI, which is **not** part of this repository.
 Using it needs a GitHub Copilot subscription and is governed by GitHub's terms.
+The Anthropic SDK (Apache-2.0, its `LICENSE` ships in the package) calls the Claude API;
+using it needs an Anthropic account and is governed by Anthropic's terms.
 
 ## Names and trademarks
 

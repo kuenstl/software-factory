@@ -43,3 +43,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0034](0034-source-control-system-chosen-in-the-orchestrator-settings.md) | The source control system is chosen in the orchestrator's settings | Accepted; naming superseded by ADR-0035 |
 | [ADR-0035](0035-neutral-names-and-github-actions-build-server.md) | Vendor-neutral names, and GitHub Actions as a build server | Accepted |
 | [ADR-0036](0036-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted |
+| [ADR-0037](0037-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted |
