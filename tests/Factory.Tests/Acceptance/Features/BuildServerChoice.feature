@@ -1,4 +1,4 @@
-@REQ-032
+@REQ-033
 Feature: Choosing the build server
   A team says in the orchestrator's settings whether the build-agent executor
   runs its AI builds on TeamCity or on GitHub Actions. Only that system is

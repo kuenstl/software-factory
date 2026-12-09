@@ -1,8 +1,8 @@
-## REQ-032: Choosing the build server: TeamCity or GitHub Actions
+## REQ-033: Choosing the build server: TeamCity or GitHub Actions
 
 - **Status:** Implemented
 - **Milestone:** 10
-- **Rationale:** A team on GitHub often has no TeamCity. The build-agent executor (REQ-014 AC2) should run its AI builds on GitHub Actions by configuration, with the same trust boundary (ADR-0034).
+- **Rationale:** A team on GitHub often has no TeamCity. The build-agent executor (REQ-014 AC2) should run its AI builds on GitHub Actions by configuration, with the same trust boundary (ADR-0035).
 
 ### User story
 

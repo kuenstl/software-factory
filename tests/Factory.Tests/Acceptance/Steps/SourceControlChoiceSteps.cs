@@ -14,7 +14,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of SourceControlChoice.feature (REQ-031). One instance per scenario.</summary>
+/// <summary>Step bindings of SourceControlChoice.feature (REQ-032). One instance per scenario.</summary>
 [Binding]
 public sealed class SourceControlChoiceSteps : IDisposable
 {

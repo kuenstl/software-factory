@@ -4,7 +4,7 @@ using Factory.Connectors.Git;
 namespace Factory.Connectors.GitHub;
 
 /// <summary>
-/// The <c>Factory:GitHub</c> configuration section (REQ-031, REQ-032): source control and GitHub Actions share it. <see cref="Http.ConnectorOptions.BaseUrl"/> is the
+/// The <c>Factory:GitHub</c> configuration section (REQ-032, REQ-033): source control and GitHub Actions share it. <see cref="Http.ConnectorOptions.BaseUrl"/> is the
 /// REST API: <c>https://api.github.com</c> for github.com, <c>https://HOSTNAME/api/v3</c> for GitHub Enterprise Server.
 /// </summary>
 public sealed class GitHubOptions : GitConnectorOptions
@@ -22,7 +22,7 @@ public sealed class GitHubOptions : GitConnectorOptions
 
   /// <summary>
   /// The REST API version sent as <c>X-GitHub-Api-Version</c>: the one the docs were read for. A workflow
-  /// dispatch answers with the run id in it (REQ-032); an Enterprise Server may need an older version.
+  /// dispatch answers with the run id in it (REQ-033); an Enterprise Server may need an older version.
   /// </summary>
   public string ApiVersion { get; set; } = "2026-03-10";
 

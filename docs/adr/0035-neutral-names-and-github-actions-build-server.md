@@ -1,13 +1,13 @@
-# ADR-0034: Vendor-neutral names, and GitHub Actions as a build server
+# ADR-0035: Vendor-neutral names, and GitHub Actions as a build server
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
-- **Requirements:** REQ-031, REQ-032, REQ-014, QUAL-001, QUAL-006
-- **Supersedes:** the "Names stay" point of ADR-0033
+- **Requirements:** REQ-032, REQ-033, REQ-014, QUAL-001, QUAL-006
+- **Supersedes:** the "Names stay" point of ADR-0034
 
 ## Context
 
-ADR-0033 let a team keep its repository on GitHub but kept Bitbucket and TeamCity names
+ADR-0034 let a team keep its repository on GitHub but kept Bitbucket and TeamCity names
 (`Factory:BitbucketProjectKey`, audit actions `bitbucket.*`, the `teamcity` executor). A GitHub
 team reads them as wrong, and the team also wants its AI builds on GitHub Actions instead of
 TeamCity. The executor that queues a build, waits and reads artifacts (ADR-0015) does not depend on

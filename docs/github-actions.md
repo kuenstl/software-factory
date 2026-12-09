@@ -1,6 +1,6 @@
 # Running the agent on GitHub Actions
 
-The build-agent executor (REQ-014 AC2, REQ-032, ADR-0034) can run its AI builds on GitHub Actions
+The build-agent executor (REQ-014 AC2, REQ-033, ADR-0035) can run its AI builds on GitHub Actions
 instead of TeamCity (docs/teamcity.md). It runs the same agent script, `agent/factory-ai-run.sh`, and
 reads the same result files.
 
@@ -30,7 +30,7 @@ bundle link works once and only for `LinkLifetime`.
 3. **Copilot token.** Store it as the repository (or environment) secret `COPILOT_GITHUB_TOKEN`.
 4. **Orchestrator token.** Store a GitHub token that may dispatch workflows and read runs and their
    artifacts as `github-token` (`dotnet run --project src/Factory.Web -- secrets set github-token`).
-   When the repository is on GitHub too (REQ-031), the same token also pushes and opens pull requests.
+   When the repository is on GitHub too (REQ-032), the same token also pushes and opens pull requests.
 5. **Settings.**
 
    ```json

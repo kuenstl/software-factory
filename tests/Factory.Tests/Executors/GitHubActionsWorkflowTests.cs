@@ -4,7 +4,7 @@ using YamlDotNet.RepresentationModel;
 
 namespace Factory.Tests.Executors;
 
-/// <summary>REQ-032: github-actions/factory-ai-run.yml fits what the executor dispatches and reads, and holds no token that pushes.</summary>
+/// <summary>REQ-033: github-actions/factory-ai-run.yml fits what the executor dispatches and reads, and holds no token that pushes.</summary>
 public class GitHubActionsWorkflowTests
 {
   private static readonly YamlMappingNode Workflow = Load();

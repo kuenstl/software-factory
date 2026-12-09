@@ -7,7 +7,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Connectors;
 
-/// <summary>REQ-032: one recorded-response test per GitHub Actions call (endpoints in docs/api-notes.md).</summary>
+/// <summary>REQ-033: one recorded-response test per GitHub Actions call (endpoints in docs/api-notes.md).</summary>
 public class GitHubActionsClientTests
 {
   private const string Repo = "/repos/acme/thermostat";

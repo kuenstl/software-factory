@@ -3,7 +3,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-031 AC7: a renamed setting stops the start with the new name instead of being ignored.</summary>
+/// <summary>REQ-032 AC7: a renamed setting stops the start with the new name instead of being ignored.</summary>
 public class RenamedSettingsTests
 {
   private static IConfiguration Settings(Dictionary<string, string?> values) => new ConfigurationBuilder().AddInMemoryCollection(values).Build();

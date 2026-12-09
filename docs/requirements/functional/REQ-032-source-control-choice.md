@@ -1,8 +1,8 @@
-## REQ-031: Choosing the source control system
+## REQ-032: Choosing the source control system
 
 - **Status:** Implemented
 - **Milestone:** 10
-- **Rationale:** Not every team keeps its code on Bitbucket Data Center. A team on github.com or GitHub Enterprise Server should be able to run the factory by changing configuration, not code (ADR-0033).
+- **Rationale:** Not every team keeps its code on Bitbucket Data Center. A team on github.com or GitHub Enterprise Server should be able to run the factory by changing configuration, not code (ADR-0034).
 
 ### User story
 
@@ -16,7 +16,7 @@ As a team, I want to say in the orchestrator's settings whether our repository l
 4. A review finding on a line becomes a review comment on the added side (`RIGHT`) of the pull request's head commit; a general comment becomes a comment on the pull request's conversation. A merged pull request is `Merged`, a closed one that is not is `Declined`.
 5. Branches are pushed and the mirror is fetched with the same git rules as for Bitbucket (REQ-015 AC4, REQ-021, ADR-0018); git sends the token as the password of Basic auth, the form GitHub documents for tokens over HTTPS. Only the configured system's token is guarded by the leak check (`GitHub`: `github-token`).
 6. Demo mode is unchanged: it always uses the in-memory fake.
-7. Names are vendor-neutral (ADR-0034): the repository is `Factory:Repository:Owner`/`Name` (Bitbucket project key and slug, or GitHub owner and name); the executor is `build-agent` (`BuildAgentExecutor`, `Factory:Executors:BuildAgent`); the health page says "Source control" and "Build server"; the review board posts "to the pull request". The old keys `Factory:BitbucketProjectKey`, `Factory:BitbucketRepositorySlug` and `Factory:Executors:TeamCity` stop the start with a message naming the new key, and planned runs on `teamcity` move to `build-agent` with the database migration.
+7. Names are vendor-neutral (ADR-0035): the repository is `Factory:Repository:Owner`/`Name` (Bitbucket project key and slug, or GitHub owner and name); the executor is `build-agent` (`BuildAgentExecutor`, `Factory:Executors:BuildAgent`); the health page says "Source control" and "Build server"; the review board posts "to the pull request". The old keys `Factory:BitbucketProjectKey`, `Factory:BitbucketRepositorySlug` and `Factory:Executors:TeamCity` stop the start with a message naming the new key, and planned runs on `teamcity` move to `build-agent` with the database migration.
 
 ### Business rules
 
@@ -25,7 +25,7 @@ As a team, I want to say in the orchestrator's settings whether our repository l
 
 ### Out of scope
 
-- GitHub Issues instead of Jira (the same switch would take `Factory:IssueTracker`). GitHub Actions instead of TeamCity is REQ-032.
+- GitHub Issues instead of Jira (the same switch would take `Factory:IssueTracker`). GitHub Actions instead of TeamCity is REQ-033.
 - Choosing the system per run or in `factory/` (the connectors are wired once at start).
 - GitHub App authentication (minting installation tokens); a token with the `Contents` and `Pull requests` permissions is stored as `github-token`.
 

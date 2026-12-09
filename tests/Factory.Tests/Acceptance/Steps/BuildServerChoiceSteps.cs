@@ -14,7 +14,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of BuildServerChoice.feature (REQ-032). One instance per scenario.</summary>
+/// <summary>Step bindings of BuildServerChoice.feature (REQ-033). One instance per scenario.</summary>
 [Binding]
 public sealed class BuildServerChoiceSteps : IDisposable
 {

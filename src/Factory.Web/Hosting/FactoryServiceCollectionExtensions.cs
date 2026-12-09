@@ -138,9 +138,9 @@ public static class FactoryServiceCollectionExtensions
 
   /// <summary>
   /// The real Jira DC client (REQ-015), the source control client that <c>Factory:SourceControl</c> names
-  /// (Bitbucket DC from <c>Factory:Bitbucket</c>, or GitHub from <c>Factory:GitHub</c>, REQ-031) and the
+  /// (Bitbucket DC from <c>Factory:Bitbucket</c>, or GitHub from <c>Factory:GitHub</c>, REQ-032) and the
   /// build server that <c>Factory:BuildServer</c> names (TeamCity from <c>Factory:TeamCity</c>, or GitHub
-  /// Actions from <c>Factory:GitHub</c>, REQ-032). Only the named systems are bound and validated. Tokens
+  /// Actions from <c>Factory:GitHub</c>, REQ-033). Only the named systems are bound and validated. Tokens
   /// come from the registered <see cref="ISecretProvider"/> through <see cref="BearerTokenHandler"/>;
   /// base URLs must be HTTPS.
   /// </summary>

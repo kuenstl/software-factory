@@ -5,7 +5,7 @@ namespace Factory.Connectors.Git;
 
 /// <summary>
 /// The orchestrator's local copy of the repository the agents change (REQ-021, ADR-0023), on
-/// Bitbucket or GitHub (REQ-031). Before every run
+/// Bitbucket or GitHub (REQ-032). Before every run
 /// and review it fetches the base branch with the orchestrator's source control token and checks the
 /// working tree out at that commit, so executors, verification and the refinement agent read the
 /// current code without a token. The folder holds nothing but the mirror: local changes are

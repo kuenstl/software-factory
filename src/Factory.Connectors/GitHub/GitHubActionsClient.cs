@@ -6,7 +6,7 @@ using Factory.Core.Ports;
 namespace Factory.Connectors.GitHub;
 
 /// <summary>
-/// GitHub Actions as the build server of the build-agent executor (REQ-032), over the REST API.
+/// GitHub Actions as the build server of the build-agent executor (REQ-033), over the REST API.
 /// Every endpoint is listed in docs/api-notes.md. A build is a workflow run of <paramref name="repo"/>;
 /// the build type is the workflow file name (e.g. <c>factory-ai-run.yml</c>, from
 /// github-actions/factory-ai-run.yml). Parameters become <c>workflow_dispatch</c> inputs with

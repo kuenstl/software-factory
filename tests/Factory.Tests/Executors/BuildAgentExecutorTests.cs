@@ -125,7 +125,7 @@ public sealed class BuildAgentExecutorTests : IDisposable
   [Fact]
   public async Task ExecuteAsync_WhenTheBuildServerHoldsTheToken_ShouldSendNoPasswordAndReadNoSecret()
   {
-    // REQ-032 AC3: on GitHub Actions the Copilot token is a repository secret, never a dispatch input.
+    // REQ-033 AC3: on GitHub Actions the Copilot token is a repository secret, never a dispatch input.
     AgentPublishes((AgentFiles.AgentExitCode, "0\n"));
 
     // NoSecrets throws for every name: the run gets through only if the executor reads no secret.

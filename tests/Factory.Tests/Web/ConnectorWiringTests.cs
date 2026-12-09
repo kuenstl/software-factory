@@ -102,7 +102,7 @@ public class ConnectorWiringTests
   [Fact]
   public void AddFactoryConnectors_WhenSourceControlIsGitHub_ShouldResolveTheGitHubClientWithoutBitbucketSettings()
   {
-    // REQ-031 AC1, AC2: github.com is the default, so the API URL may be left out; Bitbucket is not configured at all.
+    // REQ-032 AC1, AC2: github.com is the default, so the API URL may be left out; Bitbucket is not configured at all.
     using var services = BuildWithMirror(GitHubSettings());
 
     Assert.IsType<GitHubClient>(services.GetRequiredService<ISourceControl>());
@@ -115,7 +115,7 @@ public class ConnectorWiringTests
   [Fact]
   public void AddFactoryConnectors_WhenSourceControlIsGitHub_ShouldGuardOnlyTheGitHubToken()
   {
-    // REQ-031 AC4: the leak check knows the token of the configured system (ADR-0018).
+    // REQ-032 AC4: the leak check knows the token of the configured system (ADR-0018).
     using var services = BuildWithMirror(GitHubSettings());
 
     var guarded = services.GetServices<Factory.Core.Secrets.GuardedSecret>().Select(g => g.Name).Order();
@@ -159,7 +159,7 @@ public class ConnectorWiringTests
   [Fact]
   public void AddFactoryConnectors_WhenTheBuildServerIsGitHubActions_ShouldResolveItWithoutTeamCitySettings()
   {
-    // REQ-032 AC1: TeamCity is not configured at all.
+    // REQ-033 AC1: TeamCity is not configured at all.
     using var services = BuildForExecutor(ActionsSettings());
 
     Assert.IsType<GitHubActionsClient>(services.GetRequiredService<IBuildServer>());
@@ -170,7 +170,7 @@ public class ConnectorWiringTests
   [Fact]
   public void AddFactoryConnectors_WhenTheBuildServerIsGitHubActions_ShouldDispatchTheWorkflowWithoutTheCopilotToken()
   {
-    // REQ-032 AC3: dispatch inputs are not secret, so the token stays a repository secret.
+    // REQ-033 AC3: dispatch inputs are not secret, so the token stays a repository secret.
     using var services = BuildForExecutor(ActionsSettings());
 
     var options = services.GetRequiredService<Factory.Executors.BuildAgent.BuildAgentExecutorOptions>();

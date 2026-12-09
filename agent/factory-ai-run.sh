@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Software Factory's AI run on a build agent (REQ-014 AC2, AC12, REQ-032).
+# The Software Factory's AI run on a build agent (REQ-014 AC2, AC12, REQ-033).
 #
 # Shared by TeamCity (teamcity/.teamcity/settings.kts) and GitHub Actions (github-actions/factory-ai-run.yml).
 # The orchestrator ships this script inside the bundle zip as .factory/agent/run.sh; the build step

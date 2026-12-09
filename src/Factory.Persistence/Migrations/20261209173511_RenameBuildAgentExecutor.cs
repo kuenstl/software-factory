@@ -10,7 +10,7 @@ namespace Factory.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // REQ-031 AC7: the TeamCity executor became the build-agent executor; planned runs keep working.
+            // REQ-032 AC7: the TeamCity executor became the build-agent executor; planned runs keep working.
             migrationBuilder.Sql("UPDATE \"Runs\" SET \"Executor\" = 'build-agent' WHERE \"Executor\" = 'teamcity';");
         }
 

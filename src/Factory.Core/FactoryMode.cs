@@ -82,7 +82,7 @@ public class FactoryOptions
   public string JiraProjectKey { get; set; } = "ACME";
 
   /// <summary>
-  /// Where the repository the agents change is hosted (REQ-031): <see cref="SourceControlSystem.Bitbucket"/>
+  /// Where the repository the agents change is hosted (REQ-032): <see cref="SourceControlSystem.Bitbucket"/>
   /// (default, <c>Factory:Bitbucket</c>) or <see cref="SourceControlSystem.GitHub"/> (<c>Factory:GitHub</c>).
   /// Demo mode always uses the in-memory fake.
   /// </summary>
@@ -92,7 +92,7 @@ public class FactoryOptions
   public RepositoryOptions Repository { get; set; } = new();
 
   /// <summary>
-  /// What runs the AI builds of the build-agent executor (REQ-032): <see cref="BuildServerSystem.TeamCity"/>
+  /// What runs the AI builds of the build-agent executor (REQ-033): <see cref="BuildServerSystem.TeamCity"/>
   /// (default, <c>Factory:TeamCity</c>) or <see cref="BuildServerSystem.GitHubActions"/> (<c>Factory:GitHub</c>).
   /// Demo mode always uses the in-memory fake.
   /// </summary>
@@ -108,7 +108,7 @@ public class FactoryOptions
   public string DemoUser { get; set; } = "demo.developer";
 }
 
-/// <summary>The systems that can host the repository the agents change (<c>Factory:SourceControl</c>, REQ-031).</summary>
+/// <summary>The systems that can host the repository the agents change (<c>Factory:SourceControl</c>, REQ-032).</summary>
 public enum SourceControlSystem
 {
   /// <summary>Bitbucket Data Center (REQ-015).</summary>
@@ -118,7 +118,7 @@ public enum SourceControlSystem
   GitHub,
 }
 
-/// <summary>The systems that can run the build-agent executor's AI builds (<c>Factory:BuildServer</c>, REQ-032).</summary>
+/// <summary>The systems that can run the build-agent executor's AI builds (<c>Factory:BuildServer</c>, REQ-033).</summary>
 public enum BuildServerSystem
 {
   /// <summary>TeamCity (REQ-014 AC2).</summary>
@@ -128,7 +128,7 @@ public enum BuildServerSystem
   GitHubActions,
 }
 
-/// <summary>The <c>Factory:Repository</c> section: the repository the agents change (REQ-031).</summary>
+/// <summary>The <c>Factory:Repository</c> section: the repository the agents change (REQ-032).</summary>
 public sealed class RepositoryOptions
 {
   /// <summary>The Bitbucket project key, or the GitHub user or organisation.</summary>

@@ -4,7 +4,7 @@ namespace Factory.Connectors.Git;
 
 /// <summary>
 /// Extension point: what a source control connector that pushes and mirrors with git needs
-/// (<see cref="GitCliPusher"/>, <see cref="GitSourceMirror"/>). Bitbucket and GitHub share it (REQ-031).
+/// (<see cref="GitCliPusher"/>, <see cref="GitSourceMirror"/>). Bitbucket and GitHub share it (REQ-032).
 /// </summary>
 public abstract class GitConnectorOptions : ConnectorOptions
 {

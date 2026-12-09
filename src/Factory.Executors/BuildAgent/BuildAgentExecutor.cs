@@ -45,7 +45,7 @@ public sealed class BuildAgentExecutorOptions
 
   /// <summary>
   /// Whether the Copilot token travels with every build as a password parameter (TeamCity). GitHub Actions
-  /// has no secret dispatch inputs: there the token is a repository secret and this is <c>false</c> (REQ-032).
+  /// has no secret dispatch inputs: there the token is a repository secret and this is <c>false</c> (REQ-033).
   /// </summary>
   public bool SendCopilotToken { get; set; } = true;
 
@@ -54,7 +54,7 @@ public sealed class BuildAgentExecutorOptions
 }
 
 /// <summary>
-/// Runs the agent on a build agent of TeamCity or GitHub Actions (REQ-014 AC2, REQ-032). Runs inside the orchestrator: it
+/// Runs the agent on a build agent of TeamCity or GitHub Actions (REQ-014 AC2, REQ-033). Runs inside the orchestrator: it
 /// queues the AI build through the audited <see cref="OutboundWriter"/> with a one-time bundle
 /// link and, on TeamCity, the Copilot token as the only password parameter, polls the build, and reads the
 /// patch, tests, run report, trajectory and usage from its artifacts. The build gets no issue tracker,

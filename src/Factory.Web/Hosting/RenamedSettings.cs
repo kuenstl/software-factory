@@ -1,7 +1,7 @@
 namespace Factory.Web.Hosting;
 
 /// <summary>
-/// Settings that were renamed to vendor-neutral names (REQ-031 AC7, ADR-0034). The orchestrator refuses
+/// Settings that were renamed to vendor-neutral names (REQ-032 AC7, ADR-0035). The orchestrator refuses
 /// to start while an old one is still set, so a renamed setting is never silently ignored.
 /// </summary>
 public static class RenamedSettings

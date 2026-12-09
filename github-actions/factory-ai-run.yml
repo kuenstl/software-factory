@@ -1,4 +1,4 @@
-# The Software Factory's AI run on GitHub Actions (REQ-014 AC2, REQ-032, docs/github-actions.md).
+# The Software Factory's AI run on GitHub Actions (REQ-014 AC2, REQ-033, docs/github-actions.md).
 #
 # Copy this file to .github/workflows/factory-ai-run.yml of the product repository, on its base
 # branch (a workflow_dispatch workflow must be on the branch it is dispatched on). The orchestrator

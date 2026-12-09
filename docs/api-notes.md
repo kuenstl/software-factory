@@ -100,7 +100,7 @@ mirror) adds `-c core.hooksPath=/dev/null -c core.fsmonitor=false --no-replace-o
   The working tree stays detached, so git allows the fetch to update `refs/heads/<base>`.
 - Tried locally with git 2.43 against a bare repository (`GitSourceMirrorTests`).
 
-## GitHub — REST API (`GitHubClient`, REQ-031)
+## GitHub — REST API (`GitHubClient`, REQ-032)
 
 Read on 2026-12-09 from docs.github.com; not tried against a live GitHub.
 Base URL `https://api.github.com`, Enterprise Server `https://HOSTNAME/api/v3`.
@@ -138,7 +138,7 @@ Gaps:
   user name/password pair in header form.
 - The token needs the `Contents` (read and write) and `Pull requests` (read and write) permissions.
 
-## GitHub Actions — REST API (`GitHubActionsClient`, REQ-032)
+## GitHub Actions — REST API (`GitHubActionsClient`, REQ-033)
 
 Read on 2026-12-09 from docs.github.com; not tried against a live GitHub. Same base URL, token,
 headers and API version as `GitHubClient` (above); the repository is `Factory:Repository`.

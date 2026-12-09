@@ -8,9 +8,9 @@
 | `Factory:Jira:TokenSecret` | secret name, default `jira-token` |
 | `Factory:Jira:SubTaskIssueType` | default `Sub-task` |
 | `Factory:Jira:AcceptanceCriteriaField` | custom field id holding acceptance criteria, e.g. `customfield_10200` (optional) |
-| `Factory:SourceControl` | `Bitbucket` (default) or `GitHub` (REQ-031, ADR-0033); only that system's section is read |
-| `Factory:Repository:Owner` / `Name` | the repository: Bitbucket project key and slug, or GitHub owner and name (REQ-031 AC7: the old `Factory:BitbucketProjectKey` / `BitbucketRepositorySlug` stop the start) |
-| `Factory:BuildServer` | `TeamCity` (default) or `GitHubActions` (REQ-032, ADR-0034); only that system's settings are read |
+| `Factory:SourceControl` | `Bitbucket` (default) or `GitHub` (REQ-032, ADR-0034); only that system's section is read |
+| `Factory:Repository:Owner` / `Name` | the repository: Bitbucket project key and slug, or GitHub owner and name (REQ-032 AC7: the old `Factory:BitbucketProjectKey` / `BitbucketRepositorySlug` stop the start) |
+| `Factory:BuildServer` | `TeamCity` (default) or `GitHubActions` (REQ-033, ADR-0035); only that system's settings are read |
 | `Factory:Bitbucket:BaseUrl` / `TokenSecret` | default secret `bitbucket-token`; pushes go to `{BaseUrl}/scm/{project}/{repo}.git` |
 | `Factory:Bitbucket:CommitterName` / `CommitterEmail` | identity of the pushed commits (the same keys under `Factory:GitHub`) |
 | `Factory:GitHub:BaseUrl` / `GitUrl` / `TokenSecret` | defaults `https://api.github.com`, `https://github.com`, `github-token`; Enterprise Server: `https://HOSTNAME/api/v3` and `https://HOSTNAME`; pushes go to `{GitUrl}/{owner}/{repo}.git` |
