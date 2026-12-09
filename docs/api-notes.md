@@ -22,6 +22,7 @@ customer system was reachable, so nothing here was tried against a live server.
 | GitHub | Actions REST API (version 2026-03-10): workflow dispatch, workflow runs, artifacts | https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event, …/rest/actions/workflow-runs, …/rest/actions/artifacts |
 | GitHub | Workflow syntax (`workflow_dispatch` inputs, `permissions`), actions/upload-artifact README | https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions, https://github.com/actions/upload-artifact |
 | .NET | `SocketsHttpHandler` redirect handling (`RedirectHandler.cs`) | https://github.com/dotnet/runtime/blob/main/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/RedirectHandler.cs |
+| .NET | XML docs of `Microsoft.AspNetCore.Authentication.Negotiate` and `Microsoft.Extensions.Hosting.WindowsServices` 10.0.15, `Microsoft.AspNetCore.App.Ref` 10.0.15 (server hosting) | NuGet packages and the SDK's reference packs (see "Server hosting on Windows") |
 | git | 2.43 (installed): `GIT_CONFIG_COUNT`/`KEY_n`/`VALUE_n`, `--force-with-lease=<ref>:` with empty expectation | tried locally (see "git" below) |
 
 ## Jira Data Center — REST API 2 (`JiraClient`)
@@ -352,3 +353,46 @@ parser. EF Core's `SaveChangesInterceptor` (`SavingChanges[Async]`, `SavedChange
 
 The UI reads the stream with `fetch` and `ReadableStream.getReader()` (WHATWG Streams, in every
 supported browser and Node 22), not `EventSource`, which cannot send an `Authorization` header.
+
+## Server hosting on Windows (REQ-018, ADR-0037)
+
+Checked on 2026-12-09 against the XML documentation in the packages and reference assemblies,
+because learn.microsoft.com was not reachable from the build environment; compiled with
+warnings as errors and, where Linux allows, tried in `Web/ServerHostingTests`.
+
+| Call | Source | Notes |
+| --- | --- | --- |
+| `AuthenticationBuilder.AddNegotiate()` | `Microsoft.AspNetCore.Authentication.Negotiate` 10.0.15 | "Negotiate (also known as Windows, Kerberos, or NTLM) authentication"; `EnableLdap` "should only be used on Linux". Tried: the handler answers every request itself and throws `NotSupportedException` without Kestrel's `IConnectionItemsFeature`, so TestServer tests remove the scheme. |
+| `IServiceCollection.AddWindowsService(Action<WindowsServiceLifetimeOptions>)`, `WindowsServiceHelpers.IsWindowsService()` | `Microsoft.Extensions.Hosting.WindowsServices` 10.0.15 | "context aware and will only activate if it detects the process is running as a Windows Service"; it does not set the content root, so `Program.cs` sets it to `AppContext.BaseDirectory` for a service. |
+| `KestrelServerOptions.ListenAnyIP(int, Action<ListenOptions>)`, `ListenOptions.UseHttps(X509Certificate2)`, `HttpProtocols.Http1` | `Microsoft.AspNetCore.Server.Kestrel.Core.xml` (App.Ref 10.0.15) | Tried with a self-signed certificate: HTTPS answers, plain HTTP on the same port does not. |
+| `AuthorizationPolicyBuilder.RequireRole(params string[])` | `Microsoft.AspNetCore.Authorization.xml` | with `WindowsPrincipal.IsInRole(string)`: "belongs to the Windows user group with the specified name" (`System.Security.Principal.Windows.xml`). |
+| `IDataProtectionBuilder.ProtectKeysWithDpapiNG(string, DpapiNGProtectionDescriptorFlags)` | `Microsoft.AspNetCore.DataProtection.xml` | Windows 8 / Server 2012 and later; the parameterless overload protects for "the current Windows user account". |
+| `X509Store`, `X509Certificate2Collection.Find(FindByThumbprint, …)` | .NET 10 BCL | tried in `CurrentUser\My` on Linux. |
+
+**UNVERIFIED** (to be tried on a Windows Server in a domain, see `docs/setup-windows-server.md`):
+- that Negotiate does not work over HTTP/2, the reason the endpoint offers HTTP/1.1 only;
+- the `SID=… OR SID=…` syntax of DPAPI-NG protection descriptors;
+- `sc.exe config <service> obj= <domain>\<gmsa>$` without `password=` for a gMSA, and that it grants "Log on as a service";
+- `sc.exe failure <service> reset= … actions= restart/60000/…`;
+- `New-Service`, `New-NetFirewallRule`/`Remove-NetFirewallRule -DisplayName`, `icacls … /inheritance:r /grant:r *<SID>:(OI)(CI)F` as used in `deploy/windows-server/install.ps1`; both scripts parse in PowerShell 7.4.
+
+## Tauri 2 (desktop app, REQ-017, ADR-0038)
+
+Checked on 2026-12-09 against the sources of the crates as published on crates.io
+(`tauri` 2.13.0, `tauri-build` 2.8.0, `tauri-utils` 2.11.0, `tauri-plugin-single-instance` 2.5.5)
+and the CLI `@tauri-apps/cli` 2.13.0 (npm); v2.tauri.app was not reachable. Built on Ubuntu 24.04
+and run from the .deb under Xvfb; Windows is built and tested in CI only.
+
+| Call or setting | Where in the source | Tried |
+| --- | --- | --- |
+| `TrayIconBuilder::with_id`, `.menu`, `.tooltip`, `.icon`, `.on_menu_event`, `.build`; `AppHandle::tray_by_id`, `TrayIcon::set_tooltip` | `tauri/src/tray/mod.rs`, `app.rs` (feature `tray-icon`) | compiled; no tray host in the container |
+| `MenuItem::with_id(manager, id, text, enabled, accelerator)`, `set_enabled`; `Menu::with_items` | `tauri/src/menu/normal.rs`, `menu/menu.rs` | compiled |
+| `WebviewWindowBuilder::new(manager, label, WebviewUrl::App(..))`, `.title`, `.inner_size`, `.build`; `WebviewWindow::navigate(Url)`, `url()`, `eval`, `show`, `unminimize`, `set_focus`, `close` | `tauri/src/webview/webview_window.rs` | yes: the start page, then the UI with the token |
+| `RunEvent::ExitRequested { code, api }`, `ExitRequestApi::prevent_exit`; `AppHandle::exit` | `tauri/src/app.rs` ("`None` when the exit is requested by user interaction") | yes: closing the window keeps the app |
+| `PathResolver::resource_dir()` | `tauri/src/path/desktop.rs` | yes: `/usr/lib/Software Factory/backend` from the .deb |
+| `tauri_plugin_single_instance::init(|app, args, cwd| ..)` | `tauri-plugin-single-instance/src/lib.rs` | compiled |
+| `bundle.externalBin` (`<name>-<target triple>[.exe]`, installed next to the app without the triple), `bundle.resources` (map), `bundle.targets`, `bundle.windows.nsis.installMode: "currentUser"`, `bundle.linux.deb.depends` | `tauri-utils/src/config.rs` | yes on Linux: `/usr/bin/factory-backend` next to `/usr/bin/software-factory` |
+| `std::os::unix::process::CommandExt::process_group(0)`; `std::os::windows::process::CommandExt::creation_flags` with `CREATE_NEW_PROCESS_GROUP` (0x200) and `CREATE_NO_WINDOW` (0x08000000) | Rust standard library; the flag values are Win32 constants | yes on Linux: the backend outlives the app; Windows compiled for `x86_64-pc-windows-gnu` |
+
+**UNVERIFIED:** that a backend started with these flags outlives the app on Windows (CI builds
+it but does not run the GUI), and the NSIS per-user install itself.

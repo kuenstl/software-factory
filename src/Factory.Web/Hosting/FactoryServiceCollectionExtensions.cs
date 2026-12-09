@@ -49,7 +49,7 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<IAuditLog, EfAuditLog>();
     // The store of the orchestrator's tokens (QUAL-005, ADR-0030); demo mode wraps it in DemoSecretProvider.
     services.AddSingleton(new SecretStoreProvider(options.Secrets == SecretStore.Protected
-      ? ProtectedSecretStore.Open(dataDirectory)
+      ? ProtectedSecretStore.Open(dataDirectory, Server.ServerOptions.KeyProtectionDescriptorOf(configuration))
       : new EnvironmentSecretProvider()));
     services.AddSingleton<TicketSync>();
 

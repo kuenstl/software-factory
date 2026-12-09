@@ -4,6 +4,7 @@ using Factory.Tests.Support;
 using Factory.Web.Api;
 using Factory.Web.Hosting.Desktop;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
@@ -14,6 +15,7 @@ public sealed class DesktopHostingSteps(DemoContext demo) : IDisposable
 {
   private readonly TempDirectory _state = new();
   private Exception? _secondStart;
+  private IHostApplicationLifetime? _lifetime;
 
   [Given("the factory runs as a desktop backend")]
   public void GivenADesktopBackend() => demo.App = new DemoApp { DesktopStateDirectory = _state.Path };
@@ -74,6 +76,27 @@ public sealed class DesktopHostingSteps(DemoContext demo) : IDisposable
 
   [Then("the second backend stops because one runs already")]
   public void ThenTheSecondBackendStops() => Assert.IsType<BackendAlreadyRunningException>(_secondStart);
+
+  [When("the app stops the backend with the token of this start")]
+  public async Task WhenTheAppStopsTheBackend()
+  {
+    // Taken first: once stopped, the backend disposes its services.
+    _lifetime = demo.RequireApp().Services.GetRequiredService<IHostApplicationLifetime>();
+    demo.Response = await StopAsync(WithToken());
+  }
+
+  [When("the client stops the backend")]
+  public async Task WhenTheClientStopsTheBackend() => demo.Response = await StopAsync(demo.RequireApp().CreateClient());
+
+  [Then("the backend shuts down")]
+  public void ThenTheBackendShutsDown() => Assert.True(_lifetime!.ApplicationStopping.IsCancellationRequested);
+
+  private static Task<HttpResponseMessage> StopAsync(HttpClient client)
+  {
+    var request = new HttpRequestMessage(HttpMethod.Post, "/api/backend/stop");
+    request.Headers.Add(FactoryApi.RequestHeader, "1");
+    return client.SendAsync(request);
+  }
 
   private string BackendFilePath => Path.Combine(_state.Path, BackendFile.FileName);
 

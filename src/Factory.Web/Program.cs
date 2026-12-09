@@ -2,18 +2,26 @@ using Factory.Core;
 using Factory.Web.Api;
 using Factory.Web.Hosting;
 using Factory.Web.Hosting.Desktop;
+using Factory.Web.Hosting.Server;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Hosting.WindowsServices;
 
 // First, before any secret is read: agent code runs as this account (ADR-0018).
 var hardened = ProcessHardening.Apply();
 
-var builder = WebApplication.CreateBuilder(args);
+// A Windows service starts in System32; its settings and UI are next to the executable (REQ-018).
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+  Args = args,
+  ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null,
+});
 
 // `Factory.Web secrets set <name>` stores a token instead of starting the backend (QUAL-005).
 if (args is [SecretsCommand.Name, .. var command])
 {
   return await SecretsCommand.RunAsync(
-    SecretsCommand.Words(command), SecretsCommand.DataDirectory(builder.Configuration, builder.Environment.ContentRootPath), Console.In, Console.Out, Console.Error);
+    SecretsCommand.Words(command), SecretsCommand.DataDirectory(builder.Configuration, builder.Environment.ContentRootPath),
+    ServerOptions.KeyProtectionDescriptorOf(builder.Configuration), Console.In, Console.Out, Console.Error);
 }
 
 var factory = builder.Configuration.GetSection(FactoryOptions.Section).Get<FactoryOptions>() ?? new FactoryOptions();
@@ -33,6 +41,8 @@ switch (mode)
 }
 
 // How the backend is reached and who is signed in (ADR-0030); orthogonal to the mode.
+// Every endpoint needs a signed-in user unless it says otherwise; the UI's files do not (WebUi).
+var signedIn = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
 switch (factory.Hosting)
 {
   case FactoryHosting.Laptop:
@@ -41,14 +51,17 @@ switch (factory.Hosting)
   case FactoryHosting.Desktop:
     builder.AddDesktopHosting(factory.StateDirectory);
     break;
+  case FactoryHosting.Server:
+    builder.AddServerHosting(factory);
+    // On a server, signed in is not enough: only the members of the AD group get in (REQ-018 AC3).
+    signedIn = ServerHosting.MembersOnly(builder.Configuration.GetSection(ServerOptions.Section).Get<ServerOptions>()!);
+    break;
   default:
-    throw new InvalidOperationException(
-      $"Factory:Hosting={factory.Hosting} is not available yet: it needs Windows authentication (REQ-018). Use Laptop or Desktop.");
+    throw new InvalidOperationException($"Factory:Hosting={factory.Hosting} is unknown: use Laptop, Desktop or Server.");
 }
 
-// Every endpoint needs a signed-in user unless it says otherwise; the UI's files do not (WebUi).
-builder.Services.AddAuthorizationBuilder()
-  .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+// The default policy too: `RequireAuthorization()` on the API asks for it, not for the fallback.
+builder.Services.AddAuthorizationBuilder().SetDefaultPolicy(signedIn).SetFallbackPolicy(signedIn);
 builder.Services.AddProblemDetails();
 
 builder.Services.AddFactoryApi();

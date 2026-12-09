@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Software Factory</title>
+    <style>
+      /* DESIGN.md: canvas, text, muted, green, critical. */
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fbfcfb; color: #121a16;
+        font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 34rem; padding: 2rem; }
+      h1 { margin: 0 0 .5rem; font-size: 1.25rem; color: #1f4d3a; }
+      p { margin: 0; color: #5a6560; }
+      p.problem { color: #b42318; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Software Factory</h1>
+      <p id="status">Starting the factory…</p>
+    </main>
+    <script>
+      // Called by the app when the backend could not be started or reached (REQ-017 AC2).
+      window.showProblem = (text) => {
+        const status = document.getElementById('status');
+        status.textContent = text;
+        status.className = 'problem';
+      };
+    </script>
+  </body>
+</html>

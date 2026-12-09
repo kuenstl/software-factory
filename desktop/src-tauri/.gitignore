@@ -1,0 +1,5 @@
+/target/
+/gen/
+# Built by scripts/build-backend.mjs.
+/binaries/
+/resources/

@@ -15,7 +15,7 @@ As a developer, I want to install the factory with one installer and open it as 
 3. The backend listens on the loopback address only; a request without the per-start token, or with a `Host` other than `localhost` or `127.0.0.1`, is refused.
 4. The port and the token are written to a file only the signed-in user can read.
 5. A first-run wizard checks that git is installed, sets the mode (demo or real), stores tokens through the secrets provider, sets the night window and turns the start-at-logon task on or off.
-6. A tray icon shows whether the backend runs and offers "Open" and "Stop backend".
+6. A tray icon shows whether the backend runs and offers "Open" and "Stop backend". "Stop backend" calls `POST /api/backend/stop` with the token of this start, which stops the backend as on Ctrl+C; any other hosting answers 404.
 7. The app can connect to a team server (REQ-018) by URL instead of a local backend.
 8. Only one backend runs per user, however often the app or the logon task starts it.
 
@@ -27,8 +27,19 @@ As a developer, I want to install the factory with one installer and open it as 
   header.
 - **AC5's secrets provider is built** (`Factory:Secrets=Protected`, filled by
   `Factory.Web secrets set <name>` until the wizard exists). The wizard is not.
-- **AC1, AC2, AC6 and AC7** wait for the Tauri app and the installer (phases 4
-  and 5 of `docs/desktop-and-server.md`).
+- **AC2, AC6 and AC7 are built** in the Tauri app (`desktop/`, ADR-0038): it starts the
+  backend detached when none answers and opens the overview; closing the window or quitting
+  leaves the backend running; the tray has "Open", "Stop backend" (`POST /api/backend/stop`,
+  `DesktopHosting.feature`) and "Quit"; `desktop.json` with `serverUrl` shows a team server.
+  Tried on Ubuntu 24.04 from the .deb under Xvfb; on Windows CI builds and tests it.
+- **AC1 is built in part**: the NSIS per-user installer (Windows) and the .deb and AppImage
+  (Ubuntu) contain the app, the self-contained backend and the default `factory/`. The
+  first-run wizard (AC5) and signing are not.
+
+### Building
+
+`cd desktop && npm ci && npm run build` (needs the .NET SDK, Node and Rust; on Ubuntu the
+WebKitGTK and AppIndicator development packages). Details in `docs/desktop-and-server.md`.
 
 ### Out of scope
 

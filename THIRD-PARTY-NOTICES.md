@@ -116,7 +116,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 These are not checked in; NuGet and npm download them. Versions are pinned in
 [`Directory.Packages.props`](Directory.Packages.props) and
-[`ui/package-lock.json`](ui/package-lock.json).
+[`ui/package-lock.json`](ui/package-lock.json), [`desktop/package-lock.json`](desktop/package-lock.json) and
+[`desktop/src-tauri/Cargo.lock`](desktop/src-tauri/Cargo.lock).
 
 | Package | Used for | License |
 | --- | --- | --- |
@@ -127,13 +128,28 @@ These are not checked in; NuGet and npm download them. Versions are pinned in
 | coverlet.collector | Coverage gate | MIT |
 | YamlDotNet | Factory configuration | MIT |
 | GitHub.Copilot.SDK | Copilot executor | MIT |
+| Microsoft.AspNetCore.Authentication.Negotiate, Microsoft.Extensions.Hosting.WindowsServices | Server hosting (REQ-018) | MIT |
 | Svelte, SvelteKit, Vite, Vitest, svelte-check | UI build and tests (dev only) | MIT |
 | TypeScript, Playwright | UI build and tests (dev only) | Apache-2.0 |
 | lightningcss (through Vite) | CSS processing at build time (dev only) | MPL-2.0 |
+| @tauri-apps/cli | Desktop app build (dev only) | Apache-2.0 OR MIT |
 
 All npm packages are development dependencies; only the three listed under
 "Bundled into the built UI" end up in the bundle, the build tools do not. lightningcss is the only package under a
 copyleft license (MPL-2.0, file-level); it runs during the build and is not bundled.
+
+## Compiled into the desktop app
+
+The desktop app (`desktop/src-tauri`, ADR-0038) is a Rust program built from Tauri 2 and
+the crates in `Cargo.lock`: 291 crates on Linux. Almost all are under MIT, Apache-2.0 or both;
+a few under BSD-3-Clause, ISC, Zlib, Unicode-3.0, Unlicense, 0BSD or CC0-1.0, each as an option
+or together with MIT or Apache-2.0. The license of each crate is in its `Cargo.toml`
+(`cargo metadata` lists them).
+
+One crate compiled into the app is under a copyleft license: **option-ext** 0.2.0 (MPL-2.0,
+file-level), used unmodified through `dirs`; its source is at
+https://crates.io/crates/option-ext. cssparser, cssparser-macros, selectors and dtoa-short
+(MPL-2.0) run only in Tauri's build-time macros and are not in the app.
 
 The GitHub Copilot SDK drives the Copilot CLI, which is **not** part of this repository.
 Using it needs a GitHub Copilot subscription and is governed by GitHub's terms.

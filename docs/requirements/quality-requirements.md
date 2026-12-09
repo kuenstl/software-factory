@@ -122,4 +122,5 @@ built UI (found from the build's source maps) and keep the MIT License.
 `npm run build` copies `LICENSE` and `THIRD-PARTY-NOTICES.md` into
 `src/Factory.Web/wwwroot/ui` (`ui/scripts/copy-notices.mjs`). A new bundled asset or a
 new package in the bundle gets its notice in the same change; a runtime dependency under
-a copyleft license needs an ADR first.
+a copyleft license needs an ADR first. The desktop app's Rust crates are listed by license,
+and a copyleft one by name (ADR-0038).

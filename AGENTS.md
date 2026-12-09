@@ -16,6 +16,8 @@ cd ui && npm ci && npm run check && npm test                  # the Svelte UI: t
 cd ui && npm run e2e                                          # build the UI, Playwright against demo mode on :5199 (ADR-0027)
 cd ui && npm run dev                                          # Svelte UI on http://localhost:5173/, /api goes to :5114
 cd ui && npm run build                                        # into src/Factory.Web/wwwroot/ui, served at /
+cd desktop && npm ci && npm run build                         # desktop app: backend as sidecar, then the installers (ADR-0038)
+cd desktop/src-tauri && cargo test                            # the desktop app's Rust tests (after the backend step)
 dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Persistence   # after model changes
 ```
 
@@ -30,10 +32,12 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `src/Factory.Web` | JSON API (`Api/`, REQ-019), serves the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028), no pages of its own; composition root (`Hosting/FactoryServiceCollectionExtensions.cs`). Writes need the `X-Factory-Request` header. |
 | `ui` | The factory's only UI (SvelteKit 3, TypeScript, REQ-020) over `/api`; styles and fonts in `src/styles`. Imports use `#lib/…`; text from tickets, PRs and diffs never through `{@html}`. |
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
+| `desktop/` | The Tauri desktop app (REQ-017, ADR-0038): `src-tauri/` (Rust), the start page in `dist/`, `scripts/build-backend.mjs` (backend as sidecar). Installers for Windows (NSIS) and Ubuntu (.deb, AppImage). |
 | `samples/demo-repo` | The repository agents change in demo mode. |
 | `agent/` | The agent script the build-agent executor runs on TeamCity and GitHub Actions (`factory-ai-run.sh`). |
 | `teamcity/` | The TeamCity AI build configuration (Kotlin DSL); setup in `docs/teamcity.md`. |
 | `github-actions/` | The GitHub Actions AI workflow to copy into the product repository; setup in `docs/github-actions.md` (REQ-033). |
+| `deploy/windows-server/` | `install.ps1` and `uninstall.ps1` of server hosting (REQ-018, ADR-0037); guide in `docs/setup-windows-server.md`. Server hosting code: `src/Factory.Web/Hosting/Server/`. |
 | `.github/workflows/` | CI: format check, tests with the coverage gate, demo repository tests (ADR-0024). |
 | `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
 | `PRODUCT.md`, `DESIGN.md` | Product truth and the UI's design system (light UI, Künstl green; ADR-0011). Read `DESIGN.md` before changing a page. |
