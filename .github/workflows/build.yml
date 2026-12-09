@@ -1,10 +1,18 @@
 # CI (ADR-0024): format check, the full test suite with the coverage gate
 # (QUAL-011), and the demo repository's own tests. Same commands as AGENTS.md.
+# Pushes build only on main; a branch with a pull request builds once, for
+# the pull request (ADR-0039).
 name: Build
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A newer commit on the same pull request or branch cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
