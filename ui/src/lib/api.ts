@@ -16,15 +16,49 @@ export class ApiError extends Error {
 
 type Fetch = typeof fetch;
 
+/** Where the desktop backend's token is kept: this window's session storage (REQ-017 AC3, ADR-0030). */
+export const TOKEN_KEY = 'factory.token';
+
+type TokenStore = Pick<Storage, 'getItem' | 'setItem'>;
+
+function sessionTokens(): TokenStore | undefined {
+  return typeof sessionStorage === 'undefined' ? undefined : sessionStorage;
+}
+
+/**
+ * Desktop hosting: the app opens the UI at `/#token=<token>`. The token is kept for this window's
+ * session and the address without it is returned, for the caller to put in place; `null` when the
+ * address carries no token. A fragment never reaches the server or its logs.
+ */
+export function adoptToken(url: URL, tokens: TokenStore | undefined = sessionTokens()): URL | null {
+  const fragment = new URLSearchParams(url.hash.replace(/^#/, ''));
+  const token = fragment.get('token');
+  if (!token || !tokens) {
+    return null;
+  }
+
+  tokens.setItem(TOKEN_KEY, token);
+  fragment.delete('token');
+  const clean = new URL(url);
+  clean.hash = fragment.size === 0 ? '' : fragment.toString();
+  return clean;
+}
+
+/** `Authorization: Bearer <token>` when the desktop backend handed out a token, else nothing. */
+export function authorization(tokens: TokenStore | undefined = sessionTokens()): Record<string, string> {
+  const token = tokens?.getItem(TOKEN_KEY);
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 /** Reads JSON from the API. */
 export async function get<T>(path: string, fetcher: Fetch = fetch): Promise<T> {
-  const response = await fetcher(`/api${path}`, { headers: { Accept: 'application/json' } });
+  const response = await fetcher(`/api${path}`, { headers: { Accept: 'application/json', ...authorization() } });
   return read<T>(response);
 }
 
 /** Writes to the API: always with the request header, the body as JSON. */
 export async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, fetcher: Fetch = fetch): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', [REQUEST_HEADER]: '1' };
+  const headers: Record<string, string> = { Accept: 'application/json', [REQUEST_HEADER]: '1', ...authorization() };
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }

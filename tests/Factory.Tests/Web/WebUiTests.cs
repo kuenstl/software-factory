@@ -101,7 +101,7 @@ public sealed class WebUiTests : IDisposable
 
   [Fact]
   public void OpenedSections_WhenASpecOpensPages_ShouldBeTheirFirstSegments() =>
-    Assert.Equal(["", "refinement", "morning-report", "audit"], UiSource.OpenedSections("await page.goto('/');\nawait page.goto('/refinement/ACME-101');\nawait page.goto( `/morning-report/${night}`);\nawait page.goto('/audit?ticket=ACME-101');"));
+    Assert.Equal(["", "refinement", "morning-report", "audit"], UiSource.OpenedSections("await page.goto('/');\nawait page.goto('/refinement/ACME-101');\nawait page.goto( `/morning-report/${night}`);\nawait page.goto('/audit?ticket=ACME-101');\nawait request.get('/api/health');"));
 
   public void Dispose()
   {

@@ -26,7 +26,7 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0017](0017-untrusted-code-outside-the-tool-policy.md) | Code the agent wrote runs outside the tool policy: no secrets in its environment, git that runs nothing, a guard that rejects what it cannot read | Accepted |
 | [ADR-0018](0018-agent-code-shares-the-orchestrators-account.md) | Agent code shares the orchestrator's account: isolated git, guarded outbound writes, a verified base | Accepted |
 | [ADR-0019](0019-spa-ui-over-a-json-api.md) | A SvelteKit single-page UI over a JSON API replaces the Blazor Server UI | Accepted |
-| [ADR-0020](0020-desktop-app-with-tauri-and-a-backend-sidecar.md) | Desktop app with Tauri and the backend as a per-user sidecar | Accepted |
+| [ADR-0020](0020-desktop-app-with-tauri-and-a-backend-sidecar.md) | Desktop app with Tauri and the backend as a per-user sidecar | Accepted; CORS for the Tauri origins is superseded by ADR-0030 |
 | [ADR-0021](0021-hosting-on-windows-server.md) | The same backend runs on a Windows Server as a service for the team | Accepted |
 | [ADR-0022](0022-svelte-ui-under-ui-during-the-migration.md) | The Svelte UI is served under /ui/ while the Blazor pages remain | Superseded by ADR-0028 |
 | [ADR-0023](0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted |
@@ -36,3 +36,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0027](0027-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted |
 | [ADR-0028](0028-svelte-ui-at-the-root-without-blazor.md) | The Svelte UI is served at the root and the Blazor pages are removed | Accepted |
 | [ADR-0029](0029-coverage-with-the-coverlet-collector.md) | Coverage is measured with coverlet's VSTest collector | Accepted |
+| [ADR-0030](0030-desktop-hosting-and-the-protected-secret-store.md) | Desktop hosting serves the UI itself, and tokens are kept with Data Protection | Accepted |

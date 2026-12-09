@@ -60,7 +60,7 @@ public static partial class UiSource
       .Order(StringComparer.Ordinal)
       .ToList();
 
-  /// <summary>The first path segment of every route a spec's source opens with <c>goto('/…')</c>.</summary>
+  /// <summary>The first path segment of every page a spec's source opens with <c>goto('/…')</c>.</summary>
   public static IEnumerable<string> OpenedSections(string source) =>
     OpenedPage().Matches(source).Select(m => m.Groups["route"].Value.Split('/', '?', '#')[0]);
 

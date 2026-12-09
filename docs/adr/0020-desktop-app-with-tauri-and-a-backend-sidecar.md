@@ -1,6 +1,6 @@
 # ADR-0020: Desktop app with Tauri and the backend as a per-user sidecar
 
-- **Status:** Accepted
+- **Status:** Accepted; CORS for the Tauri origins is superseded by ADR-0030
 - **Date:** 2026-12-07
 - **Requirements:** REQ-017, QUAL-005, QUAL-010
 

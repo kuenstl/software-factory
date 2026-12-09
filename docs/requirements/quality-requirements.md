@@ -57,8 +57,11 @@ it can name a file path from a patch (ADR-0017).
 
 Milestone 2 added the `ISecretProvider` port, the development provider
 (`FACTORY_SECRET_<NAME>` environment variables) and the bearer handler that
-reads tokens per request. The DPAPI-NG provider and the vault stub follow in
-milestone 9.
+reads tokens per request. ADR-0030 added the protected store
+(`Factory:Secrets=Protected`): one file per token under `<DataDirectory>/secrets`,
+encrypted with ASP.NET Core Data Protection. On Windows its key ring is encrypted
+with DPAPI for the user. `Factory.Web secrets set <name>` fills it from standard
+input. DPAPI-NG for the server's gMSA (REQ-018) and the vault stub are still to come.
 
 Since ADR-0018 no outbound write carries the value of a guarded secret (the
 connector tokens and the Copilot token), as written or Base64-encoded

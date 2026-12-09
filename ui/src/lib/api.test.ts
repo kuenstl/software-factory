@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, attempt, get, REQUEST_HEADER, send } from './api';
+import { adoptToken, ApiError, attempt, authorization, get, REQUEST_HEADER, send, TOKEN_KEY } from './api';
 
 type Call = { url: string; init: RequestInit };
 
@@ -91,5 +91,46 @@ describe('attempt', () => {
     }) as unknown as typeof fetch;
 
     expect(await attempt(() => send('POST', '/runs', {}, offline))).toBe('The factory cannot be reached. Is the backend running?');
+  });
+});
+
+function memoryTokens(): Map<string, string> & { getItem(k: string): string | null; setItem(k: string, v: string): void } {
+  const map = new Map<string, string>();
+  return Object.assign(map, {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v)
+  });
+}
+
+describe('desktop token', () => {
+  it('adoptToken_WhenTheAddressCarriesAToken_ShouldKeepItAndDropItFromTheAddress', () => {
+    const tokens = memoryTokens();
+
+    const clean = adoptToken(new URL('http://127.0.0.1:5123/runs#token=abc123'), tokens);
+
+    expect(tokens.getItem(TOKEN_KEY)).toBe('abc123');
+    expect(clean?.toString()).toBe('http://127.0.0.1:5123/runs');
+  });
+
+  it('adoptToken_WhenTheFragmentHasMore_ShouldKeepTheRest', () => {
+    const clean = adoptToken(new URL('http://127.0.0.1:5123/#token=abc&hunk=3'), memoryTokens());
+
+    expect(clean?.hash).toBe('#hunk=3');
+  });
+
+  it('adoptToken_WhenThereIsNoToken_ShouldChangeNothing', () => {
+    const tokens = memoryTokens();
+
+    expect(adoptToken(new URL('http://localhost:5114/review#hunk=2'), tokens)).toBeNull();
+    expect(tokens.size).toBe(0);
+  });
+
+  it('authorization_WhenATokenIsKept_ShouldBeABearerHeader', () => {
+    const tokens = memoryTokens();
+    tokens.setItem(TOKEN_KEY, 'abc123');
+
+    expect(authorization(tokens)).toEqual({ Authorization: 'Bearer abc123' });
+    expect(authorization(memoryTokens())).toEqual({});
+    expect(authorization(undefined)).toEqual({});
   });
 });
