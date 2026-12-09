@@ -6,8 +6,8 @@ Feature: Web API
   Scenario: The overview is available as JSON
     Given the factory runs in demo mode
     When the client reads /api/overview
-    Then the response lists "Refine" for ACME-101, ACME-102, ACME-103, ACME-104, ACME-105 and ACME-106 in stage I
-    And stage I has 6 open items
+    Then the response lists "Refine" for ACME-101, ACME-102, ACME-103, ACME-104, ACME-105, ACME-106, ACME-107 and ACME-108 in stage I
+    And stage I has 8 open items
 
   Scenario: A ticket is refined and approved through the API
     Given the factory runs in demo mode

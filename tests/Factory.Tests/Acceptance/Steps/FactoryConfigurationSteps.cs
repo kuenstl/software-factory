@@ -51,6 +51,26 @@ public sealed class FactoryConfigurationSteps : IDisposable
   [When("a participant changes the default prompt version of implement-ticket to v1")]
   public void WhenAParticipantChangesTheDefault() => _copy!.Replace("run-types.yaml", "defaultPromptVersion: v2", "defaultPromptVersion: v1");
 
+  [Given("the run type triage sets the model {string}")]
+  public void GivenTheRunTypeSetsTheModel(string model) => _copy!.Replace("run-types.yaml", "prompt: triage\n", $"prompt: triage\n    model: {model}\n");
+
+  [Then(@"^a bundle of an? ([\w-]+) run asks for the model ""(.+)""$")]
+  public void ThenABundleAsksForTheModel(string runType, string model) => Assert.Equal(model, BundleOf(runType).Manifest.Model);
+
+  [Then(@"^a bundle of an? ([\w-]+) run leaves the model to the executor$")]
+  public void ThenABundleLeavesTheModel(string runType) => Assert.Null(BundleOf(runType).Manifest.Model);
+
+  [Then(@"^a bundle of an? ([\w-]+) run lists every run type in its prompt$")]
+  public void ThenABundleListsTheRunTypes(string runType)
+  {
+    var config = _result!.RequireValid();
+    var prompt = BundleOf(runType).Prompt;
+    Assert.All(config.RunTypes.Values, t => Assert.Contains($"- `{t.Name}`: {t.Description}", prompt));
+  }
+
+  private ContextBundle BundleOf(string runType) => BundleBuilder.Write(
+    Path.Combine(_repo.Path, "bundle-" + runType), new BundleRequest(1, DemoSpecs.TicketOf("ACME-103"), "", [], runType), _result!.RequireValid());
+
   [Then("there are no problems")]
   public void ThenThereAreNoProblems() => Assert.True(_result!.IsValid, string.Join(Environment.NewLine, _result.Problems));
 

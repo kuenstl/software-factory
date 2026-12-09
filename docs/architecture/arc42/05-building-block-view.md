@@ -32,9 +32,9 @@ Core references nothing; Connectors and Executors reference only Core;
 | --- | --- |
 | `Domain/` | Entities, `Attention` (REQ-016) |
 | `Refinement/` | `RefinementConversation`, `RefinementDraft`, `GherkinExamples` (REQ-002) |
-| `Runs/` | `RunPlanner`, `NightClock`, `FailureCategories`, `MorningReport` (REQ-003, REQ-006) |
+| `Runs/` | `RunPlanner`, `NightClock`, `FailureCategories`, `MorningReport`, `RunHistory` (REQ-003, REQ-006, REQ-029) |
 | `Guard/` | `PatchGuard`, `UnifiedDiff` (REQ-012) |
-| `Verification/` | Verification ports (REQ-013) |
+| `Verification/` | Verification ports, fail-to-pass outcomes (REQ-013, REQ-027) |
 | `Review/` | `DiffHunks`, `CodeContext`, `PathGlob`, `ReviewRules` (REQ-007) |
 | `Bundles/` | `BundleStore`, `BundleValidator` (REQ-011) |
 | `Configuration/` | `FactoryConfigLoader`, prompt templates (REQ-010) |

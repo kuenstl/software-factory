@@ -35,14 +35,17 @@ public sealed class StepBindingScenarioRunner(StepBindings bindings, TimeSpan ti
     if (!File.Exists(trx))
     {
       var reason = "the hidden scenarios did not build: " + LastLines(run.Output, 3);
-      return parsed.Select(p => new ScenarioOutcome(p.Feature, p.Title, false, reason)).ToList();
+      return parsed.Select(p => new ScenarioOutcome(p.Feature, p.Title, false, reason, Ran: false)).ToList();
     }
 
+    // A scenario with an unbound step fails without checking anything (REQ-027 AC4).
     var outcomes = ReadTrx(trx);
     return parsed.Select(p => outcomes.TryGetValue(p.DisplayName, out var o)
-        ? new ScenarioOutcome(p.Feature, p.Title, o.Passed, o.Message)
-        : new ScenarioOutcome(p.Feature, p.Title, false, "no result")).ToList();
+        ? new ScenarioOutcome(p.Feature, p.Title, o.Passed, o.Message, Ran: p.Steps.All(IsBound))
+        : new ScenarioOutcome(p.Feature, p.Title, false, "no result", Ran: false)).ToList();
   }
+
+  private bool IsBound(string step) => bindings.Steps.Any(b => b.Pattern.IsMatch(step));
 
   private sealed record ParsedScenario(string Feature, string Title, IReadOnlyList<string> Steps, int Index)
   {

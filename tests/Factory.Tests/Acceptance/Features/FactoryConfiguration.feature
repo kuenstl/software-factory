@@ -8,7 +8,7 @@ Feature: Factory configuration
     Given the factory configuration of this repository
     When the orchestrator loads it
     Then there are no problems
-    And the run types implement-ticket, add-tests, fix-flaky-test, refactor and tech-debt-scan are available
+    And the run types implement-ticket, add-tests, fix-flaky-test, refactor, tech-debt-scan, fix-bug, triage and factory-retrospective are available
 
   Scenario: Every problem is reported at once with its file
     Given a copy of the factory configuration
@@ -41,3 +41,16 @@ Feature: Factory configuration
     Given a copy of the factory configuration committed to a git repository
     When a participant edits run-types.yaml without committing
     Then the recorded configuration version is the last commit followed by "-dirty"
+
+  Scenario: A run type chooses the model its runs ask for
+    Given a copy of the factory configuration
+    And the run type triage sets the model "small-model"
+    When the orchestrator loads it
+    Then there are no problems
+    And a bundle of a triage run asks for the model "small-model"
+    And a bundle of an implement-ticket run leaves the model to the executor
+
+  Scenario: The triage prompt lists every configured run type
+    Given a copy of the factory configuration
+    When the orchestrator loads it
+    Then a bundle of a triage run lists every run type in its prompt

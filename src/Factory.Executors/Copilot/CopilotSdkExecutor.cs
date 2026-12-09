@@ -34,7 +34,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, CopilotSdkOptions 
     var status = ExecutionStatus.Succeeded;
     try
     {
-      await runtime.RunAsync(new AgentRequest(workspace.Path, bundle.Prompt + RunReportFile.Protocol, options.Model), host, stop.Token);
+      await runtime.RunAsync(new AgentRequest(workspace.Path, bundle.Prompt + RunReportFile.Protocol, bundle.Manifest.Model ?? options.Model), host, stop.Token);
     }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
     {

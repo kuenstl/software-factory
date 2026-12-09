@@ -231,6 +231,16 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       Problem($"autonomy '{entry.Autonomy}' is not one of report, branch, pull-request");
     }
 
+    if (entry.Model is not null && (string.IsNullOrWhiteSpace(entry.Model) || entry.Model.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))))
+    {
+      Problem($"model '{entry.Model}' must be a model id without spaces");
+    }
+
+    if (entry.VerifyFailToPass == true && autonomy == Autonomy.Report)
+    {
+      Problem("verifyFailToPass needs a verified run; autonomy report verifies nothing");
+    }
+
     var budget = defaults is null ? null : Budget(entry.Budget, defaults, $"run type {name}: budget", RunTypesFile, problems);
     if (problems.Count > count || budget is null)
     {
@@ -251,7 +261,9 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       entry.MaxPatchLines!.Value,
       entry.Skills ?? [],
       budget,
-      autonomy!.Value);
+      autonomy!.Value,
+      entry.VerifyFailToPass ?? false,
+      entry.Model);
   }
 
   private static IReadOnlyList<ZoneTier> ReadAutoPost(RiskZonesFile? file, List<ConfigProblem> problems)

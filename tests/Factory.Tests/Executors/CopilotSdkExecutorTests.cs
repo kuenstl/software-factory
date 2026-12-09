@@ -254,6 +254,22 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
     }
   }
 
+  [Theory]
+  [InlineData(null, null, null)]
+  [InlineData(null, "executor-model", "executor-model")]
+  [InlineData("run-type-model", "executor-model", "run-type-model")]
+  [InlineData("run-type-model", null, "run-type-model")]
+  public async Task ExecuteAsync_WhenTheRunTypeNamesAModel_ShouldAskTheAgentForIt(string? runTypeModel, string? executorModel, string? expected)
+  {
+    var agent = new ScriptedAgent((_, _, _) => Task.CompletedTask);
+    var bundle = Bundle();
+    bundle = bundle with { Manifest = bundle.Manifest with { Model = runTypeModel } };
+
+    await new CopilotSdkExecutor(agent, new CopilotSdkOptions { Model = executorModel }, TimeProvider.System).ExecuteAsync(bundle, Workspace(), CancellationToken.None);
+
+    Assert.Equal(expected, agent.Request!.Model);
+  }
+
   [Fact]
   public void Overhead_WhenConfigured_ShouldCoverTheTestTimeout() =>
     Assert.True(new CopilotSdkExecutor(new ScriptedAgent((_, _, _) => Task.CompletedTask), new CopilotSdkOptions(), TimeProvider.System).Overhead > new CopilotSdkOptions().TestTimeout);

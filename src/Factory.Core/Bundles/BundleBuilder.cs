@@ -44,7 +44,8 @@ public static partial class BundleBuilder
       runType.ProtectedPaths,
       runType.TestCommand,
       runType.Budget,
-      config.Version);
+      config.Version,
+      runType.Model);
     var impactFiles = request.ImpactFiles.ToList();
     var task = TaskMarkdown(ticket);
     var prompt = PromptTemplate.Render(template, new Dictionary<string, string>
@@ -57,6 +58,8 @@ public static partial class BundleBuilder
       ["testCommand"] = runType.TestCommand,
       ["runType"] = runType.Name,
       ["promptVersion"] = version,
+      ["runHistory"] = request.RunHistory,
+      ["runTypes"] = string.Join('\n', config.RunTypes.Values.Select(t => $"- `{t.Name}`: {t.Description}")),
     });
     var spec = UntrustedData.Wrap("spec", request.Spec) + "\n";
 

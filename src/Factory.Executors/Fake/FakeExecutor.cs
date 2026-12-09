@@ -11,6 +11,7 @@ namespace Factory.Executors.Fake;
 /// (REQ-001). A ticket with a file <c>Fake/Patches/&lt;ticket key&gt;.diff</c>
 /// succeeds with that patch; a ticket with a file <c>Fake/Reports/&lt;ticket key&gt;.md</c> (a run
 /// report, e.g. the tech-debt scan of ACME-106) succeeds with that report and no patch (REQ-025);
+/// a run type that denies <c>write</c> never gets a canned patch (REQ-028);
 /// any other ticket ends <see cref="ExecutionStatus.Blocked"/>
 /// with an open question, as a real agent should when it cannot proceed.
 /// </summary>
@@ -40,9 +41,10 @@ public sealed class FakeExecutor : IExecutor
   {
     ct.ThrowIfCancellationRequested();
     var manifest = bundle.Manifest;
-    var patch = LoadPatch(manifest.TicketKey, manifest.PromptVersion);
+    // A run type that may not write (triage, tech-debt scan, retrospective) gets no canned patch: the guard would reject it (REQ-028 AC5).
+    var patch = manifest.DeniedTools.Contains("write") ? null : LoadPatch(manifest.TicketKey, manifest.PromptVersion);
     var result = patch is not null ? Succeeded(manifest, patch)
-      : LoadReport(manifest.TicketKey) is { } report ? Reported(manifest, report)
+      : LoadReport(manifest.TicketKey, manifest.RunType) is { } report ? Reported(manifest, report)
       : Blocked(manifest);
     return Task.FromResult(result);
   }
@@ -54,8 +56,15 @@ public sealed class FakeExecutor : IExecutor
   public static string? LoadPatch(string ticketKey, string? promptVersion = null) =>
     (promptVersion is null ? null : Resource($"{ticketKey}.{promptVersion}")) ?? Resource(ticketKey);
 
-  /// <summary>The canned run report of <paramref name="ticketKey"/> (<c>Fake/Reports/&lt;key&gt;.md</c>), or <c>null</c>.</summary>
-  public static string? LoadReport(string ticketKey) => Resource(ticketKey, typeof(FakeExecutor).Namespace + ".Reports.", ".md");
+  /// <summary>
+  /// The canned run report of <paramref name="ticketKey"/>: <c>Fake/Reports/&lt;key&gt;.&lt;run type&gt;.md</c> when there is one
+  /// for the run type (the triage of ACME-103, REQ-028), else <c>Fake/Reports/&lt;key&gt;.md</c>, else <c>null</c>.
+  /// </summary>
+  public static string? LoadReport(string ticketKey, string? runType = null)
+  {
+    var prefix = typeof(FakeExecutor).Namespace + ".Reports.";
+    return (runType is null ? null : Resource($"{ticketKey}.{runType}", prefix, ".md")) ?? Resource(ticketKey, prefix, ".md");
+  }
 
   private static string? Resource(string name, string? prefix = null, string extension = ".diff")
   {

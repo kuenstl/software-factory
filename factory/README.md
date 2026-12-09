@@ -7,7 +7,7 @@ edits). The health page shows the validation result.
 
 | File | What it does |
 | --- | --- |
-| `run-types.yaml` | Run types: prompt, test command, definition of done, tools, protected paths, patch size, skills, budget, autonomy level |
+| `run-types.yaml` | Run types: prompt, test command, definition of done, tools, protected paths, patch size, skills, budget, autonomy level, fail-to-pass verification, model |
 | `budgets.yaml` | Night window, max runs per night, max parallel runs, default budget per run |
 | `risk-zones.yaml` | Path globs → review tier (`high`, `medium`, `low`) |
 | `prompts/<run type>/vN.md` | Versioned run prompt templates |
@@ -26,3 +26,5 @@ Every prompt template needs the sections `## Goal`, `## Constraints`,
 | `{{impactFiles}}` | files from the impact analysis, as untrusted data |
 | `{{definitionOfDone}}` | the run type's test command and `definitionOfDone` items |
 | `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}` | from the run type |
+| `{{runTypes}}` | every run type of `run-types.yaml` as `- name: description` lines (REQ-028) |
+| `{{runHistory}}` | the factory's last finished runs, one line each, as untrusted data (REQ-029) |

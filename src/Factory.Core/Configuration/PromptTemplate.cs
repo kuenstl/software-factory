@@ -13,10 +13,10 @@ public static partial class PromptTemplate
   public static readonly IReadOnlyList<string> RequiredSections = ["## Goal", "## Constraints", "## Definition of done", "## When blocked"];
 
   /// <summary>Placeholders whose values come from tickets, specs or repositories and are delimited as untrusted data.</summary>
-  public static readonly IReadOnlySet<string> UntrustedPlaceholders = new HashSet<string> { "ticket.summary", "spec", "impactFiles" };
+  public static readonly IReadOnlySet<string> UntrustedPlaceholders = new HashSet<string> { "ticket.summary", "spec", "impactFiles", "runHistory" };
 
   /// <summary>Placeholders whose values come from the configuration or are validated (ticket keys).</summary>
-  public static readonly IReadOnlySet<string> TrustedPlaceholders = new HashSet<string> { "ticket.key", "definitionOfDone", "testCommand", "runType", "promptVersion" };
+  public static readonly IReadOnlySet<string> TrustedPlaceholders = new HashSet<string> { "ticket.key", "definitionOfDone", "testCommand", "runType", "promptVersion", "runTypes" };
 
   /// <summary>Every problem of one template's text.</summary>
   public static IReadOnlyList<string> Check(string template)
@@ -30,6 +30,9 @@ public static partial class PromptTemplate
       .Select(p => $"unknown placeholder {{{{{p}}}}}"));
     return problems;
   }
+
+  /// <summary>Whether <paramref name="template"/> uses the placeholder <paramref name="name"/>, e.g. <c>runHistory</c>.</summary>
+  public static bool Uses(string template, string name) => PlaceholdersIn(template).Contains(name, StringComparer.Ordinal);
 
   /// <summary>Replaces every placeholder; untrusted values are wrapped with <see cref="UntrustedData"/>.</summary>
   /// <exception cref="ArgumentException">The template uses a placeholder without a value.</exception>

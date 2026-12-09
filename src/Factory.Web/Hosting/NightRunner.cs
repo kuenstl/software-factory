@@ -192,7 +192,8 @@ public sealed class NightRunner(
 
     await audit.RecordAsync(Actor, "run.start", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}", ct);
     var runType = factory.RunType(run.RunType);
-    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", refinement?.ImpactFiles ?? [], run.RunType, run.PromptVersion), factory, hidden.Select(h => h.Content));
+    var history = await RunHistoryAsync(run, runType, ct);
+    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", refinement?.ImpactFiles ?? [], run.RunType, run.PromptVersion, history), factory, hidden.Select(h => h.Content));
     await UpdateAsync(run.Id, r => r.BundlePath = stored.ZipPath, ct);
 
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
@@ -223,13 +224,26 @@ public sealed class NightRunner(
     }
 
     var verification = await verifier.VerifyAsync(
-      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, hidden, Fresh("verify", run.Id)), ct);
+      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, hidden, Fresh("verify", run.Id), runType.VerifyFailToPass), ct);
     result.Verified = verification.PatchApplied;
     result.TestsPassed = verification.Tests.Passed;
     result.TestsFailed = verification.Tests.Failed;
     result.ScenariosTotal = verification.Scenarios.Count;
     result.ScenariosPassed = verification.ScenariosPassed;
     result.ScenarioFailures = verification.Scenarios.Where(s => !s.Passed).Select(s => $"{s.Feature}: {s.Scenario}: {s.Message}").ToList();
+    if (runType.VerifyFailToPass)
+    {
+      result.ScenariosReproducing = verification.Reproducing.Count;
+    }
+
+    if (runType.VerifyFailToPass && FailToPassProblem(verification) is { } problem)
+    {
+      result.Summary += " " + problem.Reason;
+      result.FailureCategory = problem.Category;
+      await FinishAsync(run.Id, RunStatus.Failed, result, ct);
+      return;
+    }
+
     if (!verification.PatchApplied || verification.Tests.Failed > 0)
     {
       if (!verification.PatchApplied)
@@ -260,6 +274,48 @@ public sealed class NightRunner(
     {
       await ReviewAsync(pullRequestId, ct);
     }
+  }
+
+  // Only a prompt that asks for the run history gets it (REQ-029): other runs need no extra query.
+  private async Task<string> RunHistoryAsync(Run run, RunTypeConfig runType, CancellationToken ct)
+  {
+    if (!runType.PromptTemplates.TryGetValue(run.PromptVersion, out var template) || !PromptTemplate.Uses(template, "runHistory"))
+    {
+      return "";
+    }
+
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var finished = await db.Runs.AsNoTracking().Include(r => r.Result)
+      .Where(r => r.Id != run.Id && r.Result != null && r.RunType != run.RunType)
+      .OrderByDescending(r => r.Id)
+      .Take(RunHistory.MaxRuns)
+      .ToListAsync(ct);
+    return RunHistory.Describe(finished);
+  }
+
+  /// <summary>
+  /// Why a bug fix is not proven (REQ-027): no hidden scenario runs and fails on the base commit (the bug is not
+  /// reproduced, a spec problem), or a reproducing scenario still fails with the patch (the fix does not work). Pure.
+  /// </summary>
+  /// <returns><c>null</c> when the patch turns every reproducing scenario green, or did not apply (reported as usual).</returns>
+  internal static (string Reason, FailureCategory Category)? FailToPassProblem(VerificationResult verification)
+  {
+    if (!verification.PatchApplied)
+    {
+      return null;
+    }
+
+    if (verification.Reproducing.Count == 0)
+    {
+      var notRun = verification.NotRunOnBase;
+      var why = notRun.Count == 0 ? "" : $" ({notRun.Count} could not run there: {string.Join("; ", notRun.Select(s => s.Message).Distinct())})";
+      return ($"No hidden scenario fails on the base commit{why}: the bug is not reproduced, so the fix cannot be verified.", FailureCategory.Spec);
+    }
+
+    var still = verification.StillFailing;
+    return still.Count == 0
+      ? null
+      : ($"{still.Count} of {verification.Reproducing.Count} reproducing hidden scenarios still fail with the patch: the bug is not fixed.", FailureCategory.Prompt);
   }
 
   private static async Task<ExecutionResult> ExecuteAsync(IExecutor executor, ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
@@ -343,6 +399,11 @@ public sealed class NightRunner(
     // The pass/fail decision is the test command's exit code; the counts are read from output the agent's code wrote (ADR-0018).
     text.AppendLine($"- Tests: {(result.TestsFailed == 0 ? "passed" : "failed")} on a clean checkout of {result.BaseCommit} (the test output reports {result.TestsPassed} passed, {result.TestsFailed} failed)");
     text.AppendLine($"- Hidden scenarios: {result.ScenariosPassed ?? 0} of {result.ScenariosTotal ?? 0} passed");
+    if (result.ScenariosReproducing is { } reproducing)
+    {
+      text.AppendLine($"- Fail-to-pass: {reproducing} hidden scenarios failed on {result.BaseCommit} and pass with the patch");
+    }
+
     text.AppendLine($"- Tokens: {result.TokenUsage.Sum(t => t.Tokens)}");
     text.AppendLine($"- Factory configuration: {run.FactoryConfigCommit}");
     foreach (var finding in result.GuardFindings)

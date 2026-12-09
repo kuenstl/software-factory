@@ -47,8 +47,10 @@ public static class CopilotCli
   /// A pattern is not one the factory knows or contains a line break, or the run type allows URL access
   /// or every shell command, which no run may have.
   /// </exception>
+  /// <param name="model">The executor's configured model; the run type's <see cref="RunManifest.Model"/> wins over it (REQ-014 AC15).</param>
   public static IReadOnlyList<string> Arguments(RunManifest manifest, string? model)
   {
+    model = manifest.Model ?? model;
     foreach (var allowed in manifest.AllowedTools)
     {
       if (allowed is "url" or "shell" or "shell()" || allowed.StartsWith("url(", StringComparison.Ordinal) || allowed.StartsWith("shell(*", StringComparison.Ordinal))

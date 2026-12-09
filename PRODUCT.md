@@ -33,7 +33,7 @@ Redesign confirmed by the product owner on 2026-11-20 (ADR-0011): the print-styl
 - Voice: plain, concrete, no hype.
 
 ## Evidence on Hand
-Demo data only: Jira project ACME with tickets ACME-101…104, repository ACME/thermostat (`samples/demo-repo`), canned FakeExecutor patches. No real customer data, metrics, testimonials or screenshots of production use; never fabricate them.
+Demo data only: Jira project ACME with tickets ACME-101…108, repository ACME/thermostat (`samples/demo-repo`), canned FakeExecutor patches. No real customer data, metrics, testimonials or screenshots of production use; never fabricate them.
 
 ## Product Principles
 1. The orchestrator holds the keys; nothing in the UI suggests an agent can push or merge.

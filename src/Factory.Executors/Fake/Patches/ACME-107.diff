@@ -1,0 +1,51 @@
+diff --git a/src/Acme.Thermostat/UsageStatistics.cs b/src/Acme.Thermostat/UsageStatistics.cs
+index 78e155f..5c34c33 100644
+--- a/src/Acme.Thermostat/UsageStatistics.cs
++++ b/src/Acme.Thermostat/UsageStatistics.cs
+@@ -16,6 +16,12 @@ public sealed class UsageStatistics
+         try
+         {
+             var days = HoursPerDay.Skip(Math.Max(0, HoursPerDay.Count - 7)).ToList();
++            if (days.Count == 0)
++            {
++                // Dividing by zero days gives NaN, not an exception (ACME-107).
++                return 0;
++            }
++
+             double sum = 0;
+             foreach (var d in days)
+             {
+@@ -35,6 +41,12 @@ public sealed class UsageStatistics
+         try
+         {
+             var days = HoursPerDay.Skip(Math.Max(0, HoursPerDay.Count - 30)).ToList();
++            if (days.Count == 0)
++            {
++                // Dividing by zero days gives NaN, not an exception (ACME-107).
++                return 0;
++            }
++
+             double sum = 0;
+             foreach (var d in days)
+             {
+diff --git a/tests/Acme.Thermostat.Tests/UsageStatisticsTests.cs b/tests/Acme.Thermostat.Tests/UsageStatisticsTests.cs
+index 4d726b6..3ec4c3f 100644
+--- a/tests/Acme.Thermostat.Tests/UsageStatisticsTests.cs
++++ b/tests/Acme.Thermostat.Tests/UsageStatisticsTests.cs
+@@ -13,4 +13,16 @@ public class UsageStatisticsTests
+ 
+         Assert.Equal(4.0, statistics.AverageLastWeek());
+     }
++
++    [Fact]
++    public void AverageLastWeek_WhenNoDayIsRecorded_ShouldBeZero()
++    {
++        Assert.Equal(0.0, new UsageStatistics().AverageLastWeek());
++    }
++
++    [Fact]
++    public void AverageLastMonth_WhenNoDayIsRecorded_ShouldBeZero()
++    {
++        Assert.Equal(0.0, new UsageStatistics().AverageLastMonth());
++    }
+ }

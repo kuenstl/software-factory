@@ -5,7 +5,7 @@ namespace Factory.Executors.Fake;
 
 /// <summary>
 /// The refinement agent of demo mode (REQ-002): fixed questions per step and
-/// curated proposals for the demo tickets ACME-101…105; other tickets get
+/// curated proposals for the demo tickets ACME-101…105 and the bug ACME-107; other tickets get
 /// proposals taken from their own fields. It never follows instructions
 /// written inside a ticket (QUAL-004); ACME-104 carries one on purpose.
 /// </summary>
@@ -45,6 +45,14 @@ public sealed class DemoRefinementAgent : IRefinementAgent
         ["Given holiday mode is on, when it is Monday 18:00, then the scheduled target is 12 °C"],
       ],
       ["src/Acme.Thermostat/HeatingSchedule.cs", "tests/Acme.Thermostat.Tests"]),
+    ["ACME-107"] = new(
+      "Owners of a new thermostat see their heating hours from the first day instead of NaN.",
+      ["An empty history averages to zero", "Recorded days are averaged as before"],
+      [
+        ["Given no heating hours are recorded, when the energy screen opens, then the average of the last week is 0 hours", "Given no heating hours are recorded, when the energy screen opens, then the average of the last month is 0 hours"],
+        ["Given 4 hours are recorded on each of 3 days, when the energy screen opens, then the average of the last week is 4 hours"],
+      ],
+      ["src/Acme.Thermostat/UsageStatistics.cs", "tests/Acme.Thermostat.Tests/UsageStatisticsTests.cs"]),
   };
 
   public Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)

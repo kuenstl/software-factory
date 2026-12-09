@@ -49,6 +49,12 @@ public class RunResult
 
   public int? ScenariosTotal { get; set; }
 
+  /// <summary>
+  /// Hidden scenarios that failed on the base commit, before the patch (REQ-027): the ones that reproduce
+  /// the bug. <c>null</c> when the run type does not verify fail-to-pass.
+  /// </summary>
+  public int? ScenariosReproducing { get; set; }
+
   public FailureCategory? FailureCategory { get; set; }
 
   /// <summary>Reasons the patch guard rejected or flagged the patch.</summary>

@@ -22,9 +22,39 @@ public class FakeExecutorTests
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhenTheRunTypeHasItsOwnCannedReport_ShouldSucceedWithIt()
+  {
+    var bundle = TestBundles.For("ACME-103");
+    bundle = bundle with { Manifest = bundle.Manifest with { RunType = "triage" } };
+
+    var result = await _executor.ExecuteAsync(bundle, Workspace, CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Succeeded, ""), (result.Status, result.Patch));
+    Assert.StartsWith("kind: feature", result.Report.OpenQuestions[0]);
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheRunTypeMayNotWrite_ShouldNotReturnTheTicketsCannedPatch()
+  {
+    var bundle = TestBundles.For("ACME-101");
+    bundle = bundle with { Manifest = bundle.Manifest with { RunType = "triage", DeniedTools = ["write", "url"] } };
+
+    var result = await _executor.ExecuteAsync(bundle, Workspace, CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Blocked, ""), (result.Status, result.Patch));
+  }
+
+  [Fact]
+  public void LoadReport_WhenTheRunTypeHasNoReportOfItsOwn_ShouldFallBackToTheTicketsReport()
+  {
+    Assert.Equal(FakeExecutor.LoadReport("ACME-106"), FakeExecutor.LoadReport("ACME-106", "tech-debt-scan"));
+    Assert.Null(FakeExecutor.LoadReport("ACME-103"));
+  }
+
+  [Fact]
   public void CannedTickets_WhenLoaded_ShouldListTheDemoTicketsWithPatches()
   {
-    Assert.Equal(["ACME-101", "ACME-102", "ACME-105"], FakeExecutor.CannedTickets);
+    Assert.Equal(["ACME-101", "ACME-102", "ACME-105", "ACME-107"], FakeExecutor.CannedTickets);
   }
 
   [Fact]
@@ -75,6 +105,7 @@ public class FakeExecutorTests
   [InlineData("ACME-102")]
   [InlineData("ACME-101.v1")]
   [InlineData("ACME-102.v2")]
+  [InlineData("ACME-107")]
   public async Task LoadPatch_WhenAppliedToTheDemoRepository_ShouldApplyCleanly(string ticketKey)
   {
     using var temp = new TempDirectory();

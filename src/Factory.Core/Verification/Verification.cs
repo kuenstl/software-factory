@@ -5,25 +5,60 @@ namespace Factory.Core.Verification;
 
 /// <summary>What to verify: a patch on a base commit of the source repository (REQ-013).</summary>
 /// <param name="Directory">An empty folder for the verification checkout.</param>
+/// <param name="FailToPass">Run the hidden scenarios on the base commit too, before the patch is applied (REQ-027).</param>
 public sealed record VerificationRequest(
   string SourceRepository,
   string BaseCommit,
   string Patch,
   string TestCommand,
   IReadOnlyList<HiddenScenario> HiddenScenarios,
-  string Directory);
+  string Directory,
+  bool FailToPass = false);
 
 /// <summary>One hidden scenario's outcome.</summary>
-public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passed, string Message);
+/// <param name="Ran">False when the scenario could not check anything: a step without a binding, scenarios that
+/// did not build, or no result. Such a failure says nothing about the code (REQ-027 AC4).</param>
+public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passed, string Message, bool Ran = true);
 
 /// <param name="PatchApplied">False when <c>git apply</c> refused the patch; nothing else ran.</param>
+/// <param name="BaseScenarios">The hidden scenarios' outcomes on the unpatched base commit; empty unless
+/// <see cref="VerificationRequest.FailToPass"/> was asked for (REQ-027).</param>
 public sealed record VerificationResult(
   bool PatchApplied,
   TestResults Tests,
   IReadOnlyList<ScenarioOutcome> Scenarios,
-  string Mutation)
+  string Mutation,
+  IReadOnlyList<ScenarioOutcome>? BaseScenarios = null)
 {
   public int ScenariosPassed => Scenarios.Count(s => s.Passed);
+
+  /// <summary>Scenarios that ran on the base commit and failed: the ones that reproduce the bug.</summary>
+  public IReadOnlyList<ScenarioOutcome> Reproducing => (BaseScenarios ?? []).Where(s => s.Ran && !s.Passed).ToList();
+
+  /// <summary>Scenarios that could not run on the base commit (<see cref="ScenarioOutcome.Ran"/> false); they reproduce nothing.</summary>
+  public IReadOnlyList<ScenarioOutcome> NotRunOnBase => (BaseScenarios ?? []).Where(s => !s.Ran).ToList();
+
+  /// <summary>
+  /// Reproducing scenarios that do not pass with the patch: the bug is not fixed. The base and the patched outcomes
+  /// come from the same scenarios in the same order, so they are paired by position, not by title, which a person
+  /// may have written twice (REQ-027 AC6). If the counts differ, every reproducing scenario counts as still failing.
+  /// </summary>
+  public IReadOnlyList<ScenarioOutcome> StillFailing
+  {
+    get
+    {
+      var before = BaseScenarios ?? [];
+      if (before.Count != Scenarios.Count)
+      {
+        return Reproducing;
+      }
+
+      return before.Select((b, i) => (Base: b, After: Scenarios[i]))
+        .Where(p => p.Base.Ran && !p.Base.Passed && !(p.After.Ran && p.After.Passed))
+        .Select(p => p.Base)
+        .ToList();
+    }
+  }
 }
 
 /// <summary>

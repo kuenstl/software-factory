@@ -21,8 +21,14 @@ public sealed class GitVerifierTests : IAsyncLifetime
     _work.Dispose();
   }
 
-  // The hidden scenarios the demo refinement agent proposes for ACME-101 and ACME-102.
-  internal static IReadOnlyList<HiddenScenario> Hidden(string ticket) => ticket == "ACME-105"
+  // The hidden scenarios the demo refinement agent proposes for ACME-101, ACME-102, ACME-105 and ACME-107.
+  internal static IReadOnlyList<HiddenScenario> Hidden(string ticket) => ticket == "ACME-107"
+    ?
+    [
+      Feature("ACME-107", "An empty history averages to zero", "Given no heating hours are recorded, when the energy screen opens, then the average of the last week is 0 hours", "Given no heating hours are recorded, when the energy screen opens, then the average of the last month is 0 hours"),
+      Feature("ACME-107", "Recorded days are averaged as before", "Given 4 hours are recorded on each of 3 days, when the energy screen opens, then the average of the last week is 4 hours"),
+    ]
+    : ticket == "ACME-105"
     ?
     [
       Feature("ACME-105", "Weekday periods stay the same", "Given a base target of 20 °C, when it is Monday 07:00, then the scheduled target is 20 °C", "Given a base target of 20 °C, when it is Monday 09:00, then the scheduled target is 18 °C", "Given a base target of 20 °C, when it is Friday 15:00, then the period is Comfort"),
@@ -44,9 +50,62 @@ public sealed class GitVerifierTests : IAsyncLifetime
   private static HiddenScenario Feature(string key, string rule, params string[] examples) =>
     new() { FileName = $"{key.ToLowerInvariant()}-{GherkinExamples.Slugify(rule)}.feature", Content = GherkinExamples.Feature(key, "Summary", "", rule, examples) };
 
-  private Task<VerificationResult> VerifyAsync(string patch, string ticket) =>
+  private Task<VerificationResult> VerifyAsync(string patch, string ticket, bool failToPass = false) => VerifyAsync(patch, Hidden(ticket), failToPass);
+
+  private Task<VerificationResult> VerifyAsync(string patch, IReadOnlyList<HiddenScenario> hidden, bool failToPass) =>
     new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(5))
-      .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "dotnet test", Hidden(ticket), Path.Combine(_work.Path, "verify")));
+      .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "dotnet test", hidden, Path.Combine(_work.Path, "verify"), failToPass));
+
+  [Fact]
+  public async Task VerifyAsync_WhenAStepHasNoBinding_ShouldMarkItsScenarioAsNotRunOnTheBaseCommit()
+  {
+    var hidden = new[]
+    {
+      Feature("ACME-107", "The screen shows zero", "Given the history is empty, when the energy screen opens, then the screen shows 0 h"),
+      Feature("ACME-107", "An empty history averages to zero", "Given no heating hours are recorded, when the energy screen opens, then the average of the last week is 0 hours"),
+    };
+
+    var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-107")!, hidden, failToPass: true);
+
+    var unbound = Assert.Single(result.NotRunOnBase);
+    Assert.Contains("No binding for the step", unbound.Message);
+    Assert.Contains("the-screen-shows-zero", Assert.Single(result.Scenarios, s => !s.Ran).Feature);
+    Assert.Contains("empty-history", Assert.Single(result.Reproducing).Feature);
+    Assert.Empty(result.StillFailing);
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenFailToPassIsAskedForAFix_ShouldRunTheScenariosOnTheBaseCommitFirst()
+  {
+    var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-107")!, "ACME-107", failToPass: true);
+
+    Assert.True(result.PatchApplied);
+    Assert.Equal(0, result.Tests.Failed);
+    Assert.Equal(3, result.BaseScenarios!.Count);
+    Assert.Equal(2, result.Reproducing.Count);
+    Assert.All(result.Reproducing, s => Assert.Contains("empty-history", s.Feature));
+    Assert.Equal(3, result.ScenariosPassed);
+    Assert.Empty(result.StillFailing);
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenFailToPassIsAskedAndThePatchDoesNotFixTheBug_ShouldNameTheScenariosThatStillFail()
+  {
+    // The refactoring of ACME-105 does not touch the usage statistics: the bug stays.
+    var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-105")!, "ACME-107", failToPass: true);
+
+    Assert.Equal(2, result.Reproducing.Count);
+    Assert.Equal(2, result.StillFailing.Count);
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenFailToPassIsNotAsked_ShouldNotRunTheScenariosOnTheBaseCommit()
+  {
+    var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-107")!, "ACME-107");
+
+    Assert.Null(result.BaseScenarios);
+    Assert.Empty(result.Reproducing);
+  }
 
   [Fact]
   public async Task VerifyAsync_WhenThePatchIsCorrect_ShouldPassTestsAndEveryHiddenScenario()
