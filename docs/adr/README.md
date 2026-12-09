@@ -39,3 +39,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0030](0030-desktop-hosting-and-the-protected-secret-store.md) | Desktop hosting serves the UI itself, and tokens are kept with Data Protection | Accepted |
 | [ADR-0031](0031-bug-fixing-triage-model-routing-and-retrospectives.md) | Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives | Accepted |
 | [ADR-0032](0032-live-updates-over-server-sent-events.md) | Live updates are Server-Sent Events that name the changed areas | Accepted |
+| [ADR-0033](0033-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted |
