@@ -16,7 +16,9 @@ public sealed record VerificationRequest(
   bool FailToPass = false);
 
 /// <summary>One hidden scenario's outcome.</summary>
-public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passed, string Message);
+/// <param name="Ran">False when the scenario could not check anything: a step without a binding, scenarios that
+/// did not build, or no result. Such a failure says nothing about the code (REQ-027 AC4).</param>
+public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passed, string Message, bool Ran = true);
 
 /// <param name="PatchApplied">False when <c>git apply</c> refused the patch; nothing else ran.</param>
 /// <param name="BaseScenarios">The hidden scenarios' outcomes on the unpatched base commit; empty unless
@@ -30,13 +32,33 @@ public sealed record VerificationResult(
 {
   public int ScenariosPassed => Scenarios.Count(s => s.Passed);
 
-  /// <summary>Scenarios that failed on the base commit: the ones that reproduce the bug.</summary>
-  public IReadOnlyList<ScenarioOutcome> Reproducing => (BaseScenarios ?? []).Where(s => !s.Passed).ToList();
+  /// <summary>Scenarios that ran on the base commit and failed: the ones that reproduce the bug.</summary>
+  public IReadOnlyList<ScenarioOutcome> Reproducing => (BaseScenarios ?? []).Where(s => s.Ran && !s.Passed).ToList();
 
-  /// <summary>Reproducing scenarios that still fail with the patch: the bug is not fixed.</summary>
-  public IReadOnlyList<ScenarioOutcome> StillFailing => Reproducing
-    .Where(r => !Scenarios.Any(s => s.Passed && s.Feature == r.Feature && s.Scenario == r.Scenario))
-    .ToList();
+  /// <summary>Scenarios that could not run on the base commit (<see cref="ScenarioOutcome.Ran"/> false); they reproduce nothing.</summary>
+  public IReadOnlyList<ScenarioOutcome> NotRunOnBase => (BaseScenarios ?? []).Where(s => !s.Ran).ToList();
+
+  /// <summary>
+  /// Reproducing scenarios that do not pass with the patch: the bug is not fixed. The base and the patched outcomes
+  /// come from the same scenarios in the same order, so they are paired by position, not by title, which a person
+  /// may have written twice (REQ-027 AC6). If the counts differ, every reproducing scenario counts as still failing.
+  /// </summary>
+  public IReadOnlyList<ScenarioOutcome> StillFailing
+  {
+    get
+    {
+      var before = BaseScenarios ?? [];
+      if (before.Count != Scenarios.Count)
+      {
+        return Reproducing;
+      }
+
+      return before.Select((b, i) => (Base: b, After: Scenarios[i]))
+        .Where(p => p.Base.Ran && !p.Base.Passed && !(p.After.Ran && p.After.Passed))
+        .Select(p => p.Base)
+        .ToList();
+    }
+  }
 }
 
 /// <summary>

@@ -22,7 +22,7 @@ As a workshop participant, I want to change prompts, run types, risk zones and b
 
 ### Business rules
 
-- Placeholders: `{{ticket.key}}`, `{{ticket.summary}}`, `{{spec}}`, `{{impactFiles}}`, `{{definitionOfDone}}`, `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}`, `{{runHistory}}` (REQ-029).
+- Placeholders: `{{ticket.key}}`, `{{ticket.summary}}`, `{{spec}}`, `{{impactFiles}}`, `{{definitionOfDone}}`, `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}`, `{{runHistory}}` (REQ-029), `{{runTypes}}` (every run type as `- name: description`, REQ-028).
 - Values that come from tickets, specs, the repository or earlier runs (`ticket.summary`, `spec`, `impactFiles`, `runHistory`) are inserted as delimited untrusted data (QUAL-004); the others come from the configuration itself.
 - `{{definitionOfDone}}` lists the run type's test command first, then its `definitionOfDone` items.
 - A run type's budget overrides the defaults in `budgets.yaml` field by field.

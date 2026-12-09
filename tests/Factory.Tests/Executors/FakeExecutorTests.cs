@@ -34,6 +34,17 @@ public class FakeExecutorTests
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhenTheRunTypeMayNotWrite_ShouldNotReturnTheTicketsCannedPatch()
+  {
+    var bundle = TestBundles.For("ACME-101");
+    bundle = bundle with { Manifest = bundle.Manifest with { RunType = "triage", DeniedTools = ["write", "url"] } };
+
+    var result = await _executor.ExecuteAsync(bundle, Workspace, CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Blocked, ""), (result.Status, result.Patch));
+  }
+
+  [Fact]
   public void LoadReport_WhenTheRunTypeHasNoReportOfItsOwn_ShouldFallBackToTheTicketsReport()
   {
     Assert.Equal(FakeExecutor.LoadReport("ACME-106"), FakeExecutor.LoadReport("ACME-106", "tech-debt-scan"));

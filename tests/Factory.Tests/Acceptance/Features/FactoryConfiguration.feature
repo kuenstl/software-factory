@@ -49,3 +49,8 @@ Feature: Factory configuration
     Then there are no problems
     And a bundle of a triage run asks for the model "small-model"
     And a bundle of an implement-ticket run leaves the model to the executor
+
+  Scenario: The triage prompt lists every configured run type
+    Given a copy of the factory configuration
+    When the orchestrator loads it
+    Then a bundle of a triage run lists every run type in its prompt

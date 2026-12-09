@@ -59,6 +59,7 @@ public static partial class BundleBuilder
       ["runType"] = runType.Name,
       ["promptVersion"] = version,
       ["runHistory"] = request.RunHistory,
+      ["runTypes"] = string.Join('\n', config.RunTypes.Values.Select(t => $"- `{t.Name}`: {t.Description}")),
     });
     var spec = UntrustedData.Wrap("spec", request.Spec) + "\n";
 

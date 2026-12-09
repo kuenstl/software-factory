@@ -104,4 +104,12 @@ public class PromptTemplateTests
     Assert.StartsWith("<untrusted-data source=\"runHistory\">", prompt);
     Assert.Single(System.Text.RegularExpressions.Regex.Matches(prompt, "</untrusted-data>"));
   }
+
+  [Fact]
+  public void Check_WhenTheTemplateListsTheRunTypes_ShouldFindNothing() =>
+    Assert.DoesNotContain(PromptTemplate.Check("## Goal\n{{runTypes}}\n## Constraints\n## Definition of done\n## When blocked\n"), p => p.Contains("runTypes"));
+
+  [Fact]
+  public void Render_WhenTheRunTypesAreRendered_ShouldInsertThemAsTheyAre() =>
+    Assert.Equal("- `triage`: Read a ticket", PromptTemplate.Render("{{runTypes}}", new Dictionary<string, string> { ["runTypes"] = "- `triage`: Read a ticket" }));
 }

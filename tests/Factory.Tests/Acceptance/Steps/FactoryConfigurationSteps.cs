@@ -60,6 +60,14 @@ public sealed class FactoryConfigurationSteps : IDisposable
   [Then(@"^a bundle of an? ([\w-]+) run leaves the model to the executor$")]
   public void ThenABundleLeavesTheModel(string runType) => Assert.Null(BundleOf(runType).Manifest.Model);
 
+  [Then(@"^a bundle of an? ([\w-]+) run lists every run type in its prompt$")]
+  public void ThenABundleListsTheRunTypes(string runType)
+  {
+    var config = _result!.RequireValid();
+    var prompt = BundleOf(runType).Prompt;
+    Assert.All(config.RunTypes.Values, t => Assert.Contains($"- `{t.Name}`: {t.Description}", prompt));
+  }
+
   private ContextBundle BundleOf(string runType) => BundleBuilder.Write(
     Path.Combine(_repo.Path, "bundle-" + runType), new BundleRequest(1, DemoSpecs.TicketOf("ACME-103"), "", [], runType), _result!.RequireValid());
 

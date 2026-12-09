@@ -23,3 +23,14 @@ Feature: Bug-fix runs
     And the scheduler ticks
     Then the run failed, categorised "spec", because "the bug is not reproduced"
     And Bitbucket has no pull request
+
+  Scenario: A scenario with an unbound step does not reproduce the bug
+    When I start refining ACME-107
+    And I accept every proposal until the examples of the first rule
+    And I answer "Given the history is empty, when the energy screen opens, then the screen shows 0 h"
+    And I accept every proposal until the draft is ready
+    And I approve the draft
+    And I plan ACME-107 with fix-bug v1 to start now
+    And the scheduler ticks
+    Then the run failed, categorised "spec", because "1 could not run there"
+    And Bitbucket has no pull request

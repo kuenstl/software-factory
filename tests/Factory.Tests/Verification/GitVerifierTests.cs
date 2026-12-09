@@ -50,9 +50,29 @@ public sealed class GitVerifierTests : IAsyncLifetime
   private static HiddenScenario Feature(string key, string rule, params string[] examples) =>
     new() { FileName = $"{key.ToLowerInvariant()}-{GherkinExamples.Slugify(rule)}.feature", Content = GherkinExamples.Feature(key, "Summary", "", rule, examples) };
 
-  private Task<VerificationResult> VerifyAsync(string patch, string ticket, bool failToPass = false) =>
+  private Task<VerificationResult> VerifyAsync(string patch, string ticket, bool failToPass = false) => VerifyAsync(patch, Hidden(ticket), failToPass);
+
+  private Task<VerificationResult> VerifyAsync(string patch, IReadOnlyList<HiddenScenario> hidden, bool failToPass) =>
     new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(5))
-      .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "dotnet test", Hidden(ticket), Path.Combine(_work.Path, "verify"), failToPass));
+      .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "dotnet test", hidden, Path.Combine(_work.Path, "verify"), failToPass));
+
+  [Fact]
+  public async Task VerifyAsync_WhenAStepHasNoBinding_ShouldMarkItsScenarioAsNotRunOnTheBaseCommit()
+  {
+    var hidden = new[]
+    {
+      Feature("ACME-107", "The screen shows zero", "Given the history is empty, when the energy screen opens, then the screen shows 0 h"),
+      Feature("ACME-107", "An empty history averages to zero", "Given no heating hours are recorded, when the energy screen opens, then the average of the last week is 0 hours"),
+    };
+
+    var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-107")!, hidden, failToPass: true);
+
+    var unbound = Assert.Single(result.NotRunOnBase);
+    Assert.Contains("No binding for the step", unbound.Message);
+    Assert.Contains("the-screen-shows-zero", Assert.Single(result.Scenarios, s => !s.Ran).Feature);
+    Assert.Contains("empty-history", Assert.Single(result.Reproducing).Feature);
+    Assert.Empty(result.StillFailing);
+  }
 
   [Fact]
   public async Task VerifyAsync_WhenFailToPassIsAskedForAFix_ShouldRunTheScenariosOnTheBaseCommitFirst()

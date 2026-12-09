@@ -231,7 +231,12 @@ public sealed class NightRunner(
     result.ScenariosTotal = verification.Scenarios.Count;
     result.ScenariosPassed = verification.ScenariosPassed;
     result.ScenarioFailures = verification.Scenarios.Where(s => !s.Passed).Select(s => $"{s.Feature}: {s.Scenario}: {s.Message}").ToList();
-    if (runType.VerifyFailToPass && FailToPassProblem(verification, result) is { } problem)
+    if (runType.VerifyFailToPass)
+    {
+      result.ScenariosReproducing = verification.Reproducing.Count;
+    }
+
+    if (runType.VerifyFailToPass && FailToPassProblem(verification) is { } problem)
     {
       result.Summary += " " + problem.Reason;
       result.FailureCategory = problem.Category;
@@ -289,13 +294,12 @@ public sealed class NightRunner(
   }
 
   /// <summary>
-  /// Why a bug fix is not proven (REQ-027): no hidden scenario fails on the base commit (the bug is not
-  /// reproduced, a spec problem), or a reproducing scenario still fails with the patch (the fix does not work).
+  /// Why a bug fix is not proven (REQ-027): no hidden scenario runs and fails on the base commit (the bug is not
+  /// reproduced, a spec problem), or a reproducing scenario still fails with the patch (the fix does not work). Pure.
   /// </summary>
   /// <returns><c>null</c> when the patch turns every reproducing scenario green, or did not apply (reported as usual).</returns>
-  internal static (string Reason, FailureCategory Category)? FailToPassProblem(VerificationResult verification, RunResult result)
+  internal static (string Reason, FailureCategory Category)? FailToPassProblem(VerificationResult verification)
   {
-    result.ScenariosReproducing = verification.Reproducing.Count;
     if (!verification.PatchApplied)
     {
       return null;
@@ -303,7 +307,9 @@ public sealed class NightRunner(
 
     if (verification.Reproducing.Count == 0)
     {
-      return ("No hidden scenario fails on the base commit: the bug is not reproduced, so the fix cannot be verified.", FailureCategory.Spec);
+      var notRun = verification.NotRunOnBase;
+      var why = notRun.Count == 0 ? "" : $" ({notRun.Count} could not run there: {string.Join("; ", notRun.Select(s => s.Message).Distinct())})";
+      return ($"No hidden scenario fails on the base commit{why}: the bug is not reproduced, so the fix cannot be verified.", FailureCategory.Spec);
     }
 
     var still = verification.StillFailing;

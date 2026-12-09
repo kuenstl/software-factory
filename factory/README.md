@@ -26,4 +26,5 @@ Every prompt template needs the sections `## Goal`, `## Constraints`,
 | `{{impactFiles}}` | files from the impact analysis, as untrusted data |
 | `{{definitionOfDone}}` | the run type's test command and `definitionOfDone` items |
 | `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}` | from the run type |
+| `{{runTypes}}` | every run type of `run-types.yaml` as `- name: description` lines (REQ-028) |
 | `{{runHistory}}` | the factory's last finished runs, one line each, as untrusted data (REQ-029) |

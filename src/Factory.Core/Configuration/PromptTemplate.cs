@@ -16,7 +16,7 @@ public static partial class PromptTemplate
   public static readonly IReadOnlySet<string> UntrustedPlaceholders = new HashSet<string> { "ticket.summary", "spec", "impactFiles", "runHistory" };
 
   /// <summary>Placeholders whose values come from the configuration or are validated (ticket keys).</summary>
-  public static readonly IReadOnlySet<string> TrustedPlaceholders = new HashSet<string> { "ticket.key", "definitionOfDone", "testCommand", "runType", "promptVersion" };
+  public static readonly IReadOnlySet<string> TrustedPlaceholders = new HashSet<string> { "ticket.key", "definitionOfDone", "testCommand", "runType", "promptVersion", "runTypes" };
 
   /// <summary>Every problem of one template's text.</summary>
   public static IReadOnlyList<string> Check(string template)

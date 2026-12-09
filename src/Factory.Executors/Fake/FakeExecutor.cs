@@ -11,6 +11,7 @@ namespace Factory.Executors.Fake;
 /// (REQ-001). A ticket with a file <c>Fake/Patches/&lt;ticket key&gt;.diff</c>
 /// succeeds with that patch; a ticket with a file <c>Fake/Reports/&lt;ticket key&gt;.md</c> (a run
 /// report, e.g. the tech-debt scan of ACME-106) succeeds with that report and no patch (REQ-025);
+/// a run type that denies <c>write</c> never gets a canned patch (REQ-028);
 /// any other ticket ends <see cref="ExecutionStatus.Blocked"/>
 /// with an open question, as a real agent should when it cannot proceed.
 /// </summary>
@@ -40,7 +41,8 @@ public sealed class FakeExecutor : IExecutor
   {
     ct.ThrowIfCancellationRequested();
     var manifest = bundle.Manifest;
-    var patch = LoadPatch(manifest.TicketKey, manifest.PromptVersion);
+    // A run type that may not write (triage, tech-debt scan, retrospective) gets no canned patch: the guard would reject it (REQ-028 AC5).
+    var patch = manifest.DeniedTools.Contains("write") ? null : LoadPatch(manifest.TicketKey, manifest.PromptVersion);
     var result = patch is not null ? Succeeded(manifest, patch)
       : LoadReport(manifest.TicketKey, manifest.RunType) is { } report ? Reported(manifest, report)
       : Blocked(manifest);
