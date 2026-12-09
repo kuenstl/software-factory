@@ -12,9 +12,12 @@
 | `Factory:Bitbucket:CommitterName` / `CommitterEmail` | identity of the pushed commits |
 | `Factory:TeamCity:BaseUrl` / `TokenSecret` | default secret `teamcity-token` |
 
-In development, secrets come from environment variables
-`FACTORY_SECRET_<NAME>` (e.g. `FACTORY_SECRET_JIRA_TOKEN`). Tokens are never
-put in `appsettings.json`. The orchestrator needs `git` on its `PATH`.
+`Factory:Secrets` chooses the store. `Environment` (the default, for development)
+reads `FACTORY_SECRET_<NAME>` variables (e.g. `FACTORY_SECRET_JIRA_TOKEN`).
+`Protected` (ADR-0030) reads `<DataDirectory>/secrets/<name>.secret`, encrypted
+with ASP.NET Core Data Protection (DPAPI for the user on Windows), and is filled
+with `dotnet run --project src/Factory.Web -- secrets set jira-token`, which takes
+the value on standard input. Tokens are never put in `appsettings.json`. The orchestrator needs `git` on its `PATH`.
 
 ## Factory configuration and bundles (REQ-010, REQ-011, ADR-0008)
 

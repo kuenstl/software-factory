@@ -2,7 +2,7 @@
 
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
-- **Rationale:** Tickets reach refinement in every state of completeness. A report-only run can read a ticket and the code before a person spends time on it (ADR-0030).
+- **Rationale:** Tickets reach refinement in every state of completeness. A report-only run can read a ticket and the code before a person spends time on it (ADR-0031).
 
 ### User story
 

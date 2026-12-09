@@ -10,12 +10,51 @@ public enum FactoryMode
   Production,
 }
 
+/// <summary>How the backend is reached (ADR-0020, ADR-0021, ADR-0030); orthogonal to <see cref="FactoryMode"/>.</summary>
+public enum FactoryHosting
+{
+  /// <summary><c>dotnet run</c> on the configured URL; demo mode signs in every request from this machine.</summary>
+  Laptop,
+
+  /// <summary>
+  /// The desktop app's backend (REQ-017): loopback on a free port, a token per start, a loopback
+  /// <c>Host</c> header, one backend per user.
+  /// </summary>
+  Desktop,
+
+  /// <summary>A Windows Service on a team server with Windows authentication (REQ-018, not implemented yet).</summary>
+  Server,
+}
+
+/// <summary>Where the orchestrator's tokens come from (QUAL-005).</summary>
+public enum SecretStore
+{
+  /// <summary><c>FACTORY_SECRET_&lt;NAME&gt;</c> environment variables: development only.</summary>
+  Environment,
+
+  /// <summary>Files under <c>&lt;DataDirectory&gt;/secrets</c>, encrypted with ASP.NET Core Data Protection; on Windows its keys with DPAPI for the user (ADR-0030).</summary>
+  Protected,
+}
+
 /// <summary>The <c>Factory</c> section of the configuration.</summary>
 public class FactoryOptions
 {
   public const string Section = "Factory";
 
   public FactoryMode Mode { get; set; } = FactoryMode.Demo;
+
+  /// <summary>How the backend is reached (ADR-0030).</summary>
+  public FactoryHosting Hosting { get; set; } = FactoryHosting.Laptop;
+
+  /// <summary>Where the orchestrator's tokens come from (QUAL-005, ADR-0030).</summary>
+  public SecretStore Secrets { get; set; } = SecretStore.Environment;
+
+  /// <summary>
+  /// Desktop hosting only: the folder of <c>backend.json</c> and the lock file (REQ-017 AC4, AC8).
+  /// Empty means <c>%LOCALAPPDATA%\SoftwareFactory</c> on Windows, <c>$XDG_STATE_HOME/software-factory</c>
+  /// (or <c>~/.local/state/software-factory</c>) on Linux and the application support folder on macOS.
+  /// </summary>
+  public string StateDirectory { get; set; } = "";
 
   /// <summary>Folder for the database, bundles, workspaces and trajectories.</summary>
   public string DataDirectory { get; set; } = "App_Data";

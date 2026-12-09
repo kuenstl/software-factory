@@ -35,7 +35,7 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0017](../../adr/0017-untrusted-code-outside-the-tool-policy.md) | Code the agent wrote runs outside the tool policy: no secrets in its environment, git that runs nothing, a guard that rejects what it cannot read | Accepted | 2026-11-25 |
 | [ADR-0018](../../adr/0018-agent-code-shares-the-orchestrators-account.md) | Agent code shares the orchestrator's account: isolated git, guarded outbound writes, a verified base | Accepted | 2026-11-25 |
 | [ADR-0019](../../adr/0019-spa-ui-over-a-json-api.md) | A SvelteKit single-page UI over a JSON API replaces the Blazor Server UI | Accepted | 2026-12-07 |
-| [ADR-0020](../../adr/0020-desktop-app-with-tauri-and-a-backend-sidecar.md) | Desktop app with Tauri and the backend as a per-user sidecar | Accepted | 2026-12-07 |
+| [ADR-0020](../../adr/0020-desktop-app-with-tauri-and-a-backend-sidecar.md) | Desktop app with Tauri and the backend as a per-user sidecar | Accepted; CORS for the Tauri origins is superseded by ADR-0030 | 2026-12-07 |
 | [ADR-0021](../../adr/0021-hosting-on-windows-server.md) | The same backend runs on a Windows Server as a service for the team | Accepted | 2026-12-07 |
 | [ADR-0022](../../adr/0022-svelte-ui-under-ui-during-the-migration.md) | The Svelte UI is served under /ui/ while the Blazor pages remain | Superseded by ADR-0028 | 2026-12-07 |
 | [ADR-0023](../../adr/0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted | 2026-11-25 |
@@ -45,4 +45,5 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0027](../../adr/0027-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted | 2026-12-07 |
 | [ADR-0028](../../adr/0028-svelte-ui-at-the-root-without-blazor.md) | The Svelte UI is served at the root and the Blazor pages are removed | Accepted | 2026-12-08 |
 | [ADR-0029](../../adr/0029-coverage-with-the-coverlet-collector.md) | Coverage is measured with coverlet's VSTest collector | Accepted | 2026-12-08 |
-| [ADR-0030](../../adr/0030-bug-fixing-triage-model-routing-and-retrospectives.md) | Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives | Accepted | 2026-12-08 |
+| [ADR-0030](../../adr/0030-desktop-hosting-and-the-protected-secret-store.md) | Desktop hosting serves the UI itself, and tokens are kept with Data Protection | Accepted | 2026-12-08 |
+| [ADR-0031](../../adr/0031-bug-fixing-triage-model-routing-and-retrospectives.md) | Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives | Accepted | 2026-12-08 |

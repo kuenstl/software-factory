@@ -85,6 +85,10 @@ public sealed class WebUiSteps(DemoContext demo)
     Assert.Empty(expected.Except(UiSource.RouteSections()));
   }
 
+  [Then("^every page under ui/src/routes is opened by a spec under ui/e2e$")]
+  public void ThenEveryPageHasAnEndToEndTest() =>
+    Assert.Empty(UiSource.RouteSections().Except(UiSource.EndToEndPages()));
+
   [Then("^no file under ui/src renders HTML from data$")]
   public void ThenNoFileRendersHtml() => Assert.Empty(UiSource.FilesRenderingHtml());
 }

@@ -2,7 +2,7 @@
 
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
-- **Rationale:** A bug fix is only a fix when the bug was there before and is gone after. The factory must prove both on its own, not take the agent's word for it (ADR-0030).
+- **Rationale:** A bug fix is only a fix when the bug was there before and is gone after. The factory must prove both on its own, not take the agent's word for it (ADR-0031).
 
 ### User story
 

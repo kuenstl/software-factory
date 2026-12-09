@@ -1,4 +1,4 @@
-# ADR-0030: Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives
+# ADR-0031: Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives
 
 - **Status:** Accepted
 - **Date:** 2026-12-08

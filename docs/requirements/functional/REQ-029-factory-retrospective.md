@@ -2,7 +2,7 @@
 
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
-- **Rationale:** The factory's configuration improves when someone looks at how its runs went. A report-only run can do the first reading; a person decides what changes in `factory/` (ADR-0030).
+- **Rationale:** The factory's configuration improves when someone looks at how its runs went. A report-only run can do the first reading; a person decides what changes in `factory/` (ADR-0031).
 
 ### User story
 
