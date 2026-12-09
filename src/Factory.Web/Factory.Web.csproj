@@ -36,6 +36,10 @@
   </ItemGroup>
   <Target Name="PublishWebUi" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
+      <!-- When BuildWebUi created the folder during this build, the SDK found its files after the
+           Content Remove above was evaluated and lists them already (NETSDK1152): drop those first. -->
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+        Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('wwwroot/ui/'))" />
       <WebUiFile Include="wwwroot/ui/**" />
       <ResolvedFileToPublish Include="@(WebUiFile)" RelativePath="wwwroot/ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
