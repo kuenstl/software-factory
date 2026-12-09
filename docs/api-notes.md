@@ -285,7 +285,7 @@ send real SDK requests to a recorded `HttpMessageHandler` (`RecordedClaude`).
 
 | Used in `ClaudeRuntime` | What the package documents |
 | --- | --- |
-| `new AnthropicClient()`, `client.WithOptions(o => o with { ApiKey })`, `HttpClient`, `BaseUrl` (`Anthropic.Core.ClientOptions`) | Without an explicit credential the client reads `ANTHROPIC_API_KEY`, then `ANTHROPIC_AUTH_TOKEN`, then an `ant auth login` profile. `ApiKey` is "sent as `Authorization: Bearer`" (confirmed by the tests; not `x-api-key`). Setting it to `null` would disable the lookup, so the runtime sets it only when the secret exists. |
+| `new AnthropicClient { ApiKey, HttpClient, BaseUrl }` (`Anthropic.Core.ClientOptions`) | `ApiKey` is "sent as `Authorization: Bearer`" (confirmed by the tests; not `x-api-key`). "The one you pass is used and no credential is read from the environment": with the stored key set, the SDK's own lookup (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, an `ant auth login` profile) never applies. |
 | `client.Beta.Messages.Create(MessageCreateParams, CancellationToken)` (`Anthropic.Models.Beta.Messages`) | The beta endpoint, needed for `Fallbacks`; returns `BetaMessage` (`Content`, `StopReason`, `StopDetails`, `Usage`). |
 | `Fallbacks = new Default()`, `Betas = ["server-side-fallback-2026-07-01"]` | "The string `default` requests the requested model's server-defined default fallback configuration. On a model that doesn't support fallbacks, the request runs on the requested model alone." |
 | `CacheControl = new BetaCacheControlEphemeral()` | Top-level automatic prompt caching (wire `cache_control: {type: "ephemeral"}`). |
@@ -294,8 +294,8 @@ send real SDK requests to a recorded `HttpMessageHandler` (`RecordedClaude`).
 | `BetaContentBlock.TryPickText`, `TryPickToolUse` → `BetaToolUseBlock { ID, Name, Input }` | `Input` is `IReadOnlyDictionary<string, JsonElement>`; the model's values are read only when they have the expected JSON type. |
 | `new BetaContentBlockParam(block.Json)` | The documented way to send a response block back unchanged (keeps thinking and fallback blocks). |
 | `BetaToolResultBlockParam { ToolUseID, Content, IsError }` | One result for every `tool_use` block, all in one user message. |
-| `BetaUsage.InputTokens`, `OutputTokens`, `CacheCreationInputTokens`, `CacheReadInputTokens` | Counted together against the run's token budget. |
-| Stop reasons `end_turn`, `tool_use`, `max_tokens`, `pause_turn`, `refusal` (with `StopDetails.Category`, `Explanation`) | `StopDetails` is set only for `refusal`. |
+| `BetaUsage.InputTokens`, `OutputTokens`, `CacheCreationInputTokens`, `CacheReadInputTokens` | `InputTokens` excludes the cached part. The budget counts input, cache-write and output tokens; cache reads are left out (ADR-0037). |
+| Stop reasons `end_turn`, `tool_use`, `max_tokens`, `pause_turn`, `refusal` (with `StopDetails.Category`, `Explanation`) | `StopDetails` is set only for `refusal`. `pause_turn` comes only with server tools. Current models refuse a request that ends with an assistant message (prefill) and an assistant message without content, so the runtime sends neither. |
 
 Model ids: `claude-opus-5-5` (default), `claude-sonnet-5-5`, `claude-haiku-5-5`; on these
 models thinking is adaptive by default and a forced `tool_choice` is refused, so the

@@ -37,7 +37,7 @@ internal static class ClaudeTools
       [("path", "string", "File path relative to the repository root", true), ("content", "string", "The complete new content", true)]),
     (EditFile, "Replace one exact piece of text in a file. old_text must occur exactly once; include enough surrounding lines to make it unique.",
       [("path", "string", "File path relative to the repository root", true), ("old_text", "string", "The exact text to replace", true), ("new_text", "string", "The replacement", true)]),
-    (RunCommand, "Run one command in the repository root, e.g. a build or the tests. One program with its arguments: no pipes, redirection, chaining or substitution, and no network. Returns the exit code and the output.",
+    (RunCommand, "Run one command in the repository root, e.g. a build or the tests. One program with its arguments, quoted as in a POSIX shell; a program path such as ./build.sh is relative to the repository root. No pipes, redirection, chaining or substitution, and no network. Returns the exit code and the output.",
       [("command", "string", "The command line, e.g. \"dotnet test\"", true)]),
   ];
 
@@ -53,10 +53,24 @@ internal static class ClaudeTools
       case EditFile:
         return Text(input, "path") is { } write ? (new ToolRequest(ToolKind.Write, name, Path: write), null) : (null, "path is required");
       case RunCommand:
-        return Text(input, "command") is { } command ? (new ToolRequest(ToolKind.Shell, name, Command: command), null) : (null, "command is required");
+        return Text(input, "command") is { } command ? ShellRequest(name, command) : (null, "command is required");
       default:
         // Still asked, so the policy denies it and the trajectory records it.
         return (new ToolRequest(ToolKind.Other, name), null);
+    }
+  }
+
+  // The policy decides on the words that will run, not on the text Claude sent: quotes and
+  // backslashes are resolved first, so "'git' push" is decided as "git push".
+  private static (ToolRequest?, string?) ShellRequest(string name, string command)
+  {
+    try
+    {
+      return (new ToolRequest(ToolKind.Shell, name, Command: CommandLine.Canonical(CommandLine.Split(command))), null);
+    }
+    catch (ArgumentException e)
+    {
+      return (null, e.Message);
     }
   }
 
@@ -171,8 +185,9 @@ internal static class ClaudeTools
 
   private static async Task<ToolOutcome> RunCommandAsync(string workspace, string command, TimeSpan timeout, CancellationToken ct)
   {
+    // The same split the policy decided on (ShellRequest).
     var words = CommandLine.Split(command);
-    var result = await ProcessRunner.RunAsync(workspace, words[0], words.Skip(1), timeout, ct);
+    var result = await ProcessRunner.RunAsync(workspace, CommandLine.Program(workspace, words[0]), words.Skip(1), timeout, ct);
     var output = result.Output.Length <= MaxOutput ? result.Output : "[output shortened to its end]\n" + result.Output[^MaxOutput..];
     var status = result.TimedOut ? $"stopped after {timeout}" : $"exit code {result.ExitCode}";
     return new ToolOutcome($"{status}\n{output}", result.TimedOut || result.ExitCode != 0);

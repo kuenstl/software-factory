@@ -28,6 +28,8 @@ public sealed class ClaudeRuntime : IAgentRuntime
   private readonly ClaudeOptions _options;
   private readonly ISecretProvider _secrets;
   private readonly HttpClient? _http;
+  private readonly Lock _gate = new();
+  private (string Key, IAnthropicClient Client)? _client;
 
   public ClaudeRuntime(ClaudeOptions options, ISecretProvider secrets)
     : this(options, secrets, null)
@@ -53,11 +55,17 @@ public sealed class ClaudeRuntime : IAgentRuntime
       ct.ThrowIfCancellationRequested();
       var response = await client.Beta.Messages.Create(Parameters(model, messages), ct);
       var usage = response.Usage;
-      // Claude has no premium requests: the run's token budget is what limits it.
-      host.ReportUsage(usage.InputTokens + (usage.CacheCreationInputTokens ?? 0) + (usage.CacheReadInputTokens ?? 0), usage.OutputTokens, 0);
+      // Claude has no premium requests: the run's token budget is what limits it. Cache reads
+      // are left out: every turn resends the conversation, and counting that cached prefix again
+      // on every turn would grow the count with the square of the turns (ADR-0037).
+      host.ReportUsage(usage.InputTokens + (usage.CacheCreationInputTokens ?? 0), usage.OutputTokens, 0);
 
       // The whole answer goes back unchanged: thinking and fallback blocks must be kept.
-      messages.Add(new BetaAssistantMessageParam { Content = response.Content.Select(b => new BetaContentBlockParam(b.Json)).ToList() });
+      // An empty answer is not sent back: the API refuses an assistant message without content.
+      if (response.Content.Count > 0)
+      {
+        messages.Add(new BetaAssistantMessageParam { Content = response.Content.Select(b => new BetaContentBlockParam(b.Json)).ToList() });
+      }
 
       List<BetaToolUseBlock> calls = [];
       foreach (var block in response.Content)
@@ -80,8 +88,8 @@ public sealed class ClaudeRuntime : IAgentRuntime
         case "refusal":
           var details = response.StopDetails;
           throw new InvalidOperationException($"Claude declined the request ({details?.Category?.Raw() ?? "no category"}): {details?.Explanation}");
-        case "pause_turn":
-          continue;
+        case "max_tokens" when response.Content.Count == 0:
+          throw new InvalidOperationException($"Claude reached the output limit without an answer (Factory:Executors:Claude:MaxTokens = {_options.MaxTokens})");
         case "max_tokens":
           // A cut-off tool call may hold half its input: none of them runs.
           messages.Add(calls.Count == 0
@@ -98,6 +106,7 @@ public sealed class ClaudeRuntime : IAgentRuntime
           messages.Add(Results(outcomes));
           continue;
         default:
+          // Also pause_turn: it comes only with server tools, and Claude gets none.
           throw new InvalidOperationException($"Claude stopped with \"{stop}\"");
       }
     }
@@ -168,22 +177,40 @@ public sealed class ClaudeRuntime : IAgentRuntime
     },
   }).ToList();
 
+  /// <summary>
+  /// One client per key, kept for every session: the SDK keeps its connections in it. A rotated
+  /// key gets a new client; sessions still running finish on the old one.
+  /// </summary>
   private async Task<IAnthropicClient> CreateClientAsync(CancellationToken ct)
   {
-    var key = await TryGetKeyAsync(ct);
-    var client = _http is null ? new AnthropicClient() : new AnthropicClient { HttpClient = _http, BaseUrl = _http.BaseAddress!.ToString() };
-    return key is null ? client : client.WithOptions(o => o with { ApiKey = key });
+    var key = await GetKeyAsync(ct);
+    lock (_gate)
+    {
+      if (_client is { } cached && cached.Key == key)
+      {
+        return cached.Client;
+      }
+
+      // ApiKey is set explicitly, so the SDK reads no environment variable or profile: the key in
+      // use is always the stored secret the outbound leak check guards (ADR-0018).
+      IAnthropicClient client = _http is null
+        ? new AnthropicClient { ApiKey = key }
+        : new AnthropicClient { ApiKey = key, HttpClient = _http, BaseUrl = _http.BaseAddress!.ToString() };
+      _client = (key, client);
+      return client;
+    }
   }
 
-  private async Task<string?> TryGetKeyAsync(CancellationToken ct)
+  private async Task<string> GetKeyAsync(CancellationToken ct)
   {
     try
     {
       return await _secrets.GetSecretAsync(_options.ApiKeySecret, ct);
     }
-    catch (SecretNotFoundException)
+    catch (SecretNotFoundException e)
     {
-      return null; // the SDK's own lookup: ANTHROPIC_API_KEY, then the ant auth login profile
+      throw new InvalidOperationException(
+        $"Store the Anthropic API key as the secret '{_options.ApiKeySecret}' (Factory.Web secrets set {_options.ApiKeySecret}); the Claude agent uses no other key", e);
     }
   }
 }

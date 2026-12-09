@@ -25,10 +25,14 @@ a beta tool runner.
   runtime runs it; a denied call is answered with the policy's reason as an error result.
   The tool runner is not used: in C# a call it hands back still runs its function, so the
   policy could not be the gate.
-- **Commands run without a shell.** `run_command` splits the line (quotes group words) and
-  starts the program through `ProcessRunner`, with the orchestrator's secrets removed
-  (`ChildEnvironment`, ADR-0017). The policy already denies chaining, pipes, redirection and
-  substitution, so nothing a shell would interpret is lost.
+- **Commands run without a shell.** `run_command` splits the line as a POSIX shell quotes it
+  (single and double quotes, backslash escapes) and starts the program through `ProcessRunner`,
+  with the orchestrator's secrets removed (`ChildEnvironment`, ADR-0017). **The policy decides on
+  those words**, joined by spaces, not on the text Claude sent: otherwise `'git' push` would pass
+  the policy's rule against remote git commands as the program `'git'` and then run as `git push`.
+  A program path with a folder in it (`./build.sh`) is the workspace's file; without a shell,
+  .NET would look for it beside the orchestrator. The policy already denies chaining, pipes,
+  redirection and substitution, so nothing a shell would interpret is lost.
 - **One executor class, two names.** `CopilotSdkExecutor` takes any runtime and a name:
   `copilot-sdk` on the Copilot runtime, `claude` on Claude. Both can be enabled
   (`Factory:Executors:CopilotSdk`, `Factory:Executors:Claude`); a run names the one it uses.
@@ -36,17 +40,24 @@ a beta tool runner.
   `AgentOptions`.
 - **Refinement chat and review use one agent:** Copilot when it is enabled, else Claude.
   Real mode needs at least one of the two (REQ-031 AC4).
-- **Credential:** the secret `anthropic-api-key`; without it the SDK's own lookup applies
-  (`ANTHROPIC_API_KEY`, then a profile from `ant auth login`). It is a guarded secret
-  (ADR-0018) and, like the Copilot token, the only credential the executor holds (QUAL-001).
+- **Credential:** the secret `anthropic-api-key`, and nothing else. The runtime sets the key
+  explicitly, so the SDK reads no `ANTHROPIC_API_KEY` and no `ant auth login` profile; a missing
+  secret fails the session. That way the key in use is always the guarded secret the outbound
+  leak check looks for (ADR-0018). Like the Copilot token, it is the only credential the
+  executor holds (QUAL-001). One SDK client is kept per key, for its connections.
 - **Requests:** model `claude-opus-5-5` unless the run type or the configuration names one;
   effort `high`; adaptive thinking (the model's default); top-level prompt caching, because
   every turn resends the conversation; the server-side refusal fallback
   (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`). Requests are not
   streamed, so `MaxTokens` stays at 16 000; a cut-off answer runs none of its calls and asks
-  for smaller pieces.
-- **Budget:** Claude has no premium requests; the run's token budget (input, cache and
-  output tokens of every call) and its timeout stop the session.
+  for smaller pieces, and one cut off with no content at all fails the session. `pause_turn`
+  comes only with server tools, so it fails the session too rather than resending a request
+  that ends with Claude's own message (a prefill, which current models refuse).
+- **Budget:** Claude has no premium requests; the run's token budget and its timeout stop
+  the session. The budget counts input, cache-write and output tokens of every call, not cache
+  reads: every turn resends the conversation, so counting the cached prefix again on every turn
+  would grow with the square of the turns and stop ordinary runs at the 400 000 tokens of
+  `factory/budgets.yaml`. Cache reads cost a tenth of input tokens.
 
 ## Alternatives
 

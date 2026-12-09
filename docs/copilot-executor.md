@@ -61,8 +61,9 @@ on it from milestone 6.
 The same executor runs on Claude when `Factory:Executors:Claude:Enabled` is true. It
 appears as `claude` next to `copilot-sdk`; a run names the one it uses. Store the Anthropic
 API key as the secret `anthropic-api-key` (`dotnet run --project src/Factory.Web -- secrets set anthropic-api-key`;
-development: `FACTORY_SECRET_ANTHROPIC_API_KEY`). Without it the SDK falls back to
-`ANTHROPIC_API_KEY` or a profile from `ant auth login`.
+development: `FACTORY_SECRET_ANTHROPIC_API_KEY`). It must be stored: the runtime uses no
+`ANTHROPIC_API_KEY` and no `ant auth login` profile, so the outbound leak check always
+knows the key in use.
 
 ```json
 "Factory": {
@@ -78,7 +79,10 @@ chat and the review use Copilot when it is enabled, else Claude.
 
 Claude gets only the factory's tools: `read_file`, `list_directory`, `write_file`,
 `edit_file` and `run_command`. Each call is decided by `ToolPolicy` first; the runtime runs
-it only when allowed and otherwise tells Claude why. Commands run without a shell.
+it only when allowed and otherwise tells Claude why. Commands are split as a POSIX shell
+quotes them, the policy decides on the resulting words, and they run without a shell; a
+program path such as `./build.sh` is the workspace's file. The token budget counts input,
+cache-write and output tokens, not cache reads.
 
 Manual check: enable only Claude, store a key, and plan an ACME-101 run on `claude` in demo
 mode with the demo repository as `Factory:SourceRepository`. Check the trajectory as above,

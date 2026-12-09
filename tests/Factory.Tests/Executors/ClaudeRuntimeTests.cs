@@ -101,6 +101,37 @@ public sealed class ClaudeRuntimeTests : IDisposable
     Assert.StartsWith("Denied by the factory's tool policy", _claude.ResultsIn(1)["t1"].Content);
   }
 
+  [Theory]
+  [InlineData("'git' push origin main", "git push origin main")]
+  [InlineData("git \"push\" origin main", "git push origin main")]
+  [InlineData("git\tpush origin main", "git push origin main")]
+  [InlineData("g\\it push", "git push")]
+  [InlineData("'cu'rl example.test", "curl example.test")]
+  public async Task RunAsync_WhenQuotesHideTheProgramOrASubcommand_ShouldDecideOnTheWordsThatWouldRun(string command, string decided)
+  {
+    _claude.Answer("tool_use", RecordedClaude.ToolUse("t1", "run_command", new JsonObject { ["command"] = command }))
+      .Answer("end_turn", RecordedClaude.Text("Done."));
+
+    // A broad allow pattern: only the policy's fixed rules stand between the agent and a push.
+    var host = await RunAsync(Manifest("shell"));
+
+    var (request, allowed) = host.Decisions.Single();
+    Assert.Equal((decided, false), (request.Command, allowed));
+    Assert.True(_claude.ResultsIn(1)["t1"].IsError);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenTheCommandCannotBeSplit_ShouldNotAskThePolicy()
+  {
+    _claude.Answer("tool_use", RecordedClaude.ToolUse("t1", "run_command", new JsonObject { ["command"] = "git \"open" }))
+      .Answer("end_turn", RecordedClaude.Text("Done."));
+
+    var host = await RunAsync(Manifest("shell"));
+
+    Assert.Empty(host.Decisions);
+    Assert.Equal(("the command has an unclosed quote", true), _claude.ResultsIn(1)["t1"]);
+  }
+
   [Fact]
   public async Task RunAsync_WhenClaudeMakesSeveralCalls_ShouldAnswerAllInOneMessage()
   {
@@ -117,13 +148,14 @@ public sealed class ClaudeRuntimeTests : IDisposable
   }
 
   [Fact]
-  public async Task RunAsync_WhenAnswered_ShouldReportTheTokensAndTheAssistantText()
+  public async Task RunAsync_WhenAnswered_ShouldReportTheTokensWithoutCacheReadsAndTheAssistantText()
   {
+    // The recorded answer has 100 input, 30 cache-read and 20 output tokens.
     _claude.Answer("end_turn", RecordedClaude.Text("All done."));
 
     var host = await RunAsync(Manifest("read"));
 
-    Assert.Equal((130L, 20L, 0d), host.Usage.Single());
+    Assert.Equal((100L, 20L, 0d), host.Usage.Single());
     Assert.Equal("All done.", host.LastMessage);
   }
 
@@ -167,6 +199,55 @@ public sealed class ClaudeRuntimeTests : IDisposable
 
     Assert.False(File.Exists(Path.Combine(_workspace.Path, "half.txt")));
     Assert.True(_claude.ResultsIn(1)["t1"].IsError);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenTheAnswerIsCutOffWithoutContent_ShouldFailNamingTheSetting()
+  {
+    _claude.Answer("max_tokens");
+
+    var error = await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(Manifest("read")));
+
+    Assert.Contains("MaxTokens", error.Message);
+    Assert.Single(_claude.Requests);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenClaudePausesItsTurn_ShouldFailInsteadOfSendingAPrefill()
+  {
+    // pause_turn comes only with server tools, and Claude gets none.
+    _claude.Answer("pause_turn", RecordedClaude.Text("Thinking..."));
+
+    var error = await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(Manifest("read")));
+
+    Assert.Contains("pause_turn", error.Message);
+    Assert.Single(_claude.Requests);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenTheKeyIsNotStored_ShouldFailNamingTheSecretAndSendNothing()
+  {
+    // The test provider knows only "anthropic-api-key".
+    var runtime = new ClaudeRuntime(new ClaudeOptions { ApiKeySecret = "claude-key" }, new RecordedClaude.Key(), _claude.Client());
+
+    var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+      runtime.RunAsync(new AgentRequest(_workspace.Path, "x", null), new PolicyHost(new ToolPolicy(_workspace.Path, Manifest())), CancellationToken.None));
+
+    Assert.Contains("'claude-key'", error.Message);
+    Assert.Empty(_claude.Requests);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenCalledTwice_ShouldSendBothSessionsWithTheStoredKey()
+  {
+    _claude.Answer("end_turn", RecordedClaude.Text("One.")).Answer("end_turn", RecordedClaude.Text("Two."));
+    var runtime = Runtime();
+    var host = new PolicyHost(new ToolPolicy(_workspace.Path, Manifest()));
+
+    await runtime.RunAsync(new AgentRequest(_workspace.Path, "x", null), host, CancellationToken.None);
+    await runtime.RunAsync(new AgentRequest(_workspace.Path, "y", null), host, CancellationToken.None);
+
+    Assert.Equal(["Bearer sk-test", "Bearer sk-test"], _claude.Headers.Select(h => h.GetValueOrDefault("authorization")));
   }
 
   [Fact]
@@ -343,6 +424,23 @@ public sealed class ClaudeToolsTests : IDisposable
   }
 
   [Fact]
+  public async Task RunAsync_WhenTheProgramIsAWorkspacePath_ShouldRunTheWorkspacesFile()
+  {
+    if (OperatingSystem.IsWindows())
+    {
+      return; // the script below is a POSIX shell script; Program_WhenTheNameHasAFolder covers the path on Windows
+    }
+
+    var script = Path.Combine(_workspace.Path, "hello.sh");
+    File.WriteAllText(script, "#!/bin/sh\necho from-the-workspace\n");
+    File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+    var outcome = await RunAsync("run_command", new { command = "./hello.sh" });
+
+    Assert.Equal("exit code 0\nfrom-the-workspace\n", outcome.Text);
+  }
+
+  [Fact]
   public async Task RunAsync_WhenTheProgramDoesNotExist_ShouldReportAnError()
   {
     var outcome = await RunAsync("run_command", new { command = "no-such-program-for-the-factory" });
@@ -360,6 +458,9 @@ public sealed class CommandLineTests
   [InlineData("dotnet test --filter \"Category=REQ-001\"", new[] { "dotnet", "test", "--filter", "Category=REQ-001" })]
   [InlineData("git log --format='%H %s'", new[] { "git", "log", "--format=%H %s" })]
   [InlineData("echo \"\"", new[] { "echo", "" })]
+  [InlineData("dotnet test --filter \"DisplayName~\\\"Heat\\\"\"", new[] { "dotnet", "test", "--filter", "DisplayName~\"Heat\"" })]
+  [InlineData("echo \"a\\\\b\" \"c\\d\"", new[] { "echo", "a\\b", "c\\d" })]
+  [InlineData("echo a\\ b 'x\\y'", new[] { "echo", "a b", "x\\y" })]
   public void Split_WhenTheCommandIsValid_ShouldReturnTheWords(string command, string[] words)
   {
     Assert.Equal(words, Factory.Executors.Claude.CommandLine.Split(command));
@@ -367,9 +468,34 @@ public sealed class CommandLineTests
 
   [Theory]
   [InlineData("echo \"open")]
+  [InlineData("echo 'open")]
+  [InlineData("echo \\")]
   [InlineData("   ")]
   public void Split_WhenTheCommandIsInvalid_ShouldThrow(string command)
   {
     Assert.Throws<ArgumentException>(() => Factory.Executors.Claude.CommandLine.Split(command));
+  }
+
+  [Theory]
+  [InlineData("\"dotnet test\" x")]
+  [InlineData("'' x")]
+  public void Canonical_WhenTheProgramHasWhitespaceOrIsEmpty_ShouldThrow(string command)
+  {
+    var words = Factory.Executors.Claude.CommandLine.Split(command);
+
+    Assert.Throws<ArgumentException>(() => Factory.Executors.Claude.CommandLine.Canonical(words));
+  }
+
+  [Theory]
+  [InlineData("./build.sh", true)]
+  [InlineData("scripts/test.sh", true)]
+  [InlineData("dotnet", false)]
+  public void Program_WhenTheNameHasAFolder_ShouldBeTheWorkspacesFile(string program, bool inWorkspace)
+  {
+    var workspace = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "ws"));
+
+    var resolved = Factory.Executors.Claude.CommandLine.Program(workspace, program);
+
+    Assert.Equal(inWorkspace ? Path.GetFullPath(program, workspace) : program, resolved);
   }
 }

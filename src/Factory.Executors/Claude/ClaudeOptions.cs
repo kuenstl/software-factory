@@ -11,10 +11,10 @@ public sealed class ClaudeOptions : AgentOptions
   public const string DefaultModel = "claude-opus-5-5";
 
   /// <summary>
-  /// Secret name of the Anthropic API key. When it is not stored, the Anthropic SDK's own
-  /// credential lookup applies (<c>ANTHROPIC_API_KEY</c>, then a profile from <c>ant auth login</c>).
-  /// Besides the Copilot token, this is the only credential an executor may hold (QUAL-001); the
-  /// agent's commands never see it (<see cref="Factory.Core.Secrets.ChildEnvironment"/>).
+  /// Secret name of the Anthropic API key. It must be stored: the runtime uses no other key (no
+  /// <c>ANTHROPIC_API_KEY</c>, no <c>ant auth login</c> profile), so the key in use is always one the
+  /// outbound leak check guards (ADR-0018). Besides the Copilot token, this is the only credential an
+  /// executor may hold (QUAL-001); the agent's commands never see it (<see cref="Factory.Core.Secrets.ChildEnvironment"/>).
   /// </summary>
   public string ApiKeySecret { get; set; } = "anthropic-api-key";
 
