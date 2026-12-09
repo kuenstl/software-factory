@@ -36,6 +36,7 @@ public static class FactoryApi
     api.MapReviewEndpoints();
     api.MapFactoryEndpoints();
     api.MapEventEndpoints();
+    api.MapBackendEndpoints();
     // An unknown API path is a 404, never the UI's fallback page.
     api.Map("{**rest}", () => Results.NotFound());
     return app;

@@ -80,17 +80,44 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    [setup-windows-server.md](setup-windows-server.md)); it still has to be tried on a Windows
    Server in a domain. Still open: the build-agent executor (TeamCity or GitHub Actions) in
    real mode on a server.
-4. **Tauri app.** `desktop/src-tauri`: sidecar from
-   `dotnet publish src/Factory.Web -c Release -r <rid> --self-contained -p:PublishSingleFile=true`,
-   renamed `factory-backend-<target-triple>`; start it detached when `/healthz` does
-   not answer; tray; "connect to a server". Verify Tauri 2 APIs first (rule 2).
-5. **Setup.** NSIS per-user installer built by `build/build-desktop.ps1` (and `.sh`);
-   first-run wizard (git, mode, tokens, night window, logon task via `schtasks`);
+4. **Tauri app (done, ADR-0038).** `desktop/src-tauri` (Tauri 2.13): the backend is the
+   sidecar `factory-backend`, published self-contained and single-file by
+   `desktop/scripts/build-backend.mjs`, with its files as resources. The app starts it
+   detached when `/healthz` does not answer, opens the UI with the token of this start, and
+   keeps a tray with "Open", "Stop backend" and "Quit"; `desktop.json` with `serverUrl`
+   shows a team server instead. See "Building the desktop app" below.
+5. **Setup.** NSIS per-user installer (Windows) and .deb and AppImage (Ubuntu) from
+   `npm run build` in `desktop/` (done with phase 4); first-run wizard (git, mode, tokens, night window, logon task via `schtasks`);
    `deploy/windows-server/install.ps1` and `uninstall.ps1` and `docs/setup-windows-server.md`
    (done with phase 3); `docs/setup-dev-pc.md`.
 6. **Remove Blazor (done, ADR-0028).** The Razor components, bUnit and the static web
    assets are gone; the backend serves the UI at `/` (base path `''`, no `PORTED_PAGES`), the
    stylesheet and fonts live in `ui/src/styles`, and every acceptance step reads the API.
+
+## Building the desktop app (REQ-017, ADR-0038)
+
+Needs the .NET SDK, Node 22 and Rust (stable); on Ubuntu also
+`libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev`.
+
+```bash
+cd desktop
+npm ci
+npm run build            # backend as sidecar, then the installers
+cd src-tauri && cargo test
+```
+
+The installers are in `desktop/src-tauri/target/release/bundle/`: `nsis/*-setup.exe` on
+Windows (per user, no admin rights), `deb/*.deb` and `appimage/*.AppImage` on Ubuntu. CI
+builds them on both systems (job `desktop`).
+
+| | Windows | Ubuntu |
+| --- | --- | --- |
+| State (`backend.json`, `backend.log`, `desktop.json`) | `%LOCALAPPDATA%\SoftwareFactory` | `~/.local/state/software-factory` |
+| Data (database, secrets, runs, your `factory/`) | `%LOCALAPPDATA%\SoftwareFactory\data` | `~/.local/share/software-factory` |
+
+To use a team server (REQ-018) instead of a backend on this PC, write
+`{ "serverUrl": "https://factory.example.com" }` into `desktop.json` and open the app again.
+On GNOME the tray icon needs the AppIndicator extension.
 
 ## Starting real mode (REQ-031)
 

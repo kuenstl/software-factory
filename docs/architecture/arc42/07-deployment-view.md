@@ -31,6 +31,7 @@ page shows why the ticket sync failed.
 | TeamCity agent | The AI build configuration from `teamcity/` (Kotlin DSL) and the agent script from `agent/`; setup in [docs/teamcity.md](../../teamcity.md) |
 | GitHub Actions runner (instead, `Factory:BuildServer`) | Self-hosted, labelled `software-factory`; the workflow from `github-actions/` and the same agent script; setup in [docs/github-actions.md](../../github-actions.md) |
 | Team Windows Server | The `SoftwareFactory` service under a gMSA from `%ProgramFiles%\SoftwareFactory`, data, keys and `factory/` in `%ProgramData%\SoftwareFactory`; installed by `deploy/windows-server/install.ps1`, guide in [docs/setup-windows-server.md](../../setup-windows-server.md) |
+| Developer PC (desktop app) | The Tauri app from `desktop/` and its sidecar backend (`Factory:Hosting=Desktop`), started detached as the user; state and data under the user's profile (ADR-0038) |
 | Developer laptop | Demo mode: `npm run build` in `ui/` once, then `dotnet run --project src/Factory.Web` |
 
 ## Continuous integration
@@ -38,4 +39,6 @@ page shows why the ticket sync failed.
 `.github/workflows/build.yml` runs on every push and pull request: format
 check, the full test suite with the coverage gate (QUAL-011), and the demo
 repository's own tests (ADR-0024). A second job checks the Svelte UI: types,
-Vitest, and Playwright against the backend in demo mode (ADR-0027).
+Vitest, and Playwright against the backend in demo mode (ADR-0027). A third job builds the
+desktop app on Windows and Ubuntu: the sidecar, `cargo fmt`, `clippy`, `cargo test` and the
+installers, kept as artifacts (ADR-0038).

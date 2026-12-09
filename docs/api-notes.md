@@ -375,3 +375,24 @@ warnings as errors and, where Linux allows, tried in `Web/ServerHostingTests`.
 - `sc.exe config <service> obj= <domain>\<gmsa>$` without `password=` for a gMSA, and that it grants "Log on as a service";
 - `sc.exe failure <service> reset= … actions= restart/60000/…`;
 - `New-Service`, `New-NetFirewallRule`/`Remove-NetFirewallRule -DisplayName`, `icacls … /inheritance:r /grant:r *<SID>:(OI)(CI)F` as used in `deploy/windows-server/install.ps1`; both scripts parse in PowerShell 7.4.
+
+## Tauri 2 (desktop app, REQ-017, ADR-0038)
+
+Checked on 2026-12-09 against the sources of the crates as published on crates.io
+(`tauri` 2.13.0, `tauri-build` 2.8.0, `tauri-utils` 2.11.0, `tauri-plugin-single-instance` 2.5.5)
+and the CLI `@tauri-apps/cli` 2.13.0 (npm); v2.tauri.app was not reachable. Built on Ubuntu 24.04
+and run from the .deb under Xvfb; Windows is built and tested in CI only.
+
+| Call or setting | Where in the source | Tried |
+| --- | --- | --- |
+| `TrayIconBuilder::with_id`, `.menu`, `.tooltip`, `.icon`, `.on_menu_event`, `.build`; `AppHandle::tray_by_id`, `TrayIcon::set_tooltip` | `tauri/src/tray/mod.rs`, `app.rs` (feature `tray-icon`) | compiled; no tray host in the container |
+| `MenuItem::with_id(manager, id, text, enabled, accelerator)`, `set_enabled`; `Menu::with_items` | `tauri/src/menu/normal.rs`, `menu/menu.rs` | compiled |
+| `WebviewWindowBuilder::new(manager, label, WebviewUrl::App(..))`, `.title`, `.inner_size`, `.build`; `WebviewWindow::navigate(Url)`, `url()`, `eval`, `show`, `unminimize`, `set_focus`, `close` | `tauri/src/webview/webview_window.rs` | yes: the start page, then the UI with the token |
+| `RunEvent::ExitRequested { code, api }`, `ExitRequestApi::prevent_exit`; `AppHandle::exit` | `tauri/src/app.rs` ("`None` when the exit is requested by user interaction") | yes: closing the window keeps the app |
+| `PathResolver::resource_dir()` | `tauri/src/path/desktop.rs` | yes: `/usr/lib/Software Factory/backend` from the .deb |
+| `tauri_plugin_single_instance::init(|app, args, cwd| ..)` | `tauri-plugin-single-instance/src/lib.rs` | compiled |
+| `bundle.externalBin` (`<name>-<target triple>[.exe]`, installed next to the app without the triple), `bundle.resources` (map), `bundle.targets`, `bundle.windows.nsis.installMode: "currentUser"`, `bundle.linux.deb.depends` | `tauri-utils/src/config.rs` | yes on Linux: `/usr/bin/factory-backend` next to `/usr/bin/software-factory` |
+| `std::os::unix::process::CommandExt::process_group(0)`; `std::os::windows::process::CommandExt::creation_flags` with `CREATE_NEW_PROCESS_GROUP` (0x200) and `CREATE_NO_WINDOW` (0x08000000) | Rust standard library; the flag values are Win32 constants | yes on Linux: the backend outlives the app; Windows compiled for `x86_64-pc-windows-gnu` |
+
+**UNVERIFIED:** that a backend started with these flags outlives the app on Windows (CI builds
+it but does not run the GUI), and the NSIS per-user install itself.

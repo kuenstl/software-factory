@@ -1,0 +1,15 @@
+{
+  "name": "software-factory-desktop",
+  "private": true,
+  "license": "MIT",
+  "description": "The desktop app (REQ-017, ADR-0020, ADR-0038): Tauri 2 with the backend as a sidecar.",
+  "type": "module",
+  "scripts": {
+    "backend": "node scripts/build-backend.mjs",
+    "tauri": "tauri",
+    "build": "node scripts/build-backend.mjs && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}
