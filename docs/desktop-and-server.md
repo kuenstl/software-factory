@@ -39,7 +39,7 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
 | Backend API | none: pages inject services and the database | JSON API under `/api` (done, REQ-019); live updates as Server-Sent Events (done, REQ-030, ADR-0032) |
 | UI | Blazor pages with logic inline | SvelteKit SPA in `ui/`, served at `/` (done; Blazor removed, ADR-0028) |
 | Hosting | Kestrel on localhost, demo sign-in | Desktop: loopback, per-start token, Host check, no CORS (done, ADR-0030). Server: Windows Service, HTTPS, Negotiate + AD group |
-| Real mode | `Factory:Mode` other than Demo throws (milestone 9) | Protected secret store (done, ADR-0030), real connectors wired; needed for any real install |
+| Real mode | `Factory:Mode` other than Demo throws (milestone 9) | Protected secret store (done, ADR-0030); `Factory:Mode=Production` on the desktop backend (done, REQ-031, ADR-0033) |
 | Packaging | `dotnet run` | self-contained single-file backend, Tauri app with sidecar, NSIS installer; server install script |
 | Tests | acceptance steps read HTML | steps read the API (done); Vitest and Playwright for `ui/` (both running) |
 
@@ -69,9 +69,12 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    user's state folder, allows only loopback `Host` names, and signs a request in
    only with the bearer token. The UI takes the token from `#token=` and has no CORS.
    *The protected secret store is done* (`Factory:Secrets=Protected`, Data Protection,
-   DPAPI on Windows, `Factory.Web secrets set <name>`). Still open: server hosting
-   (REQ-018), and real mode, i.e. `Factory:Mode=Production` wiring
-   `AddFactoryConnectors` and the executors.
+   DPAPI on Windows, `Factory.Web secrets set <name>`). *Real mode is done*
+   (`Factory:Mode=Production`, REQ-031, ADR-0033): the real connectors, the secret
+   store without a demo wrapper and the Copilot agent. It starts only on a desktop
+   backend with the protected store and the Copilot executor. A Jira that does not
+   answer leaves the start running, and the health page shows why. Still open: server
+   hosting (REQ-018), and with it the build-agent executor (TeamCity or GitHub Actions) in real mode.
 4. **Tauri app.** `desktop/src-tauri`: sidecar from
    `dotnet publish src/Factory.Web -c Release -r <rid> --self-contained -p:PublishSingleFile=true`,
    renamed `factory-backend-<target-triple>`; start it detached when `/healthz` does
@@ -83,6 +86,41 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
 6. **Remove Blazor (done, ADR-0028).** The Razor components, bUnit and the static web
    assets are gone; the backend serves the UI at `/` (base path `''`, no `PORTED_PAGES`), the
    stylesheet and fonts live in `ui/src/styles`, and every acceptance step reads the API.
+
+## Starting real mode (REQ-031)
+
+Store the tokens first. Each value is read from standard input, never from an argument:
+
+```bash
+dotnet run --project src/Factory.Web -- secrets set jira-token
+dotnet run --project src/Factory.Web -- secrets set bitbucket-token
+dotnet run --project src/Factory.Web -- secrets set teamcity-token
+dotnet run --project src/Factory.Web -- secrets set copilot-token
+```
+
+Then start the desktop backend in real mode, with the base URLs (HTTPS only) and the
+project in `appsettings.json` next to the backend, environment variables (`Factory__Mode`) or command-line arguments (`--Factory:Mode=Production`):
+
+```json
+{
+  "Factory": {
+    "Mode": "Production",
+    "Hosting": "Desktop",
+    "Secrets": "Protected",
+    "JiraProjectKey": "ACME",
+    "Repository": { "Owner": "ACME", "Name": "thermostat" },
+    "Jira": { "BaseUrl": "https://jira.example.com" },
+    "Bitbucket": { "BaseUrl": "https://bitbucket.example.com" },
+    "TeamCity": { "BaseUrl": "https://teamcity.example.com" },
+    "Executors": { "CopilotSdk": { "Enabled": true } }
+  }
+}
+```
+
+A setup that would half work stops the start, naming every problem: laptop hosting,
+environment secrets, no Copilot executor, or the build-agent executor on a desktop backend
+(ADR-0033). The health page shows whether the tickets were synced from Jira at start,
+and if not, why.
 
 ## Prerequisites on a dev PC, by role
 

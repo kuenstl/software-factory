@@ -63,7 +63,7 @@ public sealed class DemoNightSteps(DemoContext demo)
   [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) to start now$")]
   public Task WhenIPlanNow(string key, string runType, string version) => PlanAsync(key, runType, [version], startNow: true);
 
-  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) on (\w+) to start now$")]
+  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) on ([\w-]+) to start now$")]
   public Task WhenIPlanOn(string key, string runType, string version, string executor) => PlanAsync(key, runType, [version], startNow: true, executor: executor);
 
   [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) for tonight$")]

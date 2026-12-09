@@ -1,0 +1,19 @@
+{
+  "id": 9001,
+  "name": "Software Factory AI run",
+  "node_id": "WFR_kwDOexample9001",
+  "head_branch": "main",
+  "head_sha": "8d51122def5632836d1cb1026e879069e10a1e13",
+  "path": ".github/workflows/factory-ai-run.yml",
+  "display_title": "Software Factory run 17",
+  "run_number": 12,
+  "run_attempt": 1,
+  "event": "workflow_dispatch",
+  "status": "queued",
+  "conclusion": null,
+  "workflow_id": 161335,
+  "url": "https://api.github.com/repos/acme/thermostat/actions/runs/9001",
+  "html_url": "https://github.com/acme/thermostat/actions/runs/9001",
+  "created_at": "2025-11-20T22:00:00Z",
+  "updated_at": "2025-11-20T22:30:00Z"
+}

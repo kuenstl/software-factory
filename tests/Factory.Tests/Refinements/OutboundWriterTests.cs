@@ -56,23 +56,23 @@ public class OutboundWriterTests
   }
 
   [Fact]
-  public async Task PushBitbucketBranchAsync_WhenThenAPullRequestIsOpened_ShouldAuditBothWrites()
+  public async Task PushRepositoryBranchAsync_WhenThenAPullRequestIsOpened_ShouldAuditBothWrites()
   {
     var repo = new Factory.Core.Ports.RepositoryRef("ACME", "thermostat");
-    await _writer.PushBitbucketBranchAsync("factory", repo, "factory/ACME-101-1", "main", "diff", "ACME-101");
-    await _writer.CreateBitbucketPullRequestAsync("factory", repo, new("ACME-101", "report", "factory/ACME-101-1", "main"));
+    await _writer.PushRepositoryBranchAsync("factory", repo, "factory/ACME-101-1", "main", "diff", "ACME-101");
+    await _writer.OpenPullRequestAsync("factory", repo, new("ACME-101", "report", "factory/ACME-101-1", "main"));
 
     Assert.Equal([OutboundWriter.BranchPush, OutboundWriter.PullRequest], _audit.Entries.Select(e => e.Action));
   }
 
   [Fact]
-  public async Task PushBitbucketBranchAsync_WhenTheBranchExists_ShouldAuditTheFailureAndRethrow()
+  public async Task PushRepositoryBranchAsync_WhenTheBranchExists_ShouldAuditTheFailureAndRethrow()
   {
     var repo = new Factory.Core.Ports.RepositoryRef("ACME", "thermostat");
 
-    await Assert.ThrowsAsync<InvalidOperationException>(() => _writer.PushBitbucketBranchAsync("factory", repo, "main", "main", "diff", "again"));
+    await Assert.ThrowsAsync<InvalidOperationException>(() => _writer.PushRepositoryBranchAsync("factory", repo, "main", "main", "diff", "again"));
 
-    Assert.Equal("bitbucket.push.failed", _audit.Entries.Single().Action);
+    Assert.Equal("scm.push.failed", _audit.Entries.Single().Action);
   }
 
   private const string BitbucketToken = "bb-token-4f1c9e2a";
@@ -88,28 +88,28 @@ public class OutboundWriterTests
       new SecretLeakCheck([new OneSecret()], [new GuardedSecret("bitbucket-token"), new GuardedSecret("jira-token")]));
 
   [Fact]
-  public async Task PushBitbucketBranchAsync_WhenThePatchContainsAGuardedSecret_ShouldPushNothingAndAuditTheRefusal()
+  public async Task PushRepositoryBranchAsync_WhenThePatchContainsAGuardedSecret_ShouldPushNothingAndAuditTheRefusal()
   {
     // ADR-0018: the agent's code read the token and put it into a file of its patch.
     var bitbucket = DemoData.CreateBitbucket(new FixedTimeProvider());
     var repo = new Factory.Core.Ports.RepositoryRef("ACME", "thermostat");
 
     var error = await Assert.ThrowsAsync<SecretLeakException>(() =>
-      GuardedWriter(bitbucket).PushBitbucketBranchAsync("factory", repo, "factory/ACME-101-1", "main", $"+// {BitbucketToken}\n", "ACME-101"));
+      GuardedWriter(bitbucket).PushRepositoryBranchAsync("factory", repo, "factory/ACME-101-1", "main", $"+// {BitbucketToken}\n", "ACME-101"));
 
     var branches = await bitbucket.ListBranchesAsync(repo);
     Assert.Equal(("bitbucket-token", false), (error.SecretName, branches.Any(b => b.Name == "factory/ACME-101-1")));
-    Assert.Equal("bitbucket.push.failed", _audit.Entries.Single().Action);
+    Assert.Equal("scm.push.failed", _audit.Entries.Single().Action);
     Assert.DoesNotContain(BitbucketToken, _audit.Entries.Single().Details);
   }
 
   [Fact]
-  public async Task CreateBitbucketPullRequestAsync_WhenTheDescriptionHoldsTheSecretBase64Encoded_ShouldRefuse()
+  public async Task OpenPullRequestAsync_WhenTheDescriptionHoldsTheSecretBase64Encoded_ShouldRefuse()
   {
     var encoded = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(BitbucketToken));
 
     await Assert.ThrowsAsync<SecretLeakException>(() =>
-      GuardedWriter(DemoData.CreateBitbucket(new FixedTimeProvider())).CreateBitbucketPullRequestAsync("factory", new("ACME", "thermostat"), new("t", $"Summary: {encoded}", "factory/x", "main")));
+      GuardedWriter(DemoData.CreateBitbucket(new FixedTimeProvider())).OpenPullRequestAsync("factory", new("ACME", "thermostat"), new("t", $"Summary: {encoded}", "factory/x", "main")));
   }
 
   [Fact]

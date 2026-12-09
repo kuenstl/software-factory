@@ -14,6 +14,7 @@ import {
   stepName,
   tally,
   testResult,
+  ticketSyncText,
   tierText,
   utcMinute
 } from './format';
@@ -56,6 +57,14 @@ describe('format', () => {
 
   it('utcMinute_WhenGivenAnOffset_ShouldWriteUtc', () => {
     expect(utcMinute('2026-12-07T04:05:59+01:00')).toBe('2026-12-07 03:05');
+  });
+
+  it('ticketSyncText_WhenSyncedFailedOrNotYet_ShouldSayWhich', () => {
+    expect(ticketSyncText({ at: '2026-12-09T07:05:00Z', tickets: 8, error: null })).toBe('8 tickets at 2026-12-09 07:05 UTC');
+    expect(ticketSyncText({ at: '2026-12-09T07:05:00Z', tickets: null, error: "Secret 'jira-token' is not configured" })).toBe(
+      "Failed at 2026-12-09 07:05 UTC: Secret 'jira-token' is not configured",
+    );
+    expect(ticketSyncText(null)).toBe('Not synced yet');
   });
 
   it('nightName_WhenGivenADate_ShouldWriteDayMonthYear', () => {

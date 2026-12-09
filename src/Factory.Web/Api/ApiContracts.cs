@@ -223,15 +223,16 @@ public sealed record PostedResponse(int Posted);
 public sealed record HealthDto(
   string Mode,
   string Jira,
-  string Bitbucket,
-  string TeamCity,
+  string SourceControl,
+  string BuildServer,
   IReadOnlyList<string> Executors,
   string ConfigDirectory,
   string? ConfigCommit,
   bool ConfigValid,
   IReadOnlyList<string> ConfigProblems,
   IReadOnlyList<string> RunTypes,
-  NightWindow? Night);
+  NightWindow? Night,
+  TicketSyncStatus? TicketSync);
 
 public sealed record AuditEntryDto(DateTimeOffset At, string Actor, string Action, string Target, string Details)
 {

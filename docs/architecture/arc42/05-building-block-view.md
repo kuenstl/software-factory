@@ -16,8 +16,8 @@
   factory configuration (`Configuration/`) and context bundles (`Bundles/`).
   No project references; YamlDotNet is its only package (ADR-0008).
 - **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog` (ADR-0004).
-- **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/`, `TeamCity/`, shared `Http/`) and the fakes in `Fakes/` (ADR-0007).
-- **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010), `TeamCityExecutor` (Copilot CLI on a TeamCity agent; ADR-0015, `teamcity/`, docs/teamcity.md). `tools/Factory.CopilotCheck` is the manual check.
+- **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/` or `GitHub/` as `Factory:SourceControl` says, `TeamCity/` or GitHub Actions in `GitHub/` as `Factory:BuildServer` says, shared `Http/` and `Git/`, ADR-0034, ADR-0035) and the fakes in `Fakes/` (ADR-0007).
+- **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010), `BuildAgentExecutor` (Copilot CLI on a TeamCity agent or a GitHub Actions runner; ADR-0015, ADR-0035, `agent/`, `teamcity/`, `github-actions/`, docs/teamcity.md, docs/github-actions.md). `tools/Factory.CopilotCheck` is the manual check.
 - **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`, serves the JSON API (`Api/`, REQ-019), its event stream of changed areas (`Api/EventEndpoints.cs`, `Hosting/ChangeFeed.cs`, `Hosting/ChangeFeedInterceptor.cs`, REQ-030, ADR-0032) and the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028). It has no pages of its own.
 - **ui/** (not a .NET project) — the SvelteKit UI over `/api` (REQ-020, ADR-0019). It follows `DESIGN.md` (ADR-0011).
 

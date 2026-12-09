@@ -5,7 +5,7 @@ namespace Factory.Connectors.TeamCity;
 
 /// <summary>
 /// TeamCity over its REST API (<c>/app/rest</c>, JSON) for the
-/// TeamCityExecutor (REQ-015, milestone 8). Every endpoint is listed in
+/// BuildAgentExecutor (REQ-015, milestone 8). Every endpoint is listed in
 /// docs/api-notes.md. Authenticates with an access token as bearer token
 /// (added by <see cref="BearerTokenHandler"/>).
 /// </summary>

@@ -25,11 +25,11 @@ switch (mode)
   case FactoryMode.Demo:
     builder.Services.AddFactoryDemo();
     break;
+  case FactoryMode.Production:
+    builder.Services.AddFactoryProduction(builder.Configuration);
+    break;
   default:
-    // The real connectors exist (AddFactoryConnectors, milestone 2); Windows authentication
-    // and the production secrets providers arrive in milestone 9.
-    throw new InvalidOperationException(
-      $"Factory:Mode={mode} is not available yet: it needs Windows authentication and the production secrets providers (milestone 9). Only Demo mode is implemented.");
+    throw new InvalidOperationException($"Factory:Mode={mode} is unknown: use Demo or Production.");
 }
 
 // How the backend is reached and who is signed in (ADR-0030); orthogonal to the mode.

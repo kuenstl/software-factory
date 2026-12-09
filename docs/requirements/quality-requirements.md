@@ -73,7 +73,7 @@ connector tokens and the Copilot token), as written or Base64-encoded
 Since milestone 5 `Factory.Core/Outbound/OutboundWriter` performs and audits
 every Jira write (failures too), and an architecture test fails when any other
 source file calls a port's write method. Since ADR-0018 cancelling a TeamCity
-build is one of those writes (`teamcity.cancel`).
+build is one of those writes (`build.cancel`).
 
 ## QUAL-007: Reproducible runs
 
@@ -115,7 +115,7 @@ in arc42 §11.
 
 ## QUAL-012: Licensing and third-party notices
 
-Source: ADR-0033 (open source under the MIT License). The fonts in
+Source: ADR-0036 (open source under the MIT License). The fonts in
 `ui/src/styles/fonts` keep the SIL OFL 1.1 (`OFL-Geist.txt`); the Lucide icons in
 `Icon.svelte` keep the ISC License; svelte, @sveltejs/kit and devalue are compiled into the
 built UI (found from the build's source maps) and keep the MIT License.

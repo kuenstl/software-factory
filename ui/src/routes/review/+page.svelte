@@ -182,7 +182,7 @@
     <h1>Review</h1>
     <span class="tally">{plural(board.length, 'open pull request')}</span>
   </div>
-  <p class="lead">Factory pull requests split into hunks, highest risk first. Two independent reviewer passes; only findings both agree on are shown. Nothing reaches Bitbucket until you post it, and nothing is ever merged here.</p>
+  <p class="lead">Factory pull requests split into hunks, highest risk first. Two independent reviewer passes; only findings both agree on are shown. Nothing reaches the pull request until you post it, and nothing is ever merged here.</p>
 </header>
 
 {#if problem}
@@ -225,7 +225,7 @@
       {/if}
     </p>
     <div class="actions">
-      <button class="button primary" id="post-{id}" disabled={accepted === 0 || busy} onclick={() => post(id)}>Post {plural(accepted, 'accepted finding')} to Bitbucket</button>
+      <button class="button primary" id="post-{id}" disabled={accepted === 0 || busy} onclick={() => post(id)}>Post {plural(accepted, 'accepted finding')} to the pull request</button>
       <button class="button quiet" disabled={busy} onclick={() => review(id)}>{entry.review ? 'Review again' : 'Review'}</button>
     </div>
 

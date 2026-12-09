@@ -1,6 +1,6 @@
 # ADR-0003: Demo mode with in-memory fakes and a FakeExecutor
 
-- **Status:** Accepted
+- **Status:** Accepted; "`Production` mode fails at startup" is superseded by ADR-0033
 - **Date:** 2026-11-19
 - **Requirements:** REQ-001, QUAL-003, QUAL-007
 

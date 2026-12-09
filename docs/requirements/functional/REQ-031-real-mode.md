@@ -1,0 +1,32 @@
+## REQ-031: Real mode
+
+- **Status:** Implemented
+- **Milestone:** 9
+- **Rationale:** The factory has to work on the team's real Jira, Bitbucket and TeamCity, not only on the demo fakes (ADR-0033).
+
+### User story
+
+As a developer, I want to start the factory against our real Jira, Bitbucket and TeamCity, so that the night works on our tickets and our repository.
+
+### Acceptance criteria
+
+1. `Factory:Mode=Production` wires the real Jira DC, Bitbucket DC and TeamCity clients (REQ-015), the source mirror fetched from Bitbucket (REQ-021) and the Copilot agent for refinement, review and the night (REQ-014). It registers no fake, no canned agent and no demo sign-in.
+2. Real mode needs a hosting that signs people in. With `Factory:Hosting=Laptop`, which signs in every request from this machine as the demo user, the start stops.
+3. Real mode reads the tokens only from the protected secret store (`Factory:Secrets=Protected`, QUAL-005). With the `FACTORY_SECRET_*` environment variables the start stops.
+4. Real mode needs the Copilot SDK executor (`Factory:Executors:CopilotSdk:Enabled`), because the refinement chat and the review need its agent. Without it the start stops. On a desktop backend the TeamCityExecutor is refused too, because TeamCity agents cannot reach a loopback backend for their bundle (ADR-0030).
+5. A start that stops names every problem of the setup at once. A Jira problem at start does not stop the start: Jira cannot be reached, answers with an error or with something that is not Jira's JSON (e.g. a sign-in page), or does not answer within `Factory:StartupSyncTimeout` (10 s by default). The same holds for a token that is not stored or cannot be decrypted. The last ticket snapshots stay, and the health page shows why the sync failed. After a good sync it shows how many tickets were synced, and when.
+
+### Business rules
+
+- Demo mode is unchanged (REQ-001).
+- Server hosting (REQ-018) will be a second hosting for real mode; until then `Factory:Hosting=Server` stops the start.
+
+### Out of scope
+
+- Syncing tickets again while the backend runs; restart the backend for now.
+- Connectivity checks and token expiry on the health page (REQ-008).
+- Scenario bindings for a customer repository (REQ-013, open question there).
+
+### Open questions
+
+- None.

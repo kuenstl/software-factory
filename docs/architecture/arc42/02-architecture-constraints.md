@@ -11,4 +11,4 @@
 | Untrusted input enters prompts only as delimited data; agents get no network or push tools | AGENTS.md rule 5, QUAL-004 |
 | Every behaviour change names a requirement and has a Gherkin scenario | AGENTS.md rule 1, QUAL-008 |
 | Coverage of `src/` does not fall below the gate | QUAL-011, ADR-0024 |
-| MIT-licensed; bundled third-party assets keep their licenses and are listed in `THIRD-PARTY-NOTICES.md`; a copyleft runtime dependency needs an ADR | ADR-0033, QUAL-012 |
+| MIT-licensed; bundled third-party assets keep their licenses and are listed in `THIRD-PARTY-NOTICES.md`; a copyleft runtime dependency needs an ADR | ADR-0036, QUAL-012 |

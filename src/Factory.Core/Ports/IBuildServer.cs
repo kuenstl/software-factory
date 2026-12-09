@@ -2,7 +2,7 @@ namespace Factory.Core.Ports;
 
 /// <summary>
 /// Extension point: TeamCity as the factory needs it (for the
-/// TeamCityExecutor, milestone 8). Ported from agent-pipeline's
+/// BuildAgentExecutor, milestone 8). Ported from agent-pipeline's
 /// <c>BuildServer</c> port. Implementations: <c>InMemoryTeamCity</c> (demo,
 /// tests); the REST client arrives in milestone 2.
 /// </summary>
