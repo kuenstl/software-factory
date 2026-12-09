@@ -645,7 +645,8 @@ input, textarea { caret-color: var(--accent-text); }
     flex-direction: row;
     align-items: center;
   }
-  .sidebar-foot .user { display: none; }
+  .sidebar-foot .user,
+  .sidebar-foot .live { display: none; }
   .nav {
     grid-column: 1 / -1;
     flex-direction: row;

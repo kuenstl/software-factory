@@ -1,0 +1,27 @@
+## REQ-030: Live updates
+
+- **Status:** Implemented
+- **Milestone:** 10
+- **Rationale:** A refinement, a night run or a review changes while a page is open: the night runner works in the background, and on a team server several people use one factory. A page should show the change without a reload (ADR-0019, ADR-0032).
+
+### User story
+
+As a developer, I want every open page to show what changed in the factory as it happens, so that I see night progress, other people's refinements and new review findings without reloading.
+
+### Acceptance criteria
+
+1. `GET /api/events` is a stream of Server-Sent Events for the signed-in user (REQ-019 AC2). It opens with a `ready` event, then sends a `changed` event whose data is an area when something in that area was saved: `tickets`, `refinements`, `runs`, `reviews` or `audit`. It carries no ticket, refinement or run data; the page reads that through the API as before.
+2. Every save to the factory database announces its areas, whichever service or background job saved it, so a run the night runner finishes is announced like a write of the UI. A save that fails announces nothing.
+3. Changes that arrive faster than a client reads them are merged: each area is sent at most once until the client has read it.
+4. The stream ends when the client goes away or the backend stops; it never keeps the backend from shutting down.
+5. The UI follows the stream in every page's frame with the same sign-in as its other requests (the desktop token in the `Authorization` header, never in the address). On a `changed` event it reads again only the data that depends on that area: the navigation counts and the open page. When the stream breaks, it connects again with a growing delay and reads everything again once it is back.
+6. A live update keeps what the user is typing: the refinement chat replaces its answer and draft only when the refinement itself changed.
+
+### Out of scope
+
+- Pushing the data itself (diffs of pages), and per-user filtering: every signed-in user sees every area.
+- Live progress inside a run (agent output as it is written).
+
+### Open questions
+
+- None.

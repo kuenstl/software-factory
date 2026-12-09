@@ -1,16 +1,29 @@
 <script lang="ts">
   import '../styles/app.css';
   import { base } from '#lib/paths.ts';
+  import { invalidate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import GitterwerkMark from '#lib/components/GitterwerkMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import { areaKey, follow, type LiveState } from '#lib/live.ts';
   import { isCurrent, pageHref, stagePage } from '#lib/routes.ts';
-  import type { Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import type { LayoutData } from './$types';
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
   const total = $derived(data.overview?.items.length ?? 0);
+
+  // Live updates (REQ-030): the counts and the open page read again what changed. After a break the
+  // stream cannot say what changed meanwhile, so everything is read again.
+  let live = $state<LiveState>('connecting');
+  onMount(() =>
+    follow({
+      onReady: (again) => void (again && invalidateAll()),
+      onChange: (area) => void invalidate(areaKey(area)),
+      onState: (state) => (live = state)
+    })
+  );
 </script>
 
 <div class="shell">
@@ -39,6 +52,7 @@
         <span class="mode" title="Jira, Bitbucket and TeamCity are in-memory fakes">Demo mode</span>
       {/if}
       {#if data.me}
+        <span class="live state" class:filled={live === 'live'} id="live" role="status">{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</span>
         <span class="user">Signed in as <strong>{data.me.user}</strong></span>
       {/if}
     </div>

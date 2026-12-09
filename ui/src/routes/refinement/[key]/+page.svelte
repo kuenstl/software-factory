@@ -19,9 +19,15 @@
   let busy = $state(false);
 
   // The page's own copy of the refinement and its fields; a new load (another ticket, a write) replaces it.
+  // A live update that leaves this refinement as it was keeps what is being typed (REQ-030 AC6).
+  let shown: string | undefined;
   $effect.pre(() => {
     const loaded = data.view.refinement;
-    untrack(() => show(loaded));
+    const json = JSON.stringify([data.view.ticket.key, loaded]);
+    if (json !== shown) {
+      shown = json;
+      untrack(() => show(loaded));
+    }
   });
 
   const ready = $derived(refinement?.definitionOfReady.every((c) => c.met) ?? false);
@@ -87,7 +93,9 @@
     }
 
     // A refused answer keeps what was typed for an example, else offers the agent's suggestion again.
+    // The refusal is saved too: its live update must not replace what this shows (REQ-030 AC6).
     const typed = answer;
+    shown = JSON.stringify([ticket.key, response.refinement]);
     show(response.refinement);
     problem = response.problem;
     answer = response.refinement.step === 'Examples' ? typed : response.refinement.suggestion;

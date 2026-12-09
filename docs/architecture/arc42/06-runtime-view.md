@@ -31,3 +31,11 @@ tools, drops the token, runs the tests and returns the patch as artifacts.
 1. Apply EF Core migrations to `<DataDirectory>/factory.db`.
 2. Sync the configured Jira project's issues into `Ticket` snapshots; audit `tickets.sync`.
 3. Serve the built UI at `/` and the JSON API under `/api` (REQ-019, ADR-0019, ADR-0028). Every endpoint requires an authenticated user (fallback policy); the UI's files and `/healthz` are anonymous, the UI's shell holds no data. API writes also need the `X-Factory-Request` header.
+
+## Live updates (REQ-030, ADR-0032)
+
+1. Every page's frame opens `GET /api/events` with `fetch` and its usual sign-in; the stream starts with `ready`.
+2. A service or the night runner saves to the database. `ChangeFeedInterceptor` reads the entity types of the save before it runs and, once it succeeded, announces their areas (`tickets`, `refinements`, `runs`, `reviews`, `audit`) on the `ChangeFeed`.
+3. Each open stream sends every area it has not sent yet as a `changed` event; areas that pile up are sent once.
+4. The UI calls `invalidate('factory:<area>')`: only the loads that depend on that area (the navigation counts, the open page) read the API again.
+5. When the stream breaks, the UI connects again after 1 s, doubling to at most 30 s, and reads everything again on the next `ready`. The stream ends when the backend stops.
