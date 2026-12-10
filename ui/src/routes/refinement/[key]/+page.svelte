@@ -176,160 +176,167 @@
 
 <svelte:head><title>Refine {ticket.key} · Software Factory</title></svelte:head>
 
-<header class="page-head">
-  <div class="page-title">
-    <h1>Refine <span class="mono">{ticket.key}</span></h1>
-    <span class="tally">{refinementLabel(refinement?.state ?? null)}</span>
-  </div>
-  <p class="lead">{ticket.summary}</p>
-</header>
+<!-- While the agent asks, the page fills the window: the head stays on top, the answer box at the bottom (REQ-002 AC13). -->
+<div class="refine" class:chat-page={refinement?.state === 'Grilling'}>
+  <div class="chat-head">
+    <header class="page-head">
+      <div class="page-title">
+        <h1>Refine <span class="mono">{ticket.key}</span></h1>
+        <span class="tally">{refinementLabel(refinement?.state ?? null)}</span>
+      </div>
+      <p class="lead">{ticket.summary}</p>
+    </header>
 
-{#if refinement === null}
-  <section class="panel ticket" aria-labelledby="ticket-heading">
-    <h2 id="ticket-heading" class="sr-only">Ticket</h2>
-    <p class="ticket-text">{ticket.description}</p>
-    {#if ticket.acceptanceCriteria.length > 0}
-      <ul class="criteria">
-        {#each ticket.acceptanceCriteria as criterion, i (i)}
-          <li>{criterion}</li>
-        {/each}
-      </ul>
-    {/if}
-    {#if problem}
-      <p class="field-problem" role="alert">{problem}</p>
-    {/if}
-    <div class="actions">
-      <button class="button primary" id="start" disabled={busy} onclick={start}>Start refinement</button>
-    </div>
-  </section>
-{:else}
-  <div class="chat-bar">
-    <ol class="steps" aria-label="Steps">
-      {#each REFINEMENT_STEPS as step (step)}
-        {@const current = refinement.step === step}
-        <li class="state" class:filled={stepDone(refinement.step, step)} class:current aria-current={current ? 'step' : undefined}>{stepName(step)}</li>
-      {/each}
-    </ol>
-    {#if !approved}
-      <button class="button quiet" type="button" disabled={busy} onclick={askRestart}>Start over</button>
-    {/if}
-  </div>
-
-  <section class="chat" aria-labelledby="conversation-heading">
-    <h2 id="conversation-heading" class="sr-only">Conversation</h2>
-    <div class="thread" role="log" aria-label="Conversation">
-      <ol class="messages" id="messages">
-        {#each refinement.messages as message, i (i)}
-          {@const agent = message.from === 'Agent'}
-          <li class="message {agent ? 'agent' : 'you'}">
-            {#if agent}<span class="avatar" aria-hidden="true"><FactoryMark /></span>{/if}
-            <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
-            <p>{message.text}</p>
-          </li>
-        {/each}
-      </ol>
-      {#if pending !== null}
-        <div class="pending" id="pending">
-          <div class="message you"><span class="sr-only">You:</span><p>{pending}</p></div>
-          <div class="message agent thinking" role="status">
-            <span class="avatar" aria-hidden="true"><FactoryMark /></span>
-            <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
-          </div>
-        </div>
-      {/if}
-    </div>
-
-    {#if refinement.state === 'Grilling'}
-      <form class="composer" onsubmit={reply}>
-        <div class="composer-head">
-          <label for="answer">{refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
-          {#if suggested}
-            <span class="suggested" id="suggested" title="Send it as it is, edit it or replace it">Suggested by the agent</span>
-          {/if}
-        </div>
-        <div class="composer-box">
-          <textarea
-            id="answer"
-            rows="1"
-            bind:this={answerBox}
-            bind:value={answer}
-            onkeydown={keydown}
-            aria-describedby="composer-hint"
-          ></textarea>
-          <button class="send" type="submit" id="send" aria-label="Send" title="Send" disabled={!canSend}><Icon name="arrow-up" /></button>
-        </div>
-        {#if problem}
-          <p class="field-problem" role="alert">{explained ? 'Not sent: see the agent’s reply above.' : problem}</p>
-        {/if}
-        <p class="composer-hint" id="composer-hint">Enter to send, Shift+Enter for a new line</p>
-      </form>
-    {/if}
-  </section>
-
-  <dialog class="confirm" bind:this={confirmRestart} aria-labelledby="restart-heading">
-    <h2 id="restart-heading">Start over?</h2>
-    <p>The conversation and the draft of {ticket.key} are cleared, and the agent asks again from the first step.</p>
-    <div class="actions">
-      <button class="button primary" type="button" onclick={restart}>Start over</button>
-      <button class="button quiet" type="button" onclick={() => confirmRestart?.close()}>Keep the conversation</button>
-    </div>
-  </dialog>
-
-  {#if refinement.state !== 'Grilling'}
-    <section class="draft" aria-labelledby="draft-heading">
-      <div class="section-head">
-        <h2 id="draft-heading">{approved ? 'Approved spec' : 'Draft'}</h2>
-        {#if approved}
-          <span class="state filled">Approved by {refinement.approvedBy}</span>
+    {#if refinement !== null}
+      <div class="chat-bar">
+        <ol class="steps" aria-label="Steps">
+          {#each REFINEMENT_STEPS as step (step)}
+            {@const current = refinement.step === step}
+            <li class="state" class:filled={stepDone(refinement.step, step)} class:current aria-current={current ? 'step' : undefined}>{stepName(step)}</li>
+          {/each}
+        </ol>
+        {#if !approved}
+          <button class="button quiet" type="button" disabled={busy} onclick={askRestart}>Start over</button>
         {/if}
       </div>
+    {/if}
+  </div>
 
-      {#if approved}
-        <p class="notice">
-          <Icon name="check" />
-          <span><strong>Written to Jira:</strong> the spec as a comment on {refinement.ticketKey} and one sub-task per rule. The hidden scenarios stay in the orchestrator.</span>
-        </p>
-      {:else}
-        <ul class="ready panel" aria-label="Definition of Ready" id="ready">
-          {#each refinement.definitionOfReady as check (check.label)}
-            <li class="state" class:filled={check.met} class:bad={!check.met}>{check.label}</li>
+  {#if refinement === null}
+    <section class="panel ticket" aria-labelledby="ticket-heading">
+      <h2 id="ticket-heading" class="sr-only">Ticket</h2>
+      <p class="ticket-text">{ticket.description}</p>
+      {#if ticket.acceptanceCriteria.length > 0}
+        <ul class="criteria">
+          {#each ticket.acceptanceCriteria as criterion, i (i)}
+            <li>{criterion}</li>
           {/each}
         </ul>
       {/if}
-
-      <div class="panel form">
-        <label for="spec">Spec</label>
-        <textarea id="spec" rows="16" class="mono" bind:value={spec} disabled={approved}></textarea>
-
-        <label for="impact">Impact files, one per line</label>
-        <textarea id="impact" rows="3" class="mono" bind:value={impactFiles} disabled={approved}></textarea>
-
-        <fieldset>
-          <legend>Sub-tasks, one per rule</legend>
-          {#each subTasks as _, i (i)}
-            <input id="subtask-{i}" aria-label="Sub-task {i + 1}" bind:value={subTasks[i]} disabled={approved} />
+      {#if problem}
+        <p class="field-problem" role="alert">{problem}</p>
+      {/if}
+      <div class="actions">
+        <button class="button primary" id="start" disabled={busy} onclick={start}>Start refinement</button>
+      </div>
+    </section>
+  {:else}
+    <section class="chat" aria-labelledby="conversation-heading">
+      <h2 id="conversation-heading" class="sr-only">Conversation</h2>
+      <div class="thread" role="log" aria-label="Conversation">
+        <ol class="messages" id="messages">
+          {#each refinement.messages as message, i (i)}
+            {@const agent = message.from === 'Agent'}
+            <li class="message {agent ? 'agent' : 'you'}">
+              {#if agent}<span class="avatar" aria-hidden="true"><FactoryMark /></span>{/if}
+              <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
+              <p>{message.text}</p>
+            </li>
           {/each}
-        </fieldset>
-
-        {#if problem}
-          <p class="field-problem" role="alert">{problem}</p>
-        {/if}
-
-        {#if !approved}
-          <div class="actions">
-            <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve}>Approve and write to Jira</button>
-            <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
+        </ol>
+        {#if pending !== null}
+          <div class="pending" id="pending">
+            <div class="message you"><span class="sr-only">You:</span><p>{pending}</p></div>
+            <div class="message agent thinking" role="status">
+              <span class="avatar" aria-hidden="true"><FactoryMark /></span>
+              <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
+            </div>
           </div>
         {/if}
       </div>
 
-      <details class="panel scenarios">
-        <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to Jira or an agent</summary>
-        {#each refinement.hiddenScenarios as scenario (scenario.fileName)}
-          <h3 class="mono">{scenario.fileName}</h3>
-          <pre>{scenario.content}</pre>
-        {/each}
-      </details>
+      {#if refinement.state === 'Grilling'}
+        <form class="composer" onsubmit={reply}>
+          <div class="composer-head">
+            <label for="answer">{refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
+            {#if suggested}
+              <span class="suggested" id="suggested" title="Send it as it is, edit it or replace it">Suggested by the agent</span>
+            {/if}
+          </div>
+          <div class="composer-box">
+            <textarea
+              id="answer"
+              rows="1"
+              bind:this={answerBox}
+              bind:value={answer}
+              onkeydown={keydown}
+              aria-describedby="composer-hint"
+            ></textarea>
+            <button class="send" type="submit" id="send" aria-label="Send" title="Send" disabled={!canSend}><Icon name="arrow-up" /></button>
+          </div>
+          {#if problem}
+            <p class="field-problem" role="alert">{explained ? 'Not sent: see the agent’s reply above.' : problem}</p>
+          {/if}
+          <p class="composer-hint" id="composer-hint">Enter to send, Shift+Enter for a new line</p>
+        </form>
+      {/if}
     </section>
+
+    <dialog class="confirm" bind:this={confirmRestart} aria-labelledby="restart-heading">
+      <h2 id="restart-heading">Start over?</h2>
+      <p>The conversation and the draft of {ticket.key} are cleared, and the agent asks again from the first step.</p>
+      <div class="actions">
+        <button class="button primary" type="button" onclick={restart}>Start over</button>
+        <button class="button quiet" type="button" onclick={() => confirmRestart?.close()}>Keep the conversation</button>
+      </div>
+    </dialog>
+
+    {#if refinement.state !== 'Grilling'}
+      <section class="draft" aria-labelledby="draft-heading">
+        <div class="section-head">
+          <h2 id="draft-heading">{approved ? 'Approved spec' : 'Draft'}</h2>
+          {#if approved}
+            <span class="state filled">Approved by {refinement.approvedBy}</span>
+          {/if}
+        </div>
+
+        {#if approved}
+          <p class="notice">
+            <Icon name="check" />
+            <span><strong>Written to Jira:</strong> the spec as a comment on {refinement.ticketKey} and one sub-task per rule. The hidden scenarios stay in the orchestrator.</span>
+          </p>
+        {:else}
+          <ul class="ready panel" aria-label="Definition of Ready" id="ready">
+            {#each refinement.definitionOfReady as check (check.label)}
+              <li class="state" class:filled={check.met} class:bad={!check.met}>{check.label}</li>
+            {/each}
+          </ul>
+        {/if}
+
+        <div class="panel form">
+          <label for="spec">Spec</label>
+          <textarea id="spec" rows="16" class="mono" bind:value={spec} disabled={approved}></textarea>
+
+          <label for="impact">Impact files, one per line</label>
+          <textarea id="impact" rows="3" class="mono" bind:value={impactFiles} disabled={approved}></textarea>
+
+          <fieldset>
+            <legend>Sub-tasks, one per rule</legend>
+            {#each subTasks as _, i (i)}
+              <input id="subtask-{i}" aria-label="Sub-task {i + 1}" bind:value={subTasks[i]} disabled={approved} />
+            {/each}
+          </fieldset>
+
+          {#if problem}
+            <p class="field-problem" role="alert">{problem}</p>
+          {/if}
+
+          {#if !approved}
+            <div class="actions">
+              <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve}>Approve and write to Jira</button>
+              <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
+            </div>
+          {/if}
+        </div>
+
+        <details class="panel scenarios">
+          <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to Jira or an agent</summary>
+          {#each refinement.hiddenScenarios as scenario (scenario.fileName)}
+            <h3 class="mono">{scenario.fileName}</h3>
+            <pre>{scenario.content}</pre>
+          {/each}
+        </details>
+      </section>
+    {/if}
   {/if}
-{/if}
+</div>
