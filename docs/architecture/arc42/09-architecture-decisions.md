@@ -39,7 +39,7 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0021](../../adr/0021-hosting-on-windows-server.md) | The same backend runs on a Windows Server as a service for the team | Accepted | 2026-12-07 |
 | [ADR-0022](../../adr/0022-svelte-ui-under-ui-during-the-migration.md) | The Svelte UI is served under /ui/ while the Blazor pages remain | Superseded by ADR-0028 | 2026-12-07 |
 | [ADR-0023](../../adr/0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted | 2026-11-25 |
-| [ADR-0024](../../adr/0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted; coverlet.msbuild is superseded by ADR-0029, the CI triggers by ADR-0039 | 2026-11-24 |
+| [ADR-0024](../../adr/0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted; coverlet.msbuild is superseded by ADR-0029, the CI triggers by ADR-0041 | 2026-11-24 |
 | [ADR-0025](../../adr/0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Superseded by ADR-0028 | 2026-11-24 |
 | [ADR-0026](../../adr/0026-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted | 2026-12-07 |
 | [ADR-0027](../../adr/0027-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted | 2026-12-07 |
@@ -54,4 +54,5 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0036](../../adr/0036-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted | 2026-12-09 |
 | [ADR-0037](../../adr/0037-server-hosting-details.md) | Server hosting signs in with Negotiate and an AD role, on one HTTPS endpoint | Accepted | 2026-12-09 |
 | [ADR-0038](../../adr/0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted | 2026-12-09 |
-| [ADR-0039](../../adr/0039-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted | 2026-12-09 |
+| [ADR-0039](../../adr/0039-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted | 2026-12-09 |
+| [ADR-0041](../../adr/0041-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted | 2026-12-09 |

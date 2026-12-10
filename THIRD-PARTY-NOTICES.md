@@ -129,6 +129,7 @@ These are not checked in; NuGet and npm download them. Versions are pinned in
 | YamlDotNet | Factory configuration | MIT |
 | GitHub.Copilot.SDK | Copilot executor | MIT |
 | Microsoft.AspNetCore.Authentication.Negotiate, Microsoft.Extensions.Hosting.WindowsServices | Server hosting (REQ-018) | MIT |
+| Anthropic | Claude executor (ADR-0039) | Apache-2.0 |
 | Svelte, SvelteKit, Vite, Vitest, svelte-check | UI build and tests (dev only) | MIT |
 | TypeScript, Playwright | UI build and tests (dev only) | Apache-2.0 |
 | lightningcss (through Vite) | CSS processing at build time (dev only) | MPL-2.0 |
@@ -153,6 +154,8 @@ https://crates.io/crates/option-ext. cssparser, cssparser-macros, selectors and 
 
 The GitHub Copilot SDK drives the Copilot CLI, which is **not** part of this repository.
 Using it needs a GitHub Copilot subscription and is governed by GitHub's terms.
+The Anthropic SDK (Apache-2.0, its `LICENSE` ships in the package) calls the Claude API;
+using it needs an Anthropic account and is governed by Anthropic's terms.
 
 ## Names and trademarks
 

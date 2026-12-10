@@ -9,6 +9,14 @@ Feature: Real mode
     Then the health page names the real Jira, Bitbucket and TeamCity clients
     And the only executor is "copilot-sdk"
 
+  @REQ-014
+  Scenario: Real mode runs on Claude alone
+    Given real mode is configured with Factory:Executors:CopilotSdk:Enabled set to "false"
+    And real mode is configured with Factory:Executors:Claude:Enabled set to "true"
+    When the factory starts
+    Then the factory is running
+    And the only executor is "claude"
+
   Scenario: A Jira token that is not stored yet does not stop the start
     Given the factory starts in real mode as a desktop backend
     Then the health page says the tickets could not be synced because "jira-token" is not configured

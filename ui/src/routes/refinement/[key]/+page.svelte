@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { invalidateAll } from '$app/navigation';
+  import { afterNavigate, invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
+  import GitterwerkMark from '#lib/components/GitterwerkMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { lines, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import type { Refinement, ReplyResponse } from '#lib/types.ts';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -17,6 +18,10 @@
   let subTasks = $state<string[]>([]);
   let problem = $state<string | null>(null);
   let busy = $state(false);
+  /** The answer on its way to the agent, shown in the conversation until the reply is there (REQ-002 AC14). */
+  let pending = $state<string | null>(null);
+  let answerBox = $state<HTMLTextAreaElement>();
+  let confirmRestart = $state<HTMLDialogElement>();
 
   // The page's own copy of the refinement and its fields; a new load (another ticket, a write) replaces it.
   // A live update that leaves this refinement as it was keeps what is being typed (REQ-030 AC6).
@@ -32,6 +37,43 @@
 
   const ready = $derived(refinement?.definitionOfReady.every((c) => c.met) ?? false);
   const approved = $derived(refinement?.state === 'Approved');
+  const suggested = $derived(refinement !== null && refinement.suggestion !== '' && answer === refinement.suggestion);
+  const canSend = $derived(!busy && answer.trim() !== '');
+  const lastAgentText = $derived(refinement?.messages.findLast((m) => m.from === 'Agent')?.text ?? '');
+  // A refusal the agent explained in its last turn is not said twice (REQ-002 AC14).
+  const explained = $derived(problem !== null && lastAgentText.includes(problem));
+
+  /** Brings the newest turn into view (REQ-002 AC13). */
+  function showNewest(smooth: boolean) {
+    const items = document.querySelectorAll('.thread .message');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    items[items.length - 1]?.scrollIntoView({ block: 'nearest', behavior: smooth && !reduce ? 'smooth' : 'auto' });
+  }
+
+  // Opening the page shows the newest turn: after the router has set the scroll position.
+  afterNavigate(() => showNewest(false));
+
+  // A turn added while the page is open slides into view.
+  let turns = -1;
+  $effect(() => {
+    const count = (refinement?.messages.length ?? 0) + (pending === null ? 0 : 1);
+    const grew = turns !== -1 && count > turns;
+    turns = count;
+    if (grew) {
+      tick().then(() => showNewest(true));
+    }
+  });
+
+  // The answer box grows with its text; where CSS cannot size it (field-sizing), this does.
+  const sizedByCss = typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content');
+  $effect(() => {
+    void answer;
+    const box = answerBox;
+    if (box && !sizedByCss) {
+      box.style.height = 'auto';
+      box.style.height = `${box.scrollHeight}px`;
+    }
+  });
 
   function show(next: Refinement | null) {
     refinement = next;
@@ -57,7 +99,23 @@
 
   const id = () => refinement!.id;
   const start = () => write(() => send('POST', `/refinements/${encodeURIComponent(ticket.key)}/start`));
-  const restart = () => write(() => send('POST', `/refinements/${id()}/restart`));
+  const askRestart = () => confirmRestart?.showModal();
+  function restart() {
+    confirmRestart?.close();
+    return write(() => send('POST', `/refinements/${id()}/restart`));
+  }
+
+  /** Enter sends, Shift+Enter starts a new line; a touch keyboard's Enter always starts a new line (REQ-002 AC14). */
+  function keydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || window.matchMedia('(pointer: coarse)').matches) {
+      return;
+    }
+
+    event.preventDefault();
+    if (canSend) {
+      (event.currentTarget as HTMLTextAreaElement).form?.requestSubmit();
+    }
+  }
 
   function draft() {
     const current = refinement!;
@@ -80,20 +138,32 @@
     // Kept before sending: the refusal is saved, and its live update may replace the answer before
     // the reply comes back (REQ-030 AC6).
     const typed = answer;
+    if (!canSend) {
+      return;
+    }
+
     busy = true;
     problem = null;
+    pending = typed;
     let response: ReplyResponse | undefined;
     const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer: typed })));
-    busy = false;
     if (refused !== null || !response) {
+      pending = null;
+      busy = false;
       problem = refused;
       return;
     }
 
     if (response.accepted) {
       await invalidateAll();
+      pending = null;
+      busy = false;
+      answerBox?.focus();
       return;
     }
+
+    pending = null;
+    busy = false;
 
     // A refused answer keeps what was typed for an example, else offers the agent's suggestion again.
     // The refusal is saved too: its live update must not replace what this shows (REQ-030 AC6).
@@ -133,37 +203,77 @@
     </div>
   </section>
 {:else}
-  <ol class="steps" aria-label="Steps">
-    {#each REFINEMENT_STEPS as step (step)}
-      {@const current = refinement.step === step}
-      <li class="state" class:filled={stepDone(refinement.step, step)} class:current aria-current={current ? 'step' : undefined}>{stepName(step)}</li>
-    {/each}
-  </ol>
-
-  <section class="chat panel" aria-label="Conversation">
-    <ol class="messages" id="messages">
-      {#each refinement.messages as message, i (i)}
-        <li class="message {message.from === 'Agent' ? 'agent' : 'you'}">
-          <span class="author">{message.from === 'Agent' ? 'Agent' : 'You'}</span>
-          <p>{message.text}</p>
-        </li>
+  <div class="chat-bar">
+    <ol class="steps" aria-label="Steps">
+      {#each REFINEMENT_STEPS as step (step)}
+        {@const current = refinement.step === step}
+        <li class="state" class:filled={stepDone(refinement.step, step)} class:current aria-current={current ? 'step' : undefined}>{stepName(step)}</li>
       {/each}
     </ol>
+    {#if !approved}
+      <button class="button quiet" type="button" disabled={busy} onclick={askRestart}>Start over</button>
+    {/if}
+  </div>
+
+  <section class="chat" aria-labelledby="conversation-heading">
+    <h2 id="conversation-heading" class="sr-only">Conversation</h2>
+    <div class="thread" role="log" aria-label="Conversation">
+      <ol class="messages" id="messages">
+        {#each refinement.messages as message, i (i)}
+          {@const agent = message.from === 'Agent'}
+          <li class="message {agent ? 'agent' : 'you'}">
+            {#if agent}<span class="avatar" aria-hidden="true"><GitterwerkMark /></span>{/if}
+            <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
+            <p>{message.text}</p>
+          </li>
+        {/each}
+      </ol>
+      {#if pending !== null}
+        <div class="pending" id="pending">
+          <div class="message you"><span class="sr-only">You:</span><p>{pending}</p></div>
+          <div class="message agent thinking" role="status">
+            <span class="avatar" aria-hidden="true"><GitterwerkMark /></span>
+            <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
+          </div>
+        </div>
+      {/if}
+    </div>
 
     {#if refinement.state === 'Grilling'}
       <form class="composer" onsubmit={reply}>
-        <label for="answer">Your answer{refinement.currentRule ? ` for “${refinement.currentRule}”` : ''}</label>
-        <textarea id="answer" rows={['Rules', 'Examples', 'Plan'].includes(refinement.step) ? 4 : 2} bind:value={answer}></textarea>
-        {#if problem}
-          <p class="field-problem" role="alert">{problem}</p>
-        {/if}
-        <div class="actions">
-          <button class="button primary" type="submit" id="send" disabled={busy}>Send</button>
-          <button class="button quiet" type="button" disabled={busy} onclick={restart}>Start over</button>
+        <div class="composer-head">
+          <label for="answer">{refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
+          {#if suggested}
+            <span class="suggested" id="suggested" title="Send it as it is, edit it or replace it">Suggested by the agent</span>
+          {/if}
         </div>
+        <div class="composer-box">
+          <textarea
+            id="answer"
+            rows="1"
+            bind:this={answerBox}
+            bind:value={answer}
+            onkeydown={keydown}
+            aria-describedby="composer-hint"
+          ></textarea>
+          <button class="send" type="submit" id="send" aria-label="Send" title="Send" disabled={!canSend}><Icon name="arrow-up" /></button>
+        </div>
+        {#if problem}
+          <p class="field-problem" role="alert">{explained ? 'Not sent: see the agent’s reply above.' : problem}</p>
+        {/if}
+        <p class="composer-hint" id="composer-hint">Enter to send, Shift+Enter for a new line</p>
       </form>
     {/if}
   </section>
+
+  <dialog class="confirm" bind:this={confirmRestart} aria-labelledby="restart-heading">
+    <h2 id="restart-heading">Start over?</h2>
+    <p>The conversation and the draft of {ticket.key} are cleared, and the agent asks again from the first step.</p>
+    <div class="actions">
+      <button class="button primary" type="button" onclick={restart}>Start over</button>
+      <button class="button quiet" type="button" onclick={() => confirmRestart?.close()}>Keep the conversation</button>
+    </div>
+  </dialog>
 
   {#if refinement.state !== 'Grilling'}
     <section class="draft" aria-labelledby="draft-heading">
@@ -209,7 +319,6 @@
           <div class="actions">
             <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve}>Approve and write to Jira</button>
             <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
-            <button class="button quiet" disabled={busy} onclick={restart}>Start over</button>
           </div>
         {/if}
       </div>

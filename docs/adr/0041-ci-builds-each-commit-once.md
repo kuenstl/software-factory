@@ -1,4 +1,4 @@
-# ADR-0039: CI builds each commit once: pull requests, and pushes to main
+# ADR-0041: CI builds each commit once: pull requests, and pushes to main
 
 - **Status:** Accepted
 - **Date:** 2026-12-09

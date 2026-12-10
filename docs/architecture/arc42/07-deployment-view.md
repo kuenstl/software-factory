@@ -5,10 +5,10 @@
 | Mode | Connectors | Executor | Auth |
 | --- | --- | --- | --- |
 | `Demo` (default) | In-memory fakes seeded from `DemoData` | `FakeExecutor`, `BuildAgentExecutor` (fake TeamCity, simulated agent) | Fixed dev user |
-| `Production` | Real clients (`AddFactoryConnectors`), source mirror from Bitbucket or GitHub | Copilot SDK; the build-agent executor on TeamCity or GitHub Actions once server hosting exists | The hosting's: the desktop token, or Windows authentication and the AD group on a server (REQ-018) |
+| `Production` | Real clients (`AddFactoryConnectors`), source mirror from Bitbucket or GitHub | Copilot SDK and/or Claude (ADR-0039); the build-agent executor on TeamCity or GitHub Actions once server hosting exists | The hosting's: the desktop token, or Windows authentication and the AD group on a server (REQ-018) |
 
 `Production` (REQ-031, ADR-0033) starts only with `Factory:Hosting=Desktop` or `Server`,
-`Factory:Secrets=Protected` and the Copilot SDK executor on, and without the
+`Factory:Secrets=Protected` and the Copilot SDK or the Claude executor on, and without the
 build-agent executor behind a desktop backend. Otherwise the start stops and names
 every problem. A Jira that does not answer at start does not stop it: the health
 page shows why the ticket sync failed.
@@ -37,7 +37,7 @@ page shows why the ticket sync failed.
 ## Continuous integration
 
 `.github/workflows/build.yml` runs on every pull request and on pushes to `main`, once
-per commit, and a newer commit cancels the older run (ADR-0039): format check, the full test suite with the coverage gate (QUAL-011), and the demo
+per commit, and a newer commit cancels the older run (ADR-0041): format check, the full test suite with the coverage gate (QUAL-011), and the demo
 repository's own tests (ADR-0024). A second job checks the Svelte UI: types,
 Vitest, and Playwright against the backend in demo mode (ADR-0027). A third job builds the
 desktop app on Windows and Ubuntu: the sidecar, `cargo fmt`, `clippy`, `cargo test` and the

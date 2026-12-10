@@ -6,7 +6,7 @@
 
 ### User story
 
-As a team, I want to run agents on the orchestrator VM or on a TeamCity agent, so that we can choose by security and capacity.
+As a team, I want to run agents on the orchestrator VM or on a TeamCity agent, on GitHub Copilot or on Claude, so that we can choose by security, capacity and model.
 
 ### Acceptance criteria
 
@@ -25,7 +25,9 @@ As a team, I want to run agents on the orchestrator VM or on a TeamCity agent, s
 13. BuildAgentExecutor statuses: no agent exit code → `Failed`; agent stopped by the timeout → `TimedOut` (patch kept, tests not run); tokens in the usage file over the budget → `BudgetExceeded` (patch kept); otherwise as AC9. When the build does not finish within the queue allowance (30 minutes) plus the run's timeout plus the test timeout, the run ends `TimedOut`. When the agent did not start, the summary says why (the script's stderr). When the run ends `TimedOut` this way, or the orchestrator stops it, the build is cancelled through the audited outbound write path (`build.cancel`, without re-queueing) and its bundle link is revoked (ADR-0018).
 
 14. The CopilotSdkExecutor reads the run report only when neither it nor a folder above it is a symbolic link, and at most 64 KiB of it; it collects the patch from git's standard output alone, with the `.git/config` it wrote when it cloned the workspace (the agent's code may have changed it), and runs git with no hooks, no file system monitor, no replacement objects, no external diff, no textconv and no global or system configuration. Every process it starts (the agent's runtime through `CopilotClientOptions.Environment`, the test command, git) gets the orchestrator's environment without secrets (QUAL-001, ADR-0017).
-15. Both Copilot executors ask for the run type's `model` from `run.json` when it names one (REQ-010 AC9), else for their configured model (`Factory:Executors:CopilotSdk:Model`, `Factory:Executors:BuildAgent:Model`), else let the runtime choose. The BuildAgentExecutor passes it as `--model=<id>` (docs/api-notes.md).
+15. Both Copilot executors ask for the run type's `model` from `run.json` when it names one (REQ-010 AC9), else for their configured model (`Factory:Executors:CopilotSdk:Model`, `Factory:Executors:BuildAgent:Model`), else let the runtime choose. The BuildAgentExecutor passes it as `--model=<id>` (docs/api-notes.md). The Claude executor does the same with `Factory:Executors:Claude:Model`, else `claude-opus-5-5`.
+16. Claude executor (executor name `claude`, `Factory:Executors:Claude`, ADR-0039): the same executor as AC1 and AC3–AC9, AC14, on Claude through the Anthropic Messages API. Claude gets only the factory's tools (read a file, list a folder, write a file, replace text in a file, run a command) and no server tools. Every call is decided by the run's tool policy (AC6) before it runs; a denied call does not run and Claude is told the policy's reason. A command is split as a POSIX shell quotes it, and the policy decides on the words that run (so quotes cannot hide a program or a `git push`); it runs without a shell, a program path such as `./build.sh` is the workspace's file, and its environment is the orchestrator's without secrets. An answer cut off at the output limit runs none of its calls. An answer cut off with no content, a refusal, any other stop reason (also `pause_turn`) or more than `MaxTurns` model calls ends the run `Failed`. Its only credential is the stored Anthropic API key (secret `anthropic-api-key`, QUAL-001); without it the run fails, and no environment variable or profile is used.
+17. The Copilot SDK executor and the Claude executor can be enabled together; a run names the one it uses (REQ-003). The refinement chat (REQ-002) and the review (REQ-007) use the Copilot agent when it is enabled, else the Claude agent.
 
 ### Out of scope
 
@@ -34,10 +36,11 @@ As a team, I want to run agents on the orchestrator VM or on a TeamCity agent, s
 ### Business rules
 
 - Tool patterns in `run-types.yaml`: `read`, `write`, `shell(<command prefix>)`, `url`, `mcp`. Deny wins over allow.
-- Token usage is reported per context source where the agent's runtime tells them apart; the Copilot SDK reports per model call, so the executor reports one source, `model`.
+- Token usage is reported per context source where the agent's runtime tells them apart; the Copilot SDK and Claude report per model call, so the executor reports one source, `model`. Claude counts input, cache-write and output tokens, not cache reads (the resent conversation, ADR-0039); it has no premium requests, so only the token budget and the timeout stop it.
 
 ### Open questions
 
+- The Anthropic C# SDK was verified from its package (13.19.0: XML API docs, compile, the runtime's tests over recorded answers); a live Claude session needs an API key and is a manual check (docs/copilot-executor.md).
 - The Copilot SDK was verified from its package (1.0.34: README, XML API docs, compile); a live session needs a Copilot login and is a manual check (docs/copilot-executor.md).
 - Resolved (milestone 8): the Copilot CLI 1.0.112 rule syntax matches the factory's patterns (docs/api-notes.md).
 - The usage file's JSON shape and some Kotlin DSL details are unverified; they are on the checklist in docs/teamcity.md.
