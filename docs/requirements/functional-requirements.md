@@ -38,3 +38,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-032](functional/REQ-032-source-control-choice.md) | Choosing the source control system | Implemented | 10 |
 | [REQ-033](functional/REQ-033-build-server-choice.md) | Choosing the build server: TeamCity or GitHub Actions | Implemented | 10 |
 | [REQ-034](functional/REQ-034-implementation-plan.md) | Implementation plan and plan review | Implemented | Workshop 2026 |
+| [REQ-035](functional/REQ-035-getting-started.md) | Getting started page | Implemented | 10 |

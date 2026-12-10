@@ -1,6 +1,6 @@
 <!-- A line icon from Lucide (ISC licence, lucide-static 0.554.0). -->
 <script lang="ts">
-  type Name = 'inbox' | 'timer' | 'health' | 'audit' | 'info' | 'alert' | 'x' | 'check' | 'arrow-up' | 'chevron-left' | 'chevron-right';
+  type Name = 'inbox' | 'timer' | 'health' | 'audit' | 'info' | 'alert' | 'x' | 'check' | 'arrow-up' | 'chevron-left' | 'chevron-right' | 'flag';
   let { name }: { name: Name } = $props();
 </script>
 
@@ -38,6 +38,8 @@
     <path d="M12 19V5" />
   {:else if name === 'chevron-left'}
     <path d="m15 18-6-6 6-6" />
+  {:else if name === 'flag'}
+    <path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528" />
   {:else if name === 'chevron-right'}
     <path d="m9 18 6-6-6-6" />
   {/if}
