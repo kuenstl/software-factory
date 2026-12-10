@@ -17,6 +17,7 @@ test('Navigation_WhenEveryLinkIsFollowed_ShouldOpenEachPageOfTheUi', async ({ pa
     [/^Metrics/, 'Metrics'],
     [/^Health & settings/, 'Health & settings'],
     [/^Audit log/, 'Audit log'],
+    [/^Getting started/, 'Getting started'],
     [/^Needs you/, 'Needs you']
   ];
   for (const [link, heading] of pages) {

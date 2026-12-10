@@ -59,6 +59,7 @@
       <a href="{base()}/metrics" class="utility" class:active={isCurrent('metrics', page.url.pathname, base())}><Icon name="chart" /><span>Metrics</span></a>
       <a href="{base()}/health" class="utility" class:active={isCurrent('health', page.url.pathname, base())}><Icon name="health" /><span>Health &amp; settings</span></a>
       <a href="{base()}/audit" class="utility" class:active={isCurrent('audit', page.url.pathname, base())}><Icon name="audit" /><span>Audit log</span></a>
+      <a href="{base()}/start" class="utility" class:active={isCurrent('start', page.url.pathname, base())}><Icon name="flag" /><span>Getting started</span></a>
     </nav>
     <div class="sidebar-foot">
       {#if data.me?.mode === 'Demo'}
