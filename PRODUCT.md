@@ -27,7 +27,7 @@ Workflow in four stages: refine a ticket (chat, spec, hidden scenarios) → plan
 
 ## Brand Commitments
 Redesign confirmed by the product owner on 2026-11-20 (ADR-0011): the print-style Künstl look was rejected as old-fashioned; only the green stays.
-- Keep: Künstl green #1f4d3a (deep #163a2b) for what you act on, where you are, and what is done; the "Gitterwerk" mark (3×3 lattice on green, last cell finished in green) as logo and favicon; stages numbered I–IV in workflow order.
+- Keep: Künstl green #1f4d3a (deep #163a2b) for what you act on, where you are, and what is done; the factory mark (a white factory with a sawtooth roof and a chimney on a green tile, ADR-0041) as logo, favicon and app icon; stages numbered I–IV in workflow order.
 - Wanted: clean, modern, functional; a light app with green accents (calm, like everyday developer tools); balanced density.
 - Dropped: Josefin Sans, square-only corners, lattice bands, 2px ink rules, tracked uppercase labels.
 - Voice: plain, concrete, no hype.
