@@ -628,6 +628,27 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .round-actions .hint { flex: 1 1 16rem; }
 @media (pointer: coarse) { .composer-hint { display: none; } .send { width: 2.5rem; height: 2.5rem; } }
 
+/* The refinement page stacks its blocks like the column does. */
+.refine, .chat-head { display: flex; flex-direction: column; gap: inherit; }
+
+/* While the agent asks (REQ-002 AC13) the chat fills the window: the column scrolls on its own
+   beside the sidebar, the head (title, lead, steps) sticks to its top over a canvas fade, and the
+   answer box sits at its bottom however short the conversation is. */
+.shell:has(.chat-page) { height: 100vh; height: 100dvh; min-height: 0; }
+.shell:has(.chat-page) .main { position: relative; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.content:has(> .chat-page) { flex: 1 0 auto; padding-top: 0; padding-bottom: 0; }
+.chat-page, .chat-page .chat, .chat-page .thread { flex: 1 0 auto; }
+.chat-page .chat-head {
+  position: sticky;
+  top: -1.5rem;
+  z-index: 2;
+  padding: 2.5rem 0 1.5rem;
+  margin-bottom: -1.5rem;
+  background: linear-gradient(to top, transparent, var(--canvas) 1.5rem);
+}
+.chat-page .composer { margin-bottom: 0; }
+.chat-page .message { scroll-margin-top: 13rem; }
+
 /* A question before something is undone: the one raised layer above the page. */
 .confirm {
   max-width: min(28rem, calc(100vw - 2rem));
