@@ -71,4 +71,17 @@ public abstract class IssueTrackerContract
     var read = await tracker.GetIssueAsync(subTask.Key);
     Assert.Equal(("ACME-101", "Add setback constant"), (read!.ParentKey, read.Summary));
   }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenProjectExists_ShouldCreateAnIssueWithoutAParentInTheProject()
+  {
+    var tracker = CreateTracker();
+
+    var created = await tracker.CreateIssueAsync("ACME", "Frost protection", "Keep pipes from freezing.");
+
+    var read = await tracker.GetIssueAsync(created.Key);
+    Assert.Equal(("Frost protection", null), (read!.Summary, read.ParentKey));
+    Assert.StartsWith("ACME-", created.Key);
+    Assert.Contains(await tracker.ListIssuesAsync("ACME"), i => i.Key == created.Key);
+  }
 }

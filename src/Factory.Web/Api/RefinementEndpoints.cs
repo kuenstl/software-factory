@@ -13,6 +13,25 @@ internal static class RefinementEndpoints
     group.MapGet("/", async (TicketQueries tickets, CancellationToken ct) =>
       (await tickets.ListAsync(ct)).Select(TicketRowDto.From).ToList());
 
+    // New features (REQ-037 AC7): before "/{key}", which they would otherwise match.
+    group.MapGet("/new", async (RefinementService refinements, CancellationToken ct) =>
+      (await refinements.ListNewFeaturesAsync(ct)).Select(NewFeatureRowDto.From).ToList());
+
+    group.MapPost("/new", async (NewFeatureRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.StartNewFeatureAsync(request.Summary ?? "", request.Description ?? "", FactoryApi.UserOf(context), ct)));
+
+    group.MapGet("/new/{id:int}", async (int id, RefinementService refinements, CancellationToken ct) =>
+    {
+      var refinement = await refinements.FindByIdAsync(id, ct);
+      if (refinement is null || !refinement.NewFeature)
+      {
+        throw new KeyNotFoundException($"New feature {id} does not exist");
+      }
+
+      var ticket = new TicketDto(refinement.TicketKey, refinement.FeatureSummary, refinement.FeatureDescription, [], refinement.TicketKey.Length == 0 ? "Not in Jira yet" : "Created");
+      return new RefinementViewDto(ticket, RefinementDto.From(refinement));
+    });
+
     group.MapGet("/{key}", async (string key, TicketQueries tickets, RefinementService refinements, CancellationToken ct) =>
     {
       var ticket = await tickets.FindAsync(key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from Jira");
@@ -42,6 +61,23 @@ internal static class RefinementEndpoints
       var subTasks = request.SubTasks.Select(s => new SubTask { Summary = s.Summary, Description = s.Description }).ToList();
       return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, request.ImpactFiles, subTasks, ct));
     });
+
+    // Context for the agent (REQ-037 AC1, AC2).
+    group.MapPost("/{id:int}/context", async (int id, AddContextRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+    {
+      var user = FactoryApi.UserOf(context);
+      var reference = request.Reference ?? "";
+      var refinement = request.Kind switch
+      {
+        ContextKind.JiraIssue => await refinements.AddJiraContextAsync(id, reference, user, ct),
+        ContextKind.GitHubIssue => await refinements.AddGitHubContextAsync(id, reference, user, ct),
+        _ => await refinements.AddFileContextAsync(id, reference, request.Content ?? "", user, ct),
+      };
+      return RefinementDto.From(refinement);
+    });
+
+    group.MapDelete("/{id:int}/context", async (int id, ContextKind kind, string reference, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.RemoveContextAsync(id, kind, reference, FactoryApi.UserOf(context), ct)));
 
     group.MapPost("/{id:int}/approve", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.ApproveAsync(id, FactoryApi.UserOf(context), ct)));

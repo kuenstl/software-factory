@@ -15,14 +15,7 @@ public static class RefinementDraft
   public static void Build(Domain.Refinement refinement, Ticket ticket)
   {
     var answers = refinement.Answers;
-    var names = GherkinExamples.FeatureFileNames(ticket.Key, answers.Rules.Select(r => r.Name).ToList());
-    refinement.HiddenScenarios = answers.Rules
-        .Select((rule, i) => new HiddenScenario
-        {
-          FileName = names[i],
-          Content = GherkinExamples.Feature(ticket.Key, ticket.Summary, answers.Why, rule.Name, rule.Examples),
-        })
-        .ToList();
+    refinement.HiddenScenarios = HiddenScenarios(ticket, answers);
     refinement.SubTasks = answers.Rules
         .Select(rule => new SubTask
         {
@@ -30,16 +23,34 @@ public static class RefinementDraft
           Description = string.Join('\n', rule.Examples.Select(e => "- " + e)),
         })
         .ToList();
-    refinement.Spec = Spec(ticket, answers);
+    refinement.Spec = Spec(ticket, answers, refinement.Context);
     refinement.State = RefinementState.Drafted;
   }
 
+  /// <summary>
+  /// One feature file per rule, named after the ticket (REQ-002 AC9). A new feature without a key
+  /// yet uses <c>new</c>; its approval names them again after the created issue (REQ-037 AC8).
+  /// </summary>
+  public static List<HiddenScenario> HiddenScenarios(Ticket ticket, RefinementAnswers answers)
+  {
+    var key = ticket.Key.Length > 0 ? ticket.Key : "new";
+    var names = GherkinExamples.FeatureFileNames(key, answers.Rules.Select(r => r.Name).ToList());
+    return answers.Rules
+        .Select((rule, i) => new HiddenScenario
+        {
+          FileName = names[i],
+          Content = GherkinExamples.Feature(key, ticket.Summary, answers.Why, rule.Name, rule.Examples),
+        })
+        .ToList();
+  }
+
   /// <summary>The spec in the shape of <c>factory/refinement/spec-template.md</c>.</summary>
-  public static string Spec(Ticket ticket, RefinementAnswers answers)
+  /// <param name="context">The context it was refined with, listed by kind and reference only (REQ-037 AC6).</param>
+  public static string Spec(Ticket ticket, RefinementAnswers answers, IReadOnlyList<ContextItem>? context = null)
   {
     var lines = new List<string>
         {
-            $"# Spec: {ticket.Key} — {ticket.Summary}",
+            ticket.Key.Length > 0 ? $"# Spec: {ticket.Key} — {ticket.Summary}" : $"# Spec: {ticket.Summary}",
             "",
             "## Idea",
             "",
@@ -57,6 +68,12 @@ public static class RefinementDraft
       lines.Add($"### Rule {i + 1}: {answers.Rules[i].Name}");
       lines.Add("");
       lines.AddRange(answers.Rules[i].Examples.Select(e => "- " + e));
+    }
+
+    if (context is { Count: > 0 })
+    {
+      lines.AddRange(["", "## Context", ""]);
+      lines.AddRange(context.Select(c => $"- {RefinementContext.Label(c)}" + (c.Kind == ContextKind.File ? "" : $": {c.Title.ReplaceLineEndings(" ")}")));
     }
 
     lines.AddRange(["", "## Out of scope", "", "- Anything not covered by a rule above.", "", "## Open questions", "", "- None."]);

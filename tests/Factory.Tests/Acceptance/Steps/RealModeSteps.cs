@@ -81,5 +81,7 @@ public sealed class RealModeSteps : IDisposable
     public Task<IssueComment> AddCommentAsync(string issueKey, string body, CancellationToken ct = default) => throw new NotSupportedException();
 
     public Task<Issue> CreateSubTaskAsync(string parentKey, string summary, string description, CancellationToken ct = default) => throw new NotSupportedException();
+
+    public Task<Issue> CreateIssueAsync(string projectKey, string summary, string description, CancellationToken ct = default) => throw new NotSupportedException();
   }
 }

@@ -209,6 +209,8 @@ public sealed class RealModeTests
 
       public Task<Issue> CreateSubTaskAsync(string parentKey, string summary, string description, CancellationToken ct = default) =>
         inner.CreateSubTaskAsync(parentKey, summary, description, ct);
+
+      public Task<Issue> CreateIssueAsync(string projectKey, string summary, string description, CancellationToken ct = default) => inner.CreateIssueAsync(projectKey, summary, description, ct);
     }
   }
 }

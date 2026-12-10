@@ -111,7 +111,31 @@ public static class DemoData
       []),
   ];
 
+  /// <summary>The GitHub repository of the demo's companion app, whose issues serve as refinement context (REQ-037).</summary>
+  public static RepositoryRef AppRepository { get; } = new("acme", "thermostat-app");
+
+  public static IReadOnlyList<GitHubIssue> GitHubIssues { get; } =
+  [
+    new(
+      AppRepository,
+      12,
+      "Show night mode in the app",
+      "The app should show a moon icon while the thermostat lowers the target at night, "
+      + "and the effective target next to the set one.",
+      "open",
+      [new IssueComment("9001", "lena-app", "Night is 22:00 to 06:00 in the firmware; please keep the app in step.", new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero))]),
+    new(
+      AppRepository,
+      15,
+      "Warn when a target is out of range",
+      "Users type 40 °C and nothing happens. Show why the thermostat refused the target.",
+      "open",
+      []),
+  ];
+
   public static InMemoryJira CreateJira(TimeProvider time) => new(time, Issues);
+
+  public static InMemoryGitHubIssues CreateGitHubIssues() => new(GitHubIssues);
 
   public static InMemoryBitbucket CreateBitbucket(TimeProvider time) => new(time, Repository);
 

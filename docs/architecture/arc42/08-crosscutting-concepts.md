@@ -7,6 +7,7 @@
 | `Factory:Jira:BaseUrl` | e.g. `https://jira.example.com` (HTTPS only, context path allowed) |
 | `Factory:Jira:TokenSecret` | secret name, default `jira-token` |
 | `Factory:Jira:SubTaskIssueType` | default `Sub-task` |
+| `Factory:Jira:FeatureIssueType` | the issue type a new feature is created as on approval, default `Story` (REQ-037) |
 | `Factory:Jira:AcceptanceCriteriaField` | custom field id holding acceptance criteria, e.g. `customfield_10200` (optional) |
 | `Factory:SourceControl` | `Bitbucket` (default) or `GitHub` (REQ-032, ADR-0034); only that system's section is read |
 | `Factory:Repository:Owner` / `Name` | the repository: Bitbucket project key and slug, or GitHub owner and name (REQ-032 AC7: the old `Factory:BitbucketProjectKey` / `BitbucketRepositorySlug` stop the start) |
