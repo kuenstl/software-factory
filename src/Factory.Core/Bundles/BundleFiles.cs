@@ -8,6 +8,9 @@ public static class BundleFiles
 {
   public const string Task = "task.md";
   public const string Spec = "spec.md";
+
+  /// <summary>The approved plan (REQ-034 AC9). Not in <see cref="RequiredFiles"/>: bundles built before plans have none.</summary>
+  public const string Plan = "plan.md";
   public const string Prompt = "prompt.md";
   public const string ImpactFiles = "impact-files.txt";
   public const string Manifest = "run.json";
@@ -47,6 +50,7 @@ public static class BundleFiles
       File.ReadAllText(Path.Combine(directory, Spec)),
       File.ReadAllText(Path.Combine(directory, Prompt)),
       File.ReadAllLines(Path.Combine(directory, ImpactFiles)).Where(l => l.Length > 0).ToList(),
-      manifest);
+      manifest,
+      File.Exists(Path.Combine(directory, Plan)) ? File.ReadAllText(Path.Combine(directory, Plan)) : "");
   }
 }

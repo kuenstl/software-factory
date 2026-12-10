@@ -36,7 +36,7 @@ public sealed class BundleStoreTests : IAsyncLifetime
     var stored = Build();
 
     var files = Directory.EnumerateFileSystemEntries(stored.Bundle.Directory).Select(Path.GetFileName).Order();
-    Assert.Equal(["impact-files.txt", "prompt.md", "run.json", "skills", "spec.md", "task.md"], files);
+    Assert.Equal(["impact-files.txt", "plan.md", "prompt.md", "run.json", "skills", "spec.md", "task.md"], files);
   }
 
   [Fact]

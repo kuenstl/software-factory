@@ -3,19 +3,21 @@ using Factory.Core.Domain;
 
 namespace Factory.Core.Runs;
 
-/// <summary>What the user asks for in the run planner (REQ-003 AC1).</summary>
-/// <param name="StartNow">Run as soon as a slot is free instead of waiting for the night window.</param>
+/// <summary>What the user asks for when starting runs (REQ-003 AC1). Every run starts now (ADR-0040).</summary>
+/// <param name="Night">The night the runs count toward (REQ-003 AC5).</param>
 public sealed record PlanRequest(
   IReadOnlyList<string> TicketKeys,
   string RunType,
   IReadOnlyList<string> PromptVersions,
   string Executor,
-  bool StartNow,
   DateOnly Night,
   string PlannedBy,
   DateTimeOffset Now);
 
-/// <summary>The planned runs, or every reason the plan was refused.</summary>
+/// <summary>The approved plan of a ticket and the refinement it was written from (REQ-034).</summary>
+public sealed record ApprovedPlan(int RefinementId, int PlanId);
+
+/// <summary>The started runs, or every reason starting them was refused.</summary>
 public sealed record PlanOutcome(IReadOnlyList<Run> Runs, IReadOnlyList<string> Problems)
 {
   public bool Accepted => Problems.Count == 0;
@@ -24,15 +26,15 @@ public sealed record PlanOutcome(IReadOnlyList<Run> Runs, IReadOnlyList<string> 
 /// <summary>Planned runs of a night against its limits (REQ-003 AC3, AC7).</summary>
 public sealed record NightBudget(DateOnly Night, int Runs, int MaxRuns, long Tokens);
 
-/// <summary>Turns a plan request into runs, or refuses it (REQ-003). Pure.</summary>
+/// <summary>Turns a request into runs that start now, or refuses it (REQ-003). Pure.</summary>
 public static class RunPlanner
 {
-  /// <param name="approvedRefinements">Approved refinement id by ticket key.</param>
+  /// <param name="approvedPlans">The approved plan by ticket key.</param>
   /// <param name="executors">Names of the configured executors.</param>
   /// <param name="alreadyPlanned">Runs already planned for the same night.</param>
   public static PlanOutcome Plan(
     PlanRequest request,
-    IReadOnlyDictionary<string, int> approvedRefinements,
+    IReadOnlyDictionary<string, ApprovedPlan> approvedPlans,
     FactoryConfig config,
     IReadOnlyCollection<string> executors,
     int alreadyPlanned)
@@ -67,11 +69,11 @@ public static class RunPlanner
       problems.Add($"Executor {request.Executor} is not configured");
     }
 
-    // A report-level run changes nothing, so it needs no approved spec (REQ-024 AC4).
+    // A report-level run changes nothing, so it needs no approved plan (REQ-024 AC4).
     if (runType?.Autonomy != Autonomy.Report)
     {
-      problems.AddRange(request.TicketKeys.Where(k => !approvedRefinements.ContainsKey(k))
-        .Select(k => $"{k} has no approved refinement"));
+      problems.AddRange(request.TicketKeys.Where(k => !approvedPlans.ContainsKey(k))
+        .Select(k => $"{k} has no approved plan"));
     }
 
     var count = request.TicketKeys.Count * request.PromptVersions.Count;
@@ -86,17 +88,16 @@ public static class RunPlanner
       return new PlanOutcome([], problems);
     }
 
-    var notBefore = request.StartNow ? (DateTimeOffset?)null : request.Now;
     var runs = request.TicketKeys
       .SelectMany(key => request.PromptVersions.Select(version => new Run
       {
         TicketKey = key,
-        RefinementId = approvedRefinements.TryGetValue(key, out var refinement) ? refinement : null,
+        RefinementId = approvedPlans.GetValueOrDefault(key)?.RefinementId,
+        PlanId = approvedPlans.GetValueOrDefault(key)?.PlanId,
         RunType = request.RunType,
         PromptVersion = version,
         Executor = request.Executor,
         Status = RunStatus.Planned,
-        NotBefore = notBefore,
         Night = request.Night,
         FactoryConfigCommit = config.Version,
         PlannedBy = request.PlannedBy,

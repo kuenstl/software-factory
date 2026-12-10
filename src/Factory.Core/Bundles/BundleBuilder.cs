@@ -53,6 +53,7 @@ public static partial class BundleBuilder
       ["ticket.key"] = ticket.Key,
       ["ticket.summary"] = ticket.Summary,
       ["spec"] = request.Spec,
+      ["plan"] = request.Plan,
       ["impactFiles"] = string.Join('\n', impactFiles.Select(f => "- " + f)),
       ["definitionOfDone"] = string.Join('\n', new[] { $"`{runType.TestCommand}` passes." }.Concat(runType.DefinitionOfDone).Select(d => "- " + d)),
       ["testCommand"] = runType.TestCommand,
@@ -62,10 +63,12 @@ public static partial class BundleBuilder
       ["runTypes"] = string.Join('\n', config.RunTypes.Values.Select(t => $"- `{t.Name}`: {t.Description}")),
     });
     var spec = UntrustedData.Wrap("spec", request.Spec) + "\n";
+    var plan = request.Plan.Length == 0 ? "" : UntrustedData.Wrap("plan", request.Plan) + "\n";
 
     Directory.CreateDirectory(directory);
     File.WriteAllText(Path.Combine(directory, BundleFiles.Task), task);
     File.WriteAllText(Path.Combine(directory, BundleFiles.Spec), spec);
+    File.WriteAllText(Path.Combine(directory, BundleFiles.Plan), plan);
     File.WriteAllText(Path.Combine(directory, BundleFiles.Prompt), prompt);
     File.WriteAllText(Path.Combine(directory, BundleFiles.ImpactFiles), string.Concat(impactFiles.Select(f => f + "\n")));
     File.WriteAllText(Path.Combine(directory, BundleFiles.Manifest), JsonSerializer.Serialize(manifest, BundleFiles.Json));
@@ -78,7 +81,7 @@ public static partial class BundleBuilder
       File.Copy(Path.Combine(config.Directory, skill), target);
     }
 
-    return new ContextBundle(directory, task, spec, prompt, impactFiles, manifest);
+    return new ContextBundle(directory, task, spec, prompt, impactFiles, manifest, plan);
   }
 
   private static string TaskMarkdown(Domain.Ticket ticket)

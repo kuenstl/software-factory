@@ -1,17 +1,22 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Factory.Core.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Factory.Persistence;
 
 /// <summary>
 /// The orchestrator's store (ADR-0004): tickets, refinements (including the
-/// hidden scenarios), runs and their results, review findings and the audit log.
+/// hidden scenarios), implementation plans, runs and their results, review findings and the audit log.
 /// </summary>
 public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbContext(options)
 {
   public DbSet<Ticket> Tickets => Set<Ticket>();
 
   public DbSet<Refinement> Refinements => Set<Refinement>();
+
+  public DbSet<ImplementationPlan> Plans => Set<ImplementationPlan>();
 
   public DbSet<Run> Runs => Set<Run>();
 
@@ -22,6 +27,8 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
   public DbSet<PullRequestReview> PullRequestReviews => Set<PullRequestReview>();
 
   public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+  private static readonly JsonSerializerOptions TaskJson = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
   protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
   {
@@ -47,6 +54,20 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
         b.ToJson();
         b.OwnsMany(a => a.Rules);
       });
+    });
+
+    modelBuilder.Entity<ImplementationPlan>(plan =>
+    {
+      plan.HasIndex(p => p.TicketKey);
+      // The tasks are a value of the plan, replaced as a whole on every edit: one JSON column,
+      // not owned entities, whose tracked instances clash with a replaced list.
+      plan.Property(p => p.Tasks).HasConversion(
+        tasks => JsonSerializer.Serialize(tasks, TaskJson),
+        json => JsonSerializer.Deserialize<List<PlanTask>>(json, TaskJson) ?? new List<PlanTask>(),
+        new ValueComparer<List<PlanTask>>(
+          (a, b) => JsonSerializer.Serialize(a, TaskJson) == JsonSerializer.Serialize(b, TaskJson),
+          tasks => JsonSerializer.Serialize(tasks, TaskJson).GetHashCode(),
+          tasks => JsonSerializer.Deserialize<List<PlanTask>>(JsonSerializer.Serialize(tasks, TaskJson), TaskJson)!));
     });
 
     modelBuilder.Entity<Run>(run =>

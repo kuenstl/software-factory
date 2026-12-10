@@ -29,10 +29,11 @@ public sealed class TicketQueries(IDbContextFactory<FactoryDbContext> contexts)
   }
 
   /// <summary>Tickets that have an approved refinement, the ones a run can be planned for.</summary>
-  public async Task<IReadOnlyList<Ticket>> ApprovedAsync(CancellationToken ct = default)
+  /// <summary>Tickets whose latest approved refinement has an approved plan: the ones runs can start for (REQ-003 AC4).</summary>
+  public async Task<IReadOnlyList<Ticket>> WithApprovedPlanAsync(CancellationToken ct = default)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
-    var approvedKeys = await db.Refinements.AsNoTracking().Where(r => r.State == RefinementState.Approved).Select(r => r.TicketKey).Distinct().ToListAsync(ct);
-    return await db.Tickets.AsNoTracking().Where(t => approvedKeys.Contains(t.Key)).OrderBy(t => t.Id).ToListAsync(ct);
+    var keys = (await RunPlanningService.ApprovedPlansAsync(db, ct)).Keys.ToList();
+    return await db.Tickets.AsNoTracking().Where(t => keys.Contains(t.Key)).OrderBy(t => t.Id).ToListAsync(ct);
   }
 }

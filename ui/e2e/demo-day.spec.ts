@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 // A demo day through the UI, stage by stage (REQ-020 AC1, AC2; REQ-002, REQ-003, REQ-006,
-// REQ-007): each step builds on the one before, so they run in order.
+// REQ-007, REQ-034): each step builds on the one before, so they run in order.
 test.describe.configure({ mode: 'serial' });
 
 let page: Page;
@@ -60,20 +60,33 @@ test('Example_WhenItLacksGivenWhenThen_ShouldShowTheRefusalInThePage', async () 
   await expect(page.locator('#answer')).toHaveValue('it should reject 40 degrees');
 });
 
-test('RunPlanner_WhenTwoPromptVersionsStartNow_ShouldListAnAbPair', async () => {
+test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
+  await page.goto('/plan');
+  await page.getByRole('row').filter({ hasText: 'ACME-101' }).getByRole('link', { name: 'Write plan' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan ACME-101' })).toBeVisible();
+  await page.getByRole('button', { name: 'Write plan' }).click();
+
+  await expect(page.locator('#checks > li')).toHaveCount(5);
+  await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
+  await expect(page.locator('#tasks > li')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Approve plan' }).click();
+  await expect(page.locator('#plan-state')).toHaveText('Approved');
+  await expect(page.getByText('Approved by demo.developer')).toBeVisible();
+});
+
+test('StartRuns_WhenTwoPromptVersionsArePicked_ShouldListAnAbPair', async () => {
   await page.goto('/runs');
   await page.getByRole('checkbox', { name: /ACME-101/ }).check();
   // v2 is the default; v1 next to it makes an A/B pair. In the demo, v1's pull request has findings.
   await page.getByRole('checkbox', { name: 'v1', exact: true }).check();
-  await page.getByRole('radio', { name: /Start now/ }).check();
-  await page.getByRole('button', { name: 'Plan 2 runs' }).click();
+  await page.getByRole('button', { name: 'Start 2 runs' }).click();
   await expect(page.locator('#runs tbody tr')).toHaveCount(2);
   await expect(page.locator('#runs')).toContainText('(A/B)');
   await expect(page.locator('#budget')).toContainText('2 of');
 });
 
 test('MorningReport_WhenTheRunsHaveFinished_ShouldShowThemAndTheirComparison', async () => {
-  // The scheduler starts runs planned for now within 30 seconds.
+  // The scheduler starts new runs within 30 seconds.
   await expect(async () => {
     await page.goto('/morning-report');
     await expect(page.locator('#summary')).toContainText('0 not finished', { timeout: 1_000 });

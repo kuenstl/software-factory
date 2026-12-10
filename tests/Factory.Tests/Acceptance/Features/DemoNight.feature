@@ -1,47 +1,50 @@
 Feature: A night of the factory
-  Plan runs for approved specs, let the scheduler run them, guard and verify
+  Start runs for approved plans, let the scheduler run them, guard and verify
   the patches, open pull requests, and read the morning report.
 
   Background:
     Given the factory runs in demo mode
-    And ACME-101 and ACME-102 are refined and approved
+    And ACME-101 and ACME-102 are refined and planned
 
   @REQ-003
   Scenario: Two prompt versions of one ticket become an A/B pair
-    When I plan ACME-101 with implement-ticket v1 and v2 to start now
+    When I start ACME-101 with implement-ticket v1 and v2
     Then 2 runs are planned in one experiment group
     And each run records the commit of factory/
 
   @REQ-003
-  Scenario: A ticket without an approved spec cannot be planned
-    When I try to plan ACME-103 with implement-ticket v2 to start now
-    Then planning is refused because "ACME-103 has no approved refinement"
+  Scenario: A ticket without an approved plan cannot be started
+    When I try to start ACME-103 with implement-ticket v2
+    Then starting is refused because "ACME-103 has no approved plan"
+
+  @REQ-003 @REQ-034
+  Scenario: An approved spec without an approved plan cannot be started
+    Given ACME-104 is refined and approved
+    When I try to start ACME-104 with implement-ticket v2
+    Then starting is refused because "ACME-104 has no approved plan"
 
   @REQ-003
-  Scenario: The planner shows the night against its limit
-    When I plan ACME-101 with implement-ticket v1 and v2 to start now
+  Scenario: The page shows the night against its limit
+    When I start ACME-101 with implement-ticket v1 and v2
     Then the budget for tonight shows 2 of 12 runs and 800000 tokens
 
   @REQ-004
-  Scenario: Runs for tonight wait for the night window
+  Scenario: A run starts outside the night window
     Given the time is 15:00
-    When I plan ACME-101 with implement-ticket v2 for tonight
-    And the scheduler ticks
-    Then the run is still planned
-    When the time is 22:05
+    When I start ACME-101 with implement-ticket v2
     And the scheduler ticks
     Then the run has finished
 
   @REQ-004
   Scenario: The scheduler runs at most the parallel limit per tick
-    When I plan ACME-101 with implement-ticket v1 and v2 to start now
-    And I plan ACME-102 with implement-ticket v1 to start now
+    When I start ACME-101 with implement-ticket v1 and v2
+    And I start ACME-102 with implement-ticket v1
     And the scheduler ticks
     Then 2 runs have finished and 1 is still planned
 
   @REQ-005 @REQ-013
   Scenario: A good run becomes a pull request, linked in Jira, with its scenario score
-    When I plan ACME-101 with implement-ticket v2 to start now
+    When I start ACME-101 with implement-ticket v2
     And the scheduler ticks
     Then the run succeeded with 3 of 3 hidden scenarios passed
     And Bitbucket has a pull request "ACME-101: Night mode lowers the target temperature (run 1)" from factory/ACME-101-1
@@ -51,15 +54,15 @@ Feature: A night of the factory
 
   @REQ-012
   Scenario: A patch that skips a test is rejected and nothing is pushed
-    When I plan ACME-102 with implement-ticket v2 to start now
+    When I start ACME-102 with implement-ticket v2
     And the scheduler ticks
     Then the run is rejected because it "adds a skip or ignore"
     And Bitbucket has no pull request
 
   @REQ-006 @REQ-012 @REQ-013
   Scenario: The morning report of a demo night
-    When I plan ACME-101 with implement-ticket v1 and v2 to start now
-    And I plan ACME-102 with implement-ticket v2 to start now
+    When I start ACME-101 with implement-ticket v1 and v2
+    And I start ACME-102 with implement-ticket v2
     And the scheduler ticks
     And the scheduler ticks
     Then the morning report lists 3 runs
