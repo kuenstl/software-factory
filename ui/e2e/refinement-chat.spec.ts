@@ -59,6 +59,24 @@ test('RefinementChat_WhileTheReplyIsPending_ShouldShowTheAnswerAndThatTheAgentTh
   await expect(page.locator('#answer')).toBeInViewport();
 });
 
+test('RefinementChat_WhenTheConversationIsLongerThanTheWindow_ShouldKeepTheHeadAndTheAnswerBoxInView', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/refinement/ACME-107');
+  await expect(page.locator(messages)).toHaveCount(5);
+  // The conversation scrolls on its own; the window does not.
+  const column = page.locator('.main');
+  await expect.poll(() => column.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  await column.evaluate((e) => (e.scrollTop = 0));
+  await expect(page.locator(messages).first()).toBeInViewport();
+  await expect(page.locator('#answer')).toBeInViewport();
+  await column.evaluate((e) => (e.scrollTop = e.scrollHeight));
+  await expect(page.locator(messages).last()).toBeInViewport();
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+  await expect(page.getByRole('list', { name: 'Steps' })).toBeInViewport();
+  await expect(page.locator('#answer')).toBeInViewport();
+  expect(await page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight)).toBe(0);
+});
+
 test('StartOver_WhenCancelled_ShouldKeepTheConversation', async ({ page }) => {
   await page.goto('/refinement/ACME-107');
   await page.getByRole('button', { name: 'Start over' }).click();
@@ -74,4 +92,12 @@ test('StartOver_WhenConfirmed_ShouldBeginAgain', async ({ page }) => {
   await page.getByRole('button', { name: 'Start over' }).click();
   await page.getByRole('dialog', { name: 'Start over?' }).getByRole('button', { name: 'Start over' }).click();
   await expect(page.locator(messages)).toHaveCount(1);
+});
+
+test('RefinementChat_WhenTheConversationIsShort_ShouldShowTheAnswerBoxAtTheBottomOfTheWindow', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  await expect(page.locator(messages)).toHaveCount(1);
+  const composer = await page.locator('.composer').boundingBox();
+  const height = page.viewportSize()!.height;
+  expect(Math.round(composer!.y + composer!.height)).toBe(height);
 });
