@@ -1,7 +1,7 @@
 <script lang="ts">
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
-  import GitterwerkMark from '#lib/components/GitterwerkMark.svelte';
+  import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { lines, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import type { Refinement, ReplyResponse } from '#lib/types.ts';
@@ -222,7 +222,7 @@
         {#each refinement.messages as message, i (i)}
           {@const agent = message.from === 'Agent'}
           <li class="message {agent ? 'agent' : 'you'}">
-            {#if agent}<span class="avatar" aria-hidden="true"><GitterwerkMark /></span>{/if}
+            {#if agent}<span class="avatar" aria-hidden="true"><FactoryMark /></span>{/if}
             <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
             <p>{message.text}</p>
           </li>
@@ -232,7 +232,7 @@
         <div class="pending" id="pending">
           <div class="message you"><span class="sr-only">You:</span><p>{pending}</p></div>
           <div class="message agent thinking" role="status">
-            <span class="avatar" aria-hidden="true"><GitterwerkMark /></span>
+            <span class="avatar" aria-hidden="true"><FactoryMark /></span>
             <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
           </div>
         </div>
