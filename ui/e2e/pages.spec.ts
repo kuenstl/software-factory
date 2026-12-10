@@ -11,7 +11,7 @@ test('Navigation_WhenEveryLinkIsFollowed_ShouldOpenEachPageOfTheUi', async ({ pa
   const pages: [link: RegExp, heading: string][] = [
     [/^Refine/, 'Refine'],
     [/^Plan/, 'Plan'],
-    [/^Morning report/, 'Morning report'],
+    [/^Implementation/, 'Implementation'],
     [/^Review/, 'Review'],
     [/^Station times/, 'Station times'],
     [/^Health & settings/, 'Health & settings'],

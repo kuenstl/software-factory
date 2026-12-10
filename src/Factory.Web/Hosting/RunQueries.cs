@@ -22,9 +22,11 @@ public sealed class RunQueries(IDbContextFactory<FactoryDbContext> contexts, Run
     var chosen = night ?? await LatestNightAsync(db, ct);
     var runs = await db.Runs.AsNoTracking().Include(r => r.Result).Where(r => r.Night == chosen).ToListAsync(ct);
     // Runs of report-level run types (REQ-024 autonomy) list findings instead of a pull request.
-    var reportRunTypes = (await config.LoadAsync(ct)).Config?.RunTypes.Values
-      .Where(t => t.Autonomy == Factory.Core.Configuration.Autonomy.Report).Select(t => t.Name).ToHashSet() ?? [];
-    return MorningReport.Build(chosen, runs, reportRunTypes);
+    var runTypes = (await config.LoadAsync(ct)).Config?.RunTypes.Values.ToList() ?? [];
+    var reportRunTypes = runTypes.Where(t => t.Autonomy == Factory.Core.Configuration.Autonomy.Report).Select(t => t.Name).ToHashSet();
+    // The budget as factory/ sets it now, not when the run ran (REQ-006 business rules).
+    var tokenBudgets = runTypes.ToDictionary(t => t.Name, t => t.Budget.MaxTokens);
+    return MorningReport.Build(chosen, runs, reportRunTypes, tokenBudgets);
   }
 
   /// <summary>Time per station over all finished runs, and the bottleneck (REQ-023).</summary>

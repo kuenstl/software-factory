@@ -88,7 +88,7 @@ public class AttentionTests
 
     var item = Assert.Single(Collect(runs: [run]));
 
-    Assert.Equal((Stage.MorningReport, "run 7", $"ACME-101 · {why}", 7), (item.Stage!.Value, item.Subject, item.Detail, item.RunId!.Value));
+    Assert.Equal((Stage.Implement, "run 7", $"ACME-101 · {why}", 7), (item.Stage!.Value, item.Subject, item.Detail, item.RunId!.Value));
   }
 
   [Fact]

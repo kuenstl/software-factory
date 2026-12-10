@@ -17,7 +17,7 @@ As a developer, I want the overview to list what needs me, grouped by the four s
    - an approved refinement without a plan → stage II, "Write plan" (REQ-034);
    - a plan in state Drafted → stage II, "Review plan";
    - an approved plan whose ticket has no run → stage II, "Start a run";
-   - a run that ended Failed or Rejected, or whose result is Blocked → stage III, "Read the report";
+   - a run that ended Failed or Rejected, or whose result is Blocked → stage III, "Read the report" (the morning report is stage III's page);
    - a pull request with open review findings → stage IV, "Decide on N findings" (one item per pull request);
    - an invalid factory configuration → "Fix factory/" with the number of problems, listed first.
 3. Items are ordered: configuration first, then by stage I to IV, then by ticket key or run id.
@@ -27,7 +27,7 @@ As a developer, I want the overview to list what needs me, grouped by the four s
 
 ### Business rules
 
-- Stages: I Refine, II Plan, III Morning report, IV Review; the numbering follows the order of the factory's workflow.
+- Stages: I Refine, II Plan, III Implementation, IV Review; the numbering follows the order of the factory's workflow. Stage III is named after the station it covers, the unattended runs; its page is the morning report of a night (REQ-006).
 - State is never shown by colour alone: every marker carries a text label.
 
 ### Out of scope
