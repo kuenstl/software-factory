@@ -7,7 +7,7 @@ public enum Stage
 {
   Refine = 1,
   Plan = 2,
-  MorningReport = 3,
+  Implement = 3,
   Review = 4,
 }
 
@@ -49,7 +49,7 @@ public static class Attention
   {
     Stage.Refine => ("I", "Refine"),
     Stage.Plan => ("II", "Plan"),
-    Stage.MorningReport => ("III", "Morning report"),
+    Stage.Implement => ("III", "Implementation"),
     Stage.Review => ("IV", "Review"),
     _ => throw new ArgumentOutOfRangeException(nameof(stage)),
   };
@@ -95,7 +95,7 @@ public static class Attention
     foreach (var run in runList.Where(NeedsReading).OrderBy(r => r.Id))
     {
       var why = run.Result?.Status == ExecutionStatus.Blocked ? "Blocked with open questions" : $"Ended {run.Status.ToString().ToLowerInvariant()}";
-      items.Add(new AttentionItem(AttentionKind.ReadReport, Stage.MorningReport, $"run {run.Id}", $"{run.TicketKey} · {why}", "Read the report", run.TicketKey, run.Id));
+      items.Add(new AttentionItem(AttentionKind.ReadReport, Stage.Implement, $"run {run.Id}", $"{run.TicketKey} · {why}", "Read the report", run.TicketKey, run.Id));
     }
 
     foreach (var pullRequest in findings

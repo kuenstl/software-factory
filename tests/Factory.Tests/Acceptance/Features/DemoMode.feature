@@ -22,7 +22,7 @@ Feature: Demo mode
   Scenario: The navigation names every workflow stage
     Given the factory runs in demo mode
     When I open the overview page
-    Then the navigation has the stages I Refine, II Plan, III Morning report and IV Review
+    Then the navigation has the stages I Refine, II Plan, III Implementation and IV Review
 
   Scenario: The ticket sync is recorded in the audit log
     Given the factory runs in demo mode
