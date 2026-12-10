@@ -10,12 +10,16 @@ namespace Factory.Executors.Copilot;
 /// agent work under the run's <see cref="ToolPolicy"/>, budget and timeout,
 /// collects the patch, runs the test command and reads the run report.
 /// Holds no Jira, Bitbucket or TeamCity token and never pushes (QUAL-001).
+/// The runtime decides which model provider runs the agent: the Copilot SDK
+/// (<see cref="CopilotSdkRuntime"/>, executor <c>copilot-sdk</c>) or Claude
+/// (<see cref="Claude.ClaudeRuntime"/>, executor <c>claude</c>, ADR-0039).
 /// </summary>
-public sealed class CopilotSdkExecutor(IAgentRuntime runtime, CopilotSdkOptions options, TimeProvider time) : IExecutor
+/// <param name="name">The executor's name, as runs and the run planner name it.</param>
+public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions options, TimeProvider time, string name = CopilotSdkExecutor.ExecutorName) : IExecutor
 {
   public const string ExecutorName = "copilot-sdk";
 
-  public string Name => ExecutorName;
+  public string Name => name;
 
   /// <summary>The test command, and the clone and the patch collection (git, five minutes each).</summary>
   public TimeSpan Overhead => options.TestTimeout + TimeSpan.FromMinutes(10);

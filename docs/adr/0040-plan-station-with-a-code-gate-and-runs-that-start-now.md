@@ -1,4 +1,4 @@
-# ADR-0039: Station 2 writes a reviewed plan behind a code gate, and runs start now
+# ADR-0040: Station 2 writes a reviewed plan behind a code gate, and runs start now
 
 - **Status:** Accepted
 - **Date:** 2026-12-09

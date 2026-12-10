@@ -117,7 +117,7 @@ public sealed record RunDto(int Id, string TicketKey, string RunType, string Pro
     new(run.Id, run.TicketKey, run.RunType, run.PromptVersion, run.Executor, run.Status, run.NotBefore is null, run.ExperimentGroup is not null);
 }
 
-/// <summary>New runs; they start now and the server picks the night they count toward (ADR-0039).</summary>
+/// <summary>New runs; they start now and the server picks the night they count toward (ADR-0040).</summary>
 public sealed record PlanRunsRequest(IReadOnlyList<string> TicketKeys, string RunType, IReadOnlyList<string> PromptVersions, string Executor);
 
 public sealed record PlanRunsResponse(bool Accepted, IReadOnlyList<string> Problems, IReadOnlyList<RunDto> Runs);

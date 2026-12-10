@@ -138,7 +138,7 @@ public sealed class NightRunner(
   }
 
   /// <summary>
-  /// Runs are due at once (REQ-004 AC4, ADR-0039). Only a run planned for the night window before
+  /// Runs are due at once (REQ-004 AC4, ADR-0040). Only a run planned for the night window before
   /// runs started now, with <see cref="Run.NotBefore"/> set, still waits for its window.
   /// </summary>
   public static bool IsDue(Run run, DateTimeOffset localNow, NightWindow window) =>

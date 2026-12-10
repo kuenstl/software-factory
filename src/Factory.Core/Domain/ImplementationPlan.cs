@@ -19,7 +19,7 @@ public enum TaskSize
 }
 
 /// <summary>
-/// The implementation plan of one approved refinement (REQ-034, ADR-0039): the research
+/// The implementation plan of one approved refinement (REQ-034, ADR-0040): the research
 /// findings, the tasks and the texts the plan review checks. It never holds a hidden scenario.
 /// </summary>
 public class ImplementationPlan

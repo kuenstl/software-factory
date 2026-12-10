@@ -18,6 +18,7 @@ using Factory.Core.Review;
 using Factory.Core.Secrets;
 using Factory.Core.Verification;
 using Factory.Executors.BuildAgent;
+using Factory.Executors.Claude;
 using Factory.Executors.Copilot;
 using Factory.Executors.Fake;
 using Factory.Executors.Verification;
@@ -84,19 +85,43 @@ public static class FactoryServiceCollectionExtensions
     services.AddSingleton<IPatchedFiles, GitPatchedFiles>();
     services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, mirrorFolder.Path));
 
-    // The Copilot SDK executor (REQ-014), in any mode, when configured. It gets the secret
-    // provider only for the Copilot token; it never sees Jira, Bitbucket or TeamCity tokens.
+    // The agent executors on this machine (REQ-014): Copilot SDK ("copilot-sdk") and Claude
+    // ("claude", ADR-0039), in any mode, each when configured; a run names the one it uses.
+    // They get the secret provider only for their own credential (the Copilot token, the
+    // Anthropic API key); they never see Jira, Bitbucket or TeamCity tokens (QUAL-001).
     var copilot = configuration.GetSection(CopilotSdkOptions.Section).Get<CopilotSdkOptions>() ?? new CopilotSdkOptions();
+    var claude = configuration.GetSection(ClaudeOptions.Section).Get<ClaudeOptions>() ?? new ClaudeOptions();
     if (copilot.Enabled)
     {
       services.AddSingleton(new GuardedSecret(copilot.TokenSecret));
-      services.AddSingleton<IRefinementAgent>(sp => new CopilotRefinementAgent(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
-      services.AddSingleton<IPlanningAgent>(sp => new CopilotPlanningAgent(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
       services.AddSingleton(copilot);
-      services.AddSingleton<IAgentRuntime, CopilotSdkRuntime>();
-      services.AddSingleton<IExecutor, CopilotSdkExecutor>();
-      services.AddSingleton<IHunkReviewer>(sp => new CopilotHunkReviewer(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
+      services.AddSingleton<CopilotSdkRuntime>();
+      services.AddSingleton<IExecutor>(sp => new CopilotSdkExecutor(sp.GetRequiredService<CopilotSdkRuntime>(), copilot, sp.GetRequiredService<TimeProvider>()));
     }
+
+    if (claude.Enabled)
+    {
+      if (claude.Effort is { } effort)
+      {
+        ClaudeRuntime.EffortOf(effort); // a misspelt effort stops the start, not the first run
+      }
+
+      services.AddSingleton(new GuardedSecret(claude.ApiKeySecret));
+      services.AddSingleton(claude);
+      services.AddSingleton<ClaudeRuntime>();
+      services.AddSingleton<IExecutor>(sp => new CopilotSdkExecutor(sp.GetRequiredService<ClaudeRuntime>(), claude, sp.GetRequiredService<TimeProvider>(), ClaudeRuntime.ExecutorName));
+    }
+
+    // The refinement chat, the planning agent (REQ-034) and the review use one agent: Copilot when it is enabled, else Claude.
+    if (copilot.Enabled || claude.Enabled)
+    {
+      AgentOptions chat = copilot.Enabled ? copilot : claude;
+      IAgentRuntime Runtime(IServiceProvider sp) => copilot.Enabled ? sp.GetRequiredService<CopilotSdkRuntime>() : sp.GetRequiredService<ClaudeRuntime>();
+      services.AddSingleton<IRefinementAgent>(sp => new CopilotRefinementAgent(Runtime(sp), chat, sourceRepository));
+      services.AddSingleton<IPlanningAgent>(sp => new CopilotPlanningAgent(Runtime(sp), chat, sourceRepository));
+      services.AddSingleton<IHunkReviewer>(sp => new CopilotHunkReviewer(Runtime(sp), chat, sourceRepository));
+    }
+
     return services;
   }
 
@@ -132,7 +157,7 @@ public static class FactoryServiceCollectionExtensions
   /// <summary>
   /// Real mode (REQ-031, ADR-0033): the real Jira client, the configured source control and build
   /// server clients and the source mirror (<see cref="AddFactoryConnectors"/>, REQ-032, REQ-033), tokens straight from the
-  /// protected store, and the Copilot agent registered by <see cref="AddFactoryCore"/>. No fake,
+  /// protected store, and the Copilot or Claude agent registered by <see cref="AddFactoryCore"/>. No fake,
   /// canned agent or demo sign-in. A setup <see cref="RealMode"/> refuses stops the start.
   /// </summary>
   public static IServiceCollection AddFactoryProduction(this IServiceCollection services, IConfiguration configuration)
@@ -140,6 +165,7 @@ public static class FactoryServiceCollectionExtensions
     RealMode.EnsureCanStart(
       Bind<FactoryOptions>(configuration, FactoryOptions.Section),
       Bind<CopilotSdkOptions>(configuration, CopilotSdkOptions.Section),
+      Bind<ClaudeOptions>(configuration, ClaudeOptions.Section),
       Bind<BuildAgentExecutorOptions>(configuration, BuildAgentExecutorOptions.Section));
     services.AddSingleton<ISecretProvider>(sp => sp.GetRequiredService<SecretStoreProvider>().Store);
     services.AddFactoryConnectors(configuration);

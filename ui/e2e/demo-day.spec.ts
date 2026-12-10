@@ -54,7 +54,9 @@ test('Example_WhenItLacksGivenWhenThen_ShouldShowTheRefusalInThePage', async () 
 
   await page.locator('#answer').fill('it should reject 40 degrees');
   await page.getByRole('button', { name: 'Send' }).click();
-  await expect(page.getByRole('alert')).toContainText('Given');
+  // The agent explains the form in its reply; the note under the answer box does not repeat it (REQ-002 AC14).
+  await expect(page.locator('#messages > li.agent').last()).toContainText('Given');
+  await expect(page.getByRole('alert')).toHaveText('Not sent: see the agent’s reply above.');
   await expect(page.locator('#answer')).toHaveValue('it should reject 40 degrees');
 });
 

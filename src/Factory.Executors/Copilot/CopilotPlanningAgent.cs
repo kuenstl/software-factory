@@ -8,13 +8,13 @@ using Factory.Core.Planning;
 namespace Factory.Executors.Copilot;
 
 /// <summary>
-/// The planning agent backed by Copilot sessions (REQ-034, ADR-0039). Research, plan and split
+/// The planning agent backed by agent sessions on Copilot or Claude (REQ-034, ADR-0040). Research, plan and split
 /// are each one fresh session in the local source repository under a read-only tool policy;
 /// the agent answers with one JSON object. Ticket and spec are delimited as untrusted data
 /// (QUAL-004); the agent never gets a hidden scenario (QUAL-002).
 /// </summary>
 /// <remarks>UNVERIFIED: needs a Copilot login; checked by hand like the refinement agent (docs/copilot-executor.md).</remarks>
-public sealed class CopilotPlanningAgent(IAgentRuntime runtime, CopilotSdkOptions options, string sourceRepository) : IPlanningAgent
+public sealed class CopilotPlanningAgent(IAgentRuntime runtime, AgentOptions options, string sourceRepository) : IPlanningAgent
 {
   private static readonly RunManifest ReadOnly = new(
     0, "", "planning", "", AllowedTools: ["read"], DeniedTools: [], ProtectedPaths: [], TestCommand: "",

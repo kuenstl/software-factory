@@ -4,7 +4,7 @@ using Factory.Web.Hosting;
 
 namespace Factory.Web.Api;
 
-/// <summary>Station 2: the plans of approved specs and their review (REQ-034, ADR-0039).</summary>
+/// <summary>Station 2: the plans of approved specs and their review (REQ-034, ADR-0040).</summary>
 internal static class PlanEndpoints
 {
   public static void MapPlanEndpoints(this RouteGroupBuilder api)

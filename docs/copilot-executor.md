@@ -56,13 +56,45 @@ in `docs/api-notes.md` can be closed.
 It then appears on the health page next to `fake`, and the refinement chat uses a Copilot agent (read-only in the source repository) instead of the demo agent. The scheduler starts runs
 on it from milestone 6.
 
+## Claude instead of, or next to, Copilot (ADR-0039)
+
+The same executor runs on Claude when `Factory:Executors:Claude:Enabled` is true. It
+appears as `claude` next to `copilot-sdk`; a run names the one it uses. Store the Anthropic
+API key as the secret `anthropic-api-key` (`dotnet run --project src/Factory.Web -- secrets set anthropic-api-key`;
+development: `FACTORY_SECRET_ANTHROPIC_API_KEY`). It must be stored: the runtime uses no
+`ANTHROPIC_API_KEY` and no `ant auth login` profile, so the outbound leak check always
+knows the key in use.
+
+```json
+"Factory": {
+  "Executors": {
+    "Claude": { "Enabled": true, "Model": "claude-opus-5-5", "Effort": "high", "ApiKeySecret": "anthropic-api-key" }
+  }
+}
+```
+
+Further settings: `ReviewSecondPassModel`, `MaxTokens` (16000; requests are not
+streamed), `MaxTurns` (200), `CommandTimeout` (10 minutes), `TestTimeout`. The refinement
+chat and the review use Copilot when it is enabled, else Claude.
+
+Claude gets only the factory's tools: `read_file`, `list_directory`, `write_file`,
+`edit_file` and `run_command`. Each call is decided by `ToolPolicy` first; the runtime runs
+it only when allowed and otherwise tells Claude why. Commands are split as a POSIX shell
+quotes them, the policy decides on the resulting words, and they run without a shell; a
+program path such as `./build.sh` is the workspace's file. The token budget counts input,
+cache-write and output tokens, not cache reads.
+
+Manual check: enable only Claude, store a key, and plan an ACME-101 run on `claude` in demo
+mode with the demo repository as `Factory:SourceRepository`. Check the trajectory as above,
+and that `dotnet test` in the run does not see `ANTHROPIC_API_KEY` or the stored key.
+
 ## How a run is contained
 
 - The workspace is a fresh clone of a **local** source repository the
   orchestrator keeps in sync; the executor never talks to Bitbucket.
 - The bundle sits read-only in `.factory/bundle/`; the agent writes
   `.factory/run-report.md`. Git ignores `.factory/`, so neither reaches the patch.
-- Every permission request goes through `ToolPolicy`. It denies, whatever
+- Every permission request (Copilot) or tool call (Claude) goes through `ToolPolicy`. It denies, whatever
   `run-types.yaml` says: URL fetches, MCP and unknown tools, network commands,
   `git` commands that reach a remote, commands that chain, pipe, redirect or
   substitute, reads and writes outside the workspace, writes under protected

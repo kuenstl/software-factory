@@ -2,7 +2,7 @@
 
 - **Status:** Implemented
 - **Milestone:** 6
-- **Rationale:** Developers decide what the factory works on; an approved plan starts at once (ADR-0039).
+- **Rationale:** Developers decide what the factory works on; an approved plan starts at once (ADR-0040).
 
 ### User story
 
@@ -10,7 +10,7 @@ As a developer, I want to start runs for approved plans, so that the factory wor
 
 ### Acceptance criteria
 
-1. The user selects tickets with an approved plan (REQ-034), a run type, one or more prompt versions and an executor, and starts the runs. Runs start as soon as a slot is free; there is no schedule to choose (ADR-0039).
+1. The user selects tickets with an approved plan (REQ-034), a run type, one or more prompt versions and an executor, and starts the runs. Runs start as soon as a slot is free; there is no schedule to choose (ADR-0040).
 2. A/B: the same ticket with two prompt versions becomes two runs that are compared in the morning report.
 3. The page shows the expected budget against the nightly limit from `factory/budgets.yaml`.
 4. Only tickets with an approved plan can be started, except for run types at autonomy `report` (REQ-024 AC4). A run records the approved plan it was started with.
@@ -28,7 +28,7 @@ As a developer, I want to start runs for approved plans, so that the factory wor
 ### Out of scope
 
 - Starting runs for tickets without an approved plan, except report-level runs (REQ-024).
-- Scheduling a run for later; every run starts now (ADR-0039).
+- Scheduling a run for later; every run starts now (ADR-0040).
 
 ### Open questions
 

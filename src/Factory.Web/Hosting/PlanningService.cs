@@ -25,7 +25,7 @@ public sealed record PlanView(Refinement Refinement, ImplementationPlan? Plan)
 }
 
 /// <summary>
-/// Station 2 (REQ-034, ADR-0039): writes a plan from an approved refinement with two agent
+/// Station 2 (REQ-034, ADR-0040): writes a plan from an approved refinement with two agent
 /// sessions (research, then plan), saves a person's edits, splits a task, and approves a plan
 /// once the five checks pass. The agent never gets the refinement itself, so no hidden scenario.
 /// </summary>

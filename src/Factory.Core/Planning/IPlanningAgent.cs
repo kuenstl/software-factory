@@ -24,7 +24,7 @@ public sealed record PlanProposal(
   IReadOnlyList<string> OpenQuestions);
 
 /// <summary>
-/// Extension point: the planning agent of Station 2 (REQ-034, ADR-0039). Each call is one
+/// Extension point: the planning agent of Station 2 (REQ-034, ADR-0040). Each call is one
 /// fresh session, so research, plan and split do not share a long context. Implementations:
 /// the demo agent with fixed plans, and the Copilot agent, which may read the repository
 /// (read-only) and has no network or write tools.

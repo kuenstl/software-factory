@@ -1,5 +1,6 @@
 using Factory.Core;
 using Factory.Executors.BuildAgent;
+using Factory.Executors.Claude;
 using Factory.Executors.Copilot;
 
 namespace Factory.Web.Hosting;
@@ -12,7 +13,7 @@ namespace Factory.Web.Hosting;
 public static class RealMode
 {
   /// <summary>The problems of a real-mode setup; empty when it may start.</summary>
-  public static IReadOnlyList<string> Problems(FactoryOptions factory, CopilotSdkOptions copilot, BuildAgentExecutorOptions buildAgent)
+  public static IReadOnlyList<string> Problems(FactoryOptions factory, CopilotSdkOptions copilot, ClaudeOptions claude, BuildAgentExecutorOptions buildAgent)
   {
     var problems = new List<string>();
     if (factory.Hosting == FactoryHosting.Laptop)
@@ -25,9 +26,9 @@ public static class RealMode
       problems.Add("Factory:Secrets=Environment is for development only; use Factory:Secrets=Protected and store the tokens with `Factory.Web secrets set <name>`");
     }
 
-    if (!copilot.Enabled)
+    if (!copilot.Enabled && !claude.Enabled)
     {
-      problems.Add("Factory:Executors:CopilotSdk:Enabled is false, but the refinement chat and the review need the Copilot agent");
+      problems.Add("Neither Factory:Executors:CopilotSdk:Enabled nor Factory:Executors:Claude:Enabled is true, but the refinement chat and the review need an agent (ADR-0039)");
     }
 
     if (factory.Hosting == FactoryHosting.Desktop && buildAgent.Enabled)
@@ -39,9 +40,9 @@ public static class RealMode
   }
 
   /// <summary>Throws when <see cref="Problems"/> names any.</summary>
-  public static void EnsureCanStart(FactoryOptions factory, CopilotSdkOptions copilot, BuildAgentExecutorOptions buildAgent)
+  public static void EnsureCanStart(FactoryOptions factory, CopilotSdkOptions copilot, ClaudeOptions claude, BuildAgentExecutorOptions buildAgent)
   {
-    var problems = Problems(factory, copilot, buildAgent);
+    var problems = Problems(factory, copilot, claude, buildAgent);
     if (problems.Count > 0)
     {
       throw new InvalidOperationException(

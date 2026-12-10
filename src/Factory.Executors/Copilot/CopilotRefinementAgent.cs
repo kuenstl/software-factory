@@ -13,7 +13,7 @@ namespace Factory.Executors.Copilot;
 /// untrusted data (QUAL-004).
 /// </summary>
 /// <remarks>UNVERIFIED: needs a Copilot login; checked by hand like the executor (docs/copilot-executor.md).</remarks>
-public sealed class CopilotRefinementAgent(IAgentRuntime runtime, CopilotSdkOptions options, string sourceRepository) : IRefinementAgent
+public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions options, string sourceRepository) : IRefinementAgent
 {
   private static readonly RunManifest ReadOnly = new(
     0, "", "refinement", "", AllowedTools: ["read"], DeniedTools: [], ProtectedPaths: [], TestCommand: "",

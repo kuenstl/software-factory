@@ -42,7 +42,7 @@ public class Run
 
   public RunStatus Status { get; set; }
 
-  /// <summary>Earliest start; <c>null</c> means "start now". No longer set: every run starts now (ADR-0039).</summary>
+  /// <summary>Earliest start; <c>null</c> means "start now". No longer set: every run starts now (ADR-0040).</summary>
   public DateTimeOffset? NotBefore { get; set; }
 
   /// <summary>The night the run belongs to; groups runs in the morning report.</summary>

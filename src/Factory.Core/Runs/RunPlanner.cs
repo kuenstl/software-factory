@@ -3,7 +3,7 @@ using Factory.Core.Domain;
 
 namespace Factory.Core.Runs;
 
-/// <summary>What the user asks for when starting runs (REQ-003 AC1). Every run starts now (ADR-0039).</summary>
+/// <summary>What the user asks for when starting runs (REQ-003 AC1). Every run starts now (ADR-0040).</summary>
 /// <param name="Night">The night the runs count toward (REQ-003 AC5).</param>
 public sealed record PlanRequest(
   IReadOnlyList<string> TicketKeys,
