@@ -12,7 +12,8 @@ using Microsoft.Extensions.Options;
 namespace Factory.Web.Hosting;
 
 /// <summary>A factory pull request on the review board with its latest review and findings.</summary>
-public sealed record BoardEntry(PullRequest PullRequest, PullRequestReview? Review, IReadOnlyList<ReviewFinding> Findings);
+/// <param name="Run">The night run that opened the pull request, if the factory still knows it (REQ-026 AC10).</param>
+public sealed record BoardEntry(PullRequest PullRequest, PullRequestReview? Review, IReadOnlyList<ReviewFinding> Findings, Run? Run = null);
 
 /// <summary>
 /// The risk-based review (REQ-007): hunks with context, tiers, two reviewer
@@ -47,11 +48,13 @@ public sealed class ReviewService(
     await using var db = await contexts.CreateDbContextAsync(ct);
     var reviews = await db.PullRequestReviews.AsNoTracking().Where(r => r.ProjectKey == Repo.ProjectKey && r.RepositorySlug == Repo.Slug && ids.Contains(r.PullRequestId)).ToListAsync(ct);
     var findings = await db.ReviewFindings.AsNoTracking().Where(f => f.ProjectKey == Repo.ProjectKey && f.RepositorySlug == Repo.Slug && ids.Contains(f.PullRequestId)).ToListAsync(ct);
+    var runs = await db.Runs.AsNoTracking().Include(r => r.Result).Where(r => r.Result!.PullRequestId != null && ids.Contains(r.Result.PullRequestId!.Value)).ToListAsync(ct);
     return pullRequests
       .Select(p => new BoardEntry(
         p,
         reviews.FirstOrDefault(r => r.PullRequestId == p.Id),
-        findings.Where(f => f.PullRequestId == p.Id).OrderBy(f => f.HunkIndex).ThenBy(f => f.Line).ToList()))
+        findings.Where(f => f.PullRequestId == p.Id).OrderBy(f => f.HunkIndex).ThenBy(f => f.Line).ToList(),
+        runs.FirstOrDefault(r => r.Result!.PullRequestId == p.Id && r.Result.Branch == p.FromBranch)))
       .ToList();
   }
 

@@ -203,12 +203,18 @@ public sealed record ExperimentDto(string Group, string TicketKey, IReadOnlyList
 public sealed record SuggestionDto(string TicketKey, int RunId, string Question, string Target);
 
 /// <summary>An open factory pull request on the review board (REQ-007).</summary>
-public sealed record BoardEntryDto(int PullRequestId, string Title, string FromBranch, string ToBranch, ReviewDto? Review, IReadOnlyList<FindingDto> Findings)
+/// <param name="TicketKey">The ticket of the run that opened it, so the board groups the runs of one ticket (REQ-026 AC10); <c>null</c> when the run is not known.</param>
+/// <param name="PromptVersion">That run's prompt version, such as <c>v1</c>; <c>null</c> when the run is not known.</param>
+/// <param name="Night">The night of that run, so the board links to its morning report; <c>null</c> when the run is not known.</param>
+public sealed record BoardEntryDto(int PullRequestId, string Title, string FromBranch, string ToBranch, ReviewDto? Review, IReadOnlyList<FindingDto> Findings, string? TicketKey = null, string? PromptVersion = null, DateOnly? Night = null)
 {
   public static BoardEntryDto From(BoardEntry entry) => new(
     entry.PullRequest.Id, entry.PullRequest.Title, entry.PullRequest.FromBranch, entry.PullRequest.ToBranch,
     entry.Review is { } r ? new ReviewDto(r.ReviewedAt, r.DroppedFindings, r.Hunks.Select(HunkDto.From).ToList()) : null,
-    entry.Findings.Select(FindingDto.From).ToList());
+    entry.Findings.Select(FindingDto.From).ToList(),
+    entry.Run?.TicketKey,
+    entry.Run?.PromptVersion,
+    entry.Run?.Night);
 }
 
 public sealed record ReviewDto(DateTimeOffset ReviewedAt, int DroppedFindings, IReadOnlyList<HunkDto> Hunks);

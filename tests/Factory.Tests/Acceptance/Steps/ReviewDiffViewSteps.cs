@@ -6,7 +6,7 @@ using Reqnroll;
 namespace Factory.Tests.Acceptance.Steps;
 
 /// <summary>
-/// Step bindings of ReviewDiffView.feature (REQ-026 AC7): the review API gives the diff view of the
+/// Step bindings of ReviewDiffView.feature (REQ-026 AC7, AC10): the review API gives the diff view of the
 /// Svelte board what it needs. The board itself is tested with Vitest (<c>ui/src/lib/diff.test.ts</c>).
 /// </summary>
 [Binding]
@@ -39,6 +39,23 @@ public sealed partial class ReviewDiffViewSteps(DemoContext demo)
       });
     }
   }
+
+  [Then("every pull request in the response names ACME-101 and the prompt version and night of its run")]
+  public async Task ThenEveryPullRequestNamesItsRun()
+  {
+    var board = await BoardAsync();
+    Assert.NotEmpty(board);
+    Assert.All(board, e =>
+    {
+      Assert.Equal("ACME-101", e.TicketKey);
+      Assert.False(string.IsNullOrEmpty(e.PromptVersion));
+      Assert.NotNull(e.Night);
+    });
+  }
+
+  [Then("the response has a pull request for implement-ticket v1 and one for v2")]
+  public async Task ThenTheResponseHasBothVersions() =>
+    Assert.Equal(["v1", "v2"], (await BoardAsync()).Select(e => e.PromptVersion!).Order());
 
   /// <summary>The new file's line numbers of a hunk's context and added lines.</summary>
   private static List<int> NewLines(string diff)
