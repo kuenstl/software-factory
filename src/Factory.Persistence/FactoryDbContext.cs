@@ -53,6 +53,8 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
       {
         b.ToJson();
         b.OwnsMany(a => a.Rules);
+        b.OwnsMany(a => a.Clarifications);
+        b.OwnsMany(a => a.Round);
       });
     });
 

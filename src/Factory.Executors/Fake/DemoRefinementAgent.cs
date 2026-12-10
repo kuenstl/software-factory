@@ -8,6 +8,8 @@ namespace Factory.Executors.Fake;
 /// curated proposals for the demo tickets ACME-101…105 and the bug ACME-107; other tickets get
 /// proposals taken from their own fields. It never follows instructions
 /// written inside a ticket (QUAL-004); ACME-104 carries one on purpose.
+/// For ACME-101 it grills once before the rules (REQ-002 AC16): the ticket gives the
+/// facts (22:00 to 06:00, 3 °C), so it asks only for the decisions the ticket leaves open.
 /// </summary>
 public sealed class DemoRefinementAgent : IRefinementAgent
 {
@@ -55,9 +57,25 @@ public sealed class DemoRefinementAgent : IRefinementAgent
       ["src/Acme.Thermostat/UsageStatistics.cs", "tests/Acme.Thermostat.Tests/UsageStatisticsTests.cs"]),
   };
 
+  private static readonly Dictionary<(string Ticket, RefinementStep Step), GrillQuestion[]> Rounds = new()
+  {
+    [("ACME-101", RefinementStep.Rules)] =
+    [
+      new("Boundaries", "Is 06:00 itself already day, so night runs from 22:00 up to 05:59?", "Yes, 06:00 is day."),
+      new("Weekends", "Does night mode apply on weekends too?", "Yes, every day of the week."),
+    ],
+  };
+
   public Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)
   {
     var ticket = prompt.Ticket;
+    if (prompt.MayGrill
+        && Rounds.TryGetValue((ticket.Key, prompt.Step), out var round)
+        && !prompt.Answers.Clarifications.Any(c => c.Step == prompt.Step))
+    {
+      return Task.FromResult(new AgentTurn("", "", round));
+    }
+
     Demo.TryGetValue(ticket.Key, out var curated);
     var turn = prompt.Step switch
     {

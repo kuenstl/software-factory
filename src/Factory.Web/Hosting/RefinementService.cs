@@ -63,6 +63,46 @@ public sealed class RefinementService(
     var refinement = await RequireAsync(db, id, ct);
     var ticket = await RequireTicketAsync(db, refinement.TicketKey, ct);
     var outcome = RefinementConversation.Answer(refinement, answer, time.GetUtcNow());
+    await ContinueAsync(refinement, ticket, outcome, ct);
+    await db.SaveChangesAsync(ct);
+    return (refinement, outcome);
+  }
+
+  /// <summary>Ends the grilling of the current step; the open round becomes open questions (REQ-002 AC19).</summary>
+  public async Task<(Refinement Refinement, ReplyOutcome Outcome)> MoveOnAsync(int id, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await RequireAsync(db, id, ct);
+    var ticket = await RequireTicketAsync(db, refinement.TicketKey, ct);
+    var outcome = RefinementConversation.MoveOn(refinement, time.GetUtcNow());
+    await ContinueAsync(refinement, ticket, outcome, ct);
+    await db.SaveChangesAsync(ct);
+    return (refinement, outcome);
+  }
+
+  /// <summary>Answers an open question in the draft; the spec's decision sections follow (REQ-002 AC20).</summary>
+  public async Task<Refinement> ResolveOpenQuestionAsync(int id, int index, string answer, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await RequireAsync(db, id, ct);
+    if (refinement.State != RefinementState.Drafted)
+    {
+      throw new RefinementRefusedException("Only a draft's open questions can be answered.");
+    }
+
+    if (index < 0 || index >= refinement.Answers.Clarifications.Count || answer.Trim().Length == 0)
+    {
+      throw new RefinementRefusedException("Write an answer to an open question, or accept its recommendation.");
+    }
+
+    RefinementDraft.ResolveOpenQuestion(refinement, index, answer);
+    await db.SaveChangesAsync(ct);
+    return refinement;
+  }
+
+  // After an accepted answer: the next round or question, or the draft once every step is answered.
+  private async Task ContinueAsync(Refinement refinement, Ticket ticket, ReplyOutcome outcome, CancellationToken ct)
+  {
     if (outcome.Accepted)
     {
       if (refinement.Step == RefinementStep.Done)
@@ -76,9 +116,6 @@ public sealed class RefinementService(
         RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
       }
     }
-
-    await db.SaveChangesAsync(ct);
-    return (refinement, outcome);
   }
 
   public async Task<Refinement> RestartAsync(int id, string user, CancellationToken ct = default)
@@ -184,7 +221,10 @@ public sealed class RefinementService(
   private async Task<AgentTurn> AskAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
   {
     var instructions = await ReadInstructionsAsync(ct);
-    return await agent.NextAsync(new RefinementPrompt(ticket, refinement.Step, refinement.Answers, RefinementConversation.CurrentRule(refinement), instructions), ct);
+    var prompt = new RefinementPrompt(
+      ticket, refinement.Step, refinement.Answers, RefinementConversation.CurrentRule(refinement), instructions,
+      RefinementConversation.MayGrill(refinement));
+    return await agent.NextAsync(prompt, ct);
   }
 
   private async Task<string> ReadInstructionsAsync(CancellationToken ct)

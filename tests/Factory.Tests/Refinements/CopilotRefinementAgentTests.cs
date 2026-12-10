@@ -81,4 +81,29 @@ public sealed class CopilotRefinementAgentTests : IDisposable
   [Fact]
   public void Parse_WhenTheJsonHasNoSuggestion_ShouldProposeNothing() =>
     Assert.Equal(new AgentTurn("Who?", ""), CopilotRefinementAgent.Parse("{\"question\": \"Who?\", \"suggestion\": 5}", Prompt()));
+
+  [Fact]
+  public void Parse_WhenTheAgentAnswersWithARound_ShouldTakeItsQuestions()
+  {
+    var turn = CopilotRefinementAgent.Parse(
+      "{\"round\": [{\"title\": \"Weekends\", \"question\": \"Also on weekends?\", \"recommendation\": \"Yes\"}, {\"title\": \"Blank\"}, 3]}", Prompt());
+
+    var question = Assert.Single(turn.Round!);
+    Assert.Equal(new GrillQuestion("Weekends", "Also on weekends?", "Yes"), question);
+  }
+
+  [Fact]
+  public void Parse_WhenTheRoundIsEmpty_ShouldTakeTheQuestion()
+  {
+    var turn = CopilotRefinementAgent.Parse("{\"question\": \"Which rules?\", \"round\": []}", Prompt());
+
+    Assert.Equal("Which rules?", turn.Question);
+    Assert.Null(turn.Round);
+  }
+
+  [Theory]
+  [InlineData(true, "\"round\": [")]
+  [InlineData(false, "Do not ask follow-up questions now")]
+  public void Prompt_WhenGrillingIsAllowedOrNot_ShouldSaySo(bool mayGrill, string expected) =>
+    Assert.Contains(expected, CopilotRefinementAgent.Prompt(Prompt() with { MayGrill = mayGrill }));
 }

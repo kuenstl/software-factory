@@ -30,14 +30,37 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await expect(page.locator('#messages > li')).toHaveCount(1);
   await expect(page.locator('#messages')).toContainText('what does this ticket change?');
 
-  // The demo agent proposes every answer; Send accepts it, until the draft is there.
+  // The demo agent proposes every answer; Send accepts it, until the draft is there. Before the
+  // rules it grills in a round of two questions; moving on keeps them open (REQ-002 AC16, AC19).
   const approve = page.getByRole('button', { name: 'Approve and write to Jira' });
   const send = page.getByRole('button', { name: 'Send' });
+  const moveOn = page.locator('#move-on');
+  let movedOn = false;
   for (let step = 0; step < 12 && (await send.isVisible()); step++) {
+    if (await moveOn.isVisible()) {
+      await expect(page.locator('#messages > li.agent').last()).toContainText('1. Boundaries:');
+      await expect(page.locator('#answer')).toHaveValue('1. yes\n2. yes');
+      const before = await page.locator('#messages > li').count();
+      await moveOn.click();
+      await expect(page.locator('#messages > li')).toHaveCount(before + 2);
+      movedOn = true;
+      continue;
+    }
+
     await acceptProposal();
   }
 
-  await expect(page.locator('#ready li')).toHaveCount(4);
+  expect(movedOn).toBe(true);
+  // The open questions block approval until each is answered (REQ-002 AC20).
+  await expect(page.locator('#ready li')).toHaveCount(5);
+  await expect(approve).toBeDisabled();
+  await expect(page.locator('#open-questions li')).toHaveCount(2);
+  for (let open = 0; open < 2; open++) {
+    await page.locator('#open-questions').getByRole('button', { name: 'Accept recommendation' }).first().click();
+    await expect(page.locator('#open-questions li')).toHaveCount(1 - open);
+  }
+
+  await expect(page.locator('#spec')).toHaveValue(/## Decisions\n\n- Boundaries: Yes, 06:00 is day\./);
   await approve.click();
   await expect(page.getByRole('heading', { level: 2, name: 'Approved spec' })).toBeVisible();
   await expect(page.getByText('Approved', { exact: true })).toBeVisible();

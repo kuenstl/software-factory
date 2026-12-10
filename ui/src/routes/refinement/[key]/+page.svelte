@@ -16,6 +16,8 @@
   let spec = $state('');
   let impactFiles = $state('');
   let subTasks = $state<string[]>([]);
+  /** What the developer types for each open question in the draft, by its index (REQ-002 AC20). */
+  let resolutions = $state<Record<number, string>>({});
   let problem = $state<string | null>(null);
   let busy = $state(false);
   /** The answer on its way to the agent, shown in the conversation until the reply is there (REQ-002 AC14). */
@@ -39,6 +41,8 @@
   const approved = $derived(refinement?.state === 'Approved');
   const suggested = $derived(refinement !== null && refinement.suggestion !== '' && answer === refinement.suggestion);
   const canSend = $derived(!busy && answer.trim() !== '');
+  const grilling = $derived((refinement?.round.length ?? 0) > 0);
+  const openQuestions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() === '') ?? []);
   const lastAgentText = $derived(refinement?.messages.findLast((m) => m.from === 'Agent')?.text ?? '');
   // A refusal the agent explained in its last turn is not said twice (REQ-002 AC14).
   const explained = $derived(problem !== null && lastAgentText.includes(problem));
@@ -82,6 +86,7 @@
     spec = next?.spec ?? '';
     impactFiles = next?.impactFiles.join('\n') ?? '';
     subTasks = next?.subTasks.map((s) => s.summary) ?? [];
+    resolutions = {};
   }
 
   /** Runs a write; reloads the page and the navigation counts when it was done, else shows why not. */
@@ -125,6 +130,16 @@
       subTasks: subTasks.map((summary, i) => ({ summary, description: current.subTasks[i]?.description ?? '' }))
     };
   }
+
+  /** Ends the grilling of this step; the open round becomes open questions (REQ-002 AC19). */
+  const moveOn = () => write(() => send('POST', `/refinements/${id()}/move-on`));
+
+  /** Answers an open question; the draft is saved first, so edits to the spec stay (REQ-002 AC20). */
+  const resolve = (index: number, text: string) =>
+    write(async () => {
+      await send('PUT', `/refinements/${id()}/draft`, draft());
+      await send('PUT', `/refinements/${id()}/open-questions/${index}`, { answer: text });
+    });
 
   const save = () => write(() => send('PUT', `/refinements/${id()}/draft`, draft()));
   const approve = () =>
@@ -170,7 +185,7 @@
     shown = JSON.stringify([ticket.key, response.refinement]);
     show(response.refinement);
     problem = response.problem;
-    answer = response.refinement.step === 'Examples' ? typed : response.refinement.suggestion;
+    answer = response.refinement.step === 'Examples' || response.refinement.round.length > 0 ? typed : response.refinement.suggestion;
   }
 </script>
 
@@ -242,7 +257,9 @@
     {#if refinement.state === 'Grilling'}
       <form class="composer" onsubmit={reply}>
         <div class="composer-head">
-          <label for="answer">{refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
+          <label for="answer">
+            {grilling ? 'Your answers, one line per question' : refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}
+          </label>
           {#if suggested}
             <span class="suggested" id="suggested" title="Send it as it is, edit it or replace it">Suggested by the agent</span>
           {/if}
@@ -261,7 +278,14 @@
         {#if problem}
           <p class="field-problem" role="alert">{explained ? 'Not sent: see the agent’s reply above.' : problem}</p>
         {/if}
-        <p class="composer-hint" id="composer-hint">Enter to send, Shift+Enter for a new line</p>
+        <div class="composer-foot">
+          <p class="composer-hint" id="composer-hint">Enter to send, Shift+Enter for a new line</p>
+          {#if grilling}
+            <button class="button quiet" type="button" id="move-on" disabled={busy} onclick={moveOn} title="The questions stay open; answer them in the draft">
+              Move on, keep them open
+            </button>
+          {/if}
+        </div>
       </form>
     {/if}
   </section>
@@ -295,6 +319,32 @@
             <li class="state" class:filled={check.met} class:bad={!check.met}>{check.label}</li>
           {/each}
         </ul>
+      {/if}
+
+      {#if !approved && openQuestions.length > 0}
+        <section class="panel open-questions" aria-labelledby="open-heading" id="open-questions">
+          <h3 id="open-heading">Open questions ({openQuestions.length})</h3>
+          <p class="hint">Answer each one before you approve; the spec lists the answers under Decisions.</p>
+          <ol>
+            {#each openQuestions as q (q.index)}
+              <li>
+                <p><strong>{q.title}</strong>{q.rule ? ` (${q.rule})` : ''}: {q.question}</p>
+                {#if q.recommendation}<p class="hint">Recommended: {q.recommendation}</p>{/if}
+                <div class="open-answer">
+                  <input id="open-{q.index}" aria-label="Answer to {q.title}" bind:value={resolutions[q.index]} disabled={busy} />
+                  <button class="button quiet" type="button" disabled={busy || !(resolutions[q.index] ?? '').trim()} onclick={() => resolve(q.index, resolutions[q.index])}>
+                    Answer
+                  </button>
+                  {#if q.recommendation}
+                    <button class="button quiet" type="button" id="accept-{q.index}" disabled={busy} onclick={() => resolve(q.index, q.recommendation)}>
+                      Accept recommendation
+                    </button>
+                  {/if}
+                </div>
+              </li>
+            {/each}
+          </ol>
+        </section>
       {/if}
 
       <div class="panel form">

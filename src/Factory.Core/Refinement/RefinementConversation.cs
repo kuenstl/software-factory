@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Factory.Core.Domain;
 
 namespace Factory.Core.Refinement;
@@ -15,9 +16,15 @@ public sealed record ReplyOutcome(bool Accepted, string? Problem = null)
 /// Pure: it records answers and moves between steps; asking the agent and
 /// saving are the caller's job.
 /// </summary>
-public static class RefinementConversation
+public static partial class RefinementConversation
 {
-  /// <summary>Records <paramref name="answer"/> for the current step and moves on, or refuses it.</summary>
+  /// <summary>At most this many grilling rounds per step, per rule in the Examples step (REQ-002 AC18).</summary>
+  public const int MaxRounds = 3;
+
+  /// <summary>Shown when a reply answers no question of the open round (REQ-002 AC17).</summary>
+  public const string RoundHint = "Answer with one numbered line per question, for example \"1. yes\" or \"2. no, only on weekdays\". \"yes\" accepts my recommendation. Or move on and keep the questions open.";
+
+  /// <summary>Records <paramref name="answer"/> for the open round or the current step and moves on, or refuses it.</summary>
   public static ReplyOutcome Answer(Domain.Refinement refinement, string answer, DateTimeOffset now)
   {
     if (refinement.State == RefinementState.Approved || refinement.Step == RefinementStep.Done)
@@ -32,6 +39,11 @@ public static class RefinementConversation
     }
 
     var answers = refinement.Answers;
+    if (answers.Round.Count > 0)
+    {
+      return AnswerRound(refinement, answer, now);
+    }
+
     switch (refinement.Step)
     {
       case RefinementStep.Idea:
@@ -80,12 +92,139 @@ public static class RefinementConversation
           ? refinement.Answers.Rules[refinement.Answers.RuleIndex].Name
           : null;
 
-  /// <summary>Records the agent's question and proposal for the current step.</summary>
+  /// <summary>Whether the agent may ask a grilling round now: no round is open and the step has rounds left.</summary>
+  public static bool MayGrill(Domain.Refinement refinement) =>
+      refinement.State == RefinementState.Grilling
+      && refinement.Step != RefinementStep.Done
+      && refinement.Answers.Round.Count == 0
+      && refinement.Answers.Rounds < MaxRounds;
+
+  /// <summary>
+  /// Records the agent's turn: a grilling round when it brings one and grilling is allowed
+  /// (REQ-002 AC16), otherwise the question and proposal for the current step.
+  /// </summary>
   public static void Ask(Domain.Refinement refinement, AgentTurn turn, DateTimeOffset now)
   {
+    var round = (turn.Round ?? []).Where(q => q.Question.Trim().Length > 0).ToList();
+    if (round.Count > 0 && MayGrill(refinement))
+    {
+      AskRound(refinement, round, now);
+      return;
+    }
+
     refinement.Messages.Add(Message(ChatAuthor.Agent, turn.Question, now));
     refinement.Suggestion = turn.Suggestion;
   }
+
+  /// <summary>
+  /// Ends the grilling of the current step (REQ-002 AC19): the open round's questions
+  /// become open questions, and no further round is asked in this step.
+  /// </summary>
+  public static ReplyOutcome MoveOn(Domain.Refinement refinement, DateTimeOffset now)
+  {
+    var answers = refinement.Answers;
+    if (refinement.State != RefinementState.Grilling || answers.Round.Count == 0)
+    {
+      return ReplyOutcome.Refused("There is no round of questions to move on from.");
+    }
+
+    var count = answers.Round.Count;
+    answers.Clarifications = [.. answers.Clarifications, .. answers.Round.Select(Copy)];
+    answers.Round = [];
+    answers.Rounds = MaxRounds;
+    refinement.Messages.Add(Message(ChatAuthor.User, count == 1 ? "Move on; keep the question open." : $"Move on; keep the {count} questions open.", now));
+    return ReplyOutcome.Ok;
+  }
+
+  private static void AskRound(Domain.Refinement refinement, IReadOnlyList<GrillQuestion> round, DateTimeOffset now)
+  {
+    var answers = refinement.Answers;
+    var rule = CurrentRule(refinement);
+    answers.Round = round
+        .Select(q => new Clarification
+        {
+          Step = refinement.Step,
+          Rule = rule,
+          Title = q.Title.Trim().Length > 0 ? q.Title.Trim() : "Question",
+          Question = q.Question.Trim(),
+          Recommendation = q.Recommendation.Trim(),
+        })
+        .ToList();
+    answers.Rounds++;
+    var lines = new List<string> { round.Count == 1 ? "Before I propose an answer, one decision:" : $"Before I propose an answer, {round.Count} decisions:", "" };
+    for (var i = 0; i < answers.Round.Count; i++)
+    {
+      var q = answers.Round[i];
+      lines.Add($"{i + 1}. {q.Title}: {q.Question}");
+      if (q.Recommendation.Length > 0)
+      {
+        lines.Add($"   Recommended: {q.Recommendation}");
+      }
+    }
+
+    lines.AddRange(["", "Answer one line per question; \"yes\" accepts my recommendation. Or move on and keep them open."]);
+    refinement.Messages.Add(Message(ChatAuthor.Agent, string.Join('\n', lines), now));
+    refinement.Suggestion = string.Join('\n', answers.Round.Select((_, i) => $"{i + 1}. yes"));
+  }
+
+  // REQ-002 AC17: numbered lines answer their question; "yes" takes the recommendation;
+  // questions left out become open questions.
+  private static ReplyOutcome AnswerRound(Domain.Refinement refinement, string answer, DateTimeOffset now)
+  {
+    var answers = refinement.Answers;
+    var given = new Dictionary<int, string>();
+    foreach (var line in Lines(answer))
+    {
+      var match = NumberedLine().Match(line);
+      if (match.Success && int.TryParse(match.Groups[1].Value, out var number) && number >= 1 && number <= answers.Round.Count && match.Groups[2].Value.Trim().Length > 0)
+      {
+        given[number - 1] = match.Groups[2].Value.Trim();
+      }
+    }
+
+    if (given.Count == 0 && answers.Round.Count == 1)
+    {
+      given[0] = answer.Trim();
+    }
+
+    if (given.Count == 0)
+    {
+      refinement.Messages.Add(Message(ChatAuthor.User, answer, now));
+      refinement.Messages.Add(Message(ChatAuthor.Agent, RoundHint, now));
+      return ReplyOutcome.Refused(RoundHint);
+    }
+
+    var asked = answers.Round.Select((q, i) =>
+    {
+      var copy = Copy(q);
+      if (given.TryGetValue(i, out var reply))
+      {
+        copy.Answer = IsYes(reply) && q.Recommendation.Length > 0 ? q.Recommendation : reply;
+      }
+
+      return copy;
+    });
+    answers.Clarifications = [.. answers.Clarifications, .. asked];
+    answers.Round = [];
+    refinement.Messages.Add(Message(ChatAuthor.User, answer, now));
+    return ReplyOutcome.Ok;
+  }
+
+  private static bool IsYes(string reply) =>
+      reply.Trim().TrimEnd('.', '!').ToLowerInvariant() is "yes" or "y" or "ok" or "okay" or "agreed" or "ja" or "j";
+
+  private static Clarification Copy(Clarification q) => new()
+  {
+    Step = q.Step,
+    Rule = q.Rule,
+    Title = q.Title,
+    Question = q.Question,
+    Recommendation = q.Recommendation,
+    Answer = q.Answer,
+  };
+
+  [GeneratedRegex(@"^\s*(?:Q\s*)?(\d+)\s*[.):\-]\s*(.*)$", RegexOptions.IgnoreCase)]
+  private static partial Regex NumberedLine();
 
   /// <summary>Back to the first step with nothing answered (REQ-002 AC12).</summary>
   public static void Restart(Domain.Refinement refinement)
@@ -109,6 +248,7 @@ public static class RefinementConversation
   private static RefinementStep Next(Domain.Refinement refinement)
   {
     var answers = refinement.Answers;
+    answers.Rounds = 0;
     switch (refinement.Step)
     {
       case RefinementStep.Idea:

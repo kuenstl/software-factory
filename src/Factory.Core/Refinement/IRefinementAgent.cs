@@ -5,19 +5,28 @@ namespace Factory.Core.Refinement;
 /// <summary>What the agent knows when it asks the next question.</summary>
 /// <param name="Instructions">The content of <c>factory/refinement/system.md</c>.</param>
 /// <param name="RuleName">The rule whose examples are asked for, in the Examples step.</param>
+/// <param name="MayGrill">Whether the agent may ask a round of follow-up questions now (REQ-002 AC16, AC18, AC19).</param>
 public sealed record RefinementPrompt(
     Ticket Ticket,
     RefinementStep Step,
     RefinementAnswers Answers,
     string? RuleName,
-    string Instructions);
+    string Instructions,
+    bool MayGrill = false);
 
-/// <summary>One turn of the agent: the question for the step and a proposed answer.</summary>
-public sealed record AgentTurn(string Question, string Suggestion);
+/// <summary>One grilling question: a short title, the question, and the answer the agent recommends.</summary>
+public sealed record GrillQuestion(string Title, string Question, string Recommendation);
+
+/// <summary>
+/// One turn of the agent: either a grilling <paramref name="Round"/> (when it is not empty and
+/// grilling is allowed), or the question for the step and a proposed answer.
+/// </summary>
+public sealed record AgentTurn(string Question, string Suggestion, IReadOnlyList<GrillQuestion>? Round = null);
 
 /// <summary>
 /// Extension point: the refinement agent (REQ-002). It fills each step of the
-/// conversation with a question and a proposal, and may read the repository
+/// conversation with a question and a proposal, may first grill the developer
+/// in rounds of numbered questions with recommended answers, and may read the repository
 /// (read-only) for the impact analysis. Implementations: the demo agent with
 /// canned proposals, and the Copilot agent.
 /// </summary>

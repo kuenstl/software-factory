@@ -2,7 +2,7 @@
 
 - **Status:** Implemented
 - **Milestone:** 5
-- **Rationale:** Tickets must become specs an agent can work from before a run is planned.
+- **Rationale:** Tickets must become specs an agent can work from before a run is planned. The steps follow Example Mapping (idea and why it matters, then rules, then examples per rule), carried over from agent-pipeline (`docs/reuse-from-agent-pipeline.md`); grilling inside each step leaves as little as possible unsaid.
 
 ### User story
 
@@ -25,12 +25,17 @@ As a developer, I want an agent to grill me about a Jira ticket and draft a spec
 13. The chat reads as a conversation: the agent's turns are text beside the factory's mark, the user's turns sit in their own box on the right. The answer box stays in view at the bottom of the window while the conversation scrolls, the newest turn is scrolled into view, and screen readers announce new turns.
 14. Enter sends the answer and Shift+Enter starts a new line; on a touch screen Enter starts a new line. Send is disabled while the answer is empty or a reply is pending. While a reply is pending the sent answer and a line saying the agent is thinking are shown. The agent's proposal in the answer box is marked as suggested until the user changes it. A refusal the agent explained in the conversation is not repeated in full under the answer box.
 15. Starting over asks for confirmation first; cancelling keeps the conversation as it is.
+16. **Grilling** (decided by the product owner on 2026-12-10, after Matt Pocock's `grilling` skill): before the agent proposes the answer of a step, it may ask a **round** of follow-up questions about the decisions that step still leaves open. A round lists all questions it can ask now, numbered, each with a short title and a recommended answer worded so that "yes" accepts it. The answer box is prefilled with "1. yes", "2. yes", … The agent looks facts up in the ticket and the repository itself and asks the developer only for decisions.
+17. The developer answers a round with one numbered line per question ("2. no, only on weekdays"); "yes" accepts the recommendation. A single question may be answered without a number. A reply that answers no question of the round is refused with a hint, and the round stays open. Questions left out become open questions.
+18. The answered questions are the step's **decisions**. The agent then asks another round or proposes the step's answer built on the decisions; there are at most 3 rounds per step (per rule in the examples step).
+19. **Move on** ends the grilling of a step: the questions of the open round become **open questions**, and the agent proposes the step's answer.
+20. The spec lists the decisions under "Decisions" and the open questions under "Open questions". In the draft the developer answers each open question or accepts its recommendation; the spec follows. The decisions go to Jira with the spec.
 
 ### Business rules
 
 - An approval saves each Jira write as it happens (the key of each sub-task, the id of the spec comment). An approval that failed half-way is finished by approving again, without writing anything twice; until then the draft cannot be edited. Only one approval runs at a time.
 
-- **Definition of Ready** (decided by the product owner on 2026-11-20): why it matters is written, at least one rule, every rule has at least one example that parses, at least one impact file.
+- **Definition of Ready** (decided by the product owner on 2026-11-20, extended on 2026-12-10): why it matters is written, at least one rule, every rule has at least one example that parses, at least one impact file, every open question is answered.
 - Ticket text enters the agent's prompts only as delimited untrusted data (QUAL-004); suggestions never act on instructions inside the ticket.
 - Impact files are repository-relative paths (no `..`, no absolute paths).
 - One refinement per ticket is active at a time; starting again while one is active continues it.
