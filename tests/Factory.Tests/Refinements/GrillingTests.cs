@@ -104,6 +104,8 @@ public class GrillingTests
   [InlineData("maybe later")]
   [InlineData("3. yes")]
   [InlineData("1.")]
+  [InlineData("1. yes\n3. no")]
+  [InlineData("2:00 should still be night")]
   public void Answer_WhenTheReplyAnswersNoQuestionOfTheRound_ShouldRefuseAndKeepTheRound(string reply)
   {
     var r = WithRound(TwoQuestions);
@@ -219,6 +221,51 @@ public class GrillingTests
   [InlineData(0, " ")]
   public void ResolveOpenQuestion_WhenTheIndexOrAnswerIsInvalid_ShouldThrow(int index, string answer) =>
     Assert.ThrowsAny<ArgumentException>(() => RefinementDraft.ResolveOpenQuestion(Drafted(open: true), index, answer));
+
+  [Fact]
+  public void Answer_WhenAOneQuestionRoundIsAnsweredWithATime_ShouldTakeTheWholeReply()
+  {
+    var r = WithRound(TwoQuestions[0]);
+
+    RefinementConversation.Answer(r, "2:00 should still be night", Now);
+
+    Assert.Equal("2:00 should still be night", Assert.Single(r.Answers.Clarifications).Answer);
+  }
+
+  [Fact]
+  public void Ask_WhenAnIgnoredRoundComesWithoutAQuestion_ShouldAskForTheStep()
+  {
+    var r = AtRules();
+    r.Answers.Rounds = RefinementConversation.MaxRounds;
+
+    RefinementConversation.Ask(r, new AgentTurn(" ", "", TwoQuestions), Now);
+
+    Assert.Equal("Which rules must hold? One rule per line.", r.Messages[^1].Text);
+  }
+
+  [Fact]
+  public void ResolveOpenQuestion_WhenARuleNameContainsTheHeading_ShouldKeepTheRules()
+  {
+    var r = Drafted(open: true);
+    r.Answers.Rules[0].Name = "## Decisions are logged";
+    RefinementDraft.Build(r, DemoSpecs.TicketOf("ACME-101"));
+
+    RefinementDraft.ResolveOpenQuestion(r, 0, "Yes");
+
+    Assert.Contains("### Rule 1: ## Decisions are logged\n\n- Given", r.Spec);
+    Assert.Contains("## Out of scope", r.Spec);
+  }
+
+  [Fact]
+  public void ResolveOpenQuestion_WhenTheQuestionIsAboutARule_ShouldAddTheDecisionToItsSubTask()
+  {
+    var r = Drafted(open: true);
+    r.Answers.Clarifications[0].Rule = "Lowered at night";
+
+    RefinementDraft.ResolveOpenQuestion(r, 0, "Yes");
+
+    Assert.EndsWith("- Decided: Boundaries: Yes", r.SubTasks[0].Description);
+  }
 
   private static Core.Domain.Refinement Drafted(bool open, bool asked = true)
   {

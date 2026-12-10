@@ -112,9 +112,20 @@ public static partial class RefinementConversation
       return;
     }
 
-    refinement.Messages.Add(Message(ChatAuthor.Agent, turn.Question, now));
+    // A round that is not allowed may come without a question: ask for the step instead of saying nothing.
+    var question = turn.Question.Trim().Length > 0 ? turn.Question : StepQuestion(refinement);
+    refinement.Messages.Add(Message(ChatAuthor.Agent, question, now));
     refinement.Suggestion = turn.Suggestion;
   }
+
+  private static string StepQuestion(Domain.Refinement refinement) => refinement.Step switch
+  {
+    RefinementStep.Idea => "What does this ticket change?",
+    RefinementStep.Why => "Who benefits from it, and what do they gain?",
+    RefinementStep.Rules => "Which rules must hold? One rule per line.",
+    RefinementStep.Examples => $"Give one or more examples for \"{CurrentRule(refinement)}\", one per line, as Given …, when …, then ….",
+    _ => "Which files should the agent start with? One repository path per line.",
+  };
 
   /// <summary>
   /// Ends the grilling of the current step (REQ-002 AC19): the open round's questions
@@ -173,16 +184,29 @@ public static partial class RefinementConversation
   {
     var answers = refinement.Answers;
     var given = new Dictionary<int, string>();
+    var outOfRange = false;
     foreach (var line in Lines(answer))
     {
       var match = NumberedLine().Match(line);
-      if (match.Success && int.TryParse(match.Groups[1].Value, out var number) && number >= 1 && number <= answers.Round.Count && match.Groups[2].Value.Trim().Length > 0)
+      if (!match.Success || !int.TryParse(match.Groups[1].Value, out var number))
+      {
+        continue;
+      }
+
+      if (number < 1 || number > answers.Round.Count)
+      {
+        given.Clear();
+        outOfRange = true;
+        break;
+      }
+
+      if (match.Groups[2].Value.Trim().Length > 0)
       {
         given[number - 1] = match.Groups[2].Value.Trim();
       }
     }
 
-    if (given.Count == 0 && answers.Round.Count == 1)
+    if (given.Count == 0 && answers.Round.Count == 1 && !outOfRange)
     {
       given[0] = answer.Trim();
     }
@@ -223,7 +247,8 @@ public static partial class RefinementConversation
     Answer = q.Answer,
   };
 
-  [GeneratedRegex(@"^\s*(?:Q\s*)?(\d+)\s*[.):\-]\s*(.*)$", RegexOptions.IgnoreCase)]
+  // A number, a separator, then a space: "2:00" or "1.5 °C" are not numbered answers.
+  [GeneratedRegex(@"^\s*(?:Q\s*)?(\d+)\s*[.):\-](?:\s+(.*))?$", RegexOptions.IgnoreCase)]
   private static partial Regex NumberedLine();
 
   /// <summary>Back to the first step with nothing answered (REQ-002 AC12).</summary>

@@ -98,9 +98,20 @@ public static class RefinementDraft
       throw new ArgumentException("An answer is required.", nameof(answer));
     }
 
-    clarifications[index].Answer = answer.Trim();
-    var at = refinement.Spec.IndexOf(DecisionsHeading, StringComparison.Ordinal);
-    var head = at >= 0 ? refinement.Spec[..at] : refinement.Spec.TrimEnd() + "\n\n";
+    var clarification = clarifications[index];
+    clarification.Answer = answer.Trim();
+    var rule = refinement.Answers.Rules.FindIndex(r => r.Name == clarification.Rule);
+    if (rule >= 0 && rule < refinement.SubTasks.Count)
+    {
+      var subTask = refinement.SubTasks[rule];
+      subTask.Description = subTask.Description.TrimEnd() + (subTask.Description.Trim().Length > 0 ? "\n" : "") + $"- Decided: {clarification.Title}: {clarification.Answer}";
+      // A new list, so EF Core sees the JSON column change.
+      refinement.SubTasks = refinement.SubTasks.ToList();
+    }
+
+    // The last heading at the start of a line: rule names or edits above may contain the same text.
+    var at = refinement.Spec.LastIndexOf("\n" + DecisionsHeading + "\n", StringComparison.Ordinal);
+    var head = at >= 0 ? refinement.Spec[..(at + 1)] : refinement.Spec.TrimEnd() + "\n\n";
     refinement.Spec = head + DecisionSections(refinement.Answers);
   }
 

@@ -90,7 +90,12 @@ public sealed class RefinementService(
       throw new RefinementRefusedException("Only a draft's open questions can be answered.");
     }
 
-    if (index < 0 || index >= refinement.Answers.Clarifications.Count || answer.Trim().Length == 0)
+    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null))
+    {
+      throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
+    }
+
+    if (index < 0 || index >= refinement.Answers.Clarifications.Count || !refinement.Answers.Clarifications[index].IsOpen || answer.Trim().Length == 0)
     {
       throw new RefinementRefusedException("Write an answer to an open question, or accept its recommendation.");
     }

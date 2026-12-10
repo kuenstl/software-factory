@@ -67,6 +67,18 @@ public sealed class ApprovalRetryTests
   }
 
   [Fact]
+  public async Task ResolveOpenQuestionAsync_WhenAnApprovalAlreadyWroteToJira_ShouldRefuse()
+  {
+    var (app, service, draft) = await DraftAsync();
+    using var _ = app;
+    await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApproveAsync(draft.Id, "dev"));
+
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => service.ResolveOpenQuestionAsync(draft.Id, 0, "No"));
+
+    Assert.Contains("approve again", refused.Message);
+  }
+
+  [Fact]
   public async Task ApproveAsync_WhenClickedTwiceAtOnce_ShouldApproveOnceAndRefuseTheOther()
   {
     var (app, service, draft) = await DraftAsync();

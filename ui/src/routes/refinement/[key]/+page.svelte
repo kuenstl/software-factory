@@ -86,7 +86,9 @@
     spec = next?.spec ?? '';
     impactFiles = next?.impactFiles.join('\n') ?? '';
     subTasks = next?.subTasks.map((s) => s.summary) ?? [];
-    resolutions = {};
+    // Answers typed but not sent yet stay while their question is still open.
+    const open = new Set(next?.clarifications.filter((c) => c.answer.trim() === '').map((c) => c.index) ?? []);
+    resolutions = Object.fromEntries(Object.entries(resolutions).filter(([index]) => open.has(Number(index))));
   }
 
   /** Runs a write; reloads the page and the navigation counts when it was done, else shows why not. */

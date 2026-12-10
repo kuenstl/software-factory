@@ -113,4 +113,20 @@ public sealed class RefinementServiceTests : IDisposable
 
     Assert.StartsWith("Write an answer to an open question", refused.Message);
   }
+
+  [Fact]
+  public async Task ResolveOpenQuestionAsync_WhenTheQuestionIsAlreadyAnswered_ShouldRefuse()
+  {
+    var refinement = await Service.StartAsync("ACME-101", DemoHarness.User);
+    while (refinement.Step != RefinementStep.Done)
+    {
+      (refinement, _) = await Service.ReplyAsync(refinement.Id, refinement.Suggestion);
+    }
+
+    Assert.False(refinement.Answers.Clarifications[0].IsOpen);
+
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.ResolveOpenQuestionAsync(refinement.Id, 0, "No"));
+
+    Assert.StartsWith("Write an answer to an open question", refused.Message);
+  }
 }
