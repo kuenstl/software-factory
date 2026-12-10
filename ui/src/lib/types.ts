@@ -345,6 +345,10 @@ export interface BoardEntry {
   toBranch: string;
   review: Review | null;
   findings: Finding[];
+  /** The ticket of the run that opened it (REQ-026 AC10); null when the run is not known. */
+  ticketKey: string | null;
+  /** That run's prompt version, such as `v1`; null when the run is not known. */
+  promptVersion: string | null;
 }
 
 export interface Review {

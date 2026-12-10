@@ -1,4 +1,4 @@
-<!-- One kept finding with its decision (REQ-007 AC5, REQ-026 AC3). The reason is reviewer output: text only. -->
+<!-- One kept finding with its decision (REQ-007 AC5, REQ-026 AC3, AC12). The reason is reviewer output: text only. -->
 <script lang="ts">
   import type { Finding } from '#lib/types.ts';
 
@@ -29,6 +29,11 @@
     {#if finding.status === 'Posted'}
       <span class="state filled">Posted</span>
     {:else}
+      {#if finding.status === 'Accepted'}
+        <span class="state filled">Will be posted</span>
+      {:else if finding.status === 'Dismissed'}
+        <span class="state">Dismissed</span>
+      {/if}
       <button class="button quiet" class:chosen={finding.status === 'Accepted'} aria-pressed={finding.status === 'Accepted'} disabled={busy} onclick={() => ondecide(finding, true)}>Accept</button>
       <button class="button quiet" class:chosen={finding.status === 'Dismissed'} aria-pressed={finding.status === 'Dismissed'} disabled={busy} onclick={() => ondecide(finding, false)}>Dismiss</button>
     {/if}

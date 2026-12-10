@@ -805,19 +805,33 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 /* ---------- Review board ---------- */
 
 .review { gap: 0.75rem; }
-.review h2 { font-size: var(--text-lg, 1.125rem); }
 .review-meta { color: var(--muted); font-size: var(--text-sm); display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 .hunks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
-.hunk { padding: 0; overflow: hidden; border-left: 4px solid var(--border-strong); }
-.hunk.tier-high { border-left-color: var(--critical); }
-.hunk.tier-medium { border-left-color: var(--faint); }
-.hunk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.875rem 1.125rem 0.25rem; }
+.hunk { padding: 0; overflow: hidden; }
+.hunk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.875rem 1.125rem 0.25rem; }
 .hunk-head .path { font-weight: 500; overflow-wrap: anywhere; }
 .hunk-head .member { color: var(--muted); }
-.tier { font-size: var(--text-sm); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.hunk-buttons { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.5rem; }
+.hunk-buttons .repeat { color: var(--muted); font-size: var(--text-sm); }
+/* A tier is a word in sentence case; High adds the red dot of a problem state (State Indicator). */
+.tier { display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
 .tier-high .tier { color: var(--critical); }
-.hunk-why { padding: 0 1.125rem 0.875rem; color: var(--muted); font-size: var(--text-sm); display: flex; flex-wrap: wrap; gap: 0.375rem 0.5rem; align-items: center; }
-.signal { padding: 0.0625rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-hover); }
+.tier-high .tier::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--critical); }
+.tier-low .tier { color: var(--muted); font-weight: 500; }
+.hunk-why { padding: 0 1.125rem 0.875rem; color: var(--muted); font-size: var(--text-sm); }
+.signal::before { content: " · "; }
+
+.ticket-group { display: flex; flex-direction: column; gap: 0.875rem; }
+.ticket-group .review { padding-top: 0.75rem; }
+.ticket-group .review-title { font-size: var(--text-md); font-weight: 600; }
+.run-compare { list-style: none; margin: 0; padding: 0; }
+.run-compare li { display: grid; grid-template-columns: 4rem 4rem minmax(0, 1fr) auto; gap: 0.25rem 1rem; align-items: baseline; padding: 0.625rem 1.125rem; }
+.run-compare li + li { border-top: 1px solid var(--border); }
+.run-compare .none { color: var(--muted); }
+.run-compare .muted, .group-note { color: var(--muted); font-size: var(--text-sm); }
+
+.post-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--surface); color: var(--muted); font-size: var(--text-sm); }
+.post-bar.ready { position: sticky; bottom: 0.75rem; z-index: 1; color: var(--text); font-size: var(--text-md); box-shadow: var(--shadow); }
 .findings { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
 .finding-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: 0.5rem 1rem; align-items: baseline; padding: 0.75rem 1.125rem; }
 .finding-row + .finding-row { border-top: 1px solid var(--border); }
@@ -825,11 +839,12 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .finding-row .detail { color: var(--muted); font-size: var(--text-sm); margin-left: 0.25rem; }
 .severity { font-size: var(--text-sm); font-weight: 600; }
 .sev-major, .sev-critical { color: var(--critical); }
-.decision { display: flex; gap: 0.375rem; }
+.decision { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+.decision .state { margin-right: 0.375rem; font-size: var(--text-sm); }
 .button.chosen { background: var(--accent-soft, var(--surface-hover)); color: var(--accent-text); border-color: var(--accent-text); }
 .hunk-code { border-top: 1px solid var(--border); padding: 0.75rem 1.125rem; }
 .hunk-code summary { cursor: pointer; font-weight: 500; }
-.hunk-code h3 { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin-top: 0.75rem; }
+.hunk-code h4 { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin-top: 0.75rem; }
 .hunk-code pre { margin: 0.5rem 0 0; padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; }
 
 /* ---------- Diff view (REQ-026, ADR-0026) ---------- */
@@ -845,17 +860,17 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 .review-body { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 0.75rem; align-items: start; }
 .files { position: sticky; top: 1rem; padding: 0.375rem; }
 .files ul { list-style: none; margin: 0; padding: 0; }
-.files a { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: baseline; padding: 0.375rem 0.5rem; border-radius: var(--radius); color: var(--text); text-decoration: none; font-size: var(--text-sm); }
+.files a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.125rem 0.5rem; align-items: baseline; padding: 0.375rem 0.5rem; border-radius: var(--radius); color: var(--text); text-decoration: none; font-size: var(--text-sm); }
 .files a:hover { background: var(--surface-hover); }
-.files .path { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.files .file-name { font-size: var(--text-sm); font-weight: 500; overflow-wrap: anywhere; }
+.files .file-meta { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; }
 .files .tier { font-size: var(--text-xs); }
-.files .tier-high .tier { color: var(--critical); }
+.files .folder { color: var(--muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
 
 .hunk:focus { outline: none; }
 .hunk.current { box-shadow: 0 0 0 2px var(--focus); }
 .hunk.reviewed .hunk-head { padding-bottom: 0.875rem; }
 .hunk.reviewed .path { color: var(--muted); }
-.hunk-head .mark-reviewed { margin-left: auto; min-height: 2rem; padding-block: 0.25rem; }
 .finding-row.current { background: var(--accent-soft); }
 
 .diff { border-top: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; overflow-x: auto; }
@@ -892,6 +907,10 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 @media (max-width: 860px) {
   .finding-row { grid-template-columns: minmax(0, 1fr); padding-inline: 1rem; }
   .hunk-head, .hunk-why, .hunk-code { padding-inline: 1rem; }
+  /* On a phone unified lines wrap like side-by-side ones, so nothing is cut off at the edge. */
+  .diff.unified .diff-line { grid-template-columns: 2.5rem 2.5rem 1rem minmax(0, 1fr); min-width: 0; }
+  .diff.unified .code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .run-compare li { grid-template-columns: 4rem minmax(0, 1fr); }
 }
 
 /* ---------- Implementation page (REQ-006 AC8-AC12) ---------- */

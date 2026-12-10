@@ -18,3 +18,8 @@ Feature: Diff review view
     When the client reads /api/review
     Then the response has kept findings
     And every kept finding in the response names a new line of its hunk
+
+  Scenario: Every pull request names the ticket and prompt version of its run
+    When the client reads /api/review
+    Then every pull request in the response names ACME-101 and the prompt version of its run
+    And the response has a pull request for implement-ticket v1 and one for v2
