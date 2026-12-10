@@ -94,7 +94,7 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   [Fact]
   public async Task PlanRuns_WhenNoTicketIsApproved_ShouldReturnTheProblems()
   {
-    var response = await SendAsync(HttpMethod.Post, "/api/runs", new PlanRunsRequest(["ACME-104"], "implement-ticket", ["v1"], FakeExecutor.ExecutorName, false));
+    var response = await SendAsync(HttpMethod.Post, "/api/runs", new PlanRunsRequest(["ACME-104"], "implement-ticket", ["v1"], FakeExecutor.ExecutorName));
     var outcome = (await response.Content.ReadFromJsonAsync<PlanRunsResponse>(WebApiSteps.Json))!;
 
     Assert.False(outcome.Accepted);

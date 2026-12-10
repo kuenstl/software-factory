@@ -1,0 +1,44 @@
+@REQ-034
+Feature: Implementation plan and plan review
+  Station 2 turns an approved spec into a plan of small, sized and risk-tagged
+  tasks. Code checks the plan against five checks, the same result every time;
+  then a person approves it. A plan error costs minutes to fix, the same error
+  in code costs hours.
+
+  Background:
+    Given the factory runs in demo mode
+
+  Scenario: The plan of an approved spec passes the five checks and is approved
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    Then the plan has 2 tasks
+    And all five checks of the plan pass
+    And task 1 covers rule 1, names "src/Acme.Thermostat/Thermostat.cs" and has the risk Medium
+    And the plan holds the research findings
+    When I approve the plan
+    Then the plan is approved by "demo.developer"
+    And the audit log records "plan.write" and "plan.approve" for ACME-101
+
+  Scenario: A task that is too large fails the size check until it is split
+    Given ACME-104 is refined and approved
+    When I write the plan of ACME-104
+    Then check 3 "Each task fits one context window and one commit" fails because "Task 1 is size L: split it"
+    And approving the plan is refused because of check 3
+    When I split task 1 of the plan
+    Then the plan has 3 tasks
+    And all five checks of the plan pass
+
+  Scenario: An uncovered rule and an open question block the approval
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I remove task 2 and add the open question "Does 06:00 still count as night?"
+    Then check 1 "Every acceptance scenario maps to a task" fails because "Rule 2 "The set target applies by day" has no task"
+    And check 5 "Risk, rollback and out of scope are written down, and no open question is left" fails because "1 open question is left: answer it in the refinement"
+    And approving the plan is refused because of check 1 and check 5
+
+  Scenario: The approved plan is the run's plan.md
+    Given ACME-101 is refined and planned
+    When I start ACME-101 with implement-ticket v2
+    And the scheduler ticks
+    Then the run's bundle holds plan.md with "## Task 1: Lower the effective target between 22:00 and 06:00"
+    And the run's prompt holds the plan as untrusted data

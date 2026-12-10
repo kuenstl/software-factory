@@ -1,4 +1,4 @@
-import type { Hunk, RefinementState, RefinementStep, ReportRow, RunStatus, TicketSyncStatus } from './types';
+import type { Hunk, PlanRow, RefinementState, RefinementStep, ReportRow, RunStatus, TicketSyncStatus } from './types';
 
 /** "1 open", "3 open"; "1 ticket", "4 tickets". */
 export function tally(count: number, one: string, many: string): string {
@@ -121,6 +121,30 @@ export function refinementAction(state: RefinementState | null): string {
       return 'Continue';
     case 'Drafted':
       return 'Review draft';
+    default:
+      return 'View';
+  }
+}
+
+/** The plan state of a row on the plan list (REQ-034). */
+export function planLabel(row: Pick<PlanRow, 'state' | 'checksMet' | 'checks'>): string {
+  switch (row.state) {
+    case null:
+      return 'Not planned';
+    case 'Drafted':
+      return row.checksMet === row.checks ? 'Ready to approve' : 'Draft';
+    default:
+      return 'Approved';
+  }
+}
+
+/** The button of a ticket on the plan list. */
+export function planAction(row: Pick<PlanRow, 'state'>): string {
+  switch (row.state) {
+    case null:
+      return 'Write plan';
+    case 'Drafted':
+      return 'Review plan';
     default:
       return 'View';
   }

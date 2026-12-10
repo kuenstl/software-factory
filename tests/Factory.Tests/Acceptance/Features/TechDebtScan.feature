@@ -6,7 +6,7 @@ Feature: Tech-debt scan
 
   Scenario: A night's scan lists its findings in the morning report
     Given the factory runs in demo mode
-    When I plan ACME-106 with tech-debt-scan v1 to start now
+    When I start ACME-106 with tech-debt-scan v1
     And the scheduler ticks
     Then the run succeeded without verification or anything written outside the factory
     And the morning report lists 5 findings of ACME-106

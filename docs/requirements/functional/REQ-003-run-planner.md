@@ -1,24 +1,24 @@
-## REQ-003: Run planner
+## REQ-003: Starting runs
 
 - **Status:** Implemented
 - **Milestone:** 6
-- **Rationale:** Developers decide in the evening what the factory works on overnight.
+- **Rationale:** Developers decide what the factory works on; an approved plan starts at once (ADR-0040).
 
 ### User story
 
-As a developer, I want to plan runs for approved specs, so that the factory works on them tonight or now.
+As a developer, I want to start runs for approved plans, so that the factory works on them now.
 
 ### Acceptance criteria
 
-1. The user selects approved specs, a run type, one or more prompt versions and an executor, and schedules for tonight or starts now.
+1. The user selects tickets with an approved plan (REQ-034), a run type, one or more prompt versions and an executor, and starts the runs. Runs start as soon as a slot is free; there is no schedule to choose (ADR-0040).
 2. A/B: the same ticket with two prompt versions becomes two runs that are compared in the morning report.
-3. The planner shows the expected budget against the nightly limit from `factory/budgets.yaml`.
-4. Only tickets with an approved refinement can be planned, except for run types at autonomy `report` (REQ-024 AC4).
-5. A plan names its night: tonight (the window from `budgets.yaml` that starts today) or "start now", which runs as soon as a slot is free and still counts toward tonight.
-6. Planning is refused, with the reason, when a ticket has no approved refinement, a prompt version does not exist for the run type, the executor is not configured, the night would exceed `maxRunsPerNight`, a ticket or prompt version is chosen more than once, or the night (not "start now") is already over. Plans are made one at a time, so two people planning at once cannot pass the limit together (ADR-0018).
-7. The planner shows, for the selected night, how many runs are planned against `maxRunsPerNight` and the sum of the planned runs' token budgets.
-8. Each run records the commit of `factory/` it was planned with; the bundle is built when the run starts (REQ-011).
-9. Planning is recorded in the audit log.
+3. The page shows the expected budget against the nightly limit from `factory/budgets.yaml`.
+4. Only tickets with an approved plan can be started, except for run types at autonomy `report` (REQ-024 AC4). A run records the approved plan it was started with.
+5. A run counts toward the night it is started in: the window from `budgets.yaml` that is running, or the next one. The night names its morning report and holds the limit `maxRunsPerNight`.
+6. Starting is refused, with the reason, when a ticket has no approved plan, a prompt version does not exist for the run type, the executor is not configured, the night would exceed `maxRunsPerNight`, or a ticket or prompt version is chosen more than once. Runs are started one request at a time, so two people starting at once cannot pass the limit together (ADR-0018).
+7. The page shows, for the current night, how many runs are planned against `maxRunsPerNight` and the sum of the planned runs' token budgets.
+8. Each run records the commit of `factory/` it was started with; the bundle is built when the run starts (REQ-011).
+9. Starting a run is recorded in the audit log.
 
 ### Business rules
 
@@ -27,7 +27,8 @@ As a developer, I want to plan runs for approved specs, so that the factory work
 
 ### Out of scope
 
-- Planning runs for tickets without an approved spec, except report-level runs (REQ-024).
+- Starting runs for tickets without an approved plan, except report-level runs (REQ-024).
+- Scheduling a run for later; every run starts now (ADR-0040).
 
 ### Open questions
 

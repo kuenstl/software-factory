@@ -33,7 +33,7 @@
 </header>
 
 {#if rows.length === 0}
-  <p class="empty"><Icon name="info" /><span>No runs in the night of {nightName(report.night)}. <a href={pageHref('runs', base())}>Plan runs</a>.</span></p>
+  <p class="empty"><Icon name="info" /><span>No runs in the night of {nightName(report.night)}. <a href={pageHref('runs', base())}>Start runs</a>.</span></p>
 {:else}
   <ul class="ready panel" aria-label="Summary" id="summary">
     <li class="state filled">{countRuns(rows, 'Succeeded')} succeeded</li>

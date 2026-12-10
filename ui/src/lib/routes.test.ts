@@ -34,7 +34,7 @@ describe('isCurrent', () => {
 
 describe('stagePage', () => {
   it('stagePage_WhenGivenTheApisStageNumbers_ShouldNameTheirPages', () => {
-    expect([1, 2, 3, 4].map(stagePage)).toEqual(['refinement', 'runs', 'morning-report', 'review']);
+    expect([1, 2, 3, 4].map(stagePage)).toEqual(['refinement', 'plan', 'morning-report', 'review']);
   });
 
   it('stagePage_WhenTheStageIsUnknown_ShouldBeTheOverview', () => {

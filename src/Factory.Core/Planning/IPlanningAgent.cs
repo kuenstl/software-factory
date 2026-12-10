@@ -1,0 +1,42 @@
+using Factory.Core.Domain;
+
+namespace Factory.Core.Planning;
+
+/// <summary>
+/// What the planning agent may know (REQ-034 AC1): the ticket, the approved spec, its rule
+/// names and the impact files. Deliberately no <see cref="Domain.Refinement"/>: the agent
+/// never sees a hidden scenario.
+/// </summary>
+/// <param name="Instructions">The step's prompt from <c>factory/planning/</c>: <c>research.md</c>, <c>plan.md</c> or <c>split.md</c>.</param>
+public sealed record PlanningPrompt(
+  Ticket Ticket,
+  string Spec,
+  IReadOnlyList<string> Rules,
+  IReadOnlyList<string> ImpactFiles,
+  string Instructions);
+
+/// <summary>The plan the agent proposes; a person edits and approves it.</summary>
+public sealed record PlanProposal(
+  IReadOnlyList<PlanTask> Tasks,
+  string Risks,
+  string Rollback,
+  string OutOfScope,
+  IReadOnlyList<string> OpenQuestions);
+
+/// <summary>
+/// Extension point: the planning agent of Station 2 (REQ-034, ADR-0040). Each call is one
+/// fresh session, so research, plan and split do not share a long context. Implementations:
+/// the demo agent with fixed plans, and the Copilot agent, which may read the repository
+/// (read-only) and has no network or write tools.
+/// </summary>
+public interface IPlanningAgent
+{
+  /// <summary>Researches the code for the spec; returns the findings as Markdown (files, patterns, risks).</summary>
+  Task<string> ResearchAsync(PlanningPrompt prompt, CancellationToken ct = default);
+
+  /// <summary>Writes a plan from the spec and the research findings.</summary>
+  Task<PlanProposal> PlanAsync(PlanningPrompt prompt, string research, CancellationToken ct = default);
+
+  /// <summary>Splits one task into smaller tasks that keep its rules and its check.</summary>
+  Task<IReadOnlyList<PlanTask>> SplitAsync(PlanningPrompt prompt, PlanTask task, CancellationToken ct = default);
+}

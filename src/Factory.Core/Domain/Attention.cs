@@ -17,6 +17,14 @@ public enum AttentionKind
   FixConfiguration,
   Refine,
   ApproveSpec,
+
+  /// <summary>An approved spec without a plan (REQ-034).</summary>
+  WritePlan,
+
+  /// <summary>A plan waiting for its review (REQ-034).</summary>
+  ReviewPlan,
+
+  /// <summary>An approved plan whose ticket has no run yet.</summary>
   PlanRun,
   ReadReport,
   DecideFindings,
@@ -56,13 +64,18 @@ public static class Attention
 
   /// <param name="runs">Runs with their <see cref="Run.Result"/> loaded.</param>
   /// <param name="configProblems">Problems of the factory configuration; 0 when it is valid.</param>
+  /// <param name="plans">The implementation plans (REQ-034); none when left out.</param>
   public static IReadOnlyList<AttentionItem> Collect(
     IEnumerable<Ticket> tickets,
     IEnumerable<Refinement> refinements,
     IEnumerable<Run> runs,
     IEnumerable<ReviewFinding> findings,
-    int configProblems)
+    int configProblems,
+    IEnumerable<ImplementationPlan>? plans = null)
   {
+    var planOf = (plans ?? [])
+      .GroupBy(p => p.RefinementId)
+      .ToDictionary(g => g.Key, g => g.MaxBy(p => p.Id)!);
     var items = new List<AttentionItem>();
     if (configProblems > 0)
     {
@@ -86,9 +99,21 @@ public static class Attention
       {
         items.Add(new AttentionItem(AttentionKind.ApproveSpec, Stage.Refine, ticket.Key, ticket.Summary, "Approve spec", ticket.Key));
       }
-      else if (refinement.State == RefinementState.Approved && runList.All(r => r.TicketKey != ticket.Key))
+      else if (refinement.State == RefinementState.Approved)
       {
-        items.Add(new AttentionItem(AttentionKind.PlanRun, Stage.Plan, ticket.Key, ticket.Summary, "Plan a run", ticket.Key));
+        var plan = planOf.GetValueOrDefault(refinement.Id);
+        if (plan is null)
+        {
+          items.Add(new AttentionItem(AttentionKind.WritePlan, Stage.Plan, ticket.Key, ticket.Summary, "Write plan", ticket.Key));
+        }
+        else if (plan.State == PlanState.Drafted)
+        {
+          items.Add(new AttentionItem(AttentionKind.ReviewPlan, Stage.Plan, ticket.Key, ticket.Summary, "Review plan", ticket.Key));
+        }
+        else if (runList.All(r => r.TicketKey != ticket.Key))
+        {
+          items.Add(new AttentionItem(AttentionKind.PlanRun, Stage.Plan, ticket.Key, ticket.Summary, "Start a run", ticket.Key));
+        }
       }
     }
 

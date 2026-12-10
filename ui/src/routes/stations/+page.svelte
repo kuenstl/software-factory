@@ -19,7 +19,7 @@
 
 {#if report.flows.length === 0}
   <p class="panel empty-line">
-    No finished runs yet. Station times appear once a run from an approved refinement has finished. <a href={pageHref('runs', base())}>Plan runs</a>.
+    No finished runs yet. Station times appear once a run from an approved refinement has finished. <a href={pageHref('runs', base())}>Start runs</a>.
   </p>
 {:else}
   <section aria-labelledby="stations-heading">

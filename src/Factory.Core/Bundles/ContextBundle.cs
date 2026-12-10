@@ -12,13 +12,15 @@ namespace Factory.Core.Bundles;
 /// <param name="Prompt">Content of <c>prompt.md</c>: the rendered prompt template.</param>
 /// <param name="ImpactFiles">Lines of <c>impact-files.txt</c>.</param>
 /// <param name="Manifest">Content of <c>run.json</c>.</param>
+/// <param name="Plan">Content of <c>plan.md</c>: the approved plan (REQ-034); empty for a run without one.</param>
 public sealed record ContextBundle(
   string Directory,
   string Task,
   string Spec,
   string Prompt,
   IReadOnlyList<string> ImpactFiles,
-  RunManifest Manifest);
+  RunManifest Manifest,
+  string Plan = "");
 
 /// <summary>The <c>run.json</c> of a bundle.</summary>
 /// <param name="FactoryConfigVersion">The commit of <c>factory/</c> the bundle was built from (REQ-010 AC2).</param>

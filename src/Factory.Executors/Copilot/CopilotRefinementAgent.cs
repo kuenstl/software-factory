@@ -85,23 +85,4 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
 
     return new AgentTurn(text.Length > 0 ? text : $"What should I know about {prompt.Step.ToString().ToLowerInvariant()}?", "");
   }
-
-  private sealed class CollectingHost(ToolPolicy policy) : IAgentHost
-  {
-    public string? LastMessage { get; private set; }
-
-    public ToolDecision Decide(ToolRequest request) => policy.Decide(request);
-
-    public void ReportUsage(long inputTokens, long outputTokens, double premiumRequests)
-    {
-    }
-
-    public void Record(string kind, string text)
-    {
-      if (kind == "assistant" && text.Trim().Length > 0)
-      {
-        LastMessage = text;
-      }
-    }
-  }
 }

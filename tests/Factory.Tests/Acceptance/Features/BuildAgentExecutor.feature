@@ -6,18 +6,18 @@ Feature: Agent runs on a build agent
 
   Background:
     Given the factory runs in demo mode
-    And ACME-101 and ACME-102 are refined and approved
+    And ACME-101 and ACME-102 are refined and planned
 
   @REQ-014
   Scenario: A run on a build agent becomes a pull request like any other
-    When I plan ACME-101 with implement-ticket v2 on build-agent to start now
+    When I start ACME-101 with implement-ticket v2 on build-agent
     And the scheduler ticks
     Then the run succeeded with 3 of 3 hidden scenarios passed
     And Bitbucket has a pull request "ACME-101: Night mode lowers the target temperature (run 1)" from factory/ACME-101-1
 
   @REQ-014
   Scenario: The build gets a bundle link and only the Copilot token
-    When I plan ACME-101 with implement-ticket v2 on build-agent to start now
+    When I start ACME-101 with implement-ticket v2 on build-agent
     And the scheduler ticks
     Then TeamCity queued SoftwareFactory_AiRun with a bundle link and the run id
     And the Copilot token was its only password parameter

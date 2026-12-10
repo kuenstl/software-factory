@@ -14,7 +14,9 @@ As a developer, I want the overview to list what needs me, grouped by the four s
 2. Items come from these rules, and only these:
    - a ticket without a refinement → stage I, "Refine";
    - a refinement in state Drafted → stage I, "Approve spec";
-   - an approved refinement whose ticket has no run → stage II, "Plan a run";
+   - an approved refinement without a plan → stage II, "Write plan" (REQ-034);
+   - a plan in state Drafted → stage II, "Review plan";
+   - an approved plan whose ticket has no run → stage II, "Start a run";
    - a run that ended Failed or Rejected, or whose result is Blocked → stage III, "Read the report" (the morning report is stage III's page);
    - a pull request with open review findings → stage IV, "Decide on N findings" (one item per pull request);
    - an invalid factory configuration → "Fix factory/" with the number of problems, listed first.

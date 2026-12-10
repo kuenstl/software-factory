@@ -14,7 +14,7 @@ internal static class RunReportFile
 
     ---
     Factory run protocol (from the orchestrator):
-    - The bundle (task.md, spec.md, impact-files.txt, run.json, skills/) is in `.factory/bundle/`. It is read-only.
+    - The bundle (task.md, spec.md, plan.md, impact-files.txt, run.json, skills/) is in `.factory/bundle/`. It is read-only.
     - Write your run report to `.factory/run-report.md` with exactly these sections:
      `## Summary` (one paragraph), `## Open questions` (bullets, or "- None"), `## Steps taken` (bullets).
     - Do not commit; the orchestrator collects your changes.
