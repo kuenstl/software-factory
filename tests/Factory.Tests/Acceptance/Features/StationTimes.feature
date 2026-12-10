@@ -6,11 +6,11 @@ Feature: Time per station
 
   Background:
     Given the factory runs in demo mode
-    And ACME-101 is refined and approved
+    And ACME-101 is refined and planned
 
-  Scenario: Waiting for the night window is the bottleneck of a planned run
+  Scenario: Waiting for a slot is the bottleneck of a run
     Given the time is 21:30
-    When I plan ACME-101 with implement-ticket v2 for tonight
+    When I start ACME-101 with implement-ticket v2
     And the time is 22:05
     And the scheduler ticks
     And I open the station times page

@@ -8,7 +8,7 @@ export function pageHref(page: string, base: string): string {
 }
 
 /** The route of each workflow stage in the navigation, by the API's stage number (Factory.Core Stage: Refine = 1). */
-const STAGE_PAGES: Readonly<Record<number, string>> = { 1: 'refinement', 2: 'runs', 3: 'morning-report', 4: 'review' };
+const STAGE_PAGES: Readonly<Record<number, string>> = { 1: 'refinement', 2: 'plan', 3: 'morning-report', 4: 'review' };
 
 /** The page of a workflow stage; the overview for a stage this UI does not know. */
 export function stagePage(stage: number): string {

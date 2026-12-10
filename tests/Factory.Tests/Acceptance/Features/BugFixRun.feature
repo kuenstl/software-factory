@@ -8,8 +8,8 @@ Feature: Bug-fix runs
     Given the factory runs in demo mode
 
   Scenario: A fix that turns the reproducing scenarios green becomes a pull request
-    Given ACME-107 is refined and approved
-    When I plan ACME-107 with fix-bug v1 to start now
+    Given ACME-107 is refined and planned
+    When I start ACME-107 with fix-bug v1
     And the scheduler ticks
     Then the run succeeded with 3 of 3 hidden scenarios passed
     And 2 hidden scenarios reproduced the bug on the base commit
@@ -18,8 +18,8 @@ Feature: Bug-fix runs
     And the run report names the files src/Acme.Thermostat/UsageStatistics.cs and tests/Acme.Thermostat.Tests/UsageStatisticsTests.cs
 
   Scenario: A bug the hidden scenarios do not reproduce is not published
-    Given ACME-105 is refined and approved
-    When I plan ACME-105 with fix-bug v1 to start now
+    Given ACME-105 is refined and planned
+    When I start ACME-105 with fix-bug v1
     And the scheduler ticks
     Then the run failed, categorised "spec", because "the bug is not reproduced"
     And Bitbucket has no pull request
@@ -30,7 +30,8 @@ Feature: Bug-fix runs
     And I answer "Given the history is empty, when the energy screen opens, then the screen shows 0 h"
     And I accept every proposal until the draft is ready
     And I approve the draft
-    And I plan ACME-107 with fix-bug v1 to start now
+    And I write and approve the plan of ACME-107
+    And I start ACME-107 with fix-bug v1
     And the scheduler ticks
     Then the run failed, categorised "spec", because "1 could not run there"
     And Bitbucket has no pull request

@@ -10,10 +10,12 @@ public class AttentionTests
 
   private static Refinement R(int id, string key, RefinementState state) => new() { Id = id, TicketKey = key, State = state };
 
+  private static ImplementationPlan P(int id, int refinementId, PlanState state) => new() { Id = id, RefinementId = refinementId, TicketKey = "ACME-101", State = state };
+
   private static IReadOnlyList<AttentionItem> Collect(
     IEnumerable<Ticket>? tickets = null, IEnumerable<Refinement>? refinements = null,
-    IEnumerable<Run>? runs = null, IEnumerable<ReviewFinding>? findings = null, int problems = 0) =>
-    Attention.Collect(tickets ?? [], refinements ?? [], runs ?? [], findings ?? [], problems);
+    IEnumerable<Run>? runs = null, IEnumerable<ReviewFinding>? findings = null, int problems = 0, IEnumerable<ImplementationPlan>? plans = null) =>
+    Attention.Collect(tickets ?? [], refinements ?? [], runs ?? [], findings ?? [], problems, plans);
 
   [Fact]
   public void Collect_WhenATicketHasNoRefinement_ShouldAskToRefineIt()
@@ -38,17 +40,42 @@ public class AttentionTests
   }
 
   [Fact]
-  public void Collect_WhenAnApprovedTicketHasNoRun_ShouldAskToPlanOne()
+  public void Collect_WhenAnApprovedSpecHasNoPlan_ShouldAskToWriteOne()
   {
     var item = Assert.Single(Collect([T("ACME-101")], [R(1, "ACME-101", RefinementState.Approved)]));
 
-    Assert.Equal((Stage.Plan, "Plan a run"), (item.Stage!.Value, item.Action));
+    Assert.Equal((AttentionKind.WritePlan, Stage.Plan, "Write plan"), (item.Kind, item.Stage!.Value, item.Action));
   }
 
   [Fact]
-  public void Collect_WhenAnApprovedTicketHasARun_ShouldNotAskToPlanAgain()
+  public void Collect_WhenThePlanIsADraft_ShouldAskToReviewIt()
   {
-    Assert.Empty(Collect([T("ACME-101")], [R(1, "ACME-101", RefinementState.Approved)], [new Run { Id = 7, TicketKey = "ACME-101", Status = RunStatus.Planned }]));
+    var item = Assert.Single(Collect([T("ACME-101")], [R(1, "ACME-101", RefinementState.Approved)], plans: [P(3, 1, PlanState.Drafted)]));
+
+    Assert.Equal((AttentionKind.ReviewPlan, Stage.Plan, "Review plan"), (item.Kind, item.Stage!.Value, item.Action));
+  }
+
+  [Fact]
+  public void Collect_WhenOnlyAnEarlierRefinementHasAPlan_ShouldAskForANewPlan()
+  {
+    // REQ-034 AC8: a plan belongs to one approved refinement.
+    var item = Assert.Single(Collect([T("ACME-101")], [R(1, "ACME-101", RefinementState.Approved), R(2, "ACME-101", RefinementState.Approved)], plans: [P(3, 1, PlanState.Approved)]));
+
+    Assert.Equal(AttentionKind.WritePlan, item.Kind);
+  }
+
+  [Fact]
+  public void Collect_WhenAnApprovedPlanHasNoRun_ShouldAskToStartOne()
+  {
+    var item = Assert.Single(Collect([T("ACME-101")], [R(1, "ACME-101", RefinementState.Approved)], plans: [P(3, 1, PlanState.Approved)]));
+
+    Assert.Equal((AttentionKind.PlanRun, Stage.Plan, "Start a run"), (item.Kind, item.Stage!.Value, item.Action));
+  }
+
+  [Fact]
+  public void Collect_WhenAnApprovedPlanHasARun_ShouldNotAskToStartAgain()
+  {
+    Assert.Empty(Collect([T("ACME-101")], [R(1, "ACME-101", RefinementState.Approved)], [new Run { Id = 7, TicketKey = "ACME-101", Status = RunStatus.Planned }], plans: [P(3, 1, PlanState.Approved)]));
   }
 
   [Theory]

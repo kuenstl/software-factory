@@ -32,6 +32,7 @@ public static class FactoryApi
       .AddEndpointFilter(ProblemsAsStatusCodes);
     api.MapOverviewEndpoints();
     api.MapRefinementEndpoints();
+    api.MapPlanEndpoints();
     api.MapRunEndpoints();
     api.MapReviewEndpoints();
     api.MapFactoryEndpoints();
@@ -67,7 +68,7 @@ public static class FactoryApi
     {
       return Results.Problem(e.Message, statusCode: StatusCodes.Status404NotFound);
     }
-    catch (Exception e) when (e is RefinementRefusedException or InvalidOperationException)
+    catch (Exception e) when (e is RefinementRefusedException or PlanRefusedException or InvalidOperationException)
     {
       return Results.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
     }

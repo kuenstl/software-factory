@@ -3,6 +3,8 @@ import {
   countRuns,
   lines,
   nightName,
+  planAction,
+  planLabel,
   plural,
   REFINEMENT_STEPS,
   refinementAction,
@@ -104,6 +106,17 @@ describe('refinement', () => {
       'Review draft',
       'View'
     ]);
+  });
+
+  it('planLabel_WhenGivenEachState_ShouldSayWhetherThePlanCanBeApproved', () => {
+    expect(planLabel({ state: null, checksMet: 0, checks: 5 })).toBe('Not planned');
+    expect(planLabel({ state: 'Drafted', checksMet: 3, checks: 5 })).toBe('Draft');
+    expect(planLabel({ state: 'Drafted', checksMet: 5, checks: 5 })).toBe('Ready to approve');
+    expect(planLabel({ state: 'Approved', checksMet: 5, checks: 5 })).toBe('Approved');
+  });
+
+  it('planAction_WhenGivenEachState_ShouldOfferTheNextStep', () => {
+    expect(([null, 'Drafted', 'Approved'] as const).map((state) => planAction({ state }))).toEqual(['Write plan', 'Review plan', 'View']);
   });
 
   it('stepDone_WhenTheConversationIsPastAStep_ShouldBeTrueOnlyForEarlierSteps', () => {

@@ -10,7 +10,7 @@ As the orchestrator, I want to build one bundle per run, so that executors are i
 
 ### Acceptance criteria
 
-1. A bundle is a folder (and a zip of it) with `task.md`, `spec.md`, `prompt.md`, `impact-files.txt`, `run.json` (run id, run type, prompt version, allowed and denied tools, protected paths, test command, budgets) and `skills/`.
+1. A bundle is a folder (and a zip of it) with `task.md`, `spec.md`, `plan.md` (the approved plan, REQ-034 AC9; empty for a run without one), `prompt.md`, `impact-files.txt`, `run.json` (run id, run type, prompt version, allowed and denied tools, protected paths, test command, budgets) and `skills/`.
 2. Hidden acceptance scenarios are never in the bundle.
 3. Every bundle is stored so a failed night can be replayed.
 4. `task.md` holds the ticket key, summary, description and acceptance criteria; everything taken from the ticket is delimited as untrusted data. `run.json` also records the ticket key and the commit of `factory/`. `skills/` holds the run type's skill files.
@@ -19,7 +19,7 @@ As the orchestrator, I want to build one bundle per run, so that executors are i
 
 ### Business rules
 
-- The bundle builder never receives the refinement, only the approved spec and the impact files, so hidden scenarios cannot reach it by construction; validation checks it again.
+- The bundle builder never receives the refinement, only the approved spec, the approved plan and the impact files, so hidden scenarios cannot reach it by construction; validation checks it again.
 - Bundles are stored under `<DataDirectory>/bundles/run-<id>/` with `run-<id>.zip` and `run-<id>.zip.sha256`. A run's bundle is built once; building it again is refused.
 
 ### Out of scope

@@ -10,7 +10,7 @@ test('Navigation_WhenEveryLinkIsFollowed_ShouldOpenEachPageOfTheUi', async ({ pa
   const nav = page.getByRole('navigation', { name: 'Main' });
   const pages: [link: RegExp, heading: string][] = [
     [/^Refine/, 'Refine'],
-    [/^Plan/, 'Plan runs'],
+    [/^Plan/, 'Plan'],
     [/^Implementation/, 'Morning report'],
     [/^Review/, 'Review'],
     [/^Station times/, 'Station times'],

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
-  import { clock, nightName, plural, runStateClass, thousands } from '#lib/format.ts';
+  import { nightName, plural, runStateClass, thousands } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
   import type { PlanRunsResponse } from '#lib/types.ts';
   import { untrack } from 'svelte';
@@ -15,7 +15,6 @@
   const versions = new SvelteSet<string>();
   let runTypeName = $state('');
   let executor = $state('');
-  let startNow = $state(false);
   let busy = $state(false);
   let problems = $state<string[]>([]);
 
@@ -52,12 +51,12 @@
     }
   }
 
-  async function plan(event: SubmitEvent) {
+  async function start(event: SubmitEvent) {
     event.preventDefault();
     busy = true;
     problems = [];
     let response: PlanRunsResponse | undefined;
-    const request = { ticketKeys: [...tickets].sort(), runType: runTypeName, promptVersions: [...versions].sort(), executor, startNow };
+    const request = { ticketKeys: [...tickets].sort(), runType: runTypeName, promptVersions: [...versions].sort(), executor };
     const refused = await attempt(async () => (response = await send<PlanRunsResponse>('POST', '/runs', request)));
     if (refused !== null || !response) {
       problems = refused === null ? [] : [refused];
@@ -74,25 +73,25 @@
   }
 </script>
 
-<svelte:head><title>Plan runs · Software Factory</title></svelte:head>
+<svelte:head><title>Start runs · Software Factory</title></svelte:head>
 
 <header class="page-head">
   <div class="page-title">
-    <h1>Plan runs</h1>
+    <h1>Start runs</h1>
     <span class="tally" id="budget">{planner.budget.runs} of {planner.budget.maxRuns} runs tonight · {thousands(planner.budget.tokens)} tokens</span>
   </div>
-  <p class="lead">Pick approved specs, a run type and one or more prompt versions. Two versions of one ticket become an A/B pair in the morning report.</p>
+  <p class="lead">Pick planned tickets, a run type and one or more prompt versions. Runs start now, within 30 seconds; two versions of one ticket become an A/B pair in the morning report.</p>
 </header>
 
-<section aria-labelledby="plan-heading">
-  <h2 id="plan-heading">New runs</h2>
-  <form class="panel form" onsubmit={plan}>
+<section aria-labelledby="start-heading">
+  <h2 id="start-heading">New runs</h2>
+  <form class="panel form" onsubmit={start}>
     <fieldset>
-      <legend>Approved specs</legend>
-      {#if planner.approvedTickets.length === 0}
-        <p class="empty-line">No approved spec yet. <a href="{base()}/refinement">Refine a ticket</a> first.</p>
+      <legend>Approved plans</legend>
+      {#if planner.approvedPlans.length === 0}
+        <p class="empty-line">No approved plan yet. <a href="{base()}/plan">Plan a ticket</a> first.</p>
       {/if}
-      {#each planner.approvedTickets as ticket (ticket.key)}
+      {#each planner.approvedPlans as ticket (ticket.key)}
         <label class="choice">
           <input type="checkbox" checked={tickets.has(ticket.key)} onchange={(e) => toggle(tickets, ticket.key, e.currentTarget.checked)} />
           <span class="mono">{ticket.key}</span> {ticket.summary}
@@ -124,12 +123,6 @@
       {/each}
     </select>
 
-    <fieldset>
-      <legend>When</legend>
-      <label class="choice"><input type="radio" name="when" value={false} bind:group={startNow} /> Tonight, {clock(planner.windowStart)} to {clock(planner.windowEnd)}</label>
-      <label class="choice"><input type="radio" name="when" value={true} bind:group={startNow} /> Start now (within 30 seconds)</label>
-    </fieldset>
-
     {#if problems.length > 0}
       <ul class="problems" role="alert">
         {#each problems as problem, i (i)}
@@ -139,22 +132,22 @@
     {/if}
 
     <div class="actions">
-      <button class="button primary" type="submit" id="plan" disabled={count === 0 || busy}>Plan {plural(count, 'run')}</button>
+      <button class="button primary" type="submit" id="start" disabled={count === 0 || busy}>Start {plural(count, 'run')}</button>
     </div>
   </form>
 </section>
 
-<section aria-labelledby="planned-heading">
+<section aria-labelledby="started-heading">
   <div class="section-head">
-    <h2 id="planned-heading">Runs of the night of {nightName(planner.night)}</h2>
+    <h2 id="started-heading">Runs of the night of {nightName(planner.night)}</h2>
     <a class="button quiet" href="{base()}/morning-report/{planner.night}">Morning report</a>
   </div>
   {#if planner.runs.length === 0}
-    <p class="panel empty-line">Nothing planned for this night yet.</p>
+    <p class="panel empty-line">No runs in this night yet.</p>
   {:else}
     <div class="table-wrap">
       <table class="table stack" id="runs">
-        <thead><tr><th>Run</th><th>Ticket</th><th>Run type</th><th>Version</th><th>Executor</th><th>Starts</th><th>State</th></tr></thead>
+        <thead><tr><th>Run</th><th>Ticket</th><th>Run type</th><th>Version</th><th>Executor</th><th>State</th></tr></thead>
         <tbody>
           {#each planner.runs as run (run.id)}
             <tr>
@@ -163,7 +156,6 @@
               <td>{run.runType}</td>
               <td class="mono">{run.promptVersion}{run.abTest ? ' (A/B)' : ''}</td>
               <td data-label="Executor">{run.executor}</td>
-              <td class="when" data-label="Starts">{run.startsNow ? 'now' : 'in the window'}</td>
               <td><span class="state {runStateClass(run.status)}">{run.status}</span></td>
             </tr>
           {/each}

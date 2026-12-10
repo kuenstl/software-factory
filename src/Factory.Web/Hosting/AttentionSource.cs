@@ -12,10 +12,11 @@ public sealed class AttentionSource(IDbContextFactory<FactoryDbContext> contexts
     await using var db = await contexts.CreateDbContextAsync(ct);
     var tickets = await db.Tickets.AsNoTracking().ToListAsync(ct);
     var refinements = await db.Refinements.AsNoTracking().ToListAsync(ct);
+    var plans = await db.Plans.AsNoTracking().ToListAsync(ct);
     var runs = await db.Runs.AsNoTracking().Include(r => r.Result).ToListAsync(ct);
     var findings = await db.ReviewFindings.AsNoTracking().Where(f => f.Status == FindingStatus.Open).ToListAsync(ct);
     var problems = (await config.LoadAsync(ct)).Problems.Count;
-    return Attention.Collect(tickets, refinements, runs, findings, problems);
+    return Attention.Collect(tickets, refinements, runs, findings, problems, plans);
   }
 
   /// <summary>The page where an item is dealt with.</summary>
@@ -23,7 +24,7 @@ public sealed class AttentionSource(IDbContextFactory<FactoryDbContext> contexts
   {
     AttentionKind.FixConfiguration => "health",
     AttentionKind.Refine or AttentionKind.ApproveSpec => $"refinement/{item.TicketKey}",
-    AttentionKind.PlanRun => "runs",
+    AttentionKind.WritePlan or AttentionKind.ReviewPlan or AttentionKind.PlanRun => $"plan/{item.TicketKey}",
     AttentionKind.ReadReport => "morning-report",
     AttentionKind.DecideFindings => "review",
     _ => "",
