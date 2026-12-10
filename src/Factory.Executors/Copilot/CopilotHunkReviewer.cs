@@ -13,7 +13,7 @@ namespace Factory.Executors.Copilot;
 /// configured, another model. All data is delimited as untrusted (QUAL-004).
 /// </summary>
 /// <remarks>UNVERIFIED: needs a Copilot login; checked by hand like the executor (docs/copilot-executor.md).</remarks>
-public sealed class CopilotHunkReviewer(IAgentRuntime runtime, CopilotSdkOptions options, string workingDirectory) : IHunkReviewer
+public sealed class CopilotHunkReviewer(IAgentRuntime runtime, AgentOptions options, string workingDirectory) : IHunkReviewer
 {
   private static readonly RunManifest NoTools = new(
     0, "", "review", "", AllowedTools: [], DeniedTools: [], ProtectedPaths: [], TestCommand: "",

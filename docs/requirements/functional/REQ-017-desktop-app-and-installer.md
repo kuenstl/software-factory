@@ -15,7 +15,7 @@ As a developer, I want to install the factory with one installer and open it as 
 3. The backend listens on the loopback address only; a request without the per-start token, or with a `Host` other than `localhost` or `127.0.0.1`, is refused.
 4. The port and the token are written to a file only the signed-in user can read.
 5. A first-run wizard checks that git is installed, sets the mode (demo or real), stores tokens through the secrets provider, sets the night window and turns the start-at-logon task on or off.
-6. A tray icon shows whether the backend runs and offers "Open" and "Stop backend". "Stop backend" calls `POST /api/backend/stop` with the token of this start, which stops the backend as on Ctrl+C; any other hosting answers 404.
+6. A tray icon shows whether the backend runs and offers "Open" and "Stop backend". "Stop backend" calls `POST /api/backend/stop` with the token of this start, which answers 202 and, once that answer is sent, stops the backend as on Ctrl+C; any other hosting answers 404.
 7. The app can connect to a team server (REQ-018) by URL instead of a local backend.
 8. Only one backend runs per user, however often the app or the logon task starts it.
 

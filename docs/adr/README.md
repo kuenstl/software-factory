@@ -45,4 +45,5 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0036](0036-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted |
 | [ADR-0037](0037-server-hosting-details.md) | Server hosting signs in with Negotiate and an AD role, on one HTTPS endpoint | Accepted |
 | [ADR-0038](0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted |
+| [ADR-0039](0039-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted |
 | [ADR-0040](0040-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted |
