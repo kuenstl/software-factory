@@ -21,8 +21,32 @@ export function issueKindOf(reference: string): Exclude<ContextKind, 'File'> | n
   return GITHUB_ISSUE.test(text) ? 'GitHubIssue' : null;
 }
 
-/** A file's text, or the reason it cannot be context: not text, or too long. */
-export async function readContextFile(file: Pick<File, 'name' | 'size' | 'text'>): Promise<{ name: string; content: string } | { problem: string }> {
+/** The most bytes a PDF or Word document may have; the API reads its text (REQ-037 AC11, ADR-0045). */
+export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+
+/** Files the API turns into text, and those it refuses with a reason: it says which. */
+const DOCUMENT = /\.(pdf|docx|doc|odt|rtf)$/i;
+
+/** What the file picker offers; other files can still be picked through "All files". */
+export const CONTEXT_FILE_TYPES = '.pdf,.docx,.md,.txt,.json,.yaml,.yml,.xml,.csv,.feature,text/*';
+
+/** Whether the API reads this file's text (a PDF or a Word document) instead of the browser. */
+export function isDocument(name: string): boolean {
+  return DOCUMENT.test(name);
+}
+
+type ContextFile = Pick<File, 'name' | 'size' | 'text' | 'arrayBuffer'>;
+
+/** A text file's text, a document's bytes in base64, or the reason it cannot be context: not text, or too long. */
+export async function readContextFile(file: ContextFile): Promise<{ name: string; content: string } | { name: string; data: string } | { problem: string }> {
+  if (isDocument(file.name)) {
+    if (file.size > MAX_DOCUMENT_BYTES) {
+      return { problem: `${file.name} is larger than 10 MB; add the part that matters.` };
+    }
+
+    return { name: file.name, data: base64(new Uint8Array(await file.arrayBuffer())) };
+  }
+
   // UTF-8 takes up to 4 bytes per character; a larger file cannot fit, so it is not read at all.
   if (file.size > MAX_FILE_CHARACTERS * 4) {
     return { problem: `${file.name} is too large; add a text file of at most 100,000 characters.` };
@@ -30,7 +54,7 @@ export async function readContextFile(file: Pick<File, 'name' | 'size' | 'text'>
 
   const content = await file.text();
   if (content.includes('\0')) {
-    return { problem: `${file.name} is not a text file; add text files only (Markdown, plain text, code).` };
+    return { problem: `${file.name} is not a text file; add text, PDF or Word (.docx) files.` };
   }
 
   if (content.length > MAX_FILE_CHARACTERS) {
@@ -38,6 +62,16 @@ export async function readContextFile(file: Pick<File, 'name' | 'size' | 'text'>
   }
 
   return { name: file.name, content };
+}
+
+/** Bytes as base64, in chunks so a large document does not overflow the call stack. */
+function base64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+
+  return btoa(binary);
 }
 
 /** The size of an item of context, e.g. `1.2k characters`. */

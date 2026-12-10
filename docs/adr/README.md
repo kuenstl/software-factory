@@ -50,4 +50,5 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0041](0041-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted |
 | [ADR-0042](0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted |
 | [ADR-0043](0043-metrics-page-replaces-the-morning-report.md) | A metrics page and a list of the latest runs replace the morning report | Accepted |
-| [ADR-0044](0044-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted |
+| [ADR-0044](0044-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted; reading PDF and Word files added by ADR-0045 |
+| [ADR-0045](0045-pdf-and-word-text-in-the-orchestrator.md) | The orchestrator reads the text of PDF and Word context files | Accepted |

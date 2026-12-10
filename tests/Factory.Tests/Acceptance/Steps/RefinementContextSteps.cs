@@ -1,6 +1,8 @@
 using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Refinement;
+using Factory.Executors.Copilot;
+using Factory.Tests.Support;
 using Factory.Web.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
@@ -29,6 +31,35 @@ public sealed partial class RefinementSteps
   {
     var item = _refinement!.Context.Single(c => RefinementContext.Label(c) == label);
     _refinement = await Service.RemoveContextAsync(_refinement.Id, item.Kind, item.Reference, User);
+  }
+
+  [When("I add a PDF {string} saying {string} as context")]
+  public async Task WhenIAddAPdf(string name, string text) =>
+    _refinement = await Service.AddDocumentContextAsync(_refinement!.Id, name, TestDocuments.Pdf(text), User);
+
+  [When("I add a Word document {string} saying {string} as context")]
+  public async Task WhenIAddAWordDocument(string name, string text) =>
+    _refinement = await Service.AddDocumentContextAsync(_refinement!.Id, name, TestDocuments.Word("", "", text), User);
+
+  [Then("the agent's prompt carries {string} and {string}")]
+  public async Task ThenThePromptCarries(string first, string second)
+  {
+    var ticket = (await demo.RequireApp().Services.GetRequiredService<TicketQueries>().FindAsync(_refinement!.TicketKey))!;
+    var prompt = CopilotRefinementAgent.Prompt(new RefinementPrompt(ticket, _refinement.Step, _refinement.Answers, null, "", _refinement.Context));
+    Assert.Contains(first, prompt);
+    Assert.Contains(second, prompt);
+  }
+
+  [Then(@"^adding the document ""(.+)""(?: without text| with broken content)? is refused because ""(.+)""$")]
+  public async Task ThenAddingTheDocumentIsRefused(string name, string reason)
+  {
+    var bytes = name switch
+    {
+      "scan.pdf" => TestDocuments.Pdf(" "),
+      _ => "not a document"u8.ToArray(),
+    };
+    var error = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.AddDocumentContextAsync(_refinement!.Id, name, bytes, User));
+    Assert.Contains(reason, error.Message);
   }
 
   [When("I start over")]

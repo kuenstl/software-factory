@@ -31,6 +31,22 @@ Feature: Context for the refinement chat, and new features
     And adding the Jira issue ACME-101 as context is refused because "being refined"
     And adding a binary file as context is refused because "text"
 
+  Scenario: The text of a PDF and a Word document becomes context
+    Given the factory runs in demo mode
+    When I start refining ACME-102
+    And I add a PDF "limits.pdf" saying "Targets stay between 5 and 30 degrees" as context
+    And I add a Word document "installer.docx" saying "Show the reason for a refused target" as context
+    Then the refinement has the context "File limits.pdf"
+    And the refinement has the context "File installer.docx"
+    And the agent's prompt carries "Targets stay between 5 and 30 degrees" and "Show the reason for a refused target"
+
+  Scenario: A document the factory cannot read is refused
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    Then adding the document "old.doc" is refused because "old Word format"
+    And adding the document "scan.pdf" without text is refused because "no text"
+    And adding the document "broken.docx" with broken content is refused because "cannot be read"
+
   Scenario: Starting over keeps the context
     Given the factory runs in demo mode
     When I start refining ACME-101

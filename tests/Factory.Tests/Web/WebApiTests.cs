@@ -193,6 +193,21 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
+  public async Task Context_WhenAPdfIsSentInBase64_ShouldAddItsText()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-106/start");
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+    var data = Convert.ToBase64String(TestDocuments.Pdf("Scan the code every night"));
+
+    var added = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/context", new { kind = "File", reference = "scan-plan.pdf", data });
+    var broken = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/context", new { kind = "File", reference = "x.pdf", data = "%%%" });
+
+    Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+    Assert.Equal("File scan-plan.pdf", (await added.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!.Context.Single().Label);
+    Assert.Equal(HttpStatusCode.Conflict, broken.StatusCode);
+  }
+
+  [Fact]
   public async Task NewFeatureView_WhenTheIdIsATicketsRefinement_ShouldBeNotFound()
   {
     var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-104/start");

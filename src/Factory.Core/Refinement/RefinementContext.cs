@@ -81,8 +81,8 @@ public static partial class RefinementContext
   /// <summary>A text file from the user's computer, or the reason it is refused (REQ-037 AC5).</summary>
   public static (ContextItem? Item, string? Problem) File(string name, string content, string user, DateTimeOffset now)
   {
-    var fileName = Path.GetFileName(name.Replace('\\', '/')).Trim();
-    if (fileName.Length == 0 || fileName.Length > MaxFileName || fileName.Any(char.IsControl))
+    var fileName = FileName(name);
+    if (fileName is null)
     {
       return (null, "Give the file a name of at most 200 characters.");
     }
@@ -103,6 +103,32 @@ public static partial class RefinementContext
     }
 
     return (new ContextItem { Kind = ContextKind.File, Reference = fileName, Title = fileName, Content = content, AddedBy = user, AddedAt = now }, null);
+  }
+
+  /// <summary>
+  /// The text read from a PDF or Word file (REQ-037 AC11), cut at <see cref="MaxCharacters"/> like an
+  /// issue's snapshot; or the reason it is refused.
+  /// </summary>
+  public static (ContextItem? Item, string? Problem) Document(string name, string text, string user, DateTimeOffset now)
+  {
+    var fileName = FileName(name);
+    if (fileName is null)
+    {
+      return (null, "Give the file a name of at most 200 characters.");
+    }
+
+    // Text a parser found in a binary file may still carry NUL characters; they mean nothing to the agent.
+    var clean = text.Replace("\0", "");
+    return clean.Trim().Length == 0
+      ? (null, $"{fileName} has no text the factory can read.")
+      : (Snapshot(ContextKind.File, fileName, fileName, clean, user, now), null);
+  }
+
+  /// <summary>The file name without a path, or <c>null</c> when it is empty, too long or has control characters.</summary>
+  private static string? FileName(string name)
+  {
+    var fileName = Path.GetFileName(name.Replace('\\', '/')).Trim();
+    return fileName.Length == 0 || fileName.Length > MaxFileName || fileName.Any(char.IsControl) ? null : fileName;
   }
 
   /// <summary>A snapshot of a Jira issue: summary, description, acceptance criteria and comments.</summary>

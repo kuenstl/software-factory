@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { characterCount, issueKindOf, readContextFile } from './context.ts';
+import { characterCount, isDocument, issueKindOf, readContextFile } from './context.ts';
 
 describe('issueKindOf', () => {
   it.each([
@@ -18,10 +18,29 @@ describe('issueKindOf', () => {
 });
 
 describe('readContextFile', () => {
-  const file = (name: string, content: string, size = content.length) => ({ name, size, text: async () => content });
+  const file = (name: string, content: string, size = content.length) => ({
+    name,
+    size,
+    text: async () => content,
+    arrayBuffer: async () => new TextEncoder().encode(content).buffer as ArrayBuffer
+  });
 
   it('reads a text file', async () => {
     expect(await readContextFile(file('notes.md', '# Notes'))).toEqual({ name: 'notes.md', content: '# Notes' });
+  });
+
+  it('sends a PDF or Word document as base64 for the API to read', async () => {
+    expect(await readContextFile(file('limits.pdf', '%PDF-1.7'))).toEqual({ name: 'limits.pdf', data: btoa('%PDF-1.7') });
+    expect(await readContextFile(file('Installer.DOCX', 'PK'))).toEqual({ name: 'Installer.DOCX', data: btoa('PK') });
+  });
+
+  it('sends a large document in one piece', async () => {
+    const read = await readContextFile(file('big.pdf', 'a'.repeat(200_000)));
+    expect('data' in read && atob(read.data).length).toBe(200_000);
+  });
+
+  it('refuses a document over 10 MB without reading it', async () => {
+    expect(await readContextFile(file('manual.pdf', '', 10 * 1024 * 1024 + 1))).toEqual({ problem: expect.stringContaining('larger than 10 MB') });
   });
 
   it('refuses a binary file', async () => {
@@ -31,6 +50,13 @@ describe('readContextFile', () => {
   it('refuses a long file without reading a huge one', async () => {
     expect(await readContextFile(file('big.md', 'x'.repeat(100_001)))).toEqual({ problem: expect.stringContaining('more than 100,000') });
     expect(await readContextFile(file('huge.log', '', 1_000_000))).toEqual({ problem: expect.stringContaining('too large') });
+  });
+});
+
+describe('isDocument', () => {
+  it('knows the formats the API reads or explains', () => {
+    expect(['a.pdf', 'b.docx', 'c.doc', 'd.odt', 'e.rtf'].every(isDocument)).toBe(true);
+    expect(['notes.md', 'pdf.txt', 'docx'].some(isDocument)).toBe(false);
   });
 });
 

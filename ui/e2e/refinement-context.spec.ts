@@ -36,6 +36,40 @@ test('RefinementContext_WhenRefusedOrRemoved_ShouldSayWhyAndDropTheItem', async 
   await expect(page.locator(contextItems)).toHaveCount(1);
 });
 
+test('RefinementContext_WhenAPdfIsAdded_ShouldAddItsTextAndRefuseAnOldWordFile', async ({ page }) => {
+  await page.goto('/refinement/ACME-108');
+  await page.locator('#context-file').setInputFiles({ name: 'limits.pdf', mimeType: 'application/pdf', buffer: pdf('Targets stay between 5 and 30 degrees') });
+  await expect(page.locator(contextItems)).toHaveCount(2);
+  await expect(page.locator(contextItems).nth(1)).toContainText('limits.pdf');
+
+  await page.locator('#context-file').setInputFiles({ name: 'old.doc', mimeType: 'application/msword', buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0]) });
+  await expect(page.getByRole('alert')).toContainText('old Word format');
+  await expect(page.locator(contextItems)).toHaveCount(2);
+});
+
+/** A one-page PDF with a line of text in Helvetica, with a correct cross-reference table. */
+function pdf(text: string): Buffer {
+  const stream = `BT /F1 12 Tf 40 780 Td (${text}) Tj ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`
+  ];
+  let body = '%PDF-1.4\n';
+  const offsets = objects.map((object, i) => {
+    const offset = body.length;
+    body += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  body += offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('');
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, 'latin1');
+}
+
 test('NewFeature_WhenRefinedAndApproved_ShouldBeCreatedInJira', async ({ page }) => {
   await page.goto('/refinement');
   await page.getByRole('link', { name: 'New feature' }).click();

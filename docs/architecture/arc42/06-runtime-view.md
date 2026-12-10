@@ -5,7 +5,7 @@
 1. The developer opens a ticket; `RefinementConversation` walks the steps idea, why, rules, examples per rule, plan.
 2. For each step `IRefinementAgent` proposes a question and an answer; the developer confirms or edits it. The draft is built only from confirmed answers.
 3. Approval checks the Definition of Ready, then `OutboundWriter` creates one Jira sub-task per rule and one comment with the spec. Hidden scenarios stay in the refinement.
-4. Context (REQ-037, ADR-0044): the developer adds a text file, a Jira issue or a GitHub issue (`IGitHubIssues`). The orchestrator reads the issue with its own token and stores a snapshot; each turn's prompt carries every item as delimited untrusted data. While the agent asks, it asks the current step again.
+4. Context (REQ-037, ADR-0044, ADR-0045): the developer adds a text, PDF or Word file, a Jira issue or a GitHub issue (`IGitHubIssues`). The orchestrator reads the issue with its own token, or the text of a PDF or Word document (`DocumentText`), and stores a snapshot; each turn's prompt carries every item as delimited untrusted data. While the agent asks, it asks the current step again.
 5. A new feature (REQ-037) is a refinement without a ticket. Its approval first creates the Jira issue (`OutboundWriter.CreateJiraIssueAsync`), saves the key, syncs it as a ticket, and then continues with step 3 on that issue.
 
 ## The night (REQ-003 – REQ-006, REQ-011 – REQ-013, ADR-0013)

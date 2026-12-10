@@ -71,6 +71,7 @@ internal static class RefinementEndpoints
       {
         ContextKind.JiraIssue => await refinements.AddJiraContextAsync(id, reference, user, ct),
         ContextKind.GitHubIssue => await refinements.AddGitHubContextAsync(id, reference, user, ct),
+        _ when request.Data is { } data => await refinements.AddDocumentContextAsync(id, reference, Base64(data), user, ct),
         _ => await refinements.AddFileContextAsync(id, reference, request.Content ?? "", user, ct),
       };
       return RefinementDto.From(refinement);
@@ -81,5 +82,17 @@ internal static class RefinementEndpoints
 
     group.MapPost("/{id:int}/approve", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.ApproveAsync(id, FactoryApi.UserOf(context), ct)));
+  }
+
+  private static byte[] Base64(string data)
+  {
+    try
+    {
+      return Convert.FromBase64String(data);
+    }
+    catch (FormatException)
+    {
+      throw new RefinementRefusedException("The file did not arrive intact; add it again.");
+    }
   }
 }

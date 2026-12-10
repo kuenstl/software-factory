@@ -5,7 +5,7 @@
 <script lang="ts">
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
-  import { characterCount, issueKindOf, readContextFile } from '#lib/context.ts';
+  import { CONTEXT_FILE_TYPES, characterCount, issueKindOf, readContextFile } from '#lib/context.ts';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { lines, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
@@ -116,7 +116,7 @@
   const referenceKind = $derived(issueKindOf(reference));
 
   /** Adds one item of context; the API reads the issue, and the agent asks the current step again (REQ-037 AC4). */
-  async function addContext(label: string, body: { kind: string; reference: string; content?: string }) {
+  async function addContext(label: string, body: { kind: string; reference: string; content?: string; data?: string }) {
     busy = true;
     adding = label;
     contextProblem = null;
@@ -155,7 +155,8 @@
         return;
       }
 
-      if (!(await addContext(read.name, { kind: 'File', reference: read.name, content: read.content }))) {
+      const body = 'data' in read ? { kind: 'File', reference: read.name, data: read.data } : { kind: 'File', reference: read.name, content: read.content };
+      if (!(await addContext(read.name, body))) {
         return;
       }
     }
@@ -316,7 +317,7 @@
         {/each}
       </ul>
     {:else if !approved}
-      <p class="context-hint">Give the agent more to go by: notes or a design as a text file, a related Jira issue, a GitHub issue.</p>
+      <p class="context-hint">Give the agent more to go by: notes or a design as a text, PDF or Word file, a related Jira issue, a GitHub issue.</p>
     {/if}
     {#if !approved}
       <form class="context-add" onsubmit={addIssue}>
@@ -324,8 +325,8 @@
         <div class="context-row">
           <input id="context-reference" bind:value={reference} placeholder="ACME-103, owner/repo#12 or an issue link" autocomplete="off" disabled={busy} />
           <button class="button" type="submit" id="add-issue" disabled={busy || reference.trim() === ''}>Add issue</button>
-          <input class="sr-only" type="file" id="context-file" multiple bind:this={fileInput} onchange={addFiles} tabindex="-1" aria-hidden="true" />
-          <button class="button quiet attach" type="button" id="add-file" disabled={busy} onclick={() => fileInput?.click()}><Icon name="paperclip" /> Add text file</button>
+          <input class="sr-only" type="file" id="context-file" multiple accept={CONTEXT_FILE_TYPES} bind:this={fileInput} onchange={addFiles} tabindex="-1" aria-hidden="true" />
+          <button class="button quiet attach" type="button" id="add-file" disabled={busy} onclick={() => fileInput?.click()}><Icon name="paperclip" /> Add file</button>
         </div>
         {#if adding}
           <p class="context-hint" role="status">Adding {adding}{refinement.state === 'Grilling' ? '; the agent asks again with it' : ''}…</p>

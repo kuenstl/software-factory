@@ -1,3 +1,4 @@
+using Factory.Connectors.Documents;
 using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Domain;
@@ -145,6 +146,19 @@ public sealed class RefinementService(
   public async Task<Refinement> AddFileContextAsync(int id, string name, string content, string user, CancellationToken ct = default)
   {
     var (item, problem) = RefinementContext.File(name, content, user, time.GetUtcNow());
+    return item is null ? throw new RefinementRefusedException(problem!) : await AddContextAsync(id, item, user, ct);
+  }
+
+  /// <summary>Adds the text of a PDF or Word file as context (REQ-037 AC11, ADR-0045); the file itself is not kept.</summary>
+  public async Task<Refinement> AddDocumentContextAsync(int id, string name, byte[] data, string user, CancellationToken ct = default)
+  {
+    var read = DocumentText.Read(Path.GetFileName(name.Replace('\\', '/')), data, RefinementContext.MaxCharacters);
+    if (read.Text is null)
+    {
+      throw new RefinementRefusedException(read.Problem!);
+    }
+
+    var (item, problem) = RefinementContext.Document(name, read.Text, user, time.GetUtcNow());
     return item is null ? throw new RefinementRefusedException(problem!) : await AddContextAsync(id, item, user, ct);
   }
 

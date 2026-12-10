@@ -80,8 +80,11 @@ public sealed record ContextItemDto(ContextKind Kind, string Reference, string L
     new(c.Kind, c.Reference, RefinementContext.Label(c), c.Title, c.Content.Length, c.Truncated, c.AddedBy, c.AddedAt);
 }
 
-/// <summary>Adds context: a Jira key or a GitHub issue as <see cref="Reference"/>, or a file's name with its <see cref="Content"/>.</summary>
-public sealed record AddContextRequest(ContextKind Kind, string Reference, string? Content);
+/// <summary>
+/// Adds context: a Jira key or a GitHub issue as <see cref="Reference"/>, or a file's name with its
+/// text as <see cref="Content"/>, or a PDF or Word file's bytes in base64 as <see cref="Data"/> (REQ-037 AC11).
+/// </summary>
+public sealed record AddContextRequest(ContextKind Kind, string Reference, string? Content, string? Data = null);
 
 /// <summary>Starts a new feature (REQ-037 AC7).</summary>
 public sealed record NewFeatureRequest(string Summary, string? Description);

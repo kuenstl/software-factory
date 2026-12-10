@@ -111,6 +111,32 @@ public sealed class RefinementContextTests
   }
 
   [Fact]
+  public void Document_WhenTheTextIsLongerThanTheLimit_ShouldCutItAndSaySo()
+  {
+    var (item, _) = RefinementContext.Document("long.pdf", new string('x', RefinementContext.MaxCharacters + 1), "dev", Now);
+
+    Assert.Equal((ContextKind.File, "long.pdf", true), (item!.Kind, item.Reference, item.Truncated));
+    Assert.EndsWith("[cut at 100000 characters]\n", item.Content);
+  }
+
+  [Fact]
+  public void Document_WhenTheTextHasNulCharacters_ShouldDropThem()
+  {
+    Assert.Equal("ab", RefinementContext.Document("a.pdf", "a\0b", "dev", Now).Item!.Content);
+  }
+
+  [Theory]
+  [InlineData("a.pdf", " \0 ", "no text")]
+  [InlineData("", "text", "name")]
+  public void Document_WhenItCannotBeContext_ShouldSayWhy(string name, string text, string problem)
+  {
+    var (item, reason) = RefinementContext.Document(name, text, "dev", Now);
+
+    Assert.Null(item);
+    Assert.Contains(problem, reason);
+  }
+
+  [Fact]
   public void File_WhenTheNameHasAPath_ShouldKeepOnlyTheFileName()
   {
     Assert.Equal("notes.md", File(@"C:\Users\dev\notes.md").Reference);
