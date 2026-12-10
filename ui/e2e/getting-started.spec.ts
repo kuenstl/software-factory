@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts';
 
-// The getting-started page after the setup (REQ-035), against the demo backend.
+// The getting-started page after the setup (REQ-036), against the demo backend.
 
 test('GettingStarted_WhenTheSetupWorks_ShouldFoldTheChecksIntoOneLine', async ({ page }) => {
   await page.goto('/start');

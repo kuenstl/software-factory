@@ -122,17 +122,77 @@ public sealed record PlanRunsRequest(IReadOnlyList<string> TicketKeys, string Ru
 
 public sealed record PlanRunsResponse(bool Accepted, IReadOnlyList<string> Problems, IReadOnlyList<RunDto> Runs);
 
-/// <summary>The morning report of one night (REQ-006).</summary>
-public sealed record MorningReportDto(
-  DateOnly Night, IReadOnlyList<ReportRowDto> Rows, IReadOnlyList<ExperimentDto> Experiments, IReadOnlyList<SuggestionDto> Suggestions, IReadOnlyList<ScanFindingDto> Findings)
+/// <summary>The latest runs, newest first: the Implementation page (REQ-006).</summary>
+/// <param name="Limit">How many runs the list holds at most.</param>
+public sealed record RunListDto(IReadOnlyList<ReportRowDto> Rows, int Limit)
 {
-  public static MorningReportDto From(MorningReportData report) => new(
-    report.Night,
-    report.Rows.Select(ReportRowDto.From).ToList(),
-    report.Experiments.Select(e => new ExperimentDto(e.Group, e.TicketKey, e.Runs.Select(r => r.Run.Id).ToList(), e.Better?.Run.Id)).ToList(),
-    report.Suggestions.Select(s => new SuggestionDto(s.TicketKey, s.RunId, s.Question, s.Target)).ToList(),
-    report.FindingsOrEmpty.Select(f => new ScanFindingDto(f.TicketKey, f.RunId, f.RunType, f.Text)).ToList());
+  public static RunListDto From(RunListData report) => new(report.Rows.Select(ReportRowDto.From).ToList(), RunList.Latest);
 }
+
+/// <summary>
+/// The factory's metrics (REQ-035). Durations are formatted like the station times
+/// (<see cref="StationTimes.Format"/>); rates are a count and its base.
+/// </summary>
+public sealed record MetricsDto(
+  int EndedRuns,
+  LeadTimeDto LeadTime,
+  AutonomyDto Autonomy,
+  CostDto Cost,
+  IReadOnlyList<GateDto> Gates,
+  RatioDto Noise,
+  IReadOnlyList<ExperimentDto> Experiments,
+  IReadOnlyList<ScanFindingDto> Findings,
+  IReadOnlyList<SuggestionDto> Suggestions)
+{
+  public static MetricsDto From(MetricsData metrics) => new(
+    metrics.EndedRuns,
+    LeadTimeDto.From(metrics.LeadTime),
+    new AutonomyDto(
+      RatioDto.From(metrics.Autonomy.WithoutHelp),
+      RatioDto.From(metrics.Autonomy.ScenariosPassed),
+      RatioDto.From(metrics.Autonomy.Rejected),
+      metrics.Autonomy.Causes.Select(c => new CauseCountDto(FailureCategories.Name(c.Category), c.Runs)).ToList()),
+    new CostDto(metrics.Cost.Tokens, metrics.Cost.MedianPerRun, metrics.Cost.PullRequests, metrics.Cost.PerPullRequest, RatioDto.From(metrics.Cost.OverBudget)),
+    metrics.Gates.Select(g => new GateDto(g.Name, g.Station, RatioDto.From(g.Passed))).ToList(),
+    RatioDto.From(metrics.Noise),
+    metrics.Experiments.Select(e => new ExperimentDto(e.Group, e.TicketKey, e.Runs.Select(ReportRowDto.From).ToList(), e.Better?.Run.Id)).ToList(),
+    metrics.Findings.Select(f => new ScanFindingDto(f.TicketKey, f.RunId, f.RunType, f.Text)).ToList(),
+    metrics.Suggestions.Select(s => new SuggestionDto(s.TicketKey, s.RunId, s.Question, s.Target)).ToList());
+}
+
+/// <summary>A rate as a count and its base (REQ-035 AC7); a base of 0 means there is nothing to rate.</summary>
+public sealed record RatioDto(int Count, int Of)
+{
+  public static RatioDto From(Ratio ratio) => new(ratio.Count, ratio.Of);
+}
+
+/// <param name="MedianLead">The median lead time, e.g. "3 h 20 min"; <c>null</c> without a finished flow.</param>
+/// <param name="FlowEfficiency">Work ÷ lead time in whole percent; <c>null</c> without lead time.</param>
+/// <param name="MedianReview">The median time from a finished run to its AI review; <c>null</c> without a review.</param>
+public sealed record LeadTimeDto(int Runs, string? MedianLead, int? FlowEfficiency, string Work, string Lead, int ReviewedRuns, string? MedianReview, RatioDto Rework)
+{
+  public static LeadTimeDto From(LeadTimeMetrics m) => new(
+    m.Runs,
+    m.MedianLead is { } lead ? StationTimes.Format(lead) : null,
+    m.FlowEfficiency is { } share ? (int)Math.Round(share * 100) : null,
+    StationTimes.Format(m.Work),
+    StationTimes.Format(m.Lead),
+    m.ReviewedRuns,
+    m.MedianReview is { } review ? StationTimes.Format(review) : null,
+    RatioDto.From(m.Rework));
+}
+
+/// <param name="Causes">Runs per cause category, by the category's name such as "missing tests".</param>
+public sealed record AutonomyDto(RatioDto WithoutHelp, RatioDto ScenariosPassed, RatioDto Rejected, IReadOnlyList<CauseCountDto> Causes);
+
+public sealed record CauseCountDto(string Category, int Runs);
+
+/// <param name="MedianPerRun">The median tokens per ended run; <c>null</c> without a result.</param>
+/// <param name="PerPullRequest">All tokens ÷ runs that opened a pull request; <c>null</c> without a pull request.</param>
+public sealed record CostDto(long Tokens, long? MedianPerRun, int PullRequests, long? PerPullRequest, RatioDto OverBudget);
+
+/// <summary>The pass rate of one gate at the station it guards (REQ-035 AC5).</summary>
+public sealed record GateDto(string Name, Station Station, RatioDto Passed);
 
 /// <summary>A finding of a report-level run such as the tech-debt scan (REQ-025).</summary>
 public sealed record ScanFindingDto(string TicketKey, int RunId, string RunType, string Text);
@@ -161,8 +221,8 @@ public sealed record TicketFlowDto(int RunId, string TicketKey, string RunType, 
 /// <summary>The time one run spent at one station (REQ-023).</summary>
 public sealed record StationSpanDto(Station Station, string Wait, string Work, string Lead);
 
-/// <summary>One run of the report with its result, if it has one.</summary>
-/// <param name="StopReason">How the run stopped (REQ-006 AC9); <c>null</c> while it is planned or running.</param>
+/// <summary>One run with its result, if it has one (REQ-006).</summary>
+/// <param name="StopReason">How the run stopped (REQ-006 AC3); <c>null</c> while it is planned or running.</param>
 /// <param name="Steps">Steps the agent took; <c>null</c> without a result.</param>
 /// <param name="Duration">How long the executor ran, e.g. "7 min"; <c>null</c> without a result.</param>
 /// <param name="TokenBudget">The run type's token limit as <c>factory/</c> sets it now; <c>null</c> without one.</param>
@@ -189,7 +249,7 @@ public sealed record ReportRowDto(
     row.Category is { } c ? FailureCategories.Name(c) : null,
     row.Result?.ScenariosPassed, row.Result?.ScenariosTotal,
     row.Result?.Verified ?? false, row.Result?.TestsPassed ?? 0, row.Result?.TestsFailed ?? 0,
-    row.Result?.TokenUsage.Sum(t => t.Tokens),
+    row.Tokens,
     row.Result?.PullRequestId, row.Result?.Branch,
     row.Result?.GuardFindings ?? [], row.Result?.ScenarioFailures ?? [],
     row.StopReason, row.Result?.StepsTaken.Count,
@@ -197,15 +257,16 @@ public sealed record ReportRowDto(
     row.TokenBudget);
 }
 
+/// <summary>The runs of one experiment group side by side (REQ-035 AC6).</summary>
 /// <param name="Better">The run id of the better version, or <c>null</c> when none could be scored.</param>
-public sealed record ExperimentDto(string Group, string TicketKey, IReadOnlyList<int> RunIds, int? Better);
+public sealed record ExperimentDto(string Group, string TicketKey, IReadOnlyList<ReportRowDto> Runs, int? Better);
 
 public sealed record SuggestionDto(string TicketKey, int RunId, string Question, string Target);
 
 /// <summary>An open factory pull request on the review board (REQ-007).</summary>
 /// <param name="TicketKey">The ticket of the run that opened it, so the board groups the runs of one ticket (REQ-026 AC10); <c>null</c> when the run is not known.</param>
 /// <param name="PromptVersion">That run's prompt version, such as <c>v1</c>; <c>null</c> when the run is not known.</param>
-/// <param name="Night">The night of that run, so the board links to its morning report; <c>null</c> when the run is not known.</param>
+/// <param name="Night">The night of that run; <c>null</c> when the run is not known.</param>
 public sealed record BoardEntryDto(int PullRequestId, string Title, string FromBranch, string ToBranch, ReviewDto? Review, IReadOnlyList<FindingDto> Findings, string? TicketKey = null, string? PromptVersion = null, DateOnly? Night = null)
 {
   public static BoardEntryDto From(BoardEntry entry) => new(

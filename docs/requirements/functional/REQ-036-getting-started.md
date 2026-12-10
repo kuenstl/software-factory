@@ -1,4 +1,4 @@
-## REQ-035: Getting started page
+## REQ-036: Getting started page
 
 - **Status:** Implemented
 - **Milestone:** 10

@@ -82,7 +82,7 @@ public interface IScenarioRunner
 /// <summary>Extension point: mutation testing on the changed code (REQ-013 AC3, AC8). Only a no-op exists.</summary>
 public interface IMutationTester
 {
-  /// <returns>A one-line summary for the morning report.</returns>
+  /// <returns>A one-line summary for the run's result.</returns>
   Task<string> RunAsync(string checkout, string patch, CancellationToken ct = default);
 }
 

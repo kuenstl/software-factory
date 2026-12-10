@@ -1,4 +1,4 @@
-@REQ-035
+@REQ-036
 Feature: Getting started
   After the setup, the getting-started page checks the setup from /api/health and
   walks the first ticket through the four stages from /api/overview. The page itself

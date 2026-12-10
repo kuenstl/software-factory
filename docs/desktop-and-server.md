@@ -53,7 +53,7 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    generated TypeScript types.
 2. **Svelte UI (done, REQ-020).** `ui/` with SvelteKit 3, TypeScript and
    `adapter-static` (SPA fallback). Routes: `/`, `/refinement`, `/refinement/[key]`,
-   `/runs`, `/morning-report/[[night]]`, `/review`, `/stations`, `/health`, `/audit`.
+   `/runs`, `/implementation`, `/review`, `/stations`, `/metrics`, `/health`, `/audit`.
    The layout imports `ui/src/styles/app.css` (tokens, fonts, `DESIGN.md`). Text from
    tickets, PRs and diffs as text only. `npm run build` writes into `wwwroot/ui`;
    `dotnet build -p:BuildUi=true` runs it first. The backend serves it

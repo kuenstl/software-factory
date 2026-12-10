@@ -11,5 +11,5 @@ Feature: Factory retrospective
     And I start ACME-108 with factory-retrospective v1
     And the scheduler ticks
     Then the prompt of the ACME-108 run holds the run of ACME-106 as untrusted data
-    And the morning report lists 2 proposals of ACME-108, each naming a file under factory/
+    And the metrics page lists 2 proposals of ACME-108, each naming a file under factory/
     And nothing was written outside the factory

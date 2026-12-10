@@ -1,4 +1,4 @@
-// The getting-started page (REQ-035): the setup checks from /api/health, the first ticket from
+// The getting-started page (REQ-036): the setup checks from /api/health, the first ticket from
 // /api/overview, and whether the overview still shows its notice.
 import { clock, tally, utcMinute } from './format.ts';
 import type { KeyValueStore } from './review-marks.ts';
@@ -33,7 +33,7 @@ export function executorName(id: string): string {
   return EXECUTOR_NAMES[id] ?? id;
 }
 
-/** The four checks of the setup (REQ-035 AC2), in the order the page lists them. */
+/** The four checks of the setup (REQ-036 AC2), in the order the page lists them. */
 export function setupChecks(health: Health): SetupCheck[] {
   const sync = health.ticketSync;
   const night = health.night;
@@ -94,7 +94,7 @@ export function stateClass(state: CheckState): string {
 const STAGE_TASKS: Readonly<Record<number, string>> = {
   1: 'Answer the agent’s questions about a ticket until its spec and hidden scenarios are approved.',
   2: 'Read the plan the agent researched, check its tasks and risks, approve it and start runs.',
-  3: 'The runs work unattended overnight; in the morning, read what ran, what failed and why.',
+  3: 'The runs work unattended; read how each one stopped and what its checks found.',
   4: 'Go through the pull requests by risk and decide which findings to post.'
 };
 
@@ -106,7 +106,7 @@ const STAGE_OPENS: Readonly<Record<number, string>> = {
   4: 'Opens when a run has opened a pull request.'
 };
 
-/** One stage of "Your first ticket" (REQ-035 AC3). */
+/** One stage of "Your first ticket" (REQ-036 AC3). */
 export interface FirstTicketStep {
   stage: number;
   numeral: string;
@@ -151,7 +151,7 @@ export function firstTicketSteps(overview: Overview, stagePage: (stage: number) 
 
 const HIDDEN_KEY = 'factory.start.hidden';
 
-/** Whether the person hid the overview's getting-started notice in this browser (REQ-035 AC4). */
+/** Whether the person hid the overview's getting-started notice in this browser (REQ-036 AC4). */
 export function noticeHidden(store: KeyValueStore): boolean {
   return store.getItem(HIDDEN_KEY) === 'true';
 }

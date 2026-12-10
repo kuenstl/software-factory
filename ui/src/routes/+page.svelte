@@ -11,7 +11,7 @@
   const items = $derived(data.overview.items);
   const tickets = $derived(data.overview.tickets);
 
-  // After the setup the overview points to the getting-started page until the person hides it (REQ-035 AC4).
+  // After the setup the overview points to the getting-started page until the person hides it (REQ-036 AC4).
   const store = browserStore();
   let showStart = $state(!noticeHidden(store));
   function hideStart() {
@@ -27,7 +27,7 @@
     <h1>Needs you</h1>
     <span class="tally">{tally(items.length, 'open', 'open')}</span>
   </div>
-  <p class="lead">What waits for a person, in the order of the factory's work: refine, plan, implement (read the morning report), review.</p>
+  <p class="lead">What waits for a person, in the order of the factory's work: refine, plan, implement (read the runs), review.</p>
 </header>
 
 {#if showStart}

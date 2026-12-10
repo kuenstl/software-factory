@@ -15,7 +15,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of DemoNight.feature (REQ-003…006, REQ-012, REQ-013) and of the run types' features (REQ-022, REQ-024, REQ-025, REQ-027…029).</summary>
+/// <summary>Step bindings of DemoNight.feature (REQ-003…006, REQ-012, REQ-013) and of the run types' features (REQ-022, REQ-024, REQ-025, REQ-027…029, REQ-035).</summary>
 [Binding]
 public sealed class DemoNightSteps(DemoContext demo)
 {
@@ -210,22 +210,27 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.DoesNotContain(writes, e => e.Action is OutboundWriter.JiraComment or OutboundWriter.JiraSubTask or OutboundWriter.BranchPush or OutboundWriter.PullRequest or OutboundWriter.PullRequestComment);
   }
 
-  [Then(@"^the morning report lists (\d+) findings of (ACME-\d+)$")]
-  public async Task ThenTheMorningReportListsFindings(int count, string key)
+  [Then(@"^the metrics page lists (\d+) findings of (ACME-\d+)$")]
+  public async Task ThenTheMetricsPageListsFindings(int count, string key)
   {
-    var findings = (await ReportAsync()).FindingsOrEmpty;
+    var findings = (await MetricsSteps.ReadAsync(demo)).Findings;
     Assert.Equal(count, findings.Count);
     Assert.All(findings, f => Assert.Equal(key, f.TicketKey));
   }
 
-  [Then("the morning report suggests no improvements")]
-  public async Task ThenTheMorningReportSuggestsNothing() => Assert.Empty((await ReportAsync()).Suggestions);
+  [Then("the metrics page suggests no improvements")]
+  public async Task ThenTheMetricsPageSuggestsNothing() => Assert.Empty((await MetricsSteps.ReadAsync(demo)).Suggestions);
 
   [Then("Bitbucket has no pull request")]
   public async Task ThenBitbucketHasNoPullRequest() => Assert.Empty(await Bitbucket.ListPullRequestsAsync(Repo));
 
-  [Then(@"^the morning report lists (\d+) runs$")]
-  public async Task ThenTheMorningReportLists(int count) => Assert.Equal(count, (await ReportAsync()).Rows.Count);
+  [Then(@"^the Implementation page lists (\d+) runs, newest first$")]
+  public async Task ThenTheImplementationPageLists(int count)
+  {
+    var ids = (await ShownReportAsync()).Rows.Select(r => r.Run.Id).ToList();
+    Assert.Equal(count, ids.Count);
+    Assert.Equal(ids.OrderDescending(), ids);
+  }
 
   [Then(@"^every finished run of (ACME-\d+) shows it finished, its steps, its duration and its tokens out of (\d+)$")]
   public async Task ThenEveryFinishedRunShowsHowItStopped(string key, int budget)
@@ -265,8 +270,8 @@ public sealed class DemoNightSteps(DemoContext demo)
   [Then(@"^the A/B comparison of (ACME-\d+) names (v\d+) as the better version$")]
   public async Task ThenTheComparisonNames(string key, string version)
   {
-    var experiment = Assert.Single((await ReportAsync()).Experiments, e => e.TicketKey == key);
-    Assert.Equal(version, experiment.Better!.Run.PromptVersion);
+    var experiment = Assert.Single((await MetricsSteps.ReadAsync(demo)).Experiments, e => e.TicketKey == key);
+    Assert.Equal(version, Assert.Single(experiment.Runs, r => r.Run.Id == experiment.Better).Run.PromptVersion);
   }
 
   [Then("the v1 run is categorised {string}")]
@@ -301,7 +306,7 @@ public sealed class DemoNightSteps(DemoContext demo)
   [Then(@"^the findings of (ACME-\d+) name the kind ""(\w+)"" and the run type ""([\w-]+)""$")]
   public async Task ThenTheFindingsNameKindAndRunType(string key, string kind, string runType)
   {
-    var findings = (await ReportAsync()).FindingsOrEmpty.Where(f => f.TicketKey == key).Select(f => f.Text).ToList();
+    var findings = (await MetricsSteps.ReadAsync(demo)).Findings.Where(f => f.TicketKey == key).Select(f => f.Text).ToList();
     Assert.StartsWith($"kind: {kind}", findings[0]);
     Assert.StartsWith($"run type: {runType}", findings[1]);
   }
@@ -321,10 +326,10 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Contains($"- run {before.Id} {earlier} {before.RunType} {before.PromptVersion}: succeeded", block);
   }
 
-  [Then(@"^the morning report lists (\d+) proposals of (ACME-\d+), each naming a file under factory/$")]
-  public async Task ThenTheMorningReportListsProposals(int count, string key)
+  [Then(@"^the metrics page lists (\d+) proposals of (ACME-\d+), each naming a file under factory/$")]
+  public async Task ThenTheMetricsPageListsProposals(int count, string key)
   {
-    var proposals = (await ReportAsync()).FindingsOrEmpty.Where(f => f.TicketKey == key).ToList();
+    var proposals = (await MetricsSteps.ReadAsync(demo)).Findings.Where(f => f.TicketKey == key).ToList();
     Assert.Equal(count, proposals.Count);
     Assert.All(proposals, p => Assert.StartsWith("factory/", p.Text));
   }
@@ -359,19 +364,12 @@ public sealed class DemoNightSteps(DemoContext demo)
     return await db.Runs.AsNoTracking().Include(r => r.Result).OrderBy(r => r.Id).ToListAsync();
   }
 
-  private async Task<MorningReportData> ReportAsync()
-  {
-    var runs = await RunsAsync();
-    var config = (await Services.GetRequiredService<FactoryConfigSource>().LoadAsync()).RequireValid();
-    var reportRunTypes = config.RunTypes.Values.Where(t => t.Autonomy == Factory.Core.Configuration.Autonomy.Report).Select(t => t.Name).ToHashSet();
-    return MorningReport.Build(runs[0].Night, runs, reportRunTypes);
-  }
+  private async Task<RunListData> ReportAsync() => RunList.Build(await RunsAsync());
 
-  /// <summary>The morning report as the UI reads it from the API (REQ-019).</summary>
-  private async Task<MorningReportDto> ShownReportAsync()
+  /// <summary>The latest runs as the Implementation page reads them from the API (REQ-019).</summary>
+  private async Task<RunListDto> ShownReportAsync()
   {
-    var night = (await RunsAsync())[0].Night;
     using var client = demo.RequireApp().CreateClient();
-    return (await client.GetFromJsonAsync<MorningReportDto>($"/api/morning-report?night={night:yyyy-MM-dd}", WebApiSteps.Json))!;
+    return (await client.GetFromJsonAsync<RunListDto>("/api/runs", WebApiSteps.Json))!;
   }
 }

@@ -5,7 +5,7 @@ import type { Health } from '#lib/types.ts';
 import { error } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
 
-// Getting started (REQ-035): the setup checks from /api/health; the first ticket from the overview,
+// Getting started (REQ-036): the setup checks from /api/health; the first ticket from the overview,
 // which the layout has read already. The ticket sync follows the tickets (REQ-030).
 export const load: PageLoad = async ({ fetch, parent, depends }) => {
   depends(areaKey('tickets'));

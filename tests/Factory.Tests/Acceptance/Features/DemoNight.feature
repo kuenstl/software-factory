@@ -1,6 +1,6 @@
 Feature: A night of the factory
   Start runs for approved plans, let the scheduler run them, guard and verify
-  the patches, open pull requests, and read the morning report.
+  the patches, open pull requests, and read the runs on the Implementation page.
 
   Background:
     Given the factory runs in demo mode
@@ -60,15 +60,14 @@ Feature: A night of the factory
     And Bitbucket has no pull request
 
   @REQ-006 @REQ-012 @REQ-013
-  Scenario: The morning report of a demo night
+  Scenario: The Implementation page after a demo night
     When I start ACME-101 with implement-ticket v1 and v2
     And I start ACME-102 with implement-ticket v2
     And the scheduler ticks
     And the scheduler ticks
-    Then the morning report lists 3 runs
+    Then the Implementation page lists 3 runs, newest first
     And it shows the rejected patch of ACME-102 with its reason
     And it shows the scenario scores 2 of 3 for v1 and 3 of 3 for v2
-    And the A/B comparison of ACME-101 names v2 as the better version
     And the v1 run is categorised "missing tests"
     And every finished run of ACME-101 shows it finished, its steps, its duration and its tokens out of 400000
     And the rejected run of ACME-102 shows it was rejected by the patch guard

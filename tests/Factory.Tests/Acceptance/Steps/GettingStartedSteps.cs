@@ -7,7 +7,7 @@ using Reqnroll;
 namespace Factory.Tests.Acceptance.Steps;
 
 /// <summary>
-/// Step bindings of GettingStarted.feature (REQ-035): the API gives the getting-started page its setup checks
+/// Step bindings of GettingStarted.feature (REQ-036): the API gives the getting-started page its setup checks
 /// and its first ticket. The page itself is tested with Vitest (<c>ui/src/lib/onboarding.test.ts</c>) and
 /// Playwright (<c>ui/e2e/getting-started.spec.ts</c>).
 /// </summary>

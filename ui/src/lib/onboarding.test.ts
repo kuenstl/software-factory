@@ -112,7 +112,7 @@ describe('firstTicketSteps', () => {
     const stages = overview.stages.map((s) => ({ ...s, count: s.stage === 3 || s.stage === 4 ? 1 : 0 }));
     const steps = firstTicketSteps({ ...overview, items: [], stages }, stagePage);
     expect(steps.map((s) => s.current)).toEqual([false, false, true, false]);
-    expect(steps.map((s) => s.link?.page ?? null)).toEqual([null, null, 'morning-report', 'review']);
+    expect(steps.map((s) => s.link?.page ?? null)).toEqual([null, null, 'implementation', 'review']);
     expect(steps[3].link?.action).toBe('Open Review');
   });
 

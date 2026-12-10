@@ -22,7 +22,8 @@ public sealed class WebUiTests : IDisposable
   [InlineData("/")]
   [InlineData("/audit")]
   [InlineData("/refinement/ACME-101")]
-  [InlineData("/morning-report/2026-12-07")]
+  [InlineData("/implementation")]
+  [InlineData("/metrics")]
   public async Task Page_WhenOpened_ShouldBeTheIndex(string path)
   {
     var html = await _app.CreateClient().GetStringAsync(path);
@@ -101,7 +102,7 @@ public sealed class WebUiTests : IDisposable
 
   [Fact]
   public void OpenedSections_WhenASpecOpensPages_ShouldBeTheirFirstSegments() =>
-    Assert.Equal(["", "refinement", "morning-report", "audit"], UiSource.OpenedSections("await page.goto('/');\nawait page.goto('/refinement/ACME-101');\nawait page.goto( `/morning-report/${night}`);\nawait page.goto('/audit?ticket=ACME-101');\nawait request.get('/api/health');"));
+    Assert.Equal(["", "refinement", "plan", "audit"], UiSource.OpenedSections("await page.goto('/');\nawait page.goto('/refinement/ACME-101');\nawait page.goto( `/plan/${key}`);\nawait page.goto('/audit?ticket=ACME-101');\nawait request.get('/api/health');"));
 
   public void Dispose()
   {
