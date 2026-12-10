@@ -14,6 +14,7 @@ test('Navigation_WhenEveryLinkIsFollowed_ShouldOpenEachPageOfTheUi', async ({ pa
     [/^Implementation/, 'Implementation'],
     [/^Review/, 'Review'],
     [/^Station times/, 'Station times'],
+    [/^Metrics/, 'Metrics'],
     [/^Health & settings/, 'Health & settings'],
     [/^Audit log/, 'Audit log'],
     [/^Needs you/, 'Needs you']
@@ -50,6 +51,13 @@ test('StationTimes_WhenOpened_ShouldExplainWhereATicketsTimeGoes', async ({ page
   await page.goto('/stations');
   await expect(page.getByRole('heading', { level: 1, name: 'Station times' })).toBeVisible();
   await expect(page.getByText("Where a ticket's time goes, from refinement to review")).toBeVisible();
+});
+
+test('Metrics_WhenOpened_ShouldSayTheNumbersAreForTheTeam', async ({ page }) => {
+  // REQ-035 AC1: team numbers, every speed number with a quality partner.
+  await page.goto('/metrics');
+  await expect(page.getByRole('heading', { level: 1, name: 'Metrics' })).toBeVisible();
+  await expect(page.locator('header .lead')).toContainText('never to rate a person');
 });
 
 test('Health_WhenOpened_ShouldShowTheDemoWiring', async ({ page }) => {

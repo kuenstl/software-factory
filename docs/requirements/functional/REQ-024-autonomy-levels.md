@@ -16,7 +16,7 @@ As a team, I want each run type to declare how far the factory takes its runs on
 4. `report` runs can be planned for any synced ticket; the other levels need an approved refinement as before (REQ-003).
 5. The run planner shows the selected run type's level and what it means.
 6. `pull-request` keeps today's behaviour: branch, pull request, Jira comment and the risk-based review (REQ-005, REQ-007).
-7. The morning report shows a branch without a pull request as such.
+7. The Implementation page (REQ-006) shows a branch without a pull request as such.
 
 ### Out of scope
 

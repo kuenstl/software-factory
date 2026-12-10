@@ -237,7 +237,7 @@
 {/if}
 
 {#if board.length === 0}
-  <p class="panel empty-line">No open factory pull request. Successful night runs open them; see the <a href="{base()}/morning-report">morning report</a>.</p>
+  <p class="panel empty-line">No open factory pull request. Successful runs open them; see the <a href="{base()}/implementation">latest runs</a>.</p>
 {:else}
   <div class="review-tools">
     <div class="segmented" role="group" aria-label="Diff layout">
@@ -406,7 +406,7 @@
           </li>
         {/each}
       </ul>
-      <p class="group-note">Hunks repeated from a run above are folded. <a href={pageHref(group.entries[0].night ? `morning-report/${group.entries[0].night}` : 'morning-report', base())}>Compare the runs in the morning report</a></p>
+      <p class="group-note">Hunks repeated from a run above are folded. <a href={pageHref('metrics', base())}>Compare the runs in the A/B comparisons</a></p>
       {#each group.entries as entry (entry.pullRequestId)}
         {@render pullRequest(entry, true)}
       {/each}

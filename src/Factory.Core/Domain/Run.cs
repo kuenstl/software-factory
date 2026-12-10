@@ -45,7 +45,7 @@ public class Run
   /// <summary>Earliest start; <c>null</c> means "start now". No longer set: every run starts now (ADR-0040).</summary>
   public DateTimeOffset? NotBefore { get; set; }
 
-  /// <summary>The night the run belongs to; groups runs in the morning report.</summary>
+  /// <summary>The night the run counts toward; it holds the limit on runs per night (REQ-003).</summary>
   public DateOnly Night { get; set; }
 
   public string? ExperimentGroup { get; set; }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Factory.Core.Runs;
 using Factory.Executors.Fake;
 using Factory.Tests.Acceptance.Steps;
 using Factory.Tests.Support;
@@ -102,19 +103,25 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
-  public async Task MorningReport_WhenTheNightIsNotADate_ShouldBeABadRequest()
+  public async Task Runs_WhenNoRunWasStarted_ShouldBeEmpty()
   {
-    var response = await app.CreateClient().GetAsync("/api/morning-report?night=yesterday");
+    var report = await GetAsync<RunListDto>("/api/runs");
 
-    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    Assert.Equal((0, RunList.Latest), (report.Rows.Count, report.Limit));
   }
 
   [Fact]
-  public async Task MorningReport_WhenANightHasNoRuns_ShouldBeEmpty()
+  public async Task Metrics_WhenNoRunHasEnded_ShouldRateNothing()
   {
-    var report = await GetAsync<MorningReportDto>("/api/morning-report?night=2026-01-01");
+    // REQ-035 AC7, AC8: without a base a rate is empty, never 0 %.
+    var metrics = await GetAsync<MetricsDto>("/api/metrics");
 
-    Assert.Equal((new DateOnly(2026, 1, 1), 0), (report.Night, report.Rows.Count));
+    Assert.Equal(0, metrics.EndedRuns);
+    Assert.Equal(new RatioDto(0, 0), metrics.Autonomy.WithoutHelp);
+    Assert.Null(metrics.LeadTime.MedianLead);
+    Assert.Null(metrics.LeadTime.FlowEfficiency);
+    Assert.Equal(["Patch guard", "Tests", "Hidden scenarios", "AI review"], metrics.Gates.Select(g => g.Name));
+    Assert.Empty(metrics.Experiments);
   }
 
   [Fact]

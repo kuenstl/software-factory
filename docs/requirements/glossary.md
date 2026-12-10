@@ -10,7 +10,7 @@
 | Source repository | A local git repository the orchestrator keeps in sync with Bitbucket; executors clone workspaces from it without a token. |
 | Tool policy | The per-run rules that decide every tool request of an agent (ToolPolicy). |
 | Run type | Entry of `factory/run-types.yaml`: prompt, allowed tools, protected paths, budgets (e.g. `implement-ticket`). |
-| Night | The window in which planned runs start; groups runs in the morning report. |
+| Night | The window in which planned runs start; it holds the limit on runs per night. |
 | Patch guard | Checks a patch before anything is pushed (protected paths, weakened tests, size). |
 | Scenario score | Hidden scenarios passed / total for one run. |
 | Definition of Ready | What a refinement draft must have before approval: why it matters, at least one rule, an example for every rule, at least one impact file. |

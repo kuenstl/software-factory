@@ -1,17 +1,13 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
-  import { countRuns, nightAfter, nightName, plural, runProblems, runStateClass, scenarioScore, testResult, thousands, today } from '#lib/format.ts';
+  import { countRuns, plural, runProblems, runStateClass, scenarioScore, testResult, thousands } from '#lib/format.ts';
   import { pageHref } from '#lib/routes.ts';
   import { base } from '#lib/paths.ts';
   import type { PageData } from './$types';
 
-  // The Implementation stage (REQ-016 stage III): the morning report of one night (REQ-006).
+  // The Implementation stage (REQ-016 stage III): the latest runs (REQ-006).
   let { data }: { data: PageData } = $props();
-  const report = $derived(data.report);
-  const rows = $derived(report.rows);
-  const runById = $derived(new Map(rows.map((r) => [r.run.id, r])));
-  const before = $derived(nightAfter(report.night, -1));
-  const after = $derived(nightAfter(report.night, 1));
+  const rows = $derived(data.list.rows);
   // Pull requests with findings to decide on: the Review stage's count (REQ-016).
   const toReview = $derived(data.overview?.stages.find((s) => s.stage === 4)?.count ?? 0);
 </script>
@@ -21,19 +17,13 @@
 <header class="page-head">
   <div class="page-title">
     <h1>Implementation</h1>
-    <nav class="nights" aria-label="Nights">
-      <a class="button quiet night-step" href={pageHref(`morning-report/${before}`, base())} aria-label="Night before, {nightName(before)}" title="Night before"><Icon name="chevron-left" /></a>
-      <span class="tally" id="night">Morning report · {nightName(report.night)}</span>
-      {#if after <= today()}
-        <a class="button quiet night-step" href={pageHref(`morning-report/${after}`, base())} aria-label="Night after, {nightName(after)}" title="Night after"><Icon name="chevron-right" /></a>
-      {/if}
-    </nav>
+    <span class="tally" id="latest">{rows.length < data.list.limit ? plural(rows.length, 'run') : `Latest ${data.list.limit} runs`}</span>
   </div>
-  <p class="lead">The runs of this night: how each one stopped, what the checks found, and which prompt version did better.</p>
+  <p class="lead">The latest runs, newest first: how each one stopped and what its checks found. A/B comparisons and what to improve are on the <a href={pageHref('metrics', base())}>metrics</a> page.</p>
 </header>
 
 {#if rows.length === 0}
-  <p class="empty"><Icon name="info" /><span>No runs in the night of {nightName(report.night)}. <a href={pageHref('runs', base())}>Start runs</a>.</span></p>
+  <p class="empty"><Icon name="info" /><span>No runs yet. <a href={pageHref('runs', base())}>Start runs</a>.</span></p>
 {:else}
   <ul class="ready panel" aria-label="Summary" id="summary">
     <li class="state filled">{countRuns(rows, 'Succeeded')} succeeded</li>
@@ -105,66 +95,6 @@
       </table>
     </div>
   </section>
-
-  {#if report.findings.length > 0}
-    <section aria-labelledby="findings-list-heading">
-      <h2 id="findings-list-heading">Findings <span class="tally">{report.findings.length}</span></h2>
-      <p class="detail">From report-level runs such as the tech-debt scan. Nothing was changed; each finding is a candidate for a new ticket.</p>
-      <div class="table-wrap">
-        <table class="table stack" id="scan-findings">
-          <thead><tr><th>Run</th><th>Ticket</th><th>Finding</th></tr></thead>
-          <tbody>
-            {#each report.findings as finding, i (i)}
-              <tr><td class="key">{finding.runId}</td><td class="key">{finding.ticketKey} <span class="detail">{finding.runType}</span></td><td>{finding.text}</td></tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  {/if}
-
-  {#if report.experiments.length > 0}
-    <section aria-labelledby="ab-heading">
-      <h2 id="ab-heading">A/B comparisons</h2>
-      {#each report.experiments as experiment (experiment.group)}
-        {@const better = experiment.better === null ? undefined : runById.get(experiment.better)}
-        <div class="panel ab" id={experiment.group}>
-          <h3 class="mono">{experiment.ticketKey}</h3>
-          <ul class="variants">
-            {#each experiment.runIds as id (id)}
-              {@const row = runById.get(id)}
-              {#if row}
-                <li class:winner={row === better}>
-                  <span class="mono">{row.run.promptVersion}</span>
-                  <span>{row.scenariosTotal ? `${scenarioScore(row)} hidden scenarios` : row.run.status.toLowerCase()}</span>
-                  {#if row.tokens !== null}<span class="detail">{thousands(row.tokens)} tokens</span>{/if}
-                </li>
-              {/if}
-            {/each}
-          </ul>
-          <p class="state" class:filled={better !== undefined}>
-            {better === undefined ? 'No winner: no version could be scored' : `Better: ${better.run.promptVersion} (higher scenario score, then fewer tokens)`}
-          </p>
-        </div>
-      {/each}
-    </section>
-  {/if}
-
-  {#if report.suggestions.length > 0}
-    <section aria-labelledby="suggestions-heading">
-      <h2 id="suggestions-heading">Suggested improvements</h2>
-      <div class="table-wrap">
-        <table class="table stack" id="suggestions">
-          <thead><tr><th>Ticket</th><th>Open question</th><th>Improve</th></tr></thead>
-          <tbody>
-            {#each report.suggestions as suggestion, i (i)}
-              <tr><td class="key">{suggestion.ticketKey}</td><td>{suggestion.question}</td><td data-label="Improve">{suggestion.target}</td></tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  {/if}
 
   {#if toReview > 0}
     <p class="panel next-step" id="next-step">

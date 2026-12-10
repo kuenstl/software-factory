@@ -117,10 +117,11 @@ export interface ReportRow {
   tokenBudget: number | null;
 }
 
+/** The runs of one experiment group side by side (REQ-035 AC6). */
 export interface Experiment {
   group: string;
   ticketKey: string;
-  runIds: number[];
+  runs: ReportRow[];
   /** The run id of the better version, or null when none could be scored. */
   better: number | null;
 }
@@ -132,14 +133,52 @@ export interface Suggestion {
   target: string;
 }
 
-export interface MorningReport {
-  /** The night as yyyy-MM-dd. */
-  night: string;
+/** The latest runs, newest first: the Implementation page (REQ-006). */
+export interface RunList {
   rows: ReportRow[];
+  /** How many runs the list holds at most. */
+  limit: number;
+}
+
+/** A rate as a count and its base (REQ-035 AC7); a base of 0 means there is nothing to rate. */
+export interface Ratio {
+  count: number;
+  of: number;
+}
+
+/** The factory's metrics (REQ-035); durations are already formatted, e.g. "3 h 20 min". */
+export interface Metrics {
+  endedRuns: number;
+  leadTime: {
+    runs: number;
+    medianLead: string | null;
+    /** Work ÷ lead time in whole percent; null without lead time. */
+    flowEfficiency: number | null;
+    work: string;
+    lead: string;
+    reviewedRuns: number;
+    medianReview: string | null;
+    rework: Ratio;
+  };
+  autonomy: {
+    withoutHelp: Ratio;
+    scenariosPassed: Ratio;
+    rejected: Ratio;
+    causes: { category: string; runs: number }[];
+  };
+  cost: {
+    tokens: number;
+    medianPerRun: number | null;
+    pullRequests: number;
+    perPullRequest: number | null;
+    overBudget: Ratio;
+  };
+  gates: { name: string; station: Station; passed: Ratio }[];
+  noise: Ratio;
   experiments: Experiment[];
-  suggestions: Suggestion[];
   /** Findings of report-level runs such as the tech-debt scan (REQ-025). */
   findings: ScanFinding[];
+  suggestions: Suggestion[];
 }
 
 export interface ScanFinding {
@@ -349,7 +388,7 @@ export interface BoardEntry {
   ticketKey: string | null;
   /** That run's prompt version, such as `v1`; null when the run is not known. */
   promptVersion: string | null;
-  /** The night of that run (`yyyy-MM-dd`), for the link to its morning report; null when the run is not known. */
+  /** The night of that run (`yyyy-MM-dd`); null when the run is not known. */
   night: string | null;
 }
 

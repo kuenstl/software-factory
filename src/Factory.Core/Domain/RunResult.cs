@@ -2,7 +2,7 @@ using Factory.Core.Execution;
 
 namespace Factory.Core.Domain;
 
-/// <summary>Why a run failed, as shown in the morning report (REQ-006).</summary>
+/// <summary>Why a run failed, as the Implementation page and the metrics show it (REQ-006, REQ-035).</summary>
 public enum FailureCategory
 {
   Context,

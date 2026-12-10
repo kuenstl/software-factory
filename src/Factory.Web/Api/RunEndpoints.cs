@@ -4,7 +4,7 @@ using Factory.Web.Hosting;
 
 namespace Factory.Web.Api;
 
-/// <summary>Starting runs (REQ-003), the morning report (REQ-006) and the station times (REQ-023).</summary>
+/// <summary>Starting runs (REQ-003), the latest runs (REQ-006), the station times (REQ-023) and the metrics (REQ-035).</summary>
 internal static class RunEndpoints
 {
   public static void MapRunEndpoints(this RouteGroupBuilder api)
@@ -31,17 +31,10 @@ internal static class RunEndpoints
       return new PlanRunsResponse(outcome.Accepted, outcome.Problems, outcome.Runs.Select(RunDto.From).ToList());
     });
 
-    api.MapGet("/morning-report", async (string? night, RunQueries runs, CancellationToken ct) =>
-    {
-      if (night is not null && !DateOnly.TryParseExact(night, "yyyy-MM-dd", out _))
-      {
-        return Results.Problem("night must be a date like 2026-12-07", statusCode: StatusCodes.Status400BadRequest);
-      }
-
-      var report = await runs.MorningReportAsync(night is null ? null : DateOnly.ParseExact(night, "yyyy-MM-dd"), ct);
-      return Results.Ok(MorningReportDto.From(report));
-    });
+    api.MapGet("/runs", async (RunQueries runs, CancellationToken ct) => RunListDto.From(await runs.LatestAsync(ct)));
 
     api.MapGet("/stations", async (RunQueries runs, CancellationToken ct) => StationReportDto.From(await runs.StationTimesAsync(ct)));
+
+    api.MapGet("/metrics", async (RunQueries runs, CancellationToken ct) => MetricsDto.From(await runs.MetricsAsync(ct)));
   }
 }

@@ -5,7 +5,7 @@ Feature: Web UI
 
   Scenario: A deep link opens the UI
     Given the factory runs in demo mode with a built UI
-    When the browser opens /morning-report/2026-12-07
+    When the browser opens /implementation
     Then the response is the UI's index.html
 
   Scenario: A missing file of the UI is not the UI
@@ -35,7 +35,7 @@ Feature: Web UI
 
   Scenario: The UI is the only UI
     Then the backend has no pages of its own
-    And ui/src/routes has the pages /, /refinement, /runs, /morning-report, /review, /stations, /health and /audit
+    And ui/src/routes has the pages /, /refinement, /runs, /implementation, /review, /stations, /metrics, /health and /audit
 
   Scenario: Every page of the UI has an end-to-end test
     Then every page under ui/src/routes is opened by a spec under ui/e2e

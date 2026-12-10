@@ -25,7 +25,7 @@ public sealed class AttentionSource(IDbContextFactory<FactoryDbContext> contexts
     AttentionKind.FixConfiguration => "health",
     AttentionKind.Refine or AttentionKind.ApproveSpec => $"refinement/{item.TicketKey}",
     AttentionKind.WritePlan or AttentionKind.ReviewPlan or AttentionKind.PlanRun => $"plan/{item.TicketKey}",
-    AttentionKind.ReadReport => "morning-report",
+    AttentionKind.ReadReport => "implementation",
     AttentionKind.DecideFindings => "review",
     _ => "",
   };

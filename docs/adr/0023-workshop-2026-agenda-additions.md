@@ -1,6 +1,6 @@
 # ADR-0023: Additions for the 2026 workshop agenda
 
-- **Status:** Accepted
+- **Status:** Accepted; the morning report superseded by ADR-0043
 - **Date:** 2026-11-25
 - **Requirements:** REQ-021, REQ-022, REQ-023, REQ-024, REQ-025, QUAL-001, QUAL-005
 

@@ -9,7 +9,7 @@ Feature: Triage runs
     When I start ACME-103 with triage v1
     And the scheduler ticks
     Then the run succeeded without verification or anything written outside the factory
-    And the morning report lists 6 findings of ACME-103
+    And the metrics page lists 6 findings of ACME-103
     And the findings of ACME-103 name the kind "feature" and the run type "implement-ticket"
 
   Scenario: A triage of a ticket with a canned fix changes nothing

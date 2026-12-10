@@ -10,13 +10,13 @@ web
 C# developers of a team running Jira Data Center, Bitbucket Data Center and TeamCity on-prem. First during the two-day workshop "Die eigene Software Factory", then in their daily work. They use the UI at a laptop at their desk; during the workshop the trainer also shows it on a projector to the room (confirmed 2026-11-20).
 
 ## Product Purpose
-A small self-hosted orchestrator that runs AI coding agents against the team's own stack: refine Jira tickets into approved specs, plan unattended overnight agent runs, read the morning report, and review the resulting pull requests by risk. Success: the team keeps using it after the workshop, and every night's results are reproducible and reviewable.
+A small self-hosted orchestrator that runs AI coding agents against the team's own stack: refine Jira tickets into approved specs, plan unattended overnight agent runs, read their results and the factory's metrics, and review the resulting pull requests by risk. Success: the team keeps using it after the workshop, and every night's results are reproducible and reviewable.
 
 ## Positioning
 The orchestrator is the only component that holds Jira, Bitbucket and TeamCity tokens; agents get a context bundle and a workspace, never tokens or push rights. Hidden acceptance scenarios score each run without the agent ever seeing them. Behaviour is changed through versioned files in `factory/`, not code.
 
 ## Operating Context
-Workflow in four stages: refine a ticket (chat, spec, hidden scenarios) → plan the implementation (research, tasks sized and risk-tagged, five code checks, then a person approves) and start runs now (run type, prompt versions, A/B, budget) → implementation: the unattended runs, read in the morning report (status, failures by cause, scenario scores, guard rejections, tokens) → risk-based review board (hunks by tier, findings to post to Bitbucket). Supporting pages: station times (wait and work per station, the bottleneck), health and settings, audit log. Demo mode runs everything on a laptop with in-memory fakes.
+Workflow in four stages: refine a ticket (chat, spec, hidden scenarios) → plan the implementation (research, tasks sized and risk-tagged, five code checks, then a person approves) and start runs now (run type, prompt versions, A/B, budget) → implementation: the latest unattended runs (status, failures by cause, scenario scores, guard rejections, tokens) → risk-based review board (hunks by tier, findings to post to Bitbucket). Supporting pages: station times (wait and work per station, the bottleneck), metrics (lead time, autonomy, cost and gates, each with a quality partner; A/B comparisons and findings), health and settings, audit log. Demo mode runs everything on a laptop with in-memory fakes.
 
 ## Capabilities and Constraints
 - A SvelteKit single-page UI (`ui/`) over the .NET 10 backend's JSON API (ADR-0019, ADR-0028); one plain stylesheet `ui/src/styles/app.css`, no CSS framework.

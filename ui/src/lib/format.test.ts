@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   countRuns,
   lines,
-  nightAfter,
   nightName,
+  percent,
   planAction,
   planLabel,
   plural,
+  ratioText,
   REFINEMENT_STEPS,
   refinementAction,
   refinementLabel,
@@ -20,7 +21,6 @@ import {
   testResult,
   ticketSyncText,
   tierText,
-  today,
   utcMinute
 } from './format';
 import type { Hunk, RefinementState, ReportRow, RunStatus } from './types';
@@ -168,13 +168,17 @@ describe('review', () => {
 });
 
 describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
-  it('nightAfter_WhenCrossingAMonth_ShouldGiveTheCalendarNeighbour', () => {
-    expect(nightAfter('2026-12-01', -1)).toBe('2026-11-30');
-    expect(nightAfter('2026-12-31', 1)).toBe('2027-01-01');
+  it('percent_WhenTheRateHasABase_ShouldRoundToAWholePercent', () => {
+    expect(percent({ count: 2, of: 3 })).toBe('67%');
+    expect(percent({ count: 0, of: 4 })).toBe('0%');
   });
 
-  it('today_WhenGivenALocalTime_ShouldWriteItsDate', () => {
-    expect(today(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+  it('percent_WhenTheRateHasNoBase_ShouldBeADashNotZero', () => {
+    expect(percent({ count: 0, of: 0 })).toBe('–');
+  });
+
+  it('ratioText_WhenGivenARate_ShouldNameItsCountAndBase', () => {
+    expect(ratioText({ count: 4, of: 5 })).toBe('4 of 5');
   });
 
   it('runProblems_WhenChecksFailed_ShouldCountEachKind', () => {

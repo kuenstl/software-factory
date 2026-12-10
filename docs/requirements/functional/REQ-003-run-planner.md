@@ -11,10 +11,10 @@ As a developer, I want to start runs for approved plans, so that the factory wor
 ### Acceptance criteria
 
 1. The user selects tickets with an approved plan (REQ-034), a run type, one or more prompt versions and an executor, and starts the runs. Runs start as soon as a slot is free; there is no schedule to choose (ADR-0040).
-2. A/B: the same ticket with two prompt versions becomes two runs that are compared in the morning report.
+2. A/B: the same ticket with two prompt versions becomes two runs that are compared on the metrics page (REQ-035 AC6).
 3. The page shows the expected budget against the nightly limit from `factory/budgets.yaml`.
 4. Only tickets with an approved plan can be started, except for run types at autonomy `report` (REQ-024 AC4). A run records the approved plan it was started with.
-5. A run counts toward the night it is started in: the window from `budgets.yaml` that is running, or the next one. The night names its morning report and holds the limit `maxRunsPerNight`.
+5. A run counts toward the night it is started in: the window from `budgets.yaml` that is running, or the next one. The night holds the limit `maxRunsPerNight`.
 6. Starting is refused, with the reason, when a ticket has no approved plan, a prompt version does not exist for the run type, the executor is not configured, the night would exceed `maxRunsPerNight`, or a ticket or prompt version is chosen more than once. Runs are started one request at a time, so two people starting at once cannot pass the limit together (ADR-0018).
 7. The page shows, for the current night, how many runs are planned against `maxRunsPerNight` and the sum of the planned runs' token budgets.
 8. Each run records the commit of `factory/` it was started with; the bundle is built when the run starts (REQ-011).

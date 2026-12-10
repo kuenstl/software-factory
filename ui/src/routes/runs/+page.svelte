@@ -80,7 +80,7 @@
     <h1>Start runs</h1>
     <span class="tally" id="budget">{planner.budget.runs} of {planner.budget.maxRuns} runs tonight · {thousands(planner.budget.tokens)} tokens</span>
   </div>
-  <p class="lead">Pick planned tickets, a run type and one or more prompt versions. Runs start now, within 30 seconds; two versions of one ticket become an A/B pair in the morning report.</p>
+  <p class="lead">Pick planned tickets, a run type and one or more prompt versions. Runs start now, within 30 seconds; two versions of one ticket become an A/B pair on the metrics page.</p>
 </header>
 
 <section aria-labelledby="start-heading">
@@ -140,7 +140,7 @@
 <section aria-labelledby="started-heading">
   <div class="section-head">
     <h2 id="started-heading">Runs of the night of {nightName(planner.night)}</h2>
-    <a class="button quiet" href="{base()}/morning-report/{planner.night}">Morning report</a>
+    <a class="button quiet" href="{base()}/implementation">Latest runs</a>
   </div>
   {#if planner.runs.length === 0}
     <p class="panel empty-line">No runs in this night yet.</p>

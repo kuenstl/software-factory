@@ -1,4 +1,4 @@
-import type { Hunk, PlanRow, RefinementState, RefinementStep, ReportRow, RunStatus, TicketSyncStatus } from './types';
+import type { Hunk, PlanRow, Ratio, RefinementState, RefinementStep, ReportRow, RunStatus, TicketSyncStatus } from './types';
 
 /** "1 open", "3 open"; "1 ticket", "4 tickets". */
 export function tally(count: number, one: string, many: string): string {
@@ -49,19 +49,7 @@ export function nightName(night: string): string {
   return `${day} ${months[month - 1]} ${year}`;
 }
 
-/** The night `days` after `night` (before it when negative), as yyyy-MM-dd: ("2026-12-01", -1) → "2026-11-30". */
-export function nightAfter(night: string, days: number): string {
-  const [year, month, day] = night.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-}
-
-/** Today's date where the browser is, as yyyy-MM-dd: the latest night the report can have runs for. */
-export function today(now: Date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-/** A run's checks that failed, in words: "1 hidden scenario failed · 2 patch guard findings"; empty when none did (REQ-006 AC10). */
+/** A run's checks that failed, in words: "1 hidden scenario failed · 2 patch guard findings"; empty when none did (REQ-006 AC4). */
 export function runProblems(row: ReportRow): string {
   const parts: string[] = [];
   if (row.scenarioFailures.length > 0) {
@@ -93,7 +81,7 @@ export function testResult(row: ReportRow): string {
   return row.verified ? `${row.testsPassed} passed, ${row.testsFailed} failed` : '–';
 }
 
-/** How many runs of the report have a status. */
+/** How many runs of the list have a status. */
 export function countRuns(rows: ReportRow[], ...statuses: RunStatus[]): number {
   return rows.filter((r) => statuses.includes(r.run.status)).length;
 }
@@ -190,4 +178,14 @@ export function tierText(hunk: Hunk): string {
   }
 
   return source === 'reviewer' ? "Tier from the reviewer's classification." : 'Tier from the change size.';
+}
+
+/** A rate as "80%", or "–" without a base: nothing to rate is not 0% (REQ-035 AC7). */
+export function percent(ratio: Ratio): string {
+  return ratio.of === 0 ? '–' : `${Math.round((ratio.count * 100) / ratio.of)}%`;
+}
+
+/** A rate's count and base, "4 of 5" (REQ-035 AC7). */
+export function ratioText(ratio: Ratio): string {
+  return `${ratio.count} of ${ratio.of}`;
 }

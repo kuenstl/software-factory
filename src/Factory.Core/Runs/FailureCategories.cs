@@ -3,7 +3,7 @@ using Factory.Core.Execution;
 
 namespace Factory.Core.Runs;
 
-/// <summary>Why a run went wrong, as the morning report groups it (REQ-006 business rules). Pure.</summary>
+/// <summary>Why a run went wrong, as the Implementation page and the metrics group it (REQ-006 business rules). Pure.</summary>
 public static class FailureCategories
 {
   /// <returns><c>null</c> when nothing went wrong.</returns>

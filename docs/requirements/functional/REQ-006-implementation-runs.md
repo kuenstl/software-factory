@@ -1,0 +1,34 @@
+## REQ-006: Implementation runs
+
+- **Status:** Implemented
+- **Milestone:** 6
+- **Rationale:** The team must see in one place how the unattended runs went and which of them need a person. The per-night morning report is replaced by this list of the latest runs and by the metrics page (REQ-035, ADR-0043).
+
+### User story
+
+As a team, I want one page that lists the latest runs with how each one stopped and what its checks found, so that we can read the failures and go on to the review board.
+
+### Acceptance criteria
+
+1. The page lists the latest 50 runs, newest first, with their status, pull request and, for a failed run, a cause category (context, prompt, spec, missing tests, infrastructure).
+2. Per run it shows: ticket, run type, prompt version, status, pull request or branch, cause category, hidden scenario score, test result, patch guard findings, and tokens.
+3. Per run, the page shows how the run stopped (finished, failed, timed out, over budget, blocked with open questions, rejected by the patch guard, stopped), the number of steps the agent took, how long it ran, and its tokens out of the token budget of its run type as `factory/` sets it now.
+4. A run's problems stand in its own row: a run with failed hidden scenarios or patch guard findings shows their number next to its state, with the details beneath it; no run looks clean while one of its checks failed.
+5. The page is the Implementation stage (REQ-016 stage III) at `/implementation`: its heading is "Implementation". A summary counts the listed runs by state, planned and running apart.
+6. From a run, the ticket opens its refinement and the pull request opens the review board; when pull requests wait for review, the page ends with a link to the review board. The page links to the metrics page (REQ-035) for A/B comparisons, findings and suggested improvements.
+7. Without runs the page says so and links to the run planner.
+
+### Business rules
+
+- Cause categories: blocked with open questions → spec; timed out or over budget → context; the executor or the factory failed → infrastructure; the test command failed → prompt; tests pass but hidden scenarios fail → missing tests.
+- Stop reason: the executor's own status (finished, failed, timed out, over budget, blocked); a run the patch guard rejected is "rejected by the patch guard", a stopped run "stopped". Planned and running runs have none.
+- The token budget is the run type's as `factory/budgets.yaml` and `factory/run-types.yaml` set it when the page is read, not when the run ran; a run type without a token limit shows the tokens alone.
+
+### Out of scope
+
+- Browsing runs by night; the night still limits how many runs start (REQ-003, REQ-004), but no page is organised by it.
+- A/B comparisons, findings of report-level runs and suggested improvements: they are on the metrics page (REQ-035).
+
+### Open questions
+
+- None.

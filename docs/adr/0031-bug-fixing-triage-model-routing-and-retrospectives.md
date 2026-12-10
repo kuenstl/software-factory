@@ -1,6 +1,6 @@
 # ADR-0031: Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives
 
-- **Status:** Accepted
+- **Status:** Accepted; the morning report superseded by ADR-0043
 - **Date:** 2026-12-08
 - **Requirements:** REQ-010, REQ-013, REQ-014, REQ-027, REQ-028, REQ-029, QUAL-002, QUAL-004
 
