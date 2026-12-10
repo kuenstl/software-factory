@@ -40,7 +40,7 @@ public sealed partial class ReviewDiffViewSteps(DemoContext demo)
     }
   }
 
-  [Then("every pull request in the response names ACME-101 and the prompt version of its run")]
+  [Then("every pull request in the response names ACME-101 and the prompt version and night of its run")]
   public async Task ThenEveryPullRequestNamesItsRun()
   {
     var board = await BoardAsync();
@@ -49,6 +49,7 @@ public sealed partial class ReviewDiffViewSteps(DemoContext demo)
     {
       Assert.Equal("ACME-101", e.TicketKey);
       Assert.False(string.IsNullOrEmpty(e.PromptVersion));
+      Assert.NotNull(e.Night);
     });
   }
 

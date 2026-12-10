@@ -349,6 +349,8 @@ export interface BoardEntry {
   ticketKey: string | null;
   /** That run's prompt version, such as `v1`; null when the run is not known. */
   promptVersion: string | null;
+  /** The night of that run (`yyyy-MM-dd`), for the link to its morning report; null when the run is not known. */
+  night: string | null;
 }
 
 export interface Review {

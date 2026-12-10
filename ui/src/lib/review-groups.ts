@@ -42,6 +42,14 @@ export function repeats(group: TicketGroup, entry: BoardEntry): (number | null)[
   return (entry.review?.hunks ?? []).map((hunk) => earlier.find((e) => e.review?.hunks.some((h) => sameHunk(h, hunk)))?.pullRequestId ?? null);
 }
 
+/**
+ * For each hunk of `entry`, the pull request it may fold under as a repeat, or `null`. A hunk with any
+ * finding of its own, decided or not, never folds, so a decision cannot fold a hunk away (REQ-026 AC11).
+ */
+export function foldableRepeats(group: TicketGroup, entry: BoardEntry): (number | null)[] {
+  return repeats(group, entry).map((from, index) => (from !== null && !entry.findings.some((f) => f.hunkIndex === index) ? from : null));
+}
+
 /** One run's line in a ticket's comparison. */
 export interface RunSummary {
   pullRequestId: number;

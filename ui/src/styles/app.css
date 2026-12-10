@@ -844,7 +844,7 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .button.chosen { background: var(--accent-soft, var(--surface-hover)); color: var(--accent-text); border-color: var(--accent-text); }
 .hunk-code { border-top: 1px solid var(--border); padding: 0.75rem 1.125rem; }
 .hunk-code summary { cursor: pointer; font-weight: 500; }
-.hunk-code h4 { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin-top: 0.75rem; }
+.hunk-code .code-title { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin-top: 0.75rem; }
 .hunk-code pre { margin: 0.5rem 0 0; padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; }
 
 /* ---------- Diff view (REQ-026, ADR-0026) ---------- */

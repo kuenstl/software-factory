@@ -7,8 +7,9 @@
   import { fileList, parseHunk, step } from '#lib/diff.ts';
   import { plural, tierText } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
+  import { pageHref } from '#lib/routes.ts';
   import { hunkTop, nextOpen, UNPLACED, type Cursor, type Spot } from '#lib/review-nav.ts';
-  import { compareRuns, groupByTicket, repeats, splitPath } from '#lib/review-groups.ts';
+  import { compareRuns, foldableRepeats, groupByTicket, repeats, splitPath } from '#lib/review-groups.ts';
   import { browserStore, loadLayout, loadMarks, saveLayout, saveMarks, type Layout } from '#lib/review-marks.ts';
   import type { BoardEntry, Finding } from '#lib/types.ts';
   import type { PageData } from './$types';
@@ -70,21 +71,40 @@
 
   /** Per pull request and hunk: the pull request above it in its group with the same hunk, or null. */
   const repeatOf = $derived(Object.fromEntries(groups.flatMap((g) => g.entries.map((e) => [e.pullRequestId, repeats(g, e)] as const))));
-  /** Repeated hunks the reviewer unfolded, as `pullRequest-index`. */
+  /** Per pull request and hunk: the pull request a repeated hunk without findings folds under, or null. */
+  const foldsUnder = $derived(Object.fromEntries(groups.flatMap((g) => g.entries.map((e) => [e.pullRequestId, foldableRepeats(g, e)] as const))));
+  /** Names a hunk of the review currently shown, so a choice about it ends with a new review ("Review again"). */
+  const hunkKey = (entry: BoardEntry, index: number) => `${entry.pullRequestId}-${entry.review?.reviewedAt ?? ''}-${index}`;
+
+  /** Repeated hunks the reviewer unfolded, by `hunkKey`. */
   let unfolded = $state<Set<string>>(new Set());
 
   const repeatedFrom = (pullRequest: number, index: number) => repeatOf[pullRequest]?.[index] ?? null;
-  const hasOpenFinding = (entry: BoardEntry, index: number) => entry.findings.some((f) => f.hunkIndex === index && f.status === 'Open');
+  /** A repeated hunk without findings of its own: shown folded until the reviewer opens it. A decision never folds a hunk. */
+  const isFoldableRepeat = (entry: BoardEntry, index: number) => (foldsUnder[entry.pullRequestId]?.[index] ?? null) !== null;
+  const isRepeatFolded = (entry: BoardEntry, index: number) => isFoldableRepeat(entry, index) && !unfolded.has(hunkKey(entry, index));
 
-  /** A repeated hunk without open findings stays folded until the reviewer opens it. */
-  const isRepeatFolded = (entry: BoardEntry, index: number) =>
-    repeatedFrom(entry.pullRequestId, index) !== null && !hasOpenFinding(entry, index) && !unfolded.has(`${entry.pullRequestId}-${index}`);
-
-  function toggleRepeat(pullRequest: number, index: number) {
-    const key = `${pullRequest}-${index}`;
+  function toggleRepeat(entry: BoardEntry, index: number) {
+    const key = hunkKey(entry, index);
     const next = new Set(unfolded);
     if (!next.delete(key)) next.add(key);
     unfolded = next;
+  }
+
+  /**
+   * Whether a hunk's context and spec section starts open: with an open spec-deviation finding when the
+   * hunk is first drawn. Kept per review, so deciding the finding does not close the section being read.
+   */
+  const specOpenAtStart = new Map<string, boolean>();
+  function specStartsOpen(entry: BoardEntry, index: number): boolean {
+    const key = hunkKey(entry, index);
+    let open = specOpenAtStart.get(key);
+    if (open === undefined) {
+      open = entry.findings.some((f) => f.hunkIndex === index && f.status === 'Open' && f.category === 'spec deviation');
+      specOpenAtStart.set(key, open);
+    }
+
+    return open;
   }
 
   /** A hunk folded to its head: marked reviewed, or a repeat of a run above. */
@@ -294,10 +314,10 @@
                   <span class="mono member">{hunk.contextName}</span>
                 {/if}
                 <span class="hunk-buttons">
-                  {#if repeated !== null && !hasOpenFinding(entry, index)}
+                  {#if repeated !== null && isFoldableRepeat(entry, index)}
                     <span class="repeat">Same as in <a href="#pr-{repeated}" class="mono">#{repeated}</a></span>
                     {#if !reviewed}
-                      <button class="button quiet" aria-expanded={!isRepeatFolded(entry, index)} aria-controls="{hunkId(id, index)}-body" onclick={() => toggleRepeat(id, index)}>
+                      <button class="button quiet" aria-expanded={!isRepeatFolded(entry, index)} onclick={() => toggleRepeat(entry, index)}>
                         {isRepeatFolded(entry, index) ? 'Show' : 'Fold'}
                       </button>
                     {/if}
@@ -308,7 +328,7 @@
                 </span>
               </div>
               {#if !folded}
-                <div id="{hunkId(id, index)}-body">
+                <div>
                   <p class="hunk-why">
                     {tierText(hunk)}
                     {#each [...hunk.signals, ...hunk.categories] as signal, i (i)}
@@ -318,11 +338,11 @@
 
                   <DiffView path={hunk.filePath} diff={hunk.diff} {findings} {layout} {busy} {currentFinding} ondecide={decide} />
 
-                  <details class="hunk-code" open={findings.some((f) => f.status === 'Open' && f.category === 'spec deviation')}>
+                  <details class="hunk-code" open={specStartsOpen(entry, index)}>
                     <summary>Context and spec section</summary>
-                    <h4>{hunk.contextName.length > 0 ? `Context: ${hunk.contextName}` : 'Context'}</h4>
+                    <svelte:element this={nested ? 'h4' : 'h3'} class="code-title">{hunk.contextName.length > 0 ? `Context: ${hunk.contextName}` : 'Context'}</svelte:element>
                     <CodeBlock path={hunk.filePath} text={hunk.context} numbered />
-                    <h4>Spec section given to the reviewer</h4>
+                    <svelte:element this={nested ? 'h4' : 'h3'} class="code-title">Spec section given to the reviewer</svelte:element>
                     <CodeBlock path="spec.md" text={hunk.specSection} />
                   </details>
                 </div>
@@ -386,7 +406,7 @@
           </li>
         {/each}
       </ul>
-      <p class="group-note">Hunks repeated from a run above are folded. <a href="{base()}/morning-report">Compare the runs in the morning report</a></p>
+      <p class="group-note">Hunks repeated from a run above are folded. <a href={pageHref(group.entries[0].night ? `morning-report/${group.entries[0].night}` : 'morning-report', base())}>Compare the runs in the morning report</a></p>
       {#each group.entries as entry (entry.pullRequestId)}
         {@render pullRequest(entry, true)}
       {/each}

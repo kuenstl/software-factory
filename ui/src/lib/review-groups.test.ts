@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareRuns, groupByTicket, repeats, splitPath } from './review-groups';
+import { compareRuns, foldableRepeats, groupByTicket, repeats, splitPath } from './review-groups';
 import type { BoardEntry, Finding, FindingStatus, Hunk } from './types';
 
 const hunk = (filePath: string, diff: string): Hunk => ({
@@ -33,7 +33,8 @@ const entry = (pullRequestId: number, ticketKey: string | null, hunks: Hunk[], f
   review: { reviewedAt: '2026-12-10T05:00:00Z', droppedFindings: 0, hunks },
   findings,
   ticketKey,
-  promptVersion
+  promptVersion,
+  night: '2026-12-10'
 });
 
 const A = hunk('src/A.cs', '@@ -1 +1 @@\n-a\n+b');
@@ -68,6 +69,20 @@ describe('repeats', () => {
     const [group] = groupByTicket([entry(2, 'ACME-1', [A]), entry(1, 'ACME-1', [A])]);
 
     expect(repeats(group, group.entries[0])).toEqual([null]);
+  });
+});
+
+describe('foldableRepeats', () => {
+  it('foldableRepeats_WhenARepeatedHunkHasNoFindings_ShouldFoldUnderTheEarlierPullRequest', () => {
+    const [group] = groupByTicket([entry(2, 'ACME-1', [A]), entry(1, 'ACME-1', [A])]);
+
+    expect(foldableRepeats(group, group.entries[1])).toEqual([2]);
+  });
+
+  it('foldableRepeats_WhenTheRepeatedHunksFindingWasDecided_ShouldStillNotFold', () => {
+    const [group] = groupByTicket([entry(2, 'ACME-1', [A]), entry(1, 'ACME-1', [A], [finding(7, 'Accepted')])]);
+
+    expect(foldableRepeats(group, group.entries[1])).toEqual([null]);
   });
 });
 
