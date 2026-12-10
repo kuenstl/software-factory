@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   countRuns,
   lines,
+  nightAfter,
   nightName,
   planAction,
   planLabel,
@@ -10,6 +11,7 @@ import {
   refinementAction,
   refinementLabel,
   refinementName,
+  runProblems,
   runStateClass,
   scenarioScore,
   stepDone,
@@ -18,6 +20,7 @@ import {
   testResult,
   ticketSyncText,
   tierText,
+  today,
   utcMinute
 } from './format';
 import type { Hunk, RefinementState, ReportRow, RunStatus } from './types';
@@ -36,6 +39,10 @@ function row(status: RunStatus, extra: Partial<ReportRow> = {}): ReportRow {
     branch: null,
     guardFindings: [],
     scenarioFailures: [],
+    stopReason: null,
+    steps: null,
+    duration: null,
+    tokenBudget: null,
     ...extra
   };
 }
@@ -157,5 +164,25 @@ describe('review', () => {
   it('plural_WhenOneOrMany_ShouldAddTheS', () => {
     expect(plural(1, 'run')).toBe('1 run');
     expect(plural(0, 'run')).toBe('0 runs');
+  });
+});
+
+describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
+  it('nightAfter_WhenCrossingAMonth_ShouldGiveTheCalendarNeighbour', () => {
+    expect(nightAfter('2026-12-01', -1)).toBe('2026-11-30');
+    expect(nightAfter('2026-12-31', 1)).toBe('2027-01-01');
+  });
+
+  it('today_WhenGivenALocalTime_ShouldWriteItsDate', () => {
+    expect(today(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+  });
+
+  it('runProblems_WhenChecksFailed_ShouldCountEachKind', () => {
+    expect(runProblems(row('Succeeded', { scenarioFailures: ['a'] }))).toBe('1 hidden scenario failed');
+    expect(runProblems(row('Succeeded', { scenarioFailures: ['a', 'b'], guardFindings: ['c'] }))).toBe('2 hidden scenarios failed · 1 patch guard finding');
+  });
+
+  it('runProblems_WhenEveryCheckPassed_ShouldBeEmpty', () => {
+    expect(runProblems(row('Succeeded'))).toBe('');
   });
 });

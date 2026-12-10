@@ -1,10 +1,16 @@
 using System.Text.RegularExpressions;
 using Factory.Core.Domain;
+using Factory.Core.Execution;
 
 namespace Factory.Core.Runs;
 
 /// <summary>A run of a night, ready for the report.</summary>
-public sealed record ReportRow(Run Run, RunResult? Result, FailureCategory? Category);
+/// <param name="TokenBudget">The token limit of the run's type as <c>factory/</c> sets it now; <c>null</c> without one (REQ-006 AC9).</param>
+public sealed record ReportRow(Run Run, RunResult? Result, FailureCategory? Category, int? TokenBudget = null)
+{
+  /// <summary>How the run stopped (REQ-006 AC9); <c>null</c> while it is planned or running.</summary>
+  public string? StopReason => MorningReport.StopReason(Run.Status, Result?.Status);
+}
 
 /// <summary>Two or more prompt versions of one ticket, side by side (REQ-006 AC3, AC6).</summary>
 /// <param name="Better">The run with the higher scenario score, then fewer tokens; <c>null</c> when no run could be scored.</param>
@@ -28,13 +34,15 @@ public sealed record MorningReportData(DateOnly Night, IReadOnlyList<ReportRow> 
 public static partial class MorningReport
 {
   /// <param name="reportRunTypes">Run types at autonomy <c>report</c> (REQ-024): their open questions are findings.</param>
-  public static MorningReportData Build(DateOnly night, IEnumerable<Run> runs, IReadOnlySet<string>? reportRunTypes = null)
+  /// <param name="tokenBudgets">The token limit per run type, as <c>factory/</c> sets it now (REQ-006 AC9).</param>
+  public static MorningReportData Build(
+    DateOnly night, IEnumerable<Run> runs, IReadOnlySet<string>? reportRunTypes = null, IReadOnlyDictionary<string, int?>? tokenBudgets = null)
   {
     reportRunTypes ??= new HashSet<string>();
     var rows = runs
       .Where(r => r.Night == night)
       .OrderBy(r => r.Id)
-      .Select(r => new ReportRow(r, r.Result, r.Result?.FailureCategory))
+      .Select(r => new ReportRow(r, r.Result, r.Result?.FailureCategory, tokenBudgets?.GetValueOrDefault(r.RunType)))
       .ToList();
 
     var experiments = rows
@@ -55,6 +63,22 @@ public static partial class MorningReport
 
     return new MorningReportData(night, rows, experiments, suggestions, findings);
   }
+
+  /// <summary>How a run stopped, in words (REQ-006 business rules); <c>null</c> while it is planned or running.</summary>
+  public static string? StopReason(RunStatus status, ExecutionStatus? execution) => status switch
+  {
+    RunStatus.Planned or RunStatus.Running => null,
+    RunStatus.Rejected => "rejected by the patch guard",
+    RunStatus.Cancelled => "stopped",
+    _ => execution switch
+    {
+      ExecutionStatus.Succeeded => "finished",
+      ExecutionStatus.TimedOut => "timed out",
+      ExecutionStatus.BudgetExceeded => "over budget",
+      ExecutionStatus.Blocked => "blocked with open questions",
+      _ => "failed",
+    },
+  };
 
   /// <summary>Where an open question points: AGENTS.md or a skill, the spec, or the prompt (REQ-006 business rule).</summary>
   public static string TargetOf(string question) =>

@@ -162,6 +162,10 @@ public sealed record TicketFlowDto(int RunId, string TicketKey, string RunType, 
 public sealed record StationSpanDto(Station Station, string Wait, string Work, string Lead);
 
 /// <summary>One run of the report with its result, if it has one.</summary>
+/// <param name="StopReason">How the run stopped (REQ-006 AC9); <c>null</c> while it is planned or running.</param>
+/// <param name="Steps">Steps the agent took; <c>null</c> without a result.</param>
+/// <param name="Duration">How long the executor ran, e.g. "7 min"; <c>null</c> without a result.</param>
+/// <param name="TokenBudget">The run type's token limit as <c>factory/</c> sets it now; <c>null</c> without one.</param>
 public sealed record ReportRowDto(
   RunDto Run,
   string? FailureCategory,
@@ -174,7 +178,11 @@ public sealed record ReportRowDto(
   int? PullRequestId,
   string? Branch,
   IReadOnlyList<string> GuardFindings,
-  IReadOnlyList<string> ScenarioFailures)
+  IReadOnlyList<string> ScenarioFailures,
+  string? StopReason,
+  int? Steps,
+  string? Duration,
+  int? TokenBudget)
 {
   public static ReportRowDto From(ReportRow row) => new(
     RunDto.From(row.Run),
@@ -183,7 +191,10 @@ public sealed record ReportRowDto(
     row.Result?.Verified ?? false, row.Result?.TestsPassed ?? 0, row.Result?.TestsFailed ?? 0,
     row.Result?.TokenUsage.Sum(t => t.Tokens),
     row.Result?.PullRequestId, row.Result?.Branch,
-    row.Result?.GuardFindings ?? [], row.Result?.ScenarioFailures ?? []);
+    row.Result?.GuardFindings ?? [], row.Result?.ScenarioFailures ?? [],
+    row.StopReason, row.Result?.StepsTaken.Count,
+    row.Result is { } result ? StationTimes.Format(result.Duration) : null,
+    row.TokenBudget);
 }
 
 /// <param name="Better">The run id of the better version, or <c>null</c> when none could be scored.</param>
