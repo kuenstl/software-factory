@@ -82,7 +82,7 @@ public sealed class FakeExecutor : IExecutor
   {
     var files = ChangedFiles(patch);
     var steps = files.Select(f => f.StartsWith("tests/", StringComparison.Ordinal) ? $"Added tests in {f}" : $"Changed {f}")
-      .Prepend("Read task.md, spec.md and the impact files")
+      .Prepend("Read task.md, spec.md, plan.md and the impact files")
       .Append($"Ran `{manifest.TestCommand}`: all tests passed")
       .ToArray();
     return new ExecutionResult(

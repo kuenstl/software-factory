@@ -1,4 +1,4 @@
-# ADR-0040: A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon
+# ADR-0041: A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon
 
 - **Status:** Accepted
 - **Date:** 2026-12-09

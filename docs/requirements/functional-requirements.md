@@ -6,7 +6,7 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | --- | --- | --- | --- |
 | [REQ-001](functional/REQ-001-demo-mode.md) | Demo mode | Implemented | 1 |
 | [REQ-002](functional/REQ-002-refinement-chat.md) | Refinement chat | Implemented | 5 |
-| [REQ-003](functional/REQ-003-run-planner.md) | Run planner | Implemented | 6 |
+| [REQ-003](functional/REQ-003-run-planner.md) | Starting runs | Implemented | 6 |
 | [REQ-004](functional/REQ-004-scheduler.md) | Scheduler | Implemented | 6 |
 | [REQ-005](functional/REQ-005-results-handling.md) | Results handling | Implemented | 6 |
 | [REQ-006](functional/REQ-006-morning-report.md) | Morning report | Implemented | 6 |
@@ -37,3 +37,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-031](functional/REQ-031-real-mode.md) | Real mode | Implemented | 9 |
 | [REQ-032](functional/REQ-032-source-control-choice.md) | Choosing the source control system | Implemented | 10 |
 | [REQ-033](functional/REQ-033-build-server-choice.md) | Choosing the build server: TeamCity or GitHub Actions | Implemented | 10 |
+| [REQ-034](functional/REQ-034-implementation-plan.md) | Implementation plan and plan review | Implemented | Workshop 2026 |

@@ -244,13 +244,72 @@ export interface ReplyResponse {
 export interface Planner {
   /** The night as yyyy-MM-dd. */
   night: string;
-  windowStart: string;
-  windowEnd: string;
   budget: { runs: number; maxRuns: number; tokens: number };
   runTypes: RunType[];
   executors: string[];
-  approvedTickets: Ticket[];
+  /** The tickets whose latest approved spec has an approved plan (REQ-034); only they can start. */
+  approvedPlans: Ticket[];
   runs: RunSummary[];
+}
+
+export type PlanState = 'Drafted' | 'Approved';
+export type TaskSize = 'S' | 'M' | 'L';
+
+/** A ticket with an approved spec on the plan list; `planId` is null until a plan was written. */
+export interface PlanRow {
+  ticketKey: string;
+  summary: string;
+  planId: number | null;
+  state: PlanState | null;
+  tasks: number;
+  checksMet: number;
+  checks: number;
+  approvedBy: string | null;
+}
+
+/** The plan page of one ticket: its approved spec, the rules and the plan, if one was written. */
+export interface PlanView {
+  ticket: Ticket;
+  specApproved: boolean;
+  rules: string[];
+  spec: string;
+  impactFiles: string[];
+  plan: Plan | null;
+}
+
+/** An implementation plan with its five checks (REQ-034). */
+export interface Plan {
+  id: number;
+  ticketKey: string;
+  state: PlanState;
+  research: string;
+  tasks: PlanTask[];
+  risks: string;
+  rollback: string;
+  outOfScope: string;
+  openQuestions: string[];
+  checks: PlanCheck[];
+  createdBy: string;
+  createdAt: string;
+  approvedBy: string | null;
+  approvedAt: string | null;
+}
+
+/** One task; `rules` are 1-based rule numbers of the spec, `risk` comes from risk-zones.yaml. */
+export interface PlanTask {
+  title: string;
+  files: string[];
+  rules: number[];
+  check: string;
+  size: TaskSize;
+  risk: RiskTier;
+}
+
+export interface PlanCheck {
+  number: number;
+  label: string;
+  met: boolean;
+  problems: string[];
 }
 
 export interface RunType {

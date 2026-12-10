@@ -7,10 +7,10 @@ namespace Factory.Tests.Runs;
 public class RunPlannerTests
 {
   private static readonly DateOnly Night = new(2026, 11, 19);
-  private static readonly Dictionary<string, int> Approved = new() { ["ACME-101"] = 7 };
+  private static readonly Dictionary<string, ApprovedPlan> Approved = new() { ["ACME-101"] = new ApprovedPlan(7, 3) };
 
-  private static PlanRequest Request(string[] keys, string[] versions, bool startNow = false, string executor = "fake") =>
-    new(keys, "implement-ticket", versions, executor, startNow, Night, "dev", At(19, 15));
+  private static PlanRequest Request(string[] keys, string[] versions, string executor = "fake") =>
+    new(keys, "implement-ticket", versions, executor, Night, "dev", At(19, 15));
 
   [Fact]
   public void Plan_WhenTwoVersionsAreChosen_ShouldPlanOneRunPerVersionWithTheConfigCommit()
@@ -19,24 +19,24 @@ public class RunPlannerTests
 
     Assert.True(outcome.Accepted);
     Assert.Equal(["v1", "v2"], outcome.Runs.Select(r => r.PromptVersion));
-    Assert.All(outcome.Runs, r => Assert.Equal(("abc123", 7, RunStatus.Planned), (r.FactoryConfigCommit!, r.RefinementId!.Value, r.Status)));
+    Assert.All(outcome.Runs, r => Assert.Equal(("abc123", 7, 3, RunStatus.Planned), (r.FactoryConfigCommit!, r.RefinementId!.Value, r.PlanId!.Value, r.Status)));
   }
 
   [Fact]
-  public void Plan_WhenStartingNow_ShouldLeaveNotBeforeEmpty() =>
-    Assert.Null(Assert.Single(RunPlanner.Plan(Request(["ACME-101"], ["v2"], startNow: true), Approved, Config(), ["fake"], 0).Runs).NotBefore);
+  public void Plan_WhenRunsAreStarted_ShouldStartThemNowWithoutAWindow() =>
+    Assert.Null(Assert.Single(RunPlanner.Plan(Request(["ACME-101"], ["v2"]), Approved, Config(), ["fake"], 0).Runs).NotBefore);
 
   [Fact]
-  public void Plan_WhenTheTicketHasNoApprovedRefinement_ShouldRefuseWithTheReason()
+  public void Plan_WhenTheTicketHasNoApprovedPlan_ShouldRefuseWithTheReason()
   {
     var outcome = RunPlanner.Plan(Request(["ACME-103"], ["v2"]), Approved, Config(), ["fake"], 0);
 
     Assert.Empty(outcome.Runs);
-    Assert.Contains("ACME-103 has no approved refinement", outcome.Problems);
+    Assert.Contains("ACME-103 has no approved plan", outcome.Problems);
   }
 
   [Fact]
-  public void Plan_WhenTheRunTypeIsReportOnly_ShouldPlanATicketWithoutAnApprovedRefinement()
+  public void Plan_WhenTheRunTypeIsReportOnly_ShouldStartATicketWithoutAnApprovedPlan()
   {
     // REQ-024 AC4: a report-level run changes nothing, so it needs no approved spec.
     var config = Config() with { RunTypes = new Dictionary<string, Factory.Core.Configuration.RunTypeConfig> { ["implement-ticket"] = RunType() with { Autonomy = Factory.Core.Configuration.Autonomy.Report } } };
@@ -44,7 +44,7 @@ public class RunPlannerTests
     var outcome = RunPlanner.Plan(Request(["ACME-103"], ["v2"]), Approved, config, ["fake"], 0);
 
     Assert.True(outcome.Accepted, string.Join("; ", outcome.Problems));
-    Assert.Null(Assert.Single(outcome.Runs).RefinementId);
+    Assert.Equal((null, null), (Assert.Single(outcome.Runs).RefinementId, outcome.Runs[0].PlanId));
   }
 
   [Fact]

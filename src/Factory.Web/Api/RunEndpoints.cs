@@ -4,7 +4,7 @@ using Factory.Web.Hosting;
 
 namespace Factory.Web.Api;
 
-/// <summary>The run planner (REQ-003), the morning report (REQ-006) and the station times (REQ-023).</summary>
+/// <summary>Starting runs (REQ-003), the morning report (REQ-006) and the station times (REQ-023).</summary>
 internal static class RunEndpoints
 {
   public static void MapRunEndpoints(this RouteGroupBuilder api)
@@ -16,12 +16,10 @@ internal static class RunEndpoints
       var night = await planning.TonightAsync(ct);
       return new PlannerDto(
         night,
-        loaded.Budgets.Night.Start,
-        loaded.Budgets.Night.End,
         BudgetDto.From(await planning.BudgetAsync(night, ct)),
         loaded.RunTypes.Values.Select(RunTypeDto.From).ToList(),
         executors.Select(e => e.Name).ToList(),
-        (await tickets.ApprovedAsync(ct)).Select(TicketDto.From).ToList(),
+        (await tickets.WithApprovedPlanAsync(ct)).Select(TicketDto.From).ToList(),
         (await runs.OfNightAsync(night, ct)).Select(RunDto.From).ToList());
     });
 
@@ -29,7 +27,7 @@ internal static class RunEndpoints
     {
       var night = await planning.TonightAsync(ct);
       var outcome = await planning.PlanAsync(new PlanRequest(
-        request.TicketKeys, request.RunType, request.PromptVersions, request.Executor, request.StartNow, night, FactoryApi.UserOf(context), time.GetUtcNow()), ct);
+        request.TicketKeys, request.RunType, request.PromptVersions, request.Executor, night, FactoryApi.UserOf(context), time.GetUtcNow()), ct);
       return new PlanRunsResponse(outcome.Accepted, outcome.Problems, outcome.Runs.Select(RunDto.From).ToList());
     });
 

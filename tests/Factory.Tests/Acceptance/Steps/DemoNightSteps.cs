@@ -28,12 +28,16 @@ public sealed class DemoNightSteps(DemoContext demo)
   private IServiceProvider Services => demo.RequireApp().Services;
 
   [Given(@"^(ACME-\d+) is refined and approved$")]
-  public Task GivenOneRefinedAndApproved(string key) => RefineAndApproveAsync(key);
+  public Task GivenOneRefinedAndApproved(string key) => RefineAndApproveAsync(plan: false, key);
 
-  [Given(@"^(ACME-\d+) and (ACME-\d+) are refined and approved$")]
-  public Task GivenRefinedAndApproved(string first, string second) => RefineAndApproveAsync(first, second);
+  [Given(@"^(ACME-\d+) is refined and planned$")]
+  public Task GivenOneRefinedAndPlanned(string key) => RefineAndApproveAsync(plan: true, key);
 
-  private async Task RefineAndApproveAsync(params string[] keys)
+  [Given(@"^(ACME-\d+) and (ACME-\d+) are refined and planned$")]
+  public Task GivenRefinedAndPlanned(string first, string second) => RefineAndApproveAsync(plan: true, first, second);
+
+  // The spec is approved; with plan, the demo plan is written and approved too (REQ-034).
+  private async Task RefineAndApproveAsync(bool plan, params string[] keys)
   {
     var refinements = Services.GetRequiredService<RefinementService>();
     foreach (var key in keys)
@@ -46,6 +50,10 @@ public sealed class DemoNightSteps(DemoContext demo)
       }
 
       await refinements.ApproveAsync(refinement.Id, User);
+      if (plan)
+      {
+        await PlanSteps.ApprovePlanAsync(Services, key, User);
+      }
     }
   }
 
@@ -57,20 +65,17 @@ public sealed class DemoNightSteps(DemoContext demo)
     demo.RequireApp().Time.Set(new DateTimeOffset(today.Year, today.Month, today.Day, hour, minute, 0, TimeSpan.Zero));
   }
 
-  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) and (v\d+) to start now$")]
-  public Task WhenIPlanTwoVersions(string key, string runType, string a, string b) => PlanAsync(key, runType, [a, b], startNow: true);
+  [When(@"^I start (ACME-\d+) with ([\w-]+) (v\d+) and (v\d+)$")]
+  public Task WhenIStartTwoVersions(string key, string runType, string a, string b) => StartAsync(key, runType, [a, b]);
 
-  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) to start now$")]
-  public Task WhenIPlanNow(string key, string runType, string version) => PlanAsync(key, runType, [version], startNow: true);
+  [When(@"^I start (ACME-\d+) with ([\w-]+) (v\d+)$")]
+  public Task WhenIStart(string key, string runType, string version) => StartAsync(key, runType, [version]);
 
-  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) on ([\w-]+) to start now$")]
-  public Task WhenIPlanOn(string key, string runType, string version, string executor) => PlanAsync(key, runType, [version], startNow: true, executor: executor);
+  [When(@"^I start (ACME-\d+) with ([\w-]+) (v\d+) on ([\w-]+)$")]
+  public Task WhenIStartOn(string key, string runType, string version, string executor) => StartAsync(key, runType, [version], executor: executor);
 
-  [When(@"^I plan (ACME-\d+) with ([\w-]+) (v\d+) for tonight$")]
-  public Task WhenIPlanTonight(string key, string runType, string version) => PlanAsync(key, runType, [version], startNow: false);
-
-  [When(@"^I try to plan (ACME-\d+) with ([\w-]+) (v\d+) to start now$")]
-  public Task WhenITryToPlan(string key, string runType, string version) => PlanAsync(key, runType, [version], startNow: true, mustSucceed: false);
+  [When(@"^I try to start (ACME-\d+) with ([\w-]+) (v\d+)$")]
+  public Task WhenITryToStart(string key, string runType, string version) => StartAsync(key, runType, [version], mustSucceed: false);
 
   [When("the scheduler ticks")]
   public Task WhenTheSchedulerTicks() => Services.GetRequiredService<NightRunner>().TickAsync();
@@ -88,8 +93,8 @@ public sealed class DemoNightSteps(DemoContext demo)
   public async Task ThenEachRunRecordsTheCommit() =>
     Assert.All(await RunsAsync(), r => Assert.False(string.IsNullOrWhiteSpace(r.FactoryConfigCommit)));
 
-  [Then("planning is refused because {string}")]
-  public async Task ThenPlanningIsRefused(string problem)
+  [Then("starting is refused because {string}")]
+  public async Task ThenStartingIsRefused(string problem)
   {
     Assert.False(_outcome!.Accepted);
     Assert.Contains(problem, _outcome.Problems);
@@ -105,9 +110,6 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Equal(max, budget.MaxRuns);
     Assert.Equal(tokens, budget.Tokens);
   }
-
-  [Then("the run is still planned")]
-  public async Task ThenTheRunIsStillPlanned() => Assert.Equal(RunStatus.Planned, Assert.Single(await RunsAsync()).Status);
 
   [Then("the run has finished")]
   public async Task ThenTheRunHasFinished() => Assert.Equal(RunStatus.Succeeded, Assert.Single(await RunsAsync()).Status);
@@ -324,11 +326,11 @@ public sealed class DemoNightSteps(DemoContext demo)
 
   private ISourceControl Bitbucket => Services.GetRequiredService<ISourceControl>();
 
-  private async Task PlanAsync(string key, string runType, IReadOnlyList<string> versions, bool startNow, bool mustSucceed = true, string executor = FakeExecutor.ExecutorName)
+  private async Task StartAsync(string key, string runType, IReadOnlyList<string> versions, bool mustSucceed = true, string executor = FakeExecutor.ExecutorName)
   {
     var planning = Services.GetRequiredService<RunPlanningService>();
     var time = Services.GetRequiredService<TimeProvider>();
-    var request = new PlanRequest([key], runType, versions, executor, startNow, await planning.TonightAsync(), User, time.GetUtcNow());
+    var request = new PlanRequest([key], runType, versions, executor, await planning.TonightAsync(), User, time.GetUtcNow());
     _outcome = await planning.PlanAsync(request);
     if (mustSucceed)
     {

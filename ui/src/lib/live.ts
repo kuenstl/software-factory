@@ -2,7 +2,7 @@
 import { authorization } from './api.ts';
 
 /** The areas the backend announces; a page's load depends on `factory:<area>` (`areaKey`). */
-export const AREAS = ['tickets', 'refinements', 'runs', 'reviews', 'audit'] as const;
+export const AREAS = ['tickets', 'refinements', 'plans', 'runs', 'reviews', 'audit'] as const;
 export type Area = (typeof AREAS)[number];
 
 /** What a load function passes to SvelteKit's `depends`, and the layout to `invalidate`. */

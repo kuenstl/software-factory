@@ -16,7 +16,7 @@ A small self-hosted orchestrator that runs AI coding agents against the team's o
 The orchestrator is the only component that holds Jira, Bitbucket and TeamCity tokens; agents get a context bundle and a workspace, never tokens or push rights. Hidden acceptance scenarios score each run without the agent ever seeing them. Behaviour is changed through versioned files in `factory/`, not code.
 
 ## Operating Context
-Workflow in four stages: refine a ticket (chat, spec, hidden scenarios) → plan runs for the night (run type, prompt versions, A/B, budget) → morning report (status, failures by cause, scenario scores, guard rejections, tokens) → risk-based review board (hunks by tier, findings to post to Bitbucket). Supporting pages: station times (wait and work per station, the bottleneck), health and settings, audit log. Demo mode runs everything on a laptop with in-memory fakes.
+Workflow in four stages: refine a ticket (chat, spec, hidden scenarios) → plan the implementation (research, tasks sized and risk-tagged, five code checks, then a person approves) and start runs now (run type, prompt versions, A/B, budget) → morning report (status, failures by cause, scenario scores, guard rejections, tokens) → risk-based review board (hunks by tier, findings to post to Bitbucket). Supporting pages: station times (wait and work per station, the bottleneck), health and settings, audit log. Demo mode runs everything on a laptop with in-memory fakes.
 
 ## Capabilities and Constraints
 - A SvelteKit single-page UI (`ui/`) over the .NET 10 backend's JSON API (ADR-0019, ADR-0028); one plain stylesheet `ui/src/styles/app.css`, no CSS framework.
@@ -27,7 +27,7 @@ Workflow in four stages: refine a ticket (chat, spec, hidden scenarios) → plan
 
 ## Brand Commitments
 Redesign confirmed by the product owner on 2026-11-20 (ADR-0011): the print-style Künstl look was rejected as old-fashioned; only the green stays.
-- Keep: Künstl green #1f4d3a (deep #163a2b) for what you act on, where you are, and what is done; the factory mark (a white factory with a sawtooth roof and a chimney on a green tile, ADR-0040) as logo, favicon and app icon; stages numbered I–IV in workflow order.
+- Keep: Künstl green #1f4d3a (deep #163a2b) for what you act on, where you are, and what is done; the factory mark (a white factory with a sawtooth roof and a chimney on a green tile, ADR-0041) as logo, favicon and app icon; stages numbered I–IV in workflow order.
 - Wanted: clean, modern, functional; a light app with green accents (calm, like everyday developer tools); balanced density.
 - Dropped: Josefin Sans, square-only corners, lattice bands, 2px ink rules, tracked uppercase labels.
 - Voice: plain, concrete, no hype.

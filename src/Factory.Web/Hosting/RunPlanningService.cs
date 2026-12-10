@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Factory.Web.Hosting;
 
-/// <summary>Plans runs for approved specs (REQ-003) and reports a night's budget.</summary>
+/// <summary>Starts runs for approved plans (REQ-003, REQ-034) and reports a night's budget.</summary>
 public sealed class RunPlanningService(
   IDbContextFactory<FactoryDbContext> contexts,
   FactoryConfigSource config,
@@ -40,17 +40,8 @@ public sealed class RunPlanningService(
   private async Task<PlanOutcome> PlanOnceAsync(PlanRequest request, CancellationToken ct)
   {
     var factory = (await config.LoadAsync(ct)).RequireValid();
-    var tonight = NightClock.NightOf(time.GetLocalNow(), factory.Budgets.Night);
-    if (!request.StartNow && request.Night < tonight)
-    {
-      // Its window has passed: the runs would wait as Planned forever (REQ-004 AC1).
-      return new PlanOutcome([], [$"The night of {request.Night:yyyy-MM-dd} is over; plan for {tonight:yyyy-MM-dd} or later"]);
-    }
-
     await using var db = await contexts.CreateDbContextAsync(ct);
-    var approved = (await db.Refinements.AsNoTracking().Where(r => r.State == RefinementState.Approved).ToListAsync(ct))
-      .GroupBy(r => r.TicketKey)
-      .ToDictionary(g => g.Key, g => g.Max(r => r.Id));
+    var approved = await ApprovedPlansAsync(db, ct);
     var planned = await db.Runs.CountAsync(r => r.Night == request.Night, ct);
     var outcome = RunPlanner.Plan(request, approved, factory, executors.Select(e => e.Name).ToList(), planned);
     if (!outcome.Accepted)
@@ -64,10 +55,26 @@ public sealed class RunPlanningService(
     await db.SaveChangesAsync(ct);
     foreach (var run in outcome.Runs)
     {
-      await audit.RecordAsync(request.PlannedBy, "run.plan", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}, {(request.StartNow ? "start now" : $"night of {run.Night:yyyy-MM-dd}")}", ct);
+      await audit.RecordAsync(request.PlannedBy, "run.plan", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}, plan {run.PlanId?.ToString() ?? "none"}, night of {run.Night:yyyy-MM-dd}", ct);
     }
 
     return outcome;
+  }
+
+  /// <summary>
+  /// The approved plan of each ticket (REQ-034 AC8): the one written from the ticket's latest
+  /// approved refinement. A plan of an older refinement no longer counts.
+  /// </summary>
+  public static async Task<IReadOnlyDictionary<string, ApprovedPlan>> ApprovedPlansAsync(FactoryDbContext db, CancellationToken ct)
+  {
+    var latestApproved = (await db.Refinements.AsNoTracking().Where(r => r.State == RefinementState.Approved).Select(r => new { r.TicketKey, r.Id }).ToListAsync(ct))
+      .GroupBy(r => r.TicketKey)
+      .ToDictionary(g => g.Key, g => g.Max(r => r.Id));
+    var plans = await db.Plans.AsNoTracking().Where(p => p.State == PlanState.Approved).Select(p => new { p.TicketKey, p.RefinementId, p.Id }).ToListAsync(ct);
+    return plans
+      .Where(p => latestApproved.TryGetValue(p.TicketKey, out var refinement) && refinement == p.RefinementId)
+      .GroupBy(p => p.TicketKey)
+      .ToDictionary(g => g.Key, g => new ApprovedPlan(g.First().RefinementId, g.Max(p => p.Id)));
   }
 
   public async Task<NightBudget> BudgetAsync(DateOnly night, CancellationToken ct = default)

@@ -7,7 +7,7 @@ Feature: Context bundle
   Scenario: A bundle for a demo ticket is produced and validated
     Given the demo ticket ACME-101 with an approved spec and hidden scenarios
     When the orchestrator builds the bundle of run 7 with implement-ticket v2
-    Then the bundle holds task.md, spec.md, prompt.md, impact-files.txt, run.json and skills/
+    Then the bundle holds task.md, spec.md, plan.md, prompt.md, impact-files.txt, run.json and skills/
     And run.json names run 7, ticket ACME-101, run type implement-ticket, prompt version v2 and the factory/ commit
     And the bundle passes validation
 
