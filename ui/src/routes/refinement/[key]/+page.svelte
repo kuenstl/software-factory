@@ -5,6 +5,8 @@
   import Icon from '#lib/components/Icon.svelte';
   import { lines, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import type { Refinement, ReplyResponse } from '#lib/types.ts';
+
+  type Choice = 'yes' | 'other' | 'open';
   import { tick, untrack } from 'svelte';
   import type { PageData } from './$types';
 
@@ -16,6 +18,10 @@
   let spec = $state('');
   let impactFiles = $state('');
   let subTasks = $state<string[]>([]);
+  /** The developer's choice for each question of the open round, by its position (REQ-002 AC16). */
+  let choices = $state<Record<number, Choice>>({});
+  /** The text of each "Other" answer in the open round, by its position. */
+  let others = $state<Record<number, string>>({});
   /** What the developer types for each open question in the draft, by its index (REQ-002 AC20). */
   let resolutions = $state<Record<number, string>>({});
   let problem = $state<string | null>(null);
@@ -28,6 +34,7 @@
   // The page's own copy of the refinement and its fields; a new load (another ticket, a write) replaces it.
   // A live update that leaves this refinement as it was keeps what is being typed (REQ-030 AC6).
   let shown: string | undefined;
+  let shownRound = '[]';
   $effect.pre(() => {
     const loaded = data.view.refinement;
     const json = JSON.stringify([data.view.ticket.key, loaded]);
@@ -42,6 +49,13 @@
   const suggested = $derived(refinement !== null && refinement.suggestion !== '' && answer === refinement.suggestion);
   const canSend = $derived(!busy && answer.trim() !== '');
   const grilling = $derived((refinement?.round.length ?? 0) > 0);
+  const decisions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() !== '') ?? []);
+  /** Every question of the round has a choice, and every "Other" has text (REQ-002 AC16). */
+  const roundComplete = $derived(
+    refinement !== null &&
+      refinement.round.every((_, i) => choices[i] === 'yes' || choices[i] === 'open' || (choices[i] === 'other' && (others[i] ?? '').trim() !== ''))
+  );
+  const canSendRound = $derived(!busy && grilling && roundComplete);
   const openQuestions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() === '') ?? []);
   const lastAgentText = $derived(refinement?.messages.findLast((m) => m.from === 'Agent')?.text ?? '');
   // A refusal the agent explained in its last turn is not said twice (REQ-002 AC14).
@@ -86,6 +100,13 @@
     spec = next?.spec ?? '';
     impactFiles = next?.impactFiles.join('\n') ?? '';
     subTasks = next?.subTasks.map((s) => s.summary) ?? [];
+    const round = JSON.stringify(next?.round ?? []);
+    if (round !== shownRound) {
+      shownRound = round;
+      choices = {};
+      others = {};
+    }
+
     // Answers typed but not sent yet stay while their question is still open.
     const open = new Set(next?.clarifications.filter((c) => c.answer.trim() === '').map((c) => c.index) ?? []);
     resolutions = Object.fromEntries(Object.entries(resolutions).filter(([index]) => open.has(Number(index))));
@@ -150,14 +171,37 @@
       await send('POST', `/refinements/${id()}/approve`);
     });
 
+  /** The round's choices as the numbered lines the API reads; questions left open are left out (REQ-002 AC17). */
+  function roundAnswer(): string {
+    return refinement!.round
+      .map((_, i) => (choices[i] === 'yes' ? `${i + 1}. yes` : choices[i] === 'other' ? `${i + 1}. ${others[i].trim()}` : ''))
+      .filter((line) => line !== '')
+      .join('\n');
+  }
+
+  async function answerRound(event: SubmitEvent) {
+    event.preventDefault();
+    if (!canSendRound) {
+      return;
+    }
+
+    // Every question left open is the same as moving on (REQ-002 AC16).
+    const text = roundAnswer();
+    return text === '' ? moveOn() : sendAnswer(text);
+  }
+
   async function reply(event: SubmitEvent) {
     event.preventDefault();
-    // Kept before sending: the refusal is saved, and its live update may replace the answer before
-    // the reply comes back (REQ-030 AC6).
-    const typed = answer;
     if (!canSend) {
       return;
     }
+
+    return sendAnswer(answer);
+  }
+
+  // Kept before sending: the refusal is saved, and its live update may replace the answer before
+  // the reply comes back (REQ-030 AC6).
+  async function sendAnswer(typed: string) {
 
     busy = true;
     problem = null;
@@ -187,7 +231,7 @@
     shown = JSON.stringify([ticket.key, response.refinement]);
     show(response.refinement);
     problem = response.problem;
-    answer = response.refinement.step === 'Examples' || response.refinement.round.length > 0 ? typed : response.refinement.suggestion;
+    answer = response.refinement.step === 'Examples' ? typed : response.refinement.suggestion;
   }
 </script>
 
@@ -238,10 +282,12 @@
       <ol class="messages" id="messages">
         {#each refinement.messages as message, i (i)}
           {@const agent = message.from === 'Agent'}
+          <!-- The open round's questions are listed below with their choices; here only its first line. -->
+          {@const text = grilling && i === refinement.messages.length - 1 ? message.text.split('\n')[0] : message.text}
           <li class="message {agent ? 'agent' : 'you'}">
             {#if agent}<span class="avatar" aria-hidden="true"><FactoryMark /></span>{/if}
             <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
-            <p>{message.text}</p>
+            <p>{text}</p>
           </li>
         {/each}
       </ol>
@@ -256,12 +302,44 @@
       {/if}
     </div>
 
-    {#if refinement.state === 'Grilling'}
+    {#if grilling}
+      <form class="composer round" onsubmit={answerRound} aria-labelledby="round-heading">
+        <h3 id="round-heading" class="round-heading">Your answers</h3>
+        <ol class="round-questions" id="round">
+          {#each refinement.round as q, i (i)}
+            <li>
+              <fieldset>
+                <legend><span class="round-title">{q.title}</span>: {q.question}</legend>
+                {#if q.recommendation}
+                  <p class="hint">Recommended: {q.recommendation}</p>
+                {/if}
+                <div class="choices">
+                  {#if q.recommendation}
+                    <label class="choice"><input type="radio" name="round-{i}" value="yes" bind:group={choices[i]} disabled={busy} /> Yes</label>
+                  {/if}
+                  <label class="choice"><input type="radio" name="round-{i}" value="other" bind:group={choices[i]} disabled={busy} /> Other</label>
+                  <label class="choice"><input type="radio" name="round-{i}" value="open" bind:group={choices[i]} disabled={busy} /> Leave open</label>
+                </div>
+                {#if choices[i] === 'other'}
+                  <input class="other-answer" id="other-{i}" aria-label="Your answer to {q.title}" placeholder="Your answer" bind:value={others[i]} disabled={busy} />
+                {/if}
+              </fieldset>
+            </li>
+          {/each}
+        </ol>
+        {#if problem}
+          <p class="field-problem" role="alert">{explained ? 'Not sent: see the agent’s reply above.' : problem}</p>
+        {/if}
+        <div class="round-actions">
+          <button class="button primary" type="submit" id="send-round" disabled={!canSendRound}>Send answers</button>
+          <button class="button quiet" type="button" id="move-on" disabled={busy} onclick={moveOn} aria-describedby="move-on-hint">Move on</button>
+          <p class="hint" id="move-on-hint">Moving on keeps the questions open; you answer them in the draft before approval.</p>
+        </div>
+      </form>
+    {:else if refinement.state === 'Grilling'}
       <form class="composer" onsubmit={reply}>
         <div class="composer-head">
-          <label for="answer">
-            {grilling ? 'Your answers, one line per question' : refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}
-          </label>
+          <label for="answer">{refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
           {#if suggested}
             <span class="suggested" id="suggested" title="Send it as it is, edit it or replace it">Suggested by the agent</span>
           {/if}
@@ -280,14 +358,7 @@
         {#if problem}
           <p class="field-problem" role="alert">{explained ? 'Not sent: see the agent’s reply above.' : problem}</p>
         {/if}
-        <div class="composer-foot">
-          <p class="composer-hint" id="composer-hint">Enter to send, Shift+Enter for a new line</p>
-          {#if grilling}
-            <button class="button quiet" type="button" id="move-on" disabled={busy} onclick={moveOn} title="The questions stay open; answer them in the draft">
-              Move on, keep them open
-            </button>
-          {/if}
-        </div>
+        <p class="composer-hint" id="composer-hint">Enter to send, Shift+Enter for a new line</p>
       </form>
     {/if}
   </section>
@@ -323,6 +394,20 @@
         </ul>
       {/if}
 
+      {#if decisions.length > 0}
+        <section class="panel decisions" aria-labelledby="decisions-heading" id="decisions">
+          <h3 id="decisions-heading">Decisions ({decisions.length})</h3>
+          <ul>
+            {#each decisions as d (d.index)}
+              <li>
+                <p class="asked"><span class="round-title">{d.title}</span>{d.rule ? ` (${d.rule})` : ''}: {d.question}</p>
+                <p>{d.answer}</p>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+
       {#if !approved && openQuestions.length > 0}
         <section class="panel open-questions" aria-labelledby="open-heading" id="open-questions">
           <h3 id="open-heading">Open questions ({openQuestions.length})</h3>
@@ -330,10 +415,10 @@
           <ol>
             {#each openQuestions as q (q.index)}
               <li>
-                <p><strong>{q.title}</strong>{q.rule ? ` (${q.rule})` : ''}: {q.question}</p>
+                <p><span class="round-title">{q.title}</span>{q.rule ? ` (${q.rule})` : ''}: {q.question}</p>
                 {#if q.recommendation}<p class="hint">Recommended: {q.recommendation}</p>{/if}
                 <div class="open-answer">
-                  <input id="open-{q.index}" aria-label="Answer to {q.title}" bind:value={resolutions[q.index]} disabled={busy} />
+                  <input id="open-{q.index}" aria-label="Answer to {q.title}" placeholder="Your answer" bind:value={resolutions[q.index]} disabled={busy} />
                   <button class="button quiet" type="button" disabled={busy || !(resolutions[q.index] ?? '').trim()} onclick={() => resolve(q.index, resolutions[q.index])}>
                     Answer
                   </button>

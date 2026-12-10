@@ -162,7 +162,15 @@ public static partial class RefinementConversation
         })
         .ToList();
     answers.Rounds++;
-    var lines = new List<string> { round.Count == 1 ? "Before I propose an answer, one decision:" : $"Before I propose an answer, {round.Count} decisions:", "" };
+    var subject = refinement.Step switch
+    {
+      RefinementStep.Idea => "the idea",
+      RefinementStep.Why => "why it matters",
+      RefinementStep.Rules => "the rules",
+      RefinementStep.Examples => $"examples for \"{rule}\"",
+      _ => "the files to start with",
+    };
+    var lines = new List<string> { round.Count == 1 ? $"Before I propose {subject}, one question:" : $"Before I propose {subject}, {round.Count} questions:", "" };
     for (var i = 0; i < answers.Round.Count; i++)
     {
       var q = answers.Round[i];
@@ -173,7 +181,6 @@ public static partial class RefinementConversation
       }
     }
 
-    lines.AddRange(["", "Answer one line per question; \"yes\" accepts my recommendation. Or move on and keep them open."]);
     refinement.Messages.Add(Message(ChatAuthor.Agent, string.Join('\n', lines), now));
     refinement.Suggestion = string.Join('\n', answers.Round.Select((_, i) => $"{i + 1}. yes"));
   }

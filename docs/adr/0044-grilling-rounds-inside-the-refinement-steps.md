@@ -22,8 +22,10 @@ product owner chose grilling in rounds on 2026-12-10.
 
 - **Rounds inside each step.** Before the agent proposes a step's answer it may return a
   round (`AgentTurn.Round`): every question it can ask now, each with a title and a
-  recommended answer worded so that "yes" accepts it. `RefinementConversation` shows the
-  round numbered, prefills "1. yes", "2. yes", … and records the reply per numbered line.
+  recommended answer worded so that "yes" accepts it. `RefinementConversation` records the
+  reply per numbered line. The page shows the round in place of the answer box: each
+  question offers Yes, Other (with its own field) and Leave open, with nothing preselected,
+  so no recommendation is accepted unread; the page sends the choices as numbered lines.
   The step's answer is still the developer's, so ADR-0012's "the agent proposes, the machine
   decides" holds.
 - **The machine bounds the grilling.** At most 3 rounds per step (per rule in the examples
@@ -51,7 +53,7 @@ product owner chose grilling in rounds on 2026-12-10.
 
 ## Consequences
 
-Refinements take a few more turns, and the spec says what was decided and by whom. A model
+Refinements take a few more turns, and the spec says what was decided and by whom. The draft lists the decisions above the spec, so they stay in view. A model
 that keeps asking is cut off after 3 rounds per step. The developer's reply to a round must
 use numbered lines (one question excepted); a reply that answers nothing is refused with a
 hint. The spec's text below "## Decisions" is rewritten when an open question is answered;

@@ -31,35 +31,41 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await expect(page.locator('#messages')).toContainText('what does this ticket change?');
 
   // The demo agent proposes every answer; Send accepts it, until the draft is there. Before the
-  // rules it grills in a round of two questions; moving on keeps them open (REQ-002 AC16, AC19).
+  // rules it grills in a round of two questions, with nothing chosen (REQ-002 AC16): the first
+  // takes its recommendation, the second stays open and must be answered in the draft (AC20).
   const approve = page.getByRole('button', { name: 'Approve and write to Jira' });
   const send = page.getByRole('button', { name: 'Send' });
-  const moveOn = page.locator('#move-on');
-  let movedOn = false;
-  for (let step = 0; step < 12 && (await send.isVisible()); step++) {
-    if (await moveOn.isVisible()) {
-      await expect(page.locator('#messages > li.agent').last()).toContainText('1. Boundaries:');
-      await expect(page.locator('#answer')).toHaveValue('1. yes\n2. yes');
+  const round = page.locator('#round');
+  let grilled = false;
+  for (let step = 0; step < 12 && ((await send.isVisible()) || (await round.isVisible())); step++) {
+    if (await round.isVisible()) {
+      await expect(page.locator('#messages > li.agent').last().locator('p')).toHaveText('Before I propose the rules, 2 questions:');
+      await expect(round.locator('> li')).toHaveCount(2);
+      await expect(round.getByRole('radio', { checked: true })).toHaveCount(0);
+      const sendRound = page.getByRole('button', { name: 'Send answers' });
+      await expect(sendRound).toBeDisabled();
+      await round.getByRole('group', { name: /Boundaries/ }).getByRole('radio', { name: 'Yes' }).check();
+      await round.getByRole('group', { name: /Weekends/ }).getByRole('radio', { name: 'Leave open' }).check();
       const before = await page.locator('#messages > li').count();
-      await moveOn.click();
+      await sendRound.click();
       await expect(page.locator('#messages > li')).toHaveCount(before + 2);
-      movedOn = true;
+      await expect(page.locator('#messages > li.you').last()).toHaveText(/1\. yes/);
+      grilled = true;
       continue;
     }
 
     await acceptProposal();
   }
 
-  expect(movedOn).toBe(true);
-  // The open questions block approval until each is answered (REQ-002 AC20).
+  expect(grilled).toBe(true);
   await expect(page.locator('#ready li')).toHaveCount(5);
   await expect(approve).toBeDisabled();
-  await expect(page.locator('#open-questions li')).toHaveCount(2);
-  for (let open = 0; open < 2; open++) {
-    await page.locator('#open-questions').getByRole('button', { name: 'Accept recommendation' }).first().click();
-    await expect(page.locator('#open-questions li')).toHaveCount(1 - open);
-  }
-
+  await expect(page.locator('#decisions li')).toHaveCount(1);
+  await expect(page.locator('#decisions')).toContainText('Yes, 06:00 is day.');
+  await expect(page.locator('#open-questions li')).toHaveCount(1);
+  await page.locator('#open-questions').getByRole('button', { name: 'Accept recommendation' }).click();
+  await expect(page.locator('#open-questions')).toHaveCount(0);
+  await expect(page.locator('#decisions li')).toHaveCount(2);
   await expect(page.locator('#spec')).toHaveValue(/## Decisions\n\n- Boundaries: Yes, 06:00 is day\./);
   await approve.click();
   await expect(page.getByRole('heading', { level: 2, name: 'Approved spec' })).toBeVisible();

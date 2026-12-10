@@ -613,7 +613,19 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .send:active { transform: translateY(1px); }
 .send:disabled { opacity: 0.4; cursor: not-allowed; }
 .composer-hint { font-size: 0.8125rem; color: var(--faint); }
-.composer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; }
+/* A grilling round in place of the answer box (REQ-002 AC16): a choice per question, nothing preselected. */
+.composer.round { position: static; gap: 0.75rem; margin-bottom: 0; background: none; }
+.round-heading { font-size: var(--text-md); }
+.round-questions { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+.round-questions fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; }
+.round-questions legend { float: left; width: 100%; padding: 0; font-size: var(--text-md); font-weight: 400; color: var(--text); overflow-wrap: anywhere; }
+.round-questions legend + * { clear: both; }
+.round-title { font-weight: 500; }
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.choice { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.25rem; cursor: pointer; font-size: var(--text-md); font-weight: 400; color: var(--text); }
+.choice input { accent-color: var(--accent); }
+.round-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.round-actions .hint { flex: 1 1 16rem; }
 @media (pointer: coarse) { .composer-hint { display: none; } .send { width: 2.5rem; height: 2.5rem; } }
 
 /* A question before something is undone: the one raised layer above the page. */
@@ -637,6 +649,12 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .draft { display: flex; flex-direction: column; gap: 0.875rem; }
 .ready { list-style: none; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; padding: 0.875rem 1.125rem; }
 .form { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 1.125rem; }
+/* Decisions from grilling, read-only above the spec (REQ-002 AC20). */
+.decisions { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.875rem 1.125rem; }
+.decisions h3 { font-size: var(--text-md); }
+.decisions ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.625rem; }
+.decisions p { margin: 0; overflow-wrap: anywhere; }
+.decisions .asked { color: var(--muted); }
 /* Grilling questions left open; each needs an answer before approval (REQ-002 AC20). */
 .open-questions { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.875rem 1.125rem; }
 .open-questions h3 { font-size: var(--text-md); }
@@ -665,7 +683,7 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .task-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
 
 @media (max-width: 860px) {
-  .form, .ticket, .ready, .open-questions, .scenarios, .plan-spec, .plan-checks > li { padding-inline: 1rem; }
+  .form, .ticket, .ready, .decisions, .open-questions, .scenarios, .plan-spec, .plan-checks > li { padding-inline: 1rem; }
 }
 
 /* ---------- Notices and problems ---------- */
