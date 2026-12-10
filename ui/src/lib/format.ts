@@ -49,6 +49,30 @@ export function nightName(night: string): string {
   return `${day} ${months[month - 1]} ${year}`;
 }
 
+/** The night `days` after `night` (before it when negative), as yyyy-MM-dd: ("2026-12-01", -1) → "2026-11-30". */
+export function nightAfter(night: string, days: number): string {
+  const [year, month, day] = night.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+/** Today's date where the browser is, as yyyy-MM-dd: the latest night the report can have runs for. */
+export function today(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** A run's checks that failed, in words: "1 hidden scenario failed · 2 patch guard findings"; empty when none did (REQ-006 AC10). */
+export function runProblems(row: ReportRow): string {
+  const parts: string[] = [];
+  if (row.scenarioFailures.length > 0) {
+    parts.push(`${row.scenarioFailures.length} hidden ${row.scenarioFailures.length === 1 ? 'scenario' : 'scenarios'} failed`);
+  }
+  if (row.guardFindings.length > 0) {
+    parts.push(plural(row.guardFindings.length, 'patch guard finding'));
+  }
+  return parts.join(' · ');
+}
+
 /** "03:00:00" → "03:00". */
 export function clock(time: string): string {
   return time.slice(0, 5);

@@ -107,6 +107,14 @@ export interface ReportRow {
   branch: string | null;
   guardFindings: string[];
   scenarioFailures: string[];
+  /** How the run stopped, e.g. "finished" or "timed out"; null while it is planned or running (REQ-006 AC9). */
+  stopReason: string | null;
+  /** Steps the agent took; null without a result. */
+  steps: number | null;
+  /** How long the executor ran, e.g. "7 min"; null without a result. */
+  duration: string | null;
+  /** The run type's token limit as factory/ sets it now; null without one. */
+  tokenBudget: number | null;
 }
 
 export interface Experiment {

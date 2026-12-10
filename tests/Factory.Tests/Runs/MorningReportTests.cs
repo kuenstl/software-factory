@@ -79,4 +79,38 @@ public class MorningReportTests
     Assert.Equal(new Finding(scan.TicketKey, 1, "tech-debt-scan", "src/A.cs: duplicated loop"), Assert.Single(report.FindingsOrEmpty));
     Assert.Equal(2, Assert.Single(report.Suggestions).RunId);
   }
+
+  [Theory]
+  [InlineData(RunStatus.Planned, null, null)]
+  [InlineData(RunStatus.Running, null, null)]
+  [InlineData(RunStatus.Succeeded, ExecutionStatus.Succeeded, "finished")]
+  [InlineData(RunStatus.Failed, ExecutionStatus.TimedOut, "timed out")]
+  [InlineData(RunStatus.Failed, ExecutionStatus.BudgetExceeded, "over budget")]
+  [InlineData(RunStatus.Failed, ExecutionStatus.Blocked, "blocked with open questions")]
+  [InlineData(RunStatus.Failed, ExecutionStatus.Failed, "failed")]
+  [InlineData(RunStatus.Failed, null, "failed")]
+  [InlineData(RunStatus.Rejected, ExecutionStatus.Succeeded, "rejected by the patch guard")]
+  [InlineData(RunStatus.Cancelled, null, "stopped")]
+  public void StopReason_WhenARunEnds_ShouldNameHowItStopped(RunStatus status, ExecutionStatus? execution, string? expected) =>
+    Assert.Equal(expected, MorningReport.StopReason(status, execution));
+
+  [Fact]
+  public void Build_WhenTokenBudgetsAreGiven_ShouldGiveEachRowTheBudgetOfItsRunType()
+  {
+    var run = Run(1, "v1", RunStatus.Succeeded, 3, 3);
+    run.RunType = "implement-ticket";
+
+    var row = Assert.Single(MorningReport.Build(Night, [run], tokenBudgets: new Dictionary<string, int?> { ["implement-ticket"] = 400_000 }).Rows);
+
+    Assert.Equal(400_000, row.TokenBudget);
+  }
+
+  [Fact]
+  public void Build_WhenTheRunTypeHasNoBudget_ShouldLeaveTheBudgetEmpty()
+  {
+    var run = Run(1, "v1", RunStatus.Succeeded, 3, 3);
+    run.RunType = "unknown";
+
+    Assert.Null(Assert.Single(MorningReport.Build(Night, [run], tokenBudgets: new Dictionary<string, int?>()).Rows).TokenBudget);
+  }
 }

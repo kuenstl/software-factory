@@ -76,11 +76,45 @@ test('MorningReport_WhenTheRunsHaveFinished_ShouldShowThemAndTheirComparison', a
   // The scheduler starts runs planned for now within 30 seconds.
   await expect(async () => {
     await page.goto('/morning-report');
-    await expect(page.locator('#summary')).toContainText('0 not finished', { timeout: 1_000 });
+    await expect(page.locator('#summary')).toContainText('0 planned', { timeout: 1_000 });
+    await expect(page.locator('#summary')).toContainText('0 running', { timeout: 1_000 });
   }).toPass({ timeout: 75_000, intervals: [2_000] });
+  await expect(page.getByRole('heading', { level: 1, name: 'Implementation' })).toBeVisible();
   await expect(page.locator('#summary')).toContainText('2 succeeded');
   await expect(page.locator('#report tbody tr')).toHaveCount(2);
   await expect(page.getByRole('heading', { level: 2, name: 'A/B comparisons' })).toBeVisible();
+});
+
+test('Implementation_WhenACheckFailed_ShouldShowItInTheRunsRow', async () => {
+  // REQ-006 AC9, AC10: v1 fails a hidden scenario although its state is Succeeded.
+  const v1 = page.locator('#report tbody tr').filter({ hasText: 'v1' });
+  await expect(v1.locator('.run-problems summary .state')).toHaveText('1 hidden scenario failed');
+  await v1.locator('.run-problems summary').click();
+  await expect(v1.locator('.run-problems li')).toContainText('Hidden scenario:');
+  await expect(v1).toContainText('Finished');
+  await expect(v1).toContainText('of 400,000');
+  const v2 = page.locator('#report tbody tr').filter({ hasText: 'v2' });
+  await expect(v2.locator('.run-problems')).toHaveCount(0);
+});
+
+test('Implementation_WhenARunIsFollowed_ShouldOpenItsTicketAndPullRequest', async () => {
+  // REQ-006 AC12.
+  const row = page.locator('#report tbody tr').first();
+  await expect(row.getByRole('link', { name: 'ACME-101' })).toHaveAttribute('href', '/refinement/ACME-101');
+  await expect(row.getByRole('link', { name: /^Pull request #\d+$/ })).toHaveAttribute('href', /^\/review#pr-\d+$/);
+  await expect(page.locator('#next-step')).toContainText('findings to decide on');
+  await expect(page.locator('#next-step').getByRole('link', { name: 'Open the review board' })).toHaveAttribute('href', '/review');
+});
+
+test('Implementation_WhenTheNightBeforeIsOpened_ShouldShowThatNight', async () => {
+  // REQ-006 AC8.
+  const shown = (await page.locator('#night').textContent()) ?? '';
+  await page.getByRole('link', { name: /^Night before/ }).click();
+  await expect(page.locator('#night')).not.toHaveText(shown);
+  await expect(page.getByRole('link', { name: /^Night after/ })).toBeVisible();
+  await expect(page.locator('.empty')).toContainText('No runs in the night of');
+  await page.goBack();
+  await expect(page.locator('#night')).toHaveText(shown);
 });
 
 test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToThePullRequest', async () => {

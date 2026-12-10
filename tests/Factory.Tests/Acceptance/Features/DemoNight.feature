@@ -67,3 +67,5 @@ Feature: A night of the factory
     And it shows the scenario scores 2 of 3 for v1 and 3 of 3 for v2
     And the A/B comparison of ACME-101 names v2 as the better version
     And the v1 run is categorised "missing tests"
+    And every finished run of ACME-101 shows it finished, its steps, its duration and its tokens out of 400000
+    And the rejected run of ACME-102 shows it was rejected by the patch guard

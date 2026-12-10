@@ -18,6 +18,17 @@
   // opens, what changed before (while the page loaded, or while it was broken) is unknown, so
   // everything is read again.
   let live = $state<LiveState>('connecting');
+
+  // On a phone the navigation is one scrolling row (DESIGN.md Layout): keep the current page's link in view.
+  let nav = $state<HTMLElement>();
+  $effect(() => {
+    void page.url.pathname;
+    const active = nav?.querySelector<HTMLElement>('a.active');
+    if (nav && active && nav.scrollWidth > nav.clientWidth) {
+      const [link, row] = [active.getBoundingClientRect(), nav.getBoundingClientRect()];
+      nav.scrollLeft += link.left - row.left - (row.width - link.width) / 2;
+    }
+  });
   onMount(() =>
     follow({
       onReady: () => void invalidateAll(),
@@ -30,7 +41,7 @@
 <div class="shell">
   <aside class="sidebar">
     <a class="brand" href="{base()}/"><GitterwerkMark /><span>Software Factory</span></a>
-    <nav class="nav" aria-label="Main">
+    <nav class="nav" aria-label="Main" bind:this={nav}>
       <a href="{base()}/" class:active={isCurrent('', page.url.pathname, base())}>
         <Icon name="inbox" /><span>Needs you</span>
         <span class="count" class:zero={total === 0} aria-label="{total} open">{total}</span>

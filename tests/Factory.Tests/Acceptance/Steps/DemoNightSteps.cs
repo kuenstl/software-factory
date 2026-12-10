@@ -225,6 +225,18 @@ public sealed class DemoNightSteps(DemoContext demo)
   [Then(@"^the morning report lists (\d+) runs$")]
   public async Task ThenTheMorningReportLists(int count) => Assert.Equal(count, (await ReportAsync()).Rows.Count);
 
+  [Then(@"^every finished run of (ACME-\d+) shows it finished, its steps, its duration and its tokens out of (\d+)$")]
+  public async Task ThenEveryFinishedRunShowsHowItStopped(string key, int budget)
+  {
+    var rows = (await ShownReportAsync()).Rows.Where(r => r.Run.TicketKey == key).ToList();
+    Assert.NotEmpty(rows);
+    Assert.All(rows, r => Assert.Equal(("finished", true, true, budget), (r.StopReason, r.Steps > 0, !string.IsNullOrEmpty(r.Duration), r.TokenBudget)));
+  }
+
+  [Then(@"^the rejected run of (ACME-\d+) shows it was rejected by the patch guard$")]
+  public async Task ThenTheRejectedRunShowsThePatchGuard(string key) =>
+    Assert.Equal("rejected by the patch guard", Assert.Single((await ShownReportAsync()).Rows, r => r.Run.TicketKey == key).StopReason);
+
   [Then(@"^it shows the rejected patch of (ACME-\d+) with its reason$")]
   public async Task ThenItShowsTheRejectedPatch(string key)
   {
