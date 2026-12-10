@@ -93,4 +93,5 @@
     cursor: pointer;
   }
   .start-notice .hide:hover { background: var(--surface-hover); color: var(--text); }
+  @media (max-width: 860px) { .start-notice .hide { min-height: 2.5rem; padding-inline: 0.75rem; } }
 </style>

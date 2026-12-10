@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstTicketSteps, hideNotice, noticeHidden, setupChecks, stateClass, stateWord } from './onboarding';
+import { executorName, firstTicketSteps, hideNotice, noticeHidden, setupChecks, stateClass, stateWord, type Line } from './onboarding';
 import { stagePage } from './routes';
 import type { Health, Overview } from './types';
 
@@ -36,36 +36,55 @@ const overview: Overview = {
   tickets: []
 };
 
+/** A line as the page reads it, with code parts in backticks. */
+const text = (line: Line | null) => line?.map((p) => (typeof p === 'string' ? p : `\`${p.code}\``)).join('') ?? null;
+
 describe('setupChecks', () => {
-  it('setupChecks_WhenTheSetupWorks_ShouldMarkEveryCheckDone', () => {
+  it('setupChecks_WhenTheSetupWorks_ShouldMarkEveryCheckDoneWithoutAFix', () => {
     const checks = setupChecks(health());
     expect(checks.map((c) => c.name)).toEqual(['Tickets from Jira', 'Factory configuration', 'Agent', 'Night window']);
-    expect(checks.every((c) => c.state === 'done')).toBe(true);
-    expect(checks.map((c) => c.detail)).toEqual([
-      '8 tickets at 2026-12-10 07:30 UTC',
-      'Valid at commit abc1234',
-      'Runs with fake',
-      '22:00–06:00, at most 8 runs, 2 in parallel'
+    expect(checks.every((c) => c.state === 'done' && c.fix === null)).toBe(true);
+    expect(checks.map((c) => text(c.detail))).toEqual([
+      '8 tickets at `2026-12-10 07:30 UTC`',
+      'Valid at commit `abc1234`',
+      'Runs with the demo agent',
+      '`22:00–06:00`, at most 8 runs, 2 in parallel'
     ]);
   });
 
-  it('setupChecks_WhenTheSyncFailed_ShouldShowAProblemWithTheError', () => {
+  it('setupChecks_WhenTheCommitIsLong_ShouldShowItsFirstTwelveCharacters', () => {
+    expect(text(setupChecks(health({ configCommit: '856c007367ad3fa146594e9c' }))[1].detail)).toBe('Valid at commit `856c007367ad`');
+  });
+
+  it('setupChecks_WhenTheSyncFailed_ShouldShowTheErrorAndHowToFixIt', () => {
     const [sync] = setupChecks(health({ ticketSync: { at: '2026-12-10T07:30:00Z', tickets: null, error: 'Jira answered 401' } }));
     expect(sync.state).toBe('problem');
-    expect(sync.detail).toContain('Jira answered 401');
+    expect(text(sync.detail)).toBe('Failed at `2026-12-10 07:30 UTC`: Jira answered 401');
+    expect(text(sync.fix)).toContain('`secrets set jira-token`');
   });
 
-  it('setupChecks_WhenNothingWasSyncedYet_ShouldShowNotYet', () => {
+  it('setupChecks_WhenNothingWasSyncedYet_ShouldShowNotYetAndARestart', () => {
     const [sync] = setupChecks(health({ ticketSync: null }));
     expect(sync.state).toBe('todo');
-    expect(sync.detail).toBe('Not synced yet');
+    expect(text(sync.detail)).toBe('Not synced yet');
+    expect(text(sync.fix)).toContain('restart');
   });
 
-  it('setupChecks_WhenTheConfigurationIsBroken_ShouldCountItsProblems', () => {
+  it('setupChecks_WhenTheConfigurationIsBroken_ShouldNameAFixForEachCheck', () => {
     const checks = setupChecks(health({ configValid: false, configProblems: ['a', 'b'], night: null, executors: [] }));
     expect(checks.slice(1).map((c) => c.state)).toEqual(['problem', 'problem', 'problem']);
-    expect(checks[1].detail).toBe('2 problems in factory');
-    expect(checks[2].detail).toBe('No executor is enabled');
+    expect(text(checks[1].detail)).toBe('2 problems in `factory`');
+    expect(text(checks[1].fix)).toBe('Fix the problems Health & settings lists, then commit the fix.');
+    expect(text(checks[2].fix)).toContain('`Factory:Executors`');
+    expect(text(checks[3].fix)).toContain('`factory/budgets.yaml`');
+  });
+});
+
+describe('executorName', () => {
+  it('executorName_WhenTheIdIsKnown_ShouldBeReadable', () => {
+    expect(['fake', 'copilot-sdk', 'claude', 'build-agent', 'other'].map(executorName)).toEqual([
+      'the demo agent', 'Copilot on this machine', 'Claude on this machine', 'the build agent on the build server', 'other'
+    ]);
   });
 });
 
@@ -77,18 +96,30 @@ describe('stateWord and stateClass', () => {
 });
 
 describe('firstTicketSteps', () => {
-  it('firstTicketSteps_WhenATicketWaits_ShouldStartWithItInWorkflowOrder', () => {
+  it('firstTicketSteps_WhenATicketWaitsToBeRefined_ShouldMakeStageICurrentAndTheRestLater', () => {
     const steps = firstTicketSteps(overview, stagePage);
     expect(steps.map((s) => s.numeral)).toEqual(['I', 'II', 'III', 'IV']);
-    expect(steps.map((s) => s.page)).toEqual(['refinement/ACME-101', 'plan', 'morning-report', 'review']);
-    expect(steps.map((s) => s.action)).toEqual(['Refine ACME-101', 'Open Plan', 'Open Implementation', 'Open Review']);
+    expect(steps.map((s) => s.current)).toEqual([true, false, false, false]);
+    expect(steps[0].link).toEqual({ page: 'refinement/ACME-101', action: 'Refine ACME-101' });
+    expect(steps.slice(1).map((s) => s.link)).toEqual([null, null, null]);
+    expect(steps.slice(1).map((s) => s.opens)).toEqual([
+      'Opens when a spec is approved.', 'Opens when runs are started.', 'Opens when a run has opened a pull request.'
+    ]);
     expect(steps.every((s) => s.task.length > 0)).toBe(true);
   });
 
-  it('firstTicketSteps_WhenNoTicketWaits_ShouldLinkTheRefinePage', () => {
-    const [refine] = firstTicketSteps({ ...overview, items: [] }, stagePage);
-    expect(refine.page).toBe('refinement');
-    expect(refine.action).toBe('Open Refine');
+  it('firstTicketSteps_WhenTheTicketIsFurther_ShouldMakeTheFirstStageWithItemsCurrent', () => {
+    const stages = overview.stages.map((s) => ({ ...s, count: s.stage === 3 || s.stage === 4 ? 1 : 0 }));
+    const steps = firstTicketSteps({ ...overview, items: [], stages }, stagePage);
+    expect(steps.map((s) => s.current)).toEqual([false, false, true, false]);
+    expect(steps.map((s) => s.link?.page ?? null)).toEqual([null, null, 'morning-report', 'review']);
+    expect(steps[3].link?.action).toBe('Open Review');
+  });
+
+  it('firstTicketSteps_WhenNothingIsOpen_ShouldLinkTheRefinePage', () => {
+    const steps = firstTicketSteps({ ...overview, items: [], stages: overview.stages.map((s) => ({ ...s, count: 0 })) }, stagePage);
+    expect(steps[0].current).toBe(true);
+    expect(steps[0].link).toEqual({ page: 'refinement', action: 'Open Refine' });
   });
 });
 
