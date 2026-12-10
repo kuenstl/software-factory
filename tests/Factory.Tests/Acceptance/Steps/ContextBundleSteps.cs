@@ -52,11 +52,11 @@ public sealed class ContextBundleSteps : IDisposable
     }
   }
 
-  [Then(@"^the bundle holds task\.md, spec\.md, prompt\.md, impact-files\.txt, run\.json and skills/$")]
+  [Then(@"^the bundle holds task\.md, spec\.md, plan\.md, prompt\.md, impact-files\.txt, run\.json and skills/$")]
   public void ThenTheBundleHoldsItsFiles()
   {
     var entries = Directory.EnumerateFileSystemEntries(_built!.Bundle.Directory).Select(Path.GetFileName).Order();
-    Assert.Equal(["impact-files.txt", "prompt.md", "run.json", "skills", "spec.md", "task.md"], entries);
+    Assert.Equal(["impact-files.txt", "plan.md", "prompt.md", "run.json", "skills", "spec.md", "task.md"], entries);
   }
 
   [Then(@"^run\.json names run (\d+), ticket (\S+), run type (\S+), prompt version (\S+) and the factory/ commit$")]

@@ -2,7 +2,7 @@ namespace Factory.Core.Domain;
 
 public enum RunStatus
 {
-  /// <summary>Waiting for the night window (or for a free slot when started now).</summary>
+  /// <summary>Started and waiting for a free slot (REQ-004 AC4).</summary>
   Planned,
   Running,
 
@@ -28,6 +28,9 @@ public class Run
 
   public int? RefinementId { get; set; }
 
+  /// <summary>The approved <see cref="ImplementationPlan"/> the run works from (REQ-003 AC4); <c>null</c> for a report run.</summary>
+  public int? PlanId { get; set; }
+
   /// <summary>A key of <c>factory/run-types.yaml</c>, e.g. <c>implement-ticket</c>.</summary>
   public string RunType { get; set; } = "";
 
@@ -39,7 +42,7 @@ public class Run
 
   public RunStatus Status { get; set; }
 
-  /// <summary>Earliest start; <c>null</c> means "start now".</summary>
+  /// <summary>Earliest start; <c>null</c> means "start now". No longer set: every run starts now (ADR-0040).</summary>
   public DateTimeOffset? NotBefore { get; set; }
 
   /// <summary>The night the run belongs to; groups runs in the morning report.</summary>

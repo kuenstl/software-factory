@@ -6,7 +6,7 @@ Feature: Triage runs
 
   Scenario: A triage lists the kind, the run type and the questions for the reporter
     Given the factory runs in demo mode
-    When I plan ACME-103 with triage v1 to start now
+    When I start ACME-103 with triage v1
     And the scheduler ticks
     Then the run succeeded without verification or anything written outside the factory
     And the morning report lists 6 findings of ACME-103
@@ -14,7 +14,7 @@ Feature: Triage runs
 
   Scenario: A triage of a ticket with a canned fix changes nothing
     Given the factory runs in demo mode
-    When I plan ACME-101 with triage v1 to start now
+    When I start ACME-101 with triage v1
     And the scheduler ticks
     Then the run failed, categorised "spec", because "Blocked on ACME-101"
     And nothing was written outside the factory

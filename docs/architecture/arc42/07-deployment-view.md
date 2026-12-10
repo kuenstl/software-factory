@@ -37,7 +37,7 @@ page shows why the ticket sync failed.
 ## Continuous integration
 
 `.github/workflows/build.yml` runs on every pull request and on pushes to `main`, once
-per commit, and a newer commit cancels the older run (ADR-0041): format check, the full test suite with the coverage gate (QUAL-011), and the demo
+per commit, and a newer commit cancels the older run (ADR-0042): format check, the full test suite with the coverage gate (QUAL-011), and the demo
 repository's own tests (ADR-0024). A second job checks the Svelte UI: types,
 Vitest, and Playwright against the backend in demo mode (ADR-0027). A third job builds the
 desktop app on Windows and Ubuntu: the sidecar, `cargo fmt`, `clippy`, `cargo test` and the

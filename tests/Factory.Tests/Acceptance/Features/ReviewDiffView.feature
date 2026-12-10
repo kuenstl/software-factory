@@ -6,8 +6,8 @@ Feature: Diff review view
 
   Background:
     Given the factory runs in demo mode
-    And ACME-101 and ACME-102 are refined and approved
-    When I plan ACME-101 with implement-ticket v1 and v2 to start now
+    And ACME-101 and ACME-102 are refined and planned
+    When I start ACME-101 with implement-ticket v1 and v2
     And the scheduler ticks
 
   Scenario: Every hunk comes with its line numbers

@@ -18,6 +18,7 @@ public sealed class ChangeFeedInterceptor(ChangeFeed feed) : SaveChangesIntercep
   {
     [typeof(Ticket)] = "tickets",
     [typeof(Refinement)] = "refinements",
+    [typeof(ImplementationPlan)] = "plans",
     [typeof(Run)] = "runs",
     [typeof(RunResult)] = "runs",
     [typeof(PullRequestReview)] = "reviews",

@@ -21,19 +21,20 @@ and signs in a fixed dev user.
 
 ## Status
 
-| Milestone | State |
-| --- | --- |
-| 1. Skeleton and demo mode | Done |
-| 2. Connectors | Done |
-| 3. Factory configuration and context bundle | Done |
-| UI refresh (Künstl brand, "Needs you" overview) | Done |
-| 4. Copilot SDK executor | Done; live run with a Copilot login is the manual check in `docs/copilot-executor.md` |
-| 5. Refinement chat | Done |
-| 6. Planner, scheduler, patch guard, verification, results, morning report | Done |
-| 7. Risk-based review | Done (demo reviewer; the Copilot reviewer is checked by hand like the executor) |
-| 8. TeamCity executor | Done against the fake TeamCity; the first run on a real agent follows the checklist in `docs/teamcity.md` |
-| 9. Hardening | Real mode on the desktop backend done (REQ-031); connectivity checks and token expiry (REQ-008) not started |
-| 10. Desktop app and server hosting | JSON API done; Svelte UI, Tauri app, installer and Windows Server hosting planned in [docs/desktop-and-server.md](docs/desktop-and-server.md) |
+| Milestone | State | Details |
+| --- | --- | --- |
+| 1. Skeleton and demo mode | Done | [REQ-001](docs/requirements/functional/REQ-001-demo-mode.md), [ADR-0003](docs/adr/0003-demo-mode-with-fakes.md) |
+| 2. Connectors | Done | [REQ-015](docs/requirements/functional/REQ-015-connectors.md), [API notes](docs/api-notes.md), [ADR-0007](docs/adr/0007-connectors-rest-git-and-recordings.md) |
+| 3. Factory configuration and context bundle | Done | [REQ-010](docs/requirements/functional/REQ-010-factory-configuration.md), [REQ-011](docs/requirements/functional/REQ-011-context-bundle.md), [factory/README.md](factory/README.md) |
+| UI refresh (Künstl brand, "Needs you" overview) | Done | [REQ-016](docs/requirements/functional/REQ-016-needs-you-overview.md), [DESIGN.md](DESIGN.md), [ADR-0011](docs/adr/0011-clean-light-ui-with-green-accents.md) |
+| 4. Copilot SDK executor | Done; live run is a manual check | [REQ-014](docs/requirements/functional/REQ-014-executors.md), [docs/copilot-executor.md](docs/copilot-executor.md), [ADR-0010](docs/adr/0010-copilot-sdk-executor.md) |
+| 5. Refinement chat | Done | [REQ-002](docs/requirements/functional/REQ-002-refinement-chat.md), [ADR-0012](docs/adr/0012-refinement-chat.md) |
+| 6. Planner, scheduler, patch guard, verification, results, morning report | Done | [REQ-003](docs/requirements/functional/REQ-003-run-planner.md) to [REQ-006](docs/requirements/functional/REQ-006-morning-report.md), [REQ-012](docs/requirements/functional/REQ-012-patch-guard.md), [REQ-013](docs/requirements/functional/REQ-013-verification.md), [ADR-0013](docs/adr/0013-night-pipeline-in-the-orchestrator.md) |
+| 7. Risk-based review | Done; Copilot reviewer is a manual check | [REQ-007](docs/requirements/functional/REQ-007-risk-based-review.md), [ADR-0014](docs/adr/0014-risk-based-review.md) |
+| 8. TeamCity executor | Done against the fakes; first real agent run is a manual check | [docs/teamcity.md](docs/teamcity.md), [docs/github-actions.md](docs/github-actions.md), [ADR-0015](docs/adr/0015-teamcity-executor.md), [ADR-0016](docs/adr/0016-hardening-the-teamcity-agent-run.md) |
+| Workshop 2026 additions | Done | [REQ-022](docs/requirements/functional/REQ-022-refactoring-runs.md) to [REQ-025](docs/requirements/functional/REQ-025-tech-debt-scan.md), [REQ-027](docs/requirements/functional/REQ-027-bug-fix-runs.md) to [REQ-029](docs/requirements/functional/REQ-029-factory-retrospective.md), [ADR-0023](docs/adr/0023-workshop-2026-agenda-additions.md) |
+| 9. Hardening | In progress | Done: real mode [REQ-031](docs/requirements/functional/REQ-031-real-mode.md), source mirror [REQ-021](docs/requirements/functional/REQ-021-source-mirror.md), protected secret store [ADR-0030](docs/adr/0030-desktop-hosting-and-the-protected-secret-store.md). Open: health and token expiry [REQ-008](docs/requirements/functional/REQ-008-health-and-settings.md), audit log page [REQ-009](docs/requirements/functional/REQ-009-audit-log.md) |
+| 10. Desktop app and server hosting | In progress | Done: API [REQ-019](docs/requirements/functional/REQ-019-web-api.md), Svelte UI [REQ-020](docs/requirements/functional/REQ-020-web-ui.md), server hosting [REQ-018](docs/requirements/functional/REQ-018-server-hosting.md), Tauri app and installers [ADR-0038](docs/adr/0038-desktop-app-starts-the-backend-detached.md). Open: first-run wizard and signing ([REQ-017](docs/requirements/functional/REQ-017-desktop-app-and-installer.md)). See [docs/desktop-and-server.md](docs/desktop-and-server.md) |
 
 The plan is in [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md); rules for
 contributors and agents in [AGENTS.md](AGENTS.md).

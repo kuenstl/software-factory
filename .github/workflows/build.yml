@@ -1,7 +1,7 @@
 # CI (ADR-0024): format check, the full test suite with the coverage gate
 # (QUAL-011), and the demo repository's own tests. Same commands as AGENTS.md.
 # Pushes build only on main; a branch with a pull request builds once, for
-# the pull request (ADR-0041).
+# the pull request (ADR-0042).
 name: Build
 
 on:
