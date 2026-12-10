@@ -11,7 +11,8 @@ Software Factory"; the team keeps using it afterwards. Product truth is in
 
 Four stages, each a requirement in [docs/requirements/](../../requirements/):
 refine a ticket (REQ-002) → plan the night's runs (REQ-003, REQ-004) →
-morning report (REQ-005, REQ-006) → risk-based review (REQ-007). Demo mode
+the latest runs (REQ-005, REQ-006) → risk-based review (REQ-007), with the factory's
+metrics beside them (REQ-035). Demo mode
 (REQ-001) runs all of it on a laptop.
 
 ## Quality goals

@@ -1,6 +1,6 @@
 # ADR-0013: The night runs in the orchestrator: in-process scheduler, guard before verification, verification on a clean clone
 
-- **Status:** Accepted
+- **Status:** Accepted; the morning report superseded by ADR-0043
 - **Date:** 2026-11-21
 - **Requirements:** REQ-003, REQ-004, REQ-005, REQ-006, REQ-012, REQ-013, QUAL-001, QUAL-002, QUAL-006
 

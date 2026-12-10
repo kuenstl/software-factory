@@ -10,7 +10,7 @@ As a developer of the factory's UI, I want everything the pages show and do avai
 
 ### Acceptance criteria
 
-1. Under `/api` the backend offers, as JSON: the signed-in user and mode (`/me`); the overview with its items, stage counts and tickets (`/overview`); the refinement list, one refinement with its ticket, and starting, answering, restarting, editing and approving a refinement (`/refinements`); the run planner and planning runs (`/runs`); the morning report of a night (`/morning-report?night=yyyy-MM-dd`); the review board, reviewing a pull request, deciding on a finding and posting accepted findings (`/review`); health and settings (`/health`); and the audit log (`/audit`).
+1. Under `/api` the backend offers, as JSON: the signed-in user and mode (`/me`); the overview with its items, stage counts and tickets (`/overview`); the refinement list, one refinement with its ticket, and starting, answering, restarting, editing and approving a refinement (`/refinements`); the run planner and planning runs (`/runs`); the latest runs (`GET /runs`, REQ-006); the metrics (`/metrics`, REQ-035); the review board, reviewing a pull request, deciding on a finding and posting accepted findings (`/review`); health and settings (`/health`); and the audit log (`/audit`).
 2. Every API request needs a signed-in user; demo mode signs in only requests from this machine (REQ-001 AC3).
 3. A request that writes (any method other than GET and HEAD) without the `X-Factory-Request` header is refused with 400 and changes nothing.
 4. Refusals are problem details: an unknown ticket, refinement or pull request is 404; an action the state does not allow is 409 with the reason; a failing Jira, Bitbucket or TeamCity call is 502.

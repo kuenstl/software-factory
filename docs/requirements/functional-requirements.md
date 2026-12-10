@@ -9,7 +9,7 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-003](functional/REQ-003-run-planner.md) | Starting runs | Implemented | 6 |
 | [REQ-004](functional/REQ-004-scheduler.md) | Scheduler | Implemented | 6 |
 | [REQ-005](functional/REQ-005-results-handling.md) | Results handling | Implemented | 6 |
-| [REQ-006](functional/REQ-006-morning-report.md) | Morning report | Implemented | 6 |
+| [REQ-006](functional/REQ-006-implementation-runs.md) | Implementation runs | Implemented | 6 |
 | [REQ-007](functional/REQ-007-risk-based-review.md) | Risk-based review and review board | Implemented | 7 |
 | [REQ-008](functional/REQ-008-health-and-settings.md) | Health and settings | Proposed | 9 |
 | [REQ-009](functional/REQ-009-audit-log.md) | Audit log | Proposed | 9 |
@@ -38,3 +38,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-032](functional/REQ-032-source-control-choice.md) | Choosing the source control system | Implemented | 10 |
 | [REQ-033](functional/REQ-033-build-server-choice.md) | Choosing the build server: TeamCity or GitHub Actions | Implemented | 10 |
 | [REQ-034](functional/REQ-034-implementation-plan.md) | Implementation plan and plan review | Implemented | Workshop 2026 |
+| [REQ-035](functional/REQ-035-metrics.md) | Metrics | Implemented | Workshop 2026 |

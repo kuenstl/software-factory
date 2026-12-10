@@ -10,7 +10,7 @@ describe('pageHref', () => {
   });
 
   it('pageHref_WhenServedUnderABasePath_ShouldStayUnderIt', () => {
-    expect(pageHref('morning-report', '/app')).toBe('/app/morning-report');
+    expect(pageHref('implementation', '/app')).toBe('/app/implementation');
     expect(pageHref('', '/app')).toBe('/app/');
   });
 });
@@ -22,8 +22,8 @@ describe('isCurrent', () => {
   });
 
   it('isCurrent_WhenOnASubPage_ShouldMatchItsSection', () => {
-    expect(isCurrent('morning-report', '/morning-report/2026-12-07', '')).toBe(true);
-    expect(isCurrent('morning-report', '/morning-reports', '')).toBe(false);
+    expect(isCurrent('plan', '/plan/ACME-101', '')).toBe(true);
+    expect(isCurrent('plan', '/plans', '')).toBe(false);
   });
 
   it('isCurrent_WhenServedUnderABasePath_ShouldIgnoreIt', () => {
@@ -34,7 +34,7 @@ describe('isCurrent', () => {
 
 describe('stagePage', () => {
   it('stagePage_WhenGivenTheApisStageNumbers_ShouldNameTheirPages', () => {
-    expect([1, 2, 3, 4].map(stagePage)).toEqual(['refinement', 'plan', 'morning-report', 'review']);
+    expect([1, 2, 3, 4].map(stagePage)).toEqual(['refinement', 'plan', 'implementation', 'review']);
   });
 
   it('stagePage_WhenTheStageIsUnknown_ShouldBeTheOverview', () => {

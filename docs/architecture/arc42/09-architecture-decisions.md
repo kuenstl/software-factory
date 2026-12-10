@@ -28,7 +28,7 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0010](../../adr/0010-copilot-sdk-executor.md) | Copilot SDK executor with a local source repository and a policy in code | Accepted | 2026-11-20 |
 | [ADR-0011](../../adr/0011-clean-light-ui-with-green-accents.md) | A clean, light UI with green accents replaces the print-style brand look | Accepted; mark superseded by ADR-0041 | 2026-11-20 |
 | [ADR-0012](../../adr/0012-refinement-chat.md) | Refinement as a pure state machine, agents behind a port, one outbound writer | Accepted | 2026-11-21 |
-| [ADR-0013](../../adr/0013-night-pipeline-in-the-orchestrator.md) | The night runs in the orchestrator: in-process scheduler, guard before verification, verification on a clean clone | Accepted | 2026-11-21 |
+| [ADR-0013](../../adr/0013-night-pipeline-in-the-orchestrator.md) | The night runs in the orchestrator: in-process scheduler, guard before verification, verification on a clean clone | Accepted; the morning report superseded by ADR-0043 | 2026-11-21 |
 | [ADR-0014](../../adr/0014-risk-based-review.md) | Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request | Accepted; "the zone always wins" is superseded by ADR-0018 | 2026-11-22 |
 | [ADR-0015](../../adr/0015-teamcity-executor.md) | TeamCity executor: one-time bundle link, Copilot CLI on the agent, results as artifacts | Accepted; the link lifetime is superseded by ADR-0016 | 2026-11-23 |
 | [ADR-0016](../../adr/0016-hardening-the-teamcity-agent-run.md) | Hardening the TeamCity agent run: the agent is treated as hostile after it starts | Accepted; when the token is removed is superseded by ADR-0018 | 2026-11-23 |
@@ -38,7 +38,7 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0020](../../adr/0020-desktop-app-with-tauri-and-a-backend-sidecar.md) | Desktop app with Tauri and the backend as a per-user sidecar | Accepted; CORS for the Tauri origins is superseded by ADR-0030 | 2026-12-07 |
 | [ADR-0021](../../adr/0021-hosting-on-windows-server.md) | The same backend runs on a Windows Server as a service for the team | Accepted | 2026-12-07 |
 | [ADR-0022](../../adr/0022-svelte-ui-under-ui-during-the-migration.md) | The Svelte UI is served under /ui/ while the Blazor pages remain | Superseded by ADR-0028 | 2026-12-07 |
-| [ADR-0023](../../adr/0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted | 2026-11-25 |
+| [ADR-0023](../../adr/0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted; the morning report superseded by ADR-0043 | 2026-11-25 |
 | [ADR-0024](../../adr/0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted; coverlet.msbuild is superseded by ADR-0029, the CI triggers by ADR-0042 | 2026-11-24 |
 | [ADR-0025](../../adr/0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Superseded by ADR-0028 | 2026-11-24 |
 | [ADR-0026](../../adr/0026-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted | 2026-12-07 |
@@ -46,7 +46,7 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0028](../../adr/0028-svelte-ui-at-the-root-without-blazor.md) | The Svelte UI is served at the root and the Blazor pages are removed | Accepted | 2026-12-08 |
 | [ADR-0029](../../adr/0029-coverage-with-the-coverlet-collector.md) | Coverage is measured with coverlet's VSTest collector | Accepted | 2026-12-08 |
 | [ADR-0030](../../adr/0030-desktop-hosting-and-the-protected-secret-store.md) | Desktop hosting serves the UI itself, and tokens are kept with Data Protection | Accepted | 2026-12-08 |
-| [ADR-0031](../../adr/0031-bug-fixing-triage-model-routing-and-retrospectives.md) | Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives | Accepted | 2026-12-08 |
+| [ADR-0031](../../adr/0031-bug-fixing-triage-model-routing-and-retrospectives.md) | Bug-fix runs with fail-to-pass verification, triage, a model per run type and factory retrospectives | Accepted; the morning report superseded by ADR-0043 | 2026-12-08 |
 | [ADR-0032](../../adr/0032-live-updates-over-server-sent-events.md) | Live updates are Server-Sent Events that name the changed areas | Accepted | 2026-12-09 |
 | [ADR-0033](../../adr/0033-real-mode-on-the-desktop-backend.md) | Real mode runs on the desktop backend with the protected store and the Copilot agent | Accepted | 2026-12-09 |
 | [ADR-0034](../../adr/0034-source-control-system-chosen-in-the-orchestrator-settings.md) | The source control system is chosen in the orchestrator's settings | Accepted; naming superseded by ADR-0035 | 2026-12-09 |
@@ -58,3 +58,4 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0040](../../adr/0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted | 2026-12-09 |
 | [ADR-0041](../../adr/0041-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted | 2026-12-09 |
 | [ADR-0042](../../adr/0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted | 2026-12-09 |
+| [ADR-0043](../../adr/0043-metrics-page-replaces-the-morning-report.md) | A metrics page and a list of the latest runs replace the morning report | Accepted | 2026-12-10 |

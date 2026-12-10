@@ -5,7 +5,7 @@ using Factory.Web.Api;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-019: the JSON API after a demo night, so the report and the review board have content.</summary>
+/// <summary>REQ-019: the JSON API after a demo night, so the run list, the metrics and the review board have content.</summary>
 public sealed class WebApiNightTests : IDisposable
 {
   private readonly DemoHarness _demo = new();
@@ -24,13 +24,14 @@ public sealed class WebApiNightTests : IDisposable
   private async Task<T> GetAsync<T>(string path) => (await _demo.App.CreateClient().GetFromJsonAsync<T>(path, WebApiSteps.Json))!;
 
   [Fact]
-  public async Task MorningReport_AfterANight_ShouldListEveryRunWithItsResult()
+  public async Task Runs_AfterANight_ShouldListEveryRunWithItsResultNewestFirst()
   {
     await RunNightAsync();
 
-    var report = await GetAsync<MorningReportDto>("/api/morning-report");
+    var report = await GetAsync<RunListDto>("/api/runs");
 
     Assert.Equal(3, report.Rows.Count);
+    Assert.True(report.Rows[0].Run.Id > report.Rows[^1].Run.Id);
     var published = report.Rows.First(r => r.PullRequestId is not null);
     Assert.True(published.Verified);
     Assert.NotNull(published.Branch);
@@ -38,7 +39,27 @@ public sealed class WebApiNightTests : IDisposable
     var rejected = Assert.Single(report.Rows, r => r.Run.TicketKey == "ACME-102");
     Assert.NotEmpty(rejected.GuardFindings);
     Assert.Null(rejected.FailureCategory); // a rejection is explained by the guard findings
-    Assert.Single(report.Experiments);
+  }
+
+  [Fact]
+  public async Task Metrics_AfterANight_ShouldRateTheRunsAndCompareTheAbPair()
+  {
+    await RunNightAsync();
+
+    var metrics = await GetAsync<MetricsDto>("/api/metrics");
+
+    Assert.Equal(3, metrics.EndedRuns);
+    Assert.Equal(new RatioDto(2, 3), metrics.Autonomy.WithoutHelp);
+    Assert.Equal(new RatioDto(1, 3), metrics.Autonomy.Rejected);
+    Assert.Equal(new RatioDto(5, 6), metrics.Autonomy.ScenariosPassed);
+    Assert.Equal(new CauseCountDto("missing tests", 1), Assert.Single(metrics.Autonomy.Causes));
+    Assert.Equal(2, metrics.Cost.PullRequests);
+    Assert.Equal(new RatioDto(2, 3), metrics.Gates.Single(g => g.Name == "Patch guard").Passed);
+    Assert.Equal(2, metrics.Gates.Single(g => g.Name == "AI review").Passed.Of);
+    Assert.NotNull(metrics.LeadTime.MedianLead);
+    var experiment = Assert.Single(metrics.Experiments);
+    Assert.Equal(2, experiment.Runs.Count);
+    Assert.Equal("v2", experiment.Runs.Single(r => r.Run.Id == experiment.Better).Run.PromptVersion);
   }
 
   [Fact]

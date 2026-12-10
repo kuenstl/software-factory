@@ -85,21 +85,21 @@ test('StartRuns_WhenTwoPromptVersionsArePicked_ShouldListAnAbPair', async () => 
   await expect(page.locator('#budget')).toContainText('2 of');
 });
 
-test('MorningReport_WhenTheRunsHaveFinished_ShouldShowThemAndTheirComparison', async () => {
+test('Implementation_WhenTheRunsHaveFinished_ShouldListThemNewestFirst', async () => {
   // The scheduler starts new runs within 30 seconds.
   await expect(async () => {
-    await page.goto('/morning-report');
+    await page.goto('/implementation');
     await expect(page.locator('#summary')).toContainText('0 planned', { timeout: 1_000 });
     await expect(page.locator('#summary')).toContainText('0 running', { timeout: 1_000 });
   }).toPass({ timeout: 75_000, intervals: [2_000] });
   await expect(page.getByRole('heading', { level: 1, name: 'Implementation' })).toBeVisible();
   await expect(page.locator('#summary')).toContainText('2 succeeded');
   await expect(page.locator('#report tbody tr')).toHaveCount(2);
-  await expect(page.getByRole('heading', { level: 2, name: 'A/B comparisons' })).toBeVisible();
+  await expect(page.locator('#report tbody tr').first()).toContainText('v2');
 });
 
 test('Implementation_WhenACheckFailed_ShouldShowItInTheRunsRow', async () => {
-  // REQ-006 AC9, AC10: v1 fails a hidden scenario although its state is Succeeded.
+  // REQ-006 AC3, AC4: v1 fails a hidden scenario although its state is Succeeded.
   const v1 = page.locator('#report tbody tr').filter({ hasText: 'v1' });
   await expect(v1.locator('.run-problems summary .state')).toHaveText('1 hidden scenario failed');
   await v1.locator('.run-problems summary').click();
@@ -111,7 +111,7 @@ test('Implementation_WhenACheckFailed_ShouldShowItInTheRunsRow', async () => {
 });
 
 test('Implementation_WhenARunIsFollowed_ShouldOpenItsTicketAndPullRequest', async () => {
-  // REQ-006 AC12.
+  // REQ-006 AC6.
   const row = page.locator('#report tbody tr').first();
   await expect(row.getByRole('link', { name: 'ACME-101' })).toHaveAttribute('href', '/refinement/ACME-101');
   await expect(row.getByRole('link', { name: /^Pull request #\d+$/ })).toHaveAttribute('href', /^\/review#pr-\d+$/);
@@ -119,15 +119,15 @@ test('Implementation_WhenARunIsFollowed_ShouldOpenItsTicketAndPullRequest', asyn
   await expect(page.locator('#next-step').getByRole('link', { name: 'Open the review board' })).toHaveAttribute('href', '/review');
 });
 
-test('Implementation_WhenTheNightBeforeIsOpened_ShouldShowThatNight', async () => {
-  // REQ-006 AC8.
-  const shown = (await page.locator('#night').textContent()) ?? '';
-  await page.getByRole('link', { name: /^Night before/ }).click();
-  await expect(page.locator('#night')).not.toHaveText(shown);
-  await expect(page.getByRole('link', { name: /^Night after/ })).toBeVisible();
-  await expect(page.locator('.empty')).toContainText('No runs in the night of');
-  await page.goBack();
-  await expect(page.locator('#night')).toHaveText(shown);
+test('Metrics_WhenTheRunsHaveFinished_ShouldRateThemAndCompareTheAbPair', async () => {
+  // REQ-035: the A/B pair of the demo day, both versions succeeded and opened a pull request.
+  await page.goto('/metrics');
+  await expect(page.locator('#ended')).toHaveText('2 ended runs');
+  await expect(page.locator('#autonomy')).toContainText('2 of 2 ended runs succeeded on their own');
+  await expect(page.locator('#gates [data-gate="Hidden scenarios"]')).toContainText('1 of 2 passed');
+  await expect(page.getByRole('heading', { level: 3, name: 'A/B comparisons' })).toBeVisible();
+  await expect(page.locator('.ab .winner')).toContainText('v2');
+  await expect(page.locator('.ab')).toContainText('Better: v2');
 });
 
 test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToThePullRequest', async () => {

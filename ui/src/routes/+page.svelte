@@ -17,7 +17,7 @@
     <h1>Needs you</h1>
     <span class="tally">{tally(items.length, 'open', 'open')}</span>
   </div>
-  <p class="lead">What waits for a person, in the order of the factory's work: refine, plan, implement (read the morning report), review.</p>
+  <p class="lead">What waits for a person, in the order of the factory's work: refine, plan, implement (read the runs), review.</p>
 </header>
 
 {#if items.length === 0}
