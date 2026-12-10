@@ -210,6 +210,8 @@ export interface FileEntry {
   openFindings: number;
   /** Index of the file's first hunk in the review's order. */
   firstHunk: number;
+  /** Indexes of all the file's hunks, in the review's order (REQ-026 AC4). */
+  hunks: number[];
 }
 
 /** Every file of the review, in the order of its first hunk, with its highest tier and its open findings. */
@@ -218,8 +220,12 @@ export function fileList(hunks: Hunk[], findings: Finding[]): FileEntry[] {
   hunks.forEach((hunk, index) => {
     const file = files.get(hunk.filePath);
     if (!file) {
-      files.set(hunk.filePath, { path: hunk.filePath, tier: hunk.tier, openFindings: 0, firstHunk: index });
-    } else if (TIER_RANK[hunk.tier] > TIER_RANK[file.tier]) {
+      files.set(hunk.filePath, { path: hunk.filePath, tier: hunk.tier, openFindings: 0, firstHunk: index, hunks: [index] });
+      return;
+    }
+
+    file.hunks.push(index);
+    if (TIER_RANK[hunk.tier] > TIER_RANK[file.tier]) {
       file.tier = hunk.tier;
     }
   });

@@ -15,7 +15,7 @@
 
 ## Risk-based review (REQ-007, ADR-0014)
 
-1. After a pull request is opened (or on "Review again"), the diff is split into hunks with their enclosing code.
+1. After a pull request is opened (or on "Run AI review again"), the diff is split into hunks with their enclosing code.
 2. Each hunk gets a tier: risk zone first, then the reviewer's tier, then size.
 3. Two fresh reviewer passes (`IHunkReviewer`) see only the hunk, its context and the spec section; findings that agree are kept.
 4. Accepted findings are posted as Bitbucket line comments through `OutboundWriter` on request, or automatically for the tiers named in `autoPost`.
