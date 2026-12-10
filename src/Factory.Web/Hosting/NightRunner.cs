@@ -7,6 +7,7 @@ using Factory.Core.Domain;
 using Factory.Core.Execution;
 using Factory.Core.Guard;
 using Factory.Core.Outbound;
+using Factory.Core.Planning;
 using Factory.Core.Ports;
 using Factory.Core.Runs;
 using Factory.Core.Verification;
@@ -136,7 +137,10 @@ public sealed class NightRunner(
     }
   }
 
-  /// <summary>Start-now runs are due at once; night runs inside their night's window (REQ-004 AC1).</summary>
+  /// <summary>
+  /// Runs are due at once (REQ-004 AC4, ADR-0039). Only a run planned for the night window before
+  /// runs started now, with <see cref="Run.NotBefore"/> set, still waits for its window.
+  /// </summary>
   public static bool IsDue(Run run, DateTimeOffset localNow, NightWindow window) =>
     run.NotBefore is null || (localNow >= run.NotBefore && NightClock.IsInWindow(localNow, window, run.Night));
 
@@ -179,12 +183,14 @@ public sealed class NightRunner(
     var factory = (await config.LoadAsync(ct)).RequireValid();
     Run run;
     Refinement? refinement;
+    ImplementationPlan? plan;
     Ticket ticket;
     await using (var db = await contexts.CreateDbContextAsync(ct))
     {
       run = await db.Runs.AsNoTracking().SingleAsync(r => r.Id == runId, ct);
       // Report-level runs may be planned without a refinement (REQ-024 AC4).
       refinement = run.RefinementId is { } refinementId ? await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == refinementId, ct) : null;
+      plan = run.PlanId is { } planId ? await db.Plans.AsNoTracking().SingleAsync(p => p.Id == planId, ct) : null;
       ticket = await db.Tickets.AsNoTracking().SingleAsync(t => t.Key == run.TicketKey, ct);
     }
 
@@ -193,7 +199,8 @@ public sealed class NightRunner(
     await audit.RecordAsync(Actor, "run.start", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}", ct);
     var runType = factory.RunType(run.RunType);
     var history = await RunHistoryAsync(run, runType, ct);
-    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", refinement?.ImpactFiles ?? [], run.RunType, run.PromptVersion, history), factory, hidden.Select(h => h.Content));
+    var planText = plan is null ? "" : PlanReview.Markdown(plan, refinement?.Answers.Rules.Select(r => r.Name).ToList() ?? [], factory.RiskZones);
+    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", refinement?.ImpactFiles ?? [], run.RunType, run.PromptVersion, history, planText), factory, hidden.Select(h => h.Content));
     await UpdateAsync(run.Id, r => r.BundlePath = stored.ZipPath, ct);
 
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);

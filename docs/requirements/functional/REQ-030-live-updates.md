@@ -10,7 +10,7 @@ As a developer, I want every open page to show what changed in the factory as it
 
 ### Acceptance criteria
 
-1. `GET /api/events` is a stream of Server-Sent Events for the signed-in user (REQ-019 AC2). It opens with a `ready` event, then sends a `changed` event whose data is an area when something in that area was saved: `tickets`, `refinements`, `runs`, `reviews` or `audit`. It carries no ticket, refinement or run data; the page reads that through the API as before.
+1. `GET /api/events` is a stream of Server-Sent Events for the signed-in user (REQ-019 AC2). It opens with a `ready` event, then sends a `changed` event whose data is an area when something in that area was saved: `tickets`, `refinements`, `plans` (REQ-034), `runs`, `reviews` or `audit`. It carries no ticket, refinement or run data; the page reads that through the API as before.
 2. Every save to the factory database announces its areas, whichever service or background job saved it, so a run the night runner finishes is announced like a write of the UI. A save that fails announces nothing.
 3. Changes that arrive faster than a client reads them are merged: each area is sent at most once until the client has read it.
 4. The stream ends when the client goes away or the backend stops; it never keeps the backend from shutting down. While nothing changes it sends a `ping` event every 15 seconds, so proxies keep it open and the UI can tell a quiet stream from a dead one.

@@ -45,3 +45,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0036](0036-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted |
 | [ADR-0037](0037-server-hosting-details.md) | Server hosting signs in with Negotiate and an AD role, on one HTTPS endpoint | Accepted |
 | [ADR-0038](0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted |
+| [ADR-0039](0039-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted |

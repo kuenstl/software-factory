@@ -1,5 +1,6 @@
 using Factory.Core.Configuration;
 using Factory.Core.Domain;
+using Factory.Core.Planning;
 using Factory.Core.Refinement;
 using Factory.Core.Runs;
 using Factory.Web.Hosting;
@@ -89,15 +90,13 @@ public sealed record DraftRequest(string Spec, IReadOnlyList<string> ImpactFiles
 
 public sealed record SubTaskDraft(string Summary, string Description);
 
-/// <summary>Everything the run planner offers (REQ-003).</summary>
+/// <summary>Everything the page that starts runs offers (REQ-003): tickets with an approved plan, run types, executors.</summary>
 public sealed record PlannerDto(
   DateOnly Night,
-  TimeOnly WindowStart,
-  TimeOnly WindowEnd,
   BudgetDto Budget,
   IReadOnlyList<RunTypeDto> RunTypes,
   IReadOnlyList<string> Executors,
-  IReadOnlyList<TicketDto> ApprovedTickets,
+  IReadOnlyList<TicketDto> ApprovedPlans,
   IReadOnlyList<RunDto> Runs);
 
 public sealed record BudgetDto(int Runs, int MaxRuns, long Tokens)
@@ -118,8 +117,8 @@ public sealed record RunDto(int Id, string TicketKey, string RunType, string Pro
     new(run.Id, run.TicketKey, run.RunType, run.PromptVersion, run.Executor, run.Status, run.NotBefore is null, run.ExperimentGroup is not null);
 }
 
-/// <summary>New runs for tonight's window or to start now; the server picks the night.</summary>
-public sealed record PlanRunsRequest(IReadOnlyList<string> TicketKeys, string RunType, IReadOnlyList<string> PromptVersions, string Executor, bool StartNow);
+/// <summary>New runs; they start now and the server picks the night they count toward (ADR-0039).</summary>
+public sealed record PlanRunsRequest(IReadOnlyList<string> TicketKeys, string RunType, IReadOnlyList<string> PromptVersions, string Executor);
 
 public sealed record PlanRunsResponse(bool Accepted, IReadOnlyList<string> Problems, IReadOnlyList<RunDto> Runs);
 
@@ -238,3 +237,45 @@ public sealed record AuditEntryDto(DateTimeOffset At, string Actor, string Actio
 {
   public static AuditEntryDto From(AuditEntry e) => new(e.At, e.Actor, e.Action, e.Target, e.Details);
 }
+
+/// <summary>A ticket with an approved spec on the Plan page (REQ-034): the state of its plan and how many checks pass.</summary>
+public sealed record PlanRowDto(string TicketKey, string Summary, int? PlanId, PlanState? State, int Tasks, int ChecksMet, int Checks, string? ApprovedBy);
+
+/// <summary>The plan page of one ticket: its approved spec, the rules and the plan, if one was written.</summary>
+/// <param name="SpecApproved">Whether the ticket has an approved refinement; without one there is nothing to plan.</param>
+public sealed record PlanViewDto(TicketDto Ticket, bool SpecApproved, IReadOnlyList<string> Rules, string Spec, IReadOnlyList<string> ImpactFiles, PlanDto? Plan);
+
+/// <summary>A plan with its five checks and the risk of each task (REQ-034).</summary>
+public sealed record PlanDto(
+  int Id,
+  string TicketKey,
+  PlanState State,
+  string Research,
+  IReadOnlyList<PlanTaskDto> Tasks,
+  string Risks,
+  string Rollback,
+  string OutOfScope,
+  IReadOnlyList<string> OpenQuestions,
+  IReadOnlyList<PlanCheckDto> Checks,
+  string CreatedBy,
+  DateTimeOffset CreatedAt,
+  string? ApprovedBy,
+  DateTimeOffset? ApprovedAt)
+{
+  public static PlanDto From(ImplementationPlan plan, IReadOnlyList<string> rules, IReadOnlyList<RiskZone> zones) => new(
+    plan.Id, plan.TicketKey, plan.State, plan.Research,
+    plan.Tasks.Select(t => new PlanTaskDto(t.Title, t.Files, t.Rules, t.Check, t.Size, PlanReview.RiskOf(t, zones))).ToList(),
+    plan.Risks, plan.Rollback, plan.OutOfScope, plan.OpenQuestions,
+    PlanReview.Checks(plan, rules).Select(c => new PlanCheckDto(c.Number, c.Label, c.Met, c.Problems)).ToList(),
+    plan.CreatedBy, plan.CreatedAt, plan.ApprovedBy, plan.ApprovedAt);
+}
+
+/// <summary>One task; <see cref="Risk"/> is computed from <c>risk-zones.yaml</c>, not stored.</summary>
+public sealed record PlanTaskDto(string Title, IReadOnlyList<string> Files, IReadOnlyList<int> Rules, string Check, TaskSize Size, RiskTier Risk);
+
+public sealed record PlanCheckDto(int Number, string Label, bool Met, IReadOnlyList<string> Problems);
+
+/// <summary>The edited draft plan (REQ-034 AC5).</summary>
+public sealed record PlanEditRequest(IReadOnlyList<PlanTaskDraft> Tasks, string Risks, string Rollback, string OutOfScope, IReadOnlyList<string> OpenQuestions);
+
+public sealed record PlanTaskDraft(string Title, IReadOnlyList<string> Files, IReadOnlyList<int> Rules, string Check, TaskSize Size);

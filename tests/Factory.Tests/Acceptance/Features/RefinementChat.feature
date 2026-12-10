@@ -22,7 +22,7 @@ Feature: Refinement chat
     And Jira has 2 sub-tasks under ACME-101
     And the hidden scenarios are stored with the refinement
     And the audit log records the approval and the Jira writes by "demo.developer"
-    And ACME-101 waits for "Plan a run"
+    And ACME-101 waits for "Write plan"
 
   Scenario: An example without Given, When and Then is refused
     Given the factory runs in demo mode

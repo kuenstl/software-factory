@@ -40,8 +40,9 @@ public sealed class AutoPostTests : IDisposable
     }
 
     await refinements.ApproveAsync(refinement.Id, "dev");
+    await PlanSteps.ApprovePlanAsync(services, "ACME-101");
     var planning = services.GetRequiredService<RunPlanningService>();
-    await planning.PlanAsync(new PlanRequest(["ACME-101"], "implement-ticket", ["v1"], FakeExecutor.ExecutorName, true, await planning.TonightAsync(), "dev", app.Time.GetUtcNow()));
+    await planning.PlanAsync(new PlanRequest(["ACME-101"], "implement-ticket", ["v1"], FakeExecutor.ExecutorName, await planning.TonightAsync(), "dev", app.Time.GetUtcNow()));
 
     await services.GetRequiredService<NightRunner>().TickAsync();
 

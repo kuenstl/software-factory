@@ -6,9 +6,9 @@ Feature: Factory retrospective
 
   Scenario: A retrospective reads the run history and proposes changes to factory/
     Given the factory runs in demo mode
-    When I plan ACME-106 with tech-debt-scan v1 to start now
+    When I start ACME-106 with tech-debt-scan v1
     And the scheduler ticks
-    And I plan ACME-108 with factory-retrospective v1 to start now
+    And I start ACME-108 with factory-retrospective v1
     And the scheduler ticks
     Then the prompt of the ACME-108 run holds the run of ACME-106 as untrusted data
     And the morning report lists 2 proposals of ACME-108, each naming a file under factory/

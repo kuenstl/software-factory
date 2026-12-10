@@ -1,0 +1,237 @@
+using Factory.Core.Audit;
+using Factory.Core.Domain;
+using Factory.Core.Planning;
+using Factory.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Factory.Web.Hosting;
+
+/// <summary>A plan action was refused; the message says why and what to do.</summary>
+public sealed class PlanRefusedException(string message) : Exception(message);
+
+/// <summary>The changes a person makes to a draft plan (REQ-034 AC5).</summary>
+public sealed record PlanEdit(
+  IReadOnlyList<PlanTask> Tasks,
+  string Risks,
+  string Rollback,
+  string OutOfScope,
+  IReadOnlyList<string> OpenQuestions);
+
+/// <summary>A ticket's latest approved refinement and its plan, if one was written.</summary>
+public sealed record PlanView(Refinement Refinement, ImplementationPlan? Plan)
+{
+  /// <summary>The names of the spec's rules; rule 1 is the first.</summary>
+  public IReadOnlyList<string> Rules => Refinement.Answers.Rules.Select(r => r.Name).ToList();
+}
+
+/// <summary>
+/// Station 2 (REQ-034, ADR-0039): writes a plan from an approved refinement with two agent
+/// sessions (research, then plan), saves a person's edits, splits a task, and approves a plan
+/// once the five checks pass. The agent never gets the refinement itself, so no hidden scenario.
+/// </summary>
+public sealed class PlanningService(
+  IDbContextFactory<FactoryDbContext> contexts,
+  IPlanningAgent agent,
+  IAuditLog audit,
+  FactoryConfigSource config,
+  TimeProvider time)
+{
+  // One change at a time: a double click on "Write plan" or "Approve" waits, then finds it done.
+  private readonly SemaphoreSlim _writing = new(1, 1);
+
+  /// <summary>The ticket's latest approved refinement and the plan written from it, or <c>null</c> without an approved refinement.</summary>
+  public async Task<PlanView?> FindAsync(string ticketKey, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await LatestApprovedAsync(db, ticketKey, ct);
+    return refinement is null ? null : new PlanView(refinement, await PlanOfAsync(db, refinement, ct));
+  }
+
+  /// <summary>The names of the rules of the refinement a plan was written from; rule 1 is the first.</summary>
+  public async Task<IReadOnlyList<string>> RulesOfAsync(ImplementationPlan plan, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == plan.RefinementId, ct);
+    return refinement.Answers.Rules.Select(r => r.Name).ToList();
+  }
+
+  /// <summary>Every ticket with an approved refinement and the plan written from it, in ticket order.</summary>
+  public async Task<IReadOnlyList<PlanView>> ListAsync(CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var approved = (await db.Refinements.AsNoTracking().Where(r => r.State == RefinementState.Approved).ToListAsync(ct))
+      .GroupBy(r => r.TicketKey)
+      .Select(g => g.MaxBy(r => r.Id)!)
+      .ToList();
+    var ids = approved.Select(r => r.Id).ToList();
+    var plans = (await db.Plans.AsNoTracking().Where(p => ids.Contains(p.RefinementId)).ToListAsync(ct))
+      .GroupBy(p => p.RefinementId)
+      .ToDictionary(g => g.Key, g => g.MaxBy(p => p.Id)!);
+    return approved
+      .OrderBy(r => r.ApprovedAt)
+      .ThenBy(r => r.Id)
+      .Select(r => new PlanView(r, plans.GetValueOrDefault(r.Id)))
+      .ToList();
+  }
+
+  /// <summary>
+  /// Writes the plan: research, then plan, each a fresh agent session (REQ-034 AC1). Returns the
+  /// draft already written unless <paramref name="again"/>, which replaces it (AC8).
+  /// </summary>
+  public async Task<ImplementationPlan> WriteAsync(string ticketKey, string user, bool again = false, CancellationToken ct = default)
+  {
+    await _writing.WaitAsync(ct);
+    try
+    {
+      await using var db = await contexts.CreateDbContextAsync(ct);
+      var refinement = await LatestApprovedAsync(db, ticketKey, ct)
+        ?? throw new PlanRefusedException($"{ticketKey} has no approved refinement; approve its spec first.");
+      var plan = await db.Plans.Where(p => p.RefinementId == refinement.Id).OrderByDescending(p => p.Id).FirstOrDefaultAsync(ct);
+      if (plan?.State == PlanState.Approved)
+      {
+        throw new PlanRefusedException("The plan is approved; refine the ticket again for a new plan.");
+      }
+
+      if (plan is not null && !again)
+      {
+        return plan;
+      }
+
+      var ticket = await RequireTicketAsync(db, ticketKey, ct);
+      var research = await agent.ResearchAsync(await PromptAsync(ticket, refinement, "research.md", ct), ct);
+      var proposal = await agent.PlanAsync(await PromptAsync(ticket, refinement, "plan.md", ct), research, ct);
+      if (plan is null)
+      {
+        plan = new ImplementationPlan { TicketKey = ticketKey, RefinementId = refinement.Id, State = PlanState.Drafted };
+        db.Plans.Add(plan);
+      }
+
+      plan.Research = research;
+      plan.Tasks = proposal.Tasks.Select(PlanReview.Tidy).ToList();
+      plan.Risks = proposal.Risks.Trim();
+      plan.Rollback = proposal.Rollback.Trim();
+      plan.OutOfScope = proposal.OutOfScope.Trim();
+      plan.OpenQuestions = Questions(proposal.OpenQuestions);
+      plan.CreatedBy = user;
+      plan.CreatedAt = time.GetUtcNow();
+      await db.SaveChangesAsync(ct);
+      await audit.RecordAsync(user, again ? "plan.rewrite" : "plan.write", ticketKey, $"plan {plan.Id} of refinement {refinement.Id}, {plan.Tasks.Count} tasks", ct);
+      return plan;
+    }
+    finally
+    {
+      _writing.Release();
+    }
+  }
+
+  /// <summary>Saves a person's edits to a draft (REQ-034 AC5).</summary>
+  public async Task<ImplementationPlan> UpdateAsync(int id, PlanEdit edit, string user, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var plan = await RequireDraftAsync(db, id, ct);
+    plan.Tasks = edit.Tasks.Select(PlanReview.Tidy).ToList();
+    plan.Risks = edit.Risks.Trim();
+    plan.Rollback = edit.Rollback.Trim();
+    plan.OutOfScope = edit.OutOfScope.Trim();
+    plan.OpenQuestions = Questions(edit.OpenQuestions);
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "plan.edit", plan.TicketKey, $"plan {plan.Id}, {plan.Tasks.Count} tasks", ct);
+    return plan;
+  }
+
+  /// <summary>
+  /// Asks the agent to split task <paramref name="index"/> (0-based) into smaller tasks (REQ-034 AC6).
+  /// The parts replace it, in its place. Refused when they lose one of its rules.
+  /// </summary>
+  public async Task<ImplementationPlan> SplitAsync(int id, int index, string user, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var plan = await RequireDraftAsync(db, id, ct);
+    if (index < 0 || index >= plan.Tasks.Count)
+    {
+      throw new KeyNotFoundException($"Plan {id} has no task {index + 1}");
+    }
+
+    var refinement = await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == plan.RefinementId, ct);
+    var ticket = await RequireTicketAsync(db, plan.TicketKey, ct);
+    var task = plan.Tasks[index];
+    var parts = (await agent.SplitAsync(await PromptAsync(ticket, refinement, "split.md", ct), task, ct))
+      .Select(p => PlanReview.Tidy(new PlanTask
+      {
+        Title = p.Title,
+        Files = p.Files,
+        Rules = p.Rules,
+        Check = p.Check.Trim().Length > 0 ? p.Check : task.Check,
+        Size = p.Size,
+      }))
+      .ToList();
+    var lost = task.Rules.Where(r => !parts.Any(p => p.Rules.Contains(r))).ToList();
+    if (parts.Count == 0 || lost.Count > 0)
+    {
+      throw new PlanRefusedException(parts.Count == 0
+        ? "The agent did not split the task; edit it by hand."
+        : $"The agent's split loses rule {string.Join(", ", lost)}; edit the task by hand.");
+    }
+
+    plan.Tasks = [.. plan.Tasks.Take(index), .. parts, .. plan.Tasks.Skip(index + 1)];
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "plan.split", plan.TicketKey, $"plan {plan.Id}, task {index + 1} into {parts.Count}", ct);
+    return plan;
+  }
+
+  /// <summary>Approves the plan when all five checks pass (REQ-034 AC5); a person's decision.</summary>
+  public async Task<ImplementationPlan> ApproveAsync(int id, string user, CancellationToken ct = default)
+  {
+    await _writing.WaitAsync(ct);
+    try
+    {
+      await using var db = await contexts.CreateDbContextAsync(ct);
+      var plan = await RequireDraftAsync(db, id, ct);
+      var refinement = await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == plan.RefinementId, ct);
+      var failing = PlanReview.Checks(plan, refinement.Answers.Rules.Select(r => r.Name).ToList()).Where(c => !c.Met).ToList();
+      if (failing.Count > 0)
+      {
+        throw new PlanRefusedException("The plan review is not passed: " + string.Join("; ", failing.Select(c => $"{c.Number}. {c.Label}")) + ".");
+      }
+
+      plan.State = PlanState.Approved;
+      plan.ApprovedBy = user;
+      plan.ApprovedAt = time.GetUtcNow();
+      await db.SaveChangesAsync(ct);
+      await audit.RecordAsync(user, "plan.approve", plan.TicketKey, $"plan {plan.Id}, {plan.Tasks.Count} tasks", ct);
+      return plan;
+    }
+    finally
+    {
+      _writing.Release();
+    }
+  }
+
+  private async Task<PlanningPrompt> PromptAsync(Ticket ticket, Refinement refinement, string step, CancellationToken ct)
+  {
+    var path = Path.Combine(config.Directory, "planning", step);
+    var instructions = File.Exists(path) ? await File.ReadAllTextAsync(path, ct) : "";
+    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Name).ToList(), refinement.ImpactFiles, instructions);
+  }
+
+  private static List<string> Questions(IEnumerable<string> questions) =>
+    questions.Select(q => q.Trim()).Where(q => q.Length > 0).ToList();
+
+  private static async Task<Refinement?> LatestApprovedAsync(FactoryDbContext db, string ticketKey, CancellationToken ct) =>
+    await db.Refinements.AsNoTracking()
+      .Where(r => r.TicketKey == ticketKey && r.State == RefinementState.Approved)
+      .OrderByDescending(r => r.Id)
+      .FirstOrDefaultAsync(ct);
+
+  private static async Task<ImplementationPlan?> PlanOfAsync(FactoryDbContext db, Refinement refinement, CancellationToken ct) =>
+    await db.Plans.AsNoTracking().Where(p => p.RefinementId == refinement.Id).OrderByDescending(p => p.Id).FirstOrDefaultAsync(ct);
+
+  private static async Task<ImplementationPlan> RequireDraftAsync(FactoryDbContext db, int id, CancellationToken ct)
+  {
+    var plan = await db.Plans.FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw new KeyNotFoundException($"Plan {id} does not exist");
+    return plan.State == PlanState.Drafted ? plan : throw new PlanRefusedException("The plan is approved; it is not changed again.");
+  }
+
+  private static async Task<Ticket> RequireTicketAsync(FactoryDbContext db, string key, CancellationToken ct) =>
+    await db.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Key == key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from Jira");
+}

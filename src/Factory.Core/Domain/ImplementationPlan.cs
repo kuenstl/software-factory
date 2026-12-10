@@ -1,0 +1,76 @@
+namespace Factory.Core.Domain;
+
+/// <summary>Where a plan stands (REQ-034).</summary>
+public enum PlanState
+{
+  /// <summary>Written by the agent; editable, not yet approved.</summary>
+  Drafted,
+
+  /// <summary>A person approved it after the five checks passed; runs can start from it.</summary>
+  Approved,
+}
+
+/// <summary>How big a task is (REQ-034 AC2). <see cref="L"/> does not fit one context window and one commit.</summary>
+public enum TaskSize
+{
+  S,
+  M,
+  L,
+}
+
+/// <summary>
+/// The implementation plan of one approved refinement (REQ-034, ADR-0039): the research
+/// findings, the tasks and the texts the plan review checks. It never holds a hidden scenario.
+/// </summary>
+public class ImplementationPlan
+{
+  public int Id { get; set; }
+
+  public string TicketKey { get; set; } = "";
+
+  /// <summary>The approved refinement the plan was written from.</summary>
+  public int RefinementId { get; set; }
+
+  public PlanState State { get; set; }
+
+  /// <summary>The research step's findings (Markdown): files, patterns, risks in the code.</summary>
+  public string Research { get; set; } = "";
+
+  public List<PlanTask> Tasks { get; set; } = [];
+
+  /// <summary>What could go wrong, and where.</summary>
+  public string Risks { get; set; } = "";
+
+  /// <summary>How the change is undone if it goes wrong.</summary>
+  public string Rollback { get; set; } = "";
+
+  public string OutOfScope { get; set; } = "";
+
+  /// <summary>Questions the plan cannot answer; they lead back to refinement (REQ-034 AC7).</summary>
+  public List<string> OpenQuestions { get; set; } = [];
+
+  public string CreatedBy { get; set; } = "";
+
+  public DateTimeOffset CreatedAt { get; set; }
+
+  public string? ApprovedBy { get; set; }
+
+  public DateTimeOffset? ApprovedAt { get; set; }
+}
+
+/// <summary>One task of a plan: small enough for one context window and one commit.</summary>
+public class PlanTask
+{
+  public string Title { get; set; } = "";
+
+  /// <summary>Repository-relative paths the task touches.</summary>
+  public List<string> Files { get; set; } = [];
+
+  /// <summary>1-based numbers of the spec's rules the task covers.</summary>
+  public List<int> Rules { get; set; } = [];
+
+  /// <summary>The test or check that tells the task is done.</summary>
+  public string Check { get; set; } = "";
+
+  public TaskSize Size { get; set; }
+}

@@ -11,6 +11,7 @@ using Factory.Core.Bundles;
 using Factory.Core.Configuration;
 using Factory.Core.Execution;
 using Factory.Core.Outbound;
+using Factory.Core.Planning;
 using Factory.Core.Ports;
 using Factory.Core.Refinement;
 using Factory.Core.Review;
@@ -62,6 +63,7 @@ public static class FactoryServiceCollectionExtensions
     // No outbound write may carry one of the factory's own tokens (ADR-0018); each mode adds the names it uses.
     services.AddSingleton<SecretLeakCheck>();
     services.AddSingleton<RefinementService>();
+    services.AddSingleton<PlanningService>();
     // The mirror is always <DataDirectory>/mirror (REQ-021). Demo mode fills it from
     // SourceRepository; otherwise it is fetched from Bitbucket or GitHub and the agents read it.
     var mirrorFolder = new SourceMirrorFolder(Path.Combine(dataDirectory, "mirror"));
@@ -89,6 +91,7 @@ public static class FactoryServiceCollectionExtensions
     {
       services.AddSingleton(new GuardedSecret(copilot.TokenSecret));
       services.AddSingleton<IRefinementAgent>(sp => new CopilotRefinementAgent(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
+      services.AddSingleton<IPlanningAgent>(sp => new CopilotPlanningAgent(sp.GetRequiredService<IAgentRuntime>(), copilot, sourceRepository));
       services.AddSingleton(copilot);
       services.AddSingleton<IAgentRuntime, CopilotSdkRuntime>();
       services.AddSingleton<IExecutor, CopilotSdkExecutor>();
@@ -119,6 +122,7 @@ public static class FactoryServiceCollectionExtensions
     });
     services.AddSingleton<IExecutor, FakeExecutor>();
     services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
+    services.TryAddSingleton<IPlanningAgent, DemoPlanningAgent>();
     services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();
     services.AddSingleton<ISecretProvider>(sp => new DemoSecretProvider(sp.GetRequiredService<SecretStoreProvider>().Store));
     services.AddBuildAgentExecutor(new BuildAgentExecutorOptions { Enabled = true, PollInterval = TimeSpan.FromSeconds(2) });

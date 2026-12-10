@@ -13,6 +13,7 @@ edits). The health page shows the validation result.
 | `prompts/<run type>/vN.md` | Versioned run prompt templates |
 | `skills/` | Skill files copied into a run's bundle |
 | `refinement/` | Refinement agent instructions and the spec template (milestone 5) |
+| `planning/` | Planning agent prompts of Station 2 (REQ-034): `research.md`, `plan.md`, `split.md` |
 | `review/` | Reviewer instructions and review skills (milestone 7) |
 
 Every prompt template needs the sections `## Goal`, `## Constraints`,
@@ -23,6 +24,7 @@ Every prompt template needs the sections `## Goal`, `## Constraints`,
 | `{{ticket.key}}` | e.g. `ACME-101` |
 | `{{ticket.summary}}` | ticket summary, as untrusted data |
 | `{{spec}}` | the approved spec, as untrusted data |
+| `{{plan}}` | the approved plan of the ticket (REQ-034), as untrusted data; empty for a run without one |
 | `{{impactFiles}}` | files from the impact analysis, as untrusted data |
 | `{{definitionOfDone}}` | the run type's test command and `definitionOfDone` items |
 | `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}` | from the run type |

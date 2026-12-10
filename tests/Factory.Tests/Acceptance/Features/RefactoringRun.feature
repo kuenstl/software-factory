@@ -6,10 +6,10 @@ Feature: Refactoring runs
 
   Background:
     Given the factory runs in demo mode
-    And ACME-105 is refined and approved
+    And ACME-105 is refined and planned
 
   Scenario: A refactoring that keeps the behaviour becomes a pull request
-    When I plan ACME-105 with refactor v1 to start now
+    When I start ACME-105 with refactor v1
     And the scheduler ticks
     Then the run succeeded with 6 of 6 hidden scenarios passed
     And Bitbucket has a pull request "ACME-105: Refactor the heating schedule into a table of periods (run 1)" from factory/ACME-105-1

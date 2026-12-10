@@ -26,8 +26,18 @@ public sealed class DemoHarness : IDisposable
   public T Service<T>()
     where T : notnull => (T)App.Services.GetService(typeof(T))!;
 
-  /// <summary>Refines every ticket by accepting each proposal, then approves it, as the acceptance steps do.</summary>
+  /// <summary>Refines every ticket by accepting each proposal, approves it, then writes and approves its plan, as the acceptance steps do.</summary>
   public async Task ApproveAsync(params string[] keys)
+  {
+    await ApproveSpecAsync(keys);
+    foreach (var key in keys)
+    {
+      await PlanSteps.ApprovePlanAsync(App.Services, key, User);
+    }
+  }
+
+  /// <summary>Refines every ticket by accepting each proposal and approves its spec; no plan yet.</summary>
+  public async Task ApproveSpecAsync(params string[] keys)
   {
     var refinements = Service<RefinementService>();
     foreach (var key in keys)
@@ -49,7 +59,7 @@ public sealed class DemoHarness : IDisposable
   public async Task PlanNowAsync(string key, string[] versions, string executor)
   {
     var planning = Service<RunPlanningService>();
-    var request = new PlanRequest([key], "implement-ticket", versions, executor, StartNow: true, await planning.TonightAsync(), User, App.Time.GetUtcNow());
+    var request = new PlanRequest([key], "implement-ticket", versions, executor, await planning.TonightAsync(), User, App.Time.GetUtcNow());
     var outcome = await planning.PlanAsync(request);
     Assert.True(outcome.Accepted, string.Join("; ", outcome.Problems));
   }
