@@ -30,6 +30,9 @@ public sealed class ClaudeOptions : AgentOptions
   /// <summary>The model when neither the run type nor the configuration names one.</summary>
   public const string DefaultModel = "claude-opus-5-5";
 
+  /// <summary>Through the API key the runtime asks for <see cref="DefaultModel"/>; the Claude CLI chooses its own.</summary>
+  public override string? RuntimeDefaultModel => Runtime == ClaudeRuntimeKind.ApiKey ? DefaultModel : null;
+
   /// <summary>
   /// Secret name of the Anthropic API key, for <see cref="ClaudeRuntimeKind.ApiKey"/>. It must be stored: the runtime uses no other key (no
   /// <c>ANTHROPIC_API_KEY</c>, no <c>ant auth login</c> profile), so the key in use is always one the

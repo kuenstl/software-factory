@@ -339,7 +339,7 @@ public sealed class NightRunner(
     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
     {
       var tests = new TestResults(bundle.Manifest.TestCommand, 0, 0, 0, "Not run");
-      return new ExecutionResult(ExecutionStatus.TimedOut, "", tests, new RunReport($"Stopped after the timeout of {bundle.Manifest.Budget.Timeout}.", [], []), [], [], bundle.Manifest.Budget.Timeout);
+      return new ExecutionResult(ExecutionStatus.TimedOut, "", tests, new RunReport($"Stopped after the timeout of {bundle.Manifest.Budget.Timeout}.", [], []), [], [], bundle.Manifest.Budget.Timeout, bundle.Manifest.Model);
     }
   }
 
@@ -358,6 +358,7 @@ public sealed class NightRunner(
     OpenQuestions = execution.Report.OpenQuestions.ToList(),
     StepsTaken = execution.Report.StepsTaken.ToList(),
     TokenUsage = execution.TokenUsage.ToList(),
+    Model = execution.Model,
     Duration = execution.Duration,
     BaseCommit = baseCommit,
   };
@@ -401,6 +402,9 @@ public sealed class NightRunner(
   }
 
   /// <summary>The pull request description (REQ-005 AC6).</summary>
+  /// <summary>The run report's model line when no model was named: the agent's runtime chose it (REQ-005 AC10).</summary>
+  public const string RuntimeDefaultModel = "chosen by the agent's runtime (no model was named)";
+
   public static string RunReportOf(Run run, RunResult result)
   {
     var text = new StringBuilder();
@@ -414,6 +418,7 @@ public sealed class NightRunner(
       text.AppendLine($"- Fail-to-pass: {reproducing} hidden scenarios failed on {result.BaseCommit} and pass with the patch");
     }
 
+    text.AppendLine($"- Model: {result.Model ?? RuntimeDefaultModel}");
     text.AppendLine($"- Tokens: {result.TokenUsage.Sum(t => t.Tokens)}");
     text.AppendLine($"- Factory configuration: {run.FactoryConfigCommit}");
     foreach (var finding in result.GuardFindings)

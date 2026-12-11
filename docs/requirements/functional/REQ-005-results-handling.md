@@ -3,8 +3,8 @@
 - **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** A successful run must reach the team as a reviewable pull request.
-- **Gherkin:** `Acceptance/Features/DemoNight.feature`
-- **Tests:** `Refinements/OutboundWriterTests` (guarded secrets), `Runs/NightRunnerTests` (publishing fails part way), `Connectors/GitCliPusherTests` (verified base commit)
+- **Gherkin:** `Acceptance/Features/DemoNight.feature`, `Acceptance/Features/RunReportModel.feature`
+- **Tests:** `Refinements/OutboundWriterTests` (guarded secrets), `Runs/NightRunnerTests` (publishing fails part way, the model line), `Connectors/GitCliPusherTests` (verified base commit)
 - **Implementation:** `Factory.Web/Hosting/NightRunner.cs` (`PublishAsync`), `Factory.Core/Outbound/OutboundWriter.cs`, `Factory.Core/Secrets/SecretLeakCheck.cs`
 
 ### User story
@@ -22,6 +22,7 @@ As a developer, I want each successful run to become a pull request linked to it
 7. A rejected, failed, blocked or stopped run pushes nothing.
 8. When publishing fails part way (for example the Jira comment after the pull request opened), the run ends `Failed` with category infrastructure, and the branch and pull request already created are recorded on the run.
 9. No write sends the value of one of the factory's own tokens (the Jira, Bitbucket, TeamCity and Copilot tokens), as written or Base64-encoded, in a patch, commit message, pull request, comment, sub-task or build parameter; such a write is refused and audited as failed, naming the secret but never its value (ADR-0018).
+10. The run report names the model the executor asked for (`- Model: <id>`, REQ-014 AC15), and the run stores it. When neither the run type nor the executor's configuration names one, and the runtime has no fixed default of the factory's, the line says the agent's runtime chose its own default.
 
 ### Business rules
 

@@ -46,7 +46,8 @@ public sealed class FakeExecutor : IExecutor
     var result = patch is not null ? Succeeded(manifest, patch)
       : LoadReport(manifest.TicketKey, manifest.RunType) is { } report ? Reported(manifest, report)
       : Blocked(manifest);
-    return Task.FromResult(result);
+    // Asks for the run type's model like a real executor; with none, the "runtime" chooses (REQ-005 AC10).
+    return Task.FromResult(result with { Model = manifest.Model });
   }
 
   /// <summary>

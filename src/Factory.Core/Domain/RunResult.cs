@@ -39,6 +39,9 @@ public class RunResult
 
   public List<TokenUsage> TokenUsage { get; set; } = [];
 
+  /// <summary>The model id the executor asked for; <c>null</c> when the agent's runtime chose its default (REQ-005 AC10).</summary>
+  public string? Model { get; set; }
+
   /// <summary>File holding the trajectory (JSON lines). Sensitive: restricted permissions.</summary>
   public string? TrajectoryPath { get; set; }
 

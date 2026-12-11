@@ -393,6 +393,9 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Model")
+                        .HasColumnType("TEXT");
+
                     b.PrimitiveCollection<string>("OpenQuestions")
                         .IsRequired()
                         .HasColumnType("TEXT");
