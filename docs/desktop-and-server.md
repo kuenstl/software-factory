@@ -121,7 +121,7 @@ On GNOME the tray icon needs the AppIndicator extension.
 
 ## Starting real mode (REQ-031)
 
-### With the desktop app's wizard (REQ-017 AC5, ADR-0053)
+### With the desktop app's wizard (REQ-017 AC5, ADR-0054)
 
 The app shows its first-run wizard on its first start (an install that already has a factory
 database goes on as before), and again from the tray's **Set up…**. It checks git, then asks for

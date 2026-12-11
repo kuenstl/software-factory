@@ -160,7 +160,7 @@ Gaps:
   one) come from a summary of the page, not its verbatim text. 410 is read as an error.
 - **UNVERIFIED:** the fine-grained permission (`Issues`, read) is not stated on these pages.
 
-### GitHub Issues as the issue tracker (`GitHubIssueTracker`, REQ-039, ADR-0054)
+### GitHub Issues as the issue tracker (`GitHubIssueTracker`, REQ-039, ADR-0055)
 
 Read on 2026-12-11 from docs.github.com (`rest/issues/issues`: list repository issues, get an issue,
 create an issue; `rest/issues/comments`: list and create issue comments; API version 2026-03-10);
@@ -469,7 +469,7 @@ and run from the .deb under Xvfb; Windows is built and tested in CI only.
 | `bundle.externalBin` (`<name>-<target triple>[.exe]`, installed next to the app without the triple), `bundle.resources` (map), `bundle.targets`, `bundle.windows.nsis.installMode: "currentUser"`, `bundle.linux.deb.depends` | `tauri-utils/src/config.rs` | yes on Linux: `/usr/bin/factory-backend` next to `/usr/bin/software-factory` |
 | `std::os::unix::process::CommandExt::process_group(0)`; `std::os::windows::process::CommandExt::creation_flags` with `CREATE_NEW_PROCESS_GROUP` (0x200) and `CREATE_NO_WINDOW` (0x08000000) | Rust standard library; the flag values are Win32 constants | yes on Linux: the backend outlives the app; Windows compiled for `x86_64-pc-windows-gnu` |
 
-| App commands from a page: `Builder::invoke_handler(generate_handler![..])`, `#[tauri::command] async fn` taking `AppHandle` and `WebviewWindow` (its `label()`); `app.withGlobalTauri` exposes `window.__TAURI__.core.invoke` (first-run wizard, ADR-0053) | `tauri/src/app.rs`, `tauri-macros`, `tauri-utils/src/config.rs` (`with_global_tauri`) | yes: the wizard on Ubuntu 24.04 under Xvfb, demo to real mode |
+| App commands from a page: `Builder::invoke_handler(generate_handler![..])`, `#[tauri::command] async fn` taking `AppHandle` and `WebviewWindow` (its `label()`); `app.withGlobalTauri` exposes `window.__TAURI__.core.invoke` (first-run wizard, ADR-0054) | `tauri/src/app.rs`, `tauri-macros`, `tauri-utils/src/config.rs` (`with_global_tauri`) | yes: the wizard on Ubuntu 24.04 under Xvfb, demo to real mode |
 | Without an app ACL manifest, app commands are checked only for remote origins, and a remote origin needs an explicit `remote` capability: "remote content can never reach custom commands unless an explicit `remote` capability has been configured for them" (test `remote_origin_blocked_for_custom_commands_without_app_manifest`). Local is `tauri://localhost` or `http://tauri.localhost`; the backend's `http://127.0.0.1:<port>` is remote | `tauri/src/webview/mod.rs` (`is_local_url`, the IPC handler's ACL check) | from the source and its test; the app defines no capabilities, so the backend's UI cannot call the wizard's commands |
 
 **UNVERIFIED:** that a backend started with these flags outlives the app on Windows (CI builds

@@ -1,7 +1,7 @@
 //! The Software Factory desktop app (REQ-017, ADR-0020, ADR-0038): it starts the backend when
 //! none runs, shows the UI in a window, and keeps a tray icon with "Open", "Set up…", "Stop backend"
 //! and "Quit". Closing the window, or quitting, leaves the backend running for the night. On the
-//! first start, and from "Set up…", it shows the first-run wizard instead (REQ-017 AC5, ADR-0053).
+//! first start, and from "Set up…", it shows the first-run wizard instead (REQ-017 AC5, ADR-0054).
 
 pub mod backend;
 pub mod http;
@@ -20,7 +20,7 @@ use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder}
 
 const WINDOW: &str = "main";
 /// The wizard's window. Its page is the app's own, so only it can call the wizard's commands: Tauri
-/// refuses app commands from remote pages such as the backend's UI (ADR-0053).
+/// refuses app commands from remote pages such as the backend's UI (ADR-0054).
 const SETUP_WINDOW: &str = "setup";
 const TRAY: &str = "factory";
 const START_TIMEOUT: Duration = Duration::from_secs(60);

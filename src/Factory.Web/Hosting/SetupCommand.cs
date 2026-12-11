@@ -7,7 +7,7 @@ namespace Factory.Web.Hosting;
 
 /// <summary>
 /// <c>Factory.Web setup check|save</c>: the backend's half of the desktop app's first-run wizard
-/// (REQ-017 AC5, REQ-031 AC6, ADR-0053). <c>check</c> prints, as JSON, what real mode still needs on
+/// (REQ-017 AC5, REQ-031 AC6, ADR-0054). <c>check</c> prints, as JSON, what real mode still needs on
 /// this machine (<see cref="RealModeReadiness"/>) without starting it. <c>save</c> reads
 /// <see cref="SetupSettings"/> as JSON from standard input and writes them into
 /// <see cref="UserSettings"/>' file. Tokens never pass through here: they go through

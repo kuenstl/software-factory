@@ -5,7 +5,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-017 AC5, REQ-031 AC6, ADR-0053: <c>Factory.Web setup check|save</c> and the settings file.</summary>
+/// <summary>REQ-017 AC5, REQ-031 AC6, ADR-0054: <c>Factory.Web setup check|save</c> and the settings file.</summary>
 public sealed class SetupCommandTests : IDisposable
 {
   private readonly SetupMachine _machine = new();

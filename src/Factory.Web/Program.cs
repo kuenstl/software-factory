@@ -16,7 +16,7 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
   ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null,
 });
 
-// This machine's settings, written by the desktop app's first-run wizard (REQ-017 AC5, ADR-0053).
+// This machine's settings, written by the desktop app's first-run wizard (REQ-017 AC5, ADR-0054).
 UserSettings.AddTo(builder.Configuration, builder.Environment.ContentRootPath);
 
 // `Factory.Web secrets set <name>` stores a token instead of starting the backend (QUAL-005).

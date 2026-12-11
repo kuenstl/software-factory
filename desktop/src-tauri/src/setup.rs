@@ -1,4 +1,4 @@
-//! The first-run wizard (REQ-017 AC5, ADR-0053): the app's own page `setup.html` asks for the mode,
+//! The first-run wizard (REQ-017 AC5, ADR-0054): the app's own page `setup.html` asks for the mode,
 //! the systems and the tokens, and these functions hand them to the backend executable's `setup` and
 //! `secrets` commands. Settings and tokens go in on standard input, never as arguments, so they never
 //! show in the process list; the wizard keeps no copy of a token.

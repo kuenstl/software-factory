@@ -1,4 +1,4 @@
-// The first-run wizard (REQ-017 AC5, ADR-0053). The app's commands do the work: setup_state (git and
+// The first-run wizard (REQ-017 AC5, ADR-0054). The app's commands do the work: setup_state (git and
 // `setup check`), save_settings (`setup save`), store_secret (`secrets set`, value on standard input)
 // and finish_setup (restart the backend with the new settings). Text from the backend is set as text,
 // never as HTML.

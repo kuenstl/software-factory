@@ -6,7 +6,7 @@ namespace Factory.Web.Hosting;
 /// <c>Factory.Web secrets set|remove|list</c>: stores the orchestrator's tokens in the
 /// <see cref="ProtectedSecretStore"/> of the configured data folder (QUAL-005). <c>set</c> reads the
 /// value from the first line of standard input, so it never appears in the shell's history or the
-/// process list. The desktop app's first-run wizard (REQ-017 AC5, ADR-0053) stores tokens through it too.
+/// process list. The desktop app's first-run wizard (REQ-017 AC5, ADR-0054) stores tokens through it too.
 /// </summary>
 public static class SecretsCommand
 {

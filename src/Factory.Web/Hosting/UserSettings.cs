@@ -4,7 +4,7 @@ namespace Factory.Web.Hosting;
 
 /// <summary>
 /// <c>&lt;DataDirectory&gt;/settings.json</c>: this machine's settings, written by the desktop app's
-/// first-run wizard through <see cref="SetupCommand"/> (REQ-017 AC5, ADR-0053). It overrides the
+/// first-run wizard through <see cref="SetupCommand"/> (REQ-017 AC5, ADR-0054). It overrides the
 /// bundled <c>appsettings.json</c> (which says <c>Mode=Demo</c>); environment variables and command-line
 /// arguments, such as the desktop app's <c>--Factory:Hosting=Desktop</c>, still override it. It never
 /// holds a token: those stay in the protected store.

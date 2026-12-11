@@ -1,4 +1,4 @@
-# ADR-0054: GitHub Issues as the issue tracker, with Jira-shaped keys
+# ADR-0055: GitHub Issues as the issue tracker, with Jira-shaped keys
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
@@ -8,7 +8,7 @@
 
 The issue tracker was always Jira (REQ-015). Source control and the build server can already be
 GitHub (ADR-0034, ADR-0035), so a team on GitHub still needed a Jira only for its tickets. The
-first-run wizard (ADR-0053) should let it choose. The factory works with ticket keys
+first-run wizard (ADR-0054) should let it choose. The factory works with ticket keys
 everywhere (`Ticket.Key`, runs, refinements, branch names, the UI); Jira keys look like
 `ACME-42`, GitHub issues have a number per repository. Jira has sub-tasks; GitHub has sub-issues.
 
@@ -42,4 +42,4 @@ everywhere (`Ticket.Key`, runs, refinements, branch names, the UI); Jira keys lo
 - The UI's wording still says "Jira" in some places (e.g. the status column); it is the
   tracker's status either way.
 - The wizard also got two review fixes recorded in REQ-017 AC5: it shows only on a first install,
-  and it saves the mode only after the backend stopped. ADR-0053's decision is unchanged.
+  and it saves the mode only after the backend stopped. ADR-0054's decision is unchanged.

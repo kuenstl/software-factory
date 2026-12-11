@@ -2,7 +2,7 @@
 
 - **Status:** Implemented
 - **Milestone:** 10
-- **Rationale:** A team whose code lives on GitHub often keeps its tickets in GitHub Issues, not in Jira. Choosing the tracker should be configuration, like source control (REQ-032) and the build server (REQ-033), and the first-run wizard (REQ-017 AC5) should offer it (ADR-0054).
+- **Rationale:** A team whose code lives on GitHub often keeps its tickets in GitHub Issues, not in Jira. Choosing the tracker should be configuration, like source control (REQ-032) and the build server (REQ-033), and the first-run wizard (REQ-017 AC5) should offer it (ADR-0055).
 
 ### User story
 

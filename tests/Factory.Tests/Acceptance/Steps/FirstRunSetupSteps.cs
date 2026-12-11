@@ -11,7 +11,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of FirstRunSetup.feature (REQ-017 AC5, REQ-031 AC6, ADR-0053).</summary>
+/// <summary>Step bindings of FirstRunSetup.feature (REQ-017 AC5, REQ-031 AC6, ADR-0054).</summary>
 [Binding]
 public sealed class FirstRunSetupSteps : IDisposable
 {

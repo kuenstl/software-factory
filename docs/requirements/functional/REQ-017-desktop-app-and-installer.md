@@ -14,7 +14,7 @@ As a developer, I want to install the factory with one installer and open it as 
 2. Opening the app starts the backend when none is running and shows the overview; closing the window leaves the backend running.
 3. The backend listens on the loopback address only; a request without the per-start token, or with a `Host` other than `localhost` or `127.0.0.1`, is refused.
 4. The port and the token are written to a file only the signed-in user can read.
-5. A first-run wizard checks that git is installed, sets the mode (demo or real), stores tokens through the secrets provider, sets the night window and turns the start-at-logon task on or off. In detail (ADR-0053):
+5. A first-run wizard checks that git is installed, sets the mode (demo or real), stores tokens through the secrets provider, sets the night window and turns the start-at-logon task on or off. In detail (ADR-0054):
    1. The app shows the wizard instead of the factory on its first start with a local backend (a data folder with no factory database yet: an install that ran before goes on as it did), and again from the tray's "Set up…"; with a team server (AC7) it offers none.
    2. Real mode asks, for each system, first which one, then its address and project: the issue tracker (Jira: base URL and project key; or GitHub Issues: API URL and the repository of the issues, REQ-039), source control (Bitbucket: base URL; or GitHub: API URL, and for GitHub Enterprise Server the address for git) with the repository's owner and name, the build server (TeamCity: base URL; or GitHub Actions in the same GitHub) and the agent (Copilot or Claude). It does not offer the build-agent executor, which a desktop backend cannot serve (REQ-031 AC4). Addresses must be `https://`.
    3. It asks for exactly the tokens those choices need, one password field each, and stores each through `secrets set <name>` with the value on standard input. It shows whether a token is stored, never its value, and writes no token to a settings file.
@@ -32,7 +32,7 @@ As a developer, I want to install the factory with one installer and open it as 
   header.
 - **AC5's secrets provider is built** (`Factory:Secrets=Protected`, filled by
   `Factory.Web secrets set <name>`, which the wizard uses too).
-- **AC5's wizard is built for git, the mode, the systems and the tokens** (AC5.1–5.5, ADR-0053):
+- **AC5's wizard is built for git, the mode, the systems and the tokens** (AC5.1–5.5, ADR-0054):
   `desktop/dist/setup.html` over the app's commands (`desktop/src-tauri/src/setup.rs`), which run
   the backend's `setup check`, `setup save` and `secrets set`. Tested in `FirstRunSetup.feature`,
   `Web/SetupCommandTests`, `Web/RealModeReadinessTests` and the Rust tests; tried on Ubuntu 24.04

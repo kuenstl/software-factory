@@ -9,7 +9,7 @@ namespace Factory.Tests.Support;
 /// A desktop backend's data folder on a fresh machine, and the configuration the backend executable
 /// builds for <c>setup</c> and <c>secrets</c>: the bundled <c>appsettings.json</c> (Mode=Demo, project
 /// ACME), the data folder's <c>settings.json</c> (<see cref="UserSettings"/>) and the desktop app's
-/// arguments (REQ-017 AC5, ADR-0053).
+/// arguments (REQ-017 AC5, ADR-0054).
 /// </summary>
 public sealed class SetupMachine : IDisposable
 {

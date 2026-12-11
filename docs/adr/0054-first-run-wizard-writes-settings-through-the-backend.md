@@ -1,4 +1,4 @@
-# ADR-0053: The first-run wizard writes a settings file through the backend's `setup` command
+# ADR-0054: The first-run wizard writes a settings file through the backend's `setup` command
 
 - **Status:** Accepted
 - **Date:** 2026-12-11

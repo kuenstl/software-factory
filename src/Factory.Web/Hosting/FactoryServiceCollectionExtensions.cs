@@ -217,7 +217,7 @@ public static class FactoryServiceCollectionExtensions
     }
     else
     {
-      // GitHub Issues (REQ-039, ADR-0054): the issues of Factory:IssueRepository, or of the repository the agents change.
+      // GitHub Issues (REQ-039, ADR-0055): the issues of Factory:IssueRepository, or of the repository the agents change.
       var issues = factory.IssueRepositoryOrDefault;
       services.AddTransient<IIssueTracker>(sp => new GitHubIssueTracker(GitHubHttp(sp), github, new RepositoryRef(issues.Owner, issues.Name)));
     }
