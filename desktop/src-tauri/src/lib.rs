@@ -1,10 +1,13 @@
 //! The Software Factory desktop app (REQ-017, ADR-0020, ADR-0038): it starts the backend when
 //! none runs, shows the UI in a window, and keeps a tray icon with "Open", "Set up…", "Stop backend"
-//! and "Quit". Closing the window, or quitting, leaves the backend running for the night. On the
-//! first start, from "Set up…" and from the UI's "Switch to real mode", it shows the first-run
-//! wizard instead (REQ-017 AC5, ADR-0054, ADR-0057).
+//! and "Quit". Closing the window asks "Hide" (the app stays in the tray and the backend runs on for
+//! the night) or "Quit" (the backend stops and the app exits, as the tray's "Quit" does; AC9,
+//! ADR-0065); the wizard's window closes without asking. On the first start, from "Set up…" and
+//! from the UI's "Switch to real mode", it shows the first-run wizard instead (REQ-017 AC5,
+//! ADR-0054, ADR-0057).
 
 pub mod backend;
+pub mod closing;
 pub mod http;
 pub mod paths;
 pub mod settings;
@@ -14,10 +17,12 @@ use backend::Layout;
 use serde_json::{json, Value};
 use settings::DesktopSettings;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
-use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 const WINDOW: &str = "main";
 /// The wizard's window. Its page is the app's own, so only it can call the wizard's commands: Tauri
@@ -36,6 +41,16 @@ pub fn run() {
     tauri::Builder::default()
         // A second start of the app opens the first one's window instead (AC8 for the app).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open(app)))
+        // Used from Rust only: no capability grants its commands to a page (ADR-0065).
+        .plugin(tauri_plugin_dialog::init())
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if closing::asks_on_close(window.label()) {
+                    api.prevent_close();
+                    ask_on_close(window.app_handle());
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![setup_state, save_settings, store_secret, finish_setup])
         .setup(|app| {
             tray(app.handle())?;
@@ -45,7 +60,8 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("the desktop app could not start")
         .run(|_app, event| {
-            // The last window closed: stay in the tray. "Quit" exits with a code and is let through.
+            // The last window went (the wizard closed, or the factory's was hidden or destroyed): stay
+            // in the tray. "Quit" exits with a code and is let through.
             if let RunEvent::ExitRequested { code: None, api, .. } = event {
                 api.prevent_exit();
             }
@@ -56,7 +72,7 @@ fn tray(app: &AppHandle) -> tauri::Result<TrayIcon> {
     let open_item = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
     let setup_item = MenuItem::with_id(app, "setup", "Set up…", true, None::<&str>)?;
     let stop_item = MenuItem::with_id(app, "stop", "Stop backend", true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit (the backend keeps running)", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open_item, &setup_item, &stop_item, &quit_item])?;
     let mut builder = TrayIconBuilder::with_id(TRAY)
         .menu(&menu)
@@ -65,7 +81,11 @@ fn tray(app: &AppHandle) -> tauri::Result<TrayIcon> {
             "open" => open(app),
             "setup" => show_setup(app),
             "stop" => stop(app),
-            "quit" => app.exit(0),
+            "quit" => {
+                // Not on the event loop: stopping the backend waits for its answer.
+                let app = app.clone();
+                std::thread::spawn(move || quit(&app));
+            }
             _ => {}
         });
     if let Some(icon) = app.default_window_icon() {
@@ -184,7 +204,8 @@ fn show_setup(app: &AppHandle) {
     let _ = window.show();
     let _ = window.set_focus();
     if let Some(main) = app.get_webview_window(WINDOW) {
-        let _ = main.close();
+        // Not `close()`: that would ask "Hide" or "Quit".
+        let _ = main.destroy();
     }
 }
 
@@ -253,8 +274,58 @@ fn stop(app: &AppHandle) {
         backend::stop(&info);
     }
     if let Some(window) = app.get_webview_window(WINDOW) {
-        let _ = window.close();
+        // Not `close()`: that would ask "Hide" or "Quit".
+        let _ = window.destroy();
     }
+}
+
+/// Set while the close dialog is open, so a second click on the window's close button opens no
+/// second dialog.
+static ASKING: AtomicBool = AtomicBool::new(false);
+
+/// Closing the factory's window asks "Hide" or "Quit" (AC9); "Cancel" keeps it open.
+fn ask_on_close(app: &AppHandle) {
+    if ASKING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let local = !matches!(target(app), Ok(Target::Server(_)));
+    let mut dialog = app
+        .dialog()
+        .message(closing::message(local))
+        .title("Close Software Factory")
+        .buttons(MessageDialogButtons::YesNoCancelCustom(
+            closing::HIDE.into(),
+            closing::QUIT.into(),
+            closing::CANCEL.into(),
+        ));
+    if let Some(window) = app.get_webview_window(WINDOW) {
+        dialog = dialog.parent(&window);
+    }
+    let handle = app.clone();
+    // The callback runs on a thread of its own, not on the event loop.
+    dialog.show_with_result(move |result| {
+        ASKING.store(false, Ordering::SeqCst);
+        match closing::choice(&result) {
+            closing::Choice::Hide => {
+                if let Some(window) = handle.get_webview_window(WINDOW) {
+                    let _ = window.hide();
+                }
+            }
+            closing::Choice::Quit => quit(&handle),
+            closing::Choice::Stay => {}
+        }
+    });
+}
+
+/// "Quit" from the window or the tray (AC9): stops a local backend, then exits the app. With a team
+/// server only the app exits.
+fn quit(app: &AppHandle) {
+    if let Ok(Target::Local(layout)) = target(app) {
+        if let Some(info) = backend::running(&layout.state) {
+            backend::stop(&info);
+        }
+    }
+    app.exit(0);
 }
 
 fn target(app: &AppHandle) -> Result<Target, String> {

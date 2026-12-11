@@ -49,7 +49,7 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0035](0035-neutral-names-and-github-actions-build-server.md) | Vendor-neutral names, and GitHub Actions as a build server | Accepted |
 | [ADR-0036](0036-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted |
 | [ADR-0037](0037-server-hosting-details.md) | Server hosting signs in with Negotiate and an AD role, on one HTTPS endpoint | Accepted |
-| [ADR-0038](0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted |
+| [ADR-0038](0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted; closing the window and "Quit" superseded by ADR-0065 |
 | [ADR-0039](0039-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted |
 | [ADR-0040](0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted; the impact files from refinement superseded by ADR-0048; starting runs by hand superseded by ADR-0051 |
 | [ADR-0041](0041-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted |
@@ -76,4 +76,5 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0062](0062-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted |
 | [ADR-0063](0063-ci-fix-runs-add-a-commit-to-the-factory-s-own-pull-request.md) | CI fix runs add a commit to the factory's own pull request | Proposed |
 | [ADR-0064](0064-demo-mode-keeps-its-own-database.md) | Demo mode keeps its own database | Accepted |
+| [ADR-0065](0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Accepted |
 <!-- END generated: adrIndex -->

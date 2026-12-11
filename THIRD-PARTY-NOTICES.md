@@ -144,7 +144,7 @@ copyleft license (MPL-2.0, file-level); it runs during the build and is not bund
 ## Compiled into the desktop app
 
 The desktop app (`desktop/src-tauri`, ADR-0038) is a Rust program built from Tauri 2 and
-the crates in `Cargo.lock`: 291 crates on Linux. Almost all are under MIT, Apache-2.0 or both;
+the crates in `Cargo.lock`: 297 crates on Linux. Almost all are under MIT, Apache-2.0 or both;
 a few under BSD-3-Clause, ISC, Zlib, Unicode-3.0, Unlicense, 0BSD or CC0-1.0, each as an option
 or together with MIT or Apache-2.0. The license of each crate is in its `Cargo.toml`
 (`cargo metadata` lists them).
