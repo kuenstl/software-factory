@@ -44,4 +44,5 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-037](functional/REQ-037-refinement-context-and-new-features.md) | Context for the refinement chat, and new features | Implemented | 10 |
 | [REQ-038](functional/REQ-038-ears-rules-and-feature-files.md) | EARS rules and separate feature files | Implemented | 10 |
 | [REQ-039](functional/REQ-039-issue-tracker-choice.md) | Choosing the issue tracker | Implemented | 10 |
+| [REQ-040](functional/REQ-040-automatic-ci-fix-runs.md) | Automatic CI fix runs | Proposed | 10 |
 <!-- END generated: reqIndex -->
