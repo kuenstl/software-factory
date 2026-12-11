@@ -3,7 +3,7 @@ using Factory.Core.Refinement;
 
 namespace Factory.Tests.Refinements;
 
-/// <summary>REQ-037 AC14, ADR-0057: a new feature is named from its idea.</summary>
+/// <summary>REQ-037 AC14, ADR-0058: a new feature is named from its idea.</summary>
 public sealed class FeatureNameTests
 {
   [Theory]

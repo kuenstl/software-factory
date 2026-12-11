@@ -101,6 +101,12 @@ describe('modeLine', () => {
     );
   });
 
+  it('modeLine_WhenDemoInsideTheDesktopApp_ShouldPointToSwitchToRealMode', () => {
+    const line = text(modeLine(health({ hosting: 'Desktop' }), true));
+    expect(line).toContain('switch to real mode');
+    expect(line).not.toContain('tray');
+  });
+
   it('modeLine_WhenDemoWithoutTheDesktopApp_ShouldNotMentionTheTray', () => {
     expect(text(modeLine(health()))).not.toContain('tray');
   });

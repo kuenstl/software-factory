@@ -112,7 +112,7 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
     return Task.FromResult(turn with { Name = NameOf(prompt) });
   }
 
-  // ADR-0057: the demo names a new feature from its accepted idea, as the factory's fallback does.
+  // ADR-0058: the demo names a new feature from its accepted idea, as the factory's fallback does.
   private static string? NameOf(RefinementPrompt prompt) =>
     prompt.NameFeature ? FeatureName.From(prompt.Answers.Idea) : null;
 

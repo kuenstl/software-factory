@@ -63,7 +63,7 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
     var feedback = prompt.Answers.Feedback.Count == 0
       ? ""
       : "The developer asked for changes to your last proposal of this step; \"feedback\" in the answers says what, oldest first. Propose the step again with every change applied.";
-    // ADR-0057: the turn after the idea is accepted also names the new feature.
+    // ADR-0058: the turn after the idea is accepted also names the new feature.
     var naming = prompt.NameFeature
       ? """
         Also name the new feature: add "name": "<a short name of at most 8 words>" to your JSON object,

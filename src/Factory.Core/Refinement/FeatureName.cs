@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Factory.Core.Refinement;
 
 /// <summary>
-/// The name of a new feature (REQ-037 AC14, ADR-0057). The developer types none: the agent proposes one
+/// The name of a new feature (REQ-037 AC14, ADR-0058). The developer types none: the agent proposes one
 /// once the idea is accepted, and this names it from the idea when the agent's is unusable.
 /// </summary>
 public static partial class FeatureName

@@ -1,5 +1,5 @@
 <!--
-  A new feature starts in the chat, with no form (REQ-037 AC7, ADR-0057): the developer's first message
+  A new feature starts in the chat, with no form (REQ-037 AC7, ADR-0058): the developer's first message
   starts the refinement, and the agent names the feature once the idea is agreed (AC14).
 -->
 <script lang="ts">

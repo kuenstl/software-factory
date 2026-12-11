@@ -79,13 +79,13 @@ public class Refinement
   public bool NewFeature { get; set; }
 
   /// <summary>
-  /// The name of a new feature, empty until the agent names it (REQ-037 AC14, ADR-0057); the summary of the Jira
+  /// The name of a new feature, empty until the agent names it (REQ-037 AC14, ADR-0058); the summary of the Jira
   /// issue its approval creates.
   /// </summary>
   public string FeatureSummary { get; set; } = "";
 
   /// <summary>
-  /// What the developer wrote about a new feature when starting it: since ADR-0057 their first message in the chat.
+  /// What the developer wrote about a new feature when starting it: since ADR-0058 their first message in the chat.
   /// Untrusted like ticket text.
   /// </summary>
   public string FeatureDescription { get; set; } = "";

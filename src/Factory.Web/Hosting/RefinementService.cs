@@ -93,7 +93,7 @@ public sealed class RefinementService(
 
   /// <summary>
   /// Starts refining a new feature without a Jira ticket from the developer's first message in the chat
-  /// (REQ-037 AC7, ADR-0057). It has no name until the idea is accepted (AC14).
+  /// (REQ-037 AC7, ADR-0058). It has no name until the idea is accepted (AC14).
   /// </summary>
   public async Task<Refinement> StartNewFeatureAsync(string opening, string user, CancellationToken ct = default)
   {
@@ -670,7 +670,7 @@ public sealed class RefinementService(
   private async Task<AgentTurn> AskAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
   {
     var instructions = await ReadInstructionsAsync(ct);
-    // ADR-0057: a new feature is named on the first turn after its idea is accepted.
+    // ADR-0058: a new feature is named on the first turn after its idea is accepted.
     var nameFeature = refinement.NewFeature && refinement.TicketKey.Length == 0
       && refinement.FeatureSummary.Length == 0 && refinement.Answers.Idea.Trim().Length > 0;
     var prompt = new RefinementPrompt(

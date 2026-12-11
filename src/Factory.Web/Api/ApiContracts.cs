@@ -114,7 +114,7 @@ public sealed record ContextItemDto(ContextKind Kind, string Reference, string L
 /// </summary>
 public sealed record AddContextRequest(ContextKind Kind, string Reference, string? Content, string? Data = null);
 
-/// <summary>Starts a new feature with the developer's first message in the chat (REQ-037 AC7, ADR-0057).</summary>
+/// <summary>Starts a new feature with the developer's first message in the chat (REQ-037 AC7, ADR-0058).</summary>
 public sealed record NewFeatureRequest(string Idea);
 
 /// <summary>A new feature that is not approved yet, as the Refine page lists it.</summary>

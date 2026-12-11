@@ -1,6 +1,6 @@
 # ADR-0045: Refinement context as snapshots, and new features that get their Jira issue on approval
 
-- **Status:** Accepted; reading PDF and Word files added by ADR-0046; the start form of a new feature superseded by ADR-0057
+- **Status:** Accepted; reading PDF and Word files added by ADR-0046; the start form of a new feature superseded by ADR-0058
 - **Date:** 2026-12-10
 - **Requirements:** REQ-037, REQ-002, QUAL-001, QUAL-004, QUAL-006
 

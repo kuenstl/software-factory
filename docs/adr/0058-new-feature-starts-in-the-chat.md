@@ -1,4 +1,4 @@
-# ADR-0057: A new feature starts in the chat, and the agent names it from its goal
+# ADR-0058: A new feature starts in the chat, and the agent names it from its goal
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
