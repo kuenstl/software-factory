@@ -41,6 +41,16 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
       _ => "The conversation is finished.",
     };
     var answers = JsonSerializer.Serialize(prompt.Answers);
+    var grilling = prompt.MayGrill
+      ? """
+        Grilling: if this step still leaves decisions open, answer instead with
+        {"round": [{"title": "<two or three words>", "question": "<one decision>", "recommendation": "<the answer you recommend>"}]}
+        Ask every question you can ask now, and only questions whose answer changes what gets built.
+        Word each question so that "yes" accepts your recommendation. Look facts up in the ticket and
+        the repository yourself; ask the developer only for decisions. Do not ask again what
+        "clarifications" in the answers already settles. When nothing is open, propose the step's answer.
+        """
+      : "Do not ask follow-up questions now; propose the step's answer, built on the clarifications so far.";
     return $"""
       {prompt.Instructions}
 
@@ -48,6 +58,8 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
       {"{"}"question": "<your question to the developer>", "suggestion": "<your proposed answer>"{"}"}
 
       {step}
+
+      {grilling}
 
       Answers so far (JSON): {answers}
 
@@ -72,6 +84,12 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
         var root = json.RootElement;
         var question = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("question", out var q) && q.ValueKind == JsonValueKind.String ? q.GetString() : null;
         var suggestion = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("suggestion", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+        var round = Round(root);
+        if (round.Count > 0)
+        {
+          return new AgentTurn(question ?? "", suggestion ?? "", round);
+        }
+
         if (!string.IsNullOrWhiteSpace(question))
         {
           return new AgentTurn(question!, suggestion ?? "");
@@ -85,4 +103,21 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
 
     return new AgentTurn(text.Length > 0 ? text : $"What should I know about {prompt.Step.ToString().ToLowerInvariant()}?", "");
   }
+
+  private static List<GrillQuestion> Round(JsonElement root)
+  {
+    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("round", out var round) || round.ValueKind != JsonValueKind.Array)
+    {
+      return [];
+    }
+
+    return round.EnumerateArray()
+      .Where(q => q.ValueKind == JsonValueKind.Object)
+      .Select(q => new GrillQuestion(Text(q, "title"), Text(q, "question"), Text(q, "recommendation")))
+      .Where(q => q.Question.Length > 0)
+      .ToList();
+  }
+
+  private static string Text(JsonElement element, string name) =>
+    element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()!.Trim() : "";
 }

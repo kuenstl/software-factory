@@ -21,7 +21,7 @@
   const groups = $derived(groupByTicket(data.board));
   const board = $derived(groups.flatMap((g) => g.entries));
 
-  // ---- One pull request at a time (REQ-026 AC14, ADR-0044) ----
+  // ---- One pull request at a time (REQ-026 AC14, ADR-0045) ----
 
   const chosenId = $derived(chosenPullRequest(board, page.url));
   const entry = $derived(board.find((e) => e.pullRequestId === chosenId) ?? null);

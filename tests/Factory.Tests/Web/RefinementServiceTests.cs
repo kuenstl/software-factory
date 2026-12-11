@@ -64,4 +64,69 @@ public sealed class RefinementServiceTests : IDisposable
 
     Assert.Equal((RefinementState.Grilling, RefinementStep.Idea), (restarted.State, restarted.Step));
   }
+
+  [Fact]
+  public async Task MoveOnAsync_WhenTheDemoAgentGrills_ShouldAskForTheRulesNext()
+  {
+    var refinement = await Service.StartAsync("ACME-101", DemoHarness.User);
+    while (refinement.Answers.Round.Count == 0)
+    {
+      (refinement, _) = await Service.ReplyAsync(refinement.Id, refinement.Suggestion);
+    }
+
+    (refinement, var outcome) = await Service.MoveOnAsync(refinement.Id);
+
+    Assert.True(outcome.Accepted);
+    Assert.Equal(2, refinement.Answers.Clarifications.Count(c => c.IsOpen));
+    Assert.Contains("Which rules must hold?", refinement.Messages[^1].Text);
+  }
+
+  [Fact]
+  public async Task MoveOnAsync_WhenNoRoundIsOpen_ShouldRefuseAndAskNothing()
+  {
+    var refinement = await Service.StartAsync("ACME-102", DemoHarness.User);
+
+    var (after, outcome) = await Service.MoveOnAsync(refinement.Id);
+
+    Assert.False(outcome.Accepted);
+    Assert.Equal(refinement.Messages.Count, after.Messages.Count);
+  }
+
+  [Fact]
+  public async Task ResolveOpenQuestionAsync_WhenStillGrilling_ShouldRefuse()
+  {
+    var refinement = await Service.StartAsync("ACME-101", DemoHarness.User);
+
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.ResolveOpenQuestionAsync(refinement.Id, 0, "Yes"));
+
+    Assert.Equal("Only a draft's open questions can be answered.", refused.Message);
+  }
+
+  [Theory]
+  [InlineData(5, "Yes")]
+  [InlineData(0, "  ")]
+  public async Task ResolveOpenQuestionAsync_WhenTheQuestionOrAnswerIsMissing_ShouldRefuse(int index, string answer)
+  {
+    var draft = await DraftAsync("ACME-101");
+
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.ResolveOpenQuestionAsync(draft.Id, index, answer));
+
+    Assert.StartsWith("Write an answer to an open question", refused.Message);
+  }
+
+  [Fact]
+  public async Task ResolveOpenQuestionAsync_WhenTheQuestionIsAlreadyAnswered_ShouldRefuse()
+  {
+    var refinement = await Service.StartAsync("ACME-101", DemoHarness.User);
+    while (refinement.Step != RefinementStep.Done)
+    {
+      (refinement, _) = await Service.ReplyAsync(refinement.Id, refinement.Suggestion);
+    }
+
+    Assert.False(refinement.Answers.Clarifications[0].IsOpen);
+
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.ResolveOpenQuestionAsync(refinement.Id, 0, "No"));
+
+    Assert.StartsWith("Write an answer to an open question", refused.Message);
+  }
 }
