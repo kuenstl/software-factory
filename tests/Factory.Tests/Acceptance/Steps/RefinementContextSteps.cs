@@ -161,6 +161,6 @@ public sealed partial class RefinementSteps
   public async Task ThenTheAuditLogRecordsTheIssue(string user)
   {
     var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
-    Assert.Contains(entries, e => e.Actor == user && e.Action == "jira.issue" && e.Target == "ACME");
+    Assert.Contains(entries, e => e.Actor == user && e.Action == "issues.create" && e.Target == "ACME");
   }
 }

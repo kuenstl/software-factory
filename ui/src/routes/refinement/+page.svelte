@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { page } from '$app/state';
+  import { trackerName } from '#lib/tracker.ts';
+  // Jira or GitHub Issues (REQ-039).
+  const tracker = $derived(trackerName(page.data.me));
   import { base } from '#lib/paths.ts';
   import { refinementAction, refinementLabel, tally } from '#lib/format.ts';
   import type { PageData } from './$types';
@@ -14,7 +18,7 @@
     <h1>Refine</h1>
     <span class="tally">{tally(open, 'to refine', 'to refine')}</span>
   </div>
-  <p class="lead">Turn a Jira ticket, or a new idea, into an approved spec, hidden scenarios and agent-sized sub-tasks. The agent asks before it writes.</p>
+  <p class="lead">Turn a {tracker} ticket, or a new idea, into an approved spec, hidden scenarios and agent-sized sub-tasks. The agent asks before it writes.</p>
   <div class="actions">
     <a class="button" id="new-feature" href="{base()}/refinement/new">New feature</a>
   </div>
@@ -24,7 +28,7 @@
   <section aria-labelledby="features-heading">
     <div class="section-head">
       <h2 id="features-heading">New features</h2>
-      <span class="tally">{tally(data.features.length, 'not in Jira yet', 'not in Jira yet')}</span>
+      <span class="tally">{tally(data.features.length, `not in ${tracker} yet`, `not in ${tracker} yet`)}</span>
     </div>
     <div class="table-wrap">
       <table class="table stack" id="new-features">

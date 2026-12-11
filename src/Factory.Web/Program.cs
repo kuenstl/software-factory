@@ -31,7 +31,7 @@ builder.Services.AddFactoryCore(builder.Configuration, builder.Environment.Conte
 switch (mode)
 {
   case FactoryMode.Demo:
-    builder.Services.AddFactoryDemo();
+    builder.Services.AddFactoryDemo(builder.Configuration);
     break;
   case FactoryMode.Production:
     builder.Services.AddFactoryProduction(builder.Configuration);

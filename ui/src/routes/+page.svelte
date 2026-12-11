@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { page } from '$app/state';
+  import { trackerName } from '#lib/tracker.ts';
+  // Jira or GitHub Issues (REQ-039).
+  const tracker = $derived(trackerName(page.data.me));
   import { base } from '#lib/paths.ts';
   import Icon from '#lib/components/Icon.svelte';
   import { refinementName, tally } from '#lib/format.ts';
@@ -62,13 +66,13 @@
   </div>
   <div class="table-wrap">
     <table class="table stack" id="tickets">
-      <thead><tr><th>Key</th><th>Summary</th><th>Jira status</th><th>Refinement</th><th class="num">Criteria</th></tr></thead>
+      <thead><tr><th>Key</th><th>Summary</th><th>{tracker} status</th><th>Refinement</th><th class="num">Criteria</th></tr></thead>
       <tbody>
         {#each tickets as ticket (ticket.key)}
           <tr>
             <td class="key">{ticket.key}</td>
             <td>{ticket.summary}</td>
-            <td data-label="Jira">{ticket.jiraStatus}</td>
+            <td data-label={tracker}>{ticket.jiraStatus}</td>
             <td><span class="state" class:filled={ticket.refinement === 'Approved'}>{refinementName(ticket.refinement)}</span></td>
             <td class="num" data-label="Criteria">{ticket.criteria}</td>
           </tr>

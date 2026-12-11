@@ -4,6 +4,8 @@
 -->
 <script lang="ts">
   import { afterNavigate, invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
+  import { subTaskWord, trackerName } from '#lib/tracker.ts';
   import { attempt, send } from '#lib/api.ts';
   import { CONTEXT_FILE_TYPES, characterCount, issueKindOf, readContextFile } from '#lib/context.ts';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
@@ -18,6 +20,9 @@
   import { tick, untrack } from 'svelte';
 
   let { view }: { view: RefinementView } = $props();
+  // Jira or GitHub Issues (REQ-039): the words follow where the tickets live.
+  const tracker = $derived(trackerName(page.data.me));
+  const onGitHub = $derived(tracker === 'GitHub');
   const ticket = $derived(view.ticket);
   /** A new feature without its Jira issue yet (REQ-037 AC7). */
   const newFeature = $derived(view.refinement?.newFeature ?? false);
@@ -171,7 +176,9 @@
     event.preventDefault();
     const kind = referenceKind;
     if (kind === null || busy) {
-      contextProblem = 'Type a Jira key such as ACME-103, a GitHub issue such as owner/repo#12, or a GitHub issue link.';
+      contextProblem = onGitHub
+        ? 'Type a GitHub issue such as owner/repo#12 or #12, or a GitHub issue link.'
+        : 'Type a Jira key such as ACME-103, a GitHub issue such as owner/repo#12, or a GitHub issue link.';
       return;
     }
 
@@ -450,13 +457,13 @@
           {/each}
         </ul>
       {:else if !approved}
-        <p class="context-hint">Give the agent more to go by: notes or a design as a text, PDF or Word file, a related Jira issue, a GitHub issue.</p>
+        <p class="context-hint">Give the agent more to go by: notes or a design as a text, PDF or Word file, {onGitHub ? 'a related GitHub issue.' : 'a related Jira issue, a GitHub issue.'}</p>
       {/if}
       {#if !approved}
         <form class="context-add" onsubmit={addIssue}>
-          <label for="context-reference">Add a Jira or GitHub issue</label>
+          <label for="context-reference">{onGitHub ? 'Add a GitHub issue' : 'Add a Jira or GitHub issue'}</label>
           <div class="context-row">
-            <input id="context-reference" bind:value={reference} placeholder="ACME-103, owner/repo#12 or an issue link" autocomplete="off" disabled={busy} />
+            <input id="context-reference" bind:value={reference} placeholder={onGitHub ? '#12, owner/repo#12 or an issue link' : 'ACME-103, owner/repo#12 or an issue link'} autocomplete="off" disabled={busy} />
             <button class="button" type="submit" id="add-issue" disabled={busy || reference.trim() === ''}>Add issue</button>
             <input class="sr-only" type="file" id="context-file" multiple accept={CONTEXT_FILE_TYPES} bind:this={fileInput} onchange={addFiles} tabindex="-1" aria-hidden="true" />
             <button class="button quiet attach" type="button" id="add-file" disabled={busy} onclick={() => fileInput?.click()}><Icon name="paperclip" /> Add file</button>
@@ -594,11 +601,11 @@
             <Icon name="check" />
             {#if refinement.newFeature}
               <span
-                ><strong>Written to Jira:</strong> the new issue <a class="mono" href="{base()}/refinement/{encodeURIComponent(refinement.ticketKey)}">{refinement.ticketKey}</a>, the spec as
-                a comment on it and one sub-task per rule. The hidden scenarios stay in the orchestrator.</span
+                ><strong>Written to {tracker}:</strong> the new issue <a class="mono" href="{base()}/refinement/{encodeURIComponent(refinement.ticketKey)}">{refinement.ticketKey}</a>, the spec as
+                a comment on it and one {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span
               >
             {:else}
-              <span><strong>Written to Jira:</strong> the spec as a comment on {refinement.ticketKey} and one sub-task per rule. The hidden scenarios stay in the orchestrator.</span>
+              <span><strong>Written to {tracker}:</strong> the spec as a comment on {refinement.ticketKey} and one {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span>
             {/if}
           </p>
         {:else}
@@ -679,7 +686,7 @@
         {#if refinement.rules.length > 0}
           <section class="panel rules" aria-labelledby="rules-heading" id="rules">
             <h3 id="rules-heading">Rules and scenarios ({refinement.rules.length})</h3>
-            <p class="hint">Visible examples go to the agent and to Jira as feature files. Hide one or two: the factory keeps them back to check the run.</p>
+            <p class="hint">Visible examples go to the agent and to {tracker} as feature files. Hide one or two: the factory keeps them back to check the run.</p>
             <ol class="rule-list">
               {#each refinement.rules as rule, r (r)}
                 {@const visible = refinement.visibleScenarios[r]}
@@ -744,7 +751,7 @@
           {#if !approved}
             <div class="actions">
               <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve}
-                >{newFeature ? 'Approve and create in Jira' : 'Approve and write to Jira'}</button
+                >{newFeature ? `Approve and create in ${tracker}` : `Approve and write to ${tracker}`}</button
               >
               <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
               <button class="button quiet" id="send-back" disabled={busy} onclick={askSendBack}>Send back</button>
@@ -753,7 +760,7 @@
         </div>
 
         <details class="panel scenarios">
-          <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to Jira or an agent</summary>
+          <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to {tracker} or an agent</summary>
           {#each refinement.hiddenScenarios as scenario (scenario.fileName)}
             <h3 class="mono">{scenario.fileName}</h3>
             <CodeBlock path={scenario.fileName} text={scenario.content} />

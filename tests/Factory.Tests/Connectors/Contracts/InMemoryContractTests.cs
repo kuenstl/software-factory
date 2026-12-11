@@ -28,6 +28,31 @@ public sealed class InMemoryJiraContractTests : IssueTrackerContract
   }
 }
 
+/// <summary>REQ-039: the demo tickets as GitHub issues honour the same contract.</summary>
+public sealed class InMemoryGitHubIssueTrackerContractTests : IssueTrackerContract
+{
+  protected override IIssueTracker CreateTracker() => DemoData.CreateGitHubIssueTracker(new FixedTimeProvider());
+
+  protected override string Project => DemoData.GitHubIssuePrefix;
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenCalled_ShouldOpenAnIssueOfTheDefaultType()
+  {
+    var created = await CreateTracker().CreateIssueAsync("thermostat", "Frost protection", "");
+
+    Assert.Equal(("thermostat-109", "Issue", "open"), (created.Key, created.IssueType, created.Status));
+  }
+
+  [Fact]
+  public async Task GetIssueAsync_WhenTheDemoTicketHasCriteria_ShouldKeepThemAndListThemInTheBody()
+  {
+    var issue = await CreateTracker().GetIssueAsync("thermostat-101");
+
+    Assert.Equal(2, issue!.AcceptanceCriteria.Count);
+    Assert.Contains("## Acceptance criteria", issue.Description);
+  }
+}
+
 public sealed class InMemoryGitHubIssuesTests
 {
   [Fact]

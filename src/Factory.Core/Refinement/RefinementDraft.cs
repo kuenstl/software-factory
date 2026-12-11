@@ -224,13 +224,17 @@ public static class RefinementDraft
     return checks;
   }
 
-  /// <summary>The Jira comment written on approval: the spec, the visible feature files and the sub-tasks, never a hidden scenario.</summary>
-  public static string JiraComment(Domain.Refinement refinement, IReadOnlyList<string> subTaskKeys, string approvedBy)
+  /// <summary>
+  /// The comment written to the ticket on approval: the spec, the visible feature files and the sub-tasks, never a
+  /// hidden scenario. Feature files are Jira <c>{code}</c> blocks, or Markdown fences on GitHub (REQ-039).
+  /// </summary>
+  public static string JiraComment(Domain.Refinement refinement, IReadOnlyList<string> subTaskKeys, string approvedBy, bool markdown = false)
   {
+    var (open, close) = markdown ? ("```gherkin", "```") : ("{code}", "{code}");
     var lines = new List<string> { $"Spec approved by {approvedBy} in the Software Factory.", "", refinement.Spec.TrimEnd(), "" };
     foreach (var feature in refinement.VisibleScenarios)
     {
-      lines.AddRange([$"{BundleFeatures}/{feature.FileName}:", "{code}", feature.Content.TrimEnd(), "{code}", ""]);
+      lines.AddRange([$"{BundleFeatures}/{feature.FileName}:", open, feature.Content.TrimEnd(), close, ""]);
     }
 
     lines.Add("Sub-tasks:");

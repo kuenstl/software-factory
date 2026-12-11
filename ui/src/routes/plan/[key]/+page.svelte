@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { page } from '$app/state';
+  import { trackerName } from '#lib/tracker.ts';
+  // Jira or GitHub Issues (REQ-039).
+  const tracker = $derived(trackerName(page.data.me));
   import { invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
   import Icon from '#lib/components/Icon.svelte';
@@ -226,7 +230,7 @@
       </div>
       <p id="run-type">
         <strong>{runType?.description ?? plan.runType}</strong>
-        <span class="detail"><span class="mono">{plan.runType}</span>{#if fromIssueType} · from Jira type {ticket.issueType}{/if}</span>
+        <span class="detail"><span class="mono">{plan.runType}</span>{#if fromIssueType} · from {tracker} type {ticket.issueType}{/if}</span>
       </p>
       {#if !approved}
         <label for="run-type-choice">Another run type</label>

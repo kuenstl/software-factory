@@ -1,4 +1,5 @@
 using Factory.Core;
+using Factory.Core.Ports;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -27,7 +28,7 @@ public static class FactoryStartup
     var timeout = app.Services.GetRequiredService<IOptions<FactoryOptions>>().Value.StartupSyncTimeout;
     if (!await sync.TrySyncAsync(SystemActor, timeout))
     {
-      app.Logger.LogWarning("Tickets could not be synced from Jira at start: {Error}", sync.Last?.Error);
+      app.Logger.LogWarning("Tickets could not be synced from {Tracker} at start: {Error}", app.Services.GetRequiredService<IssueProject>().TrackerName, sync.Last?.Error);
     }
   }
 }

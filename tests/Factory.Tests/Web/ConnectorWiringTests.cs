@@ -136,6 +136,75 @@ public class ConnectorWiringTests
     Assert.Contains($"{key} must be an absolute https:// URL", error.Message);
   }
 
+  private static Dictionary<string, string?> GitHubIssuesSettings() => new()
+  {
+    ["Factory:IssueTracker"] = "GitHub",
+    ["Factory:Repository:Owner"] = "acme",
+    ["Factory:Repository:Name"] = "Flow.App",
+    ["Factory:Bitbucket:BaseUrl"] = "https://bitbucket.example.test",
+    ["Factory:TeamCity:BaseUrl"] = "https://teamcity.example.test",
+  };
+
+  [Fact]
+  public void AddFactoryConnectors_WhenTheIssueTrackerIsGitHub_ShouldResolveTheGitHubIssuesWithoutJiraSettings()
+  {
+    // REQ-039 AC1, AC2: no Jira settings; the key prefix is the repository's name.
+    using var services = BuildWithMirror(GitHubIssuesSettings());
+
+    Assert.IsType<GitHubIssueTracker>(services.GetRequiredService<IIssueTracker>());
+    Assert.Null(services.GetService<JiraOptions>());
+    Assert.Equal(new IssueProject(Factory.Core.IssueTrackerSystem.GitHub, "flow-app"), services.GetRequiredService<IssueProject>());
+    Assert.Equal(["bitbucket-token", "github-token", "teamcity-token"], services.GetServices<Factory.Core.Secrets.GuardedSecret>().Select(g => g.Name).Order());
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenABoardNameIsConfigured_ShouldUseItAsTheKeyPrefix()
+  {
+    var settings = GitHubIssuesSettings();
+    settings["Factory:GitHub:IssueKeyPrefix"] = "flow";
+    using var services = BuildWithMirror(settings);
+
+    Assert.Equal("flow", services.GetRequiredService<IssueProject>().Key);
+    Assert.Equal("flow", ((GitHubIssueTracker)services.GetRequiredService<IIssueTracker>()).Prefix);
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenTheIssueTrackerIsNotSet_ShouldUseTheJiraProject()
+  {
+    var settings = HttpsSettings();
+    settings["Factory:JiraProjectKey"] = "FLOW";
+    using var services = Build(settings);
+
+    Assert.Equal(new IssueProject(Factory.Core.IssueTrackerSystem.Jira, "FLOW"), services.GetRequiredService<IssueProject>());
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenGitHubIsUsed_ShouldTakeTheTokenFromTheGitHubCliByDefault()
+  {
+    // REQ-039 AC8, ADR-0053: gh's sign-in first; the stored token behind it.
+    using var services = BuildWithMirror(GitHubIssuesSettings());
+
+    Assert.IsType<GhCliSecretProvider>(services.GetRequiredService<ISecretProvider>());
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenTheTokenSourceIsTheStore_ShouldNotAskTheGitHubCli()
+  {
+    var settings = GitHubIssuesSettings();
+    settings["Factory:GitHub:TokenSource"] = "Store";
+    using var services = BuildWithMirror(settings);
+
+    Assert.IsType<StaticSecrets>(services.GetRequiredService<ISecretProvider>());
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenGitHubIsNotUsed_ShouldLeaveTheSecretProviderAlone()
+  {
+    using var services = Build(HttpsSettings());
+
+    Assert.IsType<StaticSecrets>(services.GetRequiredService<ISecretProvider>());
+  }
+
   private static Dictionary<string, string?> ActionsSettings() => new()
   {
     ["Factory:BuildServer"] = "GitHubActions",

@@ -10,8 +10,10 @@
 `Production` (REQ-031, ADR-0033) starts only with `Factory:Hosting=Desktop` or `Server`,
 `Factory:Secrets=Protected` and the Copilot SDK or the Claude executor on, and without the
 build-agent executor behind a desktop backend. Otherwise the start stops and names
-every problem. A Jira that does not answer at start does not stop it: the health
-page shows why the ticket sync failed.
+every problem. A Jira (or GitHub, `Factory:IssueTracker`, REQ-039) that does not answer at start
+does not stop it: the health page shows why the ticket sync failed. The GitHub token comes from
+the GitHub CLI's sign-in of the account the backend runs as, else from the store; a server
+uses the store only (`Factory:GitHub:TokenSource=Store`, ADR-0053).
 
 ## Hostings (ADR-0030)
 

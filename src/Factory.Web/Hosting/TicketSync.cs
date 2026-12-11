@@ -5,21 +5,20 @@ using Factory.Core.Ports;
 using Factory.Core.Secrets;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
 
 /// <summary>
-/// Copies the configured Jira project's issues into the local
-/// <see cref="Ticket"/> snapshots (REQ-001 AC2). Reads only; Jira stays the
+/// Copies the configured Jira project's issues, or the configured repository's GitHub issues (REQ-039),
+/// into the local <see cref="Ticket"/> snapshots (REQ-001 AC2). Reads only; the tracker stays the
 /// source of truth.
 /// </summary>
 public sealed class TicketSync(
-  IIssueTracker jira,
+  IIssueTracker issues,
   IDbContextFactory<FactoryDbContext> contexts,
   IAuditLog audit,
   TimeProvider time,
-  IOptions<FactoryOptions> options)
+  IssueProject project)
 {
   public const string AuditAction = "tickets.sync";
 
@@ -48,9 +47,9 @@ public sealed class TicketSync(
     }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested && limit.IsCancellationRequested)
     {
-      return Failed($"Jira did not answer within {timeout!.Value.TotalSeconds:0.##} s");
+      return Failed($"{project.TrackerName} did not answer within {timeout!.Value.TotalSeconds:0.##} s");
     }
-    catch (Exception e) when (!ct.IsCancellationRequested && IsJiraOrTokenProblem(e))
+    catch (Exception e) when (!ct.IsCancellationRequested && IsTrackerOrTokenProblem(e))
     {
       // The messages name the system, the status and the secret, never a token.
       return Failed(e.Message);
@@ -58,7 +57,7 @@ public sealed class TicketSync(
   }
 
   /// <summary>What a sync may run into that is not the factory's fault.</summary>
-  private static bool IsJiraOrTokenProblem(Exception e) =>
+  private static bool IsTrackerOrTokenProblem(Exception e) =>
     e is ConnectorException or HttpRequestException or KeyNotFoundException
       or SecretNotFoundException or SecretUnreadableException
       // HttpClient's own timeout.
@@ -73,12 +72,12 @@ public sealed class TicketSync(
   /// <returns>The number of tickets synced.</returns>
   public async Task<int> SyncAsync(string actor, CancellationToken ct = default)
   {
-    var projectKey = options.Value.JiraProjectKey;
-    var issues = await jira.ListIssuesAsync(projectKey, ct);
+    var projectKey = project.Key;
+    var listed = await issues.ListIssuesAsync(projectKey, ct);
     await using var db = await contexts.CreateDbContextAsync(ct);
     var existing = await db.Tickets.ToDictionaryAsync(t => t.Key, ct);
     var now = time.GetUtcNow();
-    var tickets = issues.Where(i => i.IssueType != "Sub-task").ToList();
+    var tickets = listed.Where(i => i.IssueType != "Sub-task").ToList();
     foreach (var issue in tickets)
     {
       if (!existing.TryGetValue(issue.Key, out var ticket))
@@ -96,7 +95,7 @@ public sealed class TicketSync(
     }
 
     await db.SaveChangesAsync(ct);
-    await audit.RecordAsync(actor, AuditAction, projectKey, $"{tickets.Count} tickets synced from Jira", ct);
+    await audit.RecordAsync(actor, AuditAction, projectKey, $"{tickets.Count} tickets synced from {project.TrackerName}", ct);
     Last = new TicketSyncStatus(now, tickets.Count, null);
     return tickets.Count;
   }

@@ -149,9 +149,37 @@ project in `appsettings.json` next to the backend, environment variables (`Facto
 }
 ```
 
+### Tickets from GitHub issues, signed in with the GitHub CLI (REQ-039)
+
+A team on GitHub sets `"IssueTracker": "GitHub"` (and usually `"SourceControl": "GitHub"`) and
+leaves out `JiraProjectKey` and `Jira`. The repository's issues become the tickets, keyed after
+a board name or the repository's name:
+
+```json
+{
+  "Factory": {
+    "IssueTracker": "GitHub",
+    "SourceControl": "GitHub",
+    "Repository": { "Owner": "acme", "Name": "flow" },
+    "GitHub": { "IssueKeyPrefix": "flow", "FeatureIssueType": "Feature" }
+  }
+}
+```
+
+Issue `#42` is then the ticket `flow-42`; sub-tasks become sub-issues, acceptance criteria are
+the list under an "Acceptance criteria" heading of the issue. No GitHub token needs storing: the
+backend asks the GitHub CLI (`gh auth token`) of the person it runs as, so sign in once with
+
+```bash
+gh auth login
+```
+
+When `gh` is not installed or not signed in, a stored `github-token` is used. Set
+`"GitHub": { "TokenSource": "Store" }` to use only the stored token (a server does, ADR-0053).
+
 A setup that would half work stops the start, naming every problem: laptop hosting,
 environment secrets, neither the Copilot nor the Claude executor (`"Claude": { "Enabled": true }` works in place of Copilot, ADR-0039), or the build-agent executor on a desktop backend
-(ADR-0033). The health page shows whether the tickets were synced from Jira at start,
+(ADR-0033). The health page shows whether the tickets were synced from Jira (or GitHub) at start,
 and if not, why.
 
 ## Prerequisites on a dev PC, by role

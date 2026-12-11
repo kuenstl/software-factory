@@ -38,9 +38,10 @@ export function setupChecks(health: Health): SetupCheck[] {
   const sync = health.ticketSync;
   const night = health.night;
   const executors = health.executors.map(executorName);
+  const tracker = health.issueTracker === 'GitHub' ? 'GitHub' : 'Jira';
   return [
     {
-      name: 'Tickets from Jira',
+      name: `Tickets from ${tracker}`,
       state: sync === null ? 'todo' : sync.error === null ? 'done' : 'problem',
       detail:
         sync === null
@@ -53,7 +54,9 @@ export function setupChecks(health: Health): SetupCheck[] {
           ? ['Tickets are synced when the backend starts: restart it once the setup is done.']
           : sync.error === null
             ? null
-            : ['Check the Jira address and its token (', { code: 'secrets set jira-token' }, '), then restart the backend.']
+            : tracker === 'GitHub'
+              ? ['Check the repository and the GitHub sign-in (', { code: 'gh auth login' }, ' or ', { code: 'secrets set github-token' }, '), then restart the backend.']
+              : ['Check the Jira address and its token (', { code: 'secrets set jira-token' }, '), then restart the backend.']
     },
     {
       name: 'Factory configuration',
@@ -100,7 +103,7 @@ const STAGE_TASKS: Readonly<Record<number, string>> = {
 
 /** When a stage has something for a person, for a stage that has nothing yet. */
 const STAGE_OPENS: Readonly<Record<number, string>> = {
-  1: 'Opens when Jira has a ticket for the factory.',
+  1: 'Opens when the issue tracker has a ticket for the factory.',
   2: 'Opens when a spec is approved.',
   3: 'Opens when runs are started.',
   4: 'Opens when a run has opened a pull request.'

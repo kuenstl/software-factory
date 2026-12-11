@@ -132,9 +132,21 @@ public static class FactoryServiceCollectionExtensions
   /// Demo mode (REQ-001): every external system is an in-memory fake; the executors are the
   /// <see cref="FakeExecutor"/> and the BuildAgentExecutor against the fake TeamCity.
   /// </summary>
-  public static IServiceCollection AddFactoryDemo(this IServiceCollection services)
+  public static IServiceCollection AddFactoryDemo(this IServiceCollection services, IConfiguration configuration)
   {
-    services.AddSingleton<IIssueTracker>(sp => DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()));
+    // The tickets: the demo Jira project ACME, or the demo repository's GitHub issues (REQ-039).
+    var issueTracker = Bind<FactoryOptions>(configuration, FactoryOptions.Section).IssueTracker;
+    if (issueTracker == IssueTrackerSystem.GitHub)
+    {
+      services.AddSingleton(new IssueProject(IssueTrackerSystem.GitHub, DemoData.GitHubIssuePrefix));
+      services.AddSingleton<IIssueTracker>(sp => DemoData.CreateGitHubIssueTracker(sp.GetRequiredService<TimeProvider>()));
+    }
+    else
+    {
+      services.AddSingleton(sp => new IssueProject(IssueTrackerSystem.Jira, sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<FactoryOptions>>().Value.JiraProjectKey));
+      services.AddSingleton<IIssueTracker>(sp => DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()));
+    }
+
     // GitHub issues as refinement context (REQ-037).
     services.AddSingleton<IGitHubIssues>(DemoData.CreateGitHubIssues());
     services.AddSingleton<ISourceControl>(sp => DemoData.CreateBitbucket(sp.GetRequiredService<TimeProvider>()));
@@ -189,7 +201,8 @@ public static class FactoryServiceCollectionExtensions
   }
 
   /// <summary>
-  /// The real Jira DC client (REQ-015), the source control client that <c>Factory:SourceControl</c> names
+  /// The issue tracker that <c>Factory:IssueTracker</c> names (Jira DC from <c>Factory:Jira</c>, REQ-015, or the
+  /// repository's GitHub issues, REQ-039), the source control client that <c>Factory:SourceControl</c> names
   /// (Bitbucket DC from <c>Factory:Bitbucket</c>, or GitHub from <c>Factory:GitHub</c>, REQ-032) and the
   /// build server that <c>Factory:BuildServer</c> names (TeamCity from <c>Factory:TeamCity</c>, or GitHub
   /// Actions from <c>Factory:GitHub</c>, REQ-033). Only the named systems are bound and validated. Tokens
@@ -198,23 +211,15 @@ public static class FactoryServiceCollectionExtensions
   /// </summary>
   public static IServiceCollection AddFactoryConnectors(this IServiceCollection services, IConfiguration configuration)
   {
-    var jira = Bind<JiraOptions>(configuration, JiraOptions.Section);
-    // Validated now, so a wrong or non-HTTPS URL stops the start instead of the first night run.
-    var jiraUri = jira.BaseUri("Jira");
-    services.AddSingleton(jira);
-    services.AddSingleton(new GuardedSecret(jira.TokenSecret));
-    services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
-      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
-      .RedactLoggedHeaders(_ => true);
-    services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
-
     var factory = Bind<FactoryOptions>(configuration, FactoryOptions.Section);
     var repo = new RepositoryRef(factory.Repository.Owner, factory.Repository.Name);
-    var usesGitHub = factory.SourceControl == SourceControlSystem.GitHub || factory.BuildServer == BuildServerSystem.GitHubActions;
+    var usesGitHub = factory.SourceControl == SourceControlSystem.GitHub || factory.BuildServer == BuildServerSystem.GitHubActions
+      || factory.IssueTracker == IssueTrackerSystem.GitHub;
     var github = Bind<GitHubOptions>(configuration, GitHubOptions.Section);
     if (usesGitHub)
     {
       var githubUri = github.BaseUri("GitHub");
+      github.GitUri();
       services.AddSingleton(github);
       services.AddSingleton(new GuardedSecret(github.TokenSecret));
       services.AddHttpClient(GitHubHttpClient, http => http.BaseAddress = githubUri)
@@ -222,6 +227,23 @@ public static class FactoryServiceCollectionExtensions
         .RedactLoggedHeaders(_ => true);
       // GitHub issues as refinement context (REQ-037), with the same token.
       services.AddTransient<IGitHubIssues>(sp => new GitHubIssuesClient(GitHubHttp(sp), github));
+      if (github.TokenSource == GitHubTokenSource.GhCli)
+      {
+        // The token from the GitHub CLI's sign-in, else the stored one (REQ-039 AC8, ADR-0053).
+        DecorateSecretProvider(services, (sp, inner) => new GhCliSecretProvider(inner, github, sp.GetService<TimeProvider>() ?? TimeProvider.System));
+      }
+    }
+
+    if (factory.IssueTracker == IssueTrackerSystem.GitHub)
+    {
+      // The repository's issues are the tickets (REQ-039); no Jira settings are needed.
+      var prefix = GitHubIssueKeys.Prefix(github, repo.Slug);
+      services.AddSingleton(new IssueProject(IssueTrackerSystem.GitHub, prefix));
+      services.AddTransient<IIssueTracker>(sp => new GitHubIssueTracker(GitHubHttp(sp), github, repo));
+    }
+    else
+    {
+      AddJira(services, Bind<JiraOptions>(configuration, JiraOptions.Section), factory.JiraProjectKey);
     }
 
     if (factory.SourceControl == SourceControlSystem.GitHub)
@@ -259,6 +281,34 @@ public static class FactoryServiceCollectionExtensions
   private const string GitHubHttpClient = "github";
 
   private static HttpClient GitHubHttp(IServiceProvider sp) => sp.GetRequiredService<IHttpClientFactory>().CreateClient(GitHubHttpClient);
+
+  private static void AddJira(IServiceCollection services, JiraOptions jira, string projectKey)
+  {
+    // Validated now, so a wrong or non-HTTPS URL stops the start instead of the first night run.
+    var jiraUri = jira.BaseUri("Jira");
+    services.AddSingleton(jira);
+    services.AddSingleton(new GuardedSecret(jira.TokenSecret));
+    services.AddSingleton(new IssueProject(IssueTrackerSystem.Jira, projectKey));
+    services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
+      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
+      .RedactLoggedHeaders(_ => true);
+    services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
+  }
+
+  /// <summary>Wraps the registered <see cref="ISecretProvider"/> (the last registration wins) in <paramref name="wrap"/>.</summary>
+  private static void DecorateSecretProvider(IServiceCollection services, Func<IServiceProvider, ISecretProvider, ISecretProvider> wrap)
+  {
+    var registered = services.LastOrDefault(d => d.ServiceType == typeof(ISecretProvider));
+    if (registered is null)
+    {
+      return;
+    }
+
+    ISecretProvider Inner(IServiceProvider sp) =>
+      registered.ImplementationInstance as ISecretProvider
+      ?? (registered.ImplementationFactory is { } factory ? (ISecretProvider)factory(sp) : (ISecretProvider)ActivatorUtilities.CreateInstance(sp, registered.ImplementationType!));
+    services.Replace(ServiceDescriptor.Singleton(sp => wrap(sp, Inner(sp))));
+  }
 
   private static void AddTeamCity(IServiceCollection services, TeamCityOptions teamCity)
   {

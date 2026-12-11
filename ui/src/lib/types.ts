@@ -10,6 +10,8 @@ export type RunStatus = 'Planned' | 'Running' | 'Succeeded' | 'Failed' | 'Reject
 export interface Me {
   user: string;
   mode: string;
+  /** Where the tickets live: `Jira` or `GitHub` (REQ-039); missing from an older backend. */
+  issueTracker?: 'Jira' | 'GitHub';
 }
 
 export interface Overview {
@@ -55,7 +57,10 @@ export interface NightWindow {
 
 export interface Health {
   mode: string;
-  jira: string;
+  /** `Jira` or `GitHub` (REQ-039). */
+  issueTracker: string;
+  /** The issue tracker's client and the project or repository the tickets come from. */
+  tickets: string;
   sourceControl: string;
   buildServer: string;
   executors: string[];
@@ -66,9 +71,11 @@ export interface Health {
   runTypes: string[];
   night: NightWindow | null;
   ticketSync: TicketSyncStatus | null;
+  /** Where the GitHub token came from (`gh` or the stored secret), or null without GitHub (ADR-0053). */
+  gitHubToken?: string | null;
 }
 
-/** How the last ticket sync from Jira ended (REQ-031 AC5): a count, or the error that stopped it. */
+/** How the last ticket sync from Jira or GitHub ended (REQ-031 AC5): a count, or the error that stopped it. */
 export interface TicketSyncStatus {
   at: string;
   tickets: number | null;

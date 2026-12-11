@@ -1,0 +1,34 @@
+{
+  "id": 2101,
+  "node_id": "I_kwDOexample42",
+  "url": "https://api.github.com/repos/acme/thermostat/issues/42",
+  "number": 42,
+  "state": "open",
+  "title": "Night mode lowers the target temperature",
+  "body": "At night the thermostat should save energy.\n\n## Acceptance criteria\n\n- [ ] Between 22:00 and 06:00 the target is 3 °C lower\n- [x] Outside those hours the set target applies\n\n## Notes\n\n- not a criterion",
+  "user": {
+    "login": "lena",
+    "id": 7
+  },
+  "labels": [
+    {
+      "id": 1,
+      "name": "enhancement"
+    }
+  ],
+  "type": {
+    "id": 11,
+    "node_id": "IT_kwDOexample",
+    "name": "Feature",
+    "description": "A new feature",
+    "color": "blue",
+    "is_enabled": true
+  },
+  "parent_issue_url": null,
+  "sub_issues_summary": {
+    "total": 1,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "created_at": "2026-11-01T09:00:00Z"
+}

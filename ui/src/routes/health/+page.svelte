@@ -21,12 +21,15 @@
     <table class="table keyed" id="wiring">
       <tbody>
         <tr><th>Mode</th><td>{health.mode}</td></tr>
-        <tr><th>Jira</th><td>{health.jira}</td></tr>
+        <tr><th>Issue tracker</th><td>{health.issueTracker}: {health.tickets}</td></tr>
         <tr><th>Source control</th><td>{health.sourceControl}</td></tr>
         <tr><th>Build server</th><td>{health.buildServer}</td></tr>
         <tr><th>Executors</th><td>{health.executors.join(', ')}</td></tr>
+        {#if health.gitHubToken}
+          <tr><th>GitHub token</th><td id="github-token">{health.gitHubToken}</td></tr>
+        {/if}
         <tr>
-          <th>Tickets from Jira</th>
+          <th>Tickets from {health.issueTracker}</th>
           <td id="ticket-sync">
             {#if health.ticketSync?.error}
               <span class="state bad">Not synced</span>

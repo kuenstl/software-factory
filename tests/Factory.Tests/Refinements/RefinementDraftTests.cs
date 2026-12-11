@@ -165,4 +165,14 @@ public class RefinementDraftTests
     Assert.DoesNotContain("05:59", comment);
     Assert.Contains("Hidden acceptance scenarios: 1, kept in the orchestrator.", comment);
   }
+
+  [Fact]
+  public void JiraComment_WhenTheTicketIsAGitHubIssue_ShouldWriteTheFeatureFilesAsMarkdownCodeBlocks()
+  {
+    // REQ-039 AC5: GitHub renders Markdown, not Jira's {code} blocks.
+    var comment = RefinementDraft.JiraComment(Drafted(), ["thermostat-109"], "demo.developer", markdown: true);
+
+    Assert.Contains("features/acme-101-the-target-is-lowered-at-night.feature:\n```gherkin\n@ACME-101\nFeature:", comment);
+    Assert.DoesNotContain("{code}", comment);
+  }
 }

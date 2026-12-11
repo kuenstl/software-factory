@@ -20,19 +20,7 @@ public sealed class GitHubIssuesClient(HttpClient http, GitHubOptions options) :
     }
 
     var issue = await RestCalls.ReadAsync<GitHubIssueDto>(response, GitHubClient.SystemName, ct);
-    var comments = new List<IssueComment>();
-    for (var page = 1; ; page++)
-    {
-      var request = GitHubRest.Request(options, HttpMethod.Get, $"{path}/comments?per_page={options.PageSize}&page={page}");
-      var entries = await RestCalls.ReadAsync<List<GitHubComment>>(
-        await RestCalls.SendAsync(http, request, GitHubClient.SystemName, $"Issue {repository}#{number}", ct), GitHubClient.SystemName, ct);
-      comments.AddRange(entries.Select(c => new IssueComment(c.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), c.User?.Login ?? "", c.Body, c.CreatedAt)));
-      if (entries.Count < options.PageSize)
-      {
-        break;
-      }
-    }
-
+    var comments = await GitHubRest.CommentsAsync(http, options, path, $"Issue {repository}#{number}", ct);
     return new GitHubIssue(repository, issue.Number, issue.Title, issue.Body ?? "", issue.State, comments);
   }
 }

@@ -237,6 +237,40 @@ public sealed class BundleValidatorTests : IDisposable
   }
 
   [Theory]
+  [InlineData("ACME-101")]
+  [InlineData("flow-42")]
+  [InlineData("software-factory-7")]
+  public async Task Write_WhenTheKeyIsAJiraOrGitHubTicketKey_ShouldWriteTheBundle(string key)
+  {
+    // REQ-039: GitHub issues are tickets named after the board or repository.
+    using var config = new FactoryConfigCopy();
+    var factory = (await config.LoadAsync()).RequireValid();
+    var ticket = DemoSpecs.TicketOf("ACME-101");
+    ticket.Key = key;
+
+    var bundle = BundleBuilder.Write(Path.Combine(_temp.Path, "b"), DemoSpecs.Acme101Request(1) with { Ticket = ticket }, factory);
+
+    Assert.Equal(key, bundle.Manifest.TicketKey);
+  }
+
+  [Theory]
+  [InlineData("../x-1")]
+  [InlineData("flow-")]
+  [InlineData("flow 42")]
+  [InlineData("-1")]
+  [InlineData("flow-0")]
+  [InlineData("flow--1")]
+  public async Task Write_WhenTheKeyIsNoTicketKey_ShouldThrow(string key)
+  {
+    using var config = new FactoryConfigCopy();
+    var factory = (await config.LoadAsync()).RequireValid();
+    var ticket = DemoSpecs.TicketOf("ACME-101");
+    ticket.Key = key;
+
+    Assert.Throws<ArgumentException>(() => BundleBuilder.Write(Path.Combine(_temp.Path, "b"), DemoSpecs.Acme101Request(1) with { Ticket = ticket }, factory));
+  }
+
+  [Theory]
   [InlineData("../escape.feature")]
   [InlineData("sub/night.feature")]
   [InlineData("night.md")]

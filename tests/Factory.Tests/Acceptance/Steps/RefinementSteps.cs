@@ -304,8 +304,8 @@ public sealed partial class RefinementSteps(DemoContext demo)
     var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
     var actions = entries.Where(e => e.Actor == user).Select(e => e.Action).ToList();
     Assert.Contains("refinement.approve", actions);
-    Assert.Contains("jira.comment", actions);
-    Assert.Equal(2, actions.Count(a => a == "jira.subtask"));
+    Assert.Contains("issues.comment", actions);
+    Assert.Equal(2, actions.Count(a => a == "issues.subtask"));
   }
 
   [Then(@"^(ACME-\d+) waits for ""(.+)""$")]

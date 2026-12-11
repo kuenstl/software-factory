@@ -83,13 +83,13 @@ public sealed class DemoPlanningAgent : IPlanningAgent
   };
 
   public Task<string> ResearchAsync(PlanningPrompt prompt, CancellationToken ct = default) =>
-    Task.FromResult(Demo.TryGetValue(prompt.Ticket.Key, out var curated)
+    Task.FromResult(Demo.TryGetValue(DemoTickets.Curated(prompt.Ticket.Key), out var curated)
       ? curated.Research.Trim()
       : "- No research for this ticket in demo mode: name the files of each task before approving.");
 
   public Task<PlanProposal> PlanAsync(PlanningPrompt prompt, string research, CancellationToken ct = default)
   {
-    if (Demo.TryGetValue(prompt.Ticket.Key, out var curated) && curated.Tasks.SelectMany(t => t.Rules).All(r => r <= prompt.Rules.Count))
+    if (Demo.TryGetValue(DemoTickets.Curated(prompt.Ticket.Key), out var curated) && curated.Tasks.SelectMany(t => t.Rules).All(r => r <= prompt.Rules.Count))
     {
       return Task.FromResult(new PlanProposal(curated.Tasks.Select(Copy).ToList(), curated.Risks, curated.Rollback, curated.OutOfScope, []));
     }

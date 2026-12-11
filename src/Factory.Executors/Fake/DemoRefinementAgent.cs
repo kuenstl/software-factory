@@ -70,13 +70,13 @@ public sealed class DemoRefinementAgent : IRefinementAgent
   {
     var ticket = prompt.Ticket;
     if (prompt.MayGrill
-        && Rounds.TryGetValue((ticket.Key, prompt.Step), out var round)
+        && Rounds.TryGetValue((DemoTickets.Curated(ticket.Key), prompt.Step), out var round)
         && !prompt.Answers.Clarifications.Any(c => c.Step == prompt.Step))
     {
       return Task.FromResult(new AgentTurn("", "", round));
     }
 
-    Demo.TryGetValue(ticket.Key, out var curated);
+    Demo.TryGetValue(DemoTickets.Curated(ticket.Key), out var curated);
     var newFeature = prompt.NewFeature;
     var turn = prompt.Step switch
     {

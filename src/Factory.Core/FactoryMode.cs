@@ -87,8 +87,15 @@ public class FactoryOptions
   /// <summary>Whether the night scheduler ticks on its own (REQ-004). Tests turn it off and tick by hand.</summary>
   public bool SchedulerEnabled { get; set; } = true;
 
-  /// <summary>The Jira project whose tickets the factory works on.</summary>
+  /// <summary>The Jira project whose tickets the factory works on (only with <see cref="IssueTrackerSystem.Jira"/>).</summary>
   public string JiraProjectKey { get; set; } = "ACME";
+
+  /// <summary>
+  /// Where the tickets live (REQ-039): <see cref="IssueTrackerSystem.Jira"/> (default, <c>Factory:Jira</c>)
+  /// or <see cref="IssueTrackerSystem.GitHub"/> (the issues of <c>Factory:Repository</c>, <c>Factory:GitHub</c>).
+  /// Demo mode uses the matching in-memory fake.
+  /// </summary>
+  public IssueTrackerSystem IssueTracker { get; set; } = IssueTrackerSystem.Jira;
 
   /// <summary>
   /// Where the repository the agents change is hosted (REQ-032): <see cref="SourceControlSystem.Bitbucket"/>
@@ -115,6 +122,16 @@ public class FactoryOptions
 
   /// <summary>The user name signed in in demo mode.</summary>
   public string DemoUser { get; set; } = "demo.developer";
+}
+
+/// <summary>The systems that can hold the tickets (<c>Factory:IssueTracker</c>, REQ-039).</summary>
+public enum IssueTrackerSystem
+{
+  /// <summary>Jira Data Center (REQ-015).</summary>
+  Jira,
+
+  /// <summary>GitHub Issues of the configured repository, on github.com or GitHub Enterprise Server.</summary>
+  GitHub,
 }
 
 /// <summary>The systems that can host the repository the agents change (<c>Factory:SourceControl</c>, REQ-032).</summary>

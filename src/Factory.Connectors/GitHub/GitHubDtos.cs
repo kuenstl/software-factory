@@ -36,7 +36,27 @@ internal sealed record GitHubNewReviewComment(
 
 internal sealed record GitHubComment(long Id, string Body, GitHubUser? User, [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
 
-internal sealed record GitHubIssueDto(int Number, string Title, string? Body, string State);
+internal sealed record GitHubIssueType(string Name);
+
+internal sealed record GitHubIssueDto(
+  int Number,
+  string Title,
+  string? Body,
+  string State,
+  long Id = 0,
+  GitHubIssueType? Type = null,
+  [property: JsonPropertyName("parent_issue_url")] string? ParentIssueUrl = null,
+  [property: JsonPropertyName("pull_request")] System.Text.Json.JsonElement? PullRequest = null)
+{
+  /// <summary>"GitHub's REST API considers every pull request an issue"; those carry a <c>pull_request</c> key.</summary>
+  public bool IsPullRequest => PullRequest is { ValueKind: not System.Text.Json.JsonValueKind.Null and not System.Text.Json.JsonValueKind.Undefined };
+}
+
+internal sealed record GitHubNewIssue(
+  string Title,
+  string Body,
+  string? Type = null,
+  [property: JsonPropertyName("parent_issue_id")] long? ParentIssueId = null);
 
 internal sealed record GitHubDispatch(string Ref, Dictionary<string, string> Inputs);
 

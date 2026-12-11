@@ -87,6 +87,9 @@ $values = [ordered]@{
 foreach ($name in $values.Keys) {
   $factory | Add-Member -NotePropertyName $name -NotePropertyValue $values[$name] -Force
 }
+# A service account has no GitHub CLI sign-in: the GitHub token comes from the store only (REQ-039, ADR-0053).
+if (-not $factory.PSObject.Properties['GitHub']) { $factory | Add-Member -NotePropertyName GitHub -NotePropertyValue ([pscustomobject]@{}) }
+$factory.GitHub | Add-Member -NotePropertyName TokenSource -NotePropertyValue 'Store' -Force
 $settings | ConvertTo-Json -Depth 10 | Set-Content -Path $settingsFile -Encoding UTF8
 
 # 4. The service under the gMSA, which has no password to give.

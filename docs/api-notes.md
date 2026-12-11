@@ -141,7 +141,8 @@ Gaps:
 - **UNVERIFIED:** git over HTTPS with the Basic header against a live GitHub; it is the documented
   user name/password pair in header form.
 - The token needs the `Contents` (read and write) and `Pull requests` (read and write) permissions,
-  and `Issues` (read) to add GitHub issues as refinement context (REQ-037).
+  and `Issues` (read) to add GitHub issues as refinement context (REQ-037), read and write when the
+  issues are the tickets (REQ-039).
 
 ### GitHub issues as refinement context (`GitHubIssuesClient`, REQ-037)
 
@@ -159,6 +160,38 @@ Gaps:
 - **UNVERIFIED:** the status codes of "Get an issue" (301 for a transferred issue, 410 for a deleted
   one) come from a summary of the page, not its verbatim text. 410 is read as an error.
 - **UNVERIFIED:** the fine-grained permission (`Issues`, read) is not stated on these pages.
+
+### GitHub Issues as the issue tracker (`GitHubIssueTracker`, REQ-039)
+
+Read on 2026-12-11 from docs.github.com (`rest/issues/issues` "List repository issues" and "Create an
+issue", `rest/issues/sub-issues`, `rest/issues/comments#create-an-issue-comment`, API version
+2026-03-10); not tried against a live GitHub. Same base URL, headers and token as `GitHubClient`.
+Issue `n` is the ticket `<prefix>-n` (`GitHubIssueKeys`).
+
+| Port method | Call | Notes |
+| --- | --- | --- |
+| `ListIssuesAsync` | `GET /repos/{o}/{r}/issues?state&sort=created&direction=asc&per_page&page` → `[{id, number, title, body?, state, type?, parent_issue_url?, pull_request?}]` | "Only open issues will be listed" by default (`state`: `open`, `closed`, `all`); "You can identify pull requests by the pull_request key"; `type` is an Issue Type object with `name`; `parent_issue_url` is "string or null, format: uri" |
+| `GetIssueAsync` | `GET /repos/{o}/{r}/issues/{n}`, comments as for refinement context; 404 → `null` | a pull request reads as `null` |
+| `AddCommentAsync` | `POST /repos/{o}/{r}/issues/{n}/comments` `{body}` → 201 `{id, body, user?, created_at}` | "This endpoint triggers notifications" |
+| `CreateIssueAsync` | `POST /repos/{o}/{r}/issues` `{title, body, type?}` → 201 issue | labels, assignees, milestone and `type` are "silently dropped" without push access; 410 when issues are disabled |
+| `CreateSubTaskAsync` | `GET` the parent, then `POST /repos/{o}/{r}/issues` `{title, body, parent_issue_id}` → 201 issue | `parent_issue_id` needs triage access to both repositories |
+
+Gaps:
+- **UNVERIFIED:** `parent_issue_id` takes the parent's `id`, not its number; "Add sub-issue" says of
+  its `sub_issue_id` "The id of the sub-issue", and the factory reads both the same way.
+- **UNVERIFIED:** "Get an issue" was read only in part; that it returns `type` and
+  `parent_issue_url` as the list does is assumed. The shape `…/repos/{o}/{r}/issues/{n}` of
+  `parent_issue_url` is assumed; another shape is kept as the parent's key as it is.
+- **UNVERIFIED:** the fine-grained permission for writes (`Issues`, read and write) is not stated on these pages.
+
+### The GitHub CLI's token (`GhCliSecretProvider`, REQ-039, ADR-0053)
+
+`gh auth token [--hostname HOST] [--user USER]` "outputs the authentication token for an account on a
+given GitHub host" (`gh auth token --help`, GitHub CLI; checked on the installed CLI on 2026-12-11).
+The factory runs it without a shell, with `GH_PROMPT_DISABLED=1` and a 10 s limit, and takes a
+non-zero exit or an answer with white space as "no sign-in".
+- **UNVERIFIED:** that the OAuth token `gh auth login` stores is accepted for REST calls and as the
+  password of git over HTTPS as a personal access token is (not tried against a live GitHub).
 
 ## GitHub Actions — REST API (`GitHubActionsClient`, REQ-033)
 

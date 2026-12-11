@@ -42,9 +42,9 @@ public sealed class FakeExecutor : IExecutor
     ct.ThrowIfCancellationRequested();
     var manifest = bundle.Manifest;
     // A run type that may not write (triage, tech-debt scan, retrospective) gets no canned patch: the guard would reject it (REQ-028 AC5).
-    var patch = manifest.DeniedTools.Contains("write") ? null : LoadPatch(manifest.TicketKey, manifest.PromptVersion);
+    var patch = manifest.DeniedTools.Contains("write") ? null : LoadPatch(DemoTickets.Curated(manifest.TicketKey), manifest.PromptVersion);
     var result = patch is not null ? Succeeded(manifest, patch)
-      : LoadReport(manifest.TicketKey, manifest.RunType) is { } report ? Reported(manifest, report)
+      : LoadReport(DemoTickets.Curated(manifest.TicketKey), manifest.RunType) is { } report ? Reported(manifest, report)
       : Blocked(manifest);
     return Task.FromResult(result);
   }

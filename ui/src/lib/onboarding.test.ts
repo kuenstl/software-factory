@@ -6,7 +6,8 @@ import type { Health, Overview } from './types';
 function health(change: Partial<Health> = {}): Health {
   return {
     mode: 'Demo',
-    jira: 'InMemoryIssueTracker (project ACME)',
+    issueTracker: 'Jira',
+    tickets: 'InMemoryIssueTracker (project ACME)',
     sourceControl: 'InMemorySourceControl (ACME/thermostat)',
     buildServer: 'InMemoryBuildServer',
     executors: ['fake'],
@@ -40,6 +41,14 @@ const overview: Overview = {
 const text = (line: Line | null) => line?.map((p) => (typeof p === 'string' ? p : `\`${p.code}\``)).join('') ?? null;
 
 describe('setupChecks', () => {
+  it('setupChecks_WhenTheTicketsAreGitHubIssues_ShouldNameGitHubAndItsSignIn', () => {
+    // REQ-039: the token comes from the GitHub CLI's sign-in, else the stored github-token.
+    const [sync] = setupChecks(health({ issueTracker: 'GitHub', ticketSync: { at: '2026-12-10T07:30:00Z', tickets: null, error: 'Secret missing' } }));
+
+    expect(sync.name).toBe('Tickets from GitHub');
+    expect(text(sync.fix)).toContain('`gh auth login`');
+  });
+
   it('setupChecks_WhenTheSetupWorks_ShouldMarkEveryCheckDoneWithoutAFix', () => {
     const checks = setupChecks(health());
     expect(checks.map((c) => c.name)).toEqual(['Tickets from Jira', 'Factory configuration', 'Agent', 'Night window']);

@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { page } from '$app/state';
+  import { trackerName } from '#lib/tracker.ts';
+  // Jira or GitHub Issues (REQ-039).
+  const tracker = $derived(trackerName(page.data.me));
   import { goto } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
   import { base } from '#lib/paths.ts';
@@ -28,7 +32,7 @@
   <div class="page-title">
     <h1>New feature</h1>
   </div>
-  <p class="lead">Refine an idea that has no Jira ticket yet. The agent asks before it writes; the Jira issue is created when you approve the spec.</p>
+  <p class="lead">Refine an idea that has no {tracker} ticket yet. The agent asks before it writes; the {tracker} issue is created when you approve the spec.</p>
 </header>
 
 <form class="panel form new-feature" onsubmit={start}>

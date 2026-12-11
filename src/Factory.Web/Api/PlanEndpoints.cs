@@ -1,6 +1,7 @@
 using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Planning;
+using Factory.Core.Ports;
 using Factory.Web.Hosting;
 
 namespace Factory.Web.Api;
@@ -24,9 +25,9 @@ internal static class PlanEndpoints
       }).ToList();
     });
 
-    group.MapGet("/{key}", async (string key, TicketQueries tickets, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
+    group.MapGet("/{key}", async (string key, TicketQueries tickets, PlanningService planning, FactoryConfigSource config, IssueProject project, CancellationToken ct) =>
     {
-      var ticket = await tickets.FindAsync(key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from Jira");
+      var ticket = await tickets.FindAsync(key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from {project.TrackerName}");
       var view = await planning.FindAsync(key, ct);
       var factory = (await config.LoadAsync(ct)).RequireValid();
       var choices = RunTypeChooser.Planned(factory).Select(RunTypeChoiceDto.From).ToList();

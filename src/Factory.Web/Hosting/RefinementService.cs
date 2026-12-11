@@ -36,6 +36,7 @@ public sealed class RefinementService(
   ISourceMirror mirror,
   IScenarioBaseline baseline,
   IHostEnvironment environment,
+  IssueProject project,
   IGitHubIssues? github = null)
 {
   /// <summary>The latest refinement of a ticket, or <c>null</c>.</summary>
@@ -118,6 +119,11 @@ public sealed class RefinementService(
   /// <summary>Adds a Jira issue as context (REQ-037 AC1).</summary>
   public async Task<Refinement> AddJiraContextAsync(int id, string key, string user, CancellationToken ct = default)
   {
+    if (project.System != IssueTrackerSystem.Jira)
+    {
+      throw new RefinementRefusedException("Jira is not configured: the tickets come from GitHub issues (Factory:IssueTracker=GitHub); add a GitHub issue instead.");
+    }
+
     var issueKey = key.Trim().ToUpperInvariant();
     if (!RefinementContext.IsJiraKey(issueKey))
     {
@@ -140,6 +146,14 @@ public sealed class RefinementService(
     if (!RefinementContext.TryParseGitHub(reference, repository, out var repo, out var number))
     {
       throw new RefinementRefusedException($"\"{reference.Trim()}\" is not a GitHub issue; use owner/repo#123, #123 or the issue's address.");
+    }
+
+    if (project.System == IssueTrackerSystem.GitHub
+      && string.Equals(repo.ProjectKey, repository.ProjectKey, StringComparison.OrdinalIgnoreCase)
+      && string.Equals(repo.Slug, repository.Slug, StringComparison.OrdinalIgnoreCase)
+      && await RefinedTicketKeyAsync(id, ct) is { } ticketKey && ticketKey.Equals($"{project.Key}-{number}", StringComparison.OrdinalIgnoreCase))
+    {
+      throw new RefinementRefusedException($"{RefinementContext.GitHubReference(repo, number)} is the ticket being refined ({ticketKey}).");
     }
 
     var issue = await github.GetIssueAsync(repo, number, ct)
@@ -246,7 +260,7 @@ public sealed class RefinementService(
 
     if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null))
     {
-      throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
+      throw new RefinementRefusedException($"An approval already wrote to {project.TrackerName}; approve again to finish it.");
     }
 
     if (index < 0 || index >= refinement.Answers.Clarifications.Count || !refinement.Answers.Clarifications[index].IsOpen || answer.Trim().Length == 0)
@@ -289,7 +303,7 @@ public sealed class RefinementService(
 
     if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0))
     {
-      throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
+      throw new RefinementRefusedException($"An approval already wrote to {project.TrackerName}; approve again to finish it.");
     }
 
     if (reason.Trim().Length == 0)
@@ -405,7 +419,7 @@ public sealed class RefinementService(
     return refinement;
   }
 
-  private static void RequireEditableDraft(Refinement refinement)
+  private void RequireEditableDraft(Refinement refinement)
   {
     if (refinement.State != RefinementState.Drafted)
     {
@@ -414,7 +428,7 @@ public sealed class RefinementService(
 
     if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0))
     {
-      throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
+      throw new RefinementRefusedException($"An approval already wrote to {project.TrackerName}; approve again to finish it.");
     }
   }
 
@@ -461,7 +475,7 @@ public sealed class RefinementService(
 
     foreach (var subTask in refinement.SubTasks.Where(s => s.JiraKey is null))
     {
-      var created = await outbound.CreateJiraSubTaskAsync(user, refinement.TicketKey, subTask.Summary, subTask.Description, ct);
+      var created = await outbound.CreateTrackerSubTaskAsync(user, refinement.TicketKey, subTask.Summary, subTask.Description, ct);
       subTask.JiraKey = created.Key;
       // A new list, so EF Core sees the JSON column change.
       refinement.SubTasks = refinement.SubTasks.ToList();
@@ -471,7 +485,7 @@ public sealed class RefinementService(
     var keys = refinement.SubTasks.Select(s => s.JiraKey!).ToList();
     if (refinement.SpecCommentId is null)
     {
-      var comment = await outbound.AddJiraCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user), ct);
+      var comment = await outbound.AddTrackerCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user, markdown: project.System == IssueTrackerSystem.GitHub), ct);
       refinement.SpecCommentId = comment.Id;
       await db.SaveChangesAsync(CancellationToken.None);
     }
@@ -489,7 +503,7 @@ public sealed class RefinementService(
   private async Task CreateFeatureIssueAsync(FactoryDbContext db, Refinement refinement, string user)
   {
     var description = $"{refinement.Answers.Idea.Trim()}\n\nWhy: {refinement.Answers.Why.Trim()}\n\nRefined in the Software Factory.";
-    var issue = await outbound.CreateJiraIssueAsync(user, options.Value.JiraProjectKey, refinement.FeatureSummary, description);
+    var issue = await outbound.CreateTrackerIssueAsync(user, project.Key, refinement.FeatureSummary, description);
     refinement.TicketKey = issue.Key;
     var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Key == issue.Key);
     if (ticket is null)
@@ -527,7 +541,7 @@ public sealed class RefinementService(
   private static Ticket TicketOf(Refinement refinement) =>
     new() { Key = "", Summary = refinement.FeatureSummary, Description = refinement.FeatureDescription };
 
-  private static async Task<Ticket> TicketOfAsync(FactoryDbContext db, Refinement refinement, CancellationToken ct) =>
+  private async Task<Ticket> TicketOfAsync(FactoryDbContext db, Refinement refinement, CancellationToken ct) =>
     refinement.NewFeature && refinement.TicketKey.Length == 0 ? TicketOf(refinement) : await RequireTicketAsync(db, refinement.TicketKey, ct);
 
   /// <summary>What the audit log names: the ticket key, or the new feature.</summary>
@@ -543,9 +557,16 @@ public sealed class RefinementService(
   private static IQueryable<Refinement> Latest(FactoryDbContext db, string ticketKey) =>
     db.Refinements.Where(r => r.TicketKey == ticketKey && r.TicketKey != "").OrderByDescending(r => r.Id);
 
+  /// <summary>The key of the ticket a refinement refines; empty for a new feature not yet created.</summary>
+  private async Task<string?> RefinedTicketKeyAsync(int id, CancellationToken ct)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    return await db.Refinements.AsNoTracking().Where(r => r.Id == id).Select(r => r.TicketKey).FirstOrDefaultAsync(ct);
+  }
+
   private static async Task<Refinement> RequireAsync(FactoryDbContext db, int id, CancellationToken ct) =>
     await db.Refinements.FirstOrDefaultAsync(r => r.Id == id, ct) ?? throw new KeyNotFoundException($"Refinement {id} does not exist");
 
-  private static async Task<Ticket> RequireTicketAsync(FactoryDbContext db, string key, CancellationToken ct) =>
-    await db.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Key == key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from Jira");
+  private async Task<Ticket> RequireTicketAsync(FactoryDbContext db, string key, CancellationToken ct) =>
+    await db.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Key == key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from {project.TrackerName}");
 }

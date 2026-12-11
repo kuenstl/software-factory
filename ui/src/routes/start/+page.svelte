@@ -50,9 +50,9 @@
   </div>
   <p class="hint" id="setup-mode">
     {#if demo}
-      Demo mode: Jira, source control and the build server are in-memory fakes. Nothing leaves this machine.
+      Demo mode: {data.health.issueTracker}, source control and the build server are in-memory fakes. Nothing leaves this machine.
     {:else}
-      {data.health.mode} mode: the factory works on {data.health.jira}, {data.health.sourceControl} and {data.health.buildServer}.
+      {data.health.mode} mode: the factory works on {data.health.tickets}, {data.health.sourceControl} and {data.health.buildServer}.
     {/if}
   </p>
   {#if allDone}

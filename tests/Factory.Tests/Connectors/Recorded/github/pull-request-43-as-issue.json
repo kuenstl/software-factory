@@ -1,0 +1,10 @@
+{
+  "id": 2102,
+  "number": 43,
+  "state": "open",
+  "title": "Implement night mode",
+  "body": null,
+  "user": { "login": "octocat", "id": 1 },
+  "pull_request": { "url": "https://api.github.com/repos/acme/thermostat/pulls/43", "merged_at": null },
+  "created_at": "2026-11-02T09:00:00Z"
+}
