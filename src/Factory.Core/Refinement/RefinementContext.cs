@@ -199,6 +199,39 @@ public static partial class RefinementContext
     return true;
   }
 
+  /// <summary>At most this many issues are taken from one text (REQ-037 AC12).</summary>
+  public const int MaxMentions = 5;
+
+  /// <summary>
+  /// The issues <paramref name="text"/> names, in order and without repeats (REQ-037 AC12): Jira keys
+  /// in upper case such as <c>ACME-103</c>, GitHub issues as <c>owner/repo#12</c> and issue addresses.
+  /// A bare <c>#12</c> is left out: in prose it is too often something else.
+  /// </summary>
+  public static IReadOnlyList<(ContextKind Kind, string Reference)> Mentions(string text)
+  {
+    var found = new List<(int At, ContextKind Kind, string Reference)>();
+    foreach (Match match in MentionedGitHub().Matches(text))
+    {
+      found.Add((match.Index, ContextKind.GitHubIssue, match.Value.TrimEnd('.', ',', ';', ':', ')', '!', '?')));
+    }
+
+    foreach (Match match in MentionedJira().Matches(text))
+    {
+      // A key inside a GitHub address or reference is part of it, not an issue of its own.
+      if (!found.Any(f => match.Index >= f.At && match.Index < f.At + f.Reference.Length))
+      {
+        found.Add((match.Index, ContextKind.JiraIssue, match.Value));
+      }
+    }
+
+    return found
+      .OrderBy(f => f.At)
+      .Select(f => (f.Kind, f.Reference))
+      .DistinctBy(f => (f.Kind, f.Reference.ToUpperInvariant()))
+      .Take(MaxMentions)
+      .ToList();
+  }
+
   /// <summary><c>owner/repo#123</c>.</summary>
   public static string GitHubReference(RepositoryRef repository, int number) => $"{repository.ProjectKey}/{repository.Slug}#{number}";
 
@@ -234,6 +267,13 @@ public static partial class RefinementContext
 
   [GeneratedRegex("^[A-Z][A-Z0-9_]*-[1-9][0-9]*$")]
   private static partial Regex JiraKey();
+
+  // A Jira key standing on its own in prose: not part of a longer word, a path or an address.
+  [GeneratedRegex(@"(?<![\w/.#-])[A-Z][A-Z0-9_]*-[1-9][0-9]*(?![\w/-])")]
+  private static partial Regex MentionedJira();
+
+  [GeneratedRegex(@"https://[^/\s]+/(?:api/v3/repos/)?[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:issues|pull)/[0-9]{1,9}\S*|(?<![\w/.-])[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]{1,9}\b")]
+  private static partial Regex MentionedGitHub();
 
   // GitHub owner and repository names: letters, digits, '-', '_' and '.'.
   [GeneratedRegex(@"^https://[^/\s]+/(?:api/v3/repos/)?(?<owner>[A-Za-z0-9_.-]+)/(?<repo>[A-Za-z0-9_.-]+)/(?:issues|pull)/(?<number>[0-9]{1,9})/?(?:[?#].*)?$")]

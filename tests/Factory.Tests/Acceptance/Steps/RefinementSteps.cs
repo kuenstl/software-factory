@@ -110,7 +110,7 @@ public sealed partial class RefinementSteps(DemoContext demo)
   public void ThenTheAgentProposesTheRules()
   {
     Assert.Equal(RefinementStep.Rules, _refinement!.Step);
-    Assert.Contains("Which rules must hold?", _refinement.Messages[^1].Text);
+    Assert.Contains("these are the rules I propose", _refinement.Messages[^1].Text);
     Assert.Contains("The target is lowered at night", _refinement.Suggestion);
   }
 

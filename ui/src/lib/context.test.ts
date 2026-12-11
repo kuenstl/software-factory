@@ -1,19 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { characterCount, isDocument, issueKindOf, readContextFile } from './context.ts';
+import { characterCount, isDocument, mentions, readContextFile } from './context.ts';
 
-describe('issueKindOf', () => {
+describe('mentions', () => {
   it.each([
-    ['ACME-103', 'JiraIssue'],
-    [' acme-7 ', 'JiraIssue'],
-    ['acme/thermostat-app#12', 'GitHubIssue'],
-    ['#12', 'GitHubIssue'],
-    ['https://github.com/acme/app/issues/12', 'GitHubIssue'],
-    ['https://github.com/acme/app/pull/3#discussion', 'GitHubIssue'],
-    ['night mode', null],
-    ['ACME-0', null],
-    ['', null]
-  ])('reads %s as %s', (reference, kind) => {
-    expect(issueKindOf(reference)).toBe(kind);
+    ['Like ACME-102, but for the display.', ['ACME-102']],
+    ['See ACME-102 and acme/thermostat-app#12; also ACME-102 again', ['ACME-102', 'acme/thermostat-app#12']],
+    ['Read https://github.com/acme/app/issues/12.', ['https://github.com/acme/app/issues/12']],
+    ['UTF-8 and ISO-9001 look like keys', ['UTF-8', 'ISO-9001']],
+    ['lower acme-7, #12, src/ACME-3.cs and ACME-0 are not', []],
+    ['night mode', []],
+    ['A-1 B-2 C-3 D-4 E-5 F-6', ['A-1', 'B-2', 'C-3', 'D-4', 'E-5']]
+  ])('reads %s', (text, expected) => {
+    expect(mentions(text)).toEqual(expected);
   });
 });
 
