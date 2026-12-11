@@ -1,3 +1,4 @@
+using Factory.Core.Domain;
 using Factory.Core.Refinement;
 using Reqnroll;
 
@@ -52,4 +53,38 @@ public sealed partial class RefinementSteps
 
   [Then("there is no hidden feature file")]
   public void ThenThereIsNoHiddenFile() => Assert.Empty(_refinement!.HiddenScenarios);
+
+  // REQ-002 AC23 (ADR-0053).
+  [Then("the agent's turn shows the rules it proposes")]
+  public void ThenTheAgentsTurnShowsTheRules()
+  {
+    var last = _refinement!.Messages[^1];
+    Assert.Equal((ChatAuthor.Agent, RefinementStep.Rules), (last.From, _refinement.Step));
+    Assert.Contains("Targets outside 5 to 30 °C are rejected: If the user sets a target", last.Text);
+    Assert.True(RefinementConversation.AwaitsConfirmation(_refinement));
+  }
+
+  [Then("the agent proposes the rules again with a rule for {string}")]
+  public void ThenTheAgentProposesTheRulesAgain(string condition)
+  {
+    var lines = _refinement!.Suggestion.Split('\n');
+    Assert.Equal(3, lines.Length);
+    Assert.Contains(condition, lines[^1]);
+    Assert.All(lines, l => Assert.NotNull(EarsRequirement.ParseRuleLine(l)));
+    Assert.Contains("I changed the rules", _refinement.Messages[^1].Text);
+  }
+
+  [Then("the agent's turn shows the examples it proposes for the first rule")]
+  public void ThenTheAgentsTurnShowsTheExamples()
+  {
+    Assert.Equal((RefinementStep.Examples, 3), (_refinement!.Step, _refinement.Answers.Rules.Count));
+    Assert.Contains("Given a target of 20 °C, when the user sets 4 °C, then the change is rejected", _refinement.Messages[^1].Text);
+    Assert.Empty(_refinement.Answers.Feedback);
+  }
+
+  [Then("the first rule has the examples the agent proposed")]
+  public void ThenTheFirstRuleHasTheProposedExamples() =>
+    Assert.Equal(
+      ["Given a target of 20 °C, when the user sets 4 °C, then the change is rejected", "Given a target of 20 °C, when the user sets 31 °C, then the change is rejected"],
+      _refinement!.Answers.Rules[0].Examples);
 }

@@ -52,14 +52,19 @@ public static partial class RefinementConversation
       case RefinementStep.Why:
         answers.Why = text;
         break;
+      // The agent writes the rules and the examples; the developer takes them, writes them out, or says
+      // in plain words what to change (REQ-002 AC23, ADR-0053).
       case RefinementStep.Rules:
-        var lines = Lines(text).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0).ToList();
+        if (!TakesProposal(refinement, text, out var proposedRules))
+        {
+          return Revise(refinement, answer, text, now);
+        }
+
+        var lines = Lines(proposedRules).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0).ToList();
         var notEars = lines.FirstOrDefault(l => EarsRequirement.ParseRuleLine(l) is null);
         if (notEars is not null)
         {
-          refinement.Messages.Add(Message(ChatAuthor.User, answer, now));
-          refinement.Messages.Add(Message(ChatAuthor.Agent, $"\"{notEars}\" is not an EARS rule yet. {EarsRequirement.Hint}", now));
-          return ReplyOutcome.Refused(EarsRequirement.Hint);
+          return Refuse(refinement, answer, text, proposedRules, $"\"{notEars}\" is not an EARS rule yet. {EarsRequirement.Hint}", EarsRequirement.Hint, now);
         }
 
         answers.Rules = lines.Select(EarsRequirement.ParseRuleLine)
@@ -68,13 +73,16 @@ public static partial class RefinementConversation
         answers.RuleIndex = 0;
         break;
       case RefinementStep.Examples:
-        var examples = Lines(text).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0).ToList();
+        if (!TakesProposal(refinement, text, out var proposedExamples))
+        {
+          return Revise(refinement, answer, text, now);
+        }
+
+        var examples = Lines(proposedExamples).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0).ToList();
         var bad = examples.FirstOrDefault(e => GherkinExamples.ParseExample(e) is null);
         if (bad is not null)
         {
-          refinement.Messages.Add(Message(ChatAuthor.User, answer, now));
-          refinement.Messages.Add(Message(ChatAuthor.Agent, $"\"{bad}\" is not an example yet. {GherkinExamples.ExampleHint}", now));
-          return ReplyOutcome.Refused(GherkinExamples.ExampleHint);
+          return Refuse(refinement, answer, text, proposedExamples, $"\"{bad}\" is not an example yet. {GherkinExamples.ExampleHint}", GherkinExamples.ExampleHint, now);
         }
 
         answers.Rules[answers.RuleIndex].Examples = examples;
@@ -97,6 +105,79 @@ public static partial class RefinementConversation
     return ReplyOutcome.Ok;
   }
 
+  /// <summary>Whether <paramref name="answer"/> takes the agent's proposal as it is, like "yes" or "looks right" (REQ-002 AC23).</summary>
+  public static bool IsAcceptance(string answer) =>
+      answer.Trim().TrimEnd('.', '!').Trim().ToLowerInvariant()
+          is "yes" or "y" or "ok" or "okay" or "agreed" or "ja" or "j" or "looks right" or "looks good" or "lgtm" or "correct" or "accept" or "take it" or "take them";
+
+  // "yes" takes the agent's proposal, and text with the form's keywords is rules or examples written out;
+  // anything else is feedback on the proposal (REQ-002 AC23).
+  private static bool TakesProposal(Domain.Refinement refinement, string text, out string proposal)
+  {
+    if (IsAcceptance(text) && refinement.Suggestion.Trim().Length > 0)
+    {
+      proposal = refinement.Suggestion;
+      return true;
+    }
+
+    proposal = text;
+    var lines = Lines(text).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0);
+    return refinement.Step == RefinementStep.Rules ? lines.Any(LooksLikeRule) : lines.Any(LooksLikeExample);
+  }
+
+  // A rule written out: "<name>: … shall …", or a sentence that opens like an EARS pattern ("The …",
+  // "When …", "While …", "If …", "Where …") and says "shall". "it shall also beep" is feedback.
+  private static bool LooksLikeRule(string line)
+  {
+    var shall = line.IndexOf(" shall ", StringComparison.OrdinalIgnoreCase);
+    if (shall < 0)
+    {
+      return false;
+    }
+
+    var colon = line.IndexOf(':');
+    return (colon > 0 && colon < shall) || EarsOpening().IsMatch(line);
+  }
+
+  // An example written out opens with "Given" and goes on to "when" or "then"; "Given that …" is prose.
+  private static bool LooksLikeExample(string line) =>
+      line.StartsWith("Given ", StringComparison.OrdinalIgnoreCase)
+      && !line.StartsWith("Given that ", StringComparison.OrdinalIgnoreCase)
+      && (line.Contains(',') || line.Contains(" when ", StringComparison.OrdinalIgnoreCase) || line.Contains(" then ", StringComparison.OrdinalIgnoreCase));
+
+  [GeneratedRegex(@"^(?:the|when|while|if|where)\s", RegexOptions.IgnoreCase)]
+  private static partial Regex EarsOpening();
+
+  // Feedback: the agent proposes the step again with it (REQ-002 AC23).
+  private static ReplyOutcome Revise(Domain.Refinement refinement, string answer, string feedback, DateTimeOffset now)
+  {
+    refinement.Answers.Feedback = [.. refinement.Answers.Feedback, feedback];
+    refinement.Messages.Add(Message(ChatAuthor.User, answer, now));
+    refinement.Suggestion = "";
+    return ReplyOutcome.Ok;
+  }
+
+  // Rules or examples the developer wrote that do not parse are refused with the form's hint (REQ-002 AC8);
+  // a proposal of the agent's that does not parse goes back to the agent with the hint instead.
+  private static ReplyOutcome Refuse(Domain.Refinement refinement, string answer, string text, string proposal, string message, string hint, DateTimeOffset now)
+  {
+    if (!ReferenceEquals(proposal, text))
+    {
+      return Revise(refinement, answer, message, now);
+    }
+
+    refinement.Messages.Add(Message(ChatAuthor.User, answer, now));
+    refinement.Messages.Add(Message(ChatAuthor.Agent, message, now));
+    return ReplyOutcome.Refused(hint);
+  }
+
+  /// <summary>Whether the agent has proposed the current step's rules or examples and waits for "yes" or a change (REQ-002 AC23).</summary>
+  public static bool AwaitsConfirmation(Domain.Refinement refinement) =>
+      refinement.State == RefinementState.Grilling
+      && refinement.Step is RefinementStep.Rules or RefinementStep.Examples
+      && refinement.Answers.Round.Count == 0
+      && refinement.Suggestion.Trim().Length > 0;
+
   /// <summary>The rule whose examples are asked for next, when in the Examples step.</summary>
   public static string? CurrentRule(Domain.Refinement refinement) =>
       refinement.Step == RefinementStep.Examples && refinement.Answers.RuleIndex < refinement.Answers.Rules.Count
@@ -112,20 +193,27 @@ public static partial class RefinementConversation
 
   /// <summary>
   /// Records the agent's turn: a grilling round when it brings one and grilling is allowed
-  /// (REQ-002 AC16), otherwise the question and proposal for the current step.
+  /// (REQ-002 AC16), otherwise the question and proposal for the current step. A <paramref name="note"/>
+  /// (such as which issues joined the context, REQ-037 AC12) opens the turn either way.
   /// </summary>
-  public static void Ask(Domain.Refinement refinement, AgentTurn turn, DateTimeOffset now)
+  public static void Ask(Domain.Refinement refinement, AgentTurn turn, DateTimeOffset now, string note = "")
   {
+    var lead = note.Trim().Length == 0 ? "" : note.Trim() + " ";
     var round = (turn.Round ?? []).Where(q => q.Question.Trim().Length > 0).ToList();
     if (round.Count > 0 && MayGrill(refinement))
     {
-      AskRound(refinement, round, now);
+      AskRound(refinement, round, now, lead);
       return;
     }
 
     // A round that is not allowed may come without a question: ask for the step instead of saying nothing.
     var question = turn.Question.Trim().Length > 0 ? turn.Question : StepQuestion(refinement);
-    refinement.Messages.Add(Message(ChatAuthor.Agent, question, now));
+
+    // The rules and examples are the agent's proposal, shown in its turn for the developer to confirm (REQ-002 AC23).
+    var proposal = refinement.Step is RefinementStep.Rules or RefinementStep.Examples && turn.Suggestion.Trim().Length > 0
+        ? $"{lead}{question.TrimEnd()}\n\n{turn.Suggestion.Trim()}"
+        : lead + question;
+    refinement.Messages.Add(Message(ChatAuthor.Agent, proposal, now));
     refinement.Suggestion = turn.Suggestion;
   }
 
@@ -133,8 +221,8 @@ public static partial class RefinementConversation
   {
     RefinementStep.Idea => "What does this ticket change?",
     RefinementStep.Why => "Who benefits from it, and what do they gain?",
-    RefinementStep.Rules => "Which rules must hold? One rule per line, as <name>: <EARS sentence>, e.g. \"Night setback: While it is night, the thermostat shall lower the target\".",
-    RefinementStep.Examples => $"Give one or more examples for \"{CurrentRule(refinement)}\", one per line, as Given …, when …, then ….",
+    RefinementStep.Rules => "These are the rules I propose; each becomes a feature file and a sub-task. Do they look right, or what should change?",
+    RefinementStep.Examples => $"These are the examples I propose for \"{CurrentRule(refinement)}\". Do they look right, or what should change?",
     _ => "Which files should the agent start with? One repository path per line.",
   };
 
@@ -158,7 +246,7 @@ public static partial class RefinementConversation
     return ReplyOutcome.Ok;
   }
 
-  private static void AskRound(Domain.Refinement refinement, IReadOnlyList<GrillQuestion> round, DateTimeOffset now)
+  private static void AskRound(Domain.Refinement refinement, IReadOnlyList<GrillQuestion> round, DateTimeOffset now, string lead)
   {
     var answers = refinement.Answers;
     var rule = CurrentRule(refinement);
@@ -181,7 +269,7 @@ public static partial class RefinementConversation
       RefinementStep.Examples => $"examples for \"{rule}\"",
       _ => "the files to start with",
     };
-    var lines = new List<string> { round.Count == 1 ? $"Before I propose {subject}, one question:" : $"Before I propose {subject}, {round.Count} questions:", "" };
+    var lines = new List<string> { lead + (round.Count == 1 ? $"Before I propose {subject}, one question:" : $"Before I propose {subject}, {round.Count} questions:"), "" };
     for (var i = 0; i < answers.Round.Count; i++)
     {
       var q = answers.Round[i];
@@ -252,8 +340,7 @@ public static partial class RefinementConversation
     return ReplyOutcome.Ok;
   }
 
-  private static bool IsYes(string reply) =>
-      reply.Trim().TrimEnd('.', '!').ToLowerInvariant() is "yes" or "y" or "ok" or "okay" or "agreed" or "ja" or "j";
+  private static bool IsYes(string reply) => IsAcceptance(reply);
 
   private static Clarification Copy(Clarification q) => new()
   {
@@ -282,6 +369,7 @@ public static partial class RefinementConversation
 
     var answers = refinement.Answers;
     answers.SentBack.Add(reason.Trim());
+    answers.Feedback = [];
     answers.Rules = [];
     answers.RuleIndex = 0;
     answers.Round = [];
@@ -323,6 +411,7 @@ public static partial class RefinementConversation
   {
     var answers = refinement.Answers;
     answers.Rounds = 0;
+    answers.Feedback = [];
     switch (refinement.Step)
     {
       case RefinementStep.Idea:

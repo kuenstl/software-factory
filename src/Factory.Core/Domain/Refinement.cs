@@ -222,6 +222,12 @@ public class RefinementAnswers
 
   /// <summary>Why the developer sent drafts back, oldest first (REQ-002 AC21, ADR-0049); every later prompt carries them.</summary>
   public List<string> SentBack { get; set; } = [];
+
+  /// <summary>
+  /// What the developer asked to change in the agent's proposal of the current step, oldest first
+  /// (REQ-002 AC23, ADR-0053). The agent proposes again with it; a new step starts with none.
+  /// </summary>
+  public List<string> Feedback { get; set; } = [];
 }
 
 /// <summary>

@@ -52,7 +52,8 @@ public class GrillingTests
     RefinementConversation.Ask(r, new AgentTurn("Which rules?", "A rule", TwoQuestions), Now);
 
     Assert.Empty(r.Answers.Round);
-    Assert.Equal(("Which rules?", "A rule"), (r.Messages[^1].Text, r.Suggestion));
+    // The proposed rules are part of the agent's turn (REQ-002 AC23).
+    Assert.Equal(("Which rules?\n\nA rule", "A rule"), (r.Messages[^1].Text, r.Suggestion));
   }
 
   [Fact]
@@ -240,7 +241,7 @@ public class GrillingTests
 
     RefinementConversation.Ask(r, new AgentTurn(" ", "", TwoQuestions), Now);
 
-    Assert.StartsWith("Which rules must hold? One rule per line, as <name>: <EARS sentence>", r.Messages[^1].Text);
+    Assert.StartsWith("These are the rules I propose", r.Messages[^1].Text);
   }
 
   [Fact]

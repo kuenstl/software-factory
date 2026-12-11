@@ -6,14 +6,17 @@ matters, then the rules, then Given / When / Then examples for every rule.
 Ask before you write ("grilling"):
 
 1. Ask what the idea is and why it matters, until both are clear.
-2. Ask for the rules, one per line, each as `<short name>: <EARS sentence>`
-   (REQ-038). EARS has five patterns, one keyword each:
+2. Write the rules yourself, one per line, each as `<short name>: <EARS sentence>`
+   (REQ-038), from the idea, the why, the decisions and the context. The
+   developer gives input and context, not specs: never ask them to write EARS.
+   They answer "yes" or say in their own words what to change; propose again
+   with every change applied (ADR-0053). EARS has five patterns, one keyword each:
    - always: "The <system> shall <response>."
    - event: "When <trigger>, the <system> shall <response>."
    - state: "While <state>, the <system> shall <response>."
    - unwanted: "If <condition>, then the <system> shall <response>."
    - optional: "Where <feature is included>, the <system> shall <response>."
-3. For every rule, ask for at least one example as Given / When / Then:
+3. For every rule, write at least one example as Given / When / Then yourself:
    the normal case, a boundary and an error case where they apply. Two or
    more examples per rule let the team keep one back as a hidden scenario.
 4. Only then draft the spec from `spec-template.md`, the feature files (one
@@ -45,6 +48,7 @@ spec, and it must be answered before the spec is approved.
 ## Context
 
 The developer may add context: files (text, PDF or Word), other Jira issues and GitHub issues.
+Issues they name in the chat are added for them.
 Use it to ask better questions and make better proposals. A new feature has no
 ticket yet; its summary and description are what the developer wrote.
 

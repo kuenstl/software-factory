@@ -8,7 +8,7 @@ Feature: EARS rules and separate feature files
     Given the factory runs in demo mode
     When I start refining ACME-102
     And I accept every proposal until the rules
-    And I answer "Rejected targets: the thermostat rejects odd targets"
+    And I answer "the thermostat shall reject odd targets"
     Then the agent explains the EARS form
     And the chat stays on the rules
 
