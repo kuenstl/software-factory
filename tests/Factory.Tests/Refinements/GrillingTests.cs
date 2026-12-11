@@ -143,7 +143,7 @@ public class GrillingTests
     var r = AtRules();
     r.Answers.Rounds = RefinementConversation.MaxRounds;
 
-    RefinementConversation.Answer(r, "One rule", Now);
+    RefinementConversation.Answer(r, "One rule: The thermostat shall keep the target", Now);
 
     Assert.Equal(RefinementStep.Examples, r.Step);
     Assert.True(RefinementConversation.MayGrill(r));
@@ -153,7 +153,7 @@ public class GrillingTests
   public void Ask_WhenGrillingExamples_ShouldTieTheQuestionsToTheRule()
   {
     var r = AtRules();
-    RefinementConversation.Answer(r, "Lowered at night", Now);
+    RefinementConversation.Answer(r, "Lowered at night: While it is night, the thermostat shall lower the target", Now);
 
     RefinementConversation.Ask(r, new AgentTurn("", "", TwoQuestions), Now);
 
@@ -240,7 +240,7 @@ public class GrillingTests
 
     RefinementConversation.Ask(r, new AgentTurn(" ", "", TwoQuestions), Now);
 
-    Assert.Equal("Which rules must hold? One rule per line.", r.Messages[^1].Text);
+    Assert.StartsWith("Which rules must hold? One rule per line, as <name>: <EARS sentence>", r.Messages[^1].Text);
   }
 
   [Fact]
@@ -252,7 +252,7 @@ public class GrillingTests
 
     RefinementDraft.ResolveOpenQuestion(r, 0, "Yes");
 
-    Assert.Contains("### Rule 1: ## Decisions are logged\n\n- Given", r.Spec);
+    Assert.Contains("### Rule 1: ## Decisions are logged\n\nWhile it is night", r.Spec);
     Assert.Contains("## Out of scope", r.Spec);
   }
 
@@ -270,7 +270,7 @@ public class GrillingTests
   private static Core.Domain.Refinement Drafted(bool open, bool asked = true)
   {
     var r = AtRules();
-    r.Answers.Rules = [new RuleAnswer { Name = "Lowered at night", Examples = ["Given 20 °C, when it is 23:00, then 17 °C"] }];
+    r.Answers.Rules = [new RuleAnswer { Name = "Lowered at night", Requirement = "While it is night, the thermostat shall lower the target", Examples = ["Given 20 °C, when it is 23:00, then 17 °C"] }];
     r.ImpactFiles = ["src/Acme.Thermostat/Thermostat.cs"];
     if (asked)
     {

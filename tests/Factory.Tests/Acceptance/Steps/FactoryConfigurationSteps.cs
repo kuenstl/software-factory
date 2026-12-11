@@ -49,7 +49,7 @@ public sealed class FactoryConfigurationSteps : IDisposable
   public async Task WhenTheOrchestratorLoadsIt() => _result = await new FactoryConfigLoader(new FixedVersion()).LoadAsync(_directory);
 
   [When("a participant changes the default prompt version of implement-ticket to v1")]
-  public void WhenAParticipantChangesTheDefault() => _copy!.Replace("run-types.yaml", "defaultPromptVersion: v2", "defaultPromptVersion: v1");
+  public void WhenAParticipantChangesTheDefault() => _copy!.Replace("run-types.yaml", "defaultPromptVersion: v3", "defaultPromptVersion: v1");
 
   [Given("the run type triage sets the model {string}")]
   public void GivenTheRunTypeSetsTheModel(string model) => _copy!.Replace("run-types.yaml", "prompt: triage\n", $"prompt: triage\n    model: {model}\n");

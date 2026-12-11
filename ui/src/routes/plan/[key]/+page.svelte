@@ -2,6 +2,7 @@
   import { invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
   import Icon from '#lib/components/Icon.svelte';
+  import Sentence from '#lib/components/Sentence.svelte';
   import { lines } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
   import type { Plan, TaskSize } from '#lib/types.ts';
@@ -151,7 +152,11 @@
     </div>
     <ol class="plan-rules" id="rules">
       {#each view.rules as rule, i (i)}
-        <li><span class="rule-number">Rule {i + 1}</span> {rule}</li>
+        {@const requirement = view.requirements?.[i] ?? ''}
+        <li>
+          <span class="rule-number">Rule {i + 1}</span> {rule}
+          {#if requirement}<p class="ears"><Sentence text={requirement} /></p>{/if}
+        </li>
       {/each}
     </ol>
   </section>

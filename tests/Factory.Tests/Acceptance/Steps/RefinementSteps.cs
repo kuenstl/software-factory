@@ -161,12 +161,12 @@ public sealed partial class RefinementSteps(DemoContext demo)
     Assert.Empty(_refinement.HiddenScenarios);
   }
 
-  [Then("the draft has a spec, {int} hidden feature files and {int} sub-tasks")]
-  public void ThenTheDraftHas(int features, int subTasks)
+  [Then("the draft has a spec, {int} visible and {int} hidden feature files and {int} sub-tasks")]
+  public void ThenTheDraftHas(int visible, int hidden, int subTasks)
   {
     Assert.Equal(RefinementState.Drafted, _refinement!.State);
     Assert.StartsWith("# Spec: ACME-101", _refinement.Spec);
-    Assert.Equal(features, _refinement.HiddenScenarios.Count);
+    Assert.Equal((visible, hidden), (_refinement.VisibleScenarios.Count, _refinement.HiddenScenarios.Count));
     Assert.Equal(subTasks, _refinement.SubTasks.Count);
   }
 
@@ -197,8 +197,15 @@ public sealed partial class RefinementSteps(DemoContext demo)
   public async Task ThenTheCommentHasNoScenario()
   {
     var comment = (await Jira.GetIssueAsync(_refinement!.TicketKey))!.Comments[^1].Body;
-    Assert.DoesNotContain("Scenario:", comment);
-    Assert.All(_refinement.HiddenScenarios, h => Assert.DoesNotContain(h.Content, comment));
+    // Visible scenarios go to Jira (REQ-038); no hidden example may, in any form.
+    var hidden = _refinement.Answers.Rules.SelectMany(r => r.Hidden.Select(i => r.Examples[i])).ToList();
+    Assert.NotEmpty(hidden);
+    foreach (var example in hidden)
+    {
+      Assert.DoesNotContain(example, comment);
+      var steps = GherkinExamples.ParseExample(example)!;
+      Assert.DoesNotContain(string.Join("\n", steps.Skip(1).Select(s => $"    {s.Keyword} {s.Text}")), comment);
+    }
   }
 
   [Then(@"^Jira has (\d+) sub-tasks under (ACME-\d+)$")]
@@ -212,7 +219,7 @@ public sealed partial class RefinementSteps(DemoContext demo)
   public async Task ThenTheScenariosAreStored()
   {
     var stored = await Service.FindAsync(_refinement!.TicketKey);
-    Assert.Equal((RefinementState.Approved, 2), (stored!.State, stored.HiddenScenarios.Count));
+    Assert.Equal((RefinementState.Approved, 1), (stored!.State, stored.HiddenScenarios.Count));
     Assert.Contains("Scenario:", stored.HiddenScenarios[0].Content);
   }
 

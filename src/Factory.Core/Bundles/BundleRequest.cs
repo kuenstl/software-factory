@@ -5,13 +5,15 @@ namespace Factory.Core.Bundles;
 /// <summary>
 /// What a bundle is built from (REQ-011). Deliberately no
 /// <see cref="Refinement"/>: the builder never sees the hidden scenarios.
-/// The plan is the Markdown of an approved <see cref="ImplementationPlan"/>, which holds none.
+/// The plan is the Markdown of an approved <see cref="ImplementationPlan"/>, which holds none;
+/// <see cref="Features"/> are the visible feature files only.
 /// </summary>
 /// <param name="Spec">The approved spec (Markdown).</param>
 /// <param name="ImpactFiles">Repository-relative paths from the impact analysis.</param>
 /// <param name="PromptVersion">A template version of the run type, or <c>null</c> for its default.</param>
 /// <param name="Plan">The approved plan as Markdown (REQ-034 AC9); empty for a run without one.</param>
 /// <param name="RunHistory">The <c>{{runHistory}}</c> of a factory retrospective (REQ-029); empty for other runs.</param>
+/// <param name="Features">The visible feature files of the approved refinement (REQ-038), written to <c>features/</c>; never a hidden one.</param>
 public sealed record BundleRequest(
   int RunId,
   Ticket Ticket,
@@ -20,4 +22,5 @@ public sealed record BundleRequest(
   string RunType,
   string? PromptVersion = null,
   string RunHistory = "",
-  string Plan = "");
+  string Plan = "",
+  IReadOnlyList<FeatureFile>? Features = null);

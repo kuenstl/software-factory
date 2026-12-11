@@ -40,7 +40,7 @@ public sealed class FactoryDbContextTests : IAsyncLifetime
         TicketKey = "ACME-101",
         State = RefinementState.Approved,
         Messages = [new ChatMessage { From = ChatAuthor.Agent, Text = "What happens at 22:00 exactly?" }],
-        HiddenScenarios = [new HiddenScenario { FileName = "acme-101-night.feature", Content = "Feature: Night" }],
+        HiddenScenarios = [new FeatureFile { FileName = "acme-101-night.feature", Content = "Feature: Night" }],
         SubTasks = [new SubTask { Summary = "Add setback" }],
         ImpactFiles = ["src/Acme.Thermostat/Thermostat.cs"],
       });

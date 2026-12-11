@@ -54,7 +54,9 @@ public sealed record RefinementDto(
   string Suggestion,
   string Spec,
   IReadOnlyList<SubTaskDto> SubTasks,
-  IReadOnlyList<HiddenScenarioDto> HiddenScenarios,
+  IReadOnlyList<FeatureFileDto> HiddenScenarios,
+  IReadOnlyList<FeatureFileDto> VisibleScenarios,
+  IReadOnlyList<RuleDto> Rules,
   IReadOnlyList<ReadyCheckDto> DefinitionOfReady,
   string? ApprovedBy,
   DateTimeOffset? ApprovedAt,
@@ -68,7 +70,9 @@ public sealed record RefinementDto(
     r.Messages.Select(m => new ChatMessageDto(m.From, m.Text, m.At)).ToList(),
     r.Suggestion, r.Spec,
     r.SubTasks.Select(s => new SubTaskDto(s.Summary, s.Description, s.JiraKey)).ToList(),
-    r.HiddenScenarios.Select(h => new HiddenScenarioDto(h.FileName, h.Content)).ToList(),
+    r.HiddenScenarios.Select(h => new FeatureFileDto(h.FileName, h.Content)).ToList(),
+    r.VisibleScenarios.Select(v => new FeatureFileDto(v.FileName, v.Content)).ToList(),
+    r.Answers.Rules.Select(RuleDto.From).ToList(),
     RefinementDraft.DefinitionOfReady(r).Select(c => new ReadyCheckDto(c.Label, c.Met)).ToList(),
     r.ApprovedBy, r.ApprovedAt,
     r.Answers.Round.Select((c, i) => ClarificationDto.From(c, i)).ToList(),
@@ -115,8 +119,27 @@ public sealed record ChatMessageDto(ChatAuthor From, string Text, DateTimeOffset
 
 public sealed record SubTaskDto(string Summary, string Description, string? JiraKey);
 
-/// <summary>A hidden scenario. Shown to the signed-in user only; never sent to Jira or an agent (QUAL-002).</summary>
-public sealed record HiddenScenarioDto(string FileName, string Content);
+/// <summary>
+/// A feature file (REQ-038): a visible one, or a hidden one, which is shown to the signed-in user
+/// only and never sent to Jira or an agent (QUAL-002).
+/// </summary>
+public sealed record FeatureFileDto(string FileName, string Content);
+
+/// <summary>A rule as the draft shows it (REQ-038): its EARS sentence and pattern, and its examples.</summary>
+/// <param name="Pattern">The EARS pattern as people say it, e.g. "event-driven"; <c>null</c> when the rule is not EARS.</param>
+public sealed record RuleDto(string Name, string Requirement, string? Pattern, IReadOnlyList<ExampleDto> Examples)
+{
+  public static RuleDto From(RuleAnswer rule) => new(
+    rule.Name, rule.Requirement,
+    EarsRequirement.Parse(rule.Requirement) is { } ears ? EarsRequirement.Label(ears.Pattern) : null,
+    rule.Examples.Select((e, i) => new ExampleDto(e, rule.Hidden.Contains(i))).ToList());
+}
+
+/// <summary>A Given/When/Then example and whether it is kept back as a hidden scenario.</summary>
+public sealed record ExampleDto(string Text, bool Hidden);
+
+/// <summary>Hides or shows an example of the draft (REQ-038 AC4).</summary>
+public sealed record HideExampleRequest(bool Hidden);
 
 public sealed record ReadyCheckDto(string Label, bool Met);
 
@@ -362,7 +385,8 @@ public sealed record PlanRowDto(string TicketKey, string Summary, int? PlanId, P
 
 /// <summary>The plan page of one ticket: its approved spec, the rules and the plan, if one was written.</summary>
 /// <param name="SpecApproved">Whether the ticket has an approved refinement; without one there is nothing to plan.</param>
-public sealed record PlanViewDto(TicketDto Ticket, bool SpecApproved, IReadOnlyList<string> Rules, string Spec, PlanDto? Plan);
+/// <param name="Requirements">The EARS sentence of each rule, in the order of <paramref name="Rules"/>; empty strings in older refinements (REQ-038).</param>
+public sealed record PlanViewDto(TicketDto Ticket, bool SpecApproved, IReadOnlyList<string> Rules, string Spec, PlanDto? Plan, IReadOnlyList<string>? Requirements = null);
 
 /// <summary>A plan with its five checks and the risk of each task (REQ-034).</summary>
 public sealed record PlanDto(

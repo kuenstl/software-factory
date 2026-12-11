@@ -55,3 +55,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0046](0046-pdf-and-word-text-in-the-orchestrator.md) | The orchestrator reads the text of PDF and Word context files | Accepted |
 | [ADR-0047](0047-review-board-files-viewed-one-pull-request.md) | The review board shows one pull request at a time and marks files viewed | Accepted |
 | [ADR-0048](0048-impact-files-come-from-the-plan.md) | The Plan station finds the files to change; refinement ends with the examples | Accepted |
+| [ADR-0049](0049-ears-rules-and-visible-and-hidden-feature-files.md) | EARS rules, and visible and hidden feature files | Accepted |

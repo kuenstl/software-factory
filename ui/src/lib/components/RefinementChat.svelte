@@ -6,7 +6,9 @@
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
   import { CONTEXT_FILE_TYPES, characterCount, issueKindOf, readContextFile } from '#lib/context.ts';
+  import CodeBlock from '#lib/components/CodeBlock.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
+  import Sentence from '#lib/components/Sentence.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import type { ContextItem, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
@@ -238,6 +240,13 @@
     });
 
   const save = () => write(() => send('PUT', `/refinements/${id()}/draft`, draft()));
+
+  /** Hides or shows an example (REQ-038 AC4); the draft is saved first, so edits to the spec stay. */
+  const setHidden = (rule: number, example: number, hidden: boolean) =>
+    write(async () => {
+      await send('PUT', `/refinements/${id()}/draft`, draft());
+      await send('PUT', `/refinements/${id()}/rules/${rule}/examples/${example}`, { hidden });
+    });
   const approve = () =>
     write(async () => {
       await send('PUT', `/refinements/${id()}/draft`, draft());
@@ -413,13 +422,13 @@
             <li class="message {agent ? 'agent' : 'you'}">
               {#if agent}<span class="avatar" aria-hidden="true"><FactoryMark /></span>{/if}
               <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
-              <p>{text}</p>
+              <p><Sentence {text} /></p>
             </li>
           {/each}
         </ol>
         {#if pending !== null}
           <div class="pending" id="pending">
-            <div class="message you"><span class="sr-only">You:</span><p>{pending}</p></div>
+            <div class="message you"><span class="sr-only">You:</span><p><Sentence text={pending} /></p></div>
             <div class="message agent thinking" role="status">
               <span class="avatar" aria-hidden="true"><FactoryMark /></span>
               <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
@@ -567,6 +576,56 @@
           </section>
         {/if}
 
+        {#if refinement.rules.length > 0}
+          <section class="panel rules" aria-labelledby="rules-heading" id="rules">
+            <h3 id="rules-heading">Rules and scenarios ({refinement.rules.length})</h3>
+            <p class="hint">Visible examples go to the agent and to Jira as feature files. Hide one or two: the factory keeps them back to check the run.</p>
+            <ol class="rule-list">
+              {#each refinement.rules as rule, r (r)}
+                {@const visible = refinement.visibleScenarios[r]}
+                <li class="rule" id="rule-{r}">
+                  <div class="rule-head">
+                    <span class="rule-number">Rule {r + 1}</span>
+                    <strong>{rule.name}</strong>
+                    {#if rule.pattern}
+                      <span class="state filled">EARS, {rule.pattern}</span>
+                    {:else}
+                      <span class="state bad">Not EARS</span>
+                    {/if}
+                  </div>
+                  {#if rule.requirement}
+                    <p class="ears"><Sentence text={rule.requirement} /></p>
+                  {/if}
+                  <ul class="examples">
+                    {#each rule.examples as example, e (e)}
+                      <li class:hidden-example={example.hidden}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            id="hide-{r}-{e}"
+                            checked={example.hidden}
+                            disabled={approved || busy}
+                            onchange={(event) => setHidden(r, e, event.currentTarget.checked)}
+                          />
+                          <span class="sr-only">Hide example {e + 1} of rule {r + 1}:</span>
+                          <Sentence text={example.text} />
+                          <span class="example-state">{example.hidden ? 'Hidden' : 'Visible'}</span>
+                        </label>
+                      </li>
+                    {/each}
+                  </ul>
+                  {#if visible}
+                    <details class="feature">
+                      <summary class="mono">features/{visible.fileName}</summary>
+                      <CodeBlock path={visible.fileName} text={visible.content} />
+                    </details>
+                  {/if}
+                </li>
+              {/each}
+            </ol>
+          </section>
+        {/if}
+
         <div class="panel form">
           <label for="spec">Spec</label>
           <textarea id="spec" rows="16" class="mono" bind:value={spec} disabled={approved}></textarea>
@@ -596,7 +655,7 @@
           <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to Jira or an agent</summary>
           {#each refinement.hiddenScenarios as scenario (scenario.fileName)}
             <h3 class="mono">{scenario.fileName}</h3>
-            <pre>{scenario.content}</pre>
+            <CodeBlock path={scenario.fileName} text={scenario.content} />
           {/each}
         </details>
       </section>

@@ -35,7 +35,7 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
     {
       RefinementStep.Idea => "Step: idea. Ask what the ticket changes. Propose one or two sentences.",
       RefinementStep.Why => "Step: why. Ask who benefits and what they gain. Propose one sentence.",
-      RefinementStep.Rules => "Step: rules. Ask which rules must hold. Propose one rule per line, at most 5.",
+      RefinementStep.Rules => "Step: rules. Ask which rules must hold. Propose one rule per line, at most 5, each exactly \"<short name>: <EARS sentence>\" in one of the EARS patterns: \"The <system> shall <response>\", \"When <trigger>, the <system> shall <response>\", \"While <state>, the <system> shall <response>\", \"If <unwanted condition>, then the <system> shall <response>\" or \"Where <feature is included>, the <system> shall <response>\".",
       RefinementStep.Examples => $"Step: examples for the rule \"{prompt.RuleName}\". Propose 1 to 3 examples, one per line, each exactly \"Given …, when …, then …\".",
       RefinementStep.Plan => "Step: plan. Read the repository (read-only) and propose the files an agent should start with, one repository-relative path per line.",
       _ => "The conversation is finished.",

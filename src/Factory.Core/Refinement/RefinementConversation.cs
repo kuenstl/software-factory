@@ -53,8 +53,18 @@ public static partial class RefinementConversation
         answers.Why = text;
         break;
       case RefinementStep.Rules:
-        var names = Lines(text).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0).ToList();
-        answers.Rules = names.Select(n => new RuleAnswer { Name = n }).ToList();
+        var lines = Lines(text).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0).ToList();
+        var notEars = lines.FirstOrDefault(l => EarsRequirement.ParseRuleLine(l) is null);
+        if (notEars is not null)
+        {
+          refinement.Messages.Add(Message(ChatAuthor.User, answer, now));
+          refinement.Messages.Add(Message(ChatAuthor.Agent, $"\"{notEars}\" is not an EARS rule yet. {EarsRequirement.Hint}", now));
+          return ReplyOutcome.Refused(EarsRequirement.Hint);
+        }
+
+        answers.Rules = lines.Select(EarsRequirement.ParseRuleLine)
+            .Select(r => new RuleAnswer { Name = r!.Name, Requirement = r.Rule.Sentence })
+            .ToList();
         answers.RuleIndex = 0;
         break;
       case RefinementStep.Examples:
@@ -123,7 +133,7 @@ public static partial class RefinementConversation
   {
     RefinementStep.Idea => "What does this ticket change?",
     RefinementStep.Why => "Who benefits from it, and what do they gain?",
-    RefinementStep.Rules => "Which rules must hold? One rule per line.",
+    RefinementStep.Rules => "Which rules must hold? One rule per line, as <name>: <EARS sentence>, e.g. \"Night setback: While it is night, the thermostat shall lower the target\".",
     RefinementStep.Examples => $"Give one or more examples for \"{CurrentRule(refinement)}\", one per line, as Given …, when …, then ….",
     _ => "Which files should the agent start with? One repository path per line.",
   };

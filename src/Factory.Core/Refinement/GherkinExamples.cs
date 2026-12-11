@@ -108,15 +108,29 @@ public static partial class GherkinExamples
     return names;
   }
 
-  /// <summary>One feature file for one rule: a scenario per example, titled by its Given.</summary>
-  public static string Feature(string ticketKey, string summary, string why, string ruleName, IReadOnlyList<string> examples)
+  /// <summary>
+  /// One feature file for one rule: a scenario per example, titled by its Given. A rule's EARS
+  /// sentence (REQ-038) comes first in the description, after a label, so no line of the
+  /// description starts with a step keyword.
+  /// </summary>
+  public static string Feature(string ticketKey, string summary, string why, string ruleName, IReadOnlyList<string> examples, string requirement = "")
   {
     var text = new StringBuilder();
     text.Append('@').Append(ticketKey).Append('\n');
     text.Append("Feature: ").Append(summary.Trim()).Append(" — ").Append(ruleName.Trim()).Append("\n\n");
+    if (EarsRequirement.Parse(requirement) is { } rule)
+    {
+      text.Append("  EARS (").Append(EarsRequirement.Label(rule.Pattern)).Append("): ").Append(rule.Sentence.ReplaceLineEndings(" ")).Append('\n');
+    }
+
     if (why.Trim().Length > 0)
     {
-      text.Append("  ").Append(why.Trim().ReplaceLineEndings(" ")).Append("\n\n");
+      text.Append("  ").Append(why.Trim().ReplaceLineEndings(" ")).Append('\n');
+    }
+
+    if (text[^2] != '\n')
+    {
+      text.Append('\n');
     }
 
     var titles = new Dictionary<string, int>(StringComparer.Ordinal);

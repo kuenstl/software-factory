@@ -8,7 +8,10 @@
 
 ### Rule 1: <name>
 
-- Given … When … Then …
+<EARS sentence, e.g. When <trigger>, the <system> shall <response>.>
+
+- Pattern: <ubiquitous | event-driven | state-driven | unwanted behaviour | optional feature | complex>
+- Scenarios: `features/<ticket key>-<rule slug>.feature` (the examples; hidden ones are never listed)
 
 ## Out of scope
 

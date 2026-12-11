@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using Factory.Core.Bundles;
 using Factory.Core.Configuration;
+using Factory.Core.Domain;
 using Factory.Tests.Support;
 
 namespace Factory.Tests.Bundles;
@@ -64,7 +65,7 @@ public sealed class BundleStoreTests : IAsyncLifetime
   [Fact]
   public void Create_WhenNoPromptVersionIsGiven_ShouldUseTheRunTypesDefault()
   {
-    Assert.Equal("v2", Build(version: null).Bundle.Manifest.PromptVersion);
+    Assert.Equal("v3", Build(version: null).Bundle.Manifest.PromptVersion);
   }
 
   [Fact]
@@ -207,7 +208,44 @@ public sealed class BundleValidatorTests : IDisposable
 
     var problems = BundleValidator.Validate(bundle.Directory, bundle.Manifest, []);
 
-    Assert.Equal([$"skills{Path.DirectorySeparatorChar}extra.FEATURE is a .feature file; hidden scenarios never go into a bundle"], problems);
+    Assert.Equal([$"skills{Path.DirectorySeparatorChar}extra.FEATURE is a .feature file outside features/; hidden scenarios never go into a bundle"], problems);
+  }
+
+  [Fact]
+  public async Task Write_WhenVisibleFeatureFilesAreGiven_ShouldPutThemIntoFeaturesAndStayValid()
+  {
+    using var config = new FactoryConfigCopy();
+    var factory = (await config.LoadAsync()).RequireValid();
+    var visible = new FeatureFile { FileName = "acme-101-night.feature", Content = "@ACME-101\nFeature: Night\n\n  Scenario: 23:00\n    Given 20 °C\n    When it is 23:00\n    Then 17 °C\n" };
+
+    var bundle = BundleBuilder.Write(Path.Combine(_temp.Path, "b"), DemoSpecs.Acme101Request(1) with { Features = [visible] }, factory);
+
+    Assert.Equal(visible.Content, File.ReadAllText(Path.Combine(bundle.Directory, "features", "acme-101-night.feature")));
+    Assert.Empty(BundleValidator.Validate(bundle.Directory, bundle.Manifest, DemoSpecs.Acme101HiddenScenarios));
+  }
+
+  [Fact]
+  public async Task Validate_WhenAFeatureFileInFeaturesHoldsAHiddenScenario_ShouldReportIt()
+  {
+    using var config = new FactoryConfigCopy();
+    var factory = (await config.LoadAsync()).RequireValid();
+    var leaked = new FeatureFile { FileName = "acme-101-night.feature", Content = DemoSpecs.Acme101HiddenDay };
+
+    var bundle = BundleBuilder.Write(Path.Combine(_temp.Path, "b"), DemoSpecs.Acme101Request(1) with { Features = [leaked] }, factory);
+
+    Assert.Equal([$"features{Path.DirectorySeparatorChar}acme-101-night.feature contains a hidden scenario"], BundleValidator.Validate(bundle.Directory, bundle.Manifest, DemoSpecs.Acme101HiddenScenarios));
+  }
+
+  [Theory]
+  [InlineData("../escape.feature")]
+  [InlineData("sub/night.feature")]
+  [InlineData("night.md")]
+  public async Task Write_WhenAFeatureFileNameIsNotPlain_ShouldThrow(string name)
+  {
+    using var config = new FactoryConfigCopy();
+    var factory = (await config.LoadAsync()).RequireValid();
+
+    Assert.Throws<ArgumentException>(() => BundleBuilder.Write(Path.Combine(_temp.Path, "b"), DemoSpecs.Acme101Request(1) with { Features = [new FeatureFile { FileName = name }] }, factory));
   }
 
   [Fact]

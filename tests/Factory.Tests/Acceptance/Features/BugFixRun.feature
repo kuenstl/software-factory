@@ -11,8 +11,8 @@ Feature: Bug-fix runs
     Given ACME-107 is refined and planned
     When I start ACME-107 with fix-bug v1
     And the scheduler ticks
-    Then the run succeeded with 3 of 3 hidden scenarios passed
-    And 2 hidden scenarios reproduced the bug on the base commit
+    Then the run succeeded with 1 of 1 hidden scenarios passed
+    And 1 hidden scenario reproduced the bug on the base commit
     And Bitbucket has a pull request "ACME-107: The energy screen shows NaN before any heating hours are recorded (run 1)" from factory/ACME-107-1
     And the pull request description reports the fail-to-pass check
     And the run report names the files src/Acme.Thermostat/UsageStatistics.cs and tests/Acme.Thermostat.Tests/UsageStatisticsTests.cs
@@ -27,7 +27,7 @@ Feature: Bug-fix runs
   Scenario: A scenario with an unbound step does not reproduce the bug
     When I start refining ACME-107
     And I accept every proposal until the examples of the first rule
-    And I answer "Given the history is empty, when the energy screen opens, then the screen shows 0 h"
+    And I answer "Given no heating hours are recorded, when the energy screen opens, then the average of the last week is 0 hours\nGiven the history is empty, when the energy screen opens, then the screen shows 0 h"
     And I accept every proposal until the draft is ready
     And I approve the draft
     And I write and approve the plan of ACME-107

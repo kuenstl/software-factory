@@ -11,16 +11,22 @@ public sealed record ReadyCheck(string Label, bool Met);
 /// </summary>
 public static class RefinementDraft
 {
-  /// <summary>Fills spec, hidden scenarios and sub-tasks from the answers; marks the refinement Drafted.</summary>
+  /// <summary>Fills spec, feature files and sub-tasks from the answers; marks the refinement Drafted.</summary>
   public static void Build(Domain.Refinement refinement, Ticket ticket)
   {
     var answers = refinement.Answers;
-    refinement.HiddenScenarios = HiddenScenarios(ticket, answers);
+    foreach (var rule in answers.Rules)
+    {
+      rule.Hidden = DefaultHidden(rule);
+    }
+
+    (refinement.VisibleScenarios, refinement.HiddenScenarios) = Scenarios(ticket, answers);
+    var files = FeatureFileNames(ticket, answers);
     refinement.SubTasks = answers.Rules
-        .Select(rule => new SubTask
+        .Select((rule, i) => new SubTask
         {
           Summary = rule.Name,
-          Description = string.Join('\n', rule.Examples.Select(e => "- " + e)
+          Description = string.Join('\n', SubTaskLines(rule, files[i])
               .Concat(answers.Clarifications.Where(c => c.Rule == rule.Name && !c.IsOpen).Select(c => $"- Decided: {c.Title}: {c.Answer.Trim()}"))),
         })
         .ToList();
@@ -28,22 +34,72 @@ public static class RefinementDraft
     refinement.State = RefinementState.Drafted;
   }
 
+  /// <summary>The last example of a rule with two or more is hidden by default (REQ-038 AC4).</summary>
+  public static List<int> DefaultHidden(RuleAnswer rule) => rule.Examples.Count >= 2 ? [rule.Examples.Count - 1] : [];
+
   /// <summary>
-  /// One feature file per rule, named after the ticket (REQ-002 AC9). A new feature without a key
-  /// yet uses <c>new</c>; its approval names them again after the created issue (REQ-037 AC8).
+  /// The visible feature file of every rule and the hidden one of every rule with hidden examples,
+  /// named after the ticket (REQ-002 AC9, REQ-038 AC3). A new feature without a key yet uses
+  /// <c>new</c>; its approval names them again after the created issue (REQ-037 AC8).
   /// </summary>
-  public static List<HiddenScenario> HiddenScenarios(Ticket ticket, RefinementAnswers answers)
+  public static (List<FeatureFile> Visible, List<FeatureFile> Hidden) Scenarios(Ticket ticket, RefinementAnswers answers)
   {
-    var key = ticket.Key.Length > 0 ? ticket.Key : "new";
-    var names = GherkinExamples.FeatureFileNames(key, answers.Rules.Select(r => r.Name).ToList());
-    return answers.Rules
-        .Select((rule, i) => new HiddenScenario
-        {
-          FileName = names[i],
-          Content = GherkinExamples.Feature(key, ticket.Summary, answers.Why, rule.Name, rule.Examples),
-        })
-        .ToList();
+    var key = KeyOf(ticket);
+    var names = FeatureFileNames(ticket, answers);
+    var visible = new List<FeatureFile>();
+    var hidden = new List<FeatureFile>();
+    for (var i = 0; i < answers.Rules.Count; i++)
+    {
+      var rule = answers.Rules[i];
+      var examples = rule.Examples.Select((text, n) => (text, n)).ToList();
+      var shown = examples.Where(e => !rule.Hidden.Contains(e.n)).Select(e => e.text).ToList();
+      var kept = examples.Where(e => rule.Hidden.Contains(e.n)).Select(e => e.text).ToList();
+      visible.Add(new FeatureFile { FileName = names[i], Content = GherkinExamples.Feature(key, ticket.Summary, answers.Why, rule.Name, shown, rule.Requirement) });
+      if (kept.Count > 0)
+      {
+        hidden.Add(new FeatureFile { FileName = names[i], Content = GherkinExamples.Feature(key, ticket.Summary, answers.Why, rule.Name, kept, rule.Requirement) });
+      }
+    }
+
+    return (visible, hidden);
   }
+
+  /// <summary>
+  /// Hides or shows one example of a draft (REQ-038 AC4) and rebuilds the feature files. Spec and
+  /// sub-tasks name only the files, so they stay as edited.
+  /// </summary>
+  public static void SetHidden(Domain.Refinement refinement, Ticket ticket, int rule, int example, bool hidden)
+  {
+    var rules = refinement.Answers.Rules;
+    if (rule < 0 || rule >= rules.Count || example < 0 || example >= rules[rule].Examples.Count)
+    {
+      throw new ArgumentOutOfRangeException(nameof(example), $"Rule {rule + 1} has no example {example + 1}.");
+    }
+
+    var marks = rules[rule].Hidden.Where(i => i != example).ToList();
+    if (hidden)
+    {
+      marks.Add(example);
+    }
+
+    // New lists, so EF Core sees the JSON columns change.
+    rules[rule].Hidden = marks.Order().ToList();
+    refinement.Answers.Rules = rules.ToList();
+    (refinement.VisibleScenarios, refinement.HiddenScenarios) = Scenarios(ticket, refinement.Answers);
+  }
+
+  private static string KeyOf(Ticket ticket) => ticket.Key.Length > 0 ? ticket.Key : "new";
+
+  private static IReadOnlyList<string> FeatureFileNames(Ticket ticket, RefinementAnswers answers) =>
+      GherkinExamples.FeatureFileNames(KeyOf(ticket), answers.Rules.Select(r => r.Name).ToList());
+
+  private static IEnumerable<string> SubTaskLines(RuleAnswer rule, string file) =>
+      rule.Requirement.Length > 0
+          ? [$"- Rule: {rule.Requirement}", $"- Scenarios: {BundleFeatures}/{file}"]
+          : [$"- Scenarios: {BundleFeatures}/{file}"];
+
+  /// <summary>The bundle folder of the visible feature files; kept equal to <c>BundleFiles.Features</c>.</summary>
+  private const string BundleFeatures = "features";
 
   /// <summary>The spec in the shape of <c>factory/refinement/spec-template.md</c>.</summary>
   /// <param name="context">The context it was refined with, listed by kind and reference only (REQ-037 AC6).</param>
@@ -63,12 +119,22 @@ public static class RefinementDraft
             "",
             "## Rules",
         };
+    var files = FeatureFileNames(ticket, answers);
     for (var i = 0; i < answers.Rules.Count; i++)
     {
+      var rule = answers.Rules[i];
       lines.Add("");
-      lines.Add($"### Rule {i + 1}: {answers.Rules[i].Name}");
+      lines.Add($"### Rule {i + 1}: {rule.Name}");
       lines.Add("");
-      lines.AddRange(answers.Rules[i].Examples.Select(e => "- " + e));
+      if (EarsRequirement.Parse(rule.Requirement) is { } ears)
+      {
+        lines.Add(ears.Sentence);
+        lines.Add("");
+        lines.Add($"- Pattern: {EarsRequirement.Label(ears.Pattern)}");
+      }
+
+      // The examples are in the feature files: hidden ones must never reach the spec (REQ-038 AC6).
+      lines.Add($"- Scenarios: `{BundleFeatures}/{files[i]}`");
     }
 
     if (context is { Count: > 0 })
@@ -146,13 +212,21 @@ public static class RefinementDraft
             new ReadyCheck("At least one rule", rules.Count > 0),
             new ReadyCheck("Every rule has an example", rules.Count > 0 && rules.All(r => r.Examples.Count > 0 && r.Examples.All(e => GherkinExamples.ParseExample(e) is not null))),
             new ReadyCheck("Every open question is answered", refinement.Answers.Clarifications.All(c => !c.IsOpen)),
+            new ReadyCheck("Every rule is written in EARS", rules.Count > 0 && rules.All(r => EarsRequirement.Parse(r.Requirement) is not null)),
+            new ReadyCheck("Every rule keeps a visible example", rules.Count > 0 && rules.All(r => r.Examples.Where((_, i) => !r.Hidden.Contains(i)).Any())),
         ];
   }
 
-  /// <summary>The Jira comment written on approval: the spec and the sub-tasks, never a hidden scenario.</summary>
+  /// <summary>The Jira comment written on approval: the spec, the visible feature files and the sub-tasks, never a hidden scenario.</summary>
   public static string JiraComment(Domain.Refinement refinement, IReadOnlyList<string> subTaskKeys, string approvedBy)
   {
-    var lines = new List<string> { $"Spec approved by {approvedBy} in the Software Factory.", "", refinement.Spec.TrimEnd(), "", "Sub-tasks:" };
+    var lines = new List<string> { $"Spec approved by {approvedBy} in the Software Factory.", "", refinement.Spec.TrimEnd(), "" };
+    foreach (var feature in refinement.VisibleScenarios)
+    {
+      lines.AddRange([$"{BundleFeatures}/{feature.FileName}:", "{code}", feature.Content.TrimEnd(), "{code}", ""]);
+    }
+
+    lines.Add("Sub-tasks:");
     lines.AddRange(refinement.SubTasks.Select((t, i) => $"- {(i < subTaskKeys.Count ? subTaskKeys[i] + " " : "")}{t.Summary}"));
     lines.Add("");
     lines.Add($"Hidden acceptance scenarios: {refinement.HiddenScenarios.Count}, kept in the orchestrator.");

@@ -261,12 +261,13 @@ public sealed class RefinementContextTests
     var refinement = new Core.Domain.Refinement
     {
       NewFeature = true,
-      Answers = new RefinementAnswers { Why = "w", Rules = [new RuleAnswer { Name = "Pipes stay warm", Examples = ["Given 0 °C, when it freezes, then it heats"] }] },
+      Answers = new RefinementAnswers { Why = "w", Rules = [new RuleAnswer { Name = "Pipes stay warm", Requirement = "When it freezes, the thermostat shall heat", Examples = ["Given 0 °C, when it freezes, then it heats"] }] },
     };
 
     RefinementDraft.Build(refinement, new Ticket { Key = "", Summary = "Frost protection" });
 
     Assert.StartsWith("# Spec: Frost protection\n", refinement.Spec);
-    Assert.Equal("new-pipes-stay-warm.feature", Assert.Single(refinement.HiddenScenarios).FileName);
+    Assert.Equal("new-pipes-stay-warm.feature", Assert.Single(refinement.VisibleScenarios).FileName);
+    Assert.Contains("`features/new-pipes-stay-warm.feature`", refinement.Spec);
   }
 }

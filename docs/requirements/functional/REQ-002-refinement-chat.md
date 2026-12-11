@@ -6,20 +6,20 @@
 
 ### User story
 
-As a developer, I want an agent to grill me about a Jira ticket and draft a spec, hidden scenarios and sub-tasks, so that unattended runs start from an approved spec.
+As a developer, I want an agent to grill me about a Jira ticket and draft a spec, visible and hidden scenarios and sub-tasks, so that unattended runs start from an approved spec.
 
 ### Acceptance criteria
 
 1. The user picks a Jira ticket; the agent first asks clarifying questions before it drafts anything (instructions in `factory/refinement/system.md`).
-2. The agent then drafts a spec from `factory/refinement/spec-template.md`, hidden acceptance scenarios (one `.feature` file per rule) and one sub-task per rule. The files to change are found by the Plan station (REQ-034), not here (ADR-0048).
+2. The agent then drafts a spec from `factory/refinement/spec-template.md`, visible and hidden acceptance scenarios (`.feature` files per rule, REQ-038) and one sub-task per rule. The files to change are found by the Plan station (REQ-034), not here (ADR-0048).
 3. The conversation steps (idea, why it matters, rules, Given/When/Then examples per rule) are a small state machine; the agent fills each step.
 4. The agent may read the repository with read-only tools, to look facts up instead of asking (AC16).
 5. The user can edit the draft and approve it. The Definition of Ready must hold before approval.
 6. On approval the spec and sub-tasks are written to Jira as a comment (and optionally as sub-tasks); the hidden scenarios are stored only in the orchestrator.
-7. The steps are, in order: **idea** (what the ticket changes, prefilled from the ticket), **why** (who benefits and what they gain), **rules** (one per line), **examples** (one or more Given/When/Then examples for each rule in turn). At each step the agent asks one question and proposes an answer the user may send as it is, edit or replace. After the examples of the last rule the refinement is Drafted. A refinement saved at the former plan step finishes with its next answer.
+7. The steps are, in order: **idea** (what the ticket changes, prefilled from the ticket), **why** (who benefits and what they gain), **rules** (one per line, each a name and an EARS sentence, REQ-038), **examples** (one or more Given/When/Then examples for each rule in turn). At each step the agent asks one question and proposes an answer the user may send as it is, edit or replace. After the examples of the last rule the refinement is Drafted. A refinement saved at the former plan step finishes with its next answer.
 8. An example that does not read "Given …, when …, then …" is refused with a hint, and the chat stays on that rule.
-9. The draft shows the spec, one hidden `.feature` file per rule (`<ticket key>-<rule slug>.feature`, one scenario per example) and one sub-task per rule. The user can edit the spec text and the sub-tasks; the scenarios follow the rules and examples.
-10. Approval creates one Jira sub-task per rule (decided by the product owner on 2026-11-20) and one Jira comment with the spec and the list of sub-tasks; the comment never contains a hidden scenario.
+9. The draft shows the spec, the feature files of each rule (`<ticket key>-<rule slug>.feature`, one scenario per example, split into visible and hidden by REQ-038) and one sub-task per rule. The user can edit the spec text and the sub-tasks and hide or show an example; the scenarios follow the rules and examples.
+10. Approval creates one Jira sub-task per rule (decided by the product owner on 2026-11-20) and one Jira comment with the spec, the visible feature files (REQ-038) and the list of sub-tasks; the comment never contains a hidden scenario.
 11. Starting, approving and every Jira write are recorded in the audit log with the user's name; Jira writes go through the one outbound write path (QUAL-006).
 12. A refinement can be restarted from the beginning while it is not approved; an approved refinement is read-only.
 13. The chat reads as a conversation: the agent's turns are text beside the factory's mark, the user's turns sit in their own box on the right. While the agent asks, the chat fills the window: the title, the ticket summary and the steps stay at the top, the answer box stays at the bottom of the window however short the conversation is, and only the conversation between them scrolls. The newest turn is scrolled into view, and screen readers announce new turns.
@@ -35,7 +35,7 @@ As a developer, I want an agent to grill me about a Jira ticket and draft a spec
 
 - An approval saves each Jira write as it happens (the key of each sub-task, the id of the spec comment). An approval that failed half-way is finished by approving again, without writing anything twice; until then the draft cannot be edited. Only one approval runs at a time.
 
-- **Definition of Ready** (decided by the product owner on 2026-11-20, changed on 2026-12-10): why it matters is written, at least one rule, every rule has at least one example that parses, every open question is answered. Impact files are no longer part of it; the Plan station names the files (ADR-0048).
+- **Definition of Ready** (decided by the product owner on 2026-11-20, changed on 2026-12-10): why it matters is written, at least one rule, every rule has at least one example that parses, every open question is answered; since REQ-038 also every rule is written in EARS and keeps a visible example. Impact files are no longer part of it; the Plan station names the files (ADR-0048).
 - Ticket text enters the agent's prompts only as delimited untrusted data (QUAL-004); suggestions never act on instructions inside the ticket.
 - One refinement per ticket is active at a time; starting again while one is active continues it.
 

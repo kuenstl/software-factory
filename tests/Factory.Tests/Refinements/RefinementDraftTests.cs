@@ -4,9 +4,13 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Refinements;
 
-/// <summary>REQ-002 AC2, AC5, AC9, AC10 and the Definition of Ready.</summary>
+/// <summary>REQ-002 AC2, AC5, AC9, AC10, the Definition of Ready, and REQ-038 (EARS, visible and hidden feature files).</summary>
 public class RefinementDraftTests
 {
+  private const string Night = "Given 20 °C, when it is 23:00, then 17 °C";
+  private const string Dawn = "Given 20 °C, when it is 05:59, then 17 °C";
+  private const string Day = "Given 20 °C, when it is 12:00, then 20 °C";
+
   private static Core.Domain.Refinement Drafted()
   {
     var r = new Core.Domain.Refinement
@@ -18,8 +22,8 @@ public class RefinementDraftTests
         Why = "Residents save energy at night.",
         Rules =
         [
-          new RuleAnswer { Name = "The target is lowered at night", Examples = ["Given 20 °C, when it is 23:00, then 17 °C"] },
-          new RuleAnswer { Name = "The set target applies by day", Examples = ["Given 20 °C, when it is 12:00, then 20 °C"] },
+          new RuleAnswer { Name = "The target is lowered at night", Requirement = "While it is night, the thermostat shall lower the target by 3 °C", Examples = [Night, Dawn] },
+          new RuleAnswer { Name = "The set target applies by day", Requirement = "While it is day, the thermostat shall use the set target", Examples = [Day] },
         ],
       },
       ImpactFiles = ["src/Acme.Thermostat/Thermostat.cs"],
@@ -29,22 +33,84 @@ public class RefinementDraftTests
   }
 
   [Fact]
-  public void Build_WhenAnswersAreComplete_ShouldMakeOneHiddenFeatureAndOneSubTaskPerRule()
+  public void Build_WhenAnswersAreComplete_ShouldMakeAVisibleFeatureAndOneSubTaskPerRule()
   {
     var r = Drafted();
 
-    Assert.Equal(["acme-101-the-target-is-lowered-at-night.feature", "acme-101-the-set-target-applies-by-day.feature"], r.HiddenScenarios.Select(h => h.FileName));
+    Assert.Equal(["acme-101-the-target-is-lowered-at-night.feature", "acme-101-the-set-target-applies-by-day.feature"], r.VisibleScenarios.Select(h => h.FileName));
     Assert.Equal(["The target is lowered at night", "The set target applies by day"], r.SubTasks.Select(t => t.Summary));
     Assert.Equal(RefinementState.Drafted, r.State);
   }
 
   [Fact]
-  public void Build_WhenAnswersAreComplete_ShouldWriteTheSpecWithEveryRuleAndExample()
+  public void Build_WhenARuleHasTwoExamples_ShouldHideTheLastInAHiddenFileOfTheSameName()
+  {
+    var r = Drafted();
+
+    Assert.Equal([[1], []], r.Answers.Rules.Select(rule => rule.Hidden));
+    var hidden = Assert.Single(r.HiddenScenarios);
+    Assert.Equal("acme-101-the-target-is-lowered-at-night.feature", hidden.FileName);
+    Assert.Contains("When it is 05:59", hidden.Content);
+    Assert.DoesNotContain("When it is 23:00", hidden.Content);
+    Assert.Contains("When it is 23:00", r.VisibleScenarios[0].Content);
+    Assert.DoesNotContain("05:59", r.VisibleScenarios[0].Content);
+  }
+
+  [Fact]
+  public void Build_WhenARuleIsInEars_ShouldStateItInItsFeatureFiles()
+  {
+    var r = Drafted();
+
+    Assert.Contains("  EARS (state-driven): While it is night, the thermostat shall lower the target by 3 °C\n", r.VisibleScenarios[0].Content);
+    Assert.Contains("  EARS (state-driven): While it is night", r.HiddenScenarios[0].Content);
+  }
+
+  [Fact]
+  public void Build_WhenAnswersAreComplete_ShouldWriteTheSpecWithEveryRuleButNoExample()
   {
     var spec = Drafted().Spec;
 
     Assert.StartsWith("# Spec: ACME-101 — Night mode lowers the target temperature\n", spec);
-    Assert.Contains("### Rule 2: The set target applies by day\n\n- Given 20 °C, when it is 12:00, then 20 °C\n", spec);
+    Assert.Contains(
+      "### Rule 2: The set target applies by day\n\nWhile it is day, the thermostat shall use the set target\n\n- Pattern: state-driven\n- Scenarios: `features/acme-101-the-set-target-applies-by-day.feature`\n",
+      spec);
+    Assert.DoesNotContain("Given", spec);
+  }
+
+  [Fact]
+  public void Build_WhenAnswersAreComplete_ShouldNameTheRuleAndItsFileInTheSubTaskButNoExample()
+  {
+    var subTask = Drafted().SubTasks[0];
+
+    Assert.Equal("- Rule: While it is night, the thermostat shall lower the target by 3 °C\n- Scenarios: features/acme-101-the-target-is-lowered-at-night.feature", subTask.Description);
+  }
+
+  [Fact]
+  public void SetHidden_WhenAnExampleIsHiddenOrShown_ShouldRebuildTheFeatureFilesOnly()
+  {
+    var r = Drafted();
+    r.Spec = "edited";
+
+    RefinementDraft.SetHidden(r, DemoSpecs.TicketOf("ACME-101"), 0, 1, false);
+
+    Assert.Empty(r.HiddenScenarios);
+    Assert.Contains("05:59", r.VisibleScenarios[0].Content);
+
+    RefinementDraft.SetHidden(r, DemoSpecs.TicketOf("ACME-101"), 0, 0, true);
+
+    Assert.Equal([0], r.Answers.Rules[0].Hidden);
+    Assert.Contains("23:00", Assert.Single(r.HiddenScenarios).Content);
+    Assert.DoesNotContain("23:00", r.VisibleScenarios[0].Content);
+    Assert.Equal("edited", r.Spec);
+  }
+
+  [Theory]
+  [InlineData(2, 0)]
+  [InlineData(0, 2)]
+  [InlineData(-1, 0)]
+  public void SetHidden_WhenTheExampleDoesNotExist_ShouldThrow(int rule, int example)
+  {
+    Assert.Throws<ArgumentOutOfRangeException>(() => RefinementDraft.SetHidden(Drafted(), DemoSpecs.TicketOf("ACME-101"), rule, example, true));
   }
 
   [Fact]
@@ -67,6 +133,8 @@ public class RefinementDraftTests
   [InlineData("At least one rule")]
   [InlineData("Every rule has an example")]
   [InlineData("Every open question is answered")]
+  [InlineData("Every rule is written in EARS")]
+  [InlineData("Every rule keeps a visible example")]
   public void DefinitionOfReady_WhenAPartIsMissing_ShouldFailThatCheck(string label)
   {
     var r = Drafted();
@@ -75,6 +143,8 @@ public class RefinementDraftTests
       case "Why it matters is written": r.Answers.Why = " "; break;
       case "At least one rule": r.Answers.Rules = []; break;
       case "Every rule has an example": r.Answers.Rules[1].Examples = []; break;
+      case "Every rule is written in EARS": r.Answers.Rules[1].Requirement = ""; break;
+      case "Every rule keeps a visible example": r.Answers.Rules[1].Hidden = [0]; break;
       default: r.Answers.Clarifications = [new Clarification { Title = "Weekends", Question = "Weekends too?" }]; break;
     }
 
@@ -82,7 +152,7 @@ public class RefinementDraftTests
   }
 
   [Fact]
-  public void JiraComment_WhenBuilt_ShouldHoldTheSpecAndSubTasksButNoScenario()
+  public void JiraComment_WhenBuilt_ShouldHoldTheSpecVisibleScenariosAndSubTasksButNoHiddenScenario()
   {
     var r = Drafted();
 
@@ -90,7 +160,9 @@ public class RefinementDraftTests
 
     Assert.Contains("- ACME-105 The target is lowered at night", comment);
     Assert.Contains("### Rule 1", comment);
-    Assert.DoesNotContain("Scenario:", comment);
-    Assert.DoesNotContain("Feature:", comment);
+    Assert.Contains("features/acme-101-the-target-is-lowered-at-night.feature:\n{code}\n@ACME-101\nFeature:", comment);
+    Assert.Contains("When it is 23:00", comment);
+    Assert.DoesNotContain("05:59", comment);
+    Assert.Contains("Hidden acceptance scenarios: 1, kept in the orchestrator.", comment);
   }
 }

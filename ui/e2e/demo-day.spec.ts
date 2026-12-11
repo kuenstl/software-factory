@@ -58,7 +58,15 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   }
 
   expect(grilled).toBe(true);
-  await expect(page.locator('#ready li')).toHaveCount(4);
+  await expect(page.locator('#ready li')).toHaveCount(6);
+  // REQ-038: the rules in EARS, the examples split, the feature files highlighted.
+  await expect(page.locator('#rules > ol > li')).toHaveCount(2);
+  await expect(page.locator('#rule-0 .rule-head')).toContainText('EARS, state-driven');
+  await expect(page.locator('#rule-0 .ears .tok-keyword')).toHaveText(['While', 'shall']);
+  await expect(page.locator('#hide-0-1')).toBeChecked();
+  await expect(page.locator('#hide-0-0')).not.toBeChecked();
+  await page.locator('#rule-0 .feature summary').click();
+  await expect(page.locator('#rule-0 .code-block .tok-keyword').first()).toHaveText('Feature');
   await expect(page.locator('#impact')).toHaveCount(0);
   await expect(approve).toBeDisabled();
   await expect(page.locator('#decisions li')).toHaveCount(1);
@@ -107,7 +115,7 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
 test('StartRuns_WhenTwoPromptVersionsArePicked_ShouldListAnAbPair', async () => {
   await page.goto('/runs');
   await page.getByRole('checkbox', { name: /ACME-101/ }).check();
-  // v2 is the default; v1 next to it makes an A/B pair. In the demo, v1's pull request has findings.
+  // v3 is the default; v1 next to it makes an A/B pair. In the demo, v1's pull request has findings.
   await page.getByRole('checkbox', { name: 'v1', exact: true }).check();
   await page.getByRole('button', { name: 'Start 2 runs' }).click();
   await expect(page.locator('#runs tbody tr')).toHaveCount(2);
@@ -125,7 +133,7 @@ test('Implementation_WhenTheRunsHaveFinished_ShouldListThemNewestFirst', async (
   await expect(page.getByRole('heading', { level: 1, name: 'Implementation' })).toBeVisible();
   await expect(page.locator('#summary')).toContainText('2 succeeded');
   await expect(page.locator('#report tbody tr')).toHaveCount(2);
-  await expect(page.locator('#report tbody tr').first()).toContainText('v2');
+  await expect(page.locator('#report tbody tr').first()).toContainText('v3');
 });
 
 test('Implementation_WhenACheckFailed_ShouldShowItInTheRunsRow', async () => {
@@ -136,8 +144,8 @@ test('Implementation_WhenACheckFailed_ShouldShowItInTheRunsRow', async () => {
   await expect(v1.locator('.run-problems li')).toContainText('Hidden scenario:');
   await expect(v1).toContainText('Finished');
   await expect(v1).toContainText('of 400,000');
-  const v2 = page.locator('#report tbody tr').filter({ hasText: 'v2' });
-  await expect(v2.locator('.run-problems')).toHaveCount(0);
+  const v3 = page.locator('#report tbody tr').filter({ hasText: 'v3' });
+  await expect(v3.locator('.run-problems')).toHaveCount(0);
 });
 
 test('Implementation_WhenARunIsFollowed_ShouldOpenItsTicketAndPullRequest', async () => {
@@ -156,8 +164,8 @@ test('Metrics_WhenTheRunsHaveFinished_ShouldRateThemAndCompareTheAbPair', async 
   await expect(page.locator('#autonomy')).toContainText('2 of 2 ended runs succeeded on their own');
   await expect(page.locator('#gates [data-gate="Hidden scenarios"]')).toContainText('1 of 2 passed');
   await expect(page.getByRole('heading', { level: 3, name: 'A/B comparisons' })).toBeVisible();
-  await expect(page.locator('.ab .winner')).toContainText('v2');
-  await expect(page.locator('.ab')).toContainText('Better: v2');
+  await expect(page.locator('.ab .winner')).toContainText('v3');
+  await expect(page.locator('.ab')).toContainText('Better: v3');
 });
 
 test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToThePullRequest', async () => {

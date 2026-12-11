@@ -71,6 +71,10 @@ internal static class RefinementEndpoints
       return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, subTasks, ct));
     });
 
+    // Visible or hidden (REQ-038 AC4); rule and example count from 0.
+    group.MapPut("/{id:int}/rules/{rule:int}/examples/{example:int}", async (int id, int rule, int example, HideExampleRequest request, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.SetHiddenAsync(id, rule, example, request.Hidden, ct)));
+
     // Context for the agent (REQ-037 AC1, AC2).
     group.MapPost("/{id:int}/context", async (int id, AddContextRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
     {

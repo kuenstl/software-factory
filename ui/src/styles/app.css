@@ -708,7 +708,7 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .scenarios { padding: 0.875rem 1.125rem; }
 .scenarios summary { cursor: pointer; font-weight: 500; }
 .scenarios h3 { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin-top: 1rem; }
-.scenarios pre { margin: 0.5rem 0 0; padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.6; }
+.scenarios pre, .rules pre { margin: 0.5rem 0 0; padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.6; }
 
 /* ---------- Plan review (REQ-034) ---------- */
 .plan-section { display: flex; flex-direction: column; gap: 0.875rem; }
@@ -716,6 +716,22 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .plan-rules, .plan-checks, .plan-tasks { list-style: none; margin: 0; padding: 0; }
 .plan-rules { display: flex; flex-direction: column; gap: 0.25rem; }
 .rule-number { color: var(--muted); font-weight: 500; margin-right: 0.25rem; }
+
+/* Rules and scenarios of the draft (REQ-038): EARS sentence, examples to hide, the visible feature file. */
+.rules { padding: 0.875rem 1.125rem; }
+.rules h3 { margin: 0; }
+.rule-list { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 1rem; }
+.rule + .rule { border-top: 1px solid var(--border); padding-top: 1rem; }
+.rule-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
+.rule-head .state { font-size: var(--text-sm); }
+.rules .ears, .plan-rules .ears { margin: 0.375rem 0 0; }
+.examples { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.25rem; }
+.examples label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem; align-items: baseline; cursor: pointer; }
+.examples .example-state { color: var(--muted); font-size: var(--text-sm); }
+.examples .hidden-example .sentence { color: var(--muted); }
+.rules .feature { margin-top: 0.5rem; }
+.rules .feature summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); }
+.sentence .tok-keyword { color: var(--syntax-keyword); font-weight: 500; }
 .hint { margin: 0; color: var(--muted); }
 .plan-checks > li { padding: 0.75rem 1.125rem; }
 .plan-checks > li + li, .plan-tasks > li + li { border-top: 1px solid var(--border); }
@@ -723,7 +739,7 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .task-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
 
 @media (max-width: 860px) {
-  .form, .ticket, .ready, .decisions, .open-questions, .scenarios, .plan-spec, .plan-checks > li, .context-list > li { padding-inline: 1rem; }
+  .form, .ticket, .ready, .decisions, .open-questions, .scenarios, .rules, .plan-spec, .plan-checks > li, .context-list > li { padding-inline: 1rem; }
   .context-list > li { grid-template-columns: minmax(0, 1fr) auto; }
   .context-kind { grid-column: 1 / -1; }
 }

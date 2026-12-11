@@ -51,7 +51,7 @@ public sealed class WebApiNightTests : IDisposable
     Assert.Equal(3, metrics.EndedRuns);
     Assert.Equal(new RatioDto(2, 3), metrics.Autonomy.WithoutHelp);
     Assert.Equal(new RatioDto(1, 3), metrics.Autonomy.Rejected);
-    Assert.Equal(new RatioDto(5, 6), metrics.Autonomy.ScenariosPassed);
+    Assert.Equal(new RatioDto(1, 2), metrics.Autonomy.ScenariosPassed);
     Assert.Equal(new CauseCountDto("missing tests", 1), Assert.Single(metrics.Autonomy.Causes));
     Assert.Equal(2, metrics.Cost.PullRequests);
     Assert.Equal(new RatioDto(2, 3), metrics.Gates.Single(g => g.Name == "Patch guard").Passed);

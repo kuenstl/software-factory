@@ -9,7 +9,7 @@ Feature: Autonomy levels
     And ACME-101 is refined and planned
     When I start ACME-101 with implement-ticket v2
     And the scheduler ticks
-    Then the run succeeded with 3 of 3 hidden scenarios passed
+    Then the run succeeded with 1 of 1 hidden scenarios passed
     And Bitbucket has the branch factory/ACME-101-1
     And Bitbucket has no pull request
     And Jira has a comment on ACME-101 naming the branch factory/ACME-101-1

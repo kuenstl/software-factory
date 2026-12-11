@@ -46,6 +46,37 @@ public sealed class RefinementServiceTests : IDisposable
   }
 
   [Fact]
+  public async Task SetHiddenAsync_WhenAnExampleIsShown_ShouldSaveTheFeatureFiles()
+  {
+    var draft = await DraftAsync("ACME-101");
+
+    await Service.SetHiddenAsync(draft.Id, 0, 1, false);
+
+    var stored = (await Service.FindByIdAsync(draft.Id))!;
+    Assert.Empty(stored.Answers.Rules[0].Hidden);
+    Assert.Empty(stored.HiddenScenarios);
+    Assert.Contains("When it is 05:59", stored.VisibleScenarios[0].Content);
+  }
+
+  [Fact]
+  public async Task SetHiddenAsync_WhenStillGrilling_ShouldRefuse()
+  {
+    var refinement = await Service.StartAsync("ACME-101", DemoHarness.User);
+
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.SetHiddenAsync(refinement.Id, 0, 0, true));
+
+    Assert.Equal("Only a draft can be edited.", refused.Message);
+  }
+
+  [Fact]
+  public async Task SetHiddenAsync_WhenTheExampleDoesNotExist_ShouldBeNotFound()
+  {
+    var draft = await DraftAsync("ACME-101");
+
+    await Assert.ThrowsAsync<KeyNotFoundException>(() => Service.SetHiddenAsync(draft.Id, 0, 5, true));
+  }
+
+  [Fact]
   public async Task UpdateDraftAsync_WhenASubTaskIsMissing_ShouldRefuse()
   {
     var draft = await DraftAsync("ACME-101");

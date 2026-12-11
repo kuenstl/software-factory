@@ -35,7 +35,7 @@ internal static class PlanEndpoints
       var zones = (await config.LoadAsync(ct)).RequireValid().RiskZones;
       return new PlanViewDto(
         TicketDto.From(ticket), true, view.Rules, view.Refinement.Spec,
-        view.Plan is null ? null : PlanDto.From(view.Plan, view.Rules, zones));
+        view.Plan is null ? null : PlanDto.From(view.Plan, view.Rules, zones), view.Requirements);
     });
 
     // ?again=true replaces a draft with a new research and plan (REQ-034 AC8).

@@ -155,7 +155,7 @@ public sealed class DemoNightSteps(DemoContext demo)
     var description = Assert.Single(await Bitbucket.ListPullRequestsAsync(Repo)).Description;
     var run = Assert.Single(await RunsAsync());
     Assert.Contains(run.Result!.Summary, description);
-    Assert.Contains("Hidden scenarios: 3 of 3 passed", description);
+    Assert.Contains("Hidden scenarios: 1 of 1 passed", description);
     Assert.Contains("### Steps", description);
     Assert.Contains("### Open questions", description);
   }
@@ -281,7 +281,7 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Equal(category, FailureCategories.Name(row.Category!.Value));
   }
 
-  [Then(@"^(\d+) hidden scenarios reproduced the bug on the base commit$")]
+  [Then(@"^(\d+) hidden scenarios? reproduced the bug on the base commit$")]
   public async Task ThenScenariosReproducedTheBug(int count) =>
     Assert.Equal(count, Assert.Single(await RunsAsync()).Result!.ScenariosReproducing);
 
@@ -356,6 +356,28 @@ public sealed class DemoNightSteps(DemoContext demo)
 
     _planned.AddRange(_outcome.Runs.Select(r => r.Id));
   }
+
+  // REQ-038 AC7: the visible feature files are in features/, and no text of a hidden one is anywhere.
+  [Then(@"^the run's bundle holds (\d+) feature files in features/ and no hidden scenario$")]
+  public async Task ThenTheBundleHoldsTheVisibleFeatureFiles(int count)
+  {
+    var run = Assert.Single(await RunsAsync());
+    var contexts = Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>();
+    await using var db = await contexts.CreateDbContextAsync();
+    var refinement = await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == run.RefinementId);
+    using var zip = System.IO.Compression.ZipFile.OpenRead(run.BundlePath!);
+    var texts = zip.Entries.Where(e => e.Length > 0).ToDictionary(e => e.FullName, e => new StreamReader(e.Open()).ReadToEnd());
+    var features = texts.Keys.Where(k => k.EndsWith(".feature", StringComparison.Ordinal)).Order().ToList();
+
+    Assert.Equal(refinement.VisibleScenarios.Select(f => $"features/{f.FileName}").Order(), features);
+    Assert.Equal(count, features.Count);
+    var hidden = refinement.Answers.Rules.SelectMany(r => r.Hidden.Select(i => r.Examples[i])).ToList();
+    Assert.NotEmpty(hidden);
+    Assert.All(hidden, example => Assert.All(texts.Values, text => Assert.DoesNotContain(GherkinStepsOf(example), text)));
+  }
+
+  private static string GherkinStepsOf(string example) =>
+    string.Join("\n", Factory.Core.Refinement.GherkinExamples.ParseExample(example)!.Skip(1).Select(s => $"    {s.Keyword} {s.Text}"));
 
   private async Task<List<Run>> RunsAsync()
   {
