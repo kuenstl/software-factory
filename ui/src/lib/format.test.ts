@@ -41,6 +41,7 @@ function row(status: RunStatus, extra: Partial<ReportRow> = {}): ReportRow {
     guardFindings: [],
     scenarioFailures: [],
     unplannedFiles: [],
+    changedLines: null,
     stopReason: null,
     steps: null,
     duration: null,

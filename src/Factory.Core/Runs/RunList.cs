@@ -1,5 +1,6 @@
 using Factory.Core.Domain;
 using Factory.Core.Execution;
+using Factory.Core.Guard;
 
 namespace Factory.Core.Runs;
 
@@ -12,6 +13,9 @@ public sealed record ReportRow(Run Run, RunResult? Result, FailureCategory? Cate
 
   /// <summary>The tokens of all context sources; <c>null</c> without a result.</summary>
   public long? Tokens => Result?.TokenUsage.Sum(t => t.Tokens);
+
+  /// <summary>The diff size: lines the patch adds and removes (REQ-035 AC6); <c>null</c> without a result.</summary>
+  public int? ChangedLines => Result is null ? null : UnifiedDiff.Parse(Result.Patch).Sum(f => f.Added.Count + f.Removed.Count);
 }
 
 /// <summary>The latest runs, newest first (REQ-006).</summary>

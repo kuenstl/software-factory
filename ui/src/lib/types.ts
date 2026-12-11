@@ -117,6 +117,8 @@ export interface ReportRow {
   tokenBudget: number | null;
   /** Files the patch changed that the approved plan does not list (REQ-006 AC8). */
   unplannedFiles: string[];
+  /** The diff size: lines the patch adds and removes (REQ-035 AC6); null without a result. */
+  changedLines: number | null;
 }
 
 /** The runs of one experiment group side by side (REQ-035 AC6). */
