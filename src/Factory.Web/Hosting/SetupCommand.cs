@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Factory.Core;
+using Factory.Executors.Claude;
 
 namespace Factory.Web.Hosting;
 
@@ -30,16 +31,17 @@ public static class SetupCommand
 
   /// <summary>Runs the command; returns the process exit code.</summary>
   /// <param name="configuration">The backend's configuration, with the settings file added (<see cref="UserSettings.AddTo"/>).</param>
+  /// <param name="detection">Looks for the Copilot and Claude command-line tools; <c>null</c> does not look (tests).</param>
   public static async Task<int> RunAsync(
     IReadOnlyList<string> args, ConfigurationManager configuration, string contentRoot, string? keyProtectionDescriptor,
-    TextReader input, TextWriter output, TextWriter error)
+    TextReader input, TextWriter output, TextWriter error, AgentDetection? detection = null)
   {
     var dataDirectory = SecretsCommand.DataDirectory(configuration, contentRoot);
     var settingsFile = UserSettings.PathOf(configuration, contentRoot);
     switch (args)
     {
       case ["check"]:
-        var report = Check(configuration, dataDirectory, settingsFile, keyProtectionDescriptor);
+        var report = Check(configuration, dataDirectory, settingsFile, keyProtectionDescriptor, detection);
         await output.WriteLineAsync(JsonSerializer.Serialize(report, Json));
         return 0;
       case ["save"]:
@@ -62,14 +64,15 @@ public static class SetupCommand
   }
 
   /// <summary>The report of this machine. The secret store is only opened when its folder exists, so a check creates nothing.</summary>
-  public static SetupReport Check(ConfigurationManager configuration, string dataDirectory, string settingsFile, string? keyProtectionDescriptor)
+  public static SetupReport Check(ConfigurationManager configuration, string dataDirectory, string settingsFile, string? keyProtectionDescriptor, AgentDetection? detection = null)
   {
     var mode = configuration.GetSection(FactoryOptions.Section).Get<FactoryOptions>()?.Mode ?? FactoryMode.Demo;
     var stored = Directory.Exists(Path.Combine(dataDirectory, "secrets"))
       ? ProtectedSecretStore.Open(dataDirectory, keyProtectionDescriptor).Names()
       : [];
     return RealModeReadiness.Check(
-      UserSettings.WithoutBundledSettings(configuration), mode, dataDirectory, settingsFile, stored, UserSettings.Overridden(configuration));
+      UserSettings.WithoutBundledSettings(configuration), mode, dataDirectory, settingsFile, stored, UserSettings.Overridden(configuration),
+      detection?.Detect(configuration["Factory:Executors:CopilotSdk:CliPath"], configuration["Factory:Executors:Claude:CliPath"]));
   }
 
   /// <summary>
@@ -98,7 +101,7 @@ public static class SetupCommand
     try
     {
       root = File.Exists(settingsFile) ? JsonNode.Parse(await File.ReadAllTextAsync(settingsFile)) as JsonObject ?? throw new FormatException("its top level is not an object") : [];
-      Merge(root, settings);
+      Merge(root, Expand(settings));
     }
     catch (Exception e) when (e is JsonException or FormatException)
     {
@@ -130,6 +133,24 @@ public static class SetupCommand
     OneOf(problems, "sourceControl", settings.SourceControl, nameof(SourceControlSystem.Bitbucket), nameof(SourceControlSystem.GitHub));
     OneOf(problems, "buildServer", settings.BuildServer, nameof(BuildServerSystem.TeamCity), nameof(BuildServerSystem.GitHubActions));
     OneOf(problems, "executor", settings.Executor, RealModeReadiness.CopilotExecutor, RealModeReadiness.ClaudeExecutor);
+    OneOf(problems, "claudeRuntime", settings.ClaudeRuntime, nameof(ClaudeRuntimeKind.Cli), nameof(ClaudeRuntimeKind.ApiKey));
+    foreach (var (field, text, gitHubOnly) in new[] { ("repositoryUrl", settings.RepositoryUrl, false), ("issueRepositoryUrl", settings.IssueRepositoryUrl, true) })
+    {
+      if (string.IsNullOrWhiteSpace(text))
+      {
+        continue;
+      }
+
+      if (!RepositoryUrl.TryParse(text, out var parsed, out var why))
+      {
+        problems.Add($"{field} {why}.");
+      }
+      else if (gitHubOnly && parsed.System != SourceControlSystem.GitHub)
+      {
+        problems.Add($"{field} must be a GitHub repository (is '{text}').");
+      }
+    }
+
     foreach (var (field, url) in new[]
     {
       ("jiraBaseUrl", settings.JiraBaseUrl), ("bitbucketBaseUrl", settings.BitbucketBaseUrl), ("gitHubBaseUrl", settings.GitHubBaseUrl),
@@ -153,6 +174,58 @@ public static class SetupCommand
     }
   }
 
+  /// <summary>
+  /// Fills in what the repository addresses name (ADR-0056): the system, the owner and name, the
+  /// addresses of GitHub or Bitbucket, and the systems that usually go with it (GitHub: its Issues and
+  /// Actions; Bitbucket: Jira and TeamCity). A field the wizard sets itself wins over these defaults.
+  /// Call only for settings <see cref="Validate"/> accepted.
+  /// </summary>
+  public static SetupSettings Expand(SetupSettings s)
+  {
+    if (RepositoryUrl.TryParse(s.IssueRepositoryUrl, out var issues, out _))
+    {
+      s = s with
+      {
+        IssueTracker = s.IssueTracker ?? nameof(IssueTrackerSystem.GitHubIssues),
+        IssueRepositoryOwner = s.IssueRepositoryOwner ?? issues.Owner,
+        IssueRepositoryName = s.IssueRepositoryName ?? issues.Name,
+        GitHubBaseUrl = s.GitHubBaseUrl ?? issues.ApiUrl,
+        GitHubGitUrl = s.GitHubGitUrl ?? (issues.GitUrl == "https://github.com" ? "" : issues.GitUrl),
+      };
+    }
+
+    if (!RepositoryUrl.TryParse(s.RepositoryUrl, out var repo, out _))
+    {
+      return s;
+    }
+
+    s = s with
+    {
+      SourceControl = s.SourceControl ?? repo.System.ToString(),
+      RepositoryOwner = s.RepositoryOwner ?? repo.Owner,
+      RepositoryName = s.RepositoryName ?? repo.Name,
+      IssueRepositoryOwner = s.IssueRepositoryOwner ?? "",
+      IssueRepositoryName = s.IssueRepositoryName ?? "",
+    };
+    return repo.System == SourceControlSystem.GitHub
+      ? s with
+      {
+        BitbucketBaseUrl = s.BitbucketBaseUrl ?? "",
+        GitHubBaseUrl = s.GitHubBaseUrl ?? repo.ApiUrl,
+        GitHubGitUrl = s.GitHubGitUrl ?? (repo.GitUrl == "https://github.com" ? "" : repo.GitUrl),
+        IssueTracker = s.IssueTracker ?? nameof(IssueTrackerSystem.GitHubIssues),
+        BuildServer = s.BuildServer ?? nameof(BuildServerSystem.GitHubActions),
+      }
+      : s with
+      {
+        BitbucketBaseUrl = s.BitbucketBaseUrl ?? repo.ApiUrl,
+        GitHubBaseUrl = s.GitHubBaseUrl ?? (s.IssueRepositoryUrl is null ? "" : null),
+        GitHubGitUrl = s.GitHubGitUrl ?? (s.IssueRepositoryUrl is null ? "" : null),
+        IssueTracker = s.IssueTracker ?? nameof(IssueTrackerSystem.Jira),
+        BuildServer = s.BuildServer ?? nameof(BuildServerSystem.TeamCity),
+      };
+  }
+
   private static void Merge(JsonObject root, SetupSettings s)
   {
     var factory = Section(root, "Factory");
@@ -170,12 +243,16 @@ public static class SetupCommand
     Set(Section(factory, "GitHub"), "BaseUrl", s.GitHubBaseUrl);
     Set(Section(factory, "GitHub"), "GitUrl", s.GitHubGitUrl);
     Set(Section(factory, "TeamCity"), "BaseUrl", s.TeamCityBaseUrl);
+    var executors = Section(factory, "Executors");
     if (!string.IsNullOrWhiteSpace(s.Executor))
     {
-      var executors = Section(factory, "Executors");
       Section(executors, "CopilotSdk")["Enabled"] = s.Executor == RealModeReadiness.CopilotExecutor;
       Section(executors, "Claude")["Enabled"] = s.Executor == RealModeReadiness.ClaudeExecutor;
     }
+
+    Set(Section(executors, "CopilotSdk"), "CliPath", s.CopilotCliPath);
+    Set(Section(executors, "Claude"), "Runtime", s.ClaudeRuntime);
+    Set(Section(executors, "Claude"), "CliPath", s.ClaudeCliPath);
 
     RemoveEmpty(root);
   }

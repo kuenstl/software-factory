@@ -175,4 +175,70 @@ public sealed class RealModeReadinessTests
 
     Assert.StartsWith("Factory:Executors:BuildAgent:Enabled", Assert.Single(problems));
   }
+
+  private static readonly AgentTool CopilotCli = new("copilot-sdk", "Copilot CLI", true, "/bin/copilot", "1", null);
+
+  private static SetupReport CheckWithAgents(Dictionary<string, string?> settings, AgentTool[] agents, params string[] stored) =>
+    RealModeReadiness.Check(new ConfigurationBuilder().AddInMemoryCollection(settings).Build(), FactoryMode.Demo, "/data", "/data/settings.json", stored, null, agents);
+
+  [Fact]
+  public void Check_WhenClaudeUsesTheCli_ShouldAskForNoApiKey()
+  {
+    var settings = With(("Factory:Executors:CopilotSdk:Enabled", "false"), ("Factory:Executors:Claude:Enabled", "true"), ("Factory:Executors:Claude:Runtime", "Cli"));
+
+    var report = Check(settings, "jira-token", "bitbucket-token", "teamcity-token");
+
+    Assert.True(report.Ready);
+    Assert.DoesNotContain(report.Secrets, s => s.Name == "anthropic-api-key");
+    Assert.Equal("Cli", report.Settings.ClaudeRuntime);
+  }
+
+  [Fact]
+  public void Check_WhenClaudeKeepsTheApiKeyRuntime_ShouldStillAskForTheKey()
+  {
+    var settings = With(("Factory:Executors:CopilotSdk:Enabled", "false"), ("Factory:Executors:Claude:Enabled", "true"));
+
+    var report = Check(settings, "jira-token", "bitbucket-token", "teamcity-token");
+
+    Assert.False(report.Ready);
+    Assert.Contains(report.Secrets, s => s is { Name: "anthropic-api-key", Required: true });
+  }
+
+  [Fact]
+  public void Check_WhenTheChosenCliToolsAreMissingOrSignedOut_ShouldNameWhatToDo()
+  {
+    var settings = With(("Factory:Executors:Claude:Enabled", "true"), ("Factory:Executors:Claude:Runtime", "Cli"));
+    var missing = new AgentTool("claude", "Claude CLI", false, "", "", null);
+    var signedOut = new AgentTool("claude", "Claude CLI", true, "/bin/claude", "2", false);
+
+    Assert.Equal(
+      ["the Copilot CLI (install it and sign in)", "the Claude CLI (install it and run `claude auth login`)"],
+      CheckWithAgents(settings, [new("copilot-sdk", "Copilot CLI", false, "", "", null), missing]).Items.Single(i => i.Key == "executor").Missing);
+    Assert.Equal(
+      ["a Claude CLI login (run `claude auth login`)"],
+      CheckWithAgents(settings, [CopilotCli, signedOut]).Items.Single(i => i.Key == "executor").Missing);
+  }
+
+  [Fact]
+  public void Check_WhenCopilotHasAChosenCliPath_ShouldNotNeedItOnThePath()
+  {
+    var settings = With(("Factory:Executors:CopilotSdk:CliPath", "/opt/copilot"));
+
+    var report = CheckWithAgents(settings, [new("copilot-sdk", "Copilot CLI", false, "", "", null)], "jira-token", "bitbucket-token", "teamcity-token");
+
+    Assert.True(report.Ready);
+    Assert.Equal("/opt/copilot", report.Settings.CopilotCliPath);
+  }
+
+  [Theory]
+  [InlineData("GitHub", "Factory:GitHub:BaseUrl", null, null, "https://github.com/team/shop")]
+  [InlineData("GitHub", "Factory:GitHub:GitUrl", "https://git.example.test", null, "https://git.example.test/team/shop")]
+  [InlineData("Bitbucket", "Factory:Bitbucket:BaseUrl", "https://bitbucket.example.test/", null, "https://bitbucket.example.test/projects/team/repos/shop")]
+  public void Check_WhenARepositoryIsSet_ShouldShowItAsOneAddress(string source, string key, string? value, string? unused, string address)
+  {
+    _ = unused;
+    var settings = new Dictionary<string, string?> { ["Factory:SourceControl"] = source, ["Factory:Repository:Owner"] = "team", ["Factory:Repository:Name"] = "shop", [key] = value ?? "https://api.github.com" };
+
+    Assert.Equal(address, Check(settings).Settings.RepositoryUrl);
+  }
 }

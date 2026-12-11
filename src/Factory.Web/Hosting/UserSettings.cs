@@ -21,7 +21,8 @@ public static class UserSettings
     ModeKey, "Factory:IssueTracker", "Factory:JiraProjectKey", "Factory:IssueRepository:Owner", "Factory:IssueRepository:Name",
     "Factory:SourceControl", "Factory:BuildServer", "Factory:Repository:Owner", "Factory:Repository:Name",
     "Factory:Jira:BaseUrl", "Factory:Bitbucket:BaseUrl", "Factory:GitHub:BaseUrl", "Factory:GitHub:GitUrl", "Factory:TeamCity:BaseUrl",
-    "Factory:Executors:CopilotSdk:Enabled", "Factory:Executors:Claude:Enabled",
+    "Factory:Executors:CopilotSdk:Enabled", "Factory:Executors:CopilotSdk:CliPath",
+    "Factory:Executors:Claude:Enabled", "Factory:Executors:Claude:Runtime", "Factory:Executors:Claude:CliPath",
   ];
 
   /// <summary>The settings file of the data folder the configuration names.</summary>

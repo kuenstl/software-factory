@@ -29,6 +29,11 @@ public sealed record SetupSecret(string Name, string For, bool Required, bool St
 /// <param name="SourceControl">Bitbucket or GitHub.</param>
 /// <param name="BuildServer">TeamCity or GitHubActions.</param>
 /// <param name="Executor">copilot-sdk or claude.</param>
+/// <param name="RepositoryUrl">The code repository as the browser shows it (<see cref="Hosting.RepositoryUrl"/>); <c>save</c> expands it into the system, owner, name and addresses it names.</param>
+/// <param name="IssueRepositoryUrl">GitHub Issues of another repository than the code; empty means the code repository's issues.</param>
+/// <param name="CopilotCliPath">The installed Copilot CLI the SDK drives, with its signed-in user.</param>
+/// <param name="ClaudeRuntime">Cli (the installed Claude CLI and its login) or ApiKey (the Anthropic API with a stored key).</param>
+/// <param name="ClaudeCliPath">The installed Claude CLI.</param>
 public sealed record SetupSettings(
   string? Mode = null,
   string? IssueTracker = null,
@@ -44,10 +49,16 @@ public sealed record SetupSettings(
   string? RepositoryName = null,
   string? BuildServer = null,
   string? TeamCityBaseUrl = null,
-  string? Executor = null);
+  string? Executor = null,
+  string? RepositoryUrl = null,
+  string? IssueRepositoryUrl = null,
+  string? CopilotCliPath = null,
+  string? ClaudeRuntime = null,
+  string? ClaudeCliPath = null);
 
 /// <summary>The answer of <c>setup check</c>: whether real mode could start on this machine, and what is missing.</summary>
 /// <param name="Mode">The mode the backend would start in now.</param>
+/// <param name="Agents">The Copilot and Claude command-line tools found on this machine; empty when the check did not look.</param>
 /// <param name="Hosting">Problems of the hosting or the secret store; the desktop app's arguments always avoid them.</param>
 /// <param name="Overridden">
 /// Settings the wizard writes that an environment variable or argument sets too, and so overrides. An
@@ -61,7 +72,8 @@ public sealed record SetupReport(
   IReadOnlyList<SetupItem> Items,
   IReadOnlyList<SetupSecret> Secrets,
   IReadOnlyList<string> Hosting,
-  IReadOnlyList<string> Overridden)
+  IReadOnlyList<string> Overridden,
+  IReadOnlyList<AgentTool>? Agents = null)
 {
   /// <summary>Real mode would start: every item is done, the hosting is right and the mode is the wizard's to set.</summary>
   public bool Ready => Items.All(i => i.Done) && Hosting.Count == 0 && !Overridden.Contains(UserSettings.ModeKey);
@@ -85,8 +97,10 @@ public static class RealModeReadiness
   /// <param name="mode">The mode the full configuration starts in.</param>
   /// <param name="storedSecrets">The names in the protected store.</param>
   /// <param name="overridden">Settings the wizard writes that an environment variable or argument overrides.</param>
+  /// <param name="agents">What <see cref="AgentDetection"/> found; <c>null</c> skips the check of the command-line tools.</param>
   public static SetupReport Check(
-    IConfiguration local, FactoryMode mode, string dataDirectory, string settingsFile, IReadOnlyCollection<string> storedSecrets, IReadOnlyList<string>? overridden = null)
+    IConfiguration local, FactoryMode mode, string dataDirectory, string settingsFile, IReadOnlyCollection<string> storedSecrets, IReadOnlyList<string>? overridden = null,
+    IReadOnlyList<AgentTool>? agents = null)
   {
     var factory = Bind<FactoryOptions>(local, FactoryOptions.Section);
     var jira = Bind<JiraOptions>(local, JiraOptions.Section);
@@ -150,6 +164,25 @@ public static class RealModeReadiness
     }
 
     var executor = RealMode.ExecutorProblem(copilot, claude) is null ? [] : new List<string> { "Copilot or Claude as the agent" };
+    var viaClaudeCli = claude.Enabled && claude.Runtime == ClaudeRuntimeKind.Cli;
+    if (agents is not null)
+    {
+      var copilotTool = agents.FirstOrDefault(a => a.Executor == CopilotExecutor);
+      var claudeTool = agents.FirstOrDefault(a => a.Executor == ClaudeExecutor);
+      if (copilot.Enabled && string.IsNullOrWhiteSpace(copilot.CliPath) && copilotTool is { Found: false })
+      {
+        executor.Add("the Copilot CLI (install it and sign in)");
+      }
+
+      if (viaClaudeCli && claudeTool is { Found: false })
+      {
+        executor.Add("the Claude CLI (install it and run `claude auth login`)");
+      }
+      else if (viaClaudeCli && claudeTool is { SignedIn: false })
+      {
+        executor.Add("a Claude CLI login (run `claude auth login`)");
+      }
+    }
 
     var secrets = new List<SetupSecret>();
     void Need(string name, string purpose, bool required = true)
@@ -183,7 +216,7 @@ public static class RealModeReadiness
       Need(teamCity.TokenSecret, "TeamCity");
     }
 
-    if (claude.Enabled)
+    if (claude.Enabled && claude.Runtime == ClaudeRuntimeKind.ApiKey)
     {
       Need(claude.ApiKeySecret, "Claude (Anthropic API key)");
     }
@@ -209,7 +242,8 @@ public static class RealModeReadiness
       ],
       secrets,
       RealMode.HostingProblems(factory, buildAgent),
-      overridden ?? []);
+      overridden ?? [],
+      agents ?? []);
   }
 
   private static bool Set(IConfiguration local, string key) => !string.IsNullOrWhiteSpace(local[key]);
@@ -227,8 +261,12 @@ public static class RealModeReadiness
   }
 
   // What the wizard shows in its fields: only what this machine set, so demo values never fill them.
-  private static SetupSettings SettingsOf(IConfiguration local, FactoryOptions factory, CopilotSdkOptions copilot, ClaudeOptions claude) =>
-    new(
+  private static SetupSettings SettingsOf(IConfiguration local, FactoryOptions factory, CopilotSdkOptions copilot, ClaudeOptions claude)
+  {
+    var sourceControl = factory.SourceControl.ToString();
+    var owner = local["Factory:Repository:Owner"];
+    var name = local["Factory:Repository:Name"];
+    return new(
       local["Factory:Mode"],
       factory.IssueTracker.ToString(),
       local["Factory:Jira:BaseUrl"],
@@ -243,7 +281,30 @@ public static class RealModeReadiness
       local["Factory:Repository:Name"],
       factory.BuildServer.ToString(),
       local["Factory:TeamCity:BaseUrl"],
-      claude.Enabled ? ClaudeExecutor : copilot.Enabled ? CopilotExecutor : null);
+      claude.Enabled ? ClaudeExecutor : copilot.Enabled ? CopilotExecutor : null,
+      RepositoryAddress(factory, local["Factory:GitHub:BaseUrl"], local["Factory:GitHub:GitUrl"], local["Factory:Bitbucket:BaseUrl"], owner, name),
+      null,
+      local["Factory:Executors:CopilotSdk:CliPath"],
+      local["Factory:Executors:Claude:Runtime"],
+      local["Factory:Executors:Claude:CliPath"]);
+  }
+
+  // What the wizard shows in its one repository field: the address that was saved, as a browser shows it.
+  private static string? RepositoryAddress(FactoryOptions factory, string? gitHubApi, string? gitHubGit, string? bitbucket, string? owner, string? name)
+  {
+    if (string.IsNullOrWhiteSpace(owner) || string.IsNullOrWhiteSpace(name))
+    {
+      return null;
+    }
+
+    if (factory.SourceControl == SourceControlSystem.GitHub)
+    {
+      var git = !string.IsNullOrWhiteSpace(gitHubGit) ? gitHubGit.TrimEnd('/') : "https://github.com";
+      return string.IsNullOrWhiteSpace(gitHubApi) && string.IsNullOrWhiteSpace(gitHubGit) ? $"https://github.com/{owner}/{name}" : $"{git}/{owner}/{name}";
+    }
+
+    return string.IsNullOrWhiteSpace(bitbucket) ? null : $"{bitbucket.TrimEnd('/')}/projects/{owner}/repos/{name}";
+  }
 
   private static T Bind<T>(IConfiguration configuration, string section)
     where T : new() =>
