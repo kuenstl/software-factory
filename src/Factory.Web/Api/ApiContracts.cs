@@ -11,7 +11,8 @@ namespace Factory.Web.Api;
 // so a new column never reaches a client by accident. Enums are written as their names.
 
 /// <summary>Who is signed in, and in which mode the factory runs.</summary>
-public sealed record MeDto(string User, string Mode);
+/// <param name="IssueTracker">Where the tickets live, <c>Jira</c> or <c>GitHubIssues</c>, so the UI names it (REQ-039 AC10).</param>
+public sealed record MeDto(string User, string Mode, string IssueTracker = "Jira");
 
 /// <summary>The "Needs you" overview (REQ-016).</summary>
 public sealed record OverviewDto(IReadOnlyList<AttentionDto> Items, IReadOnlyList<StageCountDto> Stages, IReadOnlyList<TicketRowDto> Tickets);
@@ -391,6 +392,7 @@ public sealed record DecisionRequest(bool Accept);
 public sealed record PostedResponse(int Posted);
 
 /// <summary>Health and settings (REQ-008, REQ-010).</summary>
+/// <param name="GitHubToken">Where the GitHub token came from (<c>gh</c> or the stored secret), or <c>null</c> without the GitHub CLI's sign-in (ADR-0056).</param>
 public sealed record HealthDto(
   string Mode,
   string Hosting,
@@ -405,7 +407,8 @@ public sealed record HealthDto(
   IReadOnlyList<string> ConfigProblems,
   IReadOnlyList<string> RunTypes,
   NightWindow? Night,
-  TicketSyncStatus? TicketSync);
+  TicketSyncStatus? TicketSync,
+  string? GitHubToken = null);
 
 public sealed record AuditEntryDto(DateTimeOffset At, string Actor, string Action, string Target, string Details)
 {

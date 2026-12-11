@@ -53,6 +53,25 @@ public class GitHubIssueTrackerTests
     Assert.Equal(["lena", "octocat"], issue.Comments.Select(c => c.Author));
   }
 
+  [Fact]
+  public async Task GetIssueAsync_WhenTheBodyHasAnAcceptanceCriteriaHeading_ShouldReadItsListItemsAsCriteria()
+  {
+    // REQ-039 AC4: GitHub has no field for them; the list under the heading stands in.
+    _http.Expect(HttpMethod.Get, $"{Repo}/issues/5", HttpStatusCode.OK, "github/tracker-issue-5-criteria.json")
+       .Expect(HttpMethod.Get, $"{Repo}/issues/5/comments?per_page=3&page=1", HttpStatusCode.OK, "github/issue-comments-page1.json");
+
+    var issue = await _tracker.GetIssueAsync("WEBSHOP-5");
+
+    Assert.Equal(["A long press locks the buttons", "Unlocking needs another long press", "The display shows a lock"], issue!.AcceptanceCriteria);
+  }
+
+  [Theory]
+  [InlineData("Intro\n\n### Acceptance Criteria:\n- one\n- two", "Acceptance criteria", new[] { "one", "two" })]
+  [InlineData("## Done when\n- it works", "Done when", new[] { "it works" })]
+  [InlineData("- outside any heading\n## Acceptance criteria\n\nplain text, no list", "Acceptance criteria", new string[0])]
+  public void AcceptanceCriteria_WhenGivenABody_ShouldTakeTheListItemsUnderTheHeadingOnly(string body, string heading, string[] criteria) =>
+    Assert.Equal(criteria, GitHubIssueTracker.AcceptanceCriteria(body, heading));
+
   [Theory]
   [InlineData("ACME-1")]
   [InlineData("WEBSHOP-x")]
