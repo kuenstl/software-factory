@@ -6,8 +6,8 @@
   import { lines } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
   import { runStateClass } from '#lib/format.ts';
-  import type { Plan, PlanStart, TaskSize } from '#lib/types.ts';
-  import { untrack } from 'svelte';
+  import type { Plan, PlanStart, RiskTier, TaskSize } from '#lib/types.ts';
+  import { tick, untrack } from 'svelte';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -21,6 +21,8 @@
     rules: number[];
     check: string;
     size: TaskSize;
+    /** The saved task's risk tier; a task added on the page has none until it is saved. */
+    risk?: RiskTier;
   }
 
   let plan = $state<Plan | null>(null);
@@ -65,7 +67,7 @@
     problem = null;
     editing = null;
     editingNotes = false;
-    tasks = next?.tasks.map((t) => ({ title: t.title, files: t.files.join('\n'), rules: [...t.rules], check: t.check, size: t.size })) ?? [];
+    tasks = next?.tasks.map((t) => ({ title: t.title, files: t.files.join('\n'), rules: [...t.rules], check: t.check, size: t.size, risk: t.risk })) ?? [];
     risks = next?.risks ?? '';
     rollback = next?.rollback ?? '';
     outOfScope = next?.outOfScope ?? '';
@@ -149,7 +151,33 @@
 
   function addTask() {
     tasks.push({ title: '', files: '', rules: [], check: '', size: 'S' });
-    editing = tasks.length - 1;
+    void openTask(tasks.length - 1);
+  }
+
+  /** Opens one task as a form and puts the keyboard in its title. */
+  async function openTask(index: number) {
+    editing = index;
+    await tick();
+    document.getElementById(`task-title-${index}`)?.focus();
+  }
+
+  /** Closes the form and gives the keyboard back to the task's Edit button. */
+  async function closeTask(index: number) {
+    editing = null;
+    await tick();
+    document.getElementById(`edit-task-${index}`)?.focus();
+  }
+
+  async function openNotes() {
+    editingNotes = true;
+    await tick();
+    document.getElementById('risks')?.focus();
+  }
+
+  async function closeNotes() {
+    editingNotes = false;
+    await tick();
+    document.getElementById('edit-notes')?.focus();
   }
 
   function removeTask(index: number) {
@@ -279,7 +307,7 @@
       </div>
       <ol class="plan-tasks panel" id="tasks">
         {#each tasks as task, i (i)}
-          {@const risk = plan.tasks[i]?.risk}
+          {@const risk = task.risk}
           {@const files = lines(task.files)}
           <li class="task" class:editing={editing === i}>
             <div class="task-head">
@@ -325,7 +353,7 @@
                 </fieldset>
 
                 <div class="actions">
-                  <button class="button quiet" onclick={() => (editing = null)}>Done</button>
+                  <button class="button quiet" onclick={() => closeTask(i)}>Done</button>
                 </div>
               </div>
             {:else}
@@ -338,7 +366,7 @@
                     <span class="missing">No rule</span>
                   {:else}
                     <span class="rule-chips">
-                      {#each [...task.rules].sort((a, b) => a - b) as rule (rule)}
+                      {#each [...new Set(task.rules)].sort((a, b) => a - b) as rule (rule)}
                         <span class="rule-chip" title={view.rules[rule - 1] ?? 'Not a rule of the spec'} class:bad={view.rules[rule - 1] === undefined}>Rule {rule}</span>
                       {/each}
                     </span>
@@ -359,7 +387,7 @@
               </dl>
               {#if !approved}
                 <div class="task-actions">
-                  <button class="button quiet" disabled={busy} onclick={() => (editing = i)} aria-label="Edit task {i + 1}">Edit</button>
+                  <button class="button quiet" id="edit-task-{i}" disabled={busy} onclick={() => openTask(i)} aria-label="Edit task {i + 1}">Edit</button>
                   <button class="button quiet" disabled={busy} onclick={() => removeTask(i)} aria-label="Remove task {i + 1}">Remove</button>
                   {#if task.size === 'L'}
                     <!-- Only an L task fails check 3, so only it needs the agent's split (REQ-034 AC6). -->
@@ -378,7 +406,13 @@
       {/if}
     </section>
 
-    <section class="panel form plan-notes" aria-label="Risk, rollback, out of scope and open questions">
+    <section class="panel form plan-notes" aria-labelledby="notes-heading">
+      <div class="section-head">
+        <h2 id="notes-heading">Risk and scope</h2>
+        {#if !approved && !editingNotes}
+          <button class="button quiet" id="edit-notes" disabled={busy} onclick={openNotes}>Edit</button>
+        {/if}
+      </div>
       {#if editingNotes}
         <label for="risks">Risk</label>
         <textarea id="risks" rows="3" bind:value={risks}></textarea>
@@ -392,15 +426,9 @@
         <label for="open-questions">Open questions, one per line</label>
         <textarea id="open-questions" rows="2" bind:value={openQuestions}></textarea>
         <div class="actions">
-          <button class="button quiet" onclick={() => (editingNotes = false)}>Done</button>
+          <button class="button quiet" onclick={closeNotes}>Done</button>
         </div>
       {:else}
-        <div class="section-head">
-          <h2>Risk and scope</h2>
-          {#if !approved}
-            <button class="button quiet" id="edit-notes" disabled={busy} onclick={() => (editingNotes = true)}>Edit</button>
-          {/if}
-        </div>
         <dl class="plan-notes-list">
           <dt>Risk</dt>
           <dd class:missing={risks.trim() === ''}>{risks.trim() || 'Not written'}</dd>

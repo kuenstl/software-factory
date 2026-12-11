@@ -111,8 +111,10 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   // A task reads as text; Edit opens it, Save draft keeps the change (REQ-034 AC5).
   await expect(page.locator('#tasks input')).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit task 1' }).click();
+  await expect(page.locator('#task-title-0')).toBeFocused();
   await page.locator('#task-title-0').fill('Validate the setpoint range');
   await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('button', { name: 'Edit task 1' })).toBeFocused();
   // Split shows only on a task of size L (REQ-034 AC6).
   await expect(page.getByRole('button', { name: 'Split task 1' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit task 1' }).click();
