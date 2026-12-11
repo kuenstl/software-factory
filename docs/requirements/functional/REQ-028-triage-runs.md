@@ -12,7 +12,7 @@ As a team, I want the factory to triage new tickets at night, so that in the mor
 
 1. `factory/run-types.yaml` has a `triage` run type at autonomy `report` (REQ-024) with a prompt `prompts/triage/v1.md`; it may read and run the build and tests, but not write.
 2. The prompt asks for the kind of work (`bug`, `feature`, `refactoring`, `chore`), for a bug whether steps, expected and actual behaviour are in the ticket and where the cause may be, the run type that fits out of the configured ones, which the placeholder `{{runTypes}}` lists (or "a person"), and the files to start with; one finding per bullet under `## Open questions`, starting with `kind: …` and `run type: …`, then one question to the reporter per missing piece of information.
-3. A triage can be planned for any synced ticket without a refinement (REQ-024 AC4); the metrics page lists its open questions as findings (REQ-025 AC4).
+3. A triage can be started for any synced ticket without a refinement (REQ-024 AC4), with the "Triage" button on the ticket's refinement page (REQ-003 AC10); the metrics page lists its open questions as findings (REQ-025 AC4).
 4. A triage changes no file and writes nothing to Jira or Bitbucket (REQ-024 AC2).
 5. In demo mode the FakeExecutor answers a triage of ACME-103 with a canned run report (`Fake/Reports/ACME-103.triage.md`): kind feature, run type implement-ticket and four questions to the reporter. A canned report named `<key>.<run type>.md` wins over `<key>.md`. A run type that denies `write` never gets a canned patch: a triage of a ticket with a canned fix (ACME-101) ends `Blocked` with an open question instead of being rejected by the patch guard.
 

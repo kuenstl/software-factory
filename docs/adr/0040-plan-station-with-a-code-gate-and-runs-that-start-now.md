@@ -1,6 +1,6 @@
 # ADR-0040: Station 2 writes a reviewed plan behind a code gate, and runs start now
 
-- **Status:** Accepted; the impact files from refinement superseded by ADR-0048
+- **Status:** Accepted; the impact files from refinement superseded by ADR-0048; starting runs by hand superseded by ADR-0051
 - **Date:** 2026-12-09
 - **Requirements:** REQ-034, REQ-003, REQ-004, REQ-011, REQ-016, QUAL-002, QUAL-004
 

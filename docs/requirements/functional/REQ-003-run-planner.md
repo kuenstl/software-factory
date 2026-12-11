@@ -2,16 +2,16 @@
 
 - **Status:** Implemented
 - **Milestone:** 6
-- **Rationale:** Developers decide what the factory works on; an approved plan starts at once (ADR-0040).
+- **Rationale:** Developers decide what the factory works on by approving a plan; the plan's run starts at once, with no form to fill in (ADR-0040, ADR-0051).
 
 ### User story
 
-As a developer, I want to start runs for approved plans, so that the factory works on them now.
+As a developer, I want approving a plan to start its run, with the run type that fits the ticket, so that the factory works on it now without me picking run types, prompt versions or executors.
 
 ### Acceptance criteria
 
-1. The user selects tickets with an approved plan (REQ-034), a run type, one or more prompt versions and an executor, and starts the runs. Runs start as soon as a slot is free; there is no schedule to choose (ADR-0040).
-2. A/B: the same ticket with two prompt versions becomes two runs that are compared on the metrics page (REQ-035 AC6).
+1. Approving a plan (REQ-034 AC5) starts one run for it: the plan's run type (REQ-034 AC11), that run type's `defaultPromptVersion` and the first configured executor. The run starts as soon as a slot is free; there is no schedule to choose (ADR-0040, ADR-0051). A start that is refused (AC6) leaves the plan approved; the plan page shows the reason and a "Start run" button that tries again.
+2. A/B: the Prompt lab page, linked from the metrics page, starts runs by hand for experiments: tickets with an approved plan, a run type, one or more prompt versions and an executor. The same ticket with two prompt versions becomes two runs that are compared on the metrics page (REQ-035 AC6).
 3. The page shows the expected budget against the nightly limit from `factory/budgets.yaml`.
 4. Only tickets with an approved plan can be started, except for run types at autonomy `report` (REQ-024 AC4). A run records the approved plan it was started with.
 5. A run counts toward the night it is started in: the window from `budgets.yaml` that is running, or the next one. The night holds the limit `maxRunsPerNight`.
@@ -19,15 +19,17 @@ As a developer, I want to start runs for approved plans, so that the factory wor
 7. The page shows, for the current night, how many runs are planned against `maxRunsPerNight` and the sum of the planned runs' token budgets.
 8. Each run records the commit of `factory/` it was started with; the bundle is built when the run starts (REQ-011).
 9. Starting a run is recorded in the audit log.
+10. A report run (autonomy `report`, REQ-024) starts with one button where its task lives: "Triage" on a ticket's refinement page (REQ-028), "Scan tech debt" and "Run retrospective" on the metrics page (REQ-025, REQ-029). The button uses the run type's default prompt version and the first configured executor. A run type that is not at autonomy `report` cannot be started this way.
 
 ### Business rules
 
-- Two or more prompt versions for one ticket form one experiment group (`ab-<ticket>-<first run id>`).
+- Two or more prompt versions for one ticket form one experiment group (`ab-<ticket>-<first run id>`). A version started in the Prompt lab joins the ticket's earlier runs of the same run type and night that are in no group yet, such as the run its plan's approval started.
 - A night is identified by the date its window starts; a run at 02:00 belongs to the previous date's night. For a window that does not cross midnight (e.g. 01:00–05:00), "tonight" after the window's end is the next date's window.
 
 ### Out of scope
 
 - Starting runs for tickets without an approved plan, except report-level runs (REQ-024).
+- Choosing the run type, prompt version or executor on the way to an ordinary run; only the Prompt lab offers that.
 - Scheduling a run for later; every run starts now (ADR-0040).
 
 ### Open questions

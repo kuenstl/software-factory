@@ -33,6 +33,12 @@ public class ImplementationPlan
 
   public PlanState State { get; set; }
 
+  /// <summary>
+  /// The run type the plan starts when it is approved (REQ-034 AC11, ADR-0051): picked from the
+  /// ticket's issue type when the plan is written, changeable while the plan is a draft.
+  /// </summary>
+  public string RunType { get; set; } = "";
+
   /// <summary>The research step's findings (Markdown): files, patterns, risks in the code.</summary>
   public string Research { get; set; } = "";
 

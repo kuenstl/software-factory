@@ -1,4 +1,5 @@
 using Factory.Core.Audit;
+using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Planning;
 using Factory.Persistence;
@@ -106,6 +107,12 @@ public sealed class PlanningService(
         db.Plans.Add(plan);
       }
 
+      // The ticket's issue type picks the run type (ADR-0051); a person's choice on the draft stays.
+      if (string.IsNullOrEmpty(plan.RunType))
+      {
+        plan.RunType = RunTypeChooser.For(ticket.IssueType, (await config.LoadAsync(ct)).RequireValid()) ?? "";
+      }
+
       plan.Research = research;
       plan.Tasks = proposal.Tasks.Select(PlanReview.Tidy).ToList();
       plan.Risks = proposal.Risks.Trim();
@@ -177,6 +184,46 @@ public sealed class PlanningService(
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "plan.split", plan.TicketKey, $"plan {plan.Id}, task {index + 1} into {parts.Count}", ct);
     return plan;
+  }
+
+  /// <summary>Changes the run type a draft starts when it is approved (REQ-034 AC11); only one that starts from a plan.</summary>
+  public async Task<ImplementationPlan> SetRunTypeAsync(int id, string runType, string user, CancellationToken ct = default)
+  {
+    var factory = (await config.LoadAsync(ct)).RequireValid();
+    if (!RunTypeChooser.Planned(factory).Any(t => t.Name == runType))
+    {
+      throw new PlanRefusedException($"{runType} is not a run type a plan can start; choose one of {string.Join(", ", RunTypeChooser.Planned(factory).Select(t => t.Name))}.");
+    }
+
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var plan = await RequireDraftAsync(db, id, ct);
+    plan.RunType = runType;
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "plan.runtype", plan.TicketKey, $"plan {plan.Id}, run type {runType}", ct);
+    return plan;
+  }
+
+  /// <summary>The run type the plan's ticket's issue type picks; for a plan written before plans had one.</summary>
+  public async Task<string> ChosenRunTypeAsync(ImplementationPlan plan, FactoryConfig factory, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var issueType = await db.Tickets.AsNoTracking().Where(t => t.Key == plan.TicketKey).Select(t => t.IssueType).FirstOrDefaultAsync(ct);
+    return RunTypeChooser.For(issueType, factory) ?? "";
+  }
+
+  /// <summary>An approved plan; a draft is refused, because only an approved plan starts a run (REQ-003 AC4).</summary>
+  public async Task<ImplementationPlan> RequireApprovedAsync(int id, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var plan = await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw new KeyNotFoundException($"Plan {id} does not exist");
+    return plan.State == PlanState.Approved ? plan : throw new PlanRefusedException("Approve the plan first; approving starts its run.");
+  }
+
+  /// <summary>The latest run started from a plan, or <c>null</c> before its first run.</summary>
+  public async Task<Run?> LatestRunOfAsync(int planId, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    return await db.Runs.AsNoTracking().Where(r => r.PlanId == planId).OrderByDescending(r => r.Id).FirstOrDefaultAsync(ct);
   }
 
   /// <summary>Approves the plan when all five checks pass (REQ-034 AC5); a person's decision.</summary>

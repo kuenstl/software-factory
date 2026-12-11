@@ -19,6 +19,9 @@ public class Ticket
 
   public List<string> AcceptanceCriteria { get; set; } = [];
 
+  /// <summary>The Jira issue type name (e.g. <c>Story</c>, <c>Bug</c>); it picks the run type (REQ-010 AC10).</summary>
+  public string IssueType { get; set; } = "";
+
   /// <summary>The Jira workflow status name at the time of the last sync.</summary>
   public string Status { get; set; } = "";
 

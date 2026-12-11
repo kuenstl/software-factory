@@ -15,8 +15,14 @@
 #                    fail there and every one of those must pass with the patch (REQ-027). Default false.
 # model:             the model id the executor asks for (REQ-010 AC9); without it the executor's own
 #                    setting applies. E.g. a cheaper model for report-only runs.
+# issueTypes:        the Jira issue types whose approved plan starts this run type (REQ-010 AC10, ADR-0051).
+#                    Approving a plan starts its run at once; nobody picks a run type by hand. An issue
+#                    type belongs to one run type; report run types start with a button instead.
+# defaultRunType:    the run type of a ticket whose issue type no run type lists.
+defaultRunType: implement-ticket
 runTypes:
   implement-ticket:
+    issueTypes: [Story, Task, Feature, Improvement]
     description: Implement an approved spec for one ticket, with tests.
     prompt: implement-ticket
     defaultPromptVersion: v2
@@ -34,6 +40,7 @@ runTypes:
       maxPremiumRequests: 30
       timeoutMinutes: 45
   add-tests:
+    issueTypes: [Test]
     description: Add missing tests for existing behaviour without changing production code.
     prompt: add-tests
     defaultPromptVersion: v1
@@ -47,6 +54,7 @@ runTypes:
     maxPatchLines: 400
     skills: [skills/csharp-conventions.md]
   fix-flaky-test:
+    issueTypes: [Flaky Test]
     description: Make one flaky test deterministic without weakening it.
     prompt: fix-flaky-test
     defaultPromptVersion: v1
@@ -62,6 +70,7 @@ runTypes:
     budget:
       timeoutMinutes: 30
   refactor:
+    issueTypes: [Refactoring, Tech Debt]
     description: Restructure existing code without changing its behaviour; characterisation tests first.
     prompt: refactor
     defaultPromptVersion: v1
@@ -96,6 +105,7 @@ runTypes:
     budget:
       timeoutMinutes: 30
   fix-bug:
+    issueTypes: [Bug, Defect]
     description: Fix one reported bug; a failing test reproduces it first, the hidden scenarios must go from red to green.
     prompt: fix-bug
     defaultPromptVersion: v1

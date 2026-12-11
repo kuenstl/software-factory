@@ -4,7 +4,8 @@
   import Icon from '#lib/components/Icon.svelte';
   import { lines } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
-  import type { Plan, TaskSize } from '#lib/types.ts';
+  import { runStateClass } from '#lib/format.ts';
+  import type { Plan, PlanStart, TaskSize } from '#lib/types.ts';
   import { untrack } from 'svelte';
   import type { PageData } from './$types';
 
@@ -28,6 +29,8 @@
   let outOfScope = $state('');
   let openQuestions = $state('');
   let problem = $state<string | null>(null);
+  // Why the plan's run did not start after "Approve and start" or "Start run" (REQ-003 AC1).
+  let startProblems = $state<string[]>([]);
   let busy = $state(false);
 
   // The page's own copy of the plan; a new load replaces it, a live update that leaves it as it was
@@ -106,14 +109,30 @@
 
       await send('POST', `/plans/${id()}/tasks/${index + 1}/split`);
     });
+  /** Approving starts the plan's run at once (ADR-0051); a refused start says why. */
   const approve = () =>
     write(async () => {
       if (edited) {
         await save();
       }
 
-      await send('POST', `/plans/${id()}/approve`);
+      startProblems = (await send<PlanStart>('POST', `/plans/${id()}/approve`)).problems;
     });
+  const startRun = () => write(async () => (startProblems = (await send<PlanStart>('POST', `/plans/${id()}/start`)).problems));
+  const chooseRunType = (runType: string) =>
+    write(async () => {
+      if (edited) {
+        await save();
+      }
+
+      await send('PUT', `/plans/${id()}/run-type`, { runType });
+    });
+
+  // The run type in words: what it does, and the Jira issue type that picked it.
+  const runType = $derived(view.runTypes.find((t) => t.name === plan?.runType));
+  const fromIssueType = $derived(
+    ticket.issueType !== '' && runType?.issueTypes.some((i) => i.toLowerCase() === ticket.issueType.toLowerCase())
+  );
 
   function toggleRule(task: TaskDraft, rule: number, on: boolean) {
     task.rules = on ? [...task.rules, rule] : task.rules.filter((r) => r !== rule);
@@ -191,11 +210,45 @@
       {#if edited && !approved}
         <p class="hint">The checks are of the saved plan. Save the draft to check your changes.</p>
       {/if}
-      {#if approved}
+    </section>
+
+    <section class="panel form plan-run" aria-labelledby="run-heading" id="plan-run">
+      <div class="section-head">
+        <h2 id="run-heading">Run</h2>
+        {#if plan.run}
+          <span class="state {runStateClass(plan.run.status)}" id="run-state">Run {plan.run.id} · {plan.run.status}</span>
+        {/if}
+      </div>
+      <p id="run-type">
+        <strong>{runType?.description ?? plan.runType}</strong>
+        <span class="detail"><span class="mono">{plan.runType}</span>{#if fromIssueType} · from Jira type {ticket.issueType}{/if}</span>
+      </p>
+      {#if !approved}
+        <label for="run-type-choice">Another run type</label>
+        <select id="run-type-choice" value={plan.runType} disabled={busy} onchange={(e) => chooseRunType(e.currentTarget.value)}>
+          {#each view.runTypes as type (type.name)}
+            <option value={type.name}>{type.description}</option>
+          {/each}
+        </select>
+        <p class="hint">Approving the plan starts this run at once. The executor gets the plan as <code>plan.md</code> and implements it task by task.</p>
+      {:else if plan.run}
         <p class="notice">
           <Icon name="check" />
-          <span><strong>Approved:</strong> the runs of {plan.ticketKey} get this plan as <code>plan.md</code> and implement it task by task. <a href="{base()}/runs">Start runs</a>.</span>
+          <span><strong>Started:</strong> the run implements this plan task by task. <a href="{base()}/implementation">Follow it on Implementation</a>.</span>
         </p>
+      {:else}
+        {#if startProblems.length > 0}
+          <ul class="problems" role="alert">
+            {#each startProblems as text, i (i)}
+              <li>{text}</li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="hint">The plan is approved, but its run has not started.</p>
+        {/if}
+        <div class="actions">
+          <button class="button primary" id="start-run" disabled={busy} onclick={startRun}>Start run</button>
+        </div>
       {/if}
     </section>
 
@@ -283,7 +336,7 @@
 
       {#if !approved}
         <div class="actions">
-          <button class="button primary" id="approve" disabled={!passes || edited || busy} onclick={approve}>Approve plan</button>
+          <button class="button primary" id="approve" disabled={!passes || edited || busy} onclick={approve}>{busy ? 'Starting…' : 'Approve and start'}</button>
           <button class="button quiet" id="save" disabled={!edited || busy} onclick={saveDraft}>Save draft</button>
           <button class="button quiet" disabled={busy} onclick={() => writePlan(true)}>Write plan again</button>
         </div>

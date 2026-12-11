@@ -46,7 +46,7 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0037](0037-server-hosting-details.md) | Server hosting signs in with Negotiate and an AD role, on one HTTPS endpoint | Accepted |
 | [ADR-0038](0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted |
 | [ADR-0039](0039-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted |
-| [ADR-0040](0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted; the impact files from refinement superseded by ADR-0048 |
+| [ADR-0040](0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted; the impact files from refinement superseded by ADR-0048; starting runs by hand superseded by ADR-0051 |
 | [ADR-0041](0041-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted |
 | [ADR-0042](0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted |
 | [ADR-0043](0043-metrics-page-replaces-the-morning-report.md) | A metrics page and a list of the latest runs replace the morning report | Accepted |
@@ -57,3 +57,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0048](0048-impact-files-come-from-the-plan.md) | The Plan station finds the files to change; refinement ends with the examples | Accepted |
 | [ADR-0049](0049-send-back-returns-to-the-rules.md) | A draft sent back returns to the rules, with the reason for the agent | Accepted |
 | [ADR-0050](0050-scenario-check-against-todays-code.md) | The check against today's code is a button; it blocks only a draft that would change nothing | Accepted |
+| [ADR-0051](0051-runs-start-on-plan-approval.md) | Approving a plan starts its run; the Jira issue type picks the run type | Accepted |

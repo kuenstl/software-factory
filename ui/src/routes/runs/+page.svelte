@@ -73,18 +73,18 @@
   }
 </script>
 
-<svelte:head><title>Start runs · Software Factory</title></svelte:head>
+<svelte:head><title>Prompt lab · Software Factory</title></svelte:head>
 
 <header class="page-head">
   <div class="page-title">
-    <h1>Start runs</h1>
+    <h1>Prompt lab</h1>
     <span class="tally" id="budget">{planner.budget.runs} of {planner.budget.maxRuns} runs tonight · {thousands(planner.budget.tokens)} tokens</span>
   </div>
-  <p class="lead">Pick planned tickets, a run type and one or more prompt versions. Runs start now, within 30 seconds; two versions of one ticket become an A/B pair on the metrics page.</p>
+  <p class="lead">For experiments. An ordinary run starts when its plan is approved. Here you pick planned tickets, a run type and two or more prompt versions; two versions of one ticket become an A/B pair on the metrics page.</p>
 </header>
 
 <section aria-labelledby="start-heading">
-  <h2 id="start-heading">New runs</h2>
+  <h2 id="start-heading">New experiment</h2>
   <form class="panel form" onsubmit={start}>
     <fieldset>
       <legend>Approved plans</legend>
@@ -102,7 +102,7 @@
     <label for="run-type">Run type</label>
     <select id="run-type" value={runTypeName} onchange={(e) => pickRunType(e.currentTarget.value)}>
       {#each planner.runTypes as type (type.name)}
-        <option value={type.name}>{type.name}: {type.description}</option>
+        <option value={type.name}>{type.description}</option>
       {/each}
     </select>
 

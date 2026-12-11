@@ -9,7 +9,7 @@
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { checkResultText, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
-  import type { ContextItem, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
+  import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
 
   type Choice = 'yes' | 'other' | 'open';
@@ -209,6 +209,24 @@
   }
 
   const start = () => write(() => send('POST', `/refinements/${encodeURIComponent(ticket.key)}/start`));
+
+  // A triage is a report run with one button (REQ-003 AC10, REQ-028): it reads the ticket and the code, changes nothing.
+  let triaged = $state<string | null>(null);
+  async function triage() {
+    busy = true;
+    problem = null;
+    let response: PlanRunsResponse | undefined;
+    const refused = await attempt(async () => (response = await send<PlanRunsResponse>('POST', '/runs/report', { runType: 'triage', ticketKey: ticket.key })));
+    if (refused !== null || !response) {
+      problem = refused;
+    } else if (!response.accepted) {
+      problem = response.problems.join(' ');
+    } else {
+      triaged = `Triage run ${response.runs[0].id} started. Its findings appear on the metrics page.`;
+    }
+
+    busy = false;
+  }
   const askRestart = () => confirmRestart?.showModal();
   function restart() {
     confirmRestart?.close();
@@ -392,7 +410,13 @@
       {/if}
       <div class="actions">
         <button class="button primary" id="start" disabled={busy} onclick={start}>Start refinement</button>
+        {#if !newFeature}
+          <button class="button quiet" id="triage" disabled={busy} onclick={triage} title="A report run: the kind of work, the run type that fits and the questions to the reporter (REQ-028)">Triage</button>
+        {/if}
       </div>
+      {#if triaged}
+        <p class="hint" id="triaged" role="status">{triaged}</p>
+      {/if}
     </section>
   {:else}
     <section class="context" aria-labelledby="context-heading">

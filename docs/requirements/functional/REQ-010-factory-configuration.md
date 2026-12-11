@@ -19,6 +19,7 @@ As a workshop participant, I want to change prompts, run types, risk zones and b
 7. The health page shows the configuration folder, its commit and the validation result.
 8. The repository's own `factory/` passes validation.
 9. A run type may name a `model`; the bundle's `run.json` carries it and the executor asks for it instead of its own configured model (REQ-014 AC15). Without it the executor's setting applies. A model that is empty or contains a space is a problem.
+10. A run type may list `issueTypes`: the Jira issue types whose plans start it (ADR-0051). `run-types.yaml` may name a `defaultRunType` for the other issue types. A ticket's run type is the run type not at autonomy `report` that lists its issue type (ignoring case), else `defaultRunType` when it is not at autonomy `report`, else the first run type not at autonomy `report`. An issue type listed by two run types, an empty issue type and an unknown `defaultRunType` are problems.
 
 ### Business rules
 

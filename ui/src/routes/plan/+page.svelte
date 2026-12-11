@@ -14,7 +14,7 @@
     <h1>Plan</h1>
     <span class="tally">{tally(open, 'to plan', 'to plan')}</span>
   </div>
-  <p class="lead">Research the code, then plan the tasks of each approved spec. Code checks the plan first; you approve it. Only a planned ticket can start a run.</p>
+  <p class="lead">Research the code, then plan the tasks of each approved spec. Code checks the plan first; you approve it, and approving starts its run.</p>
 </header>
 
 {#if data.plans.length === 0}
@@ -35,8 +35,5 @@
         {/each}
       </tbody>
     </table>
-  </div>
-  <div class="actions">
-    <a class="button" href="{base()}/runs">Start runs</a>
   </div>
 {/if}

@@ -107,10 +107,16 @@ public static class RunPlanner
     return new PlanOutcome(runs, []);
   }
 
-  /// <summary>Names the experiment groups once the runs have ids: two or more versions of one ticket (REQ-003 business rule).</summary>
-  public static void GroupExperiments(IReadOnlyList<Run> runs)
+  /// <summary>
+  /// Names the experiment groups once the runs have ids: two or more versions of one ticket (REQ-003 business rule).
+  /// <paramref name="earlier"/> are runs started before of the same run type and night, not in a group yet: a new
+  /// version joins them, so the Prompt lab compares a version with the run a plan's approval started (ADR-0051).
+  /// </summary>
+  public static void GroupExperiments(IReadOnlyList<Run> runs, IReadOnlyList<Run>? earlier = null)
   {
-    foreach (var ticket in runs.GroupBy(r => r.TicketKey).Where(g => g.Count() > 1))
+    var candidates = runs.Concat((earlier ?? []).Where(e => e.ExperimentGroup is null && runs.Any(r =>
+      r.TicketKey == e.TicketKey && r.RunType == e.RunType && r.Night == e.Night && r.PromptVersion != e.PromptVersion)));
+    foreach (var ticket in candidates.GroupBy(r => r.TicketKey).Where(g => g.Count() > 1))
     {
       var group = $"ab-{ticket.Key}-{ticket.Min(r => r.Id)}";
       foreach (var run in ticket)
