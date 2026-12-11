@@ -1,24 +1,39 @@
 // Extra context for the refinement chat (REQ-037): what the user typed or picked, before the API checks it.
 
-import type { ContextKind } from './types.ts';
-
 /** The most characters a file may hold; the API refuses longer ones (REQ-037 AC5). */
 export const MAX_FILE_CHARACTERS = 100_000;
 
-/** A Jira key, in any case: the API reads it in upper case. */
-const JIRA_KEY = /^[A-Za-z][A-Za-z0-9_]*-[1-9][0-9]*$/;
+/** A Jira key standing on its own in prose, in upper case: the API takes these from the chat (REQ-037 AC12). */
+const MENTIONED_JIRA = /(?<![\w/.#-])[A-Z][A-Z0-9_]*-[1-9][0-9]*(?![\w/-])/g;
 
-/** `owner/repo#123`, `#123` or an issue or pull request address. */
-const GITHUB_ISSUE = /^(?:(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#[0-9]+|https:\/\/\S+\/(?:issues|pull)\/[0-9]+\S*)$/;
+/** A GitHub issue as `owner/repo#12` or its address; a bare `#12` is too often something else. */
+const MENTIONED_GITHUB = /https:\/\/[^/\s]+\/(?:api\/v3\/repos\/)?[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:issues|pull)\/[0-9]{1,9}\S*|(?<![\w/.-])[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9]{1,9}\b/g;
 
-/** Which kind of issue a reference names, or `null` when it is neither a Jira key nor a GitHub issue. */
-export function issueKindOf(reference: string): Exclude<ContextKind, 'File'> | null {
-  const text = reference.trim();
-  if (JIRA_KEY.test(text)) {
-    return 'JiraIssue';
+/** At most this many issues are taken from one text, as in the API. */
+export const MAX_MENTIONS = 5;
+
+/**
+ * The issues a text names, in order and without repeats, as the API reads them when the text is sent
+ * (REQ-037 AC12): shown under the answer box before sending. Whether each exists is the API's to find out.
+ */
+export function mentions(text: string): string[] {
+  const found: { at: number; reference: string }[] = [];
+  for (const match of text.matchAll(MENTIONED_GITHUB)) {
+    found.push({ at: match.index, reference: match[0].replace(/[.,;:)!?]+$/, '') });
   }
 
-  return GITHUB_ISSUE.test(text) ? 'GitHubIssue' : null;
+  for (const match of text.matchAll(MENTIONED_JIRA)) {
+    if (!found.some((f) => match.index >= f.at && match.index < f.at + f.reference.length)) {
+      found.push({ at: match.index, reference: match[0] });
+    }
+  }
+
+  const seen = new Set<string>();
+  return found
+    .sort((a, b) => a.at - b.at)
+    .map((f) => f.reference)
+    .filter((r) => !seen.has(r.toUpperCase()) && seen.add(r.toUpperCase()))
+    .slice(0, MAX_MENTIONS);
 }
 
 /** The most bytes a PDF or Word document may have; the API reads its text (REQ-037 AC11, ADR-0046). */

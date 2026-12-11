@@ -270,4 +270,63 @@ public sealed class RefinementContextTests
     Assert.Equal("new-pipes-stay-warm.feature", Assert.Single(refinement.VisibleScenarios).FileName);
     Assert.Contains("`features/new-pipes-stay-warm.feature`", refinement.Spec);
   }
+
+  // REQ-037 AC12: issues named in the chat join the context.
+  [Theory]
+  [InlineData("Works like ACME-102.", "JiraIssue ACME-102")]
+  [InlineData("See ACME-102, acme/thermostat-app#12 and ACME-102 again", "JiraIssue ACME-102|GitHubIssue acme/thermostat-app#12")]
+  [InlineData("Read https://github.com/acme/app/issues/12.", "GitHubIssue https://github.com/acme/app/issues/12")]
+  [InlineData("lower acme-7, #12, src/ACME-3.cs and ACME-0 are not issues", "")]
+  [InlineData("A-1 B-2 C-3 D-4 E-5 F-6", "JiraIssue A-1|JiraIssue B-2|JiraIssue C-3|JiraIssue D-4|JiraIssue E-5")]
+  public void Mentions_WhenTextNamesIssues_ShouldFindThemInOrderOnce(string text, string expected)
+  {
+    var found = string.Join('|', RefinementContext.Mentions(text).Select(m => $"{m.Kind} {m.Reference}"));
+
+    Assert.Equal(expected, found);
+  }
+
+  // REQ-002 AC23: the demo agent writes EARS rules for a new feature from the idea, and adds what the developer asks for.
+  [Fact]
+  public async Task NextAsync_WhenANewFeatureReachesTheRules_ShouldProposeAnEarsRuleFromTheIdea()
+  {
+    var ticket = new Ticket { Key = "", Summary = "Child lock", Description = "" };
+    var answers = new RefinementAnswers { Idea = "Lock the buttons so kids cannot change the target. Works like ACME-102.", Why = "Parents keep their target." };
+
+    var turn = await new DemoRefinementAgent().NextAsync(new RefinementPrompt(ticket, RefinementStep.Rules, answers, null, ""));
+
+    Assert.Equal("Child lock: The thermostat shall lock the buttons so kids cannot change the target", turn.Suggestion);
+    Assert.NotNull(EarsRequirement.ParseRuleLine(turn.Suggestion));
+  }
+
+  [Fact]
+  public async Task NextAsync_WhenTheDeveloperAskedForMore_ShouldAddItAsAnEarsRule()
+  {
+    var ticket = new Ticket { Key = "", Summary = "Child lock", Description = "" };
+    var answers = new RefinementAnswers { Idea = "Lock the buttons", Feedback = ["also unlock the buttons with a 5 second press"] };
+
+    var turn = await new DemoRefinementAgent().NextAsync(new RefinementPrompt(ticket, RefinementStep.Rules, answers, null, ""));
+
+    var lines = turn.Suggestion.Split('\n');
+    Assert.Equal("Unlock the buttons: The thermostat shall unlock the buttons with a 5 second press", lines[^1]);
+    Assert.All(lines, l => Assert.NotNull(EarsRequirement.ParseRuleLine(l)));
+    Assert.Contains("I changed the rules", turn.Question);
+  }
+
+  [Fact]
+  public async Task NextAsync_WhenANewFeatureReachesTheExamples_ShouldProposeAnExampleThatParses()
+  {
+    var ticket = new Ticket { Key = "", Summary = "Child lock", Description = "" };
+    var answers = new RefinementAnswers
+    {
+      Rules = [new RuleAnswer { Name = "Locked keys", Requirement = "When the lock is on, the thermostat shall ignore the buttons" }],
+      Feedback = ["a press while locked shows the lock icon"],
+    };
+
+    var turn = await new DemoRefinementAgent().NextAsync(new RefinementPrompt(ticket, RefinementStep.Examples, answers, "Locked keys", ""));
+
+    var examples = turn.Suggestion.Split('\n');
+    Assert.Equal(2, examples.Length);
+    Assert.All(examples, e => Assert.NotNull(GherkinExamples.ParseExample(e)));
+    Assert.StartsWith("Given the thermostat is running, when the lock is on, then the thermostat shall ignore the buttons", examples[0]);
+  }
 }

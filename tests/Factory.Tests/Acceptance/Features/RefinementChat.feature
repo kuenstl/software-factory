@@ -28,7 +28,7 @@ Feature: Refinement chat
     Given the factory runs in demo mode
     When I start refining ACME-102
     And I accept every proposal until the examples of the first rule
-    And I answer "it should reject 40 degrees"
+    And I answer "Given a target of 20 °C, it rejects 40 °C"
     Then the agent explains the Given, When, Then form
     And the chat stays on the examples of the first rule
 
@@ -119,3 +119,22 @@ Feature: Refinement chat
     When I accept the recommendation of every open question
     Then the spec lists the answers under "Decisions"
     And the Definition of Ready holds
+
+  # AC23 (ADR-0053): the agent writes the rules and examples; the developer gives input, not specs.
+  Scenario: The agent writes the rules and takes changes said in plain words
+    Given the factory runs in demo mode
+    When I start refining ACME-102
+    And I accept every proposal until the rules
+    Then the agent's turn shows the rules it proposes
+    When I answer "also reject targets while the child lock is on"
+    Then the chat stays on the rules
+    And the agent proposes the rules again with a rule for "the child lock is on"
+    When I answer "Looks right"
+    Then the agent's turn shows the examples it proposes for the first rule
+
+  Scenario: The agent writes the examples and the developer takes them with yes
+    Given the factory runs in demo mode
+    When I start refining ACME-102
+    And I accept every proposal until the examples of the first rule
+    And I answer "yes"
+    Then the first rule has the examples the agent proposed

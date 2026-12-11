@@ -677,6 +677,9 @@ namespace Factory.Persistence.Migrations
                         {
                             b1.Property<int>("RefinementId");
 
+                            b1.PrimitiveCollection<string>("Feedback")
+                                .IsRequired();
+
                             b1.Property<string>("Idea")
                                 .IsRequired();
 

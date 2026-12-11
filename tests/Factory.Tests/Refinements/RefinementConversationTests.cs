@@ -125,7 +125,7 @@ public class RefinementConversationTests
   {
     var r = AnsweredUpTo(RefinementStep.Examples);
 
-    var outcome = RefinementConversation.Answer(r, "it should reject 40 degrees", Now);
+    var outcome = RefinementConversation.Answer(r, "Given a target of 20 °C, it rejects 40 °C", Now);
 
     Assert.Equal((false, GherkinExamples.ExampleHint, RefinementStep.Examples, "Lowered at night"), (outcome.Accepted, outcome.Problem, r.Step, RefinementConversation.CurrentRule(r)));
     Assert.Contains(GherkinExamples.ExampleHint, r.Messages[^1].Text);
@@ -215,5 +215,94 @@ public class RefinementConversationTests
     var r = AnsweredUpTo(RefinementStep.Done);
 
     Assert.False(RefinementConversation.Answer(r, "more", Now).Accepted);
+  }
+
+  // REQ-002 AC23 (ADR-0053): the agent writes the rules and examples; the developer takes them or says what to change.
+  [Theory]
+  [InlineData("yes")]
+  [InlineData("Looks right.")]
+  [InlineData("LGTM")]
+  public void Answer_WhenTheDeveloperTakesTheProposedRules_ShouldUseTheSuggestion(string reply)
+  {
+    var r = AnsweredUpTo(RefinementStep.Rules);
+    r.Suggestion = "Lowered at night: While it is night, the thermostat shall lower the target";
+
+    var outcome = RefinementConversation.Answer(r, reply, Now);
+
+    Assert.Equal((true, RefinementStep.Examples), (outcome.Accepted, r.Step));
+    Assert.Equal("While it is night, the thermostat shall lower the target", Assert.Single(r.Answers.Rules).Requirement);
+    Assert.Equal(reply, r.Messages[^1].Text);
+  }
+
+  [Fact]
+  public void Answer_WhenTheDeveloperSaysWhatToChangeInTheRules_ShouldKeepItAsFeedbackAndStayOnTheRules()
+  {
+    var r = AnsweredUpTo(RefinementStep.Rules);
+    r.Suggestion = "Lowered at night: While it is night, the thermostat shall lower the target";
+
+    var outcome = RefinementConversation.Answer(r, "also keep the target on holidays", Now);
+
+    Assert.Equal((true, RefinementStep.Rules, ""), (outcome.Accepted, r.Step, r.Suggestion));
+    Assert.Equal(["also keep the target on holidays"], r.Answers.Feedback);
+    Assert.Empty(r.Answers.Rules);
+    Assert.Equal((ChatAuthor.User, "also keep the target on holidays"), (r.Messages[^1].From, r.Messages[^1].Text));
+  }
+
+  [Fact]
+  public void Answer_WhenTheDeveloperSaysWhatToChangeInTheExamples_ShouldKeepItAsFeedbackAndStayOnTheRule()
+  {
+    var r = AnsweredUpTo(RefinementStep.Examples);
+    r.Suggestion = "Given 20 °C, when it is 23:00, then 17 °C";
+
+    var outcome = RefinementConversation.Answer(r, "add one for midnight", Now);
+
+    Assert.Equal((true, RefinementStep.Examples, "Lowered at night"), (outcome.Accepted, r.Step, RefinementConversation.CurrentRule(r)));
+    Assert.Equal(["add one for midnight"], r.Answers.Feedback);
+  }
+
+  [Fact]
+  public void Answer_WhenATakenProposalIsNotEars_ShouldSendTheHintToTheAgentInsteadOfRefusing()
+  {
+    var r = AnsweredUpTo(RefinementStep.Rules);
+    r.Suggestion = "Lowered at night: the target goes down";
+
+    var outcome = RefinementConversation.Answer(r, "yes", Now);
+
+    Assert.Equal((true, RefinementStep.Rules), (outcome.Accepted, r.Step));
+    Assert.Contains(EarsRequirement.Hint, Assert.Single(r.Answers.Feedback));
+  }
+
+  [Fact]
+  public void Answer_WhenTheStepMovesOn_ShouldClearTheFeedback()
+  {
+    var r = AnsweredUpTo(RefinementStep.Rules);
+    RefinementConversation.Answer(r, "also keep the target on holidays", Now);
+
+    RefinementConversation.Answer(r, "Lowered at night: While it is night, the thermostat shall lower the target", Now);
+
+    Assert.Equal(RefinementStep.Examples, r.Step);
+    Assert.Empty(r.Answers.Feedback);
+  }
+
+  [Fact]
+  public void Ask_WhenTheAgentProposesRules_ShouldShowThemInItsTurnAndAwaitConfirmation()
+  {
+    var r = AnsweredUpTo(RefinementStep.Rules);
+
+    RefinementConversation.Ask(r, new AgentTurn("These are the rules I propose.", "Lowered at night: While it is night, the thermostat shall lower the target"), Now);
+
+    Assert.Equal("These are the rules I propose.\n\nLowered at night: While it is night, the thermostat shall lower the target", r.Messages[^1].Text);
+    Assert.True(RefinementConversation.AwaitsConfirmation(r));
+  }
+
+  [Fact]
+  public void Ask_WhenTheAgentProposesTheIdea_ShouldLeaveTheProposalInTheAnswerBox()
+  {
+    var r = New();
+
+    RefinementConversation.Ask(r, new AgentTurn("What does it change?", "Night mode"), Now);
+
+    Assert.Equal(("What does it change?", "Night mode"), (r.Messages[^1].Text, r.Suggestion));
+    Assert.False(RefinementConversation.AwaitsConfirmation(r));
   }
 }

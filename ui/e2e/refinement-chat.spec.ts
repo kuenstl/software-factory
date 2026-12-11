@@ -130,7 +130,8 @@ test('Rules_WhenARuleIsNotEars_ShouldBeRefusedWithTheForm', async ({ page }) => 
     await expect(page.locator(messages)).toHaveCount(3 + 2 * step);
   }
 
-  await page.locator('#answer').fill('Empty history shows zero');
+  // Rules written out without a name are refused with the form (REQ-002 AC8).
+  await page.locator('#answer').fill('the energy screen shall show zero');
   await page.locator('#answer').press('Enter');
   await expect(page.locator(`${messages}.agent`).last()).toContainText('is not an EARS rule yet');
   const hint = page.locator(`${messages}.agent`).last();
@@ -139,16 +140,24 @@ test('Rules_WhenARuleIsNotEars_ShouldBeRefusedWithTheForm', async ({ page }) => 
 });
 
 test('Draft_WhenAnExampleIsHidden_ShouldMoveItToTheHiddenFeatureFile', async ({ page }) => {
-  // After a reload the answer box holds the agent's proposal again; accept each until the draft is there.
+  // After a reload the page offers the agent's proposal again; take each until the draft is there.
   await page.goto('/refinement/ACME-107');
   while ((await page.locator('#draft-heading').count()) === 0) {
+    await expect(page.locator('#answer')).toBeVisible();
     const reply = page.waitForResponse('**/api/refinements/*/reply');
-    await page.locator('#answer').press('Enter');
+    const looksRight = page.locator('#accept-proposal');
+    if ((await looksRight.count()) > 0) {
+      await looksRight.click();
+    } else {
+      await page.locator('#answer').press('Enter');
+    }
+
     await reply;
     await expect(page.locator('#pending')).toHaveCount(0);
   }
 
-  await expect(page.locator(`${messages}.you`).last().locator('.tok-keyword').first()).toHaveText('Given');
+  // The agent wrote the examples; its turn shows them with the clause words marked (REQ-002 AC23).
+  await expect(page.locator(`${messages}.agent .proposal`).last().locator('.tok-keyword').first()).toHaveText('Given');
   await expect(page.locator('#hide-0-1')).toBeChecked();
   await expect(page.locator('details.scenarios summary')).toContainText('Hidden scenarios (2)');
   await page.locator('#hide-0-1').uncheck();
@@ -183,4 +192,31 @@ test('ScenarioCheck_WhenTheDraftIsCheckedAgainstTodaysCode_ShouldListEachScenari
   await expect(check).toContainText('fails today');
   await expect(check).toContainText('already passes today: guards existing behaviour');
   await expect(page.locator('#ready')).toContainText("A hidden scenario fails on today's code");
+});
+
+// REQ-002 AC23 (ADR-0053): the agent writes the rules; the developer takes them or says what to change.
+test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeLooksRight', async ({ page }) => {
+  // ACME-102 from the demo day starts over, so the chat begins at the idea.
+  const started = await (await page.request.post('/api/refinements/ACME-102/start', { headers: write })).json();
+  expect((await page.request.post(`/api/refinements/${started.id}/restart`, { headers: write })).ok()).toBe(true);
+  await page.goto('/refinement/ACME-102');
+  for (let step = 0; step < 2; step++) {
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+    await page.locator('#answer').press('Enter');
+    await expect(page.locator('#pending')).toHaveCount(0);
+  }
+
+  const proposal = page.locator(`${messages}.agent .proposal`).last();
+  await expect(proposal.locator('.tok-keyword').filter({ hasText: /^shall$/ }).first()).toBeVisible();
+  await expect(page.locator('#answer')).toHaveValue('');
+  await expect(page.getByLabel('What should change?')).toBeVisible();
+
+  await page.locator('#answer').fill('also warn when the window is open');
+  await page.locator('#answer').press('Enter');
+  await expect(page.locator(`${messages}.agent`).last()).toContainText('I changed the rules as you asked.');
+  await expect(page.locator(`${messages}.agent .proposal`).last()).toContainText('The thermostat shall warn when the window is open');
+
+  await page.getByRole('button', { name: 'Looks right' }).click();
+  await expect(page.locator(`${messages}.you`).last()).toContainText('Looks right.');
+  await expect(page.locator(`${messages}.agent`).last()).toContainText('These are the examples I propose');
 });

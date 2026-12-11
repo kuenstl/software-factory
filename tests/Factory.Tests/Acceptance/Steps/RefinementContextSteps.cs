@@ -163,4 +163,16 @@ public sealed partial class RefinementSteps
     var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
     Assert.Contains(entries, e => e.Actor == user && e.Action == "jira.issue" && e.Target == "ACME");
   }
+
+  // REQ-037 AC12.
+  [Then(@"^the agent's first turn says it added Jira (ACME-\d+)$")]
+  public void ThenTheFirstTurnSaysItAdded(string key) =>
+    Assert.StartsWith($"I added Jira {key} to the context.", _refinement!.Messages[0].Text);
+
+  [Then("the audit log records adding {int} named issues by {string}")]
+  public async Task ThenTheAuditLogRecordsNamedIssues(int count, string user)
+  {
+    var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
+    Assert.Equal(count, entries.Count(e => e.Actor == user && e.Action == "refinement.context.add" && e.Details.EndsWith("(named in the chat)", StringComparison.Ordinal)));
+  }
 }

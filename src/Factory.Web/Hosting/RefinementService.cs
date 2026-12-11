@@ -108,10 +108,13 @@ public sealed class RefinementService(
       CreatedBy = user,
       CreatedAt = time.GetUtcNow(),
     };
-    RefinementConversation.Ask(refinement, await AskAsync(refinement, TicketOf(refinement), ct), time.GetUtcNow());
+    var added = await AddMentionsAsync(refinement, $"{title}\n{refinement.FeatureDescription}", user, ct);
+    var turn = await AskAsync(refinement, TicketOf(refinement), ct);
+    RefinementConversation.Ask(refinement, turn with { Question = Added(added) + turn.Question }, time.GetUtcNow());
     db.Refinements.Add(refinement);
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "refinement.start", "new feature", $"refinement {refinement.Id}: {title}", ct);
+    await AuditMentionsAsync(refinement, added, user, ct);
     return refinement;
   }
 
@@ -211,16 +214,94 @@ public sealed class RefinementService(
   }
 
   /// <summary>Records an answer; asks the next question or builds the draft.</summary>
-  public async Task<(Refinement Refinement, ReplyOutcome Outcome)> ReplyAsync(int id, string answer, CancellationToken ct = default)
+  public Task<(Refinement Refinement, ReplyOutcome Outcome)> ReplyAsync(int id, string answer, CancellationToken ct = default) =>
+    ReplyAsync(id, answer, null, ct);
+
+  /// <summary>
+  /// Records an answer of <paramref name="user"/> (the refinement's author when <c>null</c>); the issues it
+  /// names join the context first (REQ-037 AC12), then the agent asks the next question or the draft is built.
+  /// </summary>
+  public async Task<(Refinement Refinement, ReplyOutcome Outcome)> ReplyAsync(int id, string answer, string? user, CancellationToken ct = default)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
     var ticket = await TicketOfAsync(db, refinement, ct);
+    var by = user ?? refinement.CreatedBy;
+    var added = refinement.State == RefinementState.Grilling && answer.Trim().Length > 0
+      ? await AddMentionsAsync(refinement, answer, by, ct)
+      : [];
     var outcome = RefinementConversation.Answer(refinement, answer, time.GetUtcNow());
-    await ContinueAsync(refinement, ticket, outcome, ct);
+    await ContinueAsync(refinement, ticket, outcome, ct, Added(added));
     await db.SaveChangesAsync(ct);
+    await AuditMentionsAsync(refinement, added, by, ct);
     return (refinement, outcome);
   }
+
+  // The issues a text names join the context, as if added by hand (REQ-037 AC12). A name that is no
+  // issue (a version such as UTF-8, an issue that does not exist) is passed over without a word.
+  private async Task<List<ContextItem>> AddMentionsAsync(Refinement refinement, string text, string user, CancellationToken ct)
+  {
+    var added = new List<ContextItem>();
+    var repository = new RepositoryRef(options.Value.Repository.Owner, options.Value.Repository.Name);
+    foreach (var (kind, reference) in RefinementContext.Mentions(text))
+    {
+      if (refinement.Context.Count >= RefinementContext.MaxItems)
+      {
+        break;
+      }
+
+      if (refinement.Context.Any(c => c.Kind == kind && string.Equals(c.Reference, reference, StringComparison.OrdinalIgnoreCase))
+          || (kind == ContextKind.JiraIssue && reference == refinement.TicketKey))
+      {
+        continue;
+      }
+
+      var item = await ReadMentionAsync(kind, reference, repository, user, ct);
+      if (item is not null && RefinementContext.Add(refinement, item).Accepted)
+      {
+        added.Add(item);
+      }
+    }
+
+    return added;
+  }
+
+  private async Task<ContextItem?> ReadMentionAsync(ContextKind kind, string reference, RepositoryRef repository, string user, CancellationToken ct)
+  {
+    try
+    {
+      if (kind == ContextKind.JiraIssue)
+      {
+        var issue = await jira.GetIssueAsync(reference, ct);
+        return issue is null ? null : RefinementContext.Jira(issue, user, time.GetUtcNow());
+      }
+
+      if (github is null || !RefinementContext.TryParseGitHub(reference, repository, out var repo, out var number))
+      {
+        return null;
+      }
+
+      var found = await github.GetIssueAsync(repo, number, ct);
+      return found is null ? null : RefinementContext.GitHub(found, user, time.GetUtcNow());
+    }
+    catch (HttpRequestException)
+    {
+      // An issue the tracker cannot read now is left out; it can still be added by hand.
+      return null;
+    }
+  }
+
+  private async Task AuditMentionsAsync(Refinement refinement, IEnumerable<ContextItem> added, string user, CancellationToken ct)
+  {
+    foreach (var item in added)
+    {
+      await audit.RecordAsync(user, "refinement.context.add", Subject(refinement), $"refinement {refinement.Id}: {RefinementContext.Label(item)} (named in the chat)", ct);
+    }
+  }
+
+  // The agent's next turn says which issues joined the context (REQ-037 AC4, AC12).
+  private static string Added(IReadOnlyList<ContextItem> added) =>
+    added.Count == 0 ? "" : $"I added {string.Join(", ", added.Select(RefinementContext.Label))} to the context. ";
 
   /// <summary>Ends the grilling of the current step; the open round becomes open questions (REQ-002 AC19).</summary>
   public async Task<(Refinement Refinement, ReplyOutcome Outcome)> MoveOnAsync(int id, CancellationToken ct = default)
@@ -260,7 +341,7 @@ public sealed class RefinementService(
   }
 
   // After an accepted answer: the next round or question, or the draft once every step is answered.
-  private async Task ContinueAsync(Refinement refinement, Ticket ticket, ReplyOutcome outcome, CancellationToken ct)
+  private async Task ContinueAsync(Refinement refinement, Ticket ticket, ReplyOutcome outcome, CancellationToken ct, string added = "")
   {
     if (outcome.Accepted)
     {
@@ -272,7 +353,8 @@ public sealed class RefinementService(
       }
       else
       {
-        RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
+        var turn = await AskAsync(refinement, ticket, ct);
+        RefinementConversation.Ask(refinement, added.Length == 0 ? turn : turn with { Question = added + turn.Question }, time.GetUtcNow());
       }
     }
   }
