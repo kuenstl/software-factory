@@ -16,7 +16,7 @@
   factory configuration (`Configuration/`) and context bundles (`Bundles/`).
   No project references; YamlDotNet is its only package (ADR-0008).
 - **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog` (ADR-0004).
-- **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/` or `GitHub/` as `Factory:SourceControl` says, `TeamCity/` or GitHub Actions in `GitHub/` as `Factory:BuildServer` says, shared `Http/` and `Git/`, ADR-0034, ADR-0035) and the fakes in `Fakes/` (ADR-0007).
+- **Factory.Connectors** — real clients (`Jira/`, `Bitbucket/` or `GitHub/` as `Factory:SourceControl` says, `TeamCity/` or GitHub Actions in `GitHub/` as `Factory:BuildServer` says, shared `Http/` and `Git/`, ADR-0034, ADR-0035), the text of PDF and Word context files in `Documents/` (ADR-0046) and the fakes in `Fakes/` (ADR-0007).
 - **Factory.Executors** — `FakeExecutor`, `CopilotSdkExecutor` (with `ToolPolicy`; ADR-0010) on the Copilot runtime (`copilot-sdk`) or on `ClaudeRuntime` (`claude`, `Claude/`, Anthropic Messages API with the factory's own tools; ADR-0039), `BuildAgentExecutor` (Copilot CLI on a TeamCity agent or a GitHub Actions runner; ADR-0015, ADR-0035, `agent/`, `teamcity/`, `github-actions/`, docs/teamcity.md, docs/github-actions.md). `tools/Factory.CopilotCheck` is the manual check.
 - **Factory.Web** — wires everything in `Hosting/FactoryServiceCollectionExtensions.cs`, serves the JSON API (`Api/`, REQ-019), its event stream of changed areas (`Api/EventEndpoints.cs`, `Hosting/ChangeFeed.cs`, `Hosting/ChangeFeedInterceptor.cs`, REQ-030, ADR-0032) and the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028). It has no pages of its own. The hostings are in `Hosting/Desktop/` (ADR-0030) and `Hosting/Server/` (REQ-018, ADR-0037).
 - **desktop/** — the Tauri app (Rust, REQ-017, ADR-0038). It talks to the backend only over HTTP on the loopback address (`/healthz`, `POST /api/backend/stop`) and shows the same UI as a browser; it references no .NET project.
@@ -32,7 +32,7 @@ Core references nothing; Connectors and Executors reference only Core;
 | Folder | Content |
 | --- | --- |
 | `Domain/` | Entities, `Attention` (REQ-016) |
-| `Refinement/` | `RefinementConversation`, `RefinementDraft`, `GherkinExamples` (REQ-002) |
+| `Refinement/` | `RefinementConversation`, `RefinementDraft`, `GherkinExamples` (REQ-002), `RefinementContext` (REQ-037) |
 | `Runs/` | `RunPlanner`, `NightClock`, `FailureCategories`, `RunList`, `StationTimes`, `FactoryMetrics`, `RunHistory` (REQ-003, REQ-006, REQ-023, REQ-029, REQ-035) |
 | `Guard/` | `PatchGuard`, `UnifiedDiff` (REQ-012) |
 | `Verification/` | Verification ports, fail-to-pass outcomes (REQ-013, REQ-027) |

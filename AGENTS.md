@@ -25,7 +25,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 
 | Path | What |
 | --- | --- |
-| `src/Factory.Core` | Domain model and all ports (`IIssueTracker`, `ISourceControl`, `IBuildServer`, `IExecutor`, `IAuditLog`). No references. |
+| `src/Factory.Core` | Domain model and all ports (`IIssueTracker`, `ISourceControl`, `IBuildServer`, `IGitHubIssues`, `IExecutor`, `IAuditLog`). No references. |
 | `src/Factory.Persistence` | EF Core + SQLite, migrations, audit log. |
 | `src/Factory.Connectors` | Jira, Bitbucket or GitHub (`Factory:SourceControl`), TeamCity or GitHub Actions (`Factory:BuildServer`, ADR-0034, ADR-0035) REST clients, git pusher and mirror (`Git/`) and in-memory fakes (`Fakes/`, `DemoData`). Port contracts in `tests/.../Connectors/Contracts/`. |
 | `src/Factory.Executors` | Executors (`Fake/`, `Copilot/`, `BuildAgent/` for TeamCity or GitHub Actions). Never references Connectors. Manual Copilot check: `tools/Factory.CopilotCheck` (docs/copilot-executor.md). |

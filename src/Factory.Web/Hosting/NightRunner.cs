@@ -200,7 +200,7 @@ public sealed class NightRunner(
     var runType = factory.RunType(run.RunType);
     var history = await RunHistoryAsync(run, runType, ct);
     var planText = plan is null ? "" : PlanReview.Markdown(plan, refinement?.Answers.Rules.Select(r => r.Name).ToList() ?? [], factory.RiskZones);
-    // The plan's files; a run without a plan keeps an older refinement's impact files (ADR-0045).
+    // The plan's files; a run without a plan keeps an older refinement's impact files (ADR-0047).
     var impactFiles = plan is null ? refinement?.ImpactFiles ?? [] : PlanReview.Files(plan);
     var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", impactFiles, run.RunType, run.PromptVersion, history, planText), factory, hidden.Select(h => h.Content));
     await UpdateAsync(run.Id, r => r.BundlePath = stored.ZipPath, ct);

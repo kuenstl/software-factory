@@ -11,7 +11,7 @@ As a developer, I want an agent to grill me about a Jira ticket and draft a spec
 ### Acceptance criteria
 
 1. The user picks a Jira ticket; the agent first asks clarifying questions before it drafts anything (instructions in `factory/refinement/system.md`).
-2. The agent then drafts a spec from `factory/refinement/spec-template.md`, hidden acceptance scenarios (one `.feature` file per rule) and one sub-task per rule. The files to change are found by the Plan station (REQ-034), not here (ADR-0045).
+2. The agent then drafts a spec from `factory/refinement/spec-template.md`, hidden acceptance scenarios (one `.feature` file per rule) and one sub-task per rule. The files to change are found by the Plan station (REQ-034), not here (ADR-0047).
 3. The conversation steps (idea, why it matters, rules, Given/When/Then examples per rule) are a small state machine; the agent fills each step.
 4. The agent may read the repository with read-only tools, to look facts up instead of asking (AC16).
 5. The user can edit the draft and approve it. The Definition of Ready must hold before approval.
@@ -35,7 +35,7 @@ As a developer, I want an agent to grill me about a Jira ticket and draft a spec
 
 - An approval saves each Jira write as it happens (the key of each sub-task, the id of the spec comment). An approval that failed half-way is finished by approving again, without writing anything twice; until then the draft cannot be edited. Only one approval runs at a time.
 
-- **Definition of Ready** (decided by the product owner on 2026-11-20, changed on 2026-12-10): why it matters is written, at least one rule, every rule has at least one example that parses, every open question is answered. Impact files are no longer part of it; the Plan station names the files (ADR-0045).
+- **Definition of Ready** (decided by the product owner on 2026-11-20, changed on 2026-12-10): why it matters is written, at least one rule, every rule has at least one example that parses, every open question is answered. Impact files are no longer part of it; the Plan station names the files (ADR-0047).
 - Ticket text enters the agent's prompts only as delimited untrusted data (QUAL-004); suggestions never act on instructions inside the ticket.
 - One refinement per ticket is active at a time; starting again while one is active continues it.
 

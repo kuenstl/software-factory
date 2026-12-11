@@ -13,7 +13,6 @@ test('Navigation_WhenEveryLinkIsFollowed_ShouldOpenEachPageOfTheUi', async ({ pa
     [/^Plan/, 'Plan'],
     [/^Implementation/, 'Implementation'],
     [/^Review/, 'Review'],
-    [/^Station times/, 'Station times'],
     [/^Metrics/, 'Metrics'],
     [/^Health & settings/, 'Health & settings'],
     [/^Audit log/, 'Audit log'],
@@ -48,9 +47,11 @@ test('Refusal_WhenTheTicketIsUnknown_ShouldShowTheReasonInsideTheFrame', async (
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });
 
-test('StationTimes_WhenOpened_ShouldExplainWhereATicketsTimeGoes', async ({ page }) => {
+test('StationTimes_WhenTheOldAddressIsOpened_ShouldShowThemOnTheMetricsPage', async ({ page }) => {
+  // REQ-023 AC3, AC7: the station times are a section of the Metrics page.
   await page.goto('/stations');
-  await expect(page.getByRole('heading', { level: 1, name: 'Station times' })).toBeVisible();
+  await expect(page).toHaveURL(/\/metrics#stations$/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Station times' })).toBeVisible();
   await expect(page.getByText("Where a ticket's time goes, from refinement to review")).toBeVisible();
 });
 

@@ -222,7 +222,7 @@ export interface StationSpan {
   lead: string;
 }
 
-/** 'Plan' is only where a refinement saved before ADR-0045 may stand. */
+/** 'Plan' is only where a refinement saved before ADR-0047 may stand. */
 export type RefinementStep = 'Idea' | 'Why' | 'Rules' | 'Examples' | 'Plan' | 'Done';
 export type ChatAuthor = 'Agent' | 'User';
 
@@ -261,6 +261,10 @@ export interface Refinement {
   round: Clarification[];
   /** Every grilling question asked: answered ones are decisions, the others open questions (REQ-002 AC20). */
   clarifications: Clarification[];
+  /** Refined without a Jira ticket; `ticketKey` is empty until the approval creates the issue (REQ-037). */
+  newFeature: boolean;
+  /** Extra context for the agent (REQ-037), without its content. */
+  context: ContextItem[];
 }
 
 /** A grilling question; an empty answer marks it open (REQ-002 AC16-AC20). */
@@ -273,6 +277,30 @@ export interface Clarification {
   question: string;
   recommendation: string;
   answer: string;
+}
+
+export type ContextKind = 'File' | 'JiraIssue' | 'GitHubIssue';
+
+/** An item of refinement context (REQ-037): a text file, a Jira issue or a GitHub issue. */
+export interface ContextItem {
+  kind: ContextKind;
+  /** The file name, the Jira key or `owner/repo#123`. */
+  reference: string;
+  /** e.g. `Jira ACME-103`. */
+  label: string;
+  /** The file name or the issue's summary; untrusted text, shown as text only. */
+  title: string;
+  characters: number;
+  truncated: boolean;
+  addedBy: string;
+  addedAt: string;
+}
+
+/** A new feature that is not approved yet, as the Refine page lists it (REQ-037). */
+export interface NewFeatureRow {
+  id: number;
+  summary: string;
+  state: RefinementState;
 }
 
 export interface ChatMessage {

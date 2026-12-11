@@ -132,6 +132,8 @@ public static class FactoryServiceCollectionExtensions
   public static IServiceCollection AddFactoryDemo(this IServiceCollection services)
   {
     services.AddSingleton<IIssueTracker>(sp => DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()));
+    // GitHub issues as refinement context (REQ-037).
+    services.AddSingleton<IGitHubIssues>(DemoData.CreateGitHubIssues());
     services.AddSingleton<ISourceControl>(sp => DemoData.CreateBitbucket(sp.GetRequiredService<TimeProvider>()));
     // The demo TeamCity runs AI builds with a simulated agent that redeems the one-time bundle link (REQ-014).
     services.AddSingleton<IBuildServer>(sp =>
@@ -215,6 +217,8 @@ public static class FactoryServiceCollectionExtensions
       services.AddHttpClient(GitHubHttpClient, http => http.BaseAddress = githubUri)
         .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), github.TokenSecret))
         .RedactLoggedHeaders(_ => true);
+      // GitHub issues as refinement context (REQ-037), with the same token.
+      services.AddTransient<IGitHubIssues>(sp => new GitHubIssuesClient(GitHubHttp(sp), github));
     }
 
     if (factory.SourceControl == SourceControlSystem.GitHub)

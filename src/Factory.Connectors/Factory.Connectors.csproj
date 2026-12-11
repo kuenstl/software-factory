@@ -3,6 +3,11 @@
        Only the orchestrator (Factory.Web) wires these up; executors never
        reference this project (QUAL-001, enforced by ArchitectureTests). -->
   <ItemGroup>
+    <!-- Documents/: the text of PDF and Word files (REQ-037, ADR-0046). -->
+    <PackageReference Include="PdfPig" />
+    <PackageReference Include="DocumentFormat.OpenXml" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Factory.Core\Factory.Core.csproj" />
   </ItemGroup>
 </Project>

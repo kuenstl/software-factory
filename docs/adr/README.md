@@ -18,7 +18,7 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0009](0009-ui-in-the-company-brand.md) | The UI follows the Künstl brand, with self-hosted fonts and a "Needs you" overview | Superseded by ADR-0011 |
 | [ADR-0010](0010-copilot-sdk-executor.md) | Copilot SDK executor with a local source repository and a policy in code | Accepted |
 | [ADR-0011](0011-clean-light-ui-with-green-accents.md) | A clean, light UI with green accents replaces the print-style brand look | Accepted; mark superseded by ADR-0041 |
-| [ADR-0012](0012-refinement-chat.md) | Refinement as a pure state machine, agents behind a port, one outbound writer | Accepted; the plan step superseded by ADR-0045 |
+| [ADR-0012](0012-refinement-chat.md) | Refinement as a pure state machine, agents behind a port, one outbound writer | Accepted; the plan step superseded by ADR-0047 |
 | [ADR-0013](0013-night-pipeline-in-the-orchestrator.md) | The night runs in the orchestrator: in-process scheduler, guard before verification, verification on a clean clone | Accepted; the morning report superseded by ADR-0043 |
 | [ADR-0014](0014-risk-based-review.md) | Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request | Accepted; "the zone always wins" is superseded by ADR-0018 |
 | [ADR-0015](0015-teamcity-executor.md) | TeamCity executor: one-time bundle link, Copilot CLI on the agent, results as artifacts | Accepted; the link lifetime is superseded by ADR-0016 |
@@ -46,9 +46,11 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0037](0037-server-hosting-details.md) | Server hosting signs in with Negotiate and an AD role, on one HTTPS endpoint | Accepted |
 | [ADR-0038](0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted |
 | [ADR-0039](0039-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted |
-| [ADR-0040](0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted; the impact files from refinement superseded by ADR-0045 |
+| [ADR-0040](0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted; the impact files from refinement superseded by ADR-0047 |
 | [ADR-0041](0041-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted |
 | [ADR-0042](0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted |
 | [ADR-0043](0043-metrics-page-replaces-the-morning-report.md) | A metrics page and a list of the latest runs replace the morning report | Accepted |
 | [ADR-0044](0044-grilling-rounds-inside-the-refinement-steps.md) | Grilling in rounds inside the refinement steps, decisions and open questions in the spec | Accepted |
-| [ADR-0045](0045-impact-files-come-from-the-plan.md) | The Plan station finds the files to change; refinement ends with the examples | Accepted |
+| [ADR-0045](0045-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted; reading PDF and Word files added by ADR-0046 |
+| [ADR-0046](0046-pdf-and-word-text-in-the-orchestrator.md) | The orchestrator reads the text of PDF and Word context files | Accepted |
+| [ADR-0047](0047-impact-files-come-from-the-plan.md) | The Plan station finds the files to change; refinement ends with the examples | Accepted |

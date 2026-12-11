@@ -27,7 +27,7 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0009](../../adr/0009-ui-in-the-company-brand.md) | The UI follows the Künstl brand, with self-hosted fonts and a "Needs you" overview | Superseded by ADR-0011 | 2026-11-20 |
 | [ADR-0010](../../adr/0010-copilot-sdk-executor.md) | Copilot SDK executor with a local source repository and a policy in code | Accepted | 2026-11-20 |
 | [ADR-0011](../../adr/0011-clean-light-ui-with-green-accents.md) | A clean, light UI with green accents replaces the print-style brand look | Accepted; mark superseded by ADR-0041 | 2026-11-20 |
-| [ADR-0012](../../adr/0012-refinement-chat.md) | Refinement as a pure state machine, agents behind a port, one outbound writer | Accepted; the plan step superseded by ADR-0045 | 2026-11-21 |
+| [ADR-0012](../../adr/0012-refinement-chat.md) | Refinement as a pure state machine, agents behind a port, one outbound writer | Accepted; the plan step superseded by ADR-0047 | 2026-11-21 |
 | [ADR-0013](../../adr/0013-night-pipeline-in-the-orchestrator.md) | The night runs in the orchestrator: in-process scheduler, guard before verification, verification on a clean clone | Accepted; the morning report superseded by ADR-0043 | 2026-11-21 |
 | [ADR-0014](../../adr/0014-risk-based-review.md) | Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request | Accepted; "the zone always wins" is superseded by ADR-0018 | 2026-11-22 |
 | [ADR-0015](../../adr/0015-teamcity-executor.md) | TeamCity executor: one-time bundle link, Copilot CLI on the agent, results as artifacts | Accepted; the link lifetime is superseded by ADR-0016 | 2026-11-23 |
@@ -55,9 +55,11 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0037](../../adr/0037-server-hosting-details.md) | Server hosting signs in with Negotiate and an AD role, on one HTTPS endpoint | Accepted | 2026-12-09 |
 | [ADR-0038](../../adr/0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted | 2026-12-09 |
 | [ADR-0039](../../adr/0039-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted | 2026-12-09 |
-| [ADR-0040](../../adr/0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted; the impact files from refinement superseded by ADR-0045 | 2026-12-09 |
+| [ADR-0040](../../adr/0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted; the impact files from refinement superseded by ADR-0047 | 2026-12-09 |
 | [ADR-0041](../../adr/0041-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted | 2026-12-09 |
 | [ADR-0042](../../adr/0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted | 2026-12-09 |
 | [ADR-0043](../../adr/0043-metrics-page-replaces-the-morning-report.md) | A metrics page and a list of the latest runs replace the morning report | Accepted | 2026-12-10 |
 | [ADR-0044](../../adr/0044-grilling-rounds-inside-the-refinement-steps.md) | Grilling in rounds inside the refinement steps, decisions and open questions in the spec | Accepted | 2026-12-10 |
-| [ADR-0045](../../adr/0045-impact-files-come-from-the-plan.md) | The Plan station finds the files to change; refinement ends with the examples | Accepted | 2026-12-11 |
+| [ADR-0045](../../adr/0045-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted; reading PDF and Word files added by ADR-0046 | 2026-12-10 |
+| [ADR-0046](../../adr/0046-pdf-and-word-text-in-the-orchestrator.md) | The orchestrator reads the text of PDF and Word context files | Accepted | 2026-12-10 |
+| [ADR-0047](../../adr/0047-impact-files-come-from-the-plan.md) | The Plan station finds the files to change; refinement ends with the examples | Accepted | 2026-12-11 |

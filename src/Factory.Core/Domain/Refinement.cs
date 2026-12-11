@@ -6,7 +6,7 @@ public enum RefinementState
   /// <summary>The agent asks clarifying questions before it writes anything.</summary>
   Grilling,
 
-  /// <summary>Spec, hidden scenarios, impact files and sub-tasks are drafted and editable.</summary>
+  /// <summary>Spec, hidden scenarios and sub-tasks are drafted and editable.</summary>
   Drafted,
 
   /// <summary>A person approved the draft; the ticket can be planned.</summary>
@@ -36,7 +36,7 @@ public class Refinement
 
   /// <summary>
   /// Repository paths of the former plan step. Only older refinements have them; since
-  /// ADR-0045 the Plan station's tasks name the files.
+  /// ADR-0047 the Plan station's tasks name the files.
   /// </summary>
   public List<string> ImpactFiles { get; set; } = [];
 
@@ -62,6 +62,53 @@ public class Refinement
   public string? ApprovedBy { get; set; }
 
   public DateTimeOffset? ApprovedAt { get; set; }
+
+  /// <summary>
+  /// A new feature refined without a ticket (REQ-037 AC7): <see cref="TicketKey"/> stays empty until
+  /// the approval creates the Jira issue.
+  /// </summary>
+  public bool NewFeature { get; set; }
+
+  /// <summary>The summary of a new feature; the summary of the Jira issue its approval creates.</summary>
+  public string FeatureSummary { get; set; } = "";
+
+  /// <summary>What the developer wrote about a new feature when starting it. Untrusted like ticket text.</summary>
+  public string FeatureDescription { get; set; } = "";
+
+  /// <summary>Extra context for the agent: files, Jira issues, GitHub issues (REQ-037).</summary>
+  public List<ContextItem> Context { get; set; } = [];
+}
+
+/// <summary>Where an item of refinement context comes from (REQ-037 AC1).</summary>
+public enum ContextKind
+{
+  File,
+  JiraIssue,
+  GitHubIssue,
+}
+
+/// <summary>
+/// A snapshot of extra context for the refinement agent (REQ-037). Its content is untrusted:
+/// it reaches prompts only as delimited data and is never written to Jira.
+/// </summary>
+public class ContextItem
+{
+  public ContextKind Kind { get; set; }
+
+  /// <summary>The file name, the Jira key or <c>owner/repo#123</c>; unique per kind within a refinement.</summary>
+  public string Reference { get; set; } = "";
+
+  /// <summary>A file's name, an issue's summary or title.</summary>
+  public string Title { get; set; } = "";
+
+  public string Content { get; set; } = "";
+
+  /// <summary>The snapshot was cut at the limit.</summary>
+  public bool Truncated { get; set; }
+
+  public string AddedBy { get; set; } = "";
+
+  public DateTimeOffset AddedAt { get; set; }
 }
 
 /// <summary>Who wrote a chat message.</summary>
@@ -107,7 +154,7 @@ public enum RefinementStep
   Rules,
   Examples,
 
-  /// <summary>No longer asked (ADR-0045); a refinement saved here finishes with its next answer.</summary>
+  /// <summary>No longer asked (ADR-0047); a refinement saved here finishes with its next answer.</summary>
   Plan,
 
   /// <summary>All answers are in; the draft can be edited and approved.</summary>

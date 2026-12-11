@@ -4,7 +4,7 @@ namespace Factory.Core.Planning;
 
 /// <summary>
 /// What the planning agent may know (REQ-034 AC1): the ticket, the approved spec and its rule
-/// names. Research finds the files itself (ADR-0045). Deliberately no <see cref="Domain.Refinement"/>:
+/// names. Research finds the files itself (ADR-0047). Deliberately no <see cref="Domain.Refinement"/>:
 /// the agent never sees a hidden scenario.
 /// </summary>
 /// <param name="Instructions">The step's prompt from <c>factory/planning/</c>: <c>research.md</c>, <c>plan.md</c> or <c>split.md</c>.</param>

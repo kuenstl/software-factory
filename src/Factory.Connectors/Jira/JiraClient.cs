@@ -66,12 +66,27 @@ public sealed partial class JiraClient(HttpClient http, JiraOptions options) : I
   public async Task<Issue> CreateSubTaskAsync(string parentKey, string summary, string description, CancellationToken ct = default)
   {
     var project = parentKey[..parentKey.LastIndexOf('-')];
-    var body = new JiraCreateIssueRequest(new JiraSubTaskFields(
+    var body = new JiraCreateIssueRequest<JiraSubTaskFields>(new JiraSubTaskFields(
       new JiraKeyRef(project), new JiraKeyRef(parentKey), summary, description, new JiraNameRef(options.SubTaskIssueType)));
     var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Post, "rest/api/2/issue", body), SystemName, $"Issue {parentKey}", ct);
     var created = await RestCalls.ReadAsync<JiraCreatedIssue>(response, SystemName, ct);
 
     // The create response carries only id, key and self; read the issue back for its status and type.
+    return await GetIssueAsync(created.Key, ct)
+      ?? throw new ConnectorException(SystemName, null, $"created issue {created.Key} cannot be read back");
+  }
+
+  public async Task<Issue> CreateIssueAsync(string projectKey, string summary, string description, CancellationToken ct = default)
+  {
+    if (!ProjectKey().IsMatch(projectKey))
+    {
+      throw new ArgumentException($"'{projectKey}' is not a Jira project key", nameof(projectKey));
+    }
+
+    var body = new JiraCreateIssueRequest<JiraIssueFields>(new JiraIssueFields(
+      new JiraKeyRef(projectKey), summary, description, new JiraNameRef(options.FeatureIssueType)));
+    var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Post, "rest/api/2/issue", body), SystemName, $"Project {projectKey}", ct);
+    var created = await RestCalls.ReadAsync<JiraCreatedIssue>(response, SystemName, ct);
     return await GetIssueAsync(created.Key, ct)
       ?? throw new ConnectorException(SystemName, null, $"created issue {created.Key} cannot be read back");
   }

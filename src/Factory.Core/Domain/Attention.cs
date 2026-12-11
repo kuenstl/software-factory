@@ -37,6 +37,7 @@ public enum AttentionKind
 /// <param name="Action">The action that clears it, e.g. <c>Approve spec</c>.</param>
 /// <param name="TicketKey">The ticket it belongs to, when there is one.</param>
 /// <param name="RunId">The run it belongs to, when there is one.</param>
+/// <param name="RefinementId">The refinement of a new feature without a ticket yet (REQ-037 AC10).</param>
 public sealed record AttentionItem(
   AttentionKind Kind,
   Stage? Stage,
@@ -44,7 +45,8 @@ public sealed record AttentionItem(
   string Detail,
   string Action,
   string? TicketKey = null,
-  int? RunId = null);
+  int? RunId = null,
+  int? RefinementId = null);
 
 /// <summary>
 /// Collects what waits for a person from the factory's records (REQ-016).
@@ -85,7 +87,9 @@ public static class Attention
     }
 
     var runList = runs.ToList();
-    var latest = refinements
+    var refinementList = refinements.ToList();
+    var latest = refinementList
+      .Where(r => r.TicketKey.Length > 0)
       .GroupBy(r => r.TicketKey)
       .ToDictionary(g => g.Key, g => g.MaxBy(r => r.Id)!);
 
@@ -115,6 +119,14 @@ public static class Attention
           items.Add(new AttentionItem(AttentionKind.PlanRun, Stage.Plan, ticket.Key, ticket.Summary, "Start a run", ticket.Key));
         }
       }
+    }
+
+    // New features have no ticket until their approval creates one (REQ-037 AC10); "New" stands in for the key.
+    foreach (var feature in refinementList.Where(r => r.NewFeature && r.TicketKey.Length == 0 && r.State != RefinementState.Approved).OrderBy(r => r.Id))
+    {
+      items.Add(feature.State == RefinementState.Drafted
+        ? new AttentionItem(AttentionKind.ApproveSpec, Stage.Refine, "New", feature.FeatureSummary, "Approve spec", RefinementId: feature.Id)
+        : new AttentionItem(AttentionKind.Refine, Stage.Refine, "New", feature.FeatureSummary, "Refine", RefinementId: feature.Id));
     }
 
     foreach (var run in runList.Where(NeedsReading).OrderBy(r => r.Id))

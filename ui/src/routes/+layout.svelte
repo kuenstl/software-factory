@@ -55,7 +55,6 @@
         </a>
       {/each}
       <p class="nav-group" aria-hidden="true">Factory</p>
-      <a href="{base()}/stations" class="utility" class:active={isCurrent('stations', page.url.pathname, base())}><Icon name="timer" /><span>Station times</span></a>
       <a href="{base()}/metrics" class="utility" class:active={isCurrent('metrics', page.url.pathname, base())}><Icon name="chart" /><span>Metrics</span></a>
       <a href="{base()}/health" class="utility" class:active={isCurrent('health', page.url.pathname, base())}><Icon name="health" /><span>Health &amp; settings</span></a>
       <a href="{base()}/audit" class="utility" class:active={isCurrent('audit', page.url.pathname, base())}><Icon name="audit" /><span>Audit log</span></a>

@@ -36,6 +36,8 @@ internal sealed record GitHubNewReviewComment(
 
 internal sealed record GitHubComment(long Id, string Body, GitHubUser? User, [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
 
+internal sealed record GitHubIssueDto(int Number, string Title, string? Body, string State);
+
 internal sealed record GitHubDispatch(string Ref, Dictionary<string, string> Inputs);
 
 internal sealed record GitHubDispatchResult([property: JsonPropertyName("workflow_run_id")] long WorkflowRunId);

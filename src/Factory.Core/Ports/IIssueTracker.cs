@@ -19,6 +19,12 @@ public interface IIssueTracker
 
   /// <summary>Outbound write: creates a sub-task under <paramref name="parentKey"/>.</summary>
   Task<Issue> CreateSubTaskAsync(string parentKey, string summary, string description, CancellationToken ct = default);
+
+  /// <summary>
+  /// Outbound write: creates an issue of the configured feature type (e.g. <c>Story</c>) in
+  /// <paramref name="projectKey"/> (REQ-037 AC8).
+  /// </summary>
+  Task<Issue> CreateIssueAsync(string projectKey, string summary, string description, CancellationToken ct = default);
 }
 
 /// <summary>The subset of a Jira issue the factory reads.</summary>

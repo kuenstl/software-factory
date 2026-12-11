@@ -141,6 +141,30 @@ public class JiraClientTests
   }
 
   [Fact]
+  public async Task CreateIssueAsync_WhenCalled_ShouldPostTheFeatureTypeWithoutAParentAndReadItBack()
+  {
+    _http.Expect(HttpMethod.Post, "/rest/api/2/issue", HttpStatusCode.Created, "jira/issue-created.json")
+       .Expect(HttpMethod.Get, $"/rest/api/2/issue/ACME-105?fields={Fields}", HttpStatusCode.OK, "jira/issue-ACME-105.json")
+       .Expect(HttpMethod.Get, "/rest/api/2/issue/ACME-105/comment?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/comments-empty.json");
+
+    var issue = await _jira.CreateIssueAsync("ACME", "Frost protection", "Keep pipes from freezing.");
+
+    using var sent = JsonDocument.Parse(_http.Requests[0].Body!);
+    var fields = sent.RootElement.GetProperty("fields");
+    Assert.Equal(("ACME", "Story", "Frost protection", "Keep pipes from freezing."), (fields.GetProperty("project").GetProperty("key").GetString(), fields.GetProperty("issuetype").GetProperty("name").GetString(), fields.GetProperty("summary").GetString(), fields.GetProperty("description").GetString()));
+    Assert.False(fields.TryGetProperty("parent", out _));
+    Assert.Equal("ACME-105", issue.Key);
+  }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenTheProjectKeyIsNotAKey_ShouldThrowBeforeSending()
+  {
+    await Assert.ThrowsAsync<ArgumentException>(() => _jira.CreateIssueAsync("acme\" OR", "x", ""));
+
+    Assert.Empty(_http.Requests);
+  }
+
+  [Fact]
   public async Task AnyCall_WhenSent_ShouldCarryTheTokenAsBearerHeader()
   {
     _http.Expect(HttpMethod.Post, "/rest/api/2/issue/ACME-101/comment", HttpStatusCode.Created, "jira/comment-created.json");

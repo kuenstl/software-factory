@@ -10,7 +10,7 @@ As a developer, I want the factory to turn an approved spec into a plan of small
 
 ### Acceptance criteria
 
-1. For a ticket with an approved refinement, "Write plan" runs two agent steps, each in a fresh session: research (`factory/planning/research.md`: the files, patterns and risks in the code) and plan (`factory/planning/plan.md`: tasks from the spec and the research findings). The agent gets the spec and its rules, never the hidden scenarios; research finds the files in the repository itself (decided by the product owner on 2026-12-10, ADR-0045). The research findings are stored with the plan.
+1. For a ticket with an approved refinement, "Write plan" runs two agent steps, each in a fresh session: research (`factory/planning/research.md`: the files, patterns and risks in the code) and plan (`factory/planning/plan.md`: tasks from the spec and the research findings). The agent gets the spec and its rules, never the hidden scenarios; research finds the files in the repository itself (decided by the product owner on 2026-12-10, ADR-0047). The research findings are stored with the plan.
 2. A plan is a list of tasks plus four texts: risk, rollback, out of scope and open questions. Each task has a title, the files it touches, the rules of the spec it covers, a test or check, and a size `S`, `M` or `L`.
 3. Each task shows the risk tier of its files from `factory/risk-zones.yaml`: the highest tier of the zones its files fall into, `low` when none does.
 4. The plan review has five checks, computed by code, so the same plan gives the same result every time:
