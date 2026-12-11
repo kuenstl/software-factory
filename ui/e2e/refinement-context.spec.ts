@@ -89,17 +89,17 @@ test('NewFeature_WhenRefinedAndApproved_ShouldBeCreatedInJira', async ({ page })
 
   await expect(page).toHaveURL(/\/refinement\/new\/\d+$/);
   await expect(page.locator('#feature-name-lead')).toHaveText('Named once the idea is agreed');
-  await expect(page.locator('#answer')).toHaveValue('Keep pipes from freezing while the residents are away.');
+  await expect(page.locator('#answer')).toHaveValue('');
+  await expect(page.locator('#suggestion')).toBeVisible();
 
   // Four steps for one rule: idea, why, then the rules and examples the agent writes (ADR-0048, ADR-0053).
   for (let turn = 0; turn < 2; turn++) {
-    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
-    await page.locator('#answer').press('Enter');
+    await page.locator('#send-suggestion').click();
     await expect(page.locator('#pending')).toHaveCount(0);
   }
 
   for (let turn = 0; turn < 2; turn++) {
-    await page.getByRole('button', { name: 'Looks right' }).click();
+    await page.locator('#accept-proposal').click();
     await expect(page.locator('#pending')).toHaveCount(0);
   }
 

@@ -16,19 +16,18 @@ test.afterAll(async () => {
 });
 
 /**
- * Takes the agent's proposal and waits for its next message: the answer box's proposal for the idea and
- * the why, "Looks right" for the rules and examples the agent writes itself (REQ-002 AC23).
+ * Takes the agent's proposal from the side column and waits for its next message: Accept for the idea and
+ * the why (REQ-002 AC7), Accept rules or examples for those the agent writes itself (AC23). The answer box stays empty.
  */
 async function acceptProposal() {
   const messages = page.locator('#messages > li');
   const before = await messages.count();
-  const looksRight = page.getByRole('button', { name: 'Looks right' });
-  if (await looksRight.isVisible()) {
-    await expect(page.locator('#answer')).toHaveValue('');
-    await looksRight.click();
+  await expect(page.locator('#answer')).toHaveValue('');
+  const accept = page.locator('#accept-proposal');
+  if (await accept.isVisible()) {
+    await accept.click();
   } else {
-    await expect(page.locator('#answer')).not.toHaveValue('');
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.locator('#send-suggestion').click();
   }
 
   await expect(messages).toHaveCount(before + 2);

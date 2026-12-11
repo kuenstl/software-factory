@@ -78,8 +78,7 @@
 
   const ready = $derived(refinement?.definitionOfReady.every((c) => c.met) ?? false);
   const approved = $derived(refinement?.state === 'Approved');
-  const suggested = $derived(refinement !== null && refinement.suggestion !== '' && answer === refinement.suggestion);
-  /** The agent proposed the rules or examples; the developer says "Looks right" or what to change (REQ-002 AC23). */
+  /** The agent proposed the rules or examples; the developer accepts them or says what to change (REQ-002 AC23). */
   const proposing = $derived(refinement !== null && isProposal(refinement));
   /** The issues the answer names; the API adds them to the context when it is sent (REQ-037 AC12). */
   const named = $derived(refinement === null ? [] : newMentions(answer, refinement));
@@ -91,6 +90,8 @@
   const namedHere = $derived(refinement === null ? [] : newMentions(naming, refinement));
   const canSend = $derived(!busy && answer.trim() !== '');
   const grilling = $derived((refinement?.round.length ?? 0) > 0);
+  /** The agent's proposed answer, offered in the side column; the answer box stays the developer's own (REQ-002 AC7). */
+  const offering = $derived(refinement !== null && refinement.state === 'Grilling' && !grilling && !proposing && refinement.suggestion.trim() !== '');
   const decisions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() !== '') ?? []);
   /** Every question of the round has a choice, and every "Other" has text (REQ-002 AC16). */
   const roundComplete = $derived(
@@ -100,6 +101,8 @@
   const canSendRound = $derived(!busy && grilling && roundComplete);
   const openQuestions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() === '') ?? []);
   const lastAgentText = $derived(refinement?.messages.findLast((m) => m.from === 'Agent')?.text ?? '');
+  /** The rules or examples the agent proposes now, shown in the side column (REQ-002 AC23). */
+  const proposal = $derived(proposing ? parts(lastAgentText).proposal || refinement!.suggestion : '');
   // A refusal the agent explained in its last turn is not said twice (REQ-002 AC14).
   const explained = $derived(problem !== null && lastAgentText.includes(problem));
 
@@ -164,7 +167,7 @@
     busy = false;
   }
 
-  /** Whether the agent waits for "Looks right" or a change to its rules or examples (REQ-002 AC23). */
+  /** Whether the agent waits for Accept or a change to its rules or examples (REQ-002 AC23). */
   function isProposal(r: Refinement): boolean {
     return r.state === 'Grilling' && (r.step === 'Rules' || r.step === 'Examples') && r.round.length === 0 && r.suggestion.trim() !== '';
   }
@@ -172,8 +175,8 @@
   function show(next: Refinement | null) {
     refinement = next;
     problem = null;
-    // The rules and examples are in the agent's turn; the answer box is left for what to change.
-    answer = next === null || isProposal(next) ? '' : next.suggestion;
+    // The agent never fills the answer box: its proposal stands in the side column (REQ-002 AC7).
+    answer = '';
     spec = next?.spec ?? '';
     featureName = next?.featureName ?? '';
     subTasks = next?.subTasks.map((s) => s.summary) ?? [];
@@ -427,6 +430,20 @@
   /** Takes the agent's rules or examples as they are (REQ-002 AC23). */
   const acceptProposal = () => sendAnswer('Looks right.');
 
+  /** Sends the agent's proposed answer as it is (REQ-002 AC7). */
+  const sendSuggestion = () => sendAnswer(refinement!.suggestion);
+
+  /** Takes the agent's proposed answer into the empty answer box to edit it (REQ-002 AC7). */
+  async function useSuggestion() {
+    if (answer.trim() !== '') {
+      return;
+    }
+
+    answer = refinement!.suggestion;
+    await tick();
+    answerBox?.focus();
+  }
+
   /** The agent's turn: its words, and below a blank line the rules or examples it proposes. */
   function parts(text: string): { say: string; proposal: string } {
     const gap = text.indexOf('\n\n');
@@ -437,6 +454,7 @@
   // the reply comes back (REQ-030 AC6).
   async function sendAnswer(typed: string) {
 
+    const kept = answer;
     busy = true;
     problem = null;
     pending = typed;
@@ -460,12 +478,12 @@
     pending = null;
     busy = false;
 
-    // A refused answer keeps what was typed for an example, else offers the agent's suggestion again.
+    // A refused answer keeps what the answer box held; the agent never fills it (REQ-002 AC7, AC14).
     // The refusal is saved too: its live update must not replace what this shows (REQ-030 AC6).
     shown = JSON.stringify([ticket.key, response.refinement]);
     show(response.refinement);
     problem = response.problem;
-    answer = response.refinement.step === 'Examples' || response.refinement.step === 'Rules' ? typed : response.refinement.suggestion;
+    answer = kept;
   }
 </script>
 
@@ -547,9 +565,11 @@
               <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
               {#if agent}
                 {@const turn = parts(text)}
+                <!-- The open proposal stands in the side column; earlier ones stay in the thread (REQ-002 AC23). -->
+                {@const current = proposing && i === refinement.messages.length - 1}
                 <div class="turn">
                   <p><Sentence text={turn.say} /></p>
-                  {#if turn.proposal}<p class="proposal"><Sentence text={turn.proposal} /></p>{/if}
+                  {#if turn.proposal && !current}<p class="proposal"><Sentence text={turn.proposal} /></p>{/if}
                 </div>
               {:else}
                 <p><Sentence {text} /></p>
@@ -606,16 +626,7 @@
         <form class="composer" onsubmit={reply}>
           <div class="composer-head">
             <label for="answer">{proposing ? 'What should change?' : refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
-            {#if suggested}
-              <span class="suggested" id="suggested" title="Send it as it is, edit it or replace it">Suggested by the agent</span>
-            {/if}
           </div>
-          {#if proposing}
-            <div class="quick-replies">
-              <button class="button primary" type="button" id="accept-proposal" disabled={busy} onclick={acceptProposal}>Looks right</button>
-              <span class="hint">or say below what to change, in your own words</span>
-            </div>
-          {/if}
           <div class="composer-box">
             <button class="attach-icon" type="button" id="attach" aria-label="Add a file to the context" title="Add a file to the context (or drop it here)" disabled={busy} onclick={() => fileInput?.click()}
               ><Icon name="paperclip" /></button
@@ -832,6 +843,32 @@
     {/if}
     </div>
     <aside class="context" aria-labelledby="context-heading">
+      {#if proposing}
+        <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
+          <h2 id="suggestion-heading">{refinement.step === 'Rules' ? 'Proposed rules' : 'Proposed examples'}</h2>
+          <p class="proposal"><Sentence text={proposal} /></p>
+          <div class="suggestion-actions">
+            <button class="button primary" type="button" id="accept-proposal" disabled={busy} onclick={acceptProposal}>{refinement.step === 'Rules' ? 'Accept rules' : 'Accept examples'}</button>
+          </div>
+          <p class="suggestion-hint">Or say in the answer box what to change, in your own words.</p>
+        </section>
+      {:else if offering}
+        <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
+          <h2 id="suggestion-heading">Suggested answer</h2>
+          <p class="proposal"><Sentence text={refinement.suggestion} /></p>
+          <div class="suggestion-actions">
+            <button class="button primary" type="button" id="send-suggestion" disabled={busy} onclick={sendSuggestion}>Accept</button>
+            <button
+              class="button quiet"
+              type="button"
+              id="use-suggestion"
+              disabled={busy || answer.trim() !== ''}
+              title={answer.trim() !== '' ? 'Your answer box holds text; clear it first' : 'Put it into your answer box to edit it'}
+              onclick={useSuggestion}>Edit in answer box</button
+            >
+          </div>
+        </section>
+      {/if}
       <div class="section-head">
         <h2 id="context-heading">Context</h2>
         <span class="tally">{refinement.context.length === 1 ? '1 item' : `${refinement.context.length} items`}</span>

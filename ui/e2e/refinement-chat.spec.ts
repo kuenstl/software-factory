@@ -32,18 +32,35 @@ test('RefinementChat_WhenEnterIsPressed_ShouldSendTheAnswer', async ({ page }) =
   await page.getByRole('button', { name: 'Start refinement' }).click();
   await expect(page.locator(messages)).toHaveCount(1);
   await expect(page.getByRole('log', { name: 'Conversation' })).toContainText('what does this ticket change?');
-  await expect(page.locator('#suggested')).toBeVisible();
+  // The agent never fills the answer box; its proposal stands in the side column (REQ-002 AC7).
+  await expect(page.locator('#answer')).toHaveValue('');
+  await expect(page.locator('#suggestion')).toBeVisible();
 
+  await page.locator('#answer').fill('Residents see the heating hours per week.');
   await page.locator('#answer').press('Enter');
   await expect(page.locator(messages)).toHaveCount(3);
   await expect(page.locator(`${messages}.you`)).toHaveCount(1);
+  await expect(page.locator('#answer')).toHaveValue('');
+});
+
+test('Suggestion_WhenTakenIntoTheAnswerBox_ShouldFillTheEmptyBoxOnly', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  const suggestion = (await page.locator('#suggestion .proposal').innerText()).trim();
+  const use = page.locator('#use-suggestion');
+  await page.locator('#answer').fill('my own words');
+  await expect(use).toBeDisabled();
+  await page.locator('#answer').fill('');
+  await use.click();
+  await expect(page.locator('#answer')).toHaveValue(suggestion);
+  await expect(page.locator('#answer')).toBeFocused();
+  await page.locator('#answer').fill('');
+  await expect(page.locator(messages)).toHaveCount(3);
 });
 
 test('RefinementChat_WhenShiftEnterIsPressed_ShouldStartANewLine', async ({ page }) => {
   await page.goto('/refinement/ACME-107');
   const answer = page.locator('#answer');
   await answer.fill('first line');
-  await expect(page.locator('#suggested')).toHaveCount(0);
   await answer.press('Shift+Enter');
   await answer.pressSequentially('second line');
   await expect(answer).toHaveValue('first line\nsecond line');
@@ -126,7 +143,7 @@ test('RefinementChat_WhenTheConversationIsShort_ShouldShowTheAnswerBoxAtTheBotto
 test('Rules_WhenARuleIsNotEars_ShouldBeRefusedWithTheForm', async ({ page }) => {
   await page.goto('/refinement/ACME-107');
   for (let step = 0; step < 2; step++) {
-    await page.locator('#answer').press('Enter');
+    await page.locator('#send-suggestion').click();
     await expect(page.locator(messages)).toHaveCount(3 + 2 * step);
   }
 
@@ -145,11 +162,11 @@ test('Draft_WhenAnExampleIsHidden_ShouldMoveItToTheHiddenFeatureFile', async ({ 
   while ((await page.locator('#draft-heading').count()) === 0) {
     await expect(page.locator('#answer')).toBeVisible();
     const reply = page.waitForResponse('**/api/refinements/*/reply');
-    const looksRight = page.locator('#accept-proposal');
-    if ((await looksRight.count()) > 0) {
-      await looksRight.click();
+    const accept = page.locator('#accept-proposal');
+    if ((await accept.count()) > 0) {
+      await accept.click();
     } else {
-      await page.locator('#answer').press('Enter');
+      await page.locator('#send-suggestion').click();
     }
 
     await reply;
@@ -195,18 +212,20 @@ test('ScenarioCheck_WhenTheDraftIsCheckedAgainstTodaysCode_ShouldListEachScenari
 });
 
 // REQ-002 AC23 (ADR-0053): the agent writes the rules; the developer takes them or says what to change.
-test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeLooksRight', async ({ page }) => {
+test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', async ({ page }) => {
   // ACME-102 from the demo day starts over, so the chat begins at the idea.
   const started = await (await page.request.post('/api/refinements/ACME-102/start', { headers: write })).json();
   expect((await page.request.post(`/api/refinements/${started.id}/restart`, { headers: write })).ok()).toBe(true);
   await page.goto('/refinement/ACME-102');
   for (let step = 0; step < 2; step++) {
-    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
-    await page.locator('#answer').press('Enter');
+    await page.locator('#send-suggestion').click();
     await expect(page.locator('#pending')).toHaveCount(0);
   }
 
-  const proposal = page.locator(`${messages}.agent .proposal`).last();
+  // The open proposal stands in the side column, not in the thread (REQ-002 AC23).
+  const proposal = page.locator('#suggestion .proposal');
+  await expect(page.locator('#suggestion-heading')).toHaveText('Proposed rules');
+  await expect(page.locator(`${messages}.agent`).last().locator('.proposal')).toHaveCount(0);
   await expect(proposal.locator('.tok-keyword').filter({ hasText: /^shall$/ }).first()).toBeVisible();
   await expect(page.locator('#answer')).toHaveValue('');
   await expect(page.getByLabel('What should change?')).toBeVisible();
@@ -214,9 +233,9 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeLooksRight
   await page.locator('#answer').fill('also warn when the window is open');
   await page.locator('#answer').press('Enter');
   await expect(page.locator(`${messages}.agent`).last()).toContainText('I changed the rules as you asked.');
-  await expect(page.locator(`${messages}.agent .proposal`).last()).toContainText('The thermostat shall warn when the window is open');
+  await expect(proposal).toContainText('The thermostat shall warn when the window is open');
 
-  await page.getByRole('button', { name: 'Looks right' }).click();
+  await page.getByRole('button', { name: 'Accept rules' }).click();
   await expect(page.locator(`${messages}.you`).last()).toContainText('Looks right.');
   await expect(page.locator(`${messages}.agent`).last()).toContainText('These are the examples I propose');
 });
