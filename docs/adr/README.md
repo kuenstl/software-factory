@@ -59,4 +59,5 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0050](0050-scenario-check-against-todays-code.md) | The check against today's code is a button; it blocks only a draft that would change nothing | Accepted |
 | [ADR-0051](0051-runs-start-on-plan-approval.md) | Approving a plan starts its run; the Jira issue type picks the run type | Accepted |
 | [ADR-0052](0052-ears-rules-and-visible-and-hidden-feature-files.md) | EARS rules, and visible and hidden feature files | Accepted |
-| [ADR-0053](0053-github-issues-as-issue-tracker-and-gh-token.md) | GitHub Issues as the issue tracker, keyed after the board or repository, with the token from the GitHub CLI | Accepted |
+| [ADR-0053](0053-the-agent-writes-the-rules-and-examples.md) | The agent writes the rules and examples; issues named in the chat become context | Accepted |
+| [ADR-0054](0054-github-issues-as-issue-tracker-and-gh-token.md) | GitHub Issues as the issue tracker, keyed after the board or repository, with the token from the GitHub CLI | Accepted |

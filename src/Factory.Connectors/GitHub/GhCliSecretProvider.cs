@@ -5,7 +5,7 @@ using Factory.Core.Secrets;
 namespace Factory.Connectors.GitHub;
 
 /// <summary>
-/// The orchestrator's GitHub token from the GitHub CLI's sign-in (REQ-039 AC8, ADR-0053): <c>gh auth token
+/// The orchestrator's GitHub token from the GitHub CLI's sign-in (REQ-039 AC8, ADR-0054): <c>gh auth token
 /// --hostname &lt;host&gt;</c>, so nobody has to create and store a token. When <c>gh</c> is not installed or
 /// not signed in, the stored secret of the same name is used. Answers only the GitHub token secret (<c>github-token</c>);
 /// every other name goes to <paramref name="inner"/>. The token is kept in memory for <see cref="CacheFor"/>,

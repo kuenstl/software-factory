@@ -61,3 +61,10 @@ Feature: GitHub Issues as the issue tracker
     Given the demo factory takes its tickets from GitHub issues
     When I start refining the ticket thermostat-101
     Then the Jira issue ACME-102 cannot be added as context because "Jira is not configured"
+
+  Scenario: Only GitHub issues named in the chat join the context when the tickets are GitHub issues
+    Given the demo factory takes its tickets from GitHub issues
+    When I start refining the ticket thermostat-101
+    And I name "Like ACME-102, see acme/thermostat-app#12" in the chat
+    Then the refinement's context is only the GitHub issue acme/thermostat-app#12
+    And naming only "ACME-104" in the chat is refused because "Name a GitHub issue such as owner/repo#12"

@@ -184,7 +184,7 @@ Gaps:
   `parent_issue_url` is assumed; another shape is kept as the parent's key as it is.
 - **UNVERIFIED:** the fine-grained permission for writes (`Issues`, read and write) is not stated on these pages.
 
-### The GitHub CLI's token (`GhCliSecretProvider`, REQ-039, ADR-0053)
+### The GitHub CLI's token (`GhCliSecretProvider`, REQ-039, ADR-0054)
 
 `gh auth token [--hostname HOST] [--user USER]` "outputs the authentication token for an account on a
 given GitHub host" (`gh auth token --help`, GitHub CLI; checked on the installed CLI on 2026-12-11).

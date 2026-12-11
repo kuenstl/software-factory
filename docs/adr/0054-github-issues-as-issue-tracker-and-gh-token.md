@@ -1,4 +1,4 @@
-# ADR-0053: GitHub Issues as the issue tracker, keyed after the board or repository, with the token from the GitHub CLI
+# ADR-0054: GitHub Issues as the issue tracker, keyed after the board or repository, with the token from the GitHub CLI
 
 - **Status:** Accepted
 - **Date:** 2026-12-11

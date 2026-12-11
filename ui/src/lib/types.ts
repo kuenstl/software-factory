@@ -71,7 +71,7 @@ export interface Health {
   runTypes: string[];
   night: NightWindow | null;
   ticketSync: TicketSyncStatus | null;
-  /** Where the GitHub token came from (`gh` or the stored secret), or null without GitHub (ADR-0053). */
+  /** Where the GitHub token came from (`gh` or the stored secret), or null without GitHub (ADR-0054). */
   gitHubToken?: string | null;
 }
 

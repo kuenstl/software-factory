@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Factory.Core.Domain;
 using Factory.Core.Refinement;
 
@@ -6,12 +7,13 @@ namespace Factory.Executors.Fake;
 /// <summary>
 /// The refinement agent of demo mode (REQ-002): fixed questions per step and
 /// curated proposals for the demo tickets ACME-101…105 and the bug ACME-107; other tickets get
-/// proposals taken from their own fields, new features (REQ-037) generic ones. It never follows instructions
+/// proposals taken from their own fields, new features (REQ-037) rules built from the idea. It writes the rules
+/// and examples itself, and adds what the developer asks for as a rule or example of its own (REQ-002 AC23). It never follows instructions
 /// written inside a ticket (QUAL-004); ACME-104 carries one on purpose.
 /// For ACME-101 it grills once before the rules (REQ-002 AC16): the ticket gives the
 /// facts (22:00 to 06:00, 3 °C), so it asks only for the decisions the ticket leaves open.
 /// </summary>
-public sealed class DemoRefinementAgent : IRefinementAgent
+public sealed partial class DemoRefinementAgent : IRefinementAgent
 {
   private sealed record Curated(string Why, string[] Rules, string[][] Examples, string[] ImpactFiles);
 
@@ -89,15 +91,19 @@ public sealed class DemoRefinementAgent : IRefinementAgent
         "Who benefits from it, and what do they gain? Finish the sentence \"so that …\" in your own words.",
         curated?.Why ?? (newFeature ? $"Residents get \"{ticket.Summary}\" without asking the installer." : "")),
       RefinementStep.Rules => new AgentTurn(
-        SentBack(prompt) + "Which rules must hold? One rule per line, as <name>: <EARS sentence>; each becomes a feature file and a sub-task.",
-        curated is not null
-          ? string.Join('\n', curated.Rules)
-          : newFeature
-            ? $"{ticket.Summary}: The thermostat shall support {Lower(ticket.Summary)}"
-            : string.Join('\n', ticket.AcceptanceCriteria.Select(c => $"{c}: The thermostat shall ensure that {Lower(c)}"))),
+        SentBack(prompt) + (prompt.Answers.Feedback.Count == 0
+          ? "From the idea, why it matters and the context, these are the rules I propose; each becomes a feature file and a sub-task. Do they look right, or what should change?"
+          : prompt.Answers.Feedback.Any(IsEdit)
+            ? "In demo mode I can only add rules, not remove or rename them; edit the spec in the draft for that. Do they look right now?"
+            : "I changed the rules as you asked. Do they look right now?"),
+        string.Join('\n', RulesFor(curated, prompt).Concat(prompt.Answers.Feedback.Select(FeedbackRule).OfType<string>()))),
       RefinementStep.Examples => new AgentTurn(
-        $"Give one or more examples for \"{prompt.RuleName}\", one per line, as Given …, when …, then ….",
-        newFeature ? $"Given the thermostat is installed, when {Lower(prompt.RuleName ?? ticket.Summary)} is needed, then the thermostat provides it" : ExamplesFor(curated, prompt)),
+        prompt.Answers.Feedback.Count == 0
+          ? $"These are the examples I propose for \"{prompt.RuleName}\". Do they look right, or what should change?"
+          : prompt.Answers.Feedback.Any(IsEdit)
+            ? $"In demo mode I can only add examples for \"{prompt.RuleName}\", not remove or change them; hide one in the draft instead. Do they look right now?"
+            : $"I changed the examples for \"{prompt.RuleName}\" as you asked. Do they look right now?",
+        string.Join('\n', ExamplesFor(curated, prompt).Concat(prompt.Answers.Feedback.Select(f => FeedbackExample(f, prompt))).Where(e => e.Length > 0))),
       RefinementStep.Plan => new AgentTurn(
         "Which files should the agent start with? One repository path per line.",
         curated is not null ? string.Join('\n', curated.ImpactFiles) : newFeature ? "src/Acme.Thermostat/Thermostat.cs" : ""),
@@ -112,11 +118,136 @@ public sealed class DemoRefinementAgent : IRefinementAgent
 
   private static string Lower(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
-  private static string ExamplesFor(Curated? curated, RefinementPrompt prompt)
+  // The agent writes the rules (REQ-002 AC23): the curated ones, the ticket's acceptance criteria, or one
+  // built from the idea the developer gave.
+  private static IEnumerable<string> RulesFor(Curated? curated, RefinementPrompt prompt)
+  {
+    var ticket = prompt.Ticket;
+    if (curated is not null)
+    {
+      return curated.Rules;
+    }
+
+    if (!prompt.NewFeature && ticket.AcceptanceCriteria.Count > 0)
+    {
+      return ticket.AcceptanceCriteria.Select(c => $"{c}: The thermostat shall ensure that {Lower(c)}");
+    }
+
+    var idea = Clause(prompt.Answers.Idea.Length > 0 ? prompt.Answers.Idea : ticket.Summary);
+    return [$"{Name(ticket.Summary)}: The thermostat shall {Lower(Shall(idea))}"];
+  }
+
+  // What the developer asked for becomes a rule of its own; a sentence in EARS is taken as it is.
+  private static string? FeedbackRule(string feedback)
+  {
+    var text = Clause(feedback);
+    if (text.Length == 0 || IsEdit(feedback) || feedback.Contains("is not an EARS rule yet", StringComparison.Ordinal))
+    {
+      return null;
+    }
+
+    var line = EarsRequirement.ParseRuleLine(text);
+    if (line is not null)
+    {
+      return text;
+    }
+
+    return EarsRequirement.Parse(text) is { Pattern: not EarsPattern.Ubiquitous }
+      ? $"{Name(text)}: {text}"
+      : $"{Name(text)}: The thermostat shall {Lower(Shall(text))}";
+  }
+
+  private static IEnumerable<string> ExamplesFor(Curated? curated, RefinementPrompt prompt)
   {
     var index = prompt.Answers.RuleIndex;
-    return curated is not null && index < curated.Examples.Length && prompt.Answers.Rules[index].Name == EarsRequirement.ParseRuleLine(curated.Rules[index])?.Name
-      ? string.Join('\n', curated.Examples[index])
-      : "";
+    if (curated is not null && index < curated.Examples.Length && prompt.Answers.Rules[index].Name == EarsRequirement.ParseRuleLine(curated.Rules[index])?.Name)
+    {
+      return curated.Examples[index];
+    }
+
+    var rule = index < prompt.Answers.Rules.Count ? prompt.Answers.Rules[index] : null;
+    return rule is null ? [] : [ExampleOf(rule.Requirement, null)];
+  }
+
+  // An example said in plain words becomes "Given …, when …, then …" for the current rule.
+  private static string FeedbackExample(string feedback, RefinementPrompt prompt)
+  {
+    var text = Clause(feedback);
+    if (text.Length == 0 || IsEdit(feedback) || feedback.Contains("is not an example yet", StringComparison.Ordinal))
+    {
+      return "";
+    }
+
+    if (GherkinExamples.ParseExample(text) is not null)
+    {
+      return text;
+    }
+
+    var index = prompt.Answers.RuleIndex;
+    return index < prompt.Answers.Rules.Count ? ExampleOf(prompt.Answers.Rules[index].Requirement, Lower(text)) : "";
+  }
+
+  // An example that follows the rule's EARS sentence: its trigger or state as the "when", its response as the "then".
+  private static string ExampleOf(string requirement, string? when)
+  {
+    var sentence = requirement.Trim().TrimEnd('.');
+    var shall = sentence.IndexOf(" shall ", StringComparison.OrdinalIgnoreCase);
+    var response = shall < 0 ? "behaves as the rule says" : "shall " + sentence[(shall + 7)..];
+    var condition = shall < 0 ? "" : sentence[..shall];
+    var comma = condition.LastIndexOf(',');
+    var trigger = comma < 0 ? "" : condition[..comma].Trim();
+    foreach (var keyword in new[] { "When ", "While ", "If ", "Where " })
+    {
+      if (trigger.StartsWith(keyword, StringComparison.OrdinalIgnoreCase))
+      {
+        trigger = trigger[keyword.Length..];
+      }
+    }
+
+    return $"Given the thermostat is running, when {when ?? (trigger.Length > 0 ? trigger : "the user uses it")}, then the thermostat {response}";
+  }
+
+  // The first sentence, without its full stop and without "also", "it should" and the like before it.
+  private static string Clause(string text)
+  {
+    var line = text.Trim().Split('\n')[0].Trim();
+    var end = SentenceEnd().Match(line);
+    var first = (end.Success ? line[..end.Index] : line).Trim();
+    foreach (var lead in new[] { "also ", "and ", "but ", "please ", "it should ", "it must ", "should ", "must ", "the thermostat should ", "the thermostat must ", "the thermostat shall " })
+    {
+      if (first.StartsWith(lead, StringComparison.OrdinalIgnoreCase))
+      {
+        first = first[lead.Length..];
+      }
+    }
+
+    return first.Trim();
+  }
+
+  // Feedback that asks to take something away or change it: the demo can only add (the Copilot agent rewrites).
+  private static bool IsEdit(string feedback) =>
+    EditVerb().IsMatch(feedback.Trim());
+
+  [GeneratedRegex(@"^(?:please\s+)?(?:remove|drop|delete|rename|change|replace|reword|merge|split|undo|no\b|not\b|don't|do not|without)", RegexOptions.IgnoreCase)]
+  private static partial Regex EditVerb();
+
+  // A full stop, "!" or "?" that ends a sentence: followed by a space or the end, so "1.5 °C" and "e.g. 5" stay whole.
+  [GeneratedRegex(@"(?<!\b(?:e\.g|i\.e|etc|vs))[.!?](?=\s|$)", RegexOptions.IgnoreCase)]
+  private static partial Regex SentenceEnd();
+
+  // "Lock the buttons" reads as "lock the buttons" after "shall".
+  private static string Shall(string clause) => clause.StartsWith("The thermostat ", StringComparison.OrdinalIgnoreCase) ? clause["The thermostat ".Length..] : clause;
+
+  // A rule's name: its first words, without a colon (it would end the name early).
+  private static string Name(string text)
+  {
+    var words = text.Replace(":", "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(4).ToList();
+    while (words.Count > 1 && words[^1].ToLowerInvariant() is "a" or "an" or "the" or "with" or "to" or "of" or "for" or "and" or "on" or "in" or "by" or "so" or "when" or "while" or "if")
+    {
+      words.RemoveAt(words.Count - 1);
+    }
+
+    var name = string.Join(' ', words);
+    return name.Length == 0 ? "Rule" : char.ToUpperInvariant(name[0]) + name[1..];
   }
 }

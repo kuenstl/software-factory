@@ -4,7 +4,7 @@ using System.Text;
 namespace Factory.Connectors.GitHub;
 
 /// <summary>
-/// Ticket keys of GitHub issues (REQ-039, ADR-0053): issue <c>#42</c> of the repository is <c>flow-42</c>, where
+/// Ticket keys of GitHub issues (REQ-039, ADR-0054): issue <c>#42</c> of the repository is <c>flow-42</c>, where
 /// <c>flow</c> is <see cref="GitHubOptions.IssueKeyPrefix"/> or else the repository's name, in lower case with
 /// every character outside <c>a-z</c>, <c>0-9</c> and <c>-</c> made a <c>-</c>.
 /// </summary>

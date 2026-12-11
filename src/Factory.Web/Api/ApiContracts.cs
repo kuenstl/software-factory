@@ -163,6 +163,9 @@ public sealed record ReadyCheckDto(string Label, bool Met);
 /// <summary>An answer in the refinement chat.</summary>
 public sealed record ReplyRequest(string Answer);
 
+/// <summary>Text that names Jira or GitHub issues to add as context (REQ-037 AC12).</summary>
+public sealed record NamedContextRequest(string? Text);
+
 /// <summary>Sends a draft back with a reason (REQ-002 AC21).</summary>
 public sealed record SendBackRequest(string? Reason);
 
@@ -391,7 +394,7 @@ public sealed record PostedResponse(int Posted);
 /// <summary>Health and settings (REQ-008, REQ-010).</summary>
 /// <param name="IssueTracker">Where the tickets live: <c>Jira</c> or <c>GitHub</c> (REQ-039).</param>
 /// <param name="Tickets">The issue tracker's client and the project or repository the tickets come from.</param>
-/// <param name="GitHubToken">Where the GitHub token came from (<c>gh</c> or the stored secret), or <c>null</c> (ADR-0053).</param>
+/// <param name="GitHubToken">Where the GitHub token came from (<c>gh</c> or the stored secret), or <c>null</c> (ADR-0054).</param>
 public sealed record HealthDto(
   string Mode,
   string IssueTracker,

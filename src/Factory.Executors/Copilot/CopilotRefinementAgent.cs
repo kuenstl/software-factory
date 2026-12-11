@@ -35,8 +35,8 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
     {
       RefinementStep.Idea => "Step: idea. Ask what the ticket changes. Propose one or two sentences.",
       RefinementStep.Why => "Step: why. Ask who benefits and what they gain. Propose one sentence.",
-      RefinementStep.Rules => "Step: rules. Ask which rules must hold. Propose one rule per line, at most 5, each exactly \"<short name>: <EARS sentence>\" in one of the EARS patterns: \"The <system> shall <response>\", \"When <trigger>, the <system> shall <response>\", \"While <state>, the <system> shall <response>\", \"If <unwanted condition>, then the <system> shall <response>\" or \"Where <feature is included>, the <system> shall <response>\".",
-      RefinementStep.Examples => $"Step: examples for the rule \"{prompt.RuleName}\". Propose 1 to 3 examples, one per line, each exactly \"Given …, when …, then …\".",
+      RefinementStep.Rules => "Step: rules. Write the rules yourself from the idea, the why, the decisions and the context; never ask the developer to write them. In \"question\" say in one sentence that these are the rules you propose and ask whether they look right. In \"suggestion\" put one rule per line, at most 5, each exactly \"<short name>: <EARS sentence>\" in one of the EARS patterns: \"The <system> shall <response>\", \"When <trigger>, the <system> shall <response>\", \"While <state>, the <system> shall <response>\", \"If <unwanted condition>, then the <system> shall <response>\" or \"Where <feature is included>, the <system> shall <response>\".",
+      RefinementStep.Examples => $"Step: examples for the rule \"{prompt.RuleName}\". Write the examples yourself; never ask the developer to write them. In \"question\" say in one sentence that these are the examples you propose and ask whether they look right. In \"suggestion\" put 1 to 3 examples, one per line, each exactly \"Given …, when …, then …\": the normal case, a boundary and an error case where they apply.",
       RefinementStep.Plan => "Step: plan. Read the repository (read-only) and propose the files an agent should start with, one repository-relative path per line.",
       _ => "The conversation is finished.",
     };
@@ -60,6 +60,9 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
     var sentBack = prompt.Answers.SentBack.Count == 0
       ? ""
       : "The developer sent the draft back; \"sentBack\" in the answers says why. Change what those reasons ask for.";
+    var feedback = prompt.Answers.Feedback.Count == 0
+      ? ""
+      : "The developer asked for changes to your last proposal of this step; \"feedback\" in the answers says what, oldest first. Propose the step again with every change applied.";
     return $"""
       {prompt.Instructions}
 
@@ -71,6 +74,8 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
       {grilling}
 
       {sentBack}
+
+      {feedback}
 
       Answers so far (JSON): {answers}
 

@@ -186,4 +186,62 @@ public sealed class RefinementContextServiceTests : IDisposable
 
     await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(draft.Id, "x", draft.SubTasks));
   }
+
+  /// <summary>The demo Jira, except that reading an issue fails as a real Jira does for a project the token cannot see.</summary>
+  private sealed class ForbiddenIssues(IIssueTracker inner, string forbidden) : IIssueTracker
+  {
+    public Task<IReadOnlyList<Issue>> ListIssuesAsync(string projectKey, CancellationToken ct = default) => inner.ListIssuesAsync(projectKey, ct);
+
+    public Task<Issue?> GetIssueAsync(string key, CancellationToken ct = default) =>
+      key == forbidden ? throw new ConnectorException("Jira", System.Net.HttpStatusCode.Forbidden, "GET failed with 403") : inner.GetIssueAsync(key, ct);
+
+    public Task<IssueComment> AddCommentAsync(string issueKey, string body, CancellationToken ct = default) => inner.AddCommentAsync(issueKey, body, ct);
+
+    public Task<Issue> CreateSubTaskAsync(string parentKey, string summary, string description, CancellationToken ct = default) => inner.CreateSubTaskAsync(parentKey, summary, description, ct);
+
+    public Task<Issue> CreateIssueAsync(string projectKey, string summary, string description, CancellationToken ct = default) => inner.CreateIssueAsync(projectKey, summary, description, ct);
+  }
+
+  // REQ-037 AC12: an issue the tracker refuses to read is passed over; the answer still counts.
+  [Fact]
+  public async Task ReplyAsync_WhenANamedIssueCannotBeRead_ShouldTakeTheAnswerAndAddTheOthers()
+  {
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IIssueTracker>(sp => new ForbiddenIssues(DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()), "OPS-12")) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var started = await service.StartNewFeatureAsync("Child lock", "Like OPS-12.", "dev");
+
+    var (refinement, outcome) = await service.ReplyAsync(started.Id, "Lock the buttons like OPS-12 and ACME-104", "dev");
+
+    Assert.True(outcome.Accepted);
+    Assert.Equal(RefinementStep.Why, refinement.Step);
+    Assert.Equal(["Jira ACME-104"], refinement.Context.Select(RefinementContext.Label));
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenTheAnswerIsRefused_ShouldAddNoNamedIssue()
+  {
+    var refinement = await Service.StartAsync("ACME-102", DemoHarness.User);
+    while (refinement.Step != RefinementStep.Rules)
+    {
+      (refinement, _) = await Service.ReplyAsync(refinement.Id, refinement.Suggestion);
+    }
+
+    (refinement, var outcome) = await Service.ReplyAsync(refinement.Id, "the thermostat shall lock, see ACME-104");
+
+    Assert.False(outcome.Accepted);
+    Assert.Empty(refinement.Context);
+  }
+
+  [Fact]
+  public async Task AddMentionedContextAsync_WhenTheDraftNamesAnIssue_ShouldAddItAndRefuseTextWithoutOne()
+  {
+    var draft = await DraftAsync(Service, await Service.StartNewFeatureAsync("Frost protection", "", "dev"));
+
+    var refinement = await Service.AddMentionedContextAsync(draft.Id, "see ACME-103", "dev");
+
+    Assert.Equal((RefinementState.Drafted, "Jira ACME-103"), (refinement.State, RefinementContext.Label(Assert.Single(refinement.Context))));
+    var error = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.AddMentionedContextAsync(draft.Id, "nothing here", "dev"));
+    Assert.Contains("Name a Jira issue", error.Message);
+    await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.AddMentionedContextAsync(draft.Id, "ACME-103 again", "dev"));
+  }
 }

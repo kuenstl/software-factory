@@ -2,7 +2,7 @@
 
 - **Status:** Implemented
 - **Milestone:** 10
-- **Rationale:** Not every team keeps its tickets in Jira. A team whose code and issues live on GitHub should refine, create and plan its work in the factory by changing configuration, not code, and without managing yet another token (ADR-0053).
+- **Rationale:** Not every team keeps its tickets in Jira. A team whose code and issues live on GitHub should refine, create and plan its work in the factory by changing configuration, not code, and without managing yet another token (ADR-0054).
 
 ### User story
 
@@ -15,7 +15,7 @@ As a team on GitHub, I want the factory to take its tickets from our repository'
 3. The ticket sync lists the repository's issues of `Factory:GitHub:IssueState` (`open` by default, `closed` or `all`), page by page, in number order. Pull requests are not tickets. An issue's type is its GitHub issue type (e.g. `Feature`, `Bug`) or `Issue` when it has none; the run type is picked from it as from a Jira issue type (REQ-010 AC10). Sub-issues are sub-tasks and are not synced as tickets. The status is the issue's state.
 4. The acceptance criteria of an issue are the list items (`-`, `*`, `+`, `1.`, `1)`, task list boxes included) under the heading named `Factory:GitHub:AcceptanceCriteriaHeading` (default "Acceptance criteria") in its body, up to the next heading.
 5. Approving a refinement creates one sub-issue per sub-task under the ticket's issue and one comment with the spec; the visible feature files are Markdown `gherkin` code blocks. Approving a new feature first creates an issue in the repository, of the type `Factory:GitHub:FeatureIssueType` when set (REQ-037 AC8). Every write goes through the one outbound write path and is audited as `issues.comment`, `issues.subtask` and `issues.create`, for Jira too (QUAL-006); entries written before keep their `jira.*` names.
-6. While the tickets are GitHub issues, a Jira issue cannot be added as refinement context (the refusal says why), GitHub issues can (REQ-037 AC1), and the ticket being refined cannot be added as its own context. The UI and the messages name the configured tracker instead of Jira.
+6. While the tickets are GitHub issues, a Jira issue cannot be added as refinement context (the refusal says why), GitHub issues can (REQ-037 AC1), and the ticket being refined cannot be added as its own context. Of the issues named in the chat (REQ-037 AC12) only GitHub issues join the context; Jira keys are passed over. The UI and the messages name the configured tracker instead of Jira.
 7. Demo mode keeps the in-memory Jira by default. With `Factory:IssueTracker=GitHub` it uses the demo tickets as in-memory GitHub issues `thermostat-101` … `thermostat-108`, refined, planned and run as their `ACME` twins.
 8. The orchestrator's GitHub token comes from the GitHub CLI's sign-in by default (`Factory:GitHub:TokenSource=GhCli`): it runs `gh auth token --hostname <host of Factory:GitHub:GitUrl>` (with `--user` from `Factory:GitHub:GhUser`, `gh` from `Factory:GitHub:GhPath`), keeps the answer in memory for five minutes and never logs it. When `gh` is missing or not signed in, the stored `github-token` is used; when neither exists, the error says to run `gh auth login` or store the token. `TokenSource=Store` uses only the stored token. The health page says where the token came from, never the token. The token stays in the orchestrator and is guarded by the leak check (QUAL-001, QUAL-005); it serves source control and GitHub Actions too.
 

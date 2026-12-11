@@ -162,7 +162,7 @@ public sealed class RefinementServiceTests : IDisposable
 
     Assert.True(outcome.Accepted);
     Assert.Equal(2, refinement.Answers.Clarifications.Count(c => c.IsOpen));
-    Assert.Contains("Which rules must hold?", refinement.Messages[^1].Text);
+    Assert.Contains("these are the rules I propose", refinement.Messages[^1].Text);
   }
 
   [Fact]

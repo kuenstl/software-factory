@@ -30,7 +30,7 @@ public sealed class GitHubOptions : GitConnectorOptions
   public int PageSize { get; set; } = 100;
 
   /// <summary>
-  /// Where the orchestrator's GitHub token comes from (REQ-039 AC8, ADR-0053): <see cref="GitHubTokenSource.GhCli"/>
+  /// Where the orchestrator's GitHub token comes from (REQ-039 AC8, ADR-0054): <see cref="GitHubTokenSource.GhCli"/>
   /// (default: the GitHub CLI's sign-in, else the stored <c>github-token</c>) or <see cref="GitHubTokenSource.Store"/>.
   /// </summary>
   public GitHubTokenSource TokenSource { get; set; } = GitHubTokenSource.GhCli;
@@ -80,7 +80,7 @@ public sealed class GitHubOptions : GitConnectorOptions
   }
 }
 
-/// <summary>Where the orchestrator's GitHub token comes from (<c>Factory:GitHub:TokenSource</c>, ADR-0053).</summary>
+/// <summary>Where the orchestrator's GitHub token comes from (<c>Factory:GitHub:TokenSource</c>, ADR-0054).</summary>
 public enum GitHubTokenSource
 {
   /// <summary><c>gh auth token</c> of the GitHub CLI's signed-in user; the stored <c>github-token</c> when <c>gh</c> has none.</summary>

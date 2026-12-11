@@ -43,14 +43,14 @@ internal static class RefinementEndpoints
     group.MapPost("/{key}/start", async (string key, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.StartAsync(key, FactoryApi.UserOf(context), ct)));
 
-    group.MapPost("/{id:int}/reply", async (int id, ReplyRequest request, RefinementService refinements, CancellationToken ct) =>
+    group.MapPost("/{id:int}/reply", async (int id, ReplyRequest request, RefinementService refinements, HttpContext context, CancellationToken ct) =>
     {
       if (request.Answer is null)
       {
         return Results.Problem("An answer is required.", statusCode: StatusCodes.Status400BadRequest);
       }
 
-      var (refinement, outcome) = await refinements.ReplyAsync(id, request.Answer, ct);
+      var (refinement, outcome) = await refinements.ReplyAsync(id, request.Answer, FactoryApi.UserOf(context), ct);
       return Results.Ok(new ReplyResponse(RefinementDto.From(refinement), outcome.Accepted, outcome.Problem));
     });
 
@@ -96,6 +96,10 @@ internal static class RefinementEndpoints
       };
       return RefinementDto.From(refinement);
     });
+
+    // Issues named in a text, where no answer is asked for, as in a draft (REQ-037 AC12).
+    group.MapPost("/{id:int}/context/named", async (int id, NamedContextRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.AddMentionedContextAsync(id, request.Text ?? "", FactoryApi.UserOf(context), ct)));
 
     group.MapDelete("/{id:int}/context", async (int id, ContextKind kind, string reference, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.RemoveContextAsync(id, kind, reference, FactoryApi.UserOf(context), ct)));

@@ -191,6 +191,25 @@ public sealed class IssueTrackerChoiceSteps(DemoContext demo) : IDisposable
     Assert.Contains(reason, error.Message);
   }
 
+  [When("I name {string} in the chat")]
+  public async Task WhenINameInTheChat(string text) =>
+    _refinement = await Service<RefinementService>().AddMentionedContextAsync(_refinement!.Id, text, User);
+
+  [Then(@"^the refinement's context is only the GitHub issue (\S+)$")]
+  public void ThenTheContextIsOnlyTheGitHubIssue(string reference)
+  {
+    var item = Assert.Single(_refinement!.Context);
+    Assert.Equal(ContextKind.GitHubIssue, item.Kind);
+    Assert.Equal(reference, item.Reference);
+  }
+
+  [Then("naming only {string} in the chat is refused because {string}")]
+  public async Task ThenNamingOnlyIsRefused(string text, string reason)
+  {
+    var error = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service<RefinementService>().AddMentionedContextAsync(_refinement!.Id, text, User));
+    Assert.Contains(reason, error.Message);
+  }
+
   public void Dispose() => _services?.Dispose();
 
   private static async Task<Refinement> ApproveAsync(RefinementService refinements, Refinement refinement)

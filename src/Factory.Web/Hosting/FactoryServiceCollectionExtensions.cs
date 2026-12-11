@@ -229,7 +229,7 @@ public static class FactoryServiceCollectionExtensions
       services.AddTransient<IGitHubIssues>(sp => new GitHubIssuesClient(GitHubHttp(sp), github));
       if (github.TokenSource == GitHubTokenSource.GhCli)
       {
-        // The token from the GitHub CLI's sign-in, else the stored one (REQ-039 AC8, ADR-0053).
+        // The token from the GitHub CLI's sign-in, else the stored one (REQ-039 AC8, ADR-0054).
         DecorateSecretProvider(services, (sp, inner) => new GhCliSecretProvider(inner, github, sp.GetService<TimeProvider>() ?? TimeProvider.System));
       }
     }

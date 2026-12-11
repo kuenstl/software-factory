@@ -181,7 +181,7 @@ public class ConnectorWiringTests
   [Fact]
   public void AddFactoryConnectors_WhenGitHubIsUsed_ShouldTakeTheTokenFromTheGitHubCliByDefault()
   {
-    // REQ-039 AC8, ADR-0053: gh's sign-in first; the stored token behind it.
+    // REQ-039 AC8, ADR-0054: gh's sign-in first; the stored token behind it.
     using var services = BuildWithMirror(GitHubIssuesSettings());
 
     Assert.IsType<GhCliSecretProvider>(services.GetRequiredService<ISecretProvider>());

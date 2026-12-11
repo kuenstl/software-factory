@@ -5,7 +5,7 @@ using Factory.Core.Ports;
 namespace Factory.Connectors.GitHub;
 
 /// <summary>
-/// GitHub Issues of one repository as the factory's issue tracker (REQ-039, ADR-0053), over the REST API.
+/// GitHub Issues of one repository as the factory's issue tracker (REQ-039, ADR-0054), over the REST API.
 /// Issue <c>#42</c> is the ticket <c>&lt;prefix&gt;-42</c> (<see cref="GitHubIssueKeys"/>); the project key the
 /// port speaks of is that prefix. Sub-tasks are sub-issues. Pull requests are not tickets. Every endpoint
 /// is listed in docs/api-notes.md; the token is added by <see cref="BearerTokenHandler"/>.

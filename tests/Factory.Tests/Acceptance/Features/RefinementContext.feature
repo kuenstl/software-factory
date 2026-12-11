@@ -65,3 +65,21 @@ Feature: Context for the refinement chat, and new features
     And the new Story is synced as a ticket with an approved refinement
     And the hidden scenarios are named after the new Story
     And the audit log records creating the Jira issue by "demo.developer"
+
+  # AC12: issues named in the chat or in a new feature's description join the context by themselves.
+  Scenario: Issues named in the chat are added to the context
+    Given the factory runs in demo mode
+    When I start a new feature "Child lock" described as "Lock the buttons. Works like ACME-102."
+    Then the refinement has the context "Jira ACME-102"
+    And the agent's first turn says it added Jira ACME-102
+    When I answer "Lock the buttons, as in ACME-104 and not UTF-8"
+    Then the refinement has the context "Jira ACME-104"
+    And the refinement has 2 items of context
+    And the audit log records adding 2 named issues by "demo.developer"
+
+  Scenario: An issue named in a draft joins the context
+    Given the factory runs in demo mode
+    When I start a new feature "Frost protection" described as "Keep pipes from freezing."
+    And I accept every proposal until the draft is ready
+    And I name "see ACME-103" in the context
+    Then the refinement has the context "Jira ACME-103"

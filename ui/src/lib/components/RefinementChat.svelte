@@ -7,7 +7,7 @@
   import { page } from '$app/state';
   import { subTaskWord, trackerName } from '#lib/tracker.ts';
   import { attempt, send } from '#lib/api.ts';
-  import { CONTEXT_FILE_TYPES, characterCount, issueKindOf, readContextFile } from '#lib/context.ts';
+  import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, mentions, readContextFile } from '#lib/context.ts';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
@@ -52,12 +52,12 @@
   /** Sending the draft back asks for a reason first (REQ-002 AC21). */
   let sendBackDialog = $state<HTMLDialogElement>();
   let sendBackReason = $state('');
-  /** The Jira key or GitHub issue typed into the context form (REQ-037). */
-  let reference = $state('');
   let contextProblem = $state<string | null>(null);
   /** What is being added, shown while the orchestrator reads it and the agent asks again. */
   let adding = $state<string | null>(null);
   let fileInput = $state<HTMLInputElement>();
+  /** How deep a drag with files is inside the window; above 0 the drop target shows (REQ-037 AC1). */
+  let dragDepth = $state(0);
 
   // The page's own copy of the refinement and its fields; a new load (another ticket, a write) replaces it.
   // A live update that leaves this refinement as it was keeps what is being typed (REQ-030 AC6).
@@ -75,6 +75,16 @@
   const ready = $derived(refinement?.definitionOfReady.every((c) => c.met) ?? false);
   const approved = $derived(refinement?.state === 'Approved');
   const suggested = $derived(refinement !== null && refinement.suggestion !== '' && answer === refinement.suggestion);
+  /** The agent proposed the rules or examples; the developer says "Looks right" or what to change (REQ-002 AC23). */
+  const proposing = $derived(refinement !== null && isProposal(refinement));
+  /** The issues the answer names; the API adds them to the context when it is sent (REQ-037 AC12). */
+  const named = $derived(refinement === null ? [] : newMentions(answer, refinement));
+  const canAddContext = $derived(refinement !== null && refinement.state !== 'Approved');
+  /** No free-text answer is asked for (a draft, an open round): issues are named in the context column instead. */
+  const nameInContext = $derived(canAddContext && !(refinement!.state === 'Grilling' && refinement!.round.length === 0));
+  /** What is typed into the context column's field (REQ-037 AC12). */
+  let naming = $state('');
+  const namedHere = $derived(refinement === null ? [] : newMentions(naming, refinement));
   const canSend = $derived(!busy && answer.trim() !== '');
   const grilling = $derived((refinement?.round.length ?? 0) > 0);
   const decisions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() !== '') ?? []);
@@ -121,10 +131,45 @@
     }
   });
 
+  /** The issues a text names that the API would look up: not the ticket, not in the context, while there is room. */
+  function newMentions(text: string, r: Refinement): string[] {
+    const room = MAX_CONTEXT_ITEMS - r.context.length;
+    return room <= 0
+      ? []
+      : mentions(text, !onGitHub)
+          .filter((m) => m !== ticket.key && !r.context.some((c) => c.reference.toUpperCase() === m.toUpperCase()))
+          .slice(0, room);
+  }
+
+  /** Adds the issues named in the context column's field (REQ-037 AC12). */
+  async function addNamed(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy || naming.trim() === '') {
+      return;
+    }
+
+    busy = true;
+    adding = namedHere.join(', ') || naming.trim();
+    contextProblem = await attempt(() => send('POST', `/refinements/${id()}/context/named`, { text: naming }));
+    if (contextProblem === null) {
+      naming = '';
+      await invalidateAll();
+    }
+
+    adding = null;
+    busy = false;
+  }
+
+  /** Whether the agent waits for "Looks right" or a change to its rules or examples (REQ-002 AC23). */
+  function isProposal(r: Refinement): boolean {
+    return r.state === 'Grilling' && (r.step === 'Rules' || r.step === 'Examples') && r.round.length === 0 && r.suggestion.trim() !== '';
+  }
+
   function show(next: Refinement | null) {
     refinement = next;
     problem = null;
-    answer = next?.suggestion ?? '';
+    // The rules and examples are in the agent's turn; the answer box is left for what to change.
+    answer = next === null || isProposal(next) ? '' : next.suggestion;
     spec = next?.spec ?? '';
     subTasks = next?.subTasks.map((s) => s.summary) ?? [];
     refactoring = next?.refactoring ?? false;
@@ -154,7 +199,6 @@
   }
 
   const id = () => refinement!.id;
-  const referenceKind = $derived(issueKindOf(reference));
 
   /** Adds one item of context; the API reads the issue, and the agent asks the current step again (REQ-037 AC4). */
   async function addContext(label: string, body: { kind: string; reference: string; content?: string; data?: string }) {
@@ -172,25 +216,14 @@
     return refused === null;
   }
 
-  async function addIssue(event: SubmitEvent) {
-    event.preventDefault();
-    const kind = referenceKind;
-    if (kind === null || busy) {
-      contextProblem = onGitHub
-        ? 'Type a GitHub issue such as owner/repo#12 or #12, or a GitHub issue link.'
-        : 'Type a Jira key such as ACME-103, a GitHub issue such as owner/repo#12, or a GitHub issue link.';
-      return;
-    }
-
-    if (await addContext(reference.trim(), { kind, reference: reference.trim() })) {
-      reference = '';
-    }
-  }
-
   async function addFiles(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const files = [...(input.files ?? [])];
     input.value = '';
+    await addFileList(files);
+  }
+
+  async function addFileList(files: File[]) {
     for (const file of files) {
       const read = await readContextFile(file);
       if ('problem' in read) {
@@ -203,6 +236,48 @@
         return;
       }
     }
+  }
+
+  // Files dropped anywhere on the page become context (REQ-037 AC1); the browser never opens them.
+  const carriesFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
+  function dragEnter(event: DragEvent) {
+    if (canAddContext && carriesFiles(event)) {
+      dragDepth++;
+    }
+  }
+
+  function dragLeave(event: DragEvent) {
+    if (carriesFiles(event)) {
+      dragDepth = Math.max(0, dragDepth - 1);
+    }
+  }
+
+  function dragOver(event: DragEvent) {
+    if (carriesFiles(event)) {
+      event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = canAddContext && !busy ? 'copy' : 'none';
+      }
+    }
+  }
+
+  function drop(event: DragEvent) {
+    if (!carriesFiles(event)) {
+      return;
+    }
+
+    event.preventDefault();
+    dragDepth = 0;
+    if (!canAddContext) {
+      return;
+    }
+
+    if (busy) {
+      contextProblem = 'Not added: wait until the agent has answered, then drop the files again.';
+      return;
+    }
+
+    addFileList([...(event.dataTransfer?.files ?? [])]);
   }
 
   async function removeContext(item: ContextItem) {
@@ -342,6 +417,15 @@
     return sendAnswer(answer);
   }
 
+  /** Takes the agent's rules or examples as they are (REQ-002 AC23). */
+  const acceptProposal = () => sendAnswer('Looks right.');
+
+  /** The agent's turn: its words, and below a blank line the rules or examples it proposes. */
+  function parts(text: string): { say: string; proposal: string } {
+    const gap = text.indexOf('\n\n');
+    return gap < 0 ? { say: text, proposal: '' } : { say: text.slice(0, gap), proposal: text.slice(gap + 2) };
+  }
+
   // Kept before sending: the refusal is saved, and its live update may replace the answer before
   // the reply comes back (REQ-030 AC6).
   async function sendAnswer(typed: string) {
@@ -374,11 +458,13 @@
     shown = JSON.stringify([ticket.key, response.refinement]);
     show(response.refinement);
     problem = response.problem;
-    answer = response.refinement.step === 'Examples' ? typed : response.refinement.suggestion;
+    answer = response.refinement.step === 'Examples' || response.refinement.step === 'Rules' ? typed : response.refinement.suggestion;
   }
 </script>
 
 <svelte:head><title>{ticket.key !== '' ? `Refine ${ticket.key}` : 'New feature'} · Software Factory</title></svelte:head>
+
+<svelte:window ondragenter={dragEnter} ondragleave={dragLeave} ondragover={dragOver} ondrop={drop} />
 
 <!-- While the agent asks, the page fills the window: the head stays on top, the answer box at the bottom (REQ-002 AC13). -->
 <div class="refine" class:chat-page={refinement?.state === 'Grilling'}>
@@ -435,49 +521,8 @@
       {/if}
     </section>
   {:else}
-    <section class="context" aria-labelledby="context-heading">
-      <div class="section-head">
-        <h2 id="context-heading">Context</h2>
-        <span class="tally">{refinement.context.length === 1 ? '1 item' : `${refinement.context.length} items`}</span>
-      </div>
-      {#if refinement.context.length > 0}
-        <ul class="panel context-list" id="context">
-          {#each refinement.context as item (item.kind + item.reference)}
-            <li>
-              <span class="context-kind">{item.kind === 'File' ? 'File' : item.kind === 'JiraIssue' ? 'Jira' : 'GitHub'}</span>
-              <span class="context-text">
-                <span class="mono">{item.reference}</span>
-                {#if item.kind !== 'File'}<span class="context-title">{item.title}</span>{/if}
-                <span class="context-size">{characterCount(item.characters)}{item.truncated ? ', cut at the limit' : ''}</span>
-              </span>
-              {#if !approved}
-                <button class="button quiet" type="button" disabled={busy} aria-label="Remove {item.label}" onclick={() => removeContext(item)}>Remove</button>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      {:else if !approved}
-        <p class="context-hint">Give the agent more to go by: notes or a design as a text, PDF or Word file, {onGitHub ? 'a related GitHub issue.' : 'a related Jira issue, a GitHub issue.'}</p>
-      {/if}
-      {#if !approved}
-        <form class="context-add" onsubmit={addIssue}>
-          <label for="context-reference">{onGitHub ? 'Add a GitHub issue' : 'Add a Jira or GitHub issue'}</label>
-          <div class="context-row">
-            <input id="context-reference" bind:value={reference} placeholder={onGitHub ? '#12, owner/repo#12 or an issue link' : 'ACME-103, owner/repo#12 or an issue link'} autocomplete="off" disabled={busy} />
-            <button class="button" type="submit" id="add-issue" disabled={busy || reference.trim() === ''}>Add issue</button>
-            <input class="sr-only" type="file" id="context-file" multiple accept={CONTEXT_FILE_TYPES} bind:this={fileInput} onchange={addFiles} tabindex="-1" aria-hidden="true" />
-            <button class="button quiet attach" type="button" id="add-file" disabled={busy} onclick={() => fileInput?.click()}><Icon name="paperclip" /> Add file</button>
-          </div>
-          {#if adding}
-            <p class="context-hint" role="status">Adding {adding}{refinement.state === 'Grilling' ? '; the agent asks again with it' : ''}…</p>
-          {/if}
-          {#if contextProblem}
-            <p class="field-problem" role="alert">{contextProblem}</p>
-          {/if}
-        </form>
-      {/if}
-    </section>
-
+    <div class="refine-body">
+    <div class="refine-main">
     <section class="chat" aria-labelledby="conversation-heading">
       <h2 id="conversation-heading" class="sr-only">Conversation</h2>
       <div class="thread" role="log" aria-label="Conversation">
@@ -489,7 +534,15 @@
             <li class="message {agent ? 'agent' : 'you'}">
               {#if agent}<span class="avatar" aria-hidden="true"><FactoryMark /></span>{/if}
               <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
-              <p><Sentence {text} /></p>
+              {#if agent}
+                {@const turn = parts(text)}
+                <div class="turn">
+                  <p><Sentence text={turn.say} /></p>
+                  {#if turn.proposal}<p class="proposal"><Sentence text={turn.proposal} /></p>{/if}
+                </div>
+              {:else}
+                <p><Sentence {text} /></p>
+              {/if}
             </li>
           {/each}
         </ol>
@@ -541,18 +594,28 @@
       {:else if refinement.state === 'Grilling'}
         <form class="composer" onsubmit={reply}>
           <div class="composer-head">
-            <label for="answer">{refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
+            <label for="answer">{proposing ? 'What should change?' : refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
             {#if suggested}
               <span class="suggested" id="suggested" title="Send it as it is, edit it or replace it">Suggested by the agent</span>
             {/if}
           </div>
+          {#if proposing}
+            <div class="quick-replies">
+              <button class="button primary" type="button" id="accept-proposal" disabled={busy} onclick={acceptProposal}>Looks right</button>
+              <span class="hint">or say below what to change, in your own words</span>
+            </div>
+          {/if}
           <div class="composer-box">
+            <button class="attach-icon" type="button" id="attach" aria-label="Add a file to the context" title="Add a file to the context (or drop it here)" disabled={busy} onclick={() => fileInput?.click()}
+              ><Icon name="paperclip" /></button
+            >
             <textarea
               id="answer"
               rows="1"
               bind:this={answerBox}
               bind:value={answer}
               onkeydown={keydown}
+              placeholder={proposing ? 'For example: also lock the buttons while the display is off' : onGitHub ? 'Write your answer; name a GitHub issue to add it' : 'Write your answer; name a Jira or GitHub issue to add it'}
               aria-describedby="composer-hint"
             ></textarea>
             <button class="send" type="submit" id="send" aria-label="Send" title="Send" disabled={!canSend}><Icon name="arrow-up" /></button>
@@ -560,32 +623,15 @@
           {#if problem}
             <p class="field-problem" role="alert">{explained ? 'Not sent: see the agent’s reply above.' : problem}</p>
           {/if}
-          <p class="composer-hint" id="composer-hint">Enter to send, Shift+Enter for a new line</p>
+          <p class="composer-hint" id="composer-hint">
+            {#if named.length > 0}
+              <span class="named" id="named">Looks up {named.join(', ')} when sent; what exists joins the context.</span>
+            {/if}
+            Enter to send, Shift+Enter for a new line
+          </p>
         </form>
       {/if}
     </section>
-
-    <dialog class="confirm" bind:this={confirmRestart} aria-labelledby="restart-heading">
-      <h2 id="restart-heading">Start over?</h2>
-      <p>The conversation and the draft of {subject} are cleared, and the agent asks again from the first step. The context stays.</p>
-      <div class="actions">
-        <button class="button primary" type="button" onclick={restart}>Start over</button>
-        <button class="button quiet" type="button" onclick={() => confirmRestart?.close()}>Keep the conversation</button>
-      </div>
-    </dialog>
-
-    <dialog class="confirm" bind:this={sendBackDialog} aria-labelledby="send-back-heading">
-      <form onsubmit={sendBack}>
-        <h2 id="send-back-heading">Send the draft back?</h2>
-        <p>The agent asks for the rules again and gets your reason. The idea, the why and the decisions stay; the rules, examples and sub-tasks are built again.</p>
-        <label for="send-back-reason">Why does the draft go back?</label>
-        <textarea id="send-back-reason" rows="3" required bind:value={sendBackReason}></textarea>
-        <div class="actions">
-          <button class="button primary" type="submit" disabled={!sendBackReason.trim()}>Send back</button>
-          <button class="button quiet" type="button" onclick={() => sendBackDialog?.close()}>Keep the draft</button>
-        </div>
-      </form>
-    </dialog>
 
     {#if refinement.state !== 'Grilling'}
       <section class="draft" aria-labelledby="draft-heading">
@@ -768,5 +814,73 @@
         </details>
       </section>
     {/if}
+    </div>
+    <aside class="context" aria-labelledby="context-heading">
+      <div class="section-head">
+        <h2 id="context-heading">Context</h2>
+        <span class="tally">{refinement.context.length === 1 ? '1 item' : `${refinement.context.length} items`}</span>
+      </div>
+      {#if refinement.context.length > 0}
+        <ul class="panel context-list" id="context">
+          {#each refinement.context as item (item.kind + item.reference)}
+            <li>
+              <span class="context-text">
+                <span class="context-ref"><span class="context-kind">{item.kind === 'File' ? 'File' : item.kind === 'JiraIssue' ? 'Jira' : 'GitHub'}</span> <span class="mono">{item.reference}</span></span>
+                {#if item.kind !== 'File'}<span class="context-title">{item.title}</span>{/if}
+                <span class="context-size">{characterCount(item.characters)}{item.truncated ? ', cut at the limit' : ''}</span>
+              </span>
+              {#if !approved}
+                <button class="remove" type="button" disabled={busy} aria-label="Remove {item.label}" title="Remove" onclick={() => removeContext(item)}><Icon name="x" /></button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if canAddContext}
+        <p class="context-hint">Drop notes or a design (text, PDF, Word) onto the chat. {onGitHub ? 'GitHub issues you name in the chat (owner/repo#12 or an issue link) are added for you.' : 'Jira and GitHub issues you name in the chat are added for you.'}</p>
+        {#if nameInContext}
+          <form class="context-name" onsubmit={addNamed}>
+            <label class="sr-only" for="context-named">Name an issue</label>
+            <input id="context-named" bind:value={naming} placeholder="Name an issue: ACME-103 or a link" autocomplete="off" disabled={busy} />
+            <button class="button quiet" type="submit" id="add-named" disabled={busy || naming.trim() === ''}>Add</button>
+          </form>
+        {/if}
+        <input class="sr-only" type="file" id="context-file" multiple accept={CONTEXT_FILE_TYPES} bind:this={fileInput} onchange={addFiles} tabindex="-1" aria-hidden="true" />
+        <button class="button quiet attach" type="button" id="add-file" disabled={busy} onclick={() => fileInput?.click()}><Icon name="paperclip" /> Add file</button>
+        {#if adding}
+          <p class="context-hint" role="status">Adding {adding}{refinement.state === 'Grilling' ? '; the agent asks again with it' : ''}…</p>
+        {/if}
+        {#if contextProblem}
+          <p class="field-problem" role="alert">{contextProblem}</p>
+        {/if}
+      {/if}
+    </aside>
+
+    {#if dragDepth > 0}
+      <div class="drop-target" aria-hidden="true"><Icon name="paperclip" /> Drop to add to the context</div>
+    {/if}
+    </div>
+
+    <dialog class="confirm" bind:this={confirmRestart} aria-labelledby="restart-heading">
+      <h2 id="restart-heading">Start over?</h2>
+      <p>The conversation and the draft of {subject} are cleared, and the agent asks again from the first step. The context stays.</p>
+      <div class="actions">
+        <button class="button primary" type="button" onclick={restart}>Start over</button>
+        <button class="button quiet" type="button" onclick={() => confirmRestart?.close()}>Keep the conversation</button>
+      </div>
+    </dialog>
+
+    <dialog class="confirm" bind:this={sendBackDialog} aria-labelledby="send-back-heading">
+      <form onsubmit={sendBack}>
+        <h2 id="send-back-heading">Send the draft back?</h2>
+        <p>The agent asks for the rules again and gets your reason. The idea, the why and the decisions stay; the rules, examples and sub-tasks are built again.</p>
+        <label for="send-back-reason">Why does the draft go back?</label>
+        <textarea id="send-back-reason" rows="3" required bind:value={sendBackReason}></textarea>
+        <div class="actions">
+          <button class="button primary" type="submit" disabled={!sendBackReason.trim()}>Send back</button>
+          <button class="button quiet" type="button" onclick={() => sendBackDialog?.close()}>Keep the draft</button>
+        </div>
+      </form>
+    </dialog>
   {/if}
 </div>

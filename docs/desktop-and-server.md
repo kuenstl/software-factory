@@ -175,7 +175,7 @@ gh auth login
 ```
 
 When `gh` is not installed or not signed in, a stored `github-token` is used. Set
-`"GitHub": { "TokenSource": "Store" }` to use only the stored token (a server does, ADR-0053).
+`"GitHub": { "TokenSource": "Store" }` to use only the stored token (a server does, ADR-0054).
 
 A setup that would half work stops the start, naming every problem: laptop hosting,
 environment secrets, neither the Copilot nor the Claude executor (`"Claude": { "Enabled": true }` works in place of Copilot, ADR-0039), or the build-agent executor on a desktop backend
