@@ -181,6 +181,9 @@ public class RefinementAnswers
 
   /// <summary>How many rounds the agent asked in the current step (per rule in the Examples step).</summary>
   public int Rounds { get; set; }
+
+  /// <summary>Why the developer sent drafts back, oldest first (REQ-002 AC21, ADR-0049); every later prompt carries them.</summary>
+  public List<string> SentBack { get; set; } = [];
 }
 
 /// <summary>

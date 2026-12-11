@@ -30,6 +30,7 @@ As a developer, I want an agent to grill me about a Jira ticket and draft a spec
 18. The answered questions are the step's **decisions**. The agent then asks another round or proposes the step's answer built on the decisions; there are at most 3 rounds per step (per rule in the examples step).
 19. **Move on** ends the grilling of a step: the questions of the open round become **open questions**, and the agent proposes the step's answer. The button says beside it that the questions stay open and must be answered before approval.
 20. The spec lists the decisions under "Decisions" and the open questions under "Open questions". In the draft the developer answers each open question or accepts its recommendation; the spec follows. The draft also lists the decisions, each with its question and answer, above the spec. The decisions go to Jira with the spec.
+21. **Send back** (ADR-0049): a draft that nothing was written to Jira for yet can be sent back with a reason; a draft without a reason is not sent back. The refinement returns to the rules step and keeps the idea, the why and the decisions; the rules, examples, spec and sub-tasks follow from the answers after it. The reason appears in the conversation as the developer's message, reaches the agent with every later question of this refinement, and is recorded in the audit log.
 
 ### Business rules
 

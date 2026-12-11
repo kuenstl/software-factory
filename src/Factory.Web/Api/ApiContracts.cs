@@ -123,6 +123,9 @@ public sealed record ReadyCheckDto(string Label, bool Met);
 /// <summary>An answer in the refinement chat.</summary>
 public sealed record ReplyRequest(string Answer);
 
+/// <summary>Sends a draft back with a reason (REQ-002 AC21).</summary>
+public sealed record SendBackRequest(string? Reason);
+
 /// <summary>The refinement after an answer; <see cref="Problem"/> says why an answer was refused.</summary>
 public sealed record ReplyResponse(RefinementDto Refinement, bool Accepted, string? Problem);
 

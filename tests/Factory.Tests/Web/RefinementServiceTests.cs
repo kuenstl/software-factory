@@ -66,6 +66,28 @@ public sealed class RefinementServiceTests : IDisposable
   }
 
   [Fact]
+  public async Task SendBackAsync_WhenNotADraft_ShouldRefuse()
+  {
+    var refinement = await Service.StartAsync("ACME-101", DemoHarness.User);
+
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.SendBackAsync(refinement.Id, "why", DemoHarness.User));
+
+    Assert.Equal("Only a draft can be sent back.", refused.Message);
+  }
+
+  [Fact]
+  public async Task SendBackAsync_WhenTheDraftIsSentBack_ShouldStoreTheReason()
+  {
+    var draft = await DraftAsync("ACME-101");
+
+    await Service.SendBackAsync(draft.Id, "A holiday rule is missing.", DemoHarness.User);
+
+    var stored = (await Service.FindByIdAsync(draft.Id))!;
+    Assert.Equal(RefinementStep.Rules, stored.Step);
+    Assert.Equal(["A holiday rule is missing."], stored.Answers.SentBack);
+  }
+
+  [Fact]
   public async Task MoveOnAsync_WhenTheDemoAgentGrills_ShouldAskForTheRulesNext()
   {
     var refinement = await Service.StartAsync("ACME-101", DemoHarness.User);

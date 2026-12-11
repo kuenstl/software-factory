@@ -38,6 +38,9 @@
   let pending = $state<string | null>(null);
   let answerBox = $state<HTMLTextAreaElement>();
   let confirmRestart = $state<HTMLDialogElement>();
+  /** Sending the draft back asks for a reason first (REQ-002 AC21). */
+  let sendBackDialog = $state<HTMLDialogElement>();
+  let sendBackReason = $state('');
   /** The Jira key or GitHub issue typed into the context form (REQ-037). */
   let reference = $state('');
   let contextProblem = $state<string | null>(null);
@@ -205,6 +208,23 @@
   function restart() {
     confirmRestart?.close();
     return write(() => send('POST', `/refinements/${id()}/restart`));
+  }
+
+  function askSendBack() {
+    sendBackReason = '';
+    sendBackDialog?.showModal();
+  }
+
+  /** Sends the draft back to the rules step; the reason goes to the agent and the audit log (REQ-002 AC21, ADR-0049). */
+  function sendBack(event: SubmitEvent) {
+    event.preventDefault();
+    const reason = sendBackReason.trim();
+    if (!reason) {
+      return;
+    }
+
+    sendBackDialog?.close();
+    return write(() => send('POST', `/refinements/${id()}/send-back`, { reason }));
   }
 
   /** Enter sends, Shift+Enter starts a new line; a touch keyboard's Enter always starts a new line (REQ-002 AC14). */
@@ -498,6 +518,19 @@
       </div>
     </dialog>
 
+    <dialog class="confirm" bind:this={sendBackDialog} aria-labelledby="send-back-heading">
+      <form onsubmit={sendBack}>
+        <h2 id="send-back-heading">Send the draft back?</h2>
+        <p>The agent asks for the rules again and gets your reason. The idea, the why and the decisions stay; the rules, examples and sub-tasks are built again.</p>
+        <label for="send-back-reason">Why does the draft go back?</label>
+        <textarea id="send-back-reason" rows="3" required bind:value={sendBackReason}></textarea>
+        <div class="actions">
+          <button class="button primary" type="submit" disabled={!sendBackReason.trim()}>Send back</button>
+          <button class="button quiet" type="button" onclick={() => sendBackDialog?.close()}>Keep the draft</button>
+        </div>
+      </form>
+    </dialog>
+
     {#if refinement.state !== 'Grilling'}
       <section class="draft" aria-labelledby="draft-heading">
         <div class="section-head">
@@ -588,6 +621,7 @@
                 >{newFeature ? 'Approve and create in Jira' : 'Approve and write to Jira'}</button
               >
               <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
+              <button class="button quiet" id="send-back" disabled={busy} onclick={askSendBack}>Send back</button>
             </div>
           {/if}
         </div>

@@ -272,6 +272,37 @@ public sealed class RefinementService(
     }
   }
 
+  /// <summary>Sends the draft back to the rules step with a reason the agent gets (REQ-002 AC21, ADR-0049).</summary>
+  public async Task<Refinement> SendBackAsync(int id, string reason, string user, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await RequireAsync(db, id, ct);
+    if (refinement.State != RefinementState.Drafted)
+    {
+      throw new RefinementRefusedException("Only a draft can be sent back.");
+    }
+
+    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0))
+    {
+      throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
+    }
+
+    if (reason.Trim().Length == 0)
+    {
+      throw new RefinementRefusedException(SendBackNeedsAReason);
+    }
+
+    var ticket = await TicketOfAsync(db, refinement, ct);
+    RefinementConversation.SendBack(refinement, reason, time.GetUtcNow());
+    RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "refinement.send-back", Subject(refinement), $"refinement {refinement.Id}: {reason.Trim()}", ct);
+    return refinement;
+  }
+
+  /// <summary>Why a draft without a reason is not sent back.</summary>
+  public const string SendBackNeedsAReason = "Say in one sentence why the draft goes back.";
+
   public async Task<Refinement> RestartAsync(int id, string user, CancellationToken ct = default)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);

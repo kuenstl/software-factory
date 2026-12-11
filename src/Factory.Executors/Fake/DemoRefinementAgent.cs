@@ -89,7 +89,7 @@ public sealed class DemoRefinementAgent : IRefinementAgent
         "Who benefits from it, and what do they gain? Finish the sentence \"so that …\" in your own words.",
         curated?.Why ?? (newFeature ? $"Residents get \"{ticket.Summary}\" without asking the installer." : "")),
       RefinementStep.Rules => new AgentTurn(
-        "Which rules must hold? One rule per line; each becomes a hidden scenario file and a sub-task.",
+        SentBack(prompt) + "Which rules must hold? One rule per line; each becomes a hidden scenario file and a sub-task.",
         curated is not null ? string.Join('\n', curated.Rules) : newFeature ? ticket.Summary : string.Join('\n', ticket.AcceptanceCriteria)),
       RefinementStep.Examples => new AgentTurn(
         $"Give one or more examples for \"{prompt.RuleName}\", one per line, as Given …, when …, then ….",
@@ -101,6 +101,10 @@ public sealed class DemoRefinementAgent : IRefinementAgent
     };
     return Task.FromResult(turn);
   }
+
+  // The demo answers a sent-back draft by naming the latest reason (REQ-002 AC21).
+  private static string SentBack(RefinementPrompt prompt) =>
+    prompt.Answers.SentBack.Count == 0 ? "" : $"You sent the draft back: \"{prompt.Answers.SentBack[^1]}\". ";
 
   private static string Lower(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 

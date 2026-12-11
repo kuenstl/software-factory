@@ -62,6 +62,9 @@ internal static class RefinementEndpoints
     group.MapPut("/{id:int}/open-questions/{index:int}", async (int id, int index, OpenQuestionAnswer request, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.ResolveOpenQuestionAsync(id, index, request.Answer ?? "", ct)));
 
+    group.MapPost("/{id:int}/send-back", async (int id, SendBackRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.SendBackAsync(id, request.Reason ?? "", FactoryApi.UserOf(context), ct)));
+
     group.MapPost("/{id:int}/restart", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.RestartAsync(id, FactoryApi.UserOf(context), ct)));
 
