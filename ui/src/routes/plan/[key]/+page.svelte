@@ -109,7 +109,7 @@
 
       await send('POST', `/plans/${id()}/tasks/${index + 1}/split`);
     });
-  /** Approving starts the plan's run at once (ADR-0049); a refused start says why. */
+  /** Approving starts the plan's run at once (ADR-0051); a refused start says why. */
   const approve = () =>
     write(async () => {
       if (edited) {

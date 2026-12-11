@@ -3,7 +3,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Configuration;
 
-/// <summary>REQ-010 AC10, ADR-0049: the Jira issue type picks the run type of a plan.</summary>
+/// <summary>REQ-010 AC10, ADR-0051: the Jira issue type picks the run type of a plan.</summary>
 public sealed class RunTypeChooserTests : IDisposable
 {
   private readonly FactoryConfigCopy _copy = new();

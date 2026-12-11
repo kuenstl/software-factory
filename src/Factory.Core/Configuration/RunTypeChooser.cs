@@ -1,7 +1,7 @@
 namespace Factory.Core.Configuration;
 
 /// <summary>
-/// Picks the run type of a ticket from its Jira issue type (REQ-010 AC10, ADR-0049): the run type
+/// Picks the run type of a ticket from its Jira issue type (REQ-010 AC10, ADR-0051): the run type
 /// whose <c>issueTypes</c> name it, ignoring case; else <c>defaultRunType</c>; else the first run type
 /// that starts from a plan. Pure, so a plan and the page show the same choice every time.
 /// </summary>

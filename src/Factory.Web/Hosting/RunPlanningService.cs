@@ -81,7 +81,7 @@ public sealed class RunPlanningService(
   }
 
   /// <summary>
-  /// Starts the one run of an approved plan (REQ-003 AC1, ADR-0049): the plan's run type (or the one its
+  /// Starts the one run of an approved plan (REQ-003 AC1, ADR-0051): the plan's run type (or the one its
   /// ticket's issue type picks), that run type's default prompt version, the first configured executor.
   /// Refusals (the night's limit, no executor) leave the plan approved; the person starts it again later.
   /// </summary>

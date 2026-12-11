@@ -61,7 +61,9 @@ public sealed record RefinementDto(
   IReadOnlyList<ClarificationDto> Round,
   IReadOnlyList<ClarificationDto> Clarifications,
   bool NewFeature,
-  IReadOnlyList<ContextItemDto> Context)
+  IReadOnlyList<ContextItemDto> Context,
+  bool Refactoring,
+  ScenarioCheckDto? ScenarioCheck)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
@@ -74,8 +76,22 @@ public sealed record RefinementDto(
     r.Answers.Round.Select((c, i) => ClarificationDto.From(c, i)).ToList(),
     r.Answers.Clarifications.Select((c, i) => ClarificationDto.From(c, i)).ToList(),
     r.NewFeature,
-    r.Context.Select(ContextItemDto.From).ToList());
+    r.Context.Select(ContextItemDto.From).ToList(),
+    r.Refactoring,
+    ScenarioCheckDto.From(r));
 }
+
+/// <summary>The draft's hidden scenarios on today's code (REQ-002 AC22, ADR-0050).</summary>
+/// <param name="Current">False when the hidden scenarios changed since the check: it no longer counts.</param>
+public sealed record ScenarioCheckDto(string Commit, DateTimeOffset At, bool Current, IReadOnlyList<ScenarioCheckOutcomeDto> Outcomes)
+{
+  public static ScenarioCheckDto? From(Refinement r) => r.ScenarioCheck is { } c
+    ? new(c.Commit, c.At, ScenarioChecks.Current(r) is not null, c.Outcomes.Select(o => new ScenarioCheckOutcomeDto(o.Feature, o.Scenario, !o.Ran ? "unbound" : o.Passed ? "passes" : "fails", o.Message)).ToList())
+    : null;
+}
+
+/// <param name="Result">fails, unbound or passes.</param>
+public sealed record ScenarioCheckOutcomeDto(string Feature, string Scenario, string Result, string Message);
 
 /// <summary>An item of refinement context (REQ-037), without its content: the agent reads that, the page needs only its size.</summary>
 public sealed record ContextItemDto(ContextKind Kind, string Reference, string Label, string Title, int Characters, bool Truncated, string AddedBy, DateTimeOffset AddedAt)
@@ -123,11 +139,15 @@ public sealed record ReadyCheckDto(string Label, bool Met);
 /// <summary>An answer in the refinement chat.</summary>
 public sealed record ReplyRequest(string Answer);
 
+/// <summary>Sends a draft back with a reason (REQ-002 AC21).</summary>
+public sealed record SendBackRequest(string? Reason);
+
 /// <summary>The refinement after an answer; <see cref="Problem"/> says why an answer was refused.</summary>
 public sealed record ReplyResponse(RefinementDto Refinement, bool Accepted, string? Problem);
 
 /// <summary>The edited draft. Sub-tasks stay one per rule (REQ-002).</summary>
-public sealed record DraftRequest(string Spec, IReadOnlyList<SubTaskDraft> SubTasks);
+/// <param name="Refactoring">Behaviour must not change (REQ-002 AC22); <c>null</c> keeps it.</param>
+public sealed record DraftRequest(string Spec, IReadOnlyList<SubTaskDraft> SubTasks, bool? Refactoring = null);
 
 public sealed record SubTaskDraft(string Summary, string Description);
 
@@ -268,6 +288,8 @@ public sealed record StationSpanDto(Station Station, string Wait, string Work, s
 /// <param name="Steps">Steps the agent took; <c>null</c> without a result.</param>
 /// <param name="Duration">How long the executor ran, e.g. "7 min"; <c>null</c> without a result.</param>
 /// <param name="TokenBudget">The run type's token limit as <c>factory/</c> sets it now; <c>null</c> without one.</param>
+/// <param name="UnplannedFiles">Files the patch changed that the approved plan does not list (REQ-006 AC8).</param>
+/// <param name="ChangedLines">The diff size: lines the patch adds and removes (REQ-035 AC6); <c>null</c> without a result.</param>
 public sealed record ReportRowDto(
   RunDto Run,
   string? FailureCategory,
@@ -284,7 +306,9 @@ public sealed record ReportRowDto(
   string? StopReason,
   int? Steps,
   string? Duration,
-  int? TokenBudget)
+  int? TokenBudget,
+  IReadOnlyList<string> UnplannedFiles,
+  int? ChangedLines)
 {
   public static ReportRowDto From(ReportRow row) => new(
     RunDto.From(row.Run),
@@ -296,7 +320,9 @@ public sealed record ReportRowDto(
     row.Result?.GuardFindings ?? [], row.Result?.ScenarioFailures ?? [],
     row.StopReason, row.Result?.StepsTaken.Count,
     row.Result is { } result ? StationTimes.Format(result.Duration) : null,
-    row.TokenBudget);
+    row.TokenBudget,
+    row.Result?.UnplannedFiles ?? [],
+    row.ChangedLines);
 }
 
 /// <summary>The runs of one experiment group side by side (REQ-035 AC6).</summary>
@@ -329,9 +355,9 @@ public sealed record HunkDto(string FilePath, RiskTier Tier, string TierSource, 
 }
 
 /// <param name="HunkIndex">Index into the review's hunks; outside them for a finding of an earlier review.</param>
-public sealed record FindingDto(int Id, int HunkIndex, string FilePath, int Line, FindingSeverity Severity, string Reason, string Category, FindingStatus Status)
+public sealed record FindingDto(int Id, int HunkIndex, string FilePath, int Line, FindingSeverity Severity, string Reason, string Category, FindingStatus Status, FindingConfidence Confidence)
 {
-  public static FindingDto From(ReviewFinding f) => new(f.Id, f.HunkIndex, f.FilePath, f.Line, f.Severity, f.Reason, f.Category, f.Status);
+  public static FindingDto From(ReviewFinding f) => new(f.Id, f.HunkIndex, f.FilePath, f.Line, f.Severity, f.Reason, f.Category, f.Status, f.Confidence);
 }
 
 public sealed record DecisionRequest(bool Accept);
@@ -400,7 +426,7 @@ public sealed record PlanDto(
   string RunType,
   RunDto? Run)
 {
-  /// <param name="runType">The run type the plan starts: its own, or the one its ticket's issue type picks (ADR-0049).</param>
+  /// <param name="runType">The run type the plan starts: its own, or the one its ticket's issue type picks (ADR-0051).</param>
   /// <param name="run">The latest run started from the plan.</param>
   public static PlanDto From(ImplementationPlan plan, IReadOnlyList<string> rules, IReadOnlyList<RiskZone> zones, string runType, Run? run) => new(
     plan.Id, plan.TicketKey, plan.State, plan.Research,

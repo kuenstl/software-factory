@@ -1,4 +1,4 @@
-import type { Hunk, PlanRow, Ratio, RefinementState, RefinementStep, ReportRow, RunStatus, TicketSyncStatus } from './types';
+import type { Hunk, PlanRow, Ratio, RefinementState, RefinementStep, ReportRow, RunStatus, ScenarioCheckOutcome, TicketSyncStatus } from './types';
 
 /** "1 open", "3 open"; "1 ticket", "4 tickets". */
 export function tally(count: number, one: string, many: string): string {
@@ -59,6 +59,12 @@ export function runProblems(row: ReportRow): string {
     parts.push(plural(row.guardFindings.length, 'patch guard finding'));
   }
   return parts.join(' · ');
+}
+
+/** "1 file outside the plan", "2 files outside the plan"; empty when the patch stayed inside its plan (REQ-006 AC8). */
+export function outsidePlan(row: ReportRow): string {
+  const count = row.unplannedFiles.length;
+  return count === 0 ? '' : `${count} ${count === 1 ? 'file' : 'files'} outside the plan`;
 }
 
 /** "03:00:00" → "03:00". */
@@ -189,4 +195,16 @@ export function percent(ratio: Ratio): string {
 /** A rate's count and base, "4 of 5" (REQ-035 AC7). */
 export function ratioText(ratio: Ratio): string {
   return `${ratio.count} of ${ratio.of}`;
+}
+
+/** What a hidden scenario did on today's code, in words (REQ-002 AC22, ADR-0050). */
+export function checkResultText(outcome: ScenarioCheckOutcome, refactoring: boolean): string {
+  switch (outcome.result) {
+    case 'fails':
+      return refactoring ? 'fails today: does not describe today’s behaviour' : 'fails today';
+    case 'unbound':
+      return 'checks nothing yet: a step has no binding';
+    default:
+      return refactoring ? 'passes today' : 'already passes today: guards existing behaviour';
+  }
 }

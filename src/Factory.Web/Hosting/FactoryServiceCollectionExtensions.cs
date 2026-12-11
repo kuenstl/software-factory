@@ -81,6 +81,8 @@ public static class FactoryServiceCollectionExtensions
     services.AddHostedService<NightScheduler>();
     services.AddSingleton<IVerifier>(_ => new GitVerifier(
       new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(10)));
+    // The draft's check against today's code runs the same scenarios without a patch (REQ-002 AC22, ADR-0050).
+    services.AddSingleton<IScenarioBaseline>(_ => new GitScenarioBaseline(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5))));
     // The risk-based review (REQ-007): the Copilot reviewer when enabled, else the demo reviewer.
     services.AddSingleton<ReviewService>();
     services.AddSingleton<IPatchedFiles, GitPatchedFiles>();

@@ -45,7 +45,7 @@ public sealed partial class DemoHunkReviewer : IHunkReviewer
       foreach (var time in morning.Where(t => !tested.Contains(t)))
       {
         var theory = added.LastOrDefault(a => a.Line < nightTest.Line && a.Text.Contains("[Theory]", StringComparison.Ordinal));
-        findings.Add(new(theory.Text is null ? nightTest.Line : theory.Line, FindingSeverity.Minor, $"No test for {time:HH\\:mm}, the last night time the spec gives.", ReviewCategories.MissingTests));
+        findings.Add(new(theory.Text is null ? nightTest.Line : theory.Line, FindingSeverity.Minor, $"No test for {time:HH\\:mm}, the last night time the spec gives.", ReviewCategories.MissingTests, FindingConfidence.Medium));
       }
     }
 

@@ -1,4 +1,4 @@
-# ADR-0049: Approving a plan starts its run; the Jira issue type picks the run type
+# ADR-0051: Approving a plan starts its run; the Jira issue type picks the run type
 
 - **Status:** Accepted
 - **Date:** 2026-12-11

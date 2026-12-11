@@ -25,7 +25,7 @@ As a developer, I want the factory to turn an approved spec into a plan of small
 8. "Write plan again" replaces a draft with a new research and plan. An approved plan is not changed again. A plan belongs to one approved refinement; after the ticket is refined again, it needs a new plan.
 9. An approved plan is the context bundle's `plan.md` for its runs (REQ-011): the tasks in order, each with its files, rules, check, size and risk, then risk, rollback and out of scope. The bundle's `impact-files.txt` holds the files of the plan's tasks, each once, in the order the tasks name them.
 10. Writing, editing, splitting, choosing the run type and approving a plan are recorded in the audit log.
-11. A plan carries the run type its approval starts (REQ-003 AC1, ADR-0049). Writing a plan picks it from the ticket's Jira issue type (REQ-010 AC10). The plan page shows it in words (its description and the issue type it came from); while the plan is a draft a person can change it to another run type that is not at autonomy `report`. The approve button says "Approve and start". After approval the page shows the state of the plan's latest run.
+11. A plan carries the run type its approval starts (REQ-003 AC1, ADR-0051). Writing a plan picks it from the ticket's Jira issue type (REQ-010 AC10). The plan page shows it in words (its description and the issue type it came from); while the plan is a draft a person can change it to another run type that is not at autonomy `report`. The approve button says "Approve and start". After approval the page shows the state of the plan's latest run.
 
 ### Business rules
 

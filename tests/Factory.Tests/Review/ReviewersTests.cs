@@ -59,7 +59,7 @@ public class ReviewersTests
   [Fact]
   public async Task CopilotReviewAsync_WhenTheAgentAnswersJson_ShouldReadTierAndValidFindings()
   {
-    const string answer = """{"tier":"high","categories":["bug risk","nonsense"],"findings":[{"line":13,"severity":"major","reason":"Ends too early.","category":"spec deviation"},{"line":0,"severity":"major","reason":"bad line"},{"line":5,"severity":"huge","reason":"bad severity"}]}""";
+    const string answer = """{"tier":"high","categories":["bug risk","nonsense"],"findings":[{"line":13,"severity":"major","reason":"Ends too early.","category":"spec deviation","confidence":"high"},{"line":0,"severity":"major","reason":"bad line"},{"line":5,"severity":"huge","reason":"bad severity"}]}""";
     var agent = new ScriptedAgent((_, host, _) =>
     {
       host.Record("assistant", "Here it is: " + answer);
@@ -105,6 +105,15 @@ public class ReviewersTests
     Assert.Null(review.Tier);
     Assert.Equal("kept", Assert.Single(review.Findings).Reason);
   }
+
+  [Theory]
+  [InlineData("""{"findings": [{"line": 3, "severity": "minor", "reason": "r", "confidence": "low"}]}""", FindingConfidence.Low)]
+  [InlineData("""{"findings": [{"line": 3, "severity": "minor", "reason": "r", "confidence": "HIGH"}]}""", FindingConfidence.High)]
+  [InlineData("""{"findings": [{"line": 3, "severity": "minor", "reason": "r"}]}""", FindingConfidence.Medium)]
+  [InlineData("""{"findings": [{"line": 3, "severity": "minor", "reason": "r", "confidence": 0}]}""", FindingConfidence.Medium)]
+  [InlineData("""{"findings": [{"line": 3, "severity": "minor", "reason": "r", "confidence": "sure"}]}""", FindingConfidence.Medium)]
+  public void CopilotParse_WhenAFindingNamesItsConfidence_ShouldReadItOrCountItAsMedium(string answer, FindingConfidence confidence) =>
+    Assert.Equal(confidence, Assert.Single(CopilotHunkReviewer.Parse(answer).Findings).Confidence);
 
   [Fact]
   public void CopilotParse_WhenTheAnswerIsAJsonArray_ShouldReturnNothing() =>

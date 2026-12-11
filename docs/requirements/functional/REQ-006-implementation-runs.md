@@ -17,11 +17,13 @@ As a team, I want one page that lists the latest runs with how each one stopped 
 5. The page is the Implementation stage (REQ-016 stage III) at `/implementation`: its heading is "Implementation". A summary counts the listed runs by state, planned and running apart.
 6. From a run, the ticket opens its refinement and the pull request opens the review board; when pull requests wait for review, the page ends with a link to the review board. The page links to the metrics page (REQ-035) for A/B comparisons, findings and suggested improvements.
 7. Without runs the page says so and links to the run planner.
+8. Per run, the page and the pull request description name the files the patch changed that the approved plan does not list ("files outside the plan"): their number with the list. A run whose patch stays inside its plan shows none, and a run without plan files has nothing to compare against and shows none either.
 
 ### Business rules
 
 - Cause categories: blocked with open questions → spec; timed out or over budget → context; the executor or the factory failed → infrastructure; the test command failed → prompt; tests pass but hidden scenarios fail → missing tests.
 - Stop reason: the executor's own status (finished, failed, timed out, over budget, blocked); a run the patch guard rejected is "rejected by the patch guard", a stopped run "stopped". Planned and running runs have none.
+- Files outside the plan: every path the patch adds, changes, deletes or renames (both paths of a rename) that is not one of the plan's task files (`impact-files.txt`, ADR-0048), compared exactly. They are counted for every patch the executor returns, so a patch the guard rejects shows them too. They are a signal for the reviewer, not a failed check.
 - The token budget is the run type's as `factory/budgets.yaml` and `factory/run-types.yaml` set it when the page is read, not when the run ran; a run type without a token limit shows the tokens alone.
 
 ### Out of scope

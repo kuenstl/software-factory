@@ -5,8 +5,10 @@ using Factory.Core.Domain;
 using Factory.Core.Outbound;
 using Factory.Core.Ports;
 using Factory.Core.Refinement;
+using Factory.Core.Verification;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
@@ -31,6 +33,9 @@ public sealed class RefinementService(
   TimeProvider time,
   IIssueTracker jira,
   IOptions<FactoryOptions> options,
+  ISourceMirror mirror,
+  IScenarioBaseline baseline,
+  IHostEnvironment environment,
   IGitHubIssues? github = null)
 {
   /// <summary>The latest refinement of a ticket, or <c>null</c>.</summary>
@@ -272,6 +277,84 @@ public sealed class RefinementService(
     }
   }
 
+  /// <summary>Sends the draft back to the rules step with a reason the agent gets (REQ-002 AC21, ADR-0049).</summary>
+  public async Task<Refinement> SendBackAsync(int id, string reason, string user, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await RequireAsync(db, id, ct);
+    if (refinement.State != RefinementState.Drafted)
+    {
+      throw new RefinementRefusedException("Only a draft can be sent back.");
+    }
+
+    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0))
+    {
+      throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
+    }
+
+    if (reason.Trim().Length == 0)
+    {
+      throw new RefinementRefusedException(SendBackNeedsAReason);
+    }
+
+    var ticket = await TicketOfAsync(db, refinement, ct);
+    RefinementConversation.SendBack(refinement, reason, time.GetUtcNow());
+    RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "refinement.send-back", Subject(refinement), $"refinement {refinement.Id}: {reason.Trim()}", ct);
+    return refinement;
+  }
+
+  /// <summary>
+  /// Runs the draft's hidden scenarios on a clean checkout of the mirror's head and stores the outcomes
+  /// (REQ-002 AC22, ADR-0050). Takes as long as a <c>dotnet test</c> of the repository.
+  /// </summary>
+  public async Task<Refinement> CheckScenariosAsync(int id, string user, CancellationToken ct = default)
+  {
+    List<HiddenScenario> hidden;
+    await using (var db = await contexts.CreateDbContextAsync(ct))
+    {
+      var draft = await RequireAsync(db, id, ct);
+      if (draft.State != RefinementState.Drafted || draft.HiddenScenarios.Count == 0)
+      {
+        throw new RefinementRefusedException("Only a draft with hidden scenarios can be checked against today's code.");
+      }
+
+      hidden = draft.HiddenScenarios;
+    }
+
+    var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
+    var directory = Path.Combine(Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath), "scenario-checks", $"refinement-{id}");
+    if (Directory.Exists(directory))
+    {
+      Directory.Delete(directory, recursive: true);
+    }
+
+    var outcomes = await baseline.RunAsync(source.Path, source.Commit, hidden, directory, ct);
+
+    await using var save = await contexts.CreateDbContextAsync(ct);
+    var refinement = await RequireAsync(save, id, ct);
+    if (ScenarioChecks.Hash(refinement.HiddenScenarios) != ScenarioChecks.Hash(hidden))
+    {
+      throw new RefinementRefusedException("The draft changed during the check; check again.");
+    }
+
+    refinement.ScenarioCheck = new ScenarioCheck
+    {
+      Commit = source.Commit,
+      At = time.GetUtcNow(),
+      ScenariosHash = ScenarioChecks.Hash(hidden),
+      Outcomes = outcomes.Select(o => new ScenarioCheckOutcome { Feature = o.Feature, Scenario = o.Scenario, Passed = o.Passed, Ran = o.Ran, Message = o.Message }).ToList(),
+    };
+    await save.SaveChangesAsync(ct);
+    var passing = outcomes.Count(o => o.Ran && o.Passed);
+    await audit.RecordAsync(user, "refinement.scenario-check", Subject(refinement), $"refinement {refinement.Id}: {passing} of {outcomes.Count} hidden scenarios pass on {source.Commit}", ct);
+    return refinement;
+  }
+
+  /// <summary>Why a draft without a reason is not sent back.</summary>
+  public const string SendBackNeedsAReason = "Say in one sentence why the draft goes back.";
+
   public async Task<Refinement> RestartAsync(int id, string user, CancellationToken ct = default)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
@@ -285,7 +368,7 @@ public sealed class RefinementService(
   }
 
   /// <summary>Saves the user's edits to the draft (REQ-002 AC9).</summary>
-  public async Task<Refinement> UpdateDraftAsync(int id, string spec, IReadOnlyList<SubTask> subTasks, CancellationToken ct = default)
+  public async Task<Refinement> UpdateDraftAsync(int id, string spec, IReadOnlyList<SubTask> subTasks, bool? refactoring = null, CancellationToken ct = default)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
@@ -305,6 +388,7 @@ public sealed class RefinementService(
     }
 
     refinement.Spec = spec;
+    refinement.Refactoring = refactoring ?? refinement.Refactoring;
     refinement.SubTasks = subTasks.Select(t => new SubTask { Summary = t.Summary.Trim(), Description = t.Description }).ToList();
     await db.SaveChangesAsync(ct);
     return refinement;

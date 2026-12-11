@@ -42,6 +42,18 @@ public class RunListTests
   public void Row_WhenTheRunHasAResult_ShouldSumItsTokens() => Assert.Equal(100, RunList.Row(Run(1)).Tokens);
 
   [Fact]
+  public void Row_WhenTheRunHasAPatch_ShouldCountTheAddedAndRemovedLines()
+  {
+    var run = Run(1);
+    run.Result!.Patch = "diff --git a/a.cs b/a.cs\n--- a/a.cs\n+++ b/a.cs\n@@ -1,2 +1,2 @@\n-old\n+new\n+more\n same\n";
+
+    Assert.Equal(3, RunList.Row(run).ChangedLines);
+  }
+
+  [Fact]
+  public void Row_WhenTheRunIsPlanned_ShouldHaveNoDiffSize() => Assert.Null(RunList.Row(Run(1, RunStatus.Planned)).ChangedLines);
+
+  [Fact]
   public void Row_WhenTheRunIsPlanned_ShouldHaveNoTokensAndNoStopReason()
   {
     var row = RunList.Row(Run(1, RunStatus.Planned));

@@ -50,6 +50,11 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
       refinement.OwnsMany(r => r.HiddenScenarios, b => b.ToJson());
       refinement.OwnsMany(r => r.SubTasks, b => b.ToJson());
       refinement.OwnsMany(r => r.Context, b => b.ToJson());
+      refinement.OwnsOne(r => r.ScenarioCheck, b =>
+      {
+        b.ToJson();
+        b.OwnsMany(c => c.Outcomes);
+      });
       refinement.OwnsOne(r => r.Answers, b =>
       {
         b.ToJson();

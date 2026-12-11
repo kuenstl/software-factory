@@ -107,7 +107,7 @@ public sealed class PlanningService(
         db.Plans.Add(plan);
       }
 
-      // The ticket's issue type picks the run type (ADR-0049); a person's choice on the draft stays.
+      // The ticket's issue type picks the run type (ADR-0051); a person's choice on the draft stays.
       if (string.IsNullOrEmpty(plan.RunType))
       {
         plan.RunType = RunTypeChooser.For(ticket.IssueType, (await config.LoadAsync(ct)).RequireValid()) ?? "";

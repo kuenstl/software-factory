@@ -60,6 +60,22 @@ public class PatchGuardTests
     Assert.Equal(GuardSeverity.Flag, Assert.Single(result.Findings).Severity);
   }
 
+  [Theory]
+  [InlineData("Thread.Sleep(500);")]
+  [InlineData("await Task.Delay(100);")]
+  [InlineData("time.sleep(1)")]
+  public void Check_WhenATestGainsAWait_ShouldFlagWithoutRejecting(string line)
+  {
+    var result = PatchGuard.Check(Diff(TestFile, [line]), RunType());
+
+    Assert.False(result.Rejected);
+    Assert.Equal($"adds a wait in {TestFile}", Assert.Single(result.Findings, f => f.Severity == GuardSeverity.Flag).Reason);
+  }
+
+  [Fact]
+  public void Check_WhenProductionCodeWaits_ShouldFindNothing() =>
+    Assert.Empty(PatchGuard.Check(Diff("src/Acme.Thermostat/Poller.cs", ["await Task.Delay(100);"]), RunType()).Findings);
+
   [Fact]
   public void Check_WhenThePatchIsLargerThanTheLimit_ShouldReject() =>
     Assert.Contains(PatchGuard.Check(Diff("src/A.cs", ["a", "b", "c"]), RunType(maxPatchLines: 2)).Findings, f => f.Reason == "changes 3 lines; the limit for implement-ticket is 2");

@@ -8,7 +8,7 @@ namespace Factory.Web.Hosting;
 public sealed record PlanStart(ImplementationPlan Plan, PlanOutcome Start);
 
 /// <summary>
-/// Approving a plan starts its run (REQ-003 AC1, ADR-0049): the person decides once, the factory picks
+/// Approving a plan starts its run (REQ-003 AC1, ADR-0051): the person decides once, the factory picks
 /// the run type from the plan, the default prompt version and the first executor. A refused start leaves
 /// the plan approved, so <see cref="StartAsync"/> can try again.
 /// </summary>

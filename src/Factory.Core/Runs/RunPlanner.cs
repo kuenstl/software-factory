@@ -110,7 +110,7 @@ public static class RunPlanner
   /// <summary>
   /// Names the experiment groups once the runs have ids: two or more versions of one ticket (REQ-003 business rule).
   /// <paramref name="earlier"/> are runs started before of the same run type and night, not in a group yet: a new
-  /// version joins them, so the Prompt lab compares a version with the run a plan's approval started (ADR-0049).
+  /// version joins them, so the Prompt lab compares a version with the run a plan's approval started (ADR-0051).
   /// </summary>
   public static void GroupExperiments(IReadOnlyList<Run> runs, IReadOnlyList<Run>? earlier = null)
   {

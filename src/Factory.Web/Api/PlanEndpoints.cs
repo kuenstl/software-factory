@@ -62,7 +62,7 @@ internal static class PlanEndpoints
     group.MapPut("/{id:int}/run-type", async (int id, PlanRunTypeRequest request, HttpContext context, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
       await DtoAsync(await planning.SetRunTypeAsync(id, request.RunType, FactoryApi.UserOf(context), ct), planning, config, ct));
 
-    // Approving starts the plan's run at once (REQ-003 AC1, ADR-0049); a refused start leaves the plan approved.
+    // Approving starts the plan's run at once (REQ-003 AC1, ADR-0051); a refused start leaves the plan approved.
     group.MapPost("/{id:int}/approve", async (int id, HttpContext context, PlanApprovalService approval, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
     {
       var started = await approval.ApproveAndStartAsync(id, FactoryApi.UserOf(context), ct);

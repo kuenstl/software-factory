@@ -92,6 +92,11 @@ public static partial class PatchGuard
         findings.Add(new(GuardSeverity.Reject, $"adds a skip or ignore in {file.Path}"));
       }
 
+      if (file.Added.Any(l => Wait().IsMatch(l)))
+      {
+        findings.Add(new(GuardSeverity.Flag, $"adds a wait in {file.Path}"));
+      }
+
       var removedAsserts = file.Removed.Count(IsAssertion);
       var addedAsserts = file.Added.Count(IsAssertion);
       if (removedAsserts > addedAsserts)
@@ -156,6 +161,10 @@ public static partial class PatchGuard
 
   [GeneratedRegex(@"Skip\s*=|\[Ignore|\[Skip|\.Skip\(|@Ignore|@Disabled", RegexOptions.IgnoreCase)]
   private static partial Regex SkipOrIgnore();
+
+  // A wait in a test (REQ-012 AC10): it hides a race instead of testing it.
+  [GeneratedRegex(@"Thread\.Sleep\(|Task\.Delay\(|\bsleep\(|setTimeout\(|time\.sleep\(")]
+  private static partial Regex Wait();
 
   [GeneratedRegex(@"Assert\.|\.Should|Expect\(|Verify\(|\bassert\b")]
   private static partial Regex Assertion();

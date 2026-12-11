@@ -52,6 +52,20 @@ Feature: A night of the factory
     And Jira has a comment on ACME-101 linking the pull request
     And the audit log records the push, the pull request and the Jira comment by "factory"
 
+  @REQ-006
+  Scenario: A patch that changes a file the plan does not list names it
+    Given the approved plan of ACME-101 lists only src/Acme.Thermostat/Thermostat.cs
+    When I start ACME-101 with implement-ticket v2
+    And the scheduler ticks
+    Then the Implementation page shows 1 file outside the plan for the run: tests/Acme.Thermostat.Tests/ThermostatTests.cs
+    And the pull request description names tests/Acme.Thermostat.Tests/ThermostatTests.cs as outside the plan
+
+  @REQ-006
+  Scenario: A patch that stays inside its plan names no other file
+    When I start ACME-101 with implement-ticket v2
+    And the scheduler ticks
+    Then the Implementation page shows no file outside the plan for the run
+
   @REQ-012
   Scenario: A patch that skips a test is rejected and nothing is pushed
     When I start ACME-102 with implement-ticket v2

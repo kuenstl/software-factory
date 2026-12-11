@@ -34,6 +34,12 @@ public class Refinement
   /// <summary>Holdout set: one Gherkin <c>.feature</c> file per rule.</summary>
   public List<HiddenScenario> HiddenScenarios { get; set; } = [];
 
+  /// <summary>The developer says behaviour must not change (REQ-002 AC22): the hidden scenarios must pass today.</summary>
+  public bool Refactoring { get; set; }
+
+  /// <summary>The last run of the hidden scenarios on today's code (REQ-002 AC22, ADR-0050); <c>null</c> until someone checks.</summary>
+  public ScenarioCheck? ScenarioCheck { get; set; }
+
   /// <summary>
   /// Repository paths of the former plan step. Only older refinements have them; since
   /// ADR-0048 the Plan station's tasks name the files.
@@ -128,6 +134,35 @@ public class ChatMessage
 }
 
 /// <summary>A Gherkin feature file of the holdout set.</summary>
+/// <summary>The hidden scenarios of a draft run on a clean checkout of the mirror's head (ADR-0050).</summary>
+public class ScenarioCheck
+{
+  /// <summary>The commit the scenarios ran on.</summary>
+  public string Commit { get; set; } = "";
+
+  public DateTimeOffset At { get; set; }
+
+  /// <summary>Of the hidden scenarios that ran; a check of other scenarios no longer counts.</summary>
+  public string ScenariosHash { get; set; } = "";
+
+  public List<ScenarioCheckOutcome> Outcomes { get; set; } = [];
+}
+
+/// <summary>One hidden scenario on today's code.</summary>
+public class ScenarioCheckOutcome
+{
+  public string Feature { get; set; } = "";
+
+  public string Scenario { get; set; } = "";
+
+  public bool Passed { get; set; }
+
+  /// <summary>False when a step has no binding or nothing built: the scenario checked nothing.</summary>
+  public bool Ran { get; set; }
+
+  public string Message { get; set; } = "";
+}
+
 public class HiddenScenario
 {
   /// <summary>File name, e.g. <c>acme-101-night-mode.feature</c>.</summary>
@@ -181,6 +216,9 @@ public class RefinementAnswers
 
   /// <summary>How many rounds the agent asked in the current step (per rule in the Examples step).</summary>
   public int Rounds { get; set; }
+
+  /// <summary>Why the developer sent drafts back, oldest first (REQ-002 AC21, ADR-0049); every later prompt carries them.</summary>
+  public List<string> SentBack { get; set; } = [];
 }
 
 /// <summary>

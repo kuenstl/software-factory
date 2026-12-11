@@ -226,6 +226,24 @@ public sealed class NightRunnerTests
     Assert.DoesNotContain("- None", report);
   }
 
+  [Fact]
+  public void RunReportOf_WhenThePatchChangedFilesOutsideThePlan_ShouldNameThem()
+  {
+    var run = new Run { Id = 7, TicketKey = "ACME-101", RunType = "implement-ticket", PromptVersion = "v1", Executor = "fake", FactoryConfigCommit = "abc" };
+
+    var report = NightRunner.RunReportOf(run, new RunResult { UnplannedFiles = ["a.cs", "b.cs"] });
+
+    Assert.Contains("- Files outside the plan: 2 (`a.cs`, `b.cs`)", report);
+  }
+
+  [Fact]
+  public void RunReportOf_WhenThePatchStayedInsideThePlan_ShouldNotMentionIt()
+  {
+    var run = new Run { Id = 7, TicketKey = "ACME-101", RunType = "implement-ticket", PromptVersion = "v1", Executor = "fake", FactoryConfigCommit = "abc" };
+
+    Assert.DoesNotContain("outside the plan", NightRunner.RunReportOf(run, new RunResult()));
+  }
+
   private static ScenarioOutcome Outcome(string scenario, bool passed, bool ran = true) => new("acme-107.feature", scenario, passed, ran ? "" : "No binding for the step: the screen shows 0 h", ran);
 
   private static VerificationResult FailToPass(IReadOnlyList<ScenarioOutcome> before, IReadOnlyList<ScenarioOutcome> after, bool applied = true) =>

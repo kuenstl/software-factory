@@ -85,6 +85,14 @@ public class ReviewRulesTests
   }
 
   [Fact]
+  public void Agree_WhenThePassesAreNotEquallySure_ShouldKeepTheLowerConfidence()
+  {
+    var (kept, _) = ReviewRules.Agree([At(10) with { Confidence = FindingConfidence.Medium }], [At(11) with { Confidence = FindingConfidence.Low }]);
+
+    Assert.Equal(FindingConfidence.Low, Assert.Single(kept).Confidence);
+  }
+
+  [Fact]
   public void Agree_WhenOnlyOnePassReportsAFinding_ShouldDropAndCountIt()
   {
     var (kept, dropped) = ReviewRules.Agree([At(10), At(30)], [At(40)]);

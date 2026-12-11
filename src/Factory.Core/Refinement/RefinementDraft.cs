@@ -140,13 +140,20 @@ public static class RefinementDraft
   public static IReadOnlyList<ReadyCheck> DefinitionOfReady(Domain.Refinement refinement)
   {
     var rules = refinement.Answers.Rules;
-    return
+    List<ReadyCheck> checks =
     [
         new ReadyCheck("Why it matters is written", refinement.Answers.Why.Trim().Length > 0),
             new ReadyCheck("At least one rule", rules.Count > 0),
             new ReadyCheck("Every rule has an example", rules.Count > 0 && rules.All(r => r.Examples.Count > 0 && r.Examples.All(e => GherkinExamples.ParseExample(e) is not null))),
             new ReadyCheck("Every open question is answered", refinement.Answers.Clarifications.All(c => !c.IsOpen)),
         ];
+    // Only a check someone ran asks more (REQ-002 AC22, ADR-0050).
+    if (ScenarioChecks.Ready(refinement) is { } againstToday)
+    {
+      checks.Add(againstToday);
+    }
+
+    return checks;
   }
 
   /// <summary>The Jira comment written on approval: the spec and the sub-tasks, never a hidden scenario.</summary>

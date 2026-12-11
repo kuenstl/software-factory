@@ -43,7 +43,7 @@ public sealed class CopilotHunkReviewer(IAgentRuntime runtime, AgentOptions opti
       {{request.Instructions}}
 
       Answer with exactly one JSON object and nothing else:
-      {"tier": "high|medium|low", "categories": ["bug risk|missing tests|spec deviation"], "findings": [{"line": <line in the new file>, "severity": "info|minor|major|critical", "reason": "<one sentence>", "category": "bug risk|missing tests|spec deviation"}]}
+      {"tier": "high|medium|low", "categories": ["bug risk|missing tests|spec deviation"], "findings": [{"line": <line in the new file>, "severity": "info|minor|major|critical", "reason": "<one sentence>", "category": "bug risk|missing tests|spec deviation", "confidence": "high|medium|low"}]}
       Report no finding you cannot justify from the data below. Lines refer to the new file version.
 
       {{string.Join("\n\n", data)}}
@@ -82,7 +82,8 @@ public sealed class CopilotHunkReviewer(IAgentRuntime runtime, AgentOptions opti
             && level is not null && !string.IsNullOrWhiteSpace(reason))
           {
             var category = Text(f, "category") is { } c && ReviewCategories.All.Contains(c) ? c : ReviewCategories.BugRisk;
-            findings.Add(new ProposedFinding(number, level.Value, reason.Trim(), category));
+            var confidence = Enum<FindingConfidence>(f, "confidence") ?? FindingConfidence.Medium;
+            findings.Add(new ProposedFinding(number, level.Value, reason.Trim(), category, confidence));
           }
         }
       }
