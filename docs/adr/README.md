@@ -63,5 +63,6 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0054](0054-first-run-wizard-writes-settings-through-the-backend.md) | The first-run wizard writes a settings file through the backend's `setup` command | Accepted |
 | [ADR-0055](0055-github-issues-as-the-issue-tracker.md) | GitHub Issues as the issue tracker, with Jira-shaped keys | Accepted |
 | [ADR-0056](0056-github-token-from-the-github-cli.md) | The GitHub token from the GitHub CLI's sign-in | Accepted |
-| [ADR-0057](0057-first-run-wizard-asks-for-repository-urls-and-local-agent-logins.md) | The first-run wizard asks for repository addresses and uses the local agents' logins | Accepted |
-| [ADR-0058](0058-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted |
+| [ADR-0057](0057-the-factory-window-opens-the-wizard-by-navigation.md) | The factory's window opens the wizard through an address the app catches | Accepted |
+| [ADR-0058](0058-first-run-wizard-asks-for-repository-urls-and-local-agent-logins.md) | The first-run wizard asks for repository addresses and uses the local agents' logins | Accepted |
+| [ADR-0059](0059-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted |

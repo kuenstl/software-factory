@@ -21,6 +21,21 @@ public sealed class FirstRunSetupSteps : IDisposable
   private (int Exit, string Output, string Error) _save;
   private WebApplicationFactory<Program>? _app;
 
+  [Then("the app gives its factory window the function the UI's \"Switch to real mode\" calls")]
+  public void ThenTheWindowAndTheUiAgreeOnOpenSetup()
+  {
+    // A contract between Rust and TypeScript (REQ-017 AC5.6, ADR-0057): neither side's own tests see the other.
+    var app = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "setup.rs"));
+    var lib = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "lib.rs"));
+    var ui = File.ReadAllText(RepositoryRoot.Combine("ui", "src", "lib", "desktop.ts"));
+    Assert.Contains("window.factoryDesktop = Object.freeze({ openSetup: () => window.location.assign('/desktop/setup') });", app);
+    Assert.Contains("pub const SETUP_PATH: &str = \"/desktop/setup\";", app);
+    Assert.Contains(".initialization_script(setup::WINDOW_SCRIPT).on_navigation(", lib);
+    Assert.Contains("factoryDesktop?: DesktopApp;", ui);
+    Assert.Contains("openSetup(): void;", ui);
+    Assert.False(Directory.Exists(RepositoryRoot.Combine("ui", "src", "routes", "desktop")), "the UI must have no route at /desktop/setup");
+  }
+
   [Given("a desktop backend's data folder where nothing is set up")]
   public void GivenAFreshDataFolder() => Assert.Empty(_machine.Entries());
 

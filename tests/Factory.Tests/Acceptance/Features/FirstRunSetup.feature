@@ -74,6 +74,9 @@ Feature: First-run setup
     And the desktop backend starts with that data folder
     Then the health page names the mode "Production" and the Jira project "SHOP"
 
+  Scenario: The factory's window can open the wizard without the tray
+    Then the app gives its factory window the function the UI's "Switch to real mode" calls
+
   Scenario: One GitHub address is enough for the repository, its issues and its builds
     Given a desktop backend's data folder where nothing is set up
     When the wizard saves these settings:

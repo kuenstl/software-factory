@@ -117,7 +117,7 @@ public static class FactoryServiceCollectionExtensions
       }
       else
       {
-        // The installed Claude CLI and its login (ADR-0058): no key of the factory's to guard.
+        // The installed Claude CLI and its login (ADR-0059): no key of the factory's to guard.
         services.AddSingleton<ClaudeCliRuntime>();
       }
 

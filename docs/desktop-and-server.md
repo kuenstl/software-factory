@@ -125,7 +125,7 @@ On GNOME the tray icon needs the AppIndicator extension.
 
 The app shows its first-run wizard on its first start (an install that already has a factory
 database goes on as before), and again from the tray's **Set up…**. It has three steps
-(ADR-0057) and asks for addresses as a browser shows them, never for an API endpoint:
+(ADR-0058) and asks for addresses as a browser shows them, never for an API endpoint:
 
 1. **Where is your code?** One repository address, e.g. `https://github.com/kuenstl/software-factory`
    (GitHub, GitHub Enterprise Server: any other host with `owner/repo`) or a Bitbucket Data Center
@@ -136,7 +136,7 @@ database goes on as before), and again from the tray's **Set up…**. It has thr
 2. **Which agent?** The wizard finds the Copilot CLI and the Claude CLI on this machine and uses
    the login each already holds, so it asks for no key: for Copilot it saves the CLI's path as
    `Factory:Executors:CopilotSdk:CliPath` (the SDK shipped with the app drives that CLI); for
-   Claude it sets `Factory:Executors:Claude:Runtime=Cli` (ADR-0058). "Claude with an Anthropic API
+   Claude it sets `Factory:Executors:Claude:Runtime=Cli` (ADR-0059). "Claude with an Anthropic API
    key" stays as the third choice. Bitbucket asks here for the Jira and TeamCity addresses and the
    Jira project key; with GitHub, "Use other systems" offers them too.
 3. **Tokens, then start.** One password field per token the choices need (`github-token`, or

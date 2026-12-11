@@ -3,7 +3,7 @@ using Factory.Web.Hosting;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-017 AC5.2, ADR-0057: the repository address a person copies from the browser or from git.</summary>
+/// <summary>REQ-017 AC5.2, ADR-0058: the repository address a person copies from the browser or from git.</summary>
 public sealed class RepositoryUrlTests
 {
   [Theory]

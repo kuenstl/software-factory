@@ -481,6 +481,7 @@ and run from the .deb under Xvfb; Windows is built and tested in CI only.
 
 | App commands from a page: `Builder::invoke_handler(generate_handler![..])`, `#[tauri::command] async fn` taking `AppHandle` and `WebviewWindow` (its `label()`); `app.withGlobalTauri` exposes `window.__TAURI__.core.invoke` (first-run wizard, ADR-0054) | `tauri/src/app.rs`, `tauri-macros`, `tauri-utils/src/config.rs` (`with_global_tauri`) | yes: the wizard on Ubuntu 24.04 under Xvfb, demo to real mode |
 | Without an app ACL manifest, app commands are checked only for remote origins, and a remote origin needs an explicit `remote` capability: "remote content can never reach custom commands unless an explicit `remote` capability has been configured for them" (test `remote_origin_blocked_for_custom_commands_without_app_manifest`). Local is `tauri://localhost` or `http://tauri.localhost`; the backend's `http://127.0.0.1:<port>` is remote | `tauri/src/webview/mod.rs` (`is_local_url`, the IPC handler's ACL check) | from the source and its test; the app defines no capabilities, so the backend's UI cannot call the wizard's commands |
+| `WebviewWindowBuilder::initialization_script(script)` (main frame only, runs before the page's scripts on every top-level navigation, remote pages included) and `.on_navigation(|url| -> bool)` (`false` cancels the navigation) for "Switch to real mode" (ADR-0057). `AppHandle::run_on_main_thread` runs at once when called on the main thread (`tauri-runtime-wry` `send_user_message`), so the wizard opens from another thread instead | `tauri/src/webview/webview_window.rs`, `tauri-runtime-wry/src/lib.rs` | compiled; **UNVERIFIED** in a running WebKitGTK or WebView2 window |
 
 **UNVERIFIED:** that a backend started with these flags outlives the app on Windows (CI builds
 it but does not run the GUI), and the NSIS per-user install itself.
@@ -502,7 +503,7 @@ and, in Playwright, on a hand-written PDF.
 | `Paragraph.Descendants<Text>()`: `w:t` only, so `DeletedText` (`w:delText`) of a tracked deletion is not read; table paragraphs are body descendants | `DocumentFormat.OpenXml.xml` | yes: the deletion is left out, the table cell is read |
 | `OpenXmlPackageException`, `InvalidDataException` for a file that is not a Word package | — (caught as any exception) | yes: a damaged `.docx` and a zip without a Word document are refused |
 
-## Claude CLI and Copilot CLI detection (ADR-0057, ADR-0058)
+## Claude CLI and Copilot CLI detection (ADR-0058, ADR-0059)
 
 Checked by hand with Claude Code 2.1.345 (`claude --help`, `claude auth status`), 2026-12-11:
 

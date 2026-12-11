@@ -72,5 +72,6 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0054](../../adr/0054-first-run-wizard-writes-settings-through-the-backend.md) | The first-run wizard writes a settings file through the backend's `setup` command | Accepted | 2026-12-11 |
 | [ADR-0055](../../adr/0055-github-issues-as-the-issue-tracker.md) | GitHub Issues as the issue tracker, with Jira-shaped keys | Accepted | 2026-12-11 |
 | [ADR-0056](../../adr/0056-github-token-from-the-github-cli.md) | The GitHub token from the GitHub CLI's sign-in | Accepted | 2026-12-11 |
-| [ADR-0057](../../adr/0057-first-run-wizard-asks-for-repository-urls-and-local-agent-logins.md) | The first-run wizard asks for repository addresses and uses the local agents' logins | Accepted | 2026-12-11 |
-| [ADR-0058](../../adr/0058-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted | 2026-12-11 |
+| [ADR-0057](../../adr/0057-the-factory-window-opens-the-wizard-by-navigation.md) | The factory's window opens the wizard through an address the app catches | Accepted | 2026-12-11 |
+| [ADR-0058](../../adr/0058-first-run-wizard-asks-for-repository-urls-and-local-agent-logins.md) | The first-run wizard asks for repository addresses and uses the local agents' logins | Accepted | 2026-12-11 |
+| [ADR-0059](../../adr/0059-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted | 2026-12-11 |

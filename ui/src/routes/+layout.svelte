@@ -7,12 +7,15 @@
   import Icon from '#lib/components/Icon.svelte';
   import { areaKey, follow, type LiveState } from '#lib/live.ts';
   import { isCurrent, pageHref, stagePage } from '#lib/routes.ts';
+  import { desktopApp, offersRealMode } from '#lib/desktop.ts';
   import { onMount, type Snippet } from 'svelte';
   import type { LayoutData } from './$types';
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
   const total = $derived(data.overview?.items.length ?? 0);
+  // Inside the desktop app the demo badge offers the first-run wizard (REQ-017 AC5.6, ADR-0057).
+  const app = desktopApp();
 
   // Live updates (REQ-030): the counts and the open page read again what changed. Whenever the stream
   // opens, what changed before (while the page loaded, or while it was broken) is unknown, so
@@ -63,6 +66,9 @@
     <div class="sidebar-foot">
       {#if data.me?.mode === 'Demo'}
         <span class="mode" title="The issue tracker, source control and build server are in-memory fakes">Demo mode</span>
+      {/if}
+      {#if offersRealMode(data.me?.mode, app)}
+        <button type="button" class="switch-mode" id="switch-mode" onclick={() => app?.openSetup()}>Switch to real mode</button>
       {/if}
       {#if data.me}
         <span class="live state" class:filled={live === 'live'} id="live" role="status">{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</span>

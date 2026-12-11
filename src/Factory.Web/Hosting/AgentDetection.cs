@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Factory.Web.Hosting;
 
 /// <summary>
-/// An agent command-line tool on this machine, as the first-run wizard shows it (REQ-017 AC5.3, ADR-0057).
+/// An agent command-line tool on this machine, as the first-run wizard shows it (REQ-017 AC5.3, ADR-0058).
 /// The factory uses the login the tool already holds, so the wizard asks for no token or key.
 /// </summary>
 /// <param name="Executor"><c>copilot-sdk</c> or <c>claude</c>: the executor that would use it.</param>
