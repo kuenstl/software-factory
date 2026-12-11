@@ -3,7 +3,7 @@ using Factory.Web.Hosting;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-017 AC5.3, ADR-0056: finding the Copilot and Claude command-line tools and their logins.</summary>
+/// <summary>REQ-017 AC5.3, ADR-0057: finding the Copilot and Claude command-line tools and their logins.</summary>
 public sealed class AgentDetectionTests
 {
   private static AgentDetection With(Func<string, string?> find, Func<string, IReadOnlyList<string>, string?> run) => new(find, run);

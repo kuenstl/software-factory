@@ -170,8 +170,9 @@ function renderStart() {
 function renderTokens() {
   const list = $('tokens');
   list.replaceChildren();
-  // The Copilot token is optional (the CLI's login is used): it is shown only when one is stored.
-  for (const secret of report.secrets.filter((s) => s.required || s.stored)) {
+  // The Copilot token is optional (the CLI's login is used): it is shown only when one is stored. The GitHub
+  // token is optional too (the factory asks `gh auth token`, ADR-0056) but always offered, for a machine without gh.
+  for (const secret of report.secrets.filter((s) => s.required || s.stored || s.name === 'github-token')) {
     const item = document.createElement('li');
     const name = document.createElement('span');
     const code = document.createElement('code');

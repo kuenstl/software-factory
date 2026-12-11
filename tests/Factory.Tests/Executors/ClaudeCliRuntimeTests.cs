@@ -5,7 +5,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Executors;
 
-/// <summary>REQ-014 AC17, ADR-0057: the runtime that drives the installed Claude CLI, over recorded stream-json lines.</summary>
+/// <summary>REQ-014 AC17, ADR-0058: the runtime that drives the installed Claude CLI, over recorded stream-json lines.</summary>
 public sealed class ClaudeCliRuntimeTests
 {
   private static readonly AgentRequest Request = new("/work", "Fix the bug.", null);

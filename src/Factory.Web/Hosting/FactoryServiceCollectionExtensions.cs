@@ -117,7 +117,7 @@ public static class FactoryServiceCollectionExtensions
       }
       else
       {
-        // The installed Claude CLI and its login (ADR-0057): no key of the factory's to guard.
+        // The installed Claude CLI and its login (ADR-0058): no key of the factory's to guard.
         services.AddSingleton<ClaudeCliRuntime>();
       }
 
@@ -244,6 +244,11 @@ public static class FactoryServiceCollectionExtensions
         .RedactLoggedHeaders(_ => true);
       // GitHub issues as refinement context (REQ-037), with the same token.
       services.AddTransient<IGitHubIssues>(sp => new GitHubIssuesClient(GitHubHttp(sp), github));
+      if (github.TokenSource == GitHubTokenSource.GhCli)
+      {
+        // The token from the GitHub CLI's sign-in, else the stored one (REQ-039 AC8, ADR-0056).
+        DecorateSecretProvider(services, (sp, inner) => new GhCliSecretProvider(inner, github, sp.GetService<TimeProvider>() ?? TimeProvider.System));
+      }
     }
 
     if (factory.SourceControl == SourceControlSystem.GitHub)
@@ -274,6 +279,21 @@ public static class FactoryServiceCollectionExtensions
     services.AddBuildAgentExecutor(executor);
     return services;
   }
+  // Wraps the ISecretProvider registered so far, keeping how it is built.
+  private static void DecorateSecretProvider(IServiceCollection services, Func<IServiceProvider, ISecretProvider, ISecretProvider> wrap)
+  {
+    var registered = services.LastOrDefault(d => d.ServiceType == typeof(ISecretProvider));
+    if (registered is null)
+    {
+      return;
+    }
+
+    ISecretProvider Inner(IServiceProvider sp) =>
+      registered.ImplementationInstance as ISecretProvider
+      ?? (registered.ImplementationFactory is { } factory ? (ISecretProvider)factory(sp) : (ISecretProvider)ActivatorUtilities.CreateInstance(sp, registered.ImplementationType!));
+    services.Replace(ServiceDescriptor.Singleton(sp => wrap(sp, Inner(sp))));
+  }
+
 
   /// <summary>The workflow file the build-agent executor dispatches by default (github-actions/factory-ai-run.yml).</summary>
   public const string GitHubActionsWorkflow = "factory-ai-run.yml";

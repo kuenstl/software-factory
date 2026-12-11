@@ -11,7 +11,7 @@ internal static class OverviewEndpoints
   public static void MapOverviewEndpoints(this RouteGroupBuilder api)
   {
     api.MapGet("/me", (HttpContext context, IOptions<FactoryOptions> options) =>
-      new MeDto(FactoryApi.UserOf(context), options.Value.Mode.ToString()));
+      new MeDto(FactoryApi.UserOf(context), options.Value.Mode.ToString(), options.Value.IssueTracker.ToString()));
 
     api.MapGet("/overview", async (AttentionSource attention, TicketQueries tickets, CancellationToken ct) =>
     {

@@ -7,7 +7,7 @@ using Factory.Executors.Copilot;
 namespace Factory.Executors.Claude;
 
 /// <summary>
-/// The agent runtime backed by the installed Claude CLI (ADR-0057): <c>claude -p</c> in the run's
+/// The agent runtime backed by the installed Claude CLI (ADR-0058): <c>claude -p</c> in the run's
 /// workspace, with the login the CLI already holds, so the factory stores no Anthropic API key. The
 /// CLI runs its own tools, but the factory decides every one of them: the CLI asks over its
 /// stream-json channel before it uses a tool (<c>--permission-prompt-tool stdio</c>), the runtime maps

@@ -1,4 +1,4 @@
-# ADR-0057: Claude on the installed CLI, with the login it holds
+# ADR-0058: Claude on the installed CLI, with the login it holds
 
 - **Status:** Accepted
 - **Date:** 2026-12-11

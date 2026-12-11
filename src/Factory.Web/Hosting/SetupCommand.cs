@@ -175,7 +175,7 @@ public static class SetupCommand
   }
 
   /// <summary>
-  /// Fills in what the repository addresses name (ADR-0056): the system, the owner and name, the
+  /// Fills in what the repository addresses name (ADR-0057): the system, the owner and name, the
   /// addresses of GitHub or Bitbucket, and the systems that usually go with it (GitHub: its Issues and
   /// Actions; Bitbucket: Jira and TeamCity). A field the wizard sets itself wins over these defaults.
   /// Call only for settings <see cref="Validate"/> accepted.

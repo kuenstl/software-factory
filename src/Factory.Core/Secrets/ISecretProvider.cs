@@ -24,8 +24,8 @@ public sealed class SecretUnreadableException(string name, string reason, Except
 }
 
 /// <summary>A secret is missing. The message names the secret, never a value.</summary>
-public sealed class SecretNotFoundException(string name)
-  : Exception($"Secret '{name}' is not configured")
+public sealed class SecretNotFoundException(string name, string? hint = null)
+  : Exception($"Secret '{name}' is not configured" + (hint is null ? "" : $": {hint}"))
 {
   public string SecretName { get; } = name;
 }

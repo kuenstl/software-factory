@@ -142,4 +142,4 @@ Feature: First-run setup
       | sourceControl |                                                           |
       | buildServer   |                                                           |
       | executor      | a Claude CLI login (run `claude auth login`)              |
-      | tokens        | token github-token                                        |
+      | tokens        |                                                           |

@@ -125,7 +125,7 @@ On GNOME the tray icon needs the AppIndicator extension.
 
 The app shows its first-run wizard on its first start (an install that already has a factory
 database goes on as before), and again from the tray's **Set up…**. It has three steps
-(ADR-0056) and asks for addresses as a browser shows them, never for an API endpoint:
+(ADR-0057) and asks for addresses as a browser shows them, never for an API endpoint:
 
 1. **Where is your code?** One repository address, e.g. `https://github.com/kuenstl/software-factory`
    (GitHub, GitHub Enterprise Server: any other host with `owner/repo`) or a Bitbucket Data Center
@@ -136,13 +136,15 @@ database goes on as before), and again from the tray's **Set up…**. It has thr
 2. **Which agent?** The wizard finds the Copilot CLI and the Claude CLI on this machine and uses
    the login each already holds, so it asks for no key: for Copilot it saves the CLI's path as
    `Factory:Executors:CopilotSdk:CliPath` (the SDK shipped with the app drives that CLI); for
-   Claude it sets `Factory:Executors:Claude:Runtime=Cli` (ADR-0057). "Claude with an Anthropic API
+   Claude it sets `Factory:Executors:Claude:Runtime=Cli` (ADR-0058). "Claude with an Anthropic API
    key" stays as the third choice. Bitbucket asks here for the Jira and TeamCity addresses and the
    Jira project key; with GitHub, "Use other systems" offers them too.
 3. **Tokens, then start.** One password field per token the choices need (`github-token`, or
    `bitbucket-token`, `jira-token`, `teamcity-token`; `anthropic-api-key` only for the API-key
    Claude). They go to the protected store, never into a file or onto a command line. One
    `github-token` serves GitHub Issues, the repository and Actions.
+   If you are signed in with the GitHub CLI (`gh auth login`), you can leave `github-token`
+   empty: the backend asks `gh auth token` for it (ADR-0056).
 
 That last step also lists what real mode still needs, the same list the backend would refuse to
 start with, and offers "Start in real mode" once nothing is missing. It warns about settings an
@@ -159,6 +161,13 @@ dotnet run --project src/Factory.Web -- setup check --Factory:Hosting=Desktop --
 ```
 
 ### By hand
+
+With GitHub (issues, repository or Actions), sign in with the GitHub CLI first and skip
+`github-token`: by default (`"GitHub": { "TokenSource": "GhCli" }`) the backend takes the token
+from `gh auth token --hostname <host>` and falls back to a stored `github-token`. Set
+`"TokenSource": "Store"` to use only the stored token (a server does, ADR-0056). Where the token
+came from shows on the health page, never the token. The `gh` token usually has wider scopes
+than a fine-grained token (RISK-013).
 
 Store the tokens first. Each value is read from standard input, never from an argument:
 

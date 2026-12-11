@@ -136,6 +136,33 @@ public class ConnectorWiringTests
     Assert.Contains($"{key} must be an absolute https:// URL", error.Message);
   }
 
+  [Fact]
+  public void AddFactoryConnectors_WhenGitHubIsUsed_ShouldTakeTheTokenFromTheGitHubCliByDefault()
+  {
+    // REQ-039 AC8, ADR-0056: gh's sign-in first; the stored token behind it.
+    using var services = BuildWithMirror(GitHubSettings());
+
+    Assert.IsType<GhCliSecretProvider>(services.GetRequiredService<ISecretProvider>());
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenTheTokenSourceIsTheStore_ShouldNotAskTheGitHubCli()
+  {
+    var settings = GitHubSettings();
+    settings["Factory:GitHub:TokenSource"] = "Store";
+    using var services = BuildWithMirror(settings);
+
+    Assert.IsType<StaticSecrets>(services.GetRequiredService<ISecretProvider>());
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenGitHubIsNotUsed_ShouldLeaveTheSecretProviderAlone()
+  {
+    using var services = Build(HttpsSettings());
+
+    Assert.IsType<StaticSecrets>(services.GetRequiredService<ISecretProvider>());
+  }
+
   private static Dictionary<string, string?> ActionsSettings() => new()
   {
     ["Factory:BuildServer"] = "GitHubActions",

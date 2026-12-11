@@ -1,4 +1,4 @@
-# ADR-0056: The first-run wizard asks for repository addresses and uses the local agents' logins
+# ADR-0057: The first-run wizard asks for repository addresses and uses the local agents' logins
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
@@ -30,7 +30,7 @@ easy to get wrong (`https://github.com/o/r` is not the API address).
 - **The agents' own logins.** `setup check` reports the Copilot CLI and the Claude CLI found on
   the PATH (`AgentDetection`: `--version`, and `claude auth status` for the login). Copilot: the
   wizard saves the CLI's path as `Factory:Executors:CopilotSdk:CliPath`; the SDK shipped with the app
-  already drives that CLI and, without a stored token, its signed-in user. Claude: ADR-0057. The
+  already drives that CLI and, without a stored token, its signed-in user. Claude: ADR-0058. The
   `copilot-token` stays optional and is shown only when stored. A chosen CLI that is missing, or a Claude CLI
   that is not signed in, is listed as missing in the check.
 - **Three steps:** repository, agent (with the Jira and TeamCity addresses when they are needed),

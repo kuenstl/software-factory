@@ -63,7 +63,10 @@ $settings = '--Factory:Hosting=Server', "--Factory:DataDirectory=$env:ProgramDat
 '<jira token>' | & $exe secrets set jira-token @settings
 ```
 
-The same for `bitbucket-token` (or `github-token`) and `copilot-token`. Then add `Mode`,
+The same for `bitbucket-token` (or `github-token`) and `copilot-token`. The installer sets
+`Factory:GitHub:TokenSource` to `Store`: the service account has no GitHub CLI sign-in, so a
+GitHub token must be stored (a fine-grained token with `Contents`, `Pull requests` and `Issues`;
+REQ-039, ADR-0056). Then add `Mode`,
 the system URLs and the repository to `appsettings.Production.json` as in
 [desktop-and-server.md](desktop-and-server.md#starting-real-mode-req-031), with
 `"Hosting": "Server"`, and restart the service (`Restart-Service SoftwareFactory`). A setup

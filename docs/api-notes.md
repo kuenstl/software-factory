@@ -181,6 +181,16 @@ Gaps:
 - **UNVERIFIED:** the issue `type` field needs issue types to be set up for the organization;
   without it the type falls back to `Bug` for a `bug` label, else empty.
 - The fine-grained permission is `Issues` (read and write), as for REQ-037 above.
+- Acceptance criteria (REQ-039 AC4) are read from the `body` Markdown, not from an API field: the list items under the configured heading.
+
+### The GitHub CLI's token (`GhCliSecretProvider`, REQ-039, ADR-0056)
+
+`gh auth token [--hostname HOST] [--user USER]` "outputs the authentication token for an account on a
+given GitHub host" (`gh auth token --help`, GitHub CLI; checked on the installed CLI on 2026-12-11).
+The factory runs it without a shell, with `GH_PROMPT_DISABLED=1` and a 10 s limit, and takes a
+non-zero exit or an answer with white space as "no sign-in".
+- **UNVERIFIED:** that the OAuth token `gh auth login` stores is accepted for REST calls and as the
+  password of git over HTTPS as a personal access token is (not tried against a live GitHub).
 
 ## GitHub Actions — REST API (`GitHubActionsClient`, REQ-033)
 
@@ -492,7 +502,7 @@ and, in Playwright, on a hand-written PDF.
 | `Paragraph.Descendants<Text>()`: `w:t` only, so `DeletedText` (`w:delText`) of a tracked deletion is not read; table paragraphs are body descendants | `DocumentFormat.OpenXml.xml` | yes: the deletion is left out, the table cell is read |
 | `OpenXmlPackageException`, `InvalidDataException` for a file that is not a Word package | — (caught as any exception) | yes: a damaged `.docx` and a zip without a Word document are refused |
 
-## Claude CLI and Copilot CLI detection (ADR-0056, ADR-0057)
+## Claude CLI and Copilot CLI detection (ADR-0057, ADR-0058)
 
 Checked by hand with Claude Code 2.1.345 (`claude --help`, `claude auth status`), 2026-12-11:
 
