@@ -92,7 +92,7 @@
         <p class="empty-line">No approved plan yet. <a href="{base()}/plan">Plan a ticket</a> first.</p>
       {/if}
       {#each planner.approvedPlans as ticket (ticket.key)}
-        <label class="choice">
+        <label class="check-row">
           <input type="checkbox" checked={tickets.has(ticket.key)} onchange={(e) => toggle(tickets, ticket.key, e.currentTarget.checked)} />
           <span class="mono">{ticket.key}</span> {ticket.summary}
         </label>
@@ -109,7 +109,7 @@
     <fieldset>
       <legend>Prompt versions</legend>
       {#each runType?.promptVersions ?? [] as version (version)}
-        <label class="choice">
+        <label class="check-row">
           <input type="checkbox" checked={versions.has(version)} onchange={(e) => toggle(versions, version, e.currentTarget.checked)} />
           <span class="mono">{version}</span>
         </label>
