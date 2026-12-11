@@ -21,11 +21,12 @@ public sealed class CopilotHunkReviewer(IAgentRuntime runtime, AgentOptions opti
 
   public async Task<HunkReview> ReviewAsync(HunkReviewRequest request, CancellationToken ct = default)
   {
-    var host = new CollectingHost(new ToolPolicy(workingDirectory, NoTools));
+    var policy = new ToolPolicy(workingDirectory, NoTools);
+    var host = new CollectingHost(policy);
     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
     timeout.CancelAfter(NoTools.Budget.Timeout);
     var model = request.Pass == 2 ? options.ReviewSecondPassModel ?? options.Model : options.Model;
-    await runtime.RunAsync(new AgentRequest(workingDirectory, Prompt(request), model), host, timeout.Token);
+    await runtime.RunAsync(new AgentRequest(workingDirectory, Prompt(request), model, policy.Kinds), host, timeout.Token);
     return Parse(host.LastMessage);
   }
 

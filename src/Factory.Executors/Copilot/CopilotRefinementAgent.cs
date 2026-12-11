@@ -21,10 +21,11 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
 
   public async Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)
   {
-    var host = new CollectingHost(new ToolPolicy(sourceRepository, ReadOnly));
+    var policy = new ToolPolicy(sourceRepository, ReadOnly);
+    var host = new CollectingHost(policy);
     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
     timeout.CancelAfter(ReadOnly.Budget.Timeout);
-    await runtime.RunAsync(new AgentRequest(sourceRepository, Prompt(prompt), options.Model), host, timeout.Token);
+    await runtime.RunAsync(new AgentRequest(sourceRepository, Prompt(prompt), options.Model, policy.Kinds), host, timeout.Token);
     return Parse(host.LastMessage, prompt);
   }
 

@@ -165,6 +165,51 @@ public sealed class ClaudeCliRuntimeTests
   }
 
   [Fact]
+  public void Arguments_WhenThePolicyAllowsOnlyReading_ShouldOfferNoBashAndNoWriteTools()
+  {
+    var arguments = ClaudeCliRuntime.Arguments(new ClaudeOptions(), null, new HashSet<ToolKind> { ToolKind.Read });
+
+    Assert.Equal(["--tools", "Read,Glob,Grep,LS"], arguments.SkipWhile(a => a != "--tools").Take(2));
+  }
+
+  [Fact]
+  public void ToolsFor_WhenThePolicyAllowsNothingOrEverything_ShouldOfferNoneOrAll()
+  {
+    Assert.Equal("", ClaudeCliRuntime.ToolsFor(new HashSet<ToolKind>()));
+    Assert.Equal(ClaudeCliRuntime.Tools, ClaudeCliRuntime.ToolsFor(null));
+    Assert.Equal(
+      ClaudeCliRuntime.Tools.Split(',').Order(),
+      ClaudeCliRuntime.ToolsFor(new HashSet<ToolKind> { ToolKind.Read, ToolKind.Write, ToolKind.Shell }).Split(',').Order());
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenThePolicyAllowsOnlyReading_ShouldStartTheCliWithoutBash()
+  {
+    if (OperatingSystem.IsWindows())
+    {
+      return;
+    }
+
+    using var folder = new TempDirectory();
+    var script = Path.Combine(folder.Path, "claude");
+    var seen = Path.Combine(folder.Path, "seen.txt");
+    await File.WriteAllTextAsync(script, $$$"""
+      #!/bin/sh
+      echo "$*" > '{{{seen}}}'
+      read prompt
+      echo '{"type":"result","subtype":"success","is_error":false,"usage":{"input_tokens":1,"output_tokens":2}}'
+      """);
+    File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+    var request = new AgentRequest(folder.Path, "go", null, new HashSet<ToolKind> { ToolKind.Read });
+    await new ClaudeCliRuntime(new ClaudeOptions { CliPath = script }).RunAsync(request, new StubHost(_ => ToolDecision.Allow("ok")), CancellationToken.None);
+
+    var arguments = await File.ReadAllTextAsync(seen);
+    Assert.Contains("--tools Read,Glob,Grep,LS", arguments);
+    Assert.DoesNotContain("Bash", arguments);
+  }
+
+  [Fact]
   public async Task RunAsync_WhenTheCliIsAScript_ShouldRunItInTheWorkspaceWithoutSecretsInItsEnvironment()
   {
     if (OperatingSystem.IsWindows())

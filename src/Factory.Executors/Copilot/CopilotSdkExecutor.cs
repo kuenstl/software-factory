@@ -30,7 +30,8 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     var manifest = bundle.Manifest;
     await PrepareWorkspaceAsync(bundle, workspace, ct);
 
-    var host = new Host(new ToolPolicy(workspace.Path, manifest), manifest.Budget, time);
+    var policy = new ToolPolicy(workspace.Path, manifest);
+    var host = new Host(policy, manifest.Budget, time);
     using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
     stop.CancelAfter(manifest.Budget.Timeout);
     host.OverBudget += stop.Cancel;
@@ -39,7 +40,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     var status = ExecutionStatus.Succeeded;
     try
     {
-      await runtime.RunAsync(new AgentRequest(workspace.Path, bundle.Prompt + RunReportFile.Protocol, model), host, stop.Token);
+      await runtime.RunAsync(new AgentRequest(workspace.Path, bundle.Prompt + RunReportFile.Protocol, model, policy.Kinds), host, stop.Token);
     }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
     {
