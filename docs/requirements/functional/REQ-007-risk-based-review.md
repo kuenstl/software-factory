@@ -23,6 +23,7 @@ As a reviewer, I want factory pull requests split into hunks sorted by risk with
 11. The review runs after the pull request is opened (REQ-005 AC4) and again on "Run AI review again" (REQ-026 AC15). A new review replaces the open findings of the pull request; accepted, dismissed and posted findings stay.
 12. "Post accepted findings" posts every accepted finding not yet posted as one line comment `<Severity>: <reason>` with the tier and category, through the audited outbound write path on behalf of the user, and marks it posted.
 13. `autoPost` in `risk-zones.yaml` lists tiers whose kept findings are posted right after the review, by `factory`. It is empty by default.
+14. Each finding carries the reviewer's confidence (high, medium or low). The review board hides open low-confidence findings by default and says how many it hides; one switch shows them. The review skills include security (`factory/review/skills/security.md`) and performance (`performance.md`) next to C#.
 
 ### Business rules
 
@@ -31,7 +32,7 @@ As a reviewer, I want factory pull requests split into hunks sorted by risk with
 - Review diffs are read like the patch guard reads them: git's quoted paths and paths with spaces name the right file.
 - Change size (changed lines) and test changes ("changes tests", or "no test changed in this pull request" for production code) are shown as signals and order hunks within a tier.
 - Hunks are sorted by tier (high first), then by kept findings, then by changed lines, then by path.
-- Two findings agree when both passes report them on the same file within 2 lines of each other. The kept finding has the lower of the two severities and the first pass's reason and category. A finding only one pass reports is dropped and counted.
+- Two findings agree when both passes report them on the same file within 2 lines of each other. The kept finding has the lower of the two severities, the lower of the two confidences, and the first pass's reason and category. A reviewer answer without a confidence counts as medium. A finding only one pass reports is dropped and counted.
 - The reviewer's classification categories are bug risk, missing tests and spec deviation. The reviewer's tier of a hunk is the higher of the two passes' tiers; its categories are those of the kept findings plus those both passes named.
 
 ### Out of scope

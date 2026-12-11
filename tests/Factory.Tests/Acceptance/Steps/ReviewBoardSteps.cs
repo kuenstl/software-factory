@@ -78,6 +78,15 @@ public sealed class ReviewBoardSteps(DemoContext demo)
     Assert.Equal(dropped, entry.Review!.DroppedFindings);
   }
 
+  [Then(@"^the (v\d) pull request shows its spec deviation with (\w+) confidence and its missing test with (\w+) confidence$")]
+  public async Task ThenFindingsShowTheirConfidence(string version, string deviation, string missingTest)
+  {
+    var entry = await EntryAsync(version);
+    var findings = (await ShownBoardAsync()).Single(e => e.PullRequestId == entry.PullRequest.Id).Findings;
+    Assert.Equal(Enum.Parse<FindingConfidence>(deviation, true), Assert.Single(findings, f => f.Category == ReviewCategories.SpecDeviation).Confidence);
+    Assert.Equal(Enum.Parse<FindingConfidence>(missingTest, true), Assert.Single(findings, f => f.Category == ReviewCategories.MissingTests).Confidence);
+  }
+
   [Then("every reviewer session got the hunk, its context, the spec section and the acceptance criteria")]
   public void ThenEverySessionGotItsData()
   {

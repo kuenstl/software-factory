@@ -334,9 +334,9 @@ public sealed record HunkDto(string FilePath, RiskTier Tier, string TierSource, 
 }
 
 /// <param name="HunkIndex">Index into the review's hunks; outside them for a finding of an earlier review.</param>
-public sealed record FindingDto(int Id, int HunkIndex, string FilePath, int Line, FindingSeverity Severity, string Reason, string Category, FindingStatus Status)
+public sealed record FindingDto(int Id, int HunkIndex, string FilePath, int Line, FindingSeverity Severity, string Reason, string Category, FindingStatus Status, FindingConfidence Confidence)
 {
-  public static FindingDto From(ReviewFinding f) => new(f.Id, f.HunkIndex, f.FilePath, f.Line, f.Severity, f.Reason, f.Category, f.Status);
+  public static FindingDto From(ReviewFinding f) => new(f.Id, f.HunkIndex, f.FilePath, f.Line, f.Severity, f.Reason, f.Category, f.Status, f.Confidence);
 }
 
 public sealed record DecisionRequest(bool Accept);

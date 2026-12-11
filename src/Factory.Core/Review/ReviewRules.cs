@@ -69,7 +69,7 @@ public static partial class ReviewRules
 
   /// <summary>
   /// Findings both passes report on the same file within <see cref="AgreementDistance"/> lines.
-  /// The kept one has the lower severity and the first pass's reason.
+  /// The kept one has the lower severity, the lower confidence and the first pass's reason.
   /// </summary>
   public static (IReadOnlyList<ProposedFinding> Kept, int Dropped) Agree(IReadOnlyList<ProposedFinding> first, IReadOnlyList<ProposedFinding> second)
   {
@@ -84,7 +84,11 @@ public static partial class ReviewRules
       }
 
       unmatched.Remove(match);
-      kept.Add(finding with { Severity = (FindingSeverity)Math.Min((int)finding.Severity, (int)match.Severity) });
+      kept.Add(finding with
+      {
+        Severity = (FindingSeverity)Math.Min((int)finding.Severity, (int)match.Severity),
+        Confidence = (FindingConfidence)Math.Min((int)finding.Confidence, (int)match.Confidence),
+      });
     }
 
     return (kept, first.Count + second.Count - 2 * kept.Count);

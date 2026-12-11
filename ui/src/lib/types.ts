@@ -421,6 +421,9 @@ export interface PlanRunsResponse {
 
 export type RiskTier = 'Low' | 'Medium' | 'High';
 export type FindingSeverity = 'Info' | 'Minor' | 'Major' | 'Critical';
+
+/** How sure the reviewer is of a finding (REQ-007 AC14). */
+export type FindingConfidence = 'Low' | 'Medium' | 'High';
 export type FindingStatus = 'Open' | 'Accepted' | 'Dismissed' | 'Posted';
 
 /** An open factory pull request on the review board; `review` is null until it was reviewed. */
@@ -468,4 +471,6 @@ export interface Finding {
   reason: string;
   category: string;
   status: FindingStatus;
+  /** The lower of the two reviewer passes' confidences. */
+  confidence: FindingConfidence;
 }

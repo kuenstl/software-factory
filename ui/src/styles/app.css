@@ -935,6 +935,7 @@ li.chosen > .pr-row .pr-id { color: var(--accent-text); font-weight: 600; }
 /* Token colours use :is(.diff, .code-block) so they also win over `.diff mark { color: inherit }`. */
 
 .review-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.review-tools .low-confidence { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--muted); font-size: var(--text-sm); cursor: pointer; }
 .segmented { display: inline-flex; gap: 0.25rem; }
 .shortcuts summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
 .shortcuts dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; margin: 0.5rem 0 0; font-size: var(--text-sm); }

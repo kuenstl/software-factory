@@ -1,5 +1,6 @@
 <!-- One kept finding with its decision (REQ-007 AC5, REQ-026 AC3, AC12). The reason is reviewer output: text only. -->
 <script lang="ts">
+  import { confidenceText } from '#lib/review-confidence.ts';
   import type { Finding } from '#lib/types.ts';
 
   let {
@@ -23,7 +24,7 @@
   <span class="severity sev-{finding.severity.toLowerCase()}">{finding.severity}</span>
   <span class="reason">
     {#if showLine}<span class="mono">line {finding.line}</span>{/if}
-    {finding.reason} <span class="detail">{finding.category}</span>
+    {finding.reason} <span class="detail">{finding.category}{confidenceText(finding) ? ` · ${confidenceText(finding)}` : ''}</span>
   </span>
   <span class="decision">
     {#if finding.status === 'Posted'}
