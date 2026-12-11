@@ -35,7 +35,7 @@ Feature: Web UI
 
   Scenario: The UI is the only UI
     Then the backend has no pages of its own
-    And ui/src/routes has the pages /, /refinement, /runs, /implementation, /review, /stations, /metrics, /health and /audit
+    And ui/src/routes has the pages /, /refinement, /runs, /implementation, /review, /metrics, /health and /audit
 
   Scenario: Every page of the UI has an end-to-end test
     Then every page under ui/src/routes is opened by a spec under ui/e2e

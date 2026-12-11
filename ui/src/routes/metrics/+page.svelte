@@ -7,6 +7,7 @@
   // Team numbers of the factory (REQ-035): every speed number has a quality partner.
   let { data }: { data: PageData } = $props();
   const m = $derived(data.metrics);
+  const report = $derived(data.report);
   const tokens = (n: number | null) => (n === null ? '–' : thousands(n));
 </script>
 
@@ -34,7 +35,7 @@
           <tr>
             <td class="metric">Median lead time</td>
             <td class="num" data-label="Value">{m.leadTime.medianLead ?? '–'}</td>
-            <td data-label="Counted">From refinement start to AI review, {plural(m.leadTime.runs, 'finished run')}. <a href={pageHref('stations', base())}>Station times</a></td>
+            <td data-label="Counted">From refinement start to AI review, {plural(m.leadTime.runs, 'finished run')}. <a href="#stations">Station times</a></td>
           </tr>
           <tr>
             <td class="metric">Flow efficiency</td>
@@ -54,6 +55,69 @@
         </tbody>
       </table>
     </div>
+  </section>
+
+  <section id="stations" aria-labelledby="stations-heading">
+    <h2 id="stations-heading">Station times</h2>
+    <p class="detail">Where a ticket's time goes, from refinement to review: waiting and working per station, and the bottleneck.</p>
+    {#if report.flows.length === 0}
+      <p class="panel empty-line">No finished runs yet. Station times appear once a run from an approved refinement has finished.</p>
+    {:else}
+      <h3 id="station-list-heading">Stations</h3>
+      <div class="table-wrap">
+        <table class="table stack" id="station-list">
+          <thead><tr><th>Station</th><th class="num">Runs</th><th class="num">Median wait</th><th class="num">Median work</th><th class="num">Median lead time</th></tr></thead>
+          <tbody>
+            {#each report.stations as station (station.station)}
+              <tr data-station={station.station}>
+                <td>
+                  {station.station}
+                  {#if station.station === report.bottleneck}
+                    <span class="state bad">Bottleneck</span>
+                  {/if}
+                </td>
+                <td class="num" data-label="Runs">{station.runs}</td>
+                <td class="num" data-label="Median wait">{station.medianWait}</td>
+                <td class="num" data-label="Median work">{station.medianWork}</td>
+                <td class="num" data-label="Median lead time">{station.medianLead}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="flows-heading">Runs</h3>
+      <div class="table-wrap">
+        <table class="table stack" id="flows">
+          <thead>
+            <tr>
+              <th>Run</th><th>Ticket</th>
+              {#each report.stationOrder as station (station)}
+                <th class="num">{station}</th>
+              {/each}
+              <th class="num">Lead time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each report.flows as flow (flow.runId)}
+              <tr>
+                <td class="key">{flow.runId}</td>
+                <td class="key">{flow.ticketKey} <span class="detail">{flow.runType}</span></td>
+                {#each report.stationOrder as station (station)}
+                  {@const span = flow.stations.find((s) => s.station === station)}
+                  <td class="num" data-label={station} title={span ? `wait ${span.wait}, work ${span.work}` : ''}>{span ? span.lead : '–'}</td>
+                {/each}
+                <td class="num" data-label="Lead time">{flow.lead}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      <p class="detail">
+        Planning is all waiting: from approval until someone plans the run. Implementation waits for the night window or a free slot, then the executor works.
+        Verification covers the patch guard, verification and publishing. Review is the AI review; the time a person takes to decide is not recorded.
+      </p>
+    {/if}
   </section>
 
   <section aria-labelledby="autonomy-heading">
