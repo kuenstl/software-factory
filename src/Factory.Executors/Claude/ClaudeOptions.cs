@@ -2,7 +2,7 @@ using Factory.Executors.Copilot;
 
 namespace Factory.Executors.Claude;
 
-/// <summary>Which Claude runtime an enabled Claude executor uses (REQ-014 AC17, ADR-0059).</summary>
+/// <summary>Which Claude runtime an enabled Claude executor uses (REQ-014 AC17, ADR-0060).</summary>
 public enum ClaudeRuntimeKind
 {
   /// <summary>The installed <c>claude</c> command-line tool, headless, with the login it already holds.</summary>
@@ -12,7 +12,7 @@ public enum ClaudeRuntimeKind
   ApiKey,
 }
 
-/// <summary>The <c>Factory:Executors:Claude</c> configuration section (REQ-014 AC16, AC17, ADR-0039, ADR-0059).</summary>
+/// <summary>The <c>Factory:Executors:Claude</c> configuration section (REQ-014 AC16, AC17, ADR-0039, ADR-0060).</summary>
 public sealed class ClaudeOptions : AgentOptions
 {
   public const string Section = "Factory:Executors:Claude";
@@ -20,7 +20,7 @@ public sealed class ClaudeOptions : AgentOptions
   /// <summary>
   /// <see cref="ClaudeRuntimeKind.Cli"/> reuses the login of the installed Claude CLI and needs no key;
   /// <see cref="ClaudeRuntimeKind.ApiKey"/> needs <see cref="ApiKeySecret"/> stored. The default stays the
-  /// API key, so a configuration from before ADR-0059 runs as it did; the first-run wizard chooses the CLI.
+  /// API key, so a configuration from before ADR-0060 runs as it did; the first-run wizard chooses the CLI.
   /// </summary>
   public ClaudeRuntimeKind Runtime { get; set; } = ClaudeRuntimeKind.ApiKey;
 

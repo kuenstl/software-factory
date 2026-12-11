@@ -4,7 +4,7 @@ using Factory.Core;
 namespace Factory.Web.Hosting;
 
 /// <summary>
-/// A repository as a person copies it from the browser or from <c>git clone</c> (REQ-017 AC5.2, ADR-0058):
+/// A repository as a person copies it from the browser or from <c>git clone</c> (REQ-017 AC5.2, ADR-0059):
 /// the one address the first-run wizard asks for per repository. It names the system, the repository
 /// and the addresses of that system, so the wizard asks for no API endpoint.
 /// </summary>

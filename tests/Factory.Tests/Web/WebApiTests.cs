@@ -186,7 +186,7 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   [Fact]
   public async Task NewFeature_WhenStartedAndGivenContext_ShouldBeListedAndShowTheContextWithoutItsContent()
   {
-    var started = await SendAsync(HttpMethod.Post, "/api/refinements/new", new { summary = "Frost protection", description = "Keep pipes from freezing." });
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/new", new { idea = "Keep pipes from freezing." });
     var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
 
     var added = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/context", new { kind = "File", reference = "notes.md", content = "Pipes freeze at 0 °C." });
@@ -196,9 +196,31 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
 
     Assert.Equal(HttpStatusCode.OK, added.StatusCode);
     Assert.DoesNotContain("Pipes freeze", json);
-    Assert.Equal(("", "Frost protection", "Not in Jira yet", true), (view.Ticket.Key, view.Ticket.Summary, view.Ticket.JiraStatus, view.Refinement!.NewFeature));
+    // REQ-037 AC14: no name until the idea is accepted; the list shows the first message meanwhile.
+    Assert.Equal(("", "", "Not in Jira yet", true, ""), (view.Ticket.Key, view.Ticket.Summary, view.Ticket.JiraStatus, view.Refinement!.NewFeature, view.Refinement.FeatureName));
     Assert.Equal(("File notes.md", 21), (view.Refinement.Context[0].Label, view.Refinement.Context[0].Characters));
-    Assert.Contains(listed, f => f.Id == refinement.Id && f.Summary == "Frost protection");
+    Assert.Contains(listed, f => f.Id == refinement.Id && f.Summary == "Keep pipes from freezing.");
+  }
+
+  [Fact]
+  public async Task NewFeature_WhenTheIdeaIsAcceptedAndTheDraftRenamesIt_ShouldShowTheName()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/new", new { idea = "Keep pipes from freezing." });
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+    while (refinement.Step != RefinementStep.Done)
+    {
+      var replied = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/reply", new { answer = refinement.Suggestion });
+      refinement = (await replied.Content.ReadFromJsonAsync<ReplyResponse>(WebApiSteps.Json))!.Refinement;
+    }
+
+    var named = refinement.FeatureName;
+    var subTasks = refinement.SubTasks.Select(t => new { summary = t.Summary, description = t.Description });
+    var renamed = await SendAsync(HttpMethod.Put, $"/api/refinements/{refinement.Id}/draft", new { spec = refinement.Spec, subTasks, name = "Frost guard" });
+    var refused = await SendAsync(HttpMethod.Put, $"/api/refinements/{refinement.Id}/draft", new { spec = refinement.Spec, subTasks, name = " " });
+
+    Assert.Equal("Keep pipes from freezing", named);
+    Assert.Equal("Frost guard", (await renamed.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!.FeatureName);
+    Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
   }
 
   [Fact]

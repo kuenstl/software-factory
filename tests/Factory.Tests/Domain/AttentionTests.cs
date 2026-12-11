@@ -147,4 +147,14 @@ public class AttentionTests
       items.Select(i => (i.Kind, i.Detail, i.RefinementId!.Value)));
     Assert.All(items, i => Assert.Equal((Stage.Refine, "New", (string?)null), (i.Stage!.Value, i.Subject, i.TicketKey)));
   }
+
+  [Fact]
+  public void Collect_WhenANewFeatureHasNoNameYet_ShouldShowTheStartOfItsFirstMessage()
+  {
+    var feature = new Refinement { Id = 1, NewFeature = true, FeatureDescription = "Keep pipes from freezing.", State = RefinementState.Grilling };
+
+    var item = Assert.Single(Collect(refinements: [feature]));
+
+    Assert.Equal("Keep pipes from freezing.", item.Detail);
+  }
 }

@@ -503,7 +503,7 @@ and, in Playwright, on a hand-written PDF.
 | `Paragraph.Descendants<Text>()`: `w:t` only, so `DeletedText` (`w:delText`) of a tracked deletion is not read; table paragraphs are body descendants | `DocumentFormat.OpenXml.xml` | yes: the deletion is left out, the table cell is read |
 | `OpenXmlPackageException`, `InvalidDataException` for a file that is not a Word package | — (caught as any exception) | yes: a damaged `.docx` and a zip without a Word document are refused |
 
-## Claude CLI and Copilot CLI detection (ADR-0058, ADR-0059)
+## Claude CLI and Copilot CLI detection (ADR-0059, ADR-0060)
 
 Checked by hand with Claude Code 2.1.345 (`claude --help`, `claude auth status`), 2026-12-11:
 

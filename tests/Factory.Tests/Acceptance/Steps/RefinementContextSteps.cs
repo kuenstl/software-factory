@@ -65,12 +65,22 @@ public sealed partial class RefinementSteps
   [When("I start over")]
   public async Task WhenIStartOver() => _refinement = await Service.RestartAsync(_refinement!.Id, User);
 
-  [When("I start a new feature {string} described as {string}")]
-  public async Task WhenIStartANewFeature(string summary, string description)
+  [When("I start a new feature with {string}")]
+  public async Task WhenIStartANewFeature(string opening)
   {
     _issuesBefore = (await Jira.ListIssuesAsync("ACME")).Count;
-    _refinement = await Service.StartNewFeatureAsync(summary, description, User);
+    _refinement = await Service.StartNewFeatureAsync(opening, User);
   }
+
+  [Then("the new feature has no name yet")]
+  public void ThenTheNewFeatureHasNoName() => Assert.Equal("", _refinement!.FeatureSummary);
+
+  [Then("the new feature is named {string}")]
+  public void ThenTheNewFeatureIsNamed(string name) => Assert.Equal(name, _refinement!.FeatureSummary);
+
+  [When("I rename the new feature to {string} in the draft")]
+  public async Task WhenIRenameTheNewFeature(string name) =>
+    _refinement = await Service.UpdateDraftAsync(_refinement!.Id, _refinement.Spec, _refinement.SubTasks, name: name);
 
   [Then("the refinement has the context {string}")]
   public void ThenTheRefinementHasTheContext(string label) => Assert.Contains(label, _refinement!.Context.Select(RefinementContext.Label));
@@ -140,7 +150,7 @@ public sealed partial class RefinementSteps
   public async Task ThenTheNewStoryHasTheSpec(int subTasks)
   {
     var story = (await Jira.GetIssueAsync(_refinement!.TicketKey))!;
-    Assert.Contains("# Spec: Frost protection", story.Comments[^1].Body);
+    Assert.Contains($"# Spec: {story.Summary}", story.Comments[^1].Body);
     Assert.Equal(subTasks, (await Jira.ListIssuesAsync("ACME")).Count(i => i.ParentKey == story.Key));
   }
 
@@ -148,7 +158,7 @@ public sealed partial class RefinementSteps
   public async Task ThenTheNewStoryIsSynced()
   {
     var ticket = await demo.RequireApp().Services.GetRequiredService<TicketQueries>().FindAsync(_refinement!.TicketKey);
-    Assert.Equal("Frost protection", ticket!.Summary);
+    Assert.Equal(_refinement.FeatureSummary, ticket!.Summary);
     var stored = await Service.FindAsync(_refinement.TicketKey);
     Assert.Equal((RefinementState.Approved, _refinement.Id), (stored!.State, stored.Id));
   }
@@ -167,7 +177,7 @@ public sealed partial class RefinementSteps
   // REQ-037 AC12.
   [Then(@"^the agent's first turn says it added Jira (ACME-\d+)$")]
   public void ThenTheFirstTurnSaysItAdded(string key) =>
-    Assert.StartsWith($"I added Jira {key} to the context.", _refinement!.Messages[0].Text);
+    Assert.StartsWith($"I added Jira {key} to the context.", _refinement!.Messages.First(m => m.From == ChatAuthor.Agent).Text);
 
   [Then("the audit log records adding {int} named issues by {string}")]
   public async Task ThenTheAuditLogRecordsNamedIssues(int count, string user)
