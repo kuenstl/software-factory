@@ -5,7 +5,7 @@
 <script lang="ts">
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
-  import { CONTEXT_FILE_TYPES, characterCount, mentions, readContextFile } from '#lib/context.ts';
+  import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, mentions, readContextFile } from '#lib/context.ts';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
@@ -73,10 +73,13 @@
   /** The agent proposed the rules or examples; the developer says "Looks right" or what to change (REQ-002 AC23). */
   const proposing = $derived(refinement !== null && isProposal(refinement));
   /** The issues the answer names; the API adds them to the context when it is sent (REQ-037 AC12). */
-  const named = $derived(
-    mentions(answer).filter((r) => r !== ticket.key && !(refinement?.context ?? []).some((c) => c.reference.toUpperCase() === r.toUpperCase()))
-  );
+  const named = $derived(refinement === null ? [] : newMentions(answer, refinement));
   const canAddContext = $derived(refinement !== null && refinement.state !== 'Approved');
+  /** No free-text answer is asked for (a draft, an open round): issues are named in the context column instead. */
+  const nameInContext = $derived(canAddContext && !(refinement!.state === 'Grilling' && refinement!.round.length === 0));
+  /** What is typed into the context column's field (REQ-037 AC12). */
+  let naming = $state('');
+  const namedHere = $derived(refinement === null ? [] : newMentions(naming, refinement));
   const canSend = $derived(!busy && answer.trim() !== '');
   const grilling = $derived((refinement?.round.length ?? 0) > 0);
   const decisions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() !== '') ?? []);
@@ -122,6 +125,35 @@
       box.style.height = `${box.scrollHeight}px`;
     }
   });
+
+  /** The issues a text names that the API would look up: not the ticket, not in the context, while there is room. */
+  function newMentions(text: string, r: Refinement): string[] {
+    const room = MAX_CONTEXT_ITEMS - r.context.length;
+    return room <= 0
+      ? []
+      : mentions(text)
+          .filter((m) => m !== ticket.key && !r.context.some((c) => c.reference.toUpperCase() === m.toUpperCase()))
+          .slice(0, room);
+  }
+
+  /** Adds the issues named in the context column's field (REQ-037 AC12). */
+  async function addNamed(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy || naming.trim() === '') {
+      return;
+    }
+
+    busy = true;
+    adding = namedHere.join(', ') || naming.trim();
+    contextProblem = await attempt(() => send('POST', `/refinements/${id()}/context/named`, { text: naming }));
+    if (contextProblem === null) {
+      naming = '';
+      await invalidateAll();
+    }
+
+    adding = null;
+    busy = false;
+  }
 
   /** Whether the agent waits for "Looks right" or a change to its rules or examples (REQ-002 AC23). */
   function isProposal(r: Refinement): boolean {
@@ -231,9 +263,16 @@
 
     event.preventDefault();
     dragDepth = 0;
-    if (canAddContext && !busy) {
-      addFileList([...(event.dataTransfer?.files ?? [])]);
+    if (!canAddContext) {
+      return;
     }
+
+    if (busy) {
+      contextProblem = 'Not added: wait until the agent has answered, then drop the files again.';
+      return;
+    }
+
+    addFileList([...(event.dataTransfer?.files ?? [])]);
   }
 
   async function removeContext(item: ContextItem) {
@@ -581,7 +620,7 @@
           {/if}
           <p class="composer-hint" id="composer-hint">
             {#if named.length > 0}
-              <span class="named" id="named">Adds {named.join(', ')} to the context when sent.</span>
+              <span class="named" id="named">Looks up {named.join(', ')} when sent; what exists joins the context.</span>
             {/if}
             Enter to send, Shift+Enter for a new line
           </p>
@@ -794,6 +833,13 @@
       {/if}
       {#if canAddContext}
         <p class="context-hint">Drop notes or a design (text, PDF, Word) onto the chat. Jira and GitHub issues you name in the chat are added for you.</p>
+        {#if nameInContext}
+          <form class="context-name" onsubmit={addNamed}>
+            <label class="sr-only" for="context-named">Name an issue</label>
+            <input id="context-named" bind:value={naming} placeholder="Name an issue: ACME-103 or a link" autocomplete="off" disabled={busy} />
+            <button class="button quiet" type="submit" id="add-named" disabled={busy || naming.trim() === ''}>Add</button>
+          </form>
+        {/if}
         <input class="sr-only" type="file" id="context-file" multiple accept={CONTEXT_FILE_TYPES} bind:this={fileInput} onchange={addFiles} tabindex="-1" aria-hidden="true" />
         <button class="button quiet attach" type="button" id="add-file" disabled={busy} onclick={() => fileInput?.click()}><Icon name="paperclip" /> Add file</button>
         {#if adding}

@@ -76,3 +76,10 @@ Feature: Context for the refinement chat, and new features
     Then the refinement has the context "Jira ACME-104"
     And the refinement has 2 items of context
     And the audit log records adding 2 named issues by "demo.developer"
+
+  Scenario: An issue named in a draft joins the context
+    Given the factory runs in demo mode
+    When I start a new feature "Frost protection" described as "Keep pipes from freezing."
+    And I accept every proposal until the draft is ready
+    And I name "see ACME-103" in the context
+    Then the refinement has the context "Jira ACME-103"

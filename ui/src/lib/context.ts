@@ -9,6 +9,9 @@ const MENTIONED_JIRA = /(?<![\w/.#-])[A-Z][A-Z0-9_]*-[1-9][0-9]*(?![\w/-])/g;
 /** A GitHub issue as `owner/repo#12` or its address; a bare `#12` is too often something else. */
 const MENTIONED_GITHUB = /https:\/\/[^/\s]+\/(?:api\/v3\/repos\/)?[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:issues|pull)\/[0-9]{1,9}\S*|(?<![\w/.-])[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9]{1,9}\b/g;
 
+/** A refinement holds at most this many items of context (REQ-037 AC5). */
+export const MAX_CONTEXT_ITEMS = 10;
+
 /** At most this many issues are taken from one text, as in the API. */
 export const MAX_MENTIONS = 5;
 

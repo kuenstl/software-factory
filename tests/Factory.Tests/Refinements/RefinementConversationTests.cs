@@ -305,4 +305,42 @@ public class RefinementConversationTests
     Assert.Equal(("What does it change?", "Night mode"), (r.Messages[^1].Text, r.Suggestion));
     Assert.False(RefinementConversation.AwaitsConfirmation(r));
   }
+
+  // Plain feedback that uses the form's words is still feedback (REQ-002 AC23).
+  [Theory]
+  [InlineData(RefinementStep.Rules, "it shall also beep when locked")]
+  [InlineData(RefinementStep.Examples, "Given that kids are fast, add a 10 second timeout")]
+  [InlineData(RefinementStep.Examples, "Given more time I would add a midnight case")]
+  public void Answer_WhenFeedbackUsesTheFormsWords_ShouldStillBeFeedback(RefinementStep step, string reply)
+  {
+    var r = AnsweredUpTo(step);
+
+    var outcome = RefinementConversation.Answer(r, reply, Now);
+
+    Assert.Equal((true, step), (outcome.Accepted, r.Step));
+    Assert.Equal([reply], r.Answers.Feedback);
+  }
+
+  [Theory]
+  [InlineData("the thermostat shall reject odd targets")]
+  [InlineData("When the lock is on the thermostat shall ignore the buttons")]
+  public void Answer_WhenARuleIsWrittenOutWithoutAName_ShouldRefuseWithTheHint(string reply)
+  {
+    var r = AnsweredUpTo(RefinementStep.Rules);
+
+    var outcome = RefinementConversation.Answer(r, reply, Now);
+
+    Assert.Equal((false, EarsRequirement.Hint), (outcome.Accepted, outcome.Problem));
+    Assert.Empty(r.Answers.Feedback);
+  }
+
+  [Fact]
+  public void Ask_WhenANoteComesWithARound_ShouldOpenTheRoundsTurnWithIt()
+  {
+    var r = AnsweredUpTo(RefinementStep.Rules);
+
+    RefinementConversation.Ask(r, new AgentTurn("", "", [new GrillQuestion("Weekends", "Weekends too?", "Yes.")]), Now, "I added Jira ACME-104 to the context.");
+
+    Assert.StartsWith("I added Jira ACME-104 to the context. Before I propose the rules, one question:", r.Messages[^1].Text);
+  }
 }

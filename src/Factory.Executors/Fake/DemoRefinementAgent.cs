@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Factory.Core.Domain;
 using Factory.Core.Refinement;
 
@@ -12,7 +13,7 @@ namespace Factory.Executors.Fake;
 /// For ACME-101 it grills once before the rules (REQ-002 AC16): the ticket gives the
 /// facts (22:00 to 06:00, 3 °C), so it asks only for the decisions the ticket leaves open.
 /// </summary>
-public sealed class DemoRefinementAgent : IRefinementAgent
+public sealed partial class DemoRefinementAgent : IRefinementAgent
 {
   private sealed record Curated(string Why, string[] Rules, string[][] Examples, string[] ImpactFiles);
 
@@ -92,12 +93,16 @@ public sealed class DemoRefinementAgent : IRefinementAgent
       RefinementStep.Rules => new AgentTurn(
         SentBack(prompt) + (prompt.Answers.Feedback.Count == 0
           ? "From the idea, why it matters and the context, these are the rules I propose; each becomes a feature file and a sub-task. Do they look right, or what should change?"
-          : "I changed the rules as you asked. Do they look right now?"),
+          : prompt.Answers.Feedback.Any(IsEdit)
+            ? "In demo mode I can only add rules, not remove or rename them; edit the spec in the draft for that. Do they look right now?"
+            : "I changed the rules as you asked. Do they look right now?"),
         string.Join('\n', RulesFor(curated, prompt).Concat(prompt.Answers.Feedback.Select(FeedbackRule).OfType<string>()))),
       RefinementStep.Examples => new AgentTurn(
         prompt.Answers.Feedback.Count == 0
           ? $"These are the examples I propose for \"{prompt.RuleName}\". Do they look right, or what should change?"
-          : $"I changed the examples for \"{prompt.RuleName}\" as you asked. Do they look right now?",
+          : prompt.Answers.Feedback.Any(IsEdit)
+            ? $"In demo mode I can only add examples for \"{prompt.RuleName}\", not remove or change them; hide one in the draft instead. Do they look right now?"
+            : $"I changed the examples for \"{prompt.RuleName}\" as you asked. Do they look right now?",
         string.Join('\n', ExamplesFor(curated, prompt).Concat(prompt.Answers.Feedback.Select(f => FeedbackExample(f, prompt))).Where(e => e.Length > 0))),
       RefinementStep.Plan => new AgentTurn(
         "Which files should the agent start with? One repository path per line.",
@@ -136,7 +141,7 @@ public sealed class DemoRefinementAgent : IRefinementAgent
   private static string? FeedbackRule(string feedback)
   {
     var text = Clause(feedback);
-    if (text.Length == 0 || feedback.Contains("is not an EARS rule yet", StringComparison.Ordinal))
+    if (text.Length == 0 || IsEdit(feedback) || feedback.Contains("is not an EARS rule yet", StringComparison.Ordinal))
     {
       return null;
     }
@@ -168,7 +173,7 @@ public sealed class DemoRefinementAgent : IRefinementAgent
   private static string FeedbackExample(string feedback, RefinementPrompt prompt)
   {
     var text = Clause(feedback);
-    if (text.Length == 0 || feedback.Contains("is not an example yet", StringComparison.Ordinal))
+    if (text.Length == 0 || IsEdit(feedback) || feedback.Contains("is not an example yet", StringComparison.Ordinal))
     {
       return "";
     }
@@ -206,8 +211,8 @@ public sealed class DemoRefinementAgent : IRefinementAgent
   private static string Clause(string text)
   {
     var line = text.Trim().Split('\n')[0].Trim();
-    var stop = line.IndexOfAny(['.', '!', '?']);
-    var first = (stop > 0 ? line[..stop] : line).Trim();
+    var end = SentenceEnd().Match(line);
+    var first = (end.Success ? line[..end.Index] : line).Trim();
     foreach (var lead in new[] { "also ", "and ", "but ", "please ", "it should ", "it must ", "should ", "must ", "the thermostat should ", "the thermostat must ", "the thermostat shall " })
     {
       if (first.StartsWith(lead, StringComparison.OrdinalIgnoreCase))
@@ -218,6 +223,17 @@ public sealed class DemoRefinementAgent : IRefinementAgent
 
     return first.Trim();
   }
+
+  // Feedback that asks to take something away or change it: the demo can only add (the Copilot agent rewrites).
+  private static bool IsEdit(string feedback) =>
+    EditVerb().IsMatch(feedback.Trim());
+
+  [GeneratedRegex(@"^(?:please\s+)?(?:remove|drop|delete|rename|change|replace|reword|merge|split|undo|no\b|not\b|don't|do not|without)", RegexOptions.IgnoreCase)]
+  private static partial Regex EditVerb();
+
+  // A full stop, "!" or "?" that ends a sentence: followed by a space or the end, so "1.5 °C" and "e.g. 5" stay whole.
+  [GeneratedRegex(@"(?<!\b(?:e\.g|i\.e|etc|vs))[.!?](?=\s|$)", RegexOptions.IgnoreCase)]
+  private static partial Regex SentenceEnd();
 
   // "Lock the buttons" reads as "lock the buttons" after "shall".
   private static string Shall(string clause) => clause.StartsWith("The thermostat ", StringComparison.OrdinalIgnoreCase) ? clause["The thermostat ".Length..] : clause;

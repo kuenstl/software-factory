@@ -121,10 +121,32 @@ public static partial class RefinementConversation
     }
 
     proposal = text;
-    return refinement.Step == RefinementStep.Rules
-        ? text.Contains(" shall ", StringComparison.OrdinalIgnoreCase)
-        : text.TrimStart('-', '*', ' ').StartsWith("Given ", StringComparison.OrdinalIgnoreCase);
+    var lines = Lines(text).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0);
+    return refinement.Step == RefinementStep.Rules ? lines.Any(LooksLikeRule) : lines.Any(LooksLikeExample);
   }
+
+  // A rule written out: "<name>: … shall …", or a sentence that opens like an EARS pattern ("The …",
+  // "When …", "While …", "If …", "Where …") and says "shall". "it shall also beep" is feedback.
+  private static bool LooksLikeRule(string line)
+  {
+    var shall = line.IndexOf(" shall ", StringComparison.OrdinalIgnoreCase);
+    if (shall < 0)
+    {
+      return false;
+    }
+
+    var colon = line.IndexOf(':');
+    return (colon > 0 && colon < shall) || EarsOpening().IsMatch(line);
+  }
+
+  // An example written out opens with "Given" and goes on to "when" or "then"; "Given that …" is prose.
+  private static bool LooksLikeExample(string line) =>
+      line.StartsWith("Given ", StringComparison.OrdinalIgnoreCase)
+      && !line.StartsWith("Given that ", StringComparison.OrdinalIgnoreCase)
+      && (line.Contains(',') || line.Contains(" when ", StringComparison.OrdinalIgnoreCase) || line.Contains(" then ", StringComparison.OrdinalIgnoreCase));
+
+  [GeneratedRegex(@"^(?:the|when|while|if|where)\s", RegexOptions.IgnoreCase)]
+  private static partial Regex EarsOpening();
 
   // Feedback: the agent proposes the step again with it (REQ-002 AC23).
   private static ReplyOutcome Revise(Domain.Refinement refinement, string answer, string feedback, DateTimeOffset now)
@@ -171,14 +193,16 @@ public static partial class RefinementConversation
 
   /// <summary>
   /// Records the agent's turn: a grilling round when it brings one and grilling is allowed
-  /// (REQ-002 AC16), otherwise the question and proposal for the current step.
+  /// (REQ-002 AC16), otherwise the question and proposal for the current step. A <paramref name="note"/>
+  /// (such as which issues joined the context, REQ-037 AC12) opens the turn either way.
   /// </summary>
-  public static void Ask(Domain.Refinement refinement, AgentTurn turn, DateTimeOffset now)
+  public static void Ask(Domain.Refinement refinement, AgentTurn turn, DateTimeOffset now, string note = "")
   {
+    var lead = note.Trim().Length == 0 ? "" : note.Trim() + " ";
     var round = (turn.Round ?? []).Where(q => q.Question.Trim().Length > 0).ToList();
     if (round.Count > 0 && MayGrill(refinement))
     {
-      AskRound(refinement, round, now);
+      AskRound(refinement, round, now, lead);
       return;
     }
 
@@ -187,8 +211,8 @@ public static partial class RefinementConversation
 
     // The rules and examples are the agent's proposal, shown in its turn for the developer to confirm (REQ-002 AC23).
     var proposal = refinement.Step is RefinementStep.Rules or RefinementStep.Examples && turn.Suggestion.Trim().Length > 0
-        ? $"{question.TrimEnd()}\n\n{turn.Suggestion.Trim()}"
-        : question;
+        ? $"{lead}{question.TrimEnd()}\n\n{turn.Suggestion.Trim()}"
+        : lead + question;
     refinement.Messages.Add(Message(ChatAuthor.Agent, proposal, now));
     refinement.Suggestion = turn.Suggestion;
   }
@@ -222,7 +246,7 @@ public static partial class RefinementConversation
     return ReplyOutcome.Ok;
   }
 
-  private static void AskRound(Domain.Refinement refinement, IReadOnlyList<GrillQuestion> round, DateTimeOffset now)
+  private static void AskRound(Domain.Refinement refinement, IReadOnlyList<GrillQuestion> round, DateTimeOffset now, string lead)
   {
     var answers = refinement.Answers;
     var rule = CurrentRule(refinement);
@@ -245,7 +269,7 @@ public static partial class RefinementConversation
       RefinementStep.Examples => $"examples for \"{rule}\"",
       _ => "the files to start with",
     };
-    var lines = new List<string> { round.Count == 1 ? $"Before I propose {subject}, one question:" : $"Before I propose {subject}, {round.Count} questions:", "" };
+    var lines = new List<string> { lead + (round.Count == 1 ? $"Before I propose {subject}, one question:" : $"Before I propose {subject}, {round.Count} questions:"), "" };
     for (var i = 0; i < answers.Round.Count; i++)
     {
       var q = answers.Round[i];

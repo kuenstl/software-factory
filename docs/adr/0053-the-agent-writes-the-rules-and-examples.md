@@ -23,8 +23,9 @@ down and duplicated what the developer often writes anyway ("works like ACME-102
 - Rules or examples written out in full are still taken, or refused with the form's hint when they do not
   parse; a proposal of the agent's that does not parse goes back to the agent instead.
 - The orchestrator reads Jira keys and GitHub issues named in an answer or a new feature's description and
-  adds them to the context through the same snapshot, limits and audit as adding by hand. The field for
-  issue keys is gone; files are added by a paperclip in the answer box or by dropping them on the page.
+  adds them to the context through the same snapshot, limits and audit as adding by hand. The form for
+  issue keys is gone; where no answer is asked for (a draft, an open round) a one-line field in the context
+  column takes the same kind of text. Files are added by a paperclip in the answer box or by dropping them.
 - The context moves to a column on the right of the conversation.
 
 ## Alternatives

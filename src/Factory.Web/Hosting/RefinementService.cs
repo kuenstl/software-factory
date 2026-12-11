@@ -109,11 +109,41 @@ public sealed class RefinementService(
       CreatedAt = time.GetUtcNow(),
     };
     var added = await AddMentionsAsync(refinement, $"{title}\n{refinement.FeatureDescription}", user, ct);
-    var turn = await AskAsync(refinement, TicketOf(refinement), ct);
-    RefinementConversation.Ask(refinement, turn with { Question = Added(added) + turn.Question }, time.GetUtcNow());
+    RefinementConversation.Ask(refinement, await AskAsync(refinement, TicketOf(refinement), ct), time.GetUtcNow(), Added(added));
     db.Refinements.Add(refinement);
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "refinement.start", "new feature", $"refinement {refinement.Id}: {title}", ct);
+    await AuditMentionsAsync(refinement, added, user, ct);
+    return refinement;
+  }
+
+  /// <summary>
+  /// Adds the issues <paramref name="text"/> names, while the refinement is not approved (REQ-037 AC12):
+  /// the way to name an issue when no answer is asked for, as in a draft. Names that are no issue are passed over.
+  /// </summary>
+  public async Task<Refinement> AddMentionedContextAsync(int id, string text, string user, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await RequireAsync(db, id, ct);
+    if (refinement.State == RefinementState.Approved)
+    {
+      throw new RefinementRefusedException("An approved refinement is read-only.");
+    }
+
+    var added = await AddMentionsAsync(refinement, text, user, ct);
+    if (added.Count == 0)
+    {
+      throw new RefinementRefusedException(RefinementContext.Mentions(text).Count == 0
+        ? "Name a Jira issue such as ACME-103, a GitHub issue such as owner/repo#12, or paste an issue's address."
+        : "None of these issues could be read, or they are in the context already.");
+    }
+
+    if (refinement.State == RefinementState.Grilling)
+    {
+      RefinementConversation.Ask(refinement, await AskAsync(refinement, await TicketOfAsync(db, refinement, ct), ct), time.GetUtcNow(), Added(added));
+    }
+
+    await db.SaveChangesAsync(ct);
     await AuditMentionsAsync(refinement, added, user, ct);
     return refinement;
   }
@@ -205,7 +235,7 @@ public sealed class RefinementService(
     if (refinement.State == RefinementState.Grilling)
     {
       var turn = await AskAsync(refinement, await TicketOfAsync(db, refinement, ct), ct);
-      RefinementConversation.Ask(refinement, turn with { Question = $"I added {RefinementContext.Label(item)} to the context. {turn.Question}" }, time.GetUtcNow());
+      RefinementConversation.Ask(refinement, turn, time.GetUtcNow(), $"I added {RefinementContext.Label(item)} to the context.");
     }
 
     await db.SaveChangesAsync(ct);
@@ -218,8 +248,9 @@ public sealed class RefinementService(
     ReplyAsync(id, answer, null, ct);
 
   /// <summary>
-  /// Records an answer of <paramref name="user"/> (the refinement's author when <c>null</c>); the issues it
-  /// names join the context first (REQ-037 AC12), then the agent asks the next question or the draft is built.
+  /// Records an answer of <paramref name="user"/> (the refinement's author when <c>null</c>). When it is
+  /// taken, the issues it names join the context (REQ-037 AC12) before the agent asks the next question or
+  /// the draft is built; a refused answer adds nothing, so the developer can send it again.
   /// </summary>
   public async Task<(Refinement Refinement, ReplyOutcome Outcome)> ReplyAsync(int id, string answer, string? user, CancellationToken ct = default)
   {
@@ -227,10 +258,8 @@ public sealed class RefinementService(
     var refinement = await RequireAsync(db, id, ct);
     var ticket = await TicketOfAsync(db, refinement, ct);
     var by = user ?? refinement.CreatedBy;
-    var added = refinement.State == RefinementState.Grilling && answer.Trim().Length > 0
-      ? await AddMentionsAsync(refinement, answer, by, ct)
-      : [];
     var outcome = RefinementConversation.Answer(refinement, answer, time.GetUtcNow());
+    var added = outcome.Accepted ? await AddMentionsAsync(refinement, answer, by, ct) : [];
     await ContinueAsync(refinement, ticket, outcome, ct, Added(added));
     await db.SaveChangesAsync(ct);
     await AuditMentionsAsync(refinement, added, by, ct);
@@ -284,9 +313,9 @@ public sealed class RefinementService(
       var found = await github.GetIssueAsync(repo, number, ct);
       return found is null ? null : RefinementContext.GitHub(found, user, time.GetUtcNow());
     }
-    catch (HttpRequestException)
+    catch (Exception e) when (e is HttpRequestException or ConnectorException or KeyNotFoundException or TaskCanceledException && !ct.IsCancellationRequested)
     {
-      // An issue the tracker cannot read now is left out; it can still be added by hand.
+      // An issue the tracker cannot read (no permission, gone, down) is passed over; the answer still counts.
       return null;
     }
   }
@@ -301,7 +330,7 @@ public sealed class RefinementService(
 
   // The agent's next turn says which issues joined the context (REQ-037 AC4, AC12).
   private static string Added(IReadOnlyList<ContextItem> added) =>
-    added.Count == 0 ? "" : $"I added {string.Join(", ", added.Select(RefinementContext.Label))} to the context. ";
+    added.Count == 0 ? "" : $"I added {string.Join(", ", added.Select(RefinementContext.Label))} to the context.";
 
   /// <summary>Ends the grilling of the current step; the open round becomes open questions (REQ-002 AC19).</summary>
   public async Task<(Refinement Refinement, ReplyOutcome Outcome)> MoveOnAsync(int id, CancellationToken ct = default)
@@ -341,7 +370,7 @@ public sealed class RefinementService(
   }
 
   // After an accepted answer: the next round or question, or the draft once every step is answered.
-  private async Task ContinueAsync(Refinement refinement, Ticket ticket, ReplyOutcome outcome, CancellationToken ct, string added = "")
+  private async Task ContinueAsync(Refinement refinement, Ticket ticket, ReplyOutcome outcome, CancellationToken ct, string note = "")
   {
     if (outcome.Accepted)
     {
@@ -353,8 +382,7 @@ public sealed class RefinementService(
       }
       else
       {
-        var turn = await AskAsync(refinement, ticket, ct);
-        RefinementConversation.Ask(refinement, added.Length == 0 ? turn : turn with { Question = added + turn.Question }, time.GetUtcNow());
+        RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow(), note);
       }
     }
   }

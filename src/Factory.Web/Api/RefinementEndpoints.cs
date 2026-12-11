@@ -96,6 +96,10 @@ internal static class RefinementEndpoints
       return RefinementDto.From(refinement);
     });
 
+    // Issues named in a text, where no answer is asked for, as in a draft (REQ-037 AC12).
+    group.MapPost("/{id:int}/context/named", async (int id, NamedContextRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.AddMentionedContextAsync(id, request.Text ?? "", FactoryApi.UserOf(context), ct)));
+
     group.MapDelete("/{id:int}/context", async (int id, ContextKind kind, string reference, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.RemoveContextAsync(id, kind, reference, FactoryApi.UserOf(context), ct)));
 

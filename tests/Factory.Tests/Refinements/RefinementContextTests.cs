@@ -329,4 +329,30 @@ public sealed class RefinementContextTests
     Assert.All(examples, e => Assert.NotNull(GherkinExamples.ParseExample(e)));
     Assert.StartsWith("Given the thermostat is running, when the lock is on, then the thermostat shall ignore the buttons", examples[0]);
   }
+
+  [Fact]
+  public async Task NextAsync_WhenTheIdeaHasADecimal_ShouldKeepTheWholeSentence()
+  {
+    var ticket = new Ticket { Key = "", Summary = "Deeper setback", Description = "" };
+    var answers = new RefinementAnswers { Idea = "Lower the target by 1.5 °C at night, e.g. from 20 to 18.5. More later." };
+
+    var turn = await new DemoRefinementAgent().NextAsync(new RefinementPrompt(ticket, RefinementStep.Rules, answers, null, ""));
+
+    Assert.Equal("Deeper setback: The thermostat shall lower the target by 1.5 °C at night, e.g. from 20 to 18.5", turn.Suggestion);
+  }
+
+  [Theory]
+  [InlineData("remove the second rule")]
+  [InlineData("Please rename it to Night mode")]
+  [InlineData("don't lock the buttons at night")]
+  public async Task NextAsync_WhenTheDeveloperAsksToRemoveOrChange_ShouldNotAddARuleAndSaySo(string feedback)
+  {
+    var ticket = new Ticket { Key = "", Summary = "Child lock", Description = "" };
+    var answers = new RefinementAnswers { Idea = "Lock the buttons", Feedback = [feedback] };
+
+    var turn = await new DemoRefinementAgent().NextAsync(new RefinementPrompt(ticket, RefinementStep.Rules, answers, null, ""));
+
+    Assert.Equal("Child lock: The thermostat shall lock the buttons", turn.Suggestion);
+    Assert.Contains("In demo mode I can only add rules", turn.Question);
+  }
 }

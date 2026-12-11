@@ -175,4 +175,7 @@ public sealed partial class RefinementSteps
     var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
     Assert.Equal(count, entries.Count(e => e.Actor == user && e.Action == "refinement.context.add" && e.Details.EndsWith("(named in the chat)", StringComparison.Ordinal)));
   }
+
+  [When("I name {string} in the context")]
+  public async Task WhenINameInTheContext(string text) => _refinement = await Service.AddMentionedContextAsync(_refinement!.Id, text, User);
 }

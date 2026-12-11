@@ -14,7 +14,7 @@ test('RefinementContext_WhenAnIssueIsNamedAndAFileDropped_ShouldListThemAndAskAg
 
   // An issue named in the answer joins the context when it is sent (REQ-037 AC12); ACME-999 does not exist.
   await page.locator('#answer').fill('Bring the battery warning of ACME-103 here, but not ACME-999.');
-  await expect(page.locator('#named')).toHaveText('Adds ACME-103, ACME-999 to the context when sent.');
+  await expect(page.locator('#named')).toHaveText('Looks up ACME-103, ACME-999 when sent; what exists joins the context.');
   await page.locator('#answer').press('Enter');
   await expect(page.locator(contextItems)).toHaveCount(1);
   await expect(page.locator(contextItems).first()).toContainText('Warn when the battery is low');
@@ -100,6 +100,12 @@ test('NewFeature_WhenRefinedAndApproved_ShouldBeCreatedInJira', async ({ page })
     await page.getByRole('button', { name: 'Looks right' }).click();
     await expect(page.locator('#pending')).toHaveCount(0);
   }
+
+  // In the draft no answer is asked for: an issue is named in the context column instead (REQ-037 AC12).
+  await page.getByLabel('Name an issue').fill('see ACME-103');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator(contextItems)).toHaveCount(1);
+  await expect(page.getByLabel('Name an issue')).toHaveValue('');
 
   await expect(page.locator('#ready .state.bad')).toHaveCount(0);
   await page.getByRole('button', { name: 'Approve and create in Jira' }).click();
