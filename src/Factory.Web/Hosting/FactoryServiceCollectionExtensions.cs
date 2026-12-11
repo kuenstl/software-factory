@@ -23,7 +23,7 @@ namespace Factory.Web.Hosting;
 /// <summary>
 /// Plain dependency injection for the orchestrator. Read this file to see what runs; each part
 /// lives in its own file (<c>FactoryServiceCollectionExtensions.*.cs</c>): the night, the agent
-/// executors, and one per external system, so a feature touches only the files it concerns (ADR-0059).
+/// executors, and one per external system, so a feature touches only the files it concerns (ADR-0062).
 /// </summary>
 public static partial class FactoryServiceCollectionExtensions
 {

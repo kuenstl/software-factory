@@ -45,6 +45,7 @@ public sealed record TicketDto(string Key, string Summary, string Description, I
 public sealed record RefinementViewDto(TicketDto Ticket, RefinementDto? Refinement);
 
 /// <summary>A refinement with what the page needs to show and edit it (REQ-002).</summary>
+/// <param name="FeatureName">A new feature's name, empty until the agent names it (REQ-037 AC14); empty for a ticket.</param>
 public sealed record RefinementDto(
   int Id,
   string TicketKey,
@@ -66,7 +67,8 @@ public sealed record RefinementDto(
   bool NewFeature,
   IReadOnlyList<ContextItemDto> Context,
   bool Refactoring,
-  ScenarioCheckDto? ScenarioCheck)
+  ScenarioCheckDto? ScenarioCheck,
+  string FeatureName)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
@@ -83,7 +85,8 @@ public sealed record RefinementDto(
     r.NewFeature,
     r.Context.Select(ContextItemDto.From).ToList(),
     r.Refactoring,
-    ScenarioCheckDto.From(r));
+    ScenarioCheckDto.From(r),
+    r.NewFeature ? r.FeatureSummary : "");
 }
 
 /// <summary>The draft's hidden scenarios on today's code (REQ-002 AC22, ADR-0050).</summary>
@@ -111,13 +114,13 @@ public sealed record ContextItemDto(ContextKind Kind, string Reference, string L
 /// </summary>
 public sealed record AddContextRequest(ContextKind Kind, string Reference, string? Content, string? Data = null);
 
-/// <summary>Starts a new feature (REQ-037 AC7).</summary>
-public sealed record NewFeatureRequest(string Summary, string? Description);
+/// <summary>Starts a new feature with the developer's first message in the chat (REQ-037 AC7, ADR-0058).</summary>
+public sealed record NewFeatureRequest(string Idea);
 
 /// <summary>A new feature that is not approved yet, as the Refine page lists it.</summary>
 public sealed record NewFeatureRowDto(int Id, string Summary, RefinementState State)
 {
-  public static NewFeatureRowDto From(Refinement r) => new(r.Id, r.FeatureSummary, r.State);
+  public static NewFeatureRowDto From(Refinement r) => new(r.Id, r.FeatureLabel, r.State);
 }
 
 /// <summary>
@@ -174,7 +177,8 @@ public sealed record ReplyResponse(RefinementDto Refinement, bool Accepted, stri
 
 /// <summary>The edited draft. Sub-tasks stay one per rule (REQ-002).</summary>
 /// <param name="Refactoring">Behaviour must not change (REQ-002 AC22); <c>null</c> keeps it.</param>
-public sealed record DraftRequest(string Spec, IReadOnlyList<SubTaskDraft> SubTasks, bool? Refactoring = null);
+/// <param name="Name">A new feature's name (REQ-037 AC14); <c>null</c> keeps it.</param>
+public sealed record DraftRequest(string Spec, IReadOnlyList<SubTaskDraft> SubTasks, bool? Refactoring = null, string? Name = null);
 
 public sealed record SubTaskDraft(string Summary, string Description);
 

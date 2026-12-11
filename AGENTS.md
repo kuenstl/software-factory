@@ -19,7 +19,7 @@ cd ui && npm run dev                                          # Svelte UI on htt
 cd ui && npm run build                                        # into src/Factory.Web/wwwroot/ui, served at /
 cd desktop && npm ci && npm run build                         # desktop app: backend as sidecar, then the installers (ADR-0038)
 cd desktop/src-tauri && cargo test                            # the desktop app's Rust tests (after the backend step)
-node tools/docs/docs.mjs generate                             # ADR and requirement indexes, traceability (ADR-0058); `new adr "Title"`, `new req "Title"` take the next number
+node tools/docs/docs.mjs generate                             # ADR and requirement indexes, traceability (ADR-0061); `new adr "Title"`, `new req "Title"` take the next number
 dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Persistence   # after model changes
 ```
 
@@ -31,7 +31,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `src/Factory.Persistence` | EF Core + SQLite, migrations, audit log. |
 | `src/Factory.Connectors` | Jira or GitHub Issues (`Factory:IssueTracker`, ADR-0055), Bitbucket or GitHub (`Factory:SourceControl`), TeamCity or GitHub Actions (`Factory:BuildServer`, ADR-0034, ADR-0035) REST clients, git pusher and mirror (`Git/`) and in-memory fakes (`Fakes/`, `DemoData`). Port contracts in `tests/.../Connectors/Contracts/`. |
 | `src/Factory.Executors` | Executors (`Fake/`, `Copilot/`, `BuildAgent/` for TeamCity or GitHub Actions). Never references Connectors. Manual Copilot check: `tools/Factory.CopilotCheck` (docs/copilot-executor.md). |
-| `src/Factory.Web` | JSON API (`Api/`, REQ-019), serves the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028), no pages of its own; composition root (`Hosting/FactoryServiceCollectionExtensions.cs` and one partial file per part, ADR-0059). Writes need the `X-Factory-Request` header. |
+| `src/Factory.Web` | JSON API (`Api/`, REQ-019), serves the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028), no pages of its own; composition root (`Hosting/FactoryServiceCollectionExtensions.cs` and one partial file per part, ADR-0062). Writes need the `X-Factory-Request` header. |
 | `ui` | The factory's only UI (SvelteKit 3, TypeScript, REQ-020) over `/api`; styles and fonts in `src/styles`. Imports use `#lib/…`; text from tickets, PRs and diffs never through `{@html}`. |
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
 | `desktop/` | The Tauri desktop app (REQ-017, ADR-0038): `src-tauri/` (Rust), the start page and the first-run wizard in `dist/` (`setup.html`, ADR-0054), `scripts/build-backend.mjs` (backend as sidecar). Installers for Windows (NSIS) and Ubuntu (.deb, AppImage). |

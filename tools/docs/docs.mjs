@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Documentation indexes (QUAL-008, ADR-0058).
+// Documentation indexes (QUAL-008, ADR-0061).
 //
 //   node tools/docs/docs.mjs generate        rewrite the generated tables
 //   node tools/docs/docs.mjs check           fail when a generated table is stale (CI)
@@ -92,7 +92,24 @@ function render(name) {
   return { file, current: text, next: `${text.slice(0, from + b.length)}\n${tables[name]().join('\n')}\n${text.slice(to)}` };
 }
 
+/** Two branches can each take the next number; the later one renames its file. */
+function duplicateNumbers() {
+  const twice = [];
+  for (const [kind, files] of [['ADR', adrs().map((a) => [a.id, a.file])], ['REQ', requirements().map((r) => [r.id, r.file])]]) {
+    const seen = new Map();
+    for (const [id, file] of files) seen.set(id, [...(seen.get(id) ?? []), file]);
+    for (const [id, names] of seen) if (names.length > 1) twice.push(`${kind} ${id}: ${names.join(', ')}`);
+  }
+  return twice;
+}
+
 function generate(checkOnly) {
+  const twice = duplicateNumbers();
+  if (twice.length) {
+    console.error(`Number used twice; rename the newer file and its references:\n  ${twice.join('\n  ')}`);
+    process.exit(1);
+  }
+
   const stale = [];
   for (const name of Object.keys(targets)) {
     const { file, current, next } = render(name);

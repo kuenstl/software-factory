@@ -76,3 +76,73 @@ Feature: First-run setup
 
   Scenario: The factory's window can open the wizard without the tray
     Then the app gives its factory window the function the UI's "Switch to real mode" calls
+
+  Scenario: One GitHub address is enough for the repository, its issues and its builds
+    Given a desktop backend's data folder where nothing is set up
+    When the wizard saves these settings:
+      | setting       | value                                         |
+      | repositoryUrl | https://github.com/kuenstl/software-factory   |
+      | executor      | copilot-sdk                                   |
+    And the setup is checked
+    Then the saved settings hold the GitHub repository "kuenstl/software-factory" and use GitHub Issues and GitHub Actions
+    And the check asks for the tokens "github-token, copilot-token"
+    And the check shows the repository address "https://github.com/kuenstl/software-factory"
+
+  Scenario: A Bitbucket clone address names the server, the project and the repository
+    Given a desktop backend's data folder where nothing is set up
+    When the wizard saves these settings:
+      | setting       | value                                                      |
+      | repositoryUrl | https://bitbucket.example.test/scm/SHOP/webshop.git        |
+    And the setup is checked
+    Then the check names these as missing:
+      | item          | missing                                                   |
+      | issueTracker  | Jira base URL (https://…), Jira project key               |
+      | sourceControl |                                                           |
+      | buildServer   | TeamCity base URL (https://…)                             |
+      | executor      | Copilot or Claude as the agent                            |
+      | tokens        | token jira-token, token bitbucket-token, token teamcity-token |
+    And the check shows the repository address "https://bitbucket.example.test/projects/SHOP/repos/webshop"
+
+  Scenario Outline: Saving refuses a repository address that is none
+    Given a desktop backend's data folder where nothing is set up
+    When the wizard saves <settings>
+    Then saving fails naming "<named>"
+    And there is no settings file
+
+    Examples:
+      | settings                                                | named                           |
+      | {"repositoryUrl":"http://github.com/kuenstl/factory"}   | repositoryUrl must be the https |
+      | {"repositoryUrl":"https://bitbucket.org/team/shop"}     | Bitbucket Cloud                 |
+      | {"issueRepositoryUrl":"https://bitbucket.example.test/scm/SHOP/webshop.git"} | issueRepositoryUrl must be a GitHub repository |
+
+  Scenario: The agents on this machine are used with the logins they hold
+    Given a desktop backend's data folder where nothing is set up
+    And the Copilot CLI and a signed-in Claude CLI are installed
+    When the wizard saves these settings:
+      | setting       | value                                         |
+      | repositoryUrl | https://github.com/kuenstl/software-factory   |
+      | executor      | claude                                        |
+      | claudeRuntime | Cli                                           |
+    And the wizard stores the token "github-token" as "github-value"
+    And the setup is checked
+    Then the check lists the agents "copilot-sdk, claude" as installed
+    And the check asks for the tokens "github-token"
+    And real mode is ready
+
+  Scenario: A Claude CLI that is not signed in keeps real mode from starting
+    Given a desktop backend's data folder where nothing is set up
+    And the Claude CLI is installed but not signed in
+    When the wizard saves these settings:
+      | setting       | value                                         |
+      | repositoryUrl | https://github.com/kuenstl/software-factory   |
+      | executor      | claude                                        |
+      | claudeRuntime | Cli                                           |
+    And the setup is checked
+    Then real mode is not ready
+    And the check names these as missing:
+      | item          | missing                                                   |
+      | issueTracker  |                                                           |
+      | sourceControl |                                                           |
+      | buildServer   |                                                           |
+      | executor      | a Claude CLI login (run `claude auth login`)              |
+      | tokens        |                                                           |

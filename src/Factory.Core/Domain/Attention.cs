@@ -125,8 +125,8 @@ public static class Attention
     foreach (var feature in refinementList.Where(r => r.NewFeature && r.TicketKey.Length == 0 && r.State != RefinementState.Approved).OrderBy(r => r.Id))
     {
       items.Add(feature.State == RefinementState.Drafted
-        ? new AttentionItem(AttentionKind.ApproveSpec, Stage.Refine, "New", feature.FeatureSummary, "Approve spec", RefinementId: feature.Id)
-        : new AttentionItem(AttentionKind.Refine, Stage.Refine, "New", feature.FeatureSummary, "Refine", RefinementId: feature.Id));
+        ? new AttentionItem(AttentionKind.ApproveSpec, Stage.Refine, "New", feature.FeatureLabel, "Approve spec", RefinementId: feature.Id)
+        : new AttentionItem(AttentionKind.Refine, Stage.Refine, "New", feature.FeatureLabel, "Refine", RefinementId: feature.Id));
     }
 
     foreach (var run in runList.Where(NeedsReading).OrderBy(r => r.Id))

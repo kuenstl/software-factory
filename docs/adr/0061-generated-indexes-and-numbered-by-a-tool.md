@@ -1,4 +1,4 @@
-# ADR-0058: The ADR and requirement indexes are generated, and a tool takes the next number
+# ADR-0061: The ADR and requirement indexes are generated, and a tool takes the next number
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
@@ -42,4 +42,4 @@ index (`functional-requirements.md`) and its traceability row, one very long lin
 
 A new ADR or requirement touches its own file plus, after `generate`, the generated tables,
 which merge by union. Editing a requirement's traceability touches only its own file. The QUAL
-traceability table, `api-notes.md` and the composition root were still shared hand-edited files; ADR-0059 splits them.
+traceability table, `api-notes.md` and the composition root were still shared hand-edited files; ADR-0062 splits them.

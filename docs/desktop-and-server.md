@@ -124,24 +124,29 @@ On GNOME the tray icon needs the AppIndicator extension.
 ### With the desktop app's wizard (REQ-017 AC5, ADR-0054)
 
 The app shows its first-run wizard on its first start (an install that already has a factory
-database goes on as before), and again from the tray's **Set up…**. It checks git, then asks for
-demo or your real systems. For real mode you choose each system, then give its address and project:
+database goes on as before), and again from the tray's **Set up…**. It has three steps
+(ADR-0059) and asks for addresses as a browser shows them, never for an API endpoint:
 
-1. The issue tracker: Jira (base URL `https://…` and project key) or GitHub Issues (API URL and
-   the repository whose issues are the tickets; empty means the code repository, REQ-039). Issue
-   keys then look like `WEBSHOP-42`.
-2. Source control: Bitbucket Data Center (base URL) or GitHub (API URL; for GitHub Enterprise
-   Server also its address for git), plus the repository's owner (Bitbucket: project key) and name.
-3. The build server: TeamCity (base URL) or GitHub Actions (the same GitHub).
-4. The agent: Copilot or Claude. The build-agent executor is not offered on a desktop backend.
-5. The tokens those choices need (`jira-token`, `bitbucket-token` or `github-token`,
-   `teamcity-token`, `anthropic-api-key`; `copilot-token` is optional), typed into a password
-   field each. They go to the protected store, never into a file or onto a command line. One
+1. **Where is your code?** One repository address, e.g. `https://github.com/kuenstl/software-factory`
+   (GitHub, GitHub Enterprise Server: any other host with `owner/repo`) or a Bitbucket Data Center
+   clone address (`https://HOST/scm/PROJECT/repo.git`). The backend works out the API address, the
+   git address, owner and name. With GitHub the tickets are the repository's issues and the builds
+   are GitHub Actions; with Bitbucket they are Jira and TeamCity. "Try the demo instead" skips real mode.
+   Git is checked silently and only mentioned when it is missing.
+2. **Which agent?** The wizard finds the Copilot CLI and the Claude CLI on this machine and uses
+   the login each already holds, so it asks for no key: for Copilot it saves the CLI's path as
+   `Factory:Executors:CopilotSdk:CliPath` (the SDK shipped with the app drives that CLI); for
+   Claude it sets `Factory:Executors:Claude:Runtime=Cli` (ADR-0060). "Claude with an Anthropic API
+   key" stays as the third choice. Bitbucket asks here for the Jira and TeamCity addresses and the
+   Jira project key; with GitHub, "Use other systems" offers them too.
+3. **Tokens, then start.** One password field per token the choices need (`github-token`, or
+   `bitbucket-token`, `jira-token`, `teamcity-token`; `anthropic-api-key` only for the API-key
+   Claude). They go to the protected store, never into a file or onto a command line. One
    `github-token` serves GitHub Issues, the repository and Actions.
    If you are signed in with the GitHub CLI (`gh auth login`), you can leave `github-token`
    empty: the backend asks `gh auth token` for it (ADR-0056).
 
-The last step lists what real mode still needs, the same list the backend would refuse to
+That last step also lists what real mode still needs, the same list the backend would refuse to
 start with, and offers "Start in real mode" once nothing is missing. It warns about settings an
 environment variable or argument sets over the wizard's (e.g. `Factory__Mode`). The mode is
 saved only after the running backend has stopped. The settings land in

@@ -1,23 +1,26 @@
-// The first-run wizard (REQ-017 AC5, ADR-0054). The app's commands do the work: setup_state (git and
-// `setup check`), save_settings (`setup save`), store_secret (`secrets set`, value on standard input)
-// and finish_setup (restart the backend with the new settings). Text from the backend is set as text,
+// The first-run wizard (REQ-017 AC5, ADR-0054, ADR-0056). The app's commands do the work: setup_state
+// (git, the agents on this machine and `setup check`), save_settings (`setup save`), store_secret
+// (`secrets set`, value on standard input) and finish_setup (restart the backend with the new
+// settings). The backend turns the repository address into systems and addresses and finds the
+// Copilot and Claude command-line tools; this page only asks. Text from the backend is set as text,
 // never as HTML.
 'use strict';
 
 const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
 const $ = (id) => document.getElementById(id);
-const steps = ['step-git', 'step-mode', 'step-systems', 'step-tokens', 'step-check'];
-const fields = ['jiraBaseUrl', 'jiraProjectKey', 'issueRepositoryOwner', 'issueRepositoryName', 'bitbucketBaseUrl', 'gitHubGitUrl', 'repositoryOwner', 'repositoryName', 'teamCityBaseUrl'];
-// The GitHub API URL is one setting, shown in each section that uses GitHub.
-const githubApi = () => [...document.querySelectorAll('input.github-api')];
+const steps = ['step-repo', 'step-agent', 'step-start'];
+// The agent choices: the Copilot CLI, the Claude CLI with its login, or Claude with an API key.
+const COPILOT = 'copilot-sdk';
+const CLAUDE_CLI = 'claude-cli';
+const CLAUDE_KEY = 'claude-key';
 let report = null;
 
 function show(id) {
   for (const step of steps) $(step).hidden = step !== id;
   $('step-count').textContent = `Step ${steps.indexOf(id) + 1} of ${steps.length}`;
   problem('');
-  if (id === 'step-tokens') renderTokens();
-  if (id === 'step-check') renderCheck();
+  if (id === 'step-agent') renderAgents();
+  if (id === 'step-start') renderStart();
 }
 
 function problem(text) {
@@ -38,66 +41,138 @@ async function busy(button, work) {
 
 const radios = (name) => [...document.getElementsByName(name)];
 const radio = (name) => radios(name).find((r) => r.checked)?.value ?? null;
-// Compared, not put into a selector: the value comes from settings.json, which a person may have edited.
-function check(name, value) {
-  const input = radios(name).find((r) => r.value === value);
-  if (input) input.checked = true;
-}
+const tool = (executor) => (report.agents ?? []).find((a) => a.executor === executor);
+const sourceControl = () => report.settings.sourceControl ?? 'Bitbucket';
 
-// Git (step 1) -----------------------------------------------------------------------------------
+// Repository (step 1) ----------------------------------------------------------------------------
 
 async function loadState() {
   const state = await invoke('setup_state');
   report = state.report;
-  $('git-status').textContent = state.git ? `Found ${state.git}.` : 'Git was not found. The factory needs it to work on your repository.';
-  $('git-status').className = state.git ? '' : 'detail bad';
-  $('git-help').hidden = !!state.git;
-  $('git-next').disabled = !state.git;
-  fill(report.settings);
+  $('git-status').hidden = !!state.git;
+  $('git-status').textContent = state.git ? '' : 'Git was not found. The factory needs it to work on your repository: install git (on Windows from git-scm.com, on Ubuntu with sudo apt install git), then check again.';
+  $('git-again').hidden = !!state.git;
+  $('repo-next').disabled = !state.git;
+  if (!$('repositoryUrl').value) $('repositoryUrl').value = report.settings.repositoryUrl ?? '';
 }
 
-// Systems (step 3) -------------------------------------------------------------------------------
+// Agent and systems (step 2) ---------------------------------------------------------------------
 
-function fill(settings) {
-  for (const field of fields) $(field).value = settings[field] ?? '';
-  check('mode', settings.mode === 'Production' || report.mode === 'Production' ? 'Production' : 'Demo');
-  check('issueTracker', settings.issueTracker ?? 'Jira');
-  check('sourceControl', settings.sourceControl ?? 'Bitbucket');
-  check('buildServer', settings.buildServer ?? 'TeamCity');
-  check('executor', settings.executor ?? 'copilot-sdk');
-  for (const input of githubApi()) input.value = settings.gitHubBaseUrl || 'https://api.github.com';
+function agentChoices() {
+  const copilot = tool(COPILOT);
+  const claude = tool('claude');
+  const found = (t) => (t?.version ? `Found ${t.version}` : 'Found');
+  return [
+    {
+      value: COPILOT,
+      name: 'Copilot',
+      status: copilot?.found ? `${found(copilot)}. It works as the account the Copilot CLI is signed in with.` : 'Not found. Install the Copilot CLI and sign in, then look again.',
+      bad: !copilot?.found,
+    },
+    {
+      value: CLAUDE_CLI,
+      name: 'Claude',
+      status: !claude?.found ? 'Not found. Install Claude Code and run claude auth login, then look again.'
+        : claude.signedIn === false ? `${found(claude)}, but not signed in. Run claude auth login, then look again.`
+          : `${found(claude)}, signed in. It works as that account.`,
+      bad: !claude?.found || claude.signedIn === false,
+    },
+    { value: CLAUDE_KEY, name: 'Claude with an Anthropic API key', status: 'Without the Claude CLI. You enter the key in the next step.', bad: false },
+  ];
+}
+
+function savedChoice() {
+  const s = report.settings;
+  if (s.executor === 'claude') return s.claudeRuntime === 'Cli' ? CLAUDE_CLI : CLAUDE_KEY;
+  if (s.executor === COPILOT) return COPILOT;
+  return null;
+}
+
+function renderAgents() {
+  const github = sourceControl() === 'GitHub';
+  $('repo-summary').textContent = report.settings.repositoryUrl
+    ? `${github ? 'GitHub' : 'Bitbucket'}: ${report.settings.repositoryUrl}`
+    : '';
+  const choices = agentChoices();
+  const chosen = radio('agent') ?? savedChoice() ?? choices.find((c) => !c.bad)?.value ?? COPILOT;
+  const list = $('agents');
+  list.replaceChildren();
+  for (const choice of choices) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'agent';
+    input.value = choice.value;
+    input.checked = choice.value === chosen;
+    const text = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = choice.name;
+    const status = document.createElement('span');
+    status.className = choice.bad ? 'agent-status bad' : 'agent-status';
+    status.textContent = choice.status;
+    text.append(name, status);
+    label.append(input, text);
+    list.append(label);
+  }
+  const s = report.settings;
+  $('jiraBaseUrl').value = s.jiraBaseUrl ?? '';
+  $('jiraProjectKey').value = s.jiraProjectKey ?? '';
+  $('teamCityBaseUrl').value = s.teamCityBaseUrl ?? '';
+  $('useJira').checked = github && s.issueTracker === 'Jira';
+  $('useTeamCity').checked = github && s.buildServer === 'TeamCity';
+  $('other-systems').hidden = !github;
+  $('other-systems').open = $('useJira').checked || $('useTeamCity').checked;
   showSystemFields();
 }
 
-function showSystemFields() {
-  const issues = radio('issueTracker') === 'GitHubIssues';
-  const github = radio('sourceControl') === 'GitHub';
-  const actions = radio('buildServer') === 'GitHubActions';
-  $('jira-fields').hidden = issues;
-  $('issues-fields').hidden = !issues;
-  $('bitbucket-fields').hidden = github;
-  $('github-source-fields').hidden = !github;
-  $('teamcity-fields').hidden = actions;
-  $('actions-fields').hidden = !actions;
-  $('repositoryOwnerLabel').textContent = github ? 'Repository owner (user or organisation)' : 'Bitbucket project key';
+// Bitbucket's tickets and builds are Jira and TeamCity; with GitHub they are asked for only when chosen.
+function wanted() {
+  const github = sourceControl() === 'GitHub';
+  return { jira: !github || $('useJira').checked, teamCity: !github || $('useTeamCity').checked, github };
 }
 
-function systems() {
-  const settings = Object.fromEntries(fields.map((f) => [f, $(f).value.trim()]));
-  settings.gitHubBaseUrl = githubApi()[0].value.trim();
-  settings.issueTracker = radio('issueTracker');
-  settings.sourceControl = radio('sourceControl');
-  settings.buildServer = radio('buildServer');
-  settings.executor = radio('executor');
+function showSystemFields() {
+  const w = wanted();
+  $('system-fields').hidden = !w.jira && !w.teamCity;
+  $('jira-fields').hidden = !w.jira;
+  $('teamcity-fields').hidden = !w.teamCity;
+}
+
+function agentSettings() {
+  switch (radio('agent')) {
+    case CLAUDE_CLI: return { executor: 'claude', claudeRuntime: 'Cli', claudeCliPath: tool('claude')?.path ?? '' };
+    case CLAUDE_KEY: return { executor: 'claude', claudeRuntime: 'ApiKey', claudeCliPath: '' };
+    default: return { executor: COPILOT, copilotCliPath: tool(COPILOT)?.path ?? '' };
+  }
+}
+
+function systemSettings() {
+  const w = wanted();
+  const settings = {
+    issueTracker: w.jira ? 'Jira' : 'GitHubIssues',
+    buildServer: w.teamCity ? 'TeamCity' : 'GitHubActions',
+  };
+  if (w.jira) {
+    settings.jiraBaseUrl = $('jiraBaseUrl').value.trim();
+    settings.jiraProjectKey = $('jiraProjectKey').value.trim();
+  }
+  if (w.teamCity) settings.teamCityBaseUrl = $('teamCityBaseUrl').value.trim();
   return settings;
 }
 
-// Tokens (step 4) --------------------------------------------------------------------------------
+// Tokens and check (step 3) ----------------------------------------------------------------------
+
+function renderStart() {
+  renderTokens();
+  renderCheck();
+}
 
 function renderTokens() {
   const list = $('tokens');
   list.replaceChildren();
-  for (const secret of report.secrets) {
+  // The Copilot token is optional (the CLI's login is used): it is shown only when one is stored. The GitHub
+  // token is optional too (the factory asks `gh auth token`, ADR-0056) but always offered, for a machine without gh.
+  for (const secret of report.secrets.filter((s) => s.required || s.stored || s.name === 'github-token')) {
     const item = document.createElement('li');
     const name = document.createElement('span');
     const code = document.createElement('code');
@@ -123,15 +198,13 @@ function renderTokens() {
         const value = input.value;
         input.value = '';
         report = await invoke('store_secret', { name: secret.name, value });
-        renderTokens();
+        renderStart();
       });
     });
     item.append(name, state, entry);
     list.append(item);
   }
 }
-
-// Check (step 5) ---------------------------------------------------------------------------------
 
 function renderCheck() {
   const list = $('checks');
@@ -157,7 +230,7 @@ function renderCheck() {
   }
   const missing = rows.filter((r) => !r.done).length;
   $('check-summary').textContent = report.ready
-    ? 'Everything real mode needs is set. Starting restarts the backend; it syncs the tickets from Jira as it starts.'
+    ? 'Everything real mode needs is set. Starting restarts the backend; it syncs the tickets as it starts.'
     : missing === 1
       ? 'Real mode still needs one thing. Without it the backend would refuse to start.'
       : `Real mode still needs ${missing} things. Without them the backend would refuse to start.`;
@@ -171,28 +244,28 @@ function renderCheck() {
 // Wiring -----------------------------------------------------------------------------------------
 
 for (const back of document.querySelectorAll('[data-back]')) back.addEventListener('click', () => show(back.dataset.back));
-for (const name of ['issueTracker', 'sourceControl', 'buildServer']) for (const input of radios(name)) input.addEventListener('change', showSystemFields);
-for (const input of githubApi()) input.addEventListener('input', () => { for (const other of githubApi()) if (other !== input) other.value = input.value; });
+for (const id of ['useJira', 'useTeamCity']) $(id).addEventListener('change', showSystemFields);
 
 $('git-again').addEventListener('click', (e) => busy(e.currentTarget, loadState));
-$('git-next').addEventListener('click', () => show('step-mode'));
-$('mode-next').addEventListener('click', () => {
-  if (radio('mode') === 'Production') show('step-systems');
-  else finish($('mode-next'), 'Demo');
-});
-$('systems-next').addEventListener('click', (e) =>
+$('repo-next').addEventListener('click', (e) =>
   busy(e.currentTarget, async () => {
     // The mode stays as it is until "Start in real mode", so a wizard left half-way changes nothing.
-    report = await invoke('save_settings', { settings: systems() });
-    show('step-tokens');
+    report = await invoke('save_settings', { settings: { repositoryUrl: $('repositoryUrl').value.trim() } });
+    show('step-agent');
   }));
-$('tokens-next').addEventListener('click', (e) =>
+$('agents-again').addEventListener('click', (e) =>
   busy(e.currentTarget, async () => {
     report = (await invoke('setup_state')).report;
-    show('step-check');
+    renderAgents();
+  }));
+$('agent-next').addEventListener('click', (e) =>
+  busy(e.currentTarget, async () => {
+    report = await invoke('save_settings', { settings: { ...agentSettings(), ...systemSettings() } });
+    show('step-start');
   }));
 $('start-real').addEventListener('click', (e) => finish(e.currentTarget, 'Production'));
 $('start-demo').addEventListener('click', (e) => finish(e.currentTarget, 'Demo'));
+$('start-demo-first').addEventListener('click', (e) => finish(e.currentTarget, 'Demo'));
 
 // The app stops the backend first and saves the mode only once it has stopped (finish_setup).
 function finish(button, mode) {
@@ -202,5 +275,5 @@ function finish(button, mode) {
   });
 }
 
-show('step-git');
+show('step-repo');
 busy($('git-again'), loadState);

@@ -5,7 +5,7 @@ under the next free number (the highest on `origin/main` or in your tree, plus o
 regenerates the tables. The table below and the
 [arc42 §9 decision log](../architecture/arc42/09-architecture-decisions.md) are generated
 from the ADR files (title, status, date): never edit them by hand, run
-`node tools/docs/docs.mjs generate` after changing an ADR (ADR-0058). Never edit the
+`node tools/docs/docs.mjs generate` after changing an ADR (ADR-0061). Never edit the
 decision of an accepted ADR; supersede it. `DocumentationTests` checks the tables and that
 no number is used twice; if two branches took the same number, the later one renames its file.
 
@@ -56,7 +56,7 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0042](0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted |
 | [ADR-0043](0043-metrics-page-replaces-the-morning-report.md) | A metrics page and a list of the latest runs replace the morning report | Accepted |
 | [ADR-0044](0044-grilling-rounds-inside-the-refinement-steps.md) | Grilling in rounds inside the refinement steps, decisions and open questions in the spec | Accepted |
-| [ADR-0045](0045-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted; reading PDF and Word files added by ADR-0046 |
+| [ADR-0045](0045-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted; reading PDF and Word files added by ADR-0046; the start form of a new feature superseded by ADR-0058 |
 | [ADR-0046](0046-pdf-and-word-text-in-the-orchestrator.md) | The orchestrator reads the text of PDF and Word context files | Accepted |
 | [ADR-0047](0047-review-board-files-viewed-one-pull-request.md) | The review board shows one pull request at a time and marks files viewed | Accepted |
 | [ADR-0048](0048-impact-files-come-from-the-plan.md) | The Plan station finds the files to change; refinement ends with the examples | Accepted |
@@ -69,6 +69,9 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0055](0055-github-issues-as-the-issue-tracker.md) | GitHub Issues as the issue tracker, with Jira-shaped keys | Accepted |
 | [ADR-0056](0056-github-token-from-the-github-cli.md) | The GitHub token from the GitHub CLI's sign-in | Accepted |
 | [ADR-0057](0057-the-factory-window-opens-the-wizard-by-navigation.md) | The factory's window opens the wizard through an address the app catches | Accepted |
-| [ADR-0058](0058-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted |
-| [ADR-0059](0059-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted |
+| [ADR-0058](0058-new-feature-starts-in-the-chat.md) | A new feature starts in the chat, and the agent names it from its goal | Accepted |
+| [ADR-0059](0059-first-run-wizard-asks-for-repository-urls-and-local-agent-logins.md) | The first-run wizard asks for repository addresses and uses the local agents' logins | Accepted |
+| [ADR-0060](0060-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted |
+| [ADR-0061](0061-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted |
+| [ADR-0062](0062-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted |
 <!-- END generated: adrIndex -->

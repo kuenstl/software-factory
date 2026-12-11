@@ -1,4 +1,4 @@
-# ADR-0059: API notes in one file per system, the composition root in partial files
+# ADR-0062: API notes in one file per system, the composition root in partial files
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
@@ -6,7 +6,7 @@
 
 ## Context
 
-After ADR-0058 removed the index tables as a conflict source, two shared files still collided
+After ADR-0061 removed the index tables as a conflict source, two shared files still collided
 most often. `docs/api-notes.md` (504 lines, one section per system) was extended by almost every
 connector or executor change, always by appending. `FactoryServiceCollectionExtensions.cs`
 (372 lines) wired the night, the agents and every external system in two long methods, so a
@@ -16,13 +16,14 @@ change for one system touched the same lines as a change for another.
 
 - `docs/api-notes/` holds one file per system or package, with its own sources table.
   `docs/api-notes.md` keeps the introduction and a list generated from the files' headings
-  (`node tools/docs/docs.mjs generate`, as in ADR-0058). A new API gets a new file.
+  (`node tools/docs/docs.mjs generate`, as in ADR-0061). A new API gets a new file.
 - `FactoryServiceCollectionExtensions` becomes a `partial` class with the same public methods
   and the same registrations in the same order. The main file keeps the entry points
   (`AddFactoryCore`, `AddFactoryDemo`, `AddFactoryProduction`, `AddDemoSignIn`); the night, the
   agent executors, the build-agent executor and each external system (Jira, GitHub, Bitbucket,
   TeamCity) have their own `FactoryServiceCollectionExtensions.<Part>.cs`. `AddFactoryConnectors`
   only chooses between the systems. A new system adds a file and one line there.
+- CI: a `changes` job compares the pull request with its base. When only `docs/adr/` and the generated decision log changed, the build, UI and desktop jobs are skipped (a skipped job counts as passed for required checks); a `docs` job with the index check always runs.
 - Code comments that pointed at `docs/api-notes.md` point at the file of their system.
 
 ## Alternatives

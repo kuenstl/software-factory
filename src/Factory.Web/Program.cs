@@ -32,7 +32,7 @@ if (args is [SetupCommand.Name, .. var setup])
 {
   return await SetupCommand.RunAsync(
     SecretsCommand.Words(setup), builder.Configuration, builder.Environment.ContentRootPath,
-    ServerOptions.KeyProtectionDescriptorOf(builder.Configuration), Console.In, Console.Out, Console.Error);
+    ServerOptions.KeyProtectionDescriptorOf(builder.Configuration), Console.In, Console.Out, Console.Error, AgentDetection.ThisMachine());
 }
 
 var factory = builder.Configuration.GetSection(FactoryOptions.Section).Get<FactoryOptions>() ?? new FactoryOptions();

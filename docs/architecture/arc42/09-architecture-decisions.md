@@ -4,7 +4,7 @@ Significant decisions are recorded as ADRs in [docs/adr/](../../adr/)
 (ADR-0001). Every ADR has one row here and one in the
 [ADR index](../../adr/README.md), with the same status as the ADR itself and,
 here, the same date. Both tables are generated from the ADR files by
-`node tools/docs/docs.mjs generate` (ADR-0058); `DocumentationTests` fails the build
+`node tools/docs/docs.mjs generate` (ADR-0061); `DocumentationTests` fails the build
 when they differ (QUAL-008).
 
 ## When to write an ADR
@@ -63,7 +63,7 @@ when they differ (QUAL-008).
 | [ADR-0042](../../adr/0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted | 2026-12-09 |
 | [ADR-0043](../../adr/0043-metrics-page-replaces-the-morning-report.md) | A metrics page and a list of the latest runs replace the morning report | Accepted | 2026-12-10 |
 | [ADR-0044](../../adr/0044-grilling-rounds-inside-the-refinement-steps.md) | Grilling in rounds inside the refinement steps, decisions and open questions in the spec | Accepted | 2026-12-10 |
-| [ADR-0045](../../adr/0045-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted; reading PDF and Word files added by ADR-0046 | 2026-12-10 |
+| [ADR-0045](../../adr/0045-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted; reading PDF and Word files added by ADR-0046; the start form of a new feature superseded by ADR-0058 | 2026-12-10 |
 | [ADR-0046](../../adr/0046-pdf-and-word-text-in-the-orchestrator.md) | The orchestrator reads the text of PDF and Word context files | Accepted | 2026-12-10 |
 | [ADR-0047](../../adr/0047-review-board-files-viewed-one-pull-request.md) | The review board shows one pull request at a time and marks files viewed | Accepted | 2026-12-10 |
 | [ADR-0048](../../adr/0048-impact-files-come-from-the-plan.md) | The Plan station finds the files to change; refinement ends with the examples | Accepted | 2026-12-11 |
@@ -76,6 +76,9 @@ when they differ (QUAL-008).
 | [ADR-0055](../../adr/0055-github-issues-as-the-issue-tracker.md) | GitHub Issues as the issue tracker, with Jira-shaped keys | Accepted | 2026-12-11 |
 | [ADR-0056](../../adr/0056-github-token-from-the-github-cli.md) | The GitHub token from the GitHub CLI's sign-in | Accepted | 2026-12-11 |
 | [ADR-0057](../../adr/0057-the-factory-window-opens-the-wizard-by-navigation.md) | The factory's window opens the wizard through an address the app catches | Accepted | 2026-12-11 |
-| [ADR-0058](../../adr/0058-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted | 2026-12-11 |
-| [ADR-0059](../../adr/0059-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted | 2026-12-11 |
+| [ADR-0058](../../adr/0058-new-feature-starts-in-the-chat.md) | A new feature starts in the chat, and the agent names it from its goal | Accepted | 2026-12-11 |
+| [ADR-0059](../../adr/0059-first-run-wizard-asks-for-repository-urls-and-local-agent-logins.md) | The first-run wizard asks for repository addresses and uses the local agents' logins | Accepted | 2026-12-11 |
+| [ADR-0060](../../adr/0060-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted | 2026-12-11 |
+| [ADR-0061](../../adr/0061-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted | 2026-12-11 |
+| [ADR-0062](../../adr/0062-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted | 2026-12-11 |
 <!-- END generated: adrLog -->

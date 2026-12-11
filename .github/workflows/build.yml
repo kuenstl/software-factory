@@ -1,7 +1,7 @@
 # CI (ADR-0024): format check, the full test suite with the coverage gate
 # (QUAL-011), and the demo repository's own tests. Same commands as AGENTS.md.
 # Pushes build only on main; a branch with a pull request builds once, for
-# the pull request (ADR-0042).
+# the pull request (ADR-0042). ADR-only changes skip the build, test and desktop jobs (ADR-0062).
 name: Build
 
 on:
@@ -18,7 +18,40 @@ permissions:
   contents: read
 
 jobs:
+  # A change that only touches ADRs (and the generated decision log) needs no build or test run
+  # (ADR-0062); the cheap documentation check below still runs for every change.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          code=true
+          if [ -n "$BASE" ] && ! [ "$BASE" = 0000000000000000000000000000000000000000 ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            if ! git diff --name-only "$BASE" HEAD | grep -qvE '^(docs/adr/|docs/architecture/arc42/09-architecture-decisions\.md$)'; then
+              code=false
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Build and tests needed: $code"
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The ADR and requirement indexes are generated from their files, and no number is used twice (ADR-0061).
+      - name: Documentation indexes are current
+        run: node tools/docs/docs.mjs check
+
   build:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -33,10 +66,6 @@ jobs:
         run: |
           git config --global user.name "CI"
           git config --global user.email "ci@localhost"
-
-      # The ADR and requirement indexes are generated from their files (ADR-0058).
-      - name: Documentation indexes are current
-        run: node tools/docs/docs.mjs check
 
       - name: Restore
         run: dotnet restore SoftwareFactory.sln
@@ -54,6 +83,8 @@ jobs:
   # The Svelte UI (REQ-020, ADR-0027): types, Vitest, and Playwright against the
   # backend in demo mode.
   ui:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -104,6 +135,8 @@ jobs:
   # The desktop app (REQ-017, ADR-0038): the backend as Tauri's sidecar, the app's own
   # checks and tests, and the installers: NSIS on Windows, .deb and AppImage on Ubuntu.
   desktop:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:

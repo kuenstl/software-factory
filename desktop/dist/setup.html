@@ -49,6 +49,11 @@
       .detail.bad { color: #b42318; }
       .token-entry { grid-column: 1 / -1; display: flex; gap: 0.5rem; }
       .token-entry input { flex: 1; }
+      label.inline { display: flex; align-items: center; gap: 0.5rem; font-weight: 400; font-size: 16px; margin: 0.5rem 0 0; }
+      details { margin-top: 1rem; }
+      summary { cursor: pointer; font-size: 14px; font-weight: 500; color: #1f4d3a; }
+      #agents .agent-status { display: block; font-size: 14px; color: #5a6560; }
+      #agents .agent-status.bad { color: #b42318; }
       code { font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace; font-size: 0.9em; overflow-wrap: anywhere; }
     </style>
   </head>
@@ -57,122 +62,61 @@
       <h1>Set up Software Factory</h1>
       <p class="step-count" id="step-count"></p>
 
-      <section id="step-git" data-step="1">
+      <section id="step-repo" data-step="1">
         <div class="panel">
-          <h2>Git</h2>
-          <p id="git-status" class="muted">Looking for git…</p>
-          <p id="git-help" class="note" hidden>Install git (on Windows from git-scm.com, on Ubuntu with <code>sudo apt install git</code>), then check again.</p>
+          <h2>Where is your code?</h2>
+          <p class="muted">Paste the address of your repository, as the browser or <code>git clone</code> shows it. GitHub, GitHub Enterprise Server and Bitbucket Data Center work.</p>
+          <label for="repositoryUrl">Repository address</label>
+          <input type="url" id="repositoryUrl" placeholder="https://github.com/your-name/your-repo" autocomplete="off" />
+          <p class="note">On GitHub the tickets are the repository's issues and the builds are GitHub Actions. With Bitbucket, the next step asks for Jira and TeamCity.</p>
+          <p id="git-status" class="note" hidden></p>
         </div>
         <div class="actions">
-          <button type="button" class="primary" id="git-next" disabled>Continue</button>
-          <button type="button" id="git-again">Check again</button>
+          <button type="button" class="primary" id="repo-next">Continue</button>
+          <button type="button" id="git-again" hidden>Check git again</button>
+          <button type="button" class="link" id="start-demo-first">Try the demo instead</button>
         </div>
       </section>
 
-      <section id="step-mode" data-step="2" hidden>
-        <div class="panel">
-          <h2>Demo or your real systems</h2>
-          <div class="choice">
-            <label><input type="radio" name="mode" value="Demo" /><span><strong>Demo</strong>Jira, source control and the build server are in-memory fakes, and the agent is canned. Nothing leaves this machine.</span></label>
-            <label><input type="radio" name="mode" value="Production" /><span><strong>Real systems</strong>The factory works on your Jira project and repository, with Copilot or Claude as its agent. You need an address and a token for each system.</span></label>
-          </div>
-        </div>
-        <div class="actions">
-          <button type="button" class="primary" id="mode-next">Continue</button>
-          <button type="button" data-back="step-git">Back</button>
-        </div>
-      </section>
+      <section id="step-agent" data-step="2" hidden>
+        <form class="panel" id="agent-form" novalidate>
+          <h2>Which agent works for you?</h2>
+          <p class="muted" id="repo-summary"></p>
+          <p class="muted">The factory uses the command-line tools you already have, with the login they hold. It asks for no key.</p>
+          <div class="choice" id="agents"></div>
 
-      <section id="step-systems" data-step="3" hidden>
-        <form class="panel" id="systems" novalidate>
-          <h2>Your systems</h2>
-          <p class="muted">For each system, choose it, then give its address (<code>https://</code>) and project. Tokens come in the next step.</p>
-
-          <h3>Issue tracker</h3>
-          <div class="choice">
-            <label><input type="radio" name="issueTracker" value="Jira" /><span><strong>Jira</strong>Jira Data Center</span></label>
-            <label><input type="radio" name="issueTracker" value="GitHubIssues" /><span><strong>GitHub Issues</strong>The issues of a GitHub repository</span></label>
+          <div id="system-fields" hidden>
+            <h3>Jira and TeamCity</h3>
+            <div id="jira-fields">
+              <label for="jiraBaseUrl">Jira address</label>
+              <input type="url" id="jiraBaseUrl" placeholder="https://jira.example.com" autocomplete="off" />
+              <label for="jiraProjectKey">Jira project key</label>
+              <input type="text" id="jiraProjectKey" placeholder="SHOP" autocomplete="off" />
+            </div>
+            <div id="teamcity-fields">
+              <label for="teamCityBaseUrl">TeamCity address</label>
+              <input type="url" id="teamCityBaseUrl" placeholder="https://teamcity.example.com" autocomplete="off" />
+            </div>
           </div>
-          <div id="jira-fields">
-            <label for="jiraBaseUrl">Jira base URL</label>
-            <input type="url" id="jiraBaseUrl" placeholder="https://jira.example.com" autocomplete="off" />
-            <label for="jiraProjectKey">Jira project key</label>
-            <input type="text" id="jiraProjectKey" placeholder="SHOP" autocomplete="off" />
-          </div>
-          <div id="issues-fields">
-            <label for="gitHubBaseUrl-issues">GitHub API URL</label>
-            <input type="url" id="gitHubBaseUrl-issues" class="github-api" placeholder="https://api.github.com" autocomplete="off" />
-            <label for="issueRepositoryOwner">Repository of the issues: owner</label>
-            <input type="text" id="issueRepositoryOwner" autocomplete="off" />
-            <label for="issueRepositoryName">Repository of the issues: name</label>
-            <input type="text" id="issueRepositoryName" autocomplete="off" />
-            <p class="note">Leave both empty to use the issues of the repository below. Tickets are named like <code>WEBSHOP-42</code>, after the repository and the issue number.</p>
-          </div>
-
-          <h3>Source control</h3>
-          <div class="choice">
-            <label><input type="radio" name="sourceControl" value="Bitbucket" /><span><strong>Bitbucket</strong>Bitbucket Data Center</span></label>
-            <label><input type="radio" name="sourceControl" value="GitHub" /><span><strong>GitHub</strong>github.com or GitHub Enterprise Server</span></label>
-          </div>
-          <div id="bitbucket-fields">
-            <label for="bitbucketBaseUrl">Bitbucket base URL</label>
-            <input type="url" id="bitbucketBaseUrl" placeholder="https://bitbucket.example.com" autocomplete="off" />
-          </div>
-          <div id="github-source-fields">
-            <label for="gitHubBaseUrl-source">GitHub API URL</label>
-            <input type="url" id="gitHubBaseUrl-source" class="github-api" placeholder="https://api.github.com" autocomplete="off" />
-            <p class="note">For GitHub Enterprise Server: <code>https://HOSTNAME/api/v3</code>, and its address for git below.</p>
-            <label for="gitHubGitUrl">GitHub Enterprise Server's address for git</label>
-            <input type="url" id="gitHubGitUrl" placeholder="https://github.example.com" autocomplete="off" />
-          </div>
-          <label for="repositoryOwner" id="repositoryOwnerLabel">Bitbucket project key</label>
-          <input type="text" id="repositoryOwner" autocomplete="off" />
-          <label for="repositoryName">Repository name</label>
-          <input type="text" id="repositoryName" autocomplete="off" />
-
-          <h3>Build server</h3>
-          <div class="choice">
-            <label><input type="radio" name="buildServer" value="TeamCity" /><span><strong>TeamCity</strong></span></label>
-            <label><input type="radio" name="buildServer" value="GitHubActions" /><span><strong>GitHub Actions</strong>In the repository above</span></label>
-          </div>
-          <div id="teamcity-fields">
-            <label for="teamCityBaseUrl">TeamCity base URL</label>
-            <input type="url" id="teamCityBaseUrl" placeholder="https://teamcity.example.com" autocomplete="off" />
-            <p class="note">The factory reads the builds of the repository above; it needs no TeamCity project here.</p>
-          </div>
-          <div id="actions-fields">
-            <label for="gitHubBaseUrl-actions">GitHub API URL</label>
-            <input type="url" id="gitHubBaseUrl-actions" class="github-api" placeholder="https://api.github.com" autocomplete="off" />
-          </div>
-
-          <h3>Agent</h3>
-          <div class="choice">
-            <label><input type="radio" name="executor" value="copilot-sdk" /><span><strong>Copilot</strong>The Copilot SDK on this machine</span></label>
-            <label><input type="radio" name="executor" value="claude" /><span><strong>Claude</strong>With an Anthropic API key</span></label>
-          </div>
-          <p class="note">The build-agent executor is not offered here: build agents cannot reach a backend on this machine's loopback address.</p>
+          <details id="other-systems">
+            <summary>Use other systems</summary>
+            <label class="inline"><input type="checkbox" id="useJira" /> Tickets from Jira instead of GitHub Issues</label>
+            <label class="inline"><input type="checkbox" id="useTeamCity" /> Builds on TeamCity instead of GitHub Actions</label>
+          </details>
         </form>
         <div class="actions">
-          <button type="button" class="primary" id="systems-next">Save and continue</button>
-          <button type="button" data-back="step-mode">Back</button>
+          <button type="button" class="primary" id="agent-next">Save and continue</button>
+          <button type="button" data-back="step-repo">Back</button>
+          <button type="button" id="agents-again">Look for the tools again</button>
         </div>
       </section>
 
-      <section id="step-tokens" data-step="4" hidden>
+      <section id="step-start" data-step="3" hidden>
         <div class="panel">
-          <h2>Tokens</h2>
-          <p class="muted">Each token is encrypted for your user account on this machine. It is never shown again and never written to a settings file. The agents never get these tokens; the factory pushes, comments and opens pull requests itself.</p>
+          <h2>Tokens, then start</h2>
+          <p class="muted">With the GitHub CLI signed in (<code>gh auth login</code>), the factory uses its GitHub token and you can skip it. Each token is encrypted for your user account on this machine. It is never shown again and never written to a settings file. The agents never get these tokens; the factory pushes, comments and opens pull requests itself.</p>
           <ul class="tokens" id="tokens"></ul>
-        </div>
-        <div class="actions">
-          <button type="button" class="primary" id="tokens-next">Continue</button>
-          <button type="button" data-back="step-systems">Back</button>
-        </div>
-      </section>
-
-      <section id="step-check" data-step="5" hidden>
-        <div class="panel">
-          <h2>Ready for real mode?</h2>
+          <h3>Ready for real mode?</h3>
           <p id="check-summary" class="muted"></p>
           <ol class="checks" id="checks"></ol>
           <p class="problem" id="overridden" hidden></p>
@@ -180,8 +124,7 @@
         </div>
         <div class="actions">
           <button type="button" class="primary" id="start-real" disabled>Start in real mode</button>
-          <button type="button" data-back="step-systems">Change systems</button>
-          <button type="button" data-back="step-tokens">Change tokens</button>
+          <button type="button" data-back="step-agent">Back</button>
           <button type="button" class="link" id="start-demo">Start in demo mode for now</button>
         </div>
       </section>

@@ -2,6 +2,7 @@ using Factory.Connectors.Fakes;
 using Factory.Core.Domain;
 using Factory.Core.Ports;
 using Factory.Core.Refinement;
+using Factory.Executors.Fake;
 using Factory.Tests.Support;
 using Factory.Web.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,7 +53,7 @@ public sealed class RefinementContextServiceTests : IDisposable
     var service = app.Services.GetRequiredService<RefinementService>();
     var jira = app.Services.GetRequiredService<IIssueTracker>();
     var before = (await jira.ListIssuesAsync("ACME")).Count;
-    var draft = await DraftAsync(service, await service.StartNewFeatureAsync("Frost protection", "", "dev"));
+    var draft = await DraftAsync(service, await service.StartNewFeatureAsync("Frost protection", "dev"));
 
     await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApproveAsync(draft.Id, "dev"));
     var approved = await service.ApproveAsync(draft.Id, "dev");
@@ -68,28 +69,167 @@ public sealed class RefinementContextServiceTests : IDisposable
     Assert.All(approved.SubTasks, t => Assert.DoesNotContain("features/new-", t.Description));
   }
 
-  [Fact]
-  public async Task StartNewFeatureAsync_WhenTheSummaryIsEmpty_ShouldRefuse()
+  [Theory]
+  [InlineData(" ")]
+  [InlineData("")]
+  public async Task StartNewFeatureAsync_WhenTheFirstMessageIsEmpty_ShouldRefuse(string opening)
   {
-    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.StartNewFeatureAsync(" ", "", DemoHarness.User));
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.StartNewFeatureAsync(opening, DemoHarness.User));
 
-    Assert.Contains("summary", refused.Message);
+    Assert.Contains("what the feature should do", refused.Message);
   }
 
   [Fact]
-  public async Task StartNewFeatureAsync_WhenStarted_ShouldProposeTheDescriptionAsTheIdea()
+  public async Task StartNewFeatureAsync_WhenTheFirstMessageIsTooLong_ShouldRefuse()
   {
-    var refinement = await Service.StartNewFeatureAsync("Frost protection", "Keep pipes from freezing.", DemoHarness.User);
+    var opening = new string('a', RefinementService.MaxOpeningLength + 1);
 
-    Assert.Equal(("", true, "Keep pipes from freezing."), (refinement.TicketKey, refinement.NewFeature, refinement.Suggestion));
-    Assert.Contains("new feature \"Frost protection\"", refinement.Messages[0].Text);
+    await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.StartNewFeatureAsync(opening, DemoHarness.User));
+  }
+
+  [Fact]
+  public async Task StartNewFeatureAsync_WhenStarted_ShouldProposeTheFirstMessageAsTheIdeaWithoutAName()
+  {
+    var refinement = await Service.StartNewFeatureAsync("Keep pipes from freezing.", DemoHarness.User);
+
+    Assert.Equal(("", true, "Keep pipes from freezing.", ""), (refinement.TicketKey, refinement.NewFeature, refinement.Suggestion, refinement.FeatureSummary));
+    Assert.Equal((ChatAuthor.User, "Keep pipes from freezing."), (refinement.Messages[0].From, refinement.Messages[0].Text));
+    Assert.Contains("your new feature", refinement.Messages[1].Text);
+    Assert.Equal("Keep pipes from freezing.", refinement.FeatureLabel);
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenANewFeaturesIdeaIsAccepted_ShouldNameItFromTheIdea()
+  {
+    var started = await Service.StartNewFeatureAsync("Keep pipes from freezing while the residents are away. They travel a lot.", DemoHarness.User);
+
+    var (refinement, _) = await Service.ReplyAsync(started.Id, started.Suggestion);
+
+    Assert.Equal(RefinementStep.Why, refinement.Step);
+    Assert.Equal("Keep pipes from freezing while the residents", refinement.FeatureSummary);
+  }
+
+  [Theory]
+  [InlineData("Frost guard", "Frost guard")]
+  [InlineData("  Frost guard  ", "Frost guard")]
+  [InlineData("Frost\nguard", "Keep pipes from freezing")]
+  [InlineData("", "Keep pipes from freezing")]
+  [InlineData(null, "Keep pipes from freezing")]
+  public async Task ReplyAsync_WhenTheAgentNamesTheFeature_ShouldTakeAUsableNameOrNameItFromTheIdea(string? proposed, string expected)
+  {
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(new NamingAgent(proposed)) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var started = await service.StartNewFeatureAsync("Keep pipes from freezing.", "dev");
+
+    var (refinement, _) = await service.ReplyAsync(started.Id, started.Suggestion);
+
+    Assert.Equal(expected, refinement.FeatureSummary);
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenANewFeatureIsNamed_ShouldNotAskForANameAgain()
+  {
+    var agent = new NamingAgent("Frost guard");
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var started = await service.StartNewFeatureAsync("Keep pipes from freezing.", "dev");
+
+    var (refinement, _) = await service.ReplyAsync(started.Id, started.Suggestion);
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+
+    Assert.Equal([false, true, false], agent.Asked.Select(p => p.NameFeature));
+    Assert.Equal("Frost guard", refinement.FeatureSummary);
+  }
+
+  [Fact]
+  public async Task RestartAsync_WhenANewFeatureStartsOver_ShouldClearItsName()
+  {
+    var started = await Service.StartNewFeatureAsync("Keep pipes from freezing.", DemoHarness.User);
+    var (named, _) = await Service.ReplyAsync(started.Id, started.Suggestion);
+
+    var restarted = await Service.RestartAsync(named.Id, DemoHarness.User);
+
+    Assert.Equal(("Keep pipes from freezing", ""), (named.FeatureSummary, restarted.FeatureSummary));
+    Assert.Equal("Keep pipes from freezing.", restarted.Suggestion);
+  }
+
+  [Fact]
+  public async Task MoveOnAsync_WhenANewFeatureHasAnOpenRound_ShouldMoveOn()
+  {
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(new NamingAgent("Frost guard", grillWhy: true)) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var started = await service.StartNewFeatureAsync("Keep pipes from freezing.", "dev");
+    var (asking, _) = await service.ReplyAsync(started.Id, started.Suggestion);
+
+    var (refinement, outcome) = await service.MoveOnAsync(asking.Id);
+
+    Assert.True(outcome.Accepted);
+    Assert.Equal(RefinementStep.Why, refinement.Step);
+    Assert.Empty(refinement.Answers.Round);
+  }
+
+  [Fact]
+  public async Task UpdateDraftAsync_WhenANewFeatureIsRenamed_ShouldRenameTheSpecAndTheFeatureFiles()
+  {
+    var draft = await DraftAsync(Service, await Service.StartNewFeatureAsync("Frost protection", DemoHarness.User));
+    Assert.StartsWith("# Spec: Frost protection\n", draft.Spec);
+
+    var renamed = await Service.UpdateDraftAsync(draft.Id, draft.Spec, draft.SubTasks, name: " Frost guard ");
+
+    Assert.Equal("Frost guard", renamed.FeatureSummary);
+    Assert.StartsWith("# Spec: Frost guard\n", renamed.Spec);
+    Assert.All(renamed.VisibleScenarios, f => Assert.Contains("Frost guard", f.Content));
+    Assert.Equal(draft.VisibleScenarios.Select(f => f.FileName), renamed.VisibleScenarios.Select(f => f.FileName));
+  }
+
+  [Theory]
+  [InlineData("")]
+  [InlineData("Two\nlines")]
+  public async Task UpdateDraftAsync_WhenANewFeaturesNameIsUnusable_ShouldRefuse(string name)
+  {
+    var draft = await DraftAsync(Service, await Service.StartNewFeatureAsync("Frost protection", DemoHarness.User));
+
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(draft.Id, draft.Spec, draft.SubTasks, name: name));
+
+    Assert.Contains("one-line name", refused.Message);
+  }
+
+  [Fact]
+  public async Task UpdateDraftAsync_WhenATicketsRefinementGetsAName_ShouldRefuse()
+  {
+    var draft = await DraftAsync(Service, await Service.StartAsync("ACME-101", DemoHarness.User));
+
+    await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(draft.Id, draft.Spec, draft.SubTasks, name: "Night mode"));
+  }
+
+  /// <summary>
+  /// The demo agent, except that it proposes <paramref name="name"/> when asked to name the feature, and,
+  /// with <paramref name="grillWhy"/>, opens a round in the why step.
+  /// </summary>
+  private sealed class NamingAgent(string? name, bool grillWhy = false) : IRefinementAgent
+  {
+    private readonly DemoRefinementAgent _demo = new();
+
+    public List<RefinementPrompt> Asked { get; } = [];
+
+    public async Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)
+    {
+      Asked.Add(prompt);
+      var turn = await _demo.NextAsync(prompt, ct);
+      if (grillWhy && prompt.Step == RefinementStep.Why && prompt.MayGrill && prompt.Answers.Clarifications.Count == 0)
+      {
+        turn = new AgentTurn("", "", [new GrillQuestion("Who", "Is it for residents?", "Yes")]);
+      }
+
+      return turn with { Name = prompt.NameFeature ? name : null };
+    }
   }
 
   [Fact]
   public async Task ListNewFeaturesAsync_WhenOneIsApproved_ShouldListOnlyTheOthers()
   {
-    var open = await Service.StartNewFeatureAsync("Open feature", "", DemoHarness.User);
-    var done = await DraftAsync(Service, await Service.StartNewFeatureAsync("Done feature", "", DemoHarness.User));
+    var open = await Service.StartNewFeatureAsync("Open feature", DemoHarness.User);
+    var done = await DraftAsync(Service, await Service.StartNewFeatureAsync("Done feature", DemoHarness.User));
     await Service.ApproveAsync(done.Id, DemoHarness.User);
 
     var listed = await Service.ListNewFeaturesAsync();
@@ -100,7 +240,7 @@ public sealed class RefinementContextServiceTests : IDisposable
   [Fact]
   public async Task FindAsync_WhenAskedForAnEmptyKey_ShouldNotFindANewFeature()
   {
-    await Service.StartNewFeatureAsync("Frost protection", "", DemoHarness.User);
+    await Service.StartNewFeatureAsync("Frost protection", DemoHarness.User);
 
     Assert.Null(await Service.FindAsync(""));
   }
@@ -181,7 +321,7 @@ public sealed class RefinementContextServiceTests : IDisposable
   [Fact]
   public async Task UpdateDraftAsync_WhenTheNewFeaturesIssueWasCreated_ShouldRefuse()
   {
-    var draft = await DraftAsync(Service, await Service.StartNewFeatureAsync("Frost protection", "", DemoHarness.User));
+    var draft = await DraftAsync(Service, await Service.StartNewFeatureAsync("Frost protection", DemoHarness.User));
     await Service.ApproveAsync(draft.Id, DemoHarness.User);
 
     await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(draft.Id, "x", draft.SubTasks));
@@ -208,7 +348,7 @@ public sealed class RefinementContextServiceTests : IDisposable
   {
     using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IIssueTracker>(sp => new ForbiddenIssues(DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()), "OPS-12")) };
     var service = app.Services.GetRequiredService<RefinementService>();
-    var started = await service.StartNewFeatureAsync("Child lock", "Like OPS-12.", "dev");
+    var started = await service.StartNewFeatureAsync("Child lock. Like OPS-12.", "dev");
 
     var (refinement, outcome) = await service.ReplyAsync(started.Id, "Lock the buttons like OPS-12 and ACME-104", "dev");
 
@@ -235,7 +375,7 @@ public sealed class RefinementContextServiceTests : IDisposable
   [Fact]
   public async Task AddMentionedContextAsync_WhenTheDraftNamesAnIssue_ShouldAddItAndRefuseTextWithoutOne()
   {
-    var draft = await DraftAsync(Service, await Service.StartNewFeatureAsync("Frost protection", "", "dev"));
+    var draft = await DraftAsync(Service, await Service.StartNewFeatureAsync("Frost protection", "dev"));
 
     var refinement = await Service.AddMentionedContextAsync(draft.Id, "see ACME-103", "dev");
 

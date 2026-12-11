@@ -166,7 +166,7 @@ public partial class DocumentationTests
       .ToList();
   }
 
-  /// <summary>Two branches can each take the next number; the later one renames its file (ADR-0058).</summary>
+  /// <summary>Two branches can each take the next number; the later one renames its file (ADR-0061).</summary>
   private static void AssertUniqueNumbers(IEnumerable<string> fileNames, int length, string where)
   {
     var twice = fileNames.GroupBy(n => n[..length]).Where(g => g.Count() > 1)
