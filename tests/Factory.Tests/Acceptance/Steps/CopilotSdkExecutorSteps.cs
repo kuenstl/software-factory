@@ -19,6 +19,7 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
   private ContextBundle? _bundle;
   private ScriptedAgent? _agent;
   private RecordedClaude? _claude;
+  private IReadOnlyList<string>? _cliArguments;
   private ExecutionResult? _result;
   private TimeSpan? _timeout;
   private bool _quickTests;
@@ -154,6 +155,18 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
         RecordedClaude.ToolUse("t2", "write_file", new JsonObject { ["path"] = denied, ["content"] = "# replaced\n" }),
         RecordedClaude.ToolUse("t3", "write_file", new JsonObject { ["path"] = allowed, ["content"] = "// note\n" }))
       .Answer("end_turn", RecordedClaude.Text("Done."));
+  }
+
+  [Given("the Claude executor runs on the Claude CLI")]
+  public void GivenTheClaudeCli() => _cliArguments = ClaudeCliRuntime.Arguments(new ClaudeOptions { Runtime = ClaudeRuntimeKind.Cli }, null);
+
+  [Then("the CLI is told to ask about every tool it offers, {string} included")]
+  public void ThenTheCliAsks(string tool)
+  {
+    var settings = JsonNode.Parse(_cliArguments!.SkipWhile(a => a != "--settings").ElementAt(1))!;
+    var ask = settings["permissions"]!["ask"]!.AsArray().Select(t => (string?)t).ToList();
+    Assert.Equal(ClaudeCliRuntime.Tools.Split(','), ask);
+    Assert.Contains(tool, ask);
   }
 
   [When("the Claude executor runs the bundle")]
