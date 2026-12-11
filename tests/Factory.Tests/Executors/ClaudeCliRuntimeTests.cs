@@ -157,11 +157,21 @@ public sealed class ClaudeCliRuntimeTests
     Assert.Equal(["--setting-sources", "user"], arguments.SkipWhile(a => a != "--setting-sources").Take(2));
     Assert.Equal(["--permission-prompt-tool", "stdio"], arguments.SkipWhile(a => a != "--permission-prompt-tool").Take(2));
     Assert.Equal(["--tools", ClaudeCliRuntime.Tools], arguments.SkipWhile(a => a != "--tools").Take(2));
+    Assert.Equal(["--settings", ClaudeCliRuntime.AskEveryTool], arguments.SkipWhile(a => a != "--settings").Take(2));
     Assert.DoesNotContain("WebFetch", ClaudeCliRuntime.Tools);
     Assert.Equal(["--model", "claude-opus-5-5"], arguments.SkipWhile(a => a != "--model").Take(2));
     Assert.Equal(["--effort", "high"], arguments.SkipWhile(a => a != "--effort").Take(2));
     Assert.Equal(["--model", "m2"], ClaudeCliRuntime.Arguments(new ClaudeOptions { Effort = null }, "m2").SkipWhile(a => a != "--model").Take(2));
     Assert.DoesNotContain("--effort", ClaudeCliRuntime.Arguments(new ClaudeOptions { Effort = null }, null));
+  }
+
+  [Fact]
+  public void AskEveryTool_WhenParsed_ShouldHoldAnAskRuleForEveryToolTheCliOffers()
+  {
+    var ask = JsonNode.Parse(ClaudeCliRuntime.AskEveryTool)!["permissions"]!["ask"]!.AsArray().Select(t => (string?)t);
+
+    Assert.Equal(ClaudeCliRuntime.Tools.Split(','), ask);
+    Assert.Contains("Bash", ask);
   }
 
   [Fact]
