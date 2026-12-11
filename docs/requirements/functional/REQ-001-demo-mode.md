@@ -19,7 +19,7 @@ As a workshop participant, I want to run the whole factory on my laptop with `do
 4. In demo mode the executors are the FakeExecutor and the BuildAgentExecutor against the fake TeamCity, whose simulated agent returns the FakeExecutor's result (REQ-014; changed in milestone 8, before that the FakeExecutor was the only one). For a demo ticket with a canned patch it returns that patch and a run report; the patch applies to `samples/demo-repo`. For any other ticket it ends `Blocked` with an open question in the report.
 5. The UI shell links the pages of features 1–8: refinement, run planner, Implementation (the latest runs), review board, metrics, health and settings, audit log. The navigation's stages come from the overview's data (`/api/overview`); the links are tested in the browser (REQ-020 AC7).
 6. The ticket sync at startup is recorded in the audit log as `tickets.sync` by `factory`.
-7. Demo mode keeps its database and its context bundles in `<DataDirectory>/demo`, apart from real mode's `<DataDirectory>/factory.db` (ADR-0063). A backend that switches from demo to real mode (REQ-017 AC5.4) shows none of the demo tickets, runs or audit entries, and one that switches back shows the demo as it was. Tokens, settings and the source mirror stay shared.
+7. Demo mode keeps its database and its context bundles in `<DataDirectory>/demo`, apart from real mode's `<DataDirectory>/factory.db` (ADR-0064). A backend that switches from demo to real mode (REQ-017 AC5.4) shows none of the demo tickets, runs or audit entries, and one that switches back shows the demo as it was. Tokens, settings and the source mirror stay shared.
 
 ### Out of scope
 

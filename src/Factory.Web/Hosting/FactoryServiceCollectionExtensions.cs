@@ -65,7 +65,7 @@ public static partial class FactoryServiceCollectionExtensions
   }
 
   /// <summary>
-  /// Where the mode keeps its database and its context bundles (REQ-001 AC7, ADR-0063): demo mode in
+  /// Where the mode keeps its database and its context bundles (REQ-001 AC7, ADR-0064): demo mode in
   /// <c>&lt;DataDirectory&gt;/demo</c>, so real mode never shows the demo's tickets, runs or audit entries;
   /// real mode in the data folder itself, where it always was. Tokens, settings and the mirror stay shared.
   /// </summary>

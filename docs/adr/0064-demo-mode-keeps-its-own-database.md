@@ -1,4 +1,4 @@
-# ADR-0063: Demo mode keeps its own database
+# ADR-0064: Demo mode keeps its own database
 
 - **Status:** Accepted
 - **Date:** 2026-12-11

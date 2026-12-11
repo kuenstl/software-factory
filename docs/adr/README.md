@@ -74,6 +74,6 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0060](0060-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted |
 | [ADR-0061](0061-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted |
 | [ADR-0062](0062-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted |
-| [ADR-0063](0063-demo-mode-keeps-its-own-database.md) | Demo mode keeps its own database | Accepted |
 | [ADR-0063](0063-ci-fix-runs-add-a-commit-to-the-factory-s-own-pull-request.md) | CI fix runs add a commit to the factory's own pull request | Proposed |
+| [ADR-0064](0064-demo-mode-keeps-its-own-database.md) | Demo mode keeps its own database | Accepted |
 <!-- END generated: adrIndex -->
