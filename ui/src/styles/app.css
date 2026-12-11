@@ -785,11 +785,23 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 
 .ticket { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.125rem; }
 .ticket-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.ticket-text.markdown .tok-key { color: var(--syntax-key); font-weight: 600; }
-.ticket-text.markdown .tok-tag { color: var(--syntax-type); }
-.ticket-text.markdown .tok-string { color: var(--syntax-string); font-family: var(--font-mono); font-size: 0.9em; }
-.ticket-text.markdown .tok-comment { color: var(--faint); }
-.ticket-text.markdown .tok-keyword { color: var(--syntax-keyword); font-weight: 500; }
+/* A GitHub issue body rendered from Markdown (REQ-039 AC11). */
+.ticket-text.markdown-body { white-space: normal; display: flex; flex-direction: column; gap: 0.625rem; }
+.markdown-body :is(h3, h4, h5, h6) { margin: 0.5rem 0 0; font-size: var(--text-md); }
+.markdown-body :is(h5, h6) { font-size: 1em; color: var(--muted); }
+.markdown-body :is(ul, ol) { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.markdown-body li > :is(ul, ol, p) { margin-top: 0.25rem; }
+.markdown-body li.task { list-style: none; margin-left: -1.25rem; }
+.markdown-body li.task > input { margin: 0 0.375rem 0 0; vertical-align: -0.125em; }
+.markdown-body :not(pre) > code { padding: 0.0625rem 0.3125rem; border-radius: var(--radius-sm); background: var(--surface-hover); border: 1px solid var(--border); }
+.markdown-body pre { margin: 0; padding: 0.625rem 0.75rem; border-radius: var(--radius); background: var(--surface-hover); border: 1px solid var(--border); overflow-x: auto; white-space: pre; }
+.markdown-body blockquote { margin: 0; padding-left: 0.75rem; border-left: 3px solid var(--border-strong); color: var(--muted); display: flex; flex-direction: column; gap: 0.5rem; }
+.markdown-body hr { width: 100%; border: 0; border-top: 1px solid var(--border); margin: 0.25rem 0; }
+.markdown-body .md-table { overflow-x: auto; }
+.markdown-body table { border-collapse: collapse; font-size: var(--text-sm, 0.875rem); }
+.markdown-body :is(th, td) { padding: 0.3125rem 0.75rem; border: 1px solid var(--border); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.markdown-body th { background: var(--surface-hover); font-weight: 600; }
+.markdown-body .md-link { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 2px; }
 .criteria { margin: 0; padding-left: 1.25rem; color: var(--muted); }
 
 .draft { display: flex; flex-direction: column; gap: 0.875rem; }
