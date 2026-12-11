@@ -4,7 +4,9 @@ namespace Factory.Core.Refinement;
 
 /// <summary>What the agent knows when it asks the next question.</summary>
 /// <param name="Instructions">The content of <c>factory/refinement/system.md</c>.</param>
+/// <param name="Ticket">The ticket; for a new feature (REQ-037) one with an empty key, its summary and description.</param>
 /// <param name="RuleName">The rule whose examples are asked for, in the Examples step.</param>
+/// <param name="Context">Extra context the developer added (REQ-037); untrusted, like the ticket.</param>
 /// <param name="MayGrill">Whether the agent may ask a round of follow-up questions now (REQ-002 AC16, AC18, AC19).</param>
 public sealed record RefinementPrompt(
     Ticket Ticket,
@@ -12,7 +14,15 @@ public sealed record RefinementPrompt(
     RefinementAnswers Answers,
     string? RuleName,
     string Instructions,
-    bool MayGrill = false);
+    IReadOnlyList<ContextItem>? Context = null,
+    bool MayGrill = false)
+{
+  /// <summary>The context, empty when there is none.</summary>
+  public IReadOnlyList<ContextItem> ContextItems => Context ?? [];
+
+  /// <summary>Whether this is a new feature without a Jira ticket yet (REQ-037 AC7).</summary>
+  public bool NewFeature => Ticket.Key.Length == 0;
+}
 
 /// <summary>One grilling question: a short title, the question, and the answer the agent recommends.</summary>
 public sealed record GrillQuestion(string Title, string Question, string Recommendation);

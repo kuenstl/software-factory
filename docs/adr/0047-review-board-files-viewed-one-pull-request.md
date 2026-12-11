@@ -1,4 +1,4 @@
-# ADR-0045: The review board shows one pull request at a time and marks files viewed
+# ADR-0047: The review board shows one pull request at a time and marks files viewed
 
 - **Status:** Accepted
 - **Date:** 2026-12-10

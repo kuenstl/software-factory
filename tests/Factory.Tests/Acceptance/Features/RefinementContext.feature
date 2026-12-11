@@ -1,0 +1,67 @@
+@REQ-037
+Feature: Context for the refinement chat, and new features
+  The developer gives the refinement agent extra context: files, other Jira
+  issues and GitHub issues. A new feature is refined without a ticket and
+  created in Jira when its spec is approved.
+
+  Scenario: A Jira issue added as context reaches the agent and the spec
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I add the Jira issue ACME-103 as context
+    Then the refinement has the context "Jira ACME-103"
+    And the agent asks the current step again and names ACME-103
+    When I accept every proposal until the draft is ready
+    Then the spec lists "Jira ACME-103" under Context
+
+  Scenario: A file and a GitHub issue are added and removed
+    Given the factory runs in demo mode
+    When I start refining ACME-102
+    And I add the file "notes.md" with "Limits come from the installer's manual." as context
+    And I add the GitHub issue "acme/thermostat-app#12" as context
+    Then the refinement has the context "File notes.md"
+    And the refinement has the context "GitHub acme/thermostat-app#12"
+    When I remove the context "File notes.md"
+    Then the refinement has 1 item of context
+    And the audit log records adding and removing context by "demo.developer"
+
+  Scenario: Context that cannot be read is refused
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    Then adding the Jira issue ACME-999 as context is refused because "does not exist"
+    And adding the Jira issue ACME-101 as context is refused because "being refined"
+    And adding a binary file as context is refused because "text"
+
+  Scenario: The text of a PDF and a Word document becomes context
+    Given the factory runs in demo mode
+    When I start refining ACME-102
+    And I add a PDF "limits.pdf" saying "Targets stay between 5 and 30 degrees" as context
+    And I add a Word document "installer.docx" saying "Show the reason for a refused target" as context
+    Then the refinement has the context "File limits.pdf"
+    And the refinement has the context "File installer.docx"
+    And the agent's prompt carries "Targets stay between 5 and 30 degrees" and "Show the reason for a refused target"
+
+  Scenario: A document the factory cannot read is refused
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    Then adding the document "old.doc" is refused because "old Word format"
+    And adding the document "scan.pdf" without text is refused because "no text"
+    And adding the document "broken.docx" with broken content is refused because "cannot be read"
+
+  Scenario: Starting over keeps the context
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I add the Jira issue ACME-103 as context
+    And I start over
+    Then the refinement has the context "Jira ACME-103"
+
+  Scenario: A new feature is refined from scratch and created in Jira on approval
+    Given the factory runs in demo mode
+    When I start a new feature "Frost protection" described as "Keep pipes from freezing."
+    Then the new feature waits in Needs you
+    When I accept every proposal until the draft is ready
+    And I approve the draft
+    Then Jira has a new Story "Frost protection" with the idea and why
+    And the new Story has the spec comment and 1 sub-task
+    And the new Story is synced as a ticket with an approved refinement
+    And the hidden scenarios are named after the new Story
+    And the audit log records creating the Jira issue by "demo.developer"

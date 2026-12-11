@@ -1,9 +1,13 @@
+using Factory.Connectors.Documents;
+using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Outbound;
+using Factory.Core.Ports;
 using Factory.Core.Refinement;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
 
@@ -13,15 +17,21 @@ public sealed class RefinementRefusedException(string message) : Exception(messa
 /// <summary>
 /// Runs refinement conversations (REQ-002): asks the agent, records answers,
 /// builds the draft, and on approval writes sub-tasks and the spec comment to
-/// Jira through the one outbound write path. Hidden scenarios stay in the database.
+/// Jira through the one outbound write path. Hidden scenarios stay in the database. Takes extra
+/// context and refines new features that get their Jira issue on approval (REQ-037).
 /// </summary>
+/// <param name="jira">Read only, for context; writes go through <paramref name="outbound"/>.</param>
+/// <param name="github">GitHub issues for context; <c>null</c> when GitHub is not configured.</param>
 public sealed class RefinementService(
   IDbContextFactory<FactoryDbContext> contexts,
   IRefinementAgent agent,
   OutboundWriter outbound,
   IAuditLog audit,
   FactoryConfigSource config,
-  TimeProvider time)
+  TimeProvider time,
+  IIssueTracker jira,
+  IOptions<FactoryOptions> options,
+  IGitHubIssues? github = null)
 {
   /// <summary>The latest refinement of a ticket, or <c>null</c>.</summary>
   public async Task<Refinement?> FindAsync(string ticketKey, CancellationToken ct = default)
@@ -56,12 +66,151 @@ public sealed class RefinementService(
     return refinement;
   }
 
+  /// <summary>A refinement by id, or <c>null</c>.</summary>
+  public async Task<Refinement?> FindByIdAsync(int id, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    return await db.Refinements.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+  }
+
+  /// <summary>New features that are not approved yet, oldest first (REQ-037 AC7).</summary>
+  public async Task<IReadOnlyList<Refinement>> ListNewFeaturesAsync(CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    return await db.Refinements.AsNoTracking()
+      .Where(r => r.NewFeature && r.State != RefinementState.Approved)
+      .OrderBy(r => r.Id)
+      .ToListAsync(ct);
+  }
+
+  /// <summary>Starts refining a new feature without a Jira ticket (REQ-037 AC7).</summary>
+  public async Task<Refinement> StartNewFeatureAsync(string summary, string description, string user, CancellationToken ct = default)
+  {
+    var title = summary.Trim();
+    if (title.Length == 0 || title.Length > 255 || title.Any(char.IsControl))
+    {
+      throw new RefinementRefusedException("Give the new feature a one-line summary of at most 255 characters.");
+    }
+
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = new Refinement
+    {
+      NewFeature = true,
+      FeatureSummary = title,
+      FeatureDescription = description.Trim(),
+      State = RefinementState.Grilling,
+      Step = RefinementStep.Idea,
+      CreatedBy = user,
+      CreatedAt = time.GetUtcNow(),
+    };
+    RefinementConversation.Ask(refinement, await AskAsync(refinement, TicketOf(refinement), ct), time.GetUtcNow());
+    db.Refinements.Add(refinement);
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "refinement.start", "new feature", $"refinement {refinement.Id}: {title}", ct);
+    return refinement;
+  }
+
+  /// <summary>Adds a Jira issue as context (REQ-037 AC1).</summary>
+  public async Task<Refinement> AddJiraContextAsync(int id, string key, string user, CancellationToken ct = default)
+  {
+    var issueKey = key.Trim().ToUpperInvariant();
+    if (!RefinementContext.IsJiraKey(issueKey))
+    {
+      throw new RefinementRefusedException($"\"{key.Trim()}\" is not a Jira key; use one like ACME-103.");
+    }
+
+    var issue = await jira.GetIssueAsync(issueKey, ct) ?? throw new RefinementRefusedException($"{issueKey} does not exist in Jira.");
+    return await AddContextAsync(id, RefinementContext.Jira(issue, user, time.GetUtcNow()), user, ct);
+  }
+
+  /// <summary>Adds a GitHub issue as context: <c>owner/repo#123</c>, <c>#123</c> or its address (REQ-037 AC1).</summary>
+  public async Task<Refinement> AddGitHubContextAsync(int id, string reference, string user, CancellationToken ct = default)
+  {
+    if (github is null)
+    {
+      throw new RefinementRefusedException("GitHub is not configured: GitHub issues can be added when GitHub is the source control or the build server.");
+    }
+
+    var repository = new RepositoryRef(options.Value.Repository.Owner, options.Value.Repository.Name);
+    if (!RefinementContext.TryParseGitHub(reference, repository, out var repo, out var number))
+    {
+      throw new RefinementRefusedException($"\"{reference.Trim()}\" is not a GitHub issue; use owner/repo#123, #123 or the issue's address.");
+    }
+
+    var issue = await github.GetIssueAsync(repo, number, ct)
+      ?? throw new RefinementRefusedException($"{RefinementContext.GitHubReference(repo, number)} does not exist on GitHub, or the factory's token cannot read it.");
+    return await AddContextAsync(id, RefinementContext.GitHub(issue, user, time.GetUtcNow()), user, ct);
+  }
+
+  /// <summary>Adds a text file from the user's computer as context (REQ-037 AC1, AC5).</summary>
+  public async Task<Refinement> AddFileContextAsync(int id, string name, string content, string user, CancellationToken ct = default)
+  {
+    var (item, problem) = RefinementContext.File(name, content, user, time.GetUtcNow());
+    return item is null ? throw new RefinementRefusedException(problem!) : await AddContextAsync(id, item, user, ct);
+  }
+
+  /// <summary>Adds the text of a PDF or Word file as context (REQ-037 AC11, ADR-0046); the file itself is not kept.</summary>
+  public async Task<Refinement> AddDocumentContextAsync(int id, string name, byte[] data, string user, CancellationToken ct = default)
+  {
+    var read = DocumentText.Read(Path.GetFileName(name.Replace('\\', '/')), data, RefinementContext.MaxCharacters);
+    if (read.Text is null)
+    {
+      throw new RefinementRefusedException(read.Problem!);
+    }
+
+    var (item, problem) = RefinementContext.Document(name, read.Text, user, time.GetUtcNow());
+    return item is null ? throw new RefinementRefusedException(problem!) : await AddContextAsync(id, item, user, ct);
+  }
+
+  /// <summary>Removes an item of context (REQ-037 AC2).</summary>
+  public async Task<Refinement> RemoveContextAsync(int id, ContextKind kind, string reference, string user, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await RequireAsync(db, id, ct);
+    if (refinement.State == RefinementState.Approved)
+    {
+      throw new RefinementRefusedException("An approved refinement is read-only.");
+    }
+
+    var label = $"{RefinementContext.KindName(kind)} {reference}";
+    if (!RefinementContext.Remove(refinement, kind, reference))
+    {
+      throw new KeyNotFoundException($"{label} is not in the context");
+    }
+
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "refinement.context.remove", Subject(refinement), $"refinement {refinement.Id}: {label}", ct);
+    return refinement;
+  }
+
+  // While the agent asks, it asks the current step again with the new context (REQ-037 AC4).
+  private async Task<Refinement> AddContextAsync(int id, ContextItem item, string user, CancellationToken ct)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await RequireAsync(db, id, ct);
+    var outcome = RefinementContext.Add(refinement, item);
+    if (!outcome.Accepted)
+    {
+      throw new RefinementRefusedException(outcome.Problem!);
+    }
+
+    if (refinement.State == RefinementState.Grilling)
+    {
+      var turn = await AskAsync(refinement, await TicketOfAsync(db, refinement, ct), ct);
+      RefinementConversation.Ask(refinement, turn with { Question = $"I added {RefinementContext.Label(item)} to the context. {turn.Question}" }, time.GetUtcNow());
+    }
+
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "refinement.context.add", Subject(refinement), $"refinement {refinement.Id}: {RefinementContext.Label(item)}", ct);
+    return refinement;
+  }
+
   /// <summary>Records an answer; asks the next question or builds the draft.</summary>
   public async Task<(Refinement Refinement, ReplyOutcome Outcome)> ReplyAsync(int id, string answer, CancellationToken ct = default)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
-    var ticket = await RequireTicketAsync(db, refinement.TicketKey, ct);
+    var ticket = await TicketOfAsync(db, refinement, ct);
     var outcome = RefinementConversation.Answer(refinement, answer, time.GetUtcNow());
     await ContinueAsync(refinement, ticket, outcome, ct);
     await db.SaveChangesAsync(ct);
@@ -127,11 +276,11 @@ public sealed class RefinementService(
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
-    var ticket = await RequireTicketAsync(db, refinement.TicketKey, ct);
+    var ticket = await TicketOfAsync(db, refinement, ct);
     RefinementConversation.Restart(refinement);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     await db.SaveChangesAsync(ct);
-    await audit.RecordAsync(user, "refinement.restart", refinement.TicketKey, $"refinement {refinement.Id}", ct);
+    await audit.RecordAsync(user, "refinement.restart", Subject(refinement), $"refinement {refinement.Id}", ct);
     return refinement;
   }
 
@@ -145,7 +294,7 @@ public sealed class RefinementService(
       throw new RefinementRefusedException("Only a draft can be edited.");
     }
 
-    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null))
+    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0))
     {
       throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
     }
@@ -198,6 +347,11 @@ public sealed class RefinementService(
       throw new RefinementRefusedException("The Definition of Ready is not met: " + string.Join(", ", missing) + ".");
     }
 
+    if (refinement.NewFeature && refinement.TicketKey.Length == 0)
+    {
+      await CreateFeatureIssueAsync(db, refinement, user);
+    }
+
     foreach (var subTask in refinement.SubTasks.Where(s => s.JiraKey is null))
     {
       var created = await outbound.CreateJiraSubTaskAsync(user, refinement.TicketKey, subTask.Summary, subTask.Description, ct);
@@ -223,14 +377,48 @@ public sealed class RefinementService(
     return refinement;
   }
 
+  // REQ-037 AC8: the issue first, saved at once, so a retried approval does not create it twice.
+  // It is synced as a ticket at once, so it can be planned; the hidden scenarios take its key.
+  private async Task CreateFeatureIssueAsync(FactoryDbContext db, Refinement refinement, string user)
+  {
+    var description = $"{refinement.Answers.Idea.Trim()}\n\nWhy: {refinement.Answers.Why.Trim()}\n\nRefined in the Software Factory.";
+    var issue = await outbound.CreateJiraIssueAsync(user, options.Value.JiraProjectKey, refinement.FeatureSummary, description);
+    refinement.TicketKey = issue.Key;
+    var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Key == issue.Key);
+    if (ticket is null)
+    {
+      ticket = new Ticket { Key = issue.Key };
+      db.Tickets.Add(ticket);
+    }
+
+    ticket.Summary = issue.Summary;
+    ticket.Description = issue.Description;
+    ticket.AcceptanceCriteria = issue.AcceptanceCriteria.ToList();
+    ticket.Status = issue.Status;
+    ticket.SyncedAt = time.GetUtcNow();
+    refinement.HiddenScenarios = RefinementDraft.HiddenScenarios(ticket, refinement.Answers);
+    await db.SaveChangesAsync(CancellationToken.None);
+  }
+
   private async Task<AgentTurn> AskAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
   {
     var instructions = await ReadInstructionsAsync(ct);
     var prompt = new RefinementPrompt(
       ticket, refinement.Step, refinement.Answers, RefinementConversation.CurrentRule(refinement), instructions,
-      RefinementConversation.MayGrill(refinement));
+      refinement.Context, RefinementConversation.MayGrill(refinement));
     return await agent.NextAsync(prompt, ct);
   }
+
+  /// <summary>The ticket being refined; for a new feature without an issue yet, one made of its summary and description.</summary>
+  private static Ticket TicketOf(Refinement refinement) =>
+    new() { Key = "", Summary = refinement.FeatureSummary, Description = refinement.FeatureDescription };
+
+  private static async Task<Ticket> TicketOfAsync(FactoryDbContext db, Refinement refinement, CancellationToken ct) =>
+    refinement.NewFeature && refinement.TicketKey.Length == 0 ? TicketOf(refinement) : await RequireTicketAsync(db, refinement.TicketKey, ct);
+
+  /// <summary>What the audit log names: the ticket key, or the new feature.</summary>
+  private static string Subject(Refinement refinement) =>
+    refinement.TicketKey.Length > 0 ? refinement.TicketKey : $"new feature {refinement.Id}";
 
   private async Task<string> ReadInstructionsAsync(CancellationToken ct)
   {
@@ -239,7 +427,7 @@ public sealed class RefinementService(
   }
 
   private static IQueryable<Refinement> Latest(FactoryDbContext db, string ticketKey) =>
-    db.Refinements.Where(r => r.TicketKey == ticketKey).OrderByDescending(r => r.Id);
+    db.Refinements.Where(r => r.TicketKey == ticketKey && r.TicketKey != "").OrderByDescending(r => r.Id);
 
   private static async Task<Refinement> RequireAsync(FactoryDbContext db, int id, CancellationToken ct) =>
     await db.Refinements.FirstOrDefaultAsync(r => r.Id == id, ct) ?? throw new KeyNotFoundException($"Refinement {id} does not exist");

@@ -6,7 +6,7 @@ namespace Factory.Executors.Fake;
 /// <summary>
 /// The refinement agent of demo mode (REQ-002): fixed questions per step and
 /// curated proposals for the demo tickets ACME-101…105 and the bug ACME-107; other tickets get
-/// proposals taken from their own fields. It never follows instructions
+/// proposals taken from their own fields, new features (REQ-037) generic ones. It never follows instructions
 /// written inside a ticket (QUAL-004); ACME-104 carries one on purpose.
 /// For ACME-101 it grills once before the rules (REQ-002 AC16): the ticket gives the
 /// facts (22:00 to 06:00, 3 °C), so it asks only for the decisions the ticket leaves open.
@@ -77,27 +77,32 @@ public sealed class DemoRefinementAgent : IRefinementAgent
     }
 
     Demo.TryGetValue(ticket.Key, out var curated);
+    var newFeature = prompt.NewFeature;
     var turn = prompt.Step switch
     {
       RefinementStep.Idea => new AgentTurn(
-        $"Let's refine {ticket.Key}. Before I write anything: in one or two sentences, what does this ticket change?",
-        ticket.Summary),
+        (newFeature
+          ? $"Let's refine the new feature \"{ticket.Summary}\". Before I write anything: in one or two sentences, what does it change?"
+          : $"Let's refine {ticket.Key}. Before I write anything: in one or two sentences, what does this ticket change?"),
+        newFeature && ticket.Description.Trim().Length > 0 ? ticket.Description.Trim() : ticket.Summary),
       RefinementStep.Why => new AgentTurn(
         "Who benefits from it, and what do they gain? Finish the sentence \"so that …\" in your own words.",
-        curated?.Why ?? ""),
+        curated?.Why ?? (newFeature ? $"Residents get \"{ticket.Summary}\" without asking the installer." : "")),
       RefinementStep.Rules => new AgentTurn(
         "Which rules must hold? One rule per line; each becomes a hidden scenario file and a sub-task.",
-        curated is not null ? string.Join('\n', curated.Rules) : string.Join('\n', ticket.AcceptanceCriteria)),
+        curated is not null ? string.Join('\n', curated.Rules) : newFeature ? ticket.Summary : string.Join('\n', ticket.AcceptanceCriteria)),
       RefinementStep.Examples => new AgentTurn(
         $"Give one or more examples for \"{prompt.RuleName}\", one per line, as Given …, when …, then ….",
-        ExamplesFor(curated, prompt)),
+        newFeature ? $"Given the thermostat is installed, when {Lower(prompt.RuleName ?? ticket.Summary)} is needed, then the thermostat provides it" : ExamplesFor(curated, prompt)),
       RefinementStep.Plan => new AgentTurn(
         "Which files should the agent start with? One repository path per line.",
-        curated is not null ? string.Join('\n', curated.ImpactFiles) : ""),
+        curated is not null ? string.Join('\n', curated.ImpactFiles) : newFeature ? "src/Acme.Thermostat/Thermostat.cs" : ""),
       _ => new AgentTurn("The draft is ready. Edit it if needed, then approve.", ""),
     };
     return Task.FromResult(turn);
   }
+
+  private static string Lower(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
   private static string ExamplesFor(Curated? curated, RefinementPrompt prompt)
   {

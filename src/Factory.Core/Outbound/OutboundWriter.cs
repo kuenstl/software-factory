@@ -14,6 +14,7 @@ public sealed class OutboundWriter(IIssueTracker jira, ISourceControl sourceCont
 {
   public const string JiraComment = "jira.comment";
   public const string JiraSubTask = "jira.subtask";
+  public const string JiraIssue = "jira.issue";
   public const string BranchPush = "scm.push";
   public const string PullRequest = "scm.pull-request";
   public const string PullRequestComment = "scm.comment";
@@ -25,6 +26,10 @@ public sealed class OutboundWriter(IIssueTracker jira, ISourceControl sourceCont
 
   public Task<Issue> CreateJiraSubTaskAsync(string actor, string parentKey, string summary, string description, CancellationToken ct = default) =>
     RecordAsync(actor, JiraSubTask, parentKey, [summary, description], () => jira.CreateSubTaskAsync(parentKey, summary, description, ct), i => $"created {i.Key}: {i.Summary}", ct);
+
+  /// <summary>Creates the Jira issue of a new feature (REQ-037 AC8).</summary>
+  public Task<Issue> CreateJiraIssueAsync(string actor, string projectKey, string summary, string description, CancellationToken ct = default) =>
+    RecordAsync(actor, JiraIssue, projectKey, [summary, description], () => jira.CreateIssueAsync(projectKey, summary, description, ct), i => $"created {i.Key}: {i.Summary}", ct);
 
   /// <param name="baseCommit">The commit the patch was verified on; the pushed commit's parent (ADR-0018).</param>
   public Task<Branch> PushRepositoryBranchAsync(string actor, RepositoryRef repo, string branch, string baseBranch, string patch, string message, string? baseCommit = null, CancellationToken ct = default) =>

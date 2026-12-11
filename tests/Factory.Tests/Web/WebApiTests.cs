@@ -159,6 +159,65 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
     Assert.Contains(entries, e => e.Action == "tickets.sync");
   }
 
+  [Fact]
+  public async Task NewFeature_WhenStartedAndGivenContext_ShouldBeListedAndShowTheContextWithoutItsContent()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/new", new { summary = "Frost protection", description = "Keep pipes from freezing." });
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+
+    var added = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/context", new { kind = "File", reference = "notes.md", content = "Pipes freeze at 0 °C." });
+    var json = await added.Content.ReadAsStringAsync();
+    var view = await GetAsync<RefinementViewDto>($"/api/refinements/new/{refinement.Id}");
+    var listed = await GetAsync<List<NewFeatureRowDto>>("/api/refinements/new");
+
+    Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+    Assert.DoesNotContain("Pipes freeze", json);
+    Assert.Equal(("", "Frost protection", "Not in Jira yet", true), (view.Ticket.Key, view.Ticket.Summary, view.Ticket.JiraStatus, view.Refinement!.NewFeature));
+    Assert.Equal(("File notes.md", 21), (view.Refinement.Context[0].Label, view.Refinement.Context[0].Characters));
+    Assert.Contains(listed, f => f.Id == refinement.Id && f.Summary == "Frost protection");
+  }
+
+  [Fact]
+  public async Task Context_WhenRefusedOrRemoved_ShouldAnswerConflictThenOk()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-105/start");
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+
+    var refused = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/context", new { kind = "JiraIssue", reference = "ACME-999" });
+    await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/context", new { kind = "GitHubIssue", reference = "acme/thermostat-app#12" });
+    var removed = await SendAsync(HttpMethod.Delete, $"/api/refinements/{refinement.Id}/context?kind=GitHubIssue&reference={Uri.EscapeDataString("acme/thermostat-app#12")}");
+
+    Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+    Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+    Assert.Empty((await removed.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!.Context);
+  }
+
+  [Fact]
+  public async Task Context_WhenAPdfIsSentInBase64_ShouldAddItsText()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-106/start");
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+    var data = Convert.ToBase64String(TestDocuments.Pdf("Scan the code every night"));
+
+    var added = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/context", new { kind = "File", reference = "scan-plan.pdf", data });
+    var broken = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/context", new { kind = "File", reference = "x.pdf", data = "%%%" });
+
+    Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+    Assert.Equal("File scan-plan.pdf", (await added.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!.Context.Single().Label);
+    Assert.Equal(HttpStatusCode.Conflict, broken.StatusCode);
+  }
+
+  [Fact]
+  public async Task NewFeatureView_WhenTheIdIsATicketsRefinement_ShouldBeNotFound()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-104/start");
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+
+    var response = await app.CreateClient().GetAsync($"/api/refinements/new/{refinement.Id}");
+
+    Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+  }
+
   private async Task<T> GetAsync<T>(string path) => (await app.CreateClient().GetFromJsonAsync<T>(path, WebApiSteps.Json))!;
 
   private Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null)

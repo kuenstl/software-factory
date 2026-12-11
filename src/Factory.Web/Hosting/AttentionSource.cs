@@ -23,7 +23,7 @@ public sealed class AttentionSource(IDbContextFactory<FactoryDbContext> contexts
   public static string PageOf(AttentionItem item) => item.Kind switch
   {
     AttentionKind.FixConfiguration => "health",
-    AttentionKind.Refine or AttentionKind.ApproveSpec => $"refinement/{item.TicketKey}",
+    AttentionKind.Refine or AttentionKind.ApproveSpec => item.RefinementId is { } id ? $"refinement/new/{id}" : $"refinement/{item.TicketKey}",
     AttentionKind.WritePlan or AttentionKind.ReviewPlan or AttentionKind.PlanRun => $"plan/{item.TicketKey}",
     AttentionKind.ReadReport => "implementation",
     AttentionKind.DecideFindings => "review",

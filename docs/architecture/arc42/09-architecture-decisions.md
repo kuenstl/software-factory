@@ -41,7 +41,7 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0023](../../adr/0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted; the morning report superseded by ADR-0043 | 2026-11-25 |
 | [ADR-0024](../../adr/0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted; coverlet.msbuild is superseded by ADR-0029, the CI triggers by ADR-0042 | 2026-11-24 |
 | [ADR-0025](../../adr/0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Superseded by ADR-0028 | 2026-11-24 |
-| [ADR-0026](../../adr/0026-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted; per-hunk marks and `j`/`k`, `r` superseded by ADR-0045 | 2026-12-07 |
+| [ADR-0026](../../adr/0026-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted; per-hunk marks and `j`/`k`, `r` superseded by ADR-0047 | 2026-12-07 |
 | [ADR-0027](../../adr/0027-playwright-end-to-end-tests-of-the-ui.md) | Playwright end-to-end tests of the Svelte UI against demo mode | Accepted | 2026-12-07 |
 | [ADR-0028](../../adr/0028-svelte-ui-at-the-root-without-blazor.md) | The Svelte UI is served at the root and the Blazor pages are removed | Accepted | 2026-12-08 |
 | [ADR-0029](../../adr/0029-coverage-with-the-coverlet-collector.md) | Coverage is measured with coverlet's VSTest collector | Accepted | 2026-12-08 |
@@ -60,4 +60,6 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0042](../../adr/0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted | 2026-12-09 |
 | [ADR-0043](../../adr/0043-metrics-page-replaces-the-morning-report.md) | A metrics page and a list of the latest runs replace the morning report | Accepted | 2026-12-10 |
 | [ADR-0044](../../adr/0044-grilling-rounds-inside-the-refinement-steps.md) | Grilling in rounds inside the refinement steps, decisions and open questions in the spec | Accepted | 2026-12-10 |
-| [ADR-0045](../../adr/0045-review-board-files-viewed-one-pull-request.md) | The review board shows one pull request at a time and marks files viewed | Accepted | 2026-12-10 |
+| [ADR-0045](../../adr/0045-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted; reading PDF and Word files added by ADR-0046 | 2026-12-10 |
+| [ADR-0046](../../adr/0046-pdf-and-word-text-in-the-orchestrator.md) | The orchestrator reads the text of PDF and Word context files | Accepted | 2026-12-10 |
+| [ADR-0047](../../adr/0047-review-board-files-viewed-one-pull-request.md) | The review board shows one pull request at a time and marks files viewed | Accepted | 2026-12-10 |

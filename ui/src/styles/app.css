@@ -663,6 +663,25 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .confirm h2 { font-size: 1.25rem; }
 .confirm p { margin: 0.5rem 0 1rem; color: var(--muted); }
 
+/* Context of a refinement (REQ-037): one hairline row per item, the kind in Slate, the
+   reference in mono, the issue's summary and the size beneath; the add form below the list. */
+.context { display: flex; flex-direction: column; gap: 0.875rem; max-width: 48rem; }
+.context-list { list-style: none; margin: 0; padding: 0; }
+.context-list > li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; padding: 0.625rem 1.125rem; }
+.context-list > li + li { border-top: 1px solid var(--border); }
+.context-kind { color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
+.context-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.context-title { color: var(--text); }
+.context-size, .context-hint { color: var(--muted); font-size: var(--text-sm); }
+.context-hint { margin: 0; }
+.context-add { display: flex; flex-direction: column; gap: 0.5rem; }
+.context-add label { font-weight: 500; }
+.context-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.context-row input:not([type="file"]) { flex: 1 1 16rem; min-width: 0; }
+.context-row .attach { gap: 0.375rem; }
+.context-row .attach .icon { width: 1rem; height: 1rem; }
+.new-feature { max-width: 48rem; }
+
 .ticket { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.125rem; }
 .ticket-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .criteria { margin: 0; padding-left: 1.25rem; color: var(--muted); }
@@ -704,7 +723,9 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .task-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
 
 @media (max-width: 860px) {
-  .form, .ticket, .ready, .decisions, .open-questions, .scenarios, .plan-spec, .plan-checks > li { padding-inline: 1rem; }
+  .form, .ticket, .ready, .decisions, .open-questions, .scenarios, .plan-spec, .plan-checks > li, .context-list > li { padding-inline: 1rem; }
+  .context-list > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .context-kind { grid-column: 1 / -1; }
 }
 
 /* ---------- Notices and problems ---------- */
@@ -856,7 +877,7 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .review-how { font-size: var(--text-sm); }
 .muted { color: var(--muted); font-size: var(--text-sm); }
 
-/* The open pull requests, one shown at a time (REQ-026 AC14, ADR-0045): rows divided by hairlines, the chosen one in Green Wash. */
+/* The open pull requests, one shown at a time (REQ-026 AC14, ADR-0047): rows divided by hairlines, the chosen one in Green Wash. */
 .pr-list { padding: 0; overflow: hidden; }
 .pr-list ol { list-style: none; margin: 0; padding: 0; }
 .pr-list > ol > li + li, .pr-group ol > li { border-top: 1px solid var(--border); }

@@ -1,10 +1,9 @@
-import { get } from '#lib/api.ts';
-import { areaKey } from '#lib/live.ts';
-import { loadOrFail } from '#lib/load.ts';
-import type { StationReport } from '#lib/types.ts';
+import { redirect } from '@sveltejs/kit';
+import { base } from '#lib/paths.ts';
+import { pageHref } from '#lib/routes.ts';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = async ({ fetch, depends }) => {
-  depends(areaKey('refinements'), areaKey('runs'), areaKey('reviews'));
-  return { report: await loadOrFail(() => get<StationReport>('/stations', fetch)) };
+// The station times are a section of the Metrics page (REQ-023 AC7); old links still arrive there.
+export const load: PageLoad = () => {
+  redirect(308, `${pageHref('metrics', base())}#stations`);
 };

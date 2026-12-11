@@ -1,4 +1,4 @@
-// Which pull request the review board shows (REQ-026 AC14, ADR-0045): pure, so it is tested apart from the page.
+// Which pull request the review board shows (REQ-026 AC14, ADR-0047): pure, so it is tested apart from the page.
 
 import type { BoardEntry } from './types';
 

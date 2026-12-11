@@ -173,9 +173,20 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FeatureDescription")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FeatureSummary")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.PrimitiveCollection<string>("ImpactFiles")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("NewFeature")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Spec")
                         .IsRequired()
@@ -555,6 +566,44 @@ namespace Factory.Persistence.Migrations
                                 .HasForeignKey("RefinementId");
                         });
 
+                    b.OwnsMany("Factory.Core.Domain.ContextItem", "Context", b1 =>
+                        {
+                            b1.Property<int>("RefinementId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<DateTimeOffset>("AddedAt");
+
+                            b1.Property<string>("AddedBy")
+                                .IsRequired();
+
+                            b1.Property<string>("Content")
+                                .IsRequired();
+
+                            b1.Property<string>("Kind")
+                                .IsRequired();
+
+                            b1.Property<string>("Reference")
+                                .IsRequired();
+
+                            b1.Property<string>("Title")
+                                .IsRequired();
+
+                            b1.Property<bool>("Truncated");
+
+                            b1.HasKey("RefinementId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Refinements");
+
+                            b1
+                                .ToJson("Context")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RefinementId");
+                        });
+
                     b.OwnsMany("Factory.Core.Domain.HiddenScenario", "HiddenScenarios", b1 =>
                         {
                             b1.Property<int>("RefinementId");
@@ -726,6 +775,8 @@ namespace Factory.Persistence.Migrations
 
                     b.Navigation("Answers")
                         .IsRequired();
+
+                    b.Navigation("Context");
 
                     b.Navigation("HiddenScenarios");
 

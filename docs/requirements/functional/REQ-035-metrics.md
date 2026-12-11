@@ -11,7 +11,7 @@ As a team, I want one page with the factory's lead time, autonomy, cost and gate
 ### Acceptance criteria
 
 1. The page "Metrics" (`/metrics`) is in the navigation's "Factory" group. Its numbers cover every run the factory has stored; they are team numbers and name no person.
-2. **Lead time** shows the median lead time of finished runs from the start of their refinement to their AI review (the flows of REQ-023), the flow efficiency (work time ÷ lead time over those flows), the median review time (the Review station: run finished to AI review) and, as its quality partner, the rework rate.
+2. **Lead time** shows the median lead time of finished runs from the start of their refinement to their AI review (the flows of REQ-023), the flow efficiency (work time ÷ lead time over those flows), the median review time (the Review station: run finished to AI review) and, as its quality partner, the rework rate. Below it, the section **Station times** breaks the lead time down per station and per run (REQ-023).
 3. **Autonomy and quality** shows the share of ended runs that finished without help (succeeded), and as its quality partners the hidden scenarios passed over all scored runs, the runs the patch guard rejected and the number of runs per cause category (REQ-006 business rules).
 4. **Cost** shows the tokens of all ended runs, the median tokens per run, the tokens per pull request (all tokens ÷ runs that opened one) and, as its quality partner, the runs that went over budget. Cost is in tokens; the factory stores no prices.
 5. **Gates and noise** shows the pass rate of each gate: the patch guard, the tests, the hidden scenarios and the AI review; and the noise rate of the AI review.

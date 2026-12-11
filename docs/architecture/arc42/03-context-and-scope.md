@@ -4,9 +4,9 @@
 
 | Partner | In | Out |
 | --- | --- | --- |
-| Developer (browser) | Refinement answers, run plans, review decisions | UI pages: the latest runs, metrics |
-| Jira Data Center | Tickets | Sub-tasks, comments |
-| Bitbucket Data Center or GitHub (`Factory:SourceControl`, ADR-0034) | Repository, pull request diffs | Branches, pull requests, line comments |
+| Developer (browser) | Refinement answers, context files, new features, run plans, review decisions | UI pages: the latest runs, metrics |
+| Jira Data Center | Tickets, issues added as context | New feature issues, sub-tasks, comments |
+| Bitbucket Data Center or GitHub (`Factory:SourceControl`, ADR-0034) | Repository, pull request diffs, GitHub issues added as context (REQ-037) | Branches, pull requests, line comments |
 | TeamCity or GitHub Actions (`Factory:BuildServer`, ADR-0035) | Build state, result artifacts | Agent builds (BuildAgentExecutor) |
 | GitHub Copilot (SDK / CLI) | Agent answers, patches | Prompts with delimited data, never customer tokens |
 
