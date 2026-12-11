@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** A team whose code lives on GitHub often keeps its tickets in GitHub Issues, not in Jira. Choosing the tracker should be configuration, like source control (REQ-032) and the build server (REQ-033), and the first-run wizard (REQ-017 AC5) should offer it (ADR-0055).
+- **Gherkin:** `Acceptance/Features/IssueTrackerChoice.feature`
+- **Tests:** `Connectors/GitHubIssueTrackerTests`, `Web/RealModeReadinessTests` (GitHub Issues), `Web/SetupCommandTests` (`issueTracker`), `Connectors/GhCliSecretProviderTests`, `Web/ConnectorWiringTests` (gh token), `Refinements/RefinementDraftTests` (Markdown); Vitest `ui/src/lib/onboarding.test.ts` (GitHub Issues sync), `ui/src/lib/tracker.test.ts`
+- **Implementation:** `Factory.Connectors/GitHub/GitHubIssueTracker.cs`, `Factory.Core/FactoryMode.cs` (`IssueTrackerSystem`, `TrackerProject`), `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`), `Factory.Web/Hosting/TicketSync.cs`, `Factory.Web/Hosting/RealModeReadiness.cs`, `Factory.Web/Hosting/SetupCommand.cs`, `desktop/dist/setup.html`, `Factory.Connectors/GitHub/GhCliSecretProvider.cs`, `Factory.Core/Refinement/RefinementDraft.cs` (`JiraComment`), `ui/src/lib/onboarding.ts`, `ui/src/lib/tracker.ts`
 
 ### User story
 

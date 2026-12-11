@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** A team on GitHub often has no TeamCity. The build-agent executor (REQ-014 AC2) should run its AI builds on GitHub Actions by configuration, with the same trust boundary (ADR-0035).
+- **Gherkin:** `Acceptance/Features/BuildServerChoice.feature`
+- **Tests:** `Connectors/GitHubActionsClientTests`, `Executors/GitHubActionsWorkflowTests`, `Executors/BuildAgentExecutorTests` (no token sent), `Web/ConnectorWiringTests` (GitHub Actions)
+- **Implementation:** `Factory.Connectors/GitHub/GitHubActionsClient.cs`, `Factory.Connectors/GitHub/GitHubRest.cs`, `Factory.Executors/BuildAgent/BuildAgentExecutor.cs` (`SendCopilotToken`), `github-actions/factory-ai-run.yml`, `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`)
 
 ### User story
 

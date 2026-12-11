@@ -3,6 +3,9 @@
 - **Status:** Accepted
 - **Milestone:** 10
 - **Rationale:** A developer should get the factory running on a PC with one installer and keep it working through the night without a terminal (ADR-0020).
+- **Gherkin:** `Acceptance/Features/DesktopHosting.feature` (AC3, AC4, AC6 stop, AC8), `Acceptance/Features/FirstRunSetup.feature` (AC5, AC5.6)
+- **Tests:** `Web/DesktopHostingTests`, `Web/ProtectedSecretStoreTests`, `Web/SecretsCommandTests` (AC5 secrets), `Web/SetupCommandTests`, `Web/RealModeReadinessTests` (AC5 wizard); Vitest `ui/src/lib/onboarding.test.ts` (`modeLine`: "Set up…"), `ui/src/lib/desktop.test.ts` (AC5.6 "Switch to real mode"); Vitest `ui/src/lib/api.test.ts` (desktop token)
+- **Implementation:** `Factory.Web/Hosting/Desktop/*`, `Factory.Web/Hosting/ProtectedSecretStore.cs`, `Factory.Web/Hosting/SecretsCommand.cs`, `ui/src/lib/api.ts` (`adoptToken`, `authorization`), `ui/src/routes/+layout.ts`, `Factory.Web/Api/BackendEndpoints.cs` (AC6 stop); the Tauri app `desktop/src-tauri/src/*` with its Rust tests (`cargo test`: paths, `backend.json`, loopback HTTP, start arguments, `factory/` copy, `desktop.json`), `desktop/scripts/build-backend.mjs`, CI job `desktop` (Windows and Ubuntu installers); first-run wizard `desktop/dist/setup.html`, `setup.js`, `desktop/src-tauri/src/setup.rs` (Rust tests: sidecar commands, token on standard input), `Factory.Web/Hosting/SetupCommand.cs`, `UserSettings.cs`; AC5.6 `ui/src/lib/desktop.ts`, `ui/src/routes/+layout.svelte`, `ui/src/routes/start/+page.svelte`; night window and logon task not yet
 
 ### User story
 

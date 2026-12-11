@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
 - **Rationale:** The complete factory run of the workshop measures the time per station and names the bottleneck (ADR-0023).
+- **Gherkin:** `Acceptance/Features/StationTimes.feature`
+- **Tests:** `Runs/StationTimesTests`, `Web/WebApiTests` (`/api/stations`); Playwright `ui/e2e/pages.spec.ts` (navigation)
+- **Implementation:** `Factory.Core/Runs/StationTimes.cs`, `Factory.Web/Hosting/RunQueries.cs`, `Factory.Web/Api/RunEndpoints.cs`, `ui/src/routes/metrics/*`, `ui/src/routes/stations/+page.ts` (redirect)
 
 ### User story
 

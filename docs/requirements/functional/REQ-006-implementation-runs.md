@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** The team must see in one place how the unattended runs went and which of them need a person. The per-night morning report is replaced by this list of the latest runs and by the metrics page (REQ-035, ADR-0043).
+- **Gherkin:** `Acceptance/Features/DemoNight.feature`
+- **Tests:** `Runs/RunListTests`, `Runs/UnplannedFilesTests`, `Web/WebApiNightTests`, `ui/src/lib/format.test.ts`, `ui/e2e/demo-day.spec.ts` (Implementation)
+- **Implementation:** `Factory.Core/Runs/RunList.cs`, `Factory.Core/Runs/UnplannedFiles.cs`, `Factory.Core/Runs/FailureCategories.cs`, `Factory.Web/Hosting/RunQueries.cs`, `Factory.Web/Api/RunEndpoints.cs`, `ui/src/routes/implementation/*`
 
 ### User story
 

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** Not every team keeps its code on Bitbucket Data Center. A team on github.com or GitHub Enterprise Server should be able to run the factory by changing configuration, not code (ADR-0034).
+- **Gherkin:** `Acceptance/Features/SourceControlChoice.feature`
+- **Tests:** `Connectors/GitHubClientTests`, `Web/ConnectorWiringTests` (GitHub), `Web/RenamedSettingsTests`
+- **Implementation:** `Factory.Connectors/GitHub/*`, `Factory.Connectors/Git/*`, `Factory.Core/FactoryMode.cs` (`SourceControlSystem`, `RepositoryOptions`), `Factory.Web/Hosting/RenamedSettings.cs`, `Factory.Core/Outbound/OutboundWriter.cs` (action names), migration `RenameBuildAgentExecutor`, `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`)
 
 ### User story
 

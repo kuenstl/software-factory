@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
 - **Rationale:** The workshop decides per kind of work how far agents may go alone; the factory must make that decision explicit and enforce it (ADR-0023).
+- **Gherkin:** `Acceptance/Features/Autonomy.feature`
+- **Tests:** `Configuration/FactoryConfigLoaderTests` (autonomy), `Runs/PatchGuardTests` (report), `Runs/RunPlannerTests` (report)
+- **Implementation:** `Factory.Core/Configuration/FactoryConfig.cs` (`Autonomy`), `Factory.Core/Configuration/FactoryConfigLoader.cs`, `Factory.Core/Guard/PatchGuard.cs`, `Factory.Core/Runs/RunPlanner.cs`, `Factory.Web/Hosting/NightRunner.cs`, `ui/src/routes/runs/*`, `ui/src/routes/implementation/*`
 
 ### User story
 

@@ -34,6 +34,10 @@ jobs:
           git config --global user.name "CI"
           git config --global user.email "ci@localhost"
 
+      # The ADR and requirement indexes are generated from their files (ADR-0058).
+      - name: Documentation indexes are current
+        run: node tools/docs/docs.mjs check
+
       - name: Restore
         run: dotnet restore SoftwareFactory.sln
 

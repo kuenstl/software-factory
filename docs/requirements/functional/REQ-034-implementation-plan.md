@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
 - **Rationale:** A plan error costs minutes to fix. The same error in code costs hours. Station 2 turns an approved spec into a checked plan of small tasks before an agent writes code.
+- **Gherkin:** `Acceptance/Features/ImplementationPlan.feature`, `Acceptance/Features/DemoNight.feature`, `Acceptance/Features/RunStart.feature`
+- **Tests:** `Planning/PlanReviewTests`, `Planning/DemoPlanningAgentTests`, `Planning/CopilotPlanningAgentTests`, `Web/PlanningServiceTests`, `Web/PlanApiTests`, `Domain/AttentionTests`; Playwright `ui/e2e/demo-day.spec.ts`
+- **Implementation:** `Factory.Core/Domain/ImplementationPlan.cs`, `Factory.Core/Planning/*`, `Factory.Executors/Fake/DemoPlanningAgent.cs`, `Factory.Executors/Copilot/CopilotPlanningAgent.cs`, `Factory.Web/Hosting/PlanningService.cs`, `Factory.Web/Api/PlanEndpoints.cs`, `factory/planning/*`, `ui/src/routes/plan/*`
 
 ### User story
 

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 9
 - **Rationale:** The factory has to work on the team's real Jira, Bitbucket and TeamCity, not only on the demo fakes (ADR-0033).
+- **Gherkin:** `Acceptance/Features/RealMode.feature`, `Acceptance/Features/FirstRunSetup.feature` (AC6)
+- **Tests:** `Web/RealModeTests` (setup checks, ticket sync errors and timeout), `Web/RealModeReadinessTests`, `Web/SetupCommandTests` (AC6), `Connectors/JiraClientTests` (a body that is not JSON), `Web/ProtectedSecretStoreTests` (unreadable secret); Vitest `ui/src/lib/format.test.ts` (`ticketSyncText`); Playwright `ui/e2e/pages.spec.ts` (health)
+- **Implementation:** `Factory.Web/Hosting/RealMode.cs`, `Factory.Web/Hosting/RealModeReadiness.cs`, `Factory.Web/Hosting/SetupCommand.cs`, `Factory.Web/Hosting/UserSettings.cs` (AC6), `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryProduction`), `Factory.Web/Hosting/TicketSync.cs` (`TrySyncAsync`), `Factory.Connectors/Http/RestCalls.cs` (`ReadAsync`), `Factory.Core/Secrets/ISecretProvider.cs` (`SecretUnreadableException`), `Factory.Web/Hosting/FactoryStartup.cs`, `Factory.Web/Api/FactoryEndpoints.cs`, `ui/src/routes/health/+page.svelte`
 
 ### User story
 

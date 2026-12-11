@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 3
 - **Rationale:** An executor must get exactly the context it needs and nothing else.
+- **Gherkin:** `Acceptance/Features/ContextBundle.feature`
+- **Tests:** `Bundles/BundleStoreTests`, `Bundles/BundleValidatorTests`
+- **Implementation:** `Factory.Core/Bundles/*`
 
 ### User story
 

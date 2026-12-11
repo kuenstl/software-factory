@@ -12,7 +12,7 @@ How well the factory must work. The security properties come from the
 | [QUAL-005](#qual-005-secrets) | Secrets | Accepted | Tokens come from a secrets provider (environment variables for dev, DPAPI-NG file bound to the gMSA via Data Protection, vault stub). Never from `appsettings.json`, never logged, masked in output. |
 | [QUAL-006](#qual-006-one-audited-write-path) | One audited write path | Accepted | Every outbound write (Jira comment, branch push, PR, Bitbucket comment) goes through one place in the code and is recorded in the audit log. |
 | [QUAL-007](#qual-007-reproducible-runs) | Reproducible runs | Accepted | Every run stores the git commit of `factory/` and its bundle; a failed night can be replayed. Fakes and the FakeExecutor are deterministic. |
-| [QUAL-008](#qual-008-traceability) | Traceability | Implemented | Requirement files, the index, `traceability.md`, Gherkin tags, the ADR index and the arc42 §9 decision log agree, and all twelve arc42 sections exist (DocumentationTests). |
+| [QUAL-008](#qual-008-traceability) | Traceability | Implemented | Requirement files, the index, `traceability.md`, Gherkin tags, the ADR index and the arc42 §9 decision log agree, and all twelve arc42 sections exist (DocumentationTests). The indexes are generated from the ADR and requirement files, so parallel branches do not conflict, and no ADR or requirement number is used twice (ADR-0058). |
 | [QUAL-009](#qual-009-readable-for-workshop-participants) | Readable for workshop participants | Accepted | Small classes, plain dependency injection, XML doc comments on extension points. |
 | [QUAL-010](#qual-010-transport-and-sensitive-data) | Transport and sensitive data | Accepted | HTTPS only outside demo mode. Trajectories and run reports are stored with restricted file permissions and are never exposed without authentication. |
 | [QUAL-011](#qual-011-coverage-gate) | Coverage gate | Implemented | Total line and branch coverage of `src/` stays at or above the thresholds in `Factory.Tests.csproj` (94% line, 85% branch since ADR-0025); `dotnet test -p:CollectCoverage=true` fails below them. Thresholds only go up. |
@@ -86,7 +86,10 @@ replayed (ADR-0008).
 `tests/Factory.Tests/Documentation/DocumentationTests.cs` runs with every `dotnet test`.
 Since ADR-0024 it also checks the arc42 set under `docs/architecture/arc42/`:
 all twelve sections exist, and every ADR has exactly one row in the §9
-decision log with the ADR's own status and date.
+decision log with the ADR's own status and date. The ADR index, the §9 log, the
+requirements index and the functional part of `traceability.md` are generated from the
+ADR and requirement files (`node tools/docs/docs.mjs generate`; CI runs `check`), and no
+ADR or requirement number may be used by two files (ADR-0058).
 
 ## QUAL-009: Readable for workshop participants
 

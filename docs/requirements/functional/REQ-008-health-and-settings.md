@@ -3,6 +3,9 @@
 - **Status:** Proposed
 - **Milestone:** 9
 - **Rationale:** Operators must see whether the factory can work tonight.
+- **Gherkin:** —
+- **Tests:** —
+- **Implementation:** —
 
 ### User story
 

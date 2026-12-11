@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** Runs must start unattended and stay within limits.
+- **Gherkin:** `Acceptance/Features/DemoNight.feature`
+- **Tests:** `Runs/NightClockTests`, `Runs/NightRunnerTests` (time limit)
+- **Implementation:** `Factory.Web/Hosting/NightRunner.cs` (`NightRunner` with its slots and cleanup, `NightScheduler`)
 
 ### User story
 

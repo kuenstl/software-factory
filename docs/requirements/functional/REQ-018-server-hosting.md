@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** Teams that do not want a laptop on overnight run the same factory centrally (ADR-0021).
+- **Gherkin:** `Acceptance/Features/ServerHosting.feature`
+- **Tests:** `Web/ServerHostingTests` (start checks, AD group policy, HTTPS-only endpoint on Kestrel, certificate lookup, DPAPI-NG descriptor)
+- **Implementation:** `Factory.Web/Hosting/Server/*`, `Factory.Web/Program.cs` (default and fallback policy, service content root), `Factory.Web/Hosting/ProtectedSecretStore.cs` (`ProtectKeysWithDpapiNG`), `deploy/windows-server/install.ps1`, `deploy/windows-server/uninstall.ps1`
 
 ### User story
 

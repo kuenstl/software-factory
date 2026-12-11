@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** The workshop teaches station 1 as "EARS states the rule, Gherkin shows an example": one rule in one of five sentence patterns, then one or more Given/When/Then scenarios for it. The agent writes failing tests from the visible scenarios; the team keeps one or two back as hidden scenarios to score the run. Until now a rule was a free-text name, every example became a hidden scenario, and the same examples were also listed in the spec, so the agent saw them anyway.
+- **Gherkin:** `Acceptance/Features/EarsAndFeatureFiles.feature`
+- **Tests:** `Refinements/EarsRequirementTests`, `Refinements/RefinementDraftTests` (visible and hidden files, spec, Definition of Ready), `Refinements/RefinementConversationTests` (EARS refusal), `Bundles/BundleStoreTests` and `Bundles/BundleValidatorTests` (`features/`), `Web/RefinementServiceTests` (hide an example), `Web/WebApiTests`; Vitest `ui/src/lib/syntax.test.ts` (`highlightSentence`); Playwright `ui/e2e/refinement-chat.spec.ts`, `ui/e2e/demo-day.spec.ts`
+- **Implementation:** `Factory.Core/Refinement/EarsRequirement.cs`, `Factory.Core/Refinement/RefinementDraft.cs`, `Factory.Core/Refinement/GherkinExamples.cs`, `Factory.Core/Bundles/*`, `Factory.Web/Hosting/RefinementService.cs`, `Factory.Web/Api/RefinementEndpoints.cs`, `ui/src/lib/syntax.ts`, `ui/src/lib/components/Sentence.svelte`, `ui/src/lib/components/RefinementChat.svelte`
 
 ### User story
 

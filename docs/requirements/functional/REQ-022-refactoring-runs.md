@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
 - **Rationale:** Every workshop team takes one refactoring through all stations; a refactoring is judged by behaviour that did not change (ADR-0023).
+- **Gherkin:** `Acceptance/Features/RefactoringRun.feature`
+- **Tests:** `Verification/GitVerifierTests` (ACME-105), `Runs/PatchGuardTests` (ACME-105), `Configuration/FactoryConfigLoaderTests`
+- **Implementation:** `factory/run-types.yaml` (`refactor`), `factory/prompts/refactor/v1.md`, `Factory.Connectors/Fakes/DemoData.cs` (ACME-105), `Factory.Executors/Fake/DemoRefinementAgent.cs`, `Factory.Executors/Fake/FakeExecutor.cs`, `Factory.Executors/Fake/Patches/ACME-105.diff`, `Factory.Executors/Verification/StepBindings.cs`, `samples/demo-repo/src/Acme.Thermostat/HeatingSchedule.cs`
 
 ### User story
 

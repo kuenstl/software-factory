@@ -3,7 +3,9 @@
 Significant decisions are recorded as ADRs in [docs/adr/](../../adr/)
 (ADR-0001). Every ADR has one row here and one in the
 [ADR index](../../adr/README.md), with the same status as the ADR itself and,
-here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
+here, the same date. Both tables are generated from the ADR files by
+`node tools/docs/docs.mjs generate` (ADR-0058); `DocumentationTests` fails the build
+when they differ (QUAL-008).
 
 ## When to write an ADR
 
@@ -14,6 +16,7 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 
 ## Decision log
 
+<!-- BEGIN generated: adrLog (node tools/docs/docs.mjs generate) -->
 | ADR | Title | Status | Date |
 | --- | --- | --- | --- |
 | [ADR-0001](../../adr/0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | 2026-11-19 |
@@ -32,13 +35,13 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0014](../../adr/0014-risk-based-review.md) | Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request | Accepted; "the zone always wins" is superseded by ADR-0018 | 2026-11-22 |
 | [ADR-0015](../../adr/0015-teamcity-executor.md) | TeamCity executor: one-time bundle link, Copilot CLI on the agent, results as artifacts | Accepted; the link lifetime is superseded by ADR-0016 | 2026-11-23 |
 | [ADR-0016](../../adr/0016-hardening-the-teamcity-agent-run.md) | Hardening the TeamCity agent run: the agent is treated as hostile after it starts | Accepted; when the token is removed is superseded by ADR-0018 | 2026-11-23 |
-| [ADR-0017](../../adr/0017-untrusted-code-outside-the-tool-policy.md) | Code the agent wrote runs outside the tool policy: no secrets in its environment, git that runs nothing, a guard that rejects what it cannot read | Accepted | 2026-11-25 |
+| [ADR-0017](../../adr/0017-untrusted-code-outside-the-tool-policy.md) | Code the agent wrote runs outside the tool policy | Accepted | 2026-11-25 |
 | [ADR-0018](../../adr/0018-agent-code-shares-the-orchestrators-account.md) | Agent code shares the orchestrator's account: isolated git, guarded outbound writes, a verified base | Accepted | 2026-11-25 |
 | [ADR-0019](../../adr/0019-spa-ui-over-a-json-api.md) | A SvelteKit single-page UI over a JSON API replaces the Blazor Server UI | Accepted | 2026-12-07 |
 | [ADR-0020](../../adr/0020-desktop-app-with-tauri-and-a-backend-sidecar.md) | Desktop app with Tauri and the backend as a per-user sidecar | Accepted; CORS for the Tauri origins is superseded by ADR-0030 | 2026-12-07 |
 | [ADR-0021](../../adr/0021-hosting-on-windows-server.md) | The same backend runs on a Windows Server as a service for the team | Accepted | 2026-12-07 |
 | [ADR-0022](../../adr/0022-svelte-ui-under-ui-during-the-migration.md) | The Svelte UI is served under /ui/ while the Blazor pages remain | Superseded by ADR-0028 | 2026-12-07 |
-| [ADR-0023](../../adr/0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted; the morning report superseded by ADR-0043 | 2026-11-25 |
+| [ADR-0023](../../adr/0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda | Accepted; the morning report superseded by ADR-0043 | 2026-11-25 |
 | [ADR-0024](../../adr/0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted; coverlet.msbuild is superseded by ADR-0029, the CI triggers by ADR-0042 | 2026-11-24 |
 | [ADR-0025](../../adr/0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Superseded by ADR-0028 | 2026-11-24 |
 | [ADR-0026](../../adr/0026-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted; per-hunk marks and `j`/`k`, `r` superseded by ADR-0047 | 2026-12-07 |
@@ -73,3 +76,5 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0055](../../adr/0055-github-issues-as-the-issue-tracker.md) | GitHub Issues as the issue tracker, with Jira-shaped keys | Accepted | 2026-12-11 |
 | [ADR-0056](../../adr/0056-github-token-from-the-github-cli.md) | The GitHub token from the GitHub CLI's sign-in | Accepted | 2026-12-11 |
 | [ADR-0057](../../adr/0057-the-factory-window-opens-the-wizard-by-navigation.md) | The factory's window opens the wizard through an address the app catches | Accepted | 2026-12-11 |
+| [ADR-0058](../../adr/0058-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted | 2026-12-11 |
+<!-- END generated: adrLog -->

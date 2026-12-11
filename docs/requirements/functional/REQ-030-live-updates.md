@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** A refinement, a night run or a review changes while a page is open: the night runner works in the background, and on a team server several people use one factory. A page should show the change without a reload (ADR-0019, ADR-0032).
+- **Gherkin:** `Acceptance/Features/LiveUpdates.feature`
+- **Tests:** `Web/ChangeFeedTests`, `Web/ChangeFeedInterceptorTests`, `Web/EventStreamTests`; Vitest `ui/src/lib/live.test.ts`; Playwright `ui/e2e/live.spec.ts`
+- **Implementation:** `Factory.Web/Hosting/ChangeFeed.cs`, `Factory.Web/Hosting/ChangeFeedInterceptor.cs`, `Factory.Web/Api/EventEndpoints.cs`, `ui/src/lib/live.ts`, `ui/src/routes/+layout.svelte`, the `depends` of every `+page.ts`
 
 ### User story
 

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** Results must be measured against criteria the agent never saw.
+- **Gherkin:** `Acceptance/Features/DemoNight.feature`
+- **Tests:** `Verification/GitVerifierTests`, `Executors/TestCommandTests`
+- **Implementation:** `Factory.Core/Verification/*`, `Factory.Executors/Verification/*`, `Factory.Web/Hosting/DemoSourceMirror.cs`
 
 ### User story
 
