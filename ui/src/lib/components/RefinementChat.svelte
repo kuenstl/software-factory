@@ -181,7 +181,8 @@
     const round = JSON.stringify(next?.round ?? []);
     if (round !== shownRound) {
       shownRound = round;
-      choices = {};
+      // A question with a recommendation starts with it chosen (REQ-002 AC16).
+      choices = Object.fromEntries((next?.round ?? []).flatMap((q, i) => (q.recommendation ? [[i, 'yes' as Choice]] : [])));
       others = {};
     }
 
@@ -579,12 +580,12 @@
                   {#if q.recommendation}
                     <p class="hint">Recommended: {q.recommendation}</p>
                   {/if}
-                  <div class="choices">
+                  <div class="options">
                     {#if q.recommendation}
-                      <label class="choice"><input type="radio" name="round-{i}" value="yes" bind:group={choices[i]} disabled={busy} /> Yes</label>
+                      <label class="option"><input type="radio" name="round-{i}" value="yes" bind:group={choices[i]} disabled={busy} /><Icon name="tick" />Use the recommendation</label>
                     {/if}
-                    <label class="choice"><input type="radio" name="round-{i}" value="other" bind:group={choices[i]} disabled={busy} /> Other</label>
-                    <label class="choice"><input type="radio" name="round-{i}" value="open" bind:group={choices[i]} disabled={busy} /> Leave open</label>
+                    <label class="option"><input type="radio" name="round-{i}" value="other" bind:group={choices[i]} disabled={busy} /><Icon name="tick" />Something else…</label>
+                    <label class="option quiet"><input type="radio" name="round-{i}" value="open" bind:group={choices[i]} disabled={busy} /><Icon name="tick" />Leave open</label>
                   </div>
                   {#if choices[i] === 'other'}
                     <input class="other-answer" id="other-{i}" aria-label="Your answer to {q.title}" placeholder="Your answer" bind:value={others[i]} disabled={busy} />
