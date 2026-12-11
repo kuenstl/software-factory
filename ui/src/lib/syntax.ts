@@ -40,6 +40,8 @@ export interface Language {
   atTags?: boolean;
   /** Keywords count only as a line's first words, after any list marker (Gherkin and Markdown step words). */
   keywordsAtLineStart?: boolean;
+  /** A line `EARS (<pattern>): <sentence>` holds an EARS rule, highlighted as the chat shows it (REQ-038 AC8). */
+  earsLines?: boolean;
 }
 
 const words = (list: string) => new Set(list.split(/\s+/).filter(Boolean));
@@ -70,6 +72,9 @@ const LITERALS = words('true false null yes no on off');
 /** Gherkin step words, as specs write them in Markdown (REQ-002). */
 const GHERKIN = words('Feature Rule Background Scenario Outline Example Examples Given When Then And But');
 
+/** In a spec, a line may also start an EARS rule (REQ-038): While, If and Where besides When. */
+const SPEC_WORDS = new Set([...GHERKIN, 'While', 'If', 'Where']);
+
 const code = (
   name: string,
   keywords: ReadonlySet<string>,
@@ -91,8 +96,8 @@ const LANGUAGES: Record<string, Language> = {
   yaml: { name: 'YAML', family: 'yaml', lineComments: ['#'], block: null, keywords: LITERALS, pascalTypes: false, commentAfterSpace: true, quotesOnlyBetweenWords: true },
   xml: { name: 'XML', family: 'xml', lineComments: [], block: ['<!--', '-->'], keywords: new Set(), pascalTypes: false },
   json: { name: 'JSON', family: 'json', lineComments: [], block: null, keywords: LITERALS, pascalTypes: false },
-  feature: code('Gherkin', GHERKIN, false, ['#'], null, { commentAfterSpace: true, atTags: true, keywordsAtLineStart: true }),
-  md: { name: 'Markdown', family: 'markdown', lineComments: [], block: null, keywords: GHERKIN, pascalTypes: false, keywordsAtLineStart: true }
+  feature: code('Gherkin', GHERKIN, false, ['#'], null, { commentAfterSpace: true, atTags: true, keywordsAtLineStart: true, earsLines: true }),
+  md: { name: 'Markdown', family: 'markdown', lineComments: [], block: null, keywords: SPEC_WORDS, pascalTypes: false, keywordsAtLineStart: true }
 };
 
 const EXTENSIONS: Record<string, string> = {
@@ -163,9 +168,22 @@ function push(tokens: Token[], text: string, kind: TokenKind) {
 export function tokenizeLine(text: string, language: Language | null, state: LineState = START): { tokens: Token[]; state: LineState } {
   if (!language) return { tokens: text.length > 0 ? [{ text, kind: 'plain' }] : [], state };
   const tokens: Token[] = [];
+  const ears = language.earsLines && !state.inBlock ? /^(\s*)(EARS)(\s*\([^)]*\))?(:)(.*)$/.exec(text) : null;
+  if (ears) {
+    push(tokens, ears[1], 'plain');
+    push(tokens, ears[2], 'keyword');
+    push(tokens, ears[3] ?? '', 'comment');
+    push(tokens, ears[4], 'plain');
+    for (const token of highlightSentence(ears[5])) push(tokens, token.text, token.kind);
+    return { tokens, state };
+  }
+
   let { inBlock, inTag } = state;
   let i = 0;
   const atLineStart = (at: number) => text.slice(0, at).trim().length === 0;
+  /** In a spec line that states an EARS rule, a clause word right after a comma or semicolon also counts ("If …, then"). */
+  const earsClause = language.family === 'markdown' && /\bshall\b/i.test(text);
+  const afterComma = (at: number) => /[,;][ \t]*$/.test(text.slice(0, at));
   /** Whether only white space, a list marker and other keywords come before `at`. */
   const stepPosition = (at: number) =>
     !language.keywordsAtLineStart ||
@@ -213,7 +231,14 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
           : span
             ? [span[0], 'string']
             : word
-              ? [word[0], language.keywords.has(word[0]) && stepPosition(i) ? 'keyword' : 'plain']
+              ? [
+                  word[0],
+                  (language.keywords.has(word[0]) && stepPosition(i)) ||
+                  word[0].toLowerCase() === 'shall' ||
+                  (earsClause && CLAUSE_WORDS.has(word[0].toLowerCase()) && afterComma(i))
+                    ? 'keyword'
+                    : 'plain'
+                ]
               : [text[i], 'plain'];
       push(tokens, found, kind);
       i += found.length;
@@ -398,4 +423,31 @@ export function highlightText(text: string, language: Language | null, numbered 
     state = result.state;
     return { number, tokens: result.tokens };
   });
+}
+
+/** Words that start a clause of a Given/When/Then example or of an EARS rule (REQ-038). */
+const CLAUSE_WORDS = new Set(['given', 'when', 'then', 'and', 'but', 'while', 'if', 'where']);
+
+/**
+ * Tokens of prose that may hold Given/When/Then examples and EARS rules (REQ-038 AC8), as the chat and the
+ * Plan page show them: a clause word counts at the start of a line (after a list marker), after a comma,
+ * a semicolon or a rule's `name: `; "shall" counts anywhere. Text only, never HTML (QUAL-004).
+ */
+export function highlightSentence(text: string): Token[] {
+  const tokens: Token[] = [];
+  const words = /[A-Za-z]+/g;
+  let last = 0;
+  for (let match = words.exec(text); match; match = words.exec(text)) {
+    const word = match[0].toLowerCase();
+    const before = text.slice(0, match.index);
+    const clauseStart = /(^|\n)[ \t]*(?:(?:[-*+]|\d+\.)[ \t]+)?$/.test(before) || /[,;][ \t]*$/.test(before) || /[A-Za-z)][ \t]*:[ \t]+$/.test(before);
+    if (word === 'shall' || (CLAUSE_WORDS.has(word) && clauseStart)) {
+      push(tokens, text.slice(last, match.index), 'plain');
+      push(tokens, match[0], 'keyword');
+      last = match.index + match[0].length;
+    }
+  }
+
+  push(tokens, text.slice(last), 'plain');
+  return tokens;
 }

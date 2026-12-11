@@ -18,7 +18,7 @@ public sealed class GitScenarioBaselineTests : IAsyncLifetime
     _work.Dispose();
   }
 
-  private Task<IReadOnlyList<Core.Verification.ScenarioOutcome>> RunAsync(IReadOnlyList<HiddenScenario> hidden) =>
+  private Task<IReadOnlyList<Core.Verification.ScenarioOutcome>> RunAsync(IReadOnlyList<FeatureFile> hidden) =>
     new GitScenarioBaseline(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)))
       .RunAsync(_source.Path, _source.BaseCommit, hidden, Path.Combine(_work.Path, "check"));
 

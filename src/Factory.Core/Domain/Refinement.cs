@@ -31,8 +31,11 @@ public class Refinement
   /// <summary>The spec in Markdown, from <c>factory/refinement/spec-template.md</c>.</summary>
   public string Spec { get; set; } = "";
 
-  /// <summary>Holdout set: one Gherkin <c>.feature</c> file per rule.</summary>
-  public List<HiddenScenario> HiddenScenarios { get; set; } = [];
+  /// <summary>Holdout set: one Gherkin <c>.feature</c> file per rule with hidden examples (REQ-038).</summary>
+  public List<FeatureFile> HiddenScenarios { get; set; } = [];
+
+  /// <summary>One <c>.feature</c> file per rule from its visible examples; they go to the agent and to Jira (REQ-038).</summary>
+  public List<FeatureFile> VisibleScenarios { get; set; } = [];
 
   /// <summary>The developer says behaviour must not change (REQ-002 AC22): the hidden scenarios must pass today.</summary>
   public bool Refactoring { get; set; }
@@ -133,7 +136,6 @@ public class ChatMessage
   public DateTimeOffset At { get; set; }
 }
 
-/// <summary>A Gherkin feature file of the holdout set.</summary>
 /// <summary>The hidden scenarios of a draft run on a clean checkout of the mirror's head (ADR-0050).</summary>
 public class ScenarioCheck
 {
@@ -163,7 +165,8 @@ public class ScenarioCheckOutcome
   public string Message { get; set; } = "";
 }
 
-public class HiddenScenario
+/// <summary>A Gherkin feature file: of the holdout set, or of the visible scenarios (REQ-038).</summary>
+public class FeatureFile
 {
   /// <summary>File name, e.g. <c>acme-101-night-mode.feature</c>.</summary>
   public string FileName { get; set; } = "";
@@ -246,10 +249,19 @@ public class Clarification
   public bool IsOpen => Answer.Trim().Length == 0;
 }
 
-/// <summary>One rule and its Given/When/Then examples.</summary>
+/// <summary>One rule: its name, its EARS sentence and its Given/When/Then examples.</summary>
 public class RuleAnswer
 {
   public string Name { get; set; } = "";
 
+  /// <summary>The rule as an EARS sentence (REQ-038); empty in refinements drafted before it.</summary>
+  public string Requirement { get; set; } = "";
+
   public List<string> Examples { get; set; } = [];
+
+  /// <summary>Indexes into <see cref="Examples"/> of the examples kept back as hidden scenarios (REQ-038).</summary>
+  public List<int> Hidden { get; set; } = [];
+
+  /// <summary>The rule as the planner and the Plan page show it: "name: EARS sentence", or the name alone.</summary>
+  public string Display => Requirement.Length > 0 ? $"{Name}: {Requirement}" : Name;
 }

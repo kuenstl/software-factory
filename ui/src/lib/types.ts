@@ -259,7 +259,11 @@ export interface Refinement {
   spec: string;
   subTasks: SubTask[];
   /** Shown to the signed-in user only; never sent to Jira or an agent (QUAL-002). */
-  hiddenScenarios: HiddenScenario[];
+  hiddenScenarios: FeatureFile[];
+  /** One feature file per rule from its visible examples; they go to the agent and to Jira (REQ-038). */
+  visibleScenarios: FeatureFile[];
+  /** The rules with their EARS sentence, pattern and examples (REQ-038). */
+  rules: Rule[];
   definitionOfReady: ReadyCheck[];
   approvedBy: string | null;
   approvedAt: string | null;
@@ -341,9 +345,26 @@ export interface SubTask {
   jiraKey: string | null;
 }
 
-export interface HiddenScenario {
+/** A Gherkin feature file: a visible one, or a hidden one of the holdout set (REQ-038). */
+export interface FeatureFile {
   fileName: string;
   content: string;
+}
+
+/** A rule of the draft (REQ-038). */
+export interface Rule {
+  name: string;
+  /** The EARS sentence; empty in refinements drafted before REQ-038. */
+  requirement: string;
+  /** e.g. `event-driven`; null when the rule is not EARS. */
+  pattern: string | null;
+  examples: Example[];
+}
+
+/** A Given/When/Then example and whether it is kept back as a hidden scenario. */
+export interface Example {
+  text: string;
+  hidden: boolean;
 }
 
 export interface ReadyCheck {
@@ -391,6 +412,8 @@ export interface PlanView {
   rules: string[];
   spec: string;
   plan: Plan | null;
+  /** The EARS sentence of each rule, in the order of `rules`; empty strings in older refinements (REQ-038). */
+  requirements?: string[] | null;
   /** The run types a plan can start, in the order of run-types.yaml. */
   runTypes: RunTypeChoice[];
 }

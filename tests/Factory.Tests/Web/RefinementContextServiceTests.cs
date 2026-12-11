@@ -59,7 +59,13 @@ public sealed class RefinementContextServiceTests : IDisposable
 
     Assert.Equal(RefinementState.Approved, approved.State);
     Assert.Equal(before + 1 + draft.SubTasks.Count, (await jira.ListIssuesAsync("ACME")).Count);
-    Assert.Single(await jira.ListIssuesAsync("ACME"), i => i.Summary == "Frost protection" && i.ParentKey is null);
+    var issue = Assert.Single(await jira.ListIssuesAsync("ACME"), i => i.Summary == "Frost protection" && i.ParentKey is null);
+    // REQ-038: the feature files, the spec and the sub-tasks take the new key.
+    var prefix = $"{issue.Key.ToLowerInvariant()}-";
+    Assert.All(approved.VisibleScenarios, f => Assert.StartsWith(prefix, f.FileName));
+    Assert.Contains($"features/{prefix}", approved.Spec);
+    Assert.DoesNotContain("features/new-", approved.Spec);
+    Assert.All(approved.SubTasks, t => Assert.DoesNotContain("features/new-", t.Description));
   }
 
   [Fact]

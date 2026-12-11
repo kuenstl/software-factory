@@ -23,7 +23,7 @@ Every prompt template needs the sections `## Goal`, `## Constraints`,
 | --- | --- |
 | `{{ticket.key}}` | e.g. `ACME-101` |
 | `{{ticket.summary}}` | ticket summary, as untrusted data |
-| `{{spec}}` | the approved spec, as untrusted data |
+| `{{spec}}` | the approved spec, as untrusted data; its examples are the visible feature files in the bundle's `features/` (REQ-038) |
 | `{{plan}}` | the approved plan of the ticket (REQ-034), as untrusted data; empty for a run without one |
 | `{{impactFiles}}` | files from the impact analysis, as untrusted data |
 | `{{definitionOfDone}}` | the run type's test command and `definitionOfDone` items |

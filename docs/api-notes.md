@@ -215,6 +215,8 @@ headings and bullets. Jira DC renders comments with its wiki renderer, so `#`
 and `##` show as numbered/plain lines, not headings. UNVERIFIED how it reads in
 the customer's Jira; converting to wiki markup (`h1.`, `*`) is a small change in
 `RefinementDraft.JiraComment` once seen.
+The visible feature files (REQ-038) follow the spec, each in a `{code}` … `{code}`
+block, the wiki renderer's preformatted block ([Jira text formatting notation](https://jira.atlassian.com/secure/WikiRendererHelpAction.jspa?section=all)); UNVERIFIED in the customer's Jira, like the headings.
 
 ## Common behaviour (all clients)
 

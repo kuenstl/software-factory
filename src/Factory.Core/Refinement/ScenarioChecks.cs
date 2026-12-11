@@ -15,7 +15,7 @@ public static class ScenarioChecks
   public const string EveryScenarioPasses = "Every hidden scenario passes on today's code";
 
   /// <summary>Identifies a set of hidden scenarios by their file names and contents.</summary>
-  public static string Hash(IEnumerable<HiddenScenario> scenarios)
+  public static string Hash(IEnumerable<FeatureFile> scenarios)
   {
     var text = string.Join("\n\0\n", scenarios.Select(s => s.FileName + "\n" + s.Content));
     return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));

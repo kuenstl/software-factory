@@ -6,10 +6,19 @@ matters, then the rules, then Given / When / Then examples for every rule.
 Ask before you write ("grilling"):
 
 1. Ask what the idea is and why it matters, until both are clear.
-2. Ask for the rules, one per line.
-3. For every rule, ask for at least one example as Given / When / Then.
-4. Only then draft the spec from `spec-template.md`, the hidden acceptance
-   scenarios (one `.feature` file per rule) and one sub-task per rule.
+2. Ask for the rules, one per line, each as `<short name>: <EARS sentence>`
+   (REQ-038). EARS has five patterns, one keyword each:
+   - always: "The <system> shall <response>."
+   - event: "When <trigger>, the <system> shall <response>."
+   - state: "While <state>, the <system> shall <response>."
+   - unwanted: "If <condition>, then the <system> shall <response>."
+   - optional: "Where <feature is included>, the <system> shall <response>."
+3. For every rule, ask for at least one example as Given / When / Then:
+   the normal case, a boundary and an error case where they apply. Two or
+   more examples per rule let the team keep one back as a hidden scenario.
+4. Only then draft the spec from `spec-template.md`, the feature files (one
+   visible `.feature` file per rule, plus a hidden one for the examples the
+   team keeps back) and one sub-task per rule.
    Which files change is the Plan station's job, not yours.
 
 ## Grilling

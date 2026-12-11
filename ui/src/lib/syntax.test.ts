@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseHunk } from './diff';
-import { highlightLines, highlightText, languageOf, mergePieces, tokenizeLine, type Token } from './syntax';
+import { highlightLines, highlightSentence, highlightText, languageOf, mergePieces, tokenizeLine, type Token } from './syntax';
 
 const kinds = (tokens: Token[]) => tokens.filter((t) => t.kind !== 'plain').map((t) => [t.kind, t.text]);
 const cs = languageOf('src/Acme.Thermostat/Thermostat.cs');
@@ -261,5 +261,88 @@ describe('third review findings on the tokenizer', () => {
       ['tag', '- '],
       ['keyword', 'Given']
     ]);
+  });
+});
+
+describe('EARS rules and examples in prose (REQ-038 AC8)', () => {
+  const md = languageOf('spec.md');
+
+  it('highlightSentence_WhenGivenAnExample_ShouldMarkEachClauseWord', () => {
+    expect(kinds(highlightSentence('Given a target of 20 °C, when it is 23:00, then the target is 17 °C'))).toEqual([
+      ['keyword', 'Given'],
+      ['keyword', 'when'],
+      ['keyword', 'then']
+    ]);
+  });
+
+  it('highlightSentence_WhenGivenEarsRulesWithNames_ShouldMarkTheKeywordsAndShall', () => {
+    const tokens = highlightSentence('Night setback: While it is night, the thermostat shall lower the target\nRejects: If the target is 40 °C, then the thermostat shall reject it');
+
+    expect(kinds(tokens)).toEqual([
+      ['keyword', 'While'],
+      ['keyword', 'shall'],
+      ['keyword', 'If'],
+      ['keyword', 'then'],
+      ['keyword', 'shall']
+    ]);
+    expect(tokens.map((t) => t.text).join('')).toBe('Night setback: While it is night, the thermostat shall lower the target\nRejects: If the target is 40 °C, then the thermostat shall reject it');
+  });
+
+  it('highlightSentence_WhenAClauseWordIsMidSentence_ShouldNotMarkIt', () => {
+    expect(kinds(highlightSentence('It is night between 22:00 and 05:59, when residents sleep'))).toEqual([['keyword', 'when']]);
+    expect(kinds(highlightSentence('Marshall asks if the boiler stops at 12:00 then'))).toEqual([]);
+  });
+
+  it('highlightSentence_WhenTextLooksLikeMarkup_ShouldKeepItAsText', () => {
+    expect(highlightSentence('<b>When</b> it is late')).toEqual([{ text: '<b>When</b> it is late', kind: 'plain' }]);
+  });
+
+  it('tokenizeLine_WhenASpecLineIsAnEarsRule_ShouldMarkItsKeywordAndShall', () => {
+    expect(kinds(tokenizeLine('While it is night, the thermostat shall lower the target', md).tokens)).toEqual([
+      ['keyword', 'While'],
+      ['keyword', 'shall']
+    ]);
+  });
+});
+
+describe('EARS sentences in feature files and specs (REQ-038 AC8)', () => {
+  const feature = languageOf('features/acme-101-night.feature');
+  const md = languageOf('spec.md');
+
+  it('tokenizeLine_WhenAFeatureFileHasAnEarsLine_ShouldHighlightItAsTheChatDoes', () => {
+    const line = '  EARS (state-driven): While it is between 22:00 and 05:59, the thermostat shall use a lower target';
+    const { tokens } = tokenizeLine(line, feature);
+
+    expect(kinds(tokens)).toEqual([
+      ['keyword', 'EARS'],
+      ['comment', ' (state-driven)'],
+      ['keyword', 'While'],
+      ['keyword', 'shall']
+    ]);
+    expect(tokens.map((t) => t.text).join('')).toBe(line);
+  });
+
+  it('tokenizeLine_WhenAnEarsLineIsComplex_ShouldMarkTheWhenAfterTheComma', () => {
+    const { tokens } = tokenizeLine('  EARS (complex): While heating, when a window opens, the thermostat shall pause', feature);
+
+    expect(kinds(tokens).filter(([kind]) => kind === 'keyword').map(([, text]) => text)).toEqual(['EARS', 'While', 'when', 'shall']);
+  });
+
+  it('tokenizeLine_WhenASpecLineStatesAnUnwantedBehaviourRule_ShouldMarkThenAfterTheComma', () => {
+    const { tokens } = tokenizeLine('- If the sensor fails, then the thermostat shall keep the last target', md);
+
+    expect(kinds(tokens).filter(([kind]) => kind === 'keyword').map(([, text]) => text)).toEqual(['If', 'then', 'shall']);
+  });
+
+  it('tokenizeLine_WhenSpecProseHasNoShall_ShouldLeaveThenAfterACommaPlain', () => {
+    const { tokens } = tokenizeLine('Yes, then we ship', md);
+
+    expect(kinds(tokens).filter(([kind]) => kind === 'keyword')).toEqual([]);
+  });
+
+  it('tokenizeLine_WhenEarsAppearsMidLineInAFeatureFile_ShouldNotTreatItAsTheEarsLine', () => {
+    const { tokens } = tokenizeLine('    Given EARS: none', feature);
+
+    expect(kinds(tokens)).toEqual([['keyword', 'Given']]);
   });
 });

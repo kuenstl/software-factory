@@ -15,7 +15,7 @@ public sealed class StepBindingScenarioRunner(StepBindings bindings, TimeSpan ti
 {
   private const string ClassName = "FactoryHiddenScenarios";
 
-  public async Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, IReadOnlyList<HiddenScenario> scenarios, CancellationToken ct = default)
+  public async Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, IReadOnlyList<FeatureFile> scenarios, CancellationToken ct = default)
   {
     var parsed = scenarios.SelectMany(s => Parse(s)).ToList();
     if (parsed.Count == 0)
@@ -154,7 +154,7 @@ public sealed class StepBindingScenarioRunner(StepBindings bindings, TimeSpan ti
     return result;
   }
 
-  private static IEnumerable<ParsedScenario> Parse(HiddenScenario scenario) =>
+  private static IEnumerable<ParsedScenario> Parse(FeatureFile scenario) =>
     ParseGherkin(scenario.Content).Select((s, i) => new ParsedScenario(scenario.FileName, s.Title, s.Steps, i + 1));
 
   private static string? Keyword(string line, string keyword) =>

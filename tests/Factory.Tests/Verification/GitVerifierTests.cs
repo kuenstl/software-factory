@@ -22,7 +22,7 @@ public sealed class GitVerifierTests : IAsyncLifetime
   }
 
   // The hidden scenarios the demo refinement agent proposes for ACME-101, ACME-102, ACME-105 and ACME-107.
-  internal static IReadOnlyList<HiddenScenario> Hidden(string ticket) => ticket == "ACME-107"
+  internal static IReadOnlyList<FeatureFile> Hidden(string ticket) => ticket == "ACME-107"
     ?
     [
       Feature("ACME-107", "An empty history averages to zero", "Given no heating hours are recorded, when the energy screen opens, then the average of the last week is 0 hours", "Given no heating hours are recorded, when the energy screen opens, then the average of the last month is 0 hours"),
@@ -47,12 +47,12 @@ public sealed class GitVerifierTests : IAsyncLifetime
       Feature("ACME-102", "A rejected target keeps the current target", "Given a target of 20 °C, when the user sets 40 °C, then the target stays 20 °C"),
     ];
 
-  private static HiddenScenario Feature(string key, string rule, params string[] examples) =>
+  private static FeatureFile Feature(string key, string rule, params string[] examples) =>
     new() { FileName = $"{key.ToLowerInvariant()}-{GherkinExamples.Slugify(rule)}.feature", Content = GherkinExamples.Feature(key, "Summary", "", rule, examples) };
 
   private Task<VerificationResult> VerifyAsync(string patch, string ticket, bool failToPass = false) => VerifyAsync(patch, Hidden(ticket), failToPass);
 
-  private Task<VerificationResult> VerifyAsync(string patch, IReadOnlyList<HiddenScenario> hidden, bool failToPass) =>
+  private Task<VerificationResult> VerifyAsync(string patch, IReadOnlyList<FeatureFile> hidden, bool failToPass) =>
     new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(5))
       .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "dotnet test", hidden, Path.Combine(_work.Path, "verify"), failToPass));
 

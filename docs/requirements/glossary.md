@@ -5,7 +5,9 @@
 | Orchestrator | `Factory.Web`: the only component that holds Jira, Bitbucket and TeamCity tokens, plans runs, checks patches and pushes. |
 | Executor | Runs an agent on a context bundle and returns an execution result (`IExecutor`). Never holds tokens, never pushes. |
 | Context bundle | The single input of an executor: `task.md`, `spec.md`, `prompt.md`, `impact-files.txt`, `run.json`, `skills/`. |
-| Hidden scenarios | Holdout set of Gherkin scenarios per ticket. Stored only in the orchestrator; used to score a run afterwards. |
+| EARS | Easy Approach to Requirements Syntax: a rule as one sentence in one of five patterns (ubiquitous, When, While, If … then, Where) with "shall" (REQ-038). |
+| Hidden scenarios | Holdout set of Gherkin scenarios per ticket, chosen in the draft from the examples. Stored only in the orchestrator; used to score a run afterwards. |
+| Visible scenarios | The examples not hidden, as one `.feature` file per rule. They go to the agent in the bundle's `features/` and to Jira (REQ-038). |
 | Run | One execution of one run type with one prompt version for one ticket. |
 | Source repository | A local git repository the orchestrator keeps in sync with Bitbucket; executors clone workspaces from it without a token. |
 | Tool policy | The per-run rules that decide every tool request of an agent (ToolPolicy). |

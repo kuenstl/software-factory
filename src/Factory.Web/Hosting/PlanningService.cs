@@ -23,6 +23,9 @@ public sealed record PlanView(Refinement Refinement, ImplementationPlan? Plan)
 {
   /// <summary>The names of the spec's rules; rule 1 is the first.</summary>
   public IReadOnlyList<string> Rules => Refinement.Answers.Rules.Select(r => r.Name).ToList();
+
+  /// <summary>The EARS sentence of each rule (REQ-038), empty in older refinements; rule 1 is the first.</summary>
+  public IReadOnlyList<string> Requirements => Refinement.Answers.Rules.Select(r => r.Requirement).ToList();
 }
 
 /// <summary>
@@ -258,7 +261,8 @@ public sealed class PlanningService(
   {
     var path = Path.Combine(config.Directory, "planning", step);
     var instructions = File.Exists(path) ? await File.ReadAllTextAsync(path, ct) : "";
-    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Name).ToList(), instructions);
+    var features = string.Join("\n", refinement.VisibleScenarios.Select(f => $"features/{f.FileName}:\n{f.Content}"));
+    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Display).ToList(), instructions, features);
   }
 
   private static List<string> Questions(IEnumerable<string> questions) =>

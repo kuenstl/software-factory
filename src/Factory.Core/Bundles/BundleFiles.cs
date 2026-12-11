@@ -16,6 +16,9 @@ public static class BundleFiles
   public const string Manifest = "run.json";
   public const string Skills = "skills";
 
+  /// <summary>The folder of the visible feature files (REQ-038); the only place a <c>.feature</c> file may be.</summary>
+  public const string Features = "features";
+
   public static readonly IReadOnlyList<string> RequiredFiles = [Task, Spec, Prompt, ImpactFiles, Manifest];
 
   public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)

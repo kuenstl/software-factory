@@ -10,7 +10,7 @@ namespace Factory.Executors.Verification;
 /// </summary>
 public sealed class GitScenarioBaseline(IScenarioRunner scenarios) : IScenarioBaseline
 {
-  public async Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, IReadOnlyList<HiddenScenario> hidden, string directory, CancellationToken ct = default)
+  public async Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, IReadOnlyList<FeatureFile> hidden, string directory, CancellationToken ct = default)
   {
     var parent = Path.GetDirectoryName(Path.GetFullPath(directory))!;
     Directory.CreateDirectory(parent);

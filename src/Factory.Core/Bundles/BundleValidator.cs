@@ -33,9 +33,12 @@ public static partial class BundleValidator
     }
 
     var files = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).ToList();
+    // Visible feature files live in features/ (REQ-038); anywhere else a .feature file is suspect.
+    var featureFolder = Path.GetFullPath(Path.Combine(directory, BundleFiles.Features));
     problems.AddRange(files
-      .Where(f => f.EndsWith(".feature", StringComparison.OrdinalIgnoreCase))
-      .Select(f => $"{Path.GetRelativePath(directory, f)} is a .feature file; hidden scenarios never go into a bundle"));
+      .Where(f => f.EndsWith(".feature", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(Path.GetDirectoryName(Path.GetFullPath(f)), featureFolder, StringComparison.Ordinal))
+      .Select(f => $"{Path.GetRelativePath(directory, f)} is a .feature file outside {BundleFiles.Features}/; hidden scenarios never go into a bundle"));
 
     var fragments = hiddenScenarios.SelectMany(Fragments).Distinct().ToList();
     foreach (var file in files)

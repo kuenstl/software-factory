@@ -122,6 +122,40 @@ test('RefinementChat_WhenTheConversationIsShort_ShouldShowTheAnswerBoxAtTheBotto
   expect(Math.round(composer!.y + composer!.height)).toBe(height);
 });
 
+// REQ-038: a rule that is not EARS is refused; the draft highlights the rules and lets the developer hide examples.
+test('Rules_WhenARuleIsNotEars_ShouldBeRefusedWithTheForm', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  for (let step = 0; step < 2; step++) {
+    await page.locator('#answer').press('Enter');
+    await expect(page.locator(messages)).toHaveCount(3 + 2 * step);
+  }
+
+  await page.locator('#answer').fill('Empty history shows zero');
+  await page.locator('#answer').press('Enter');
+  await expect(page.locator(`${messages}.agent`).last()).toContainText('is not an EARS rule yet');
+  const hint = page.locator(`${messages}.agent`).last();
+  await expect(hint.locator('.tok-keyword').filter({ hasText: /^While$/ }).first()).toBeVisible();
+  await expect(hint.locator('.tok-keyword').filter({ hasText: /^shall$/ }).first()).toBeVisible();
+});
+
+test('Draft_WhenAnExampleIsHidden_ShouldMoveItToTheHiddenFeatureFile', async ({ page }) => {
+  // After a reload the answer box holds the agent's proposal again; accept each until the draft is there.
+  await page.goto('/refinement/ACME-107');
+  while ((await page.locator('#draft-heading').count()) === 0) {
+    const reply = page.waitForResponse('**/api/refinements/*/reply');
+    await page.locator('#answer').press('Enter');
+    await reply;
+    await expect(page.locator('#pending')).toHaveCount(0);
+  }
+
+  await expect(page.locator(`${messages}.you`).last().locator('.tok-keyword').first()).toHaveText('Given');
+  await expect(page.locator('#hide-0-1')).toBeChecked();
+  await expect(page.locator('details.scenarios summary')).toContainText('Hidden scenarios (2)');
+  await page.locator('#hide-0-1').uncheck();
+  await expect(page.locator('details.scenarios summary')).toContainText('Hidden scenarios (1)');
+  await expect(page.locator('#rule-0 .example-state').nth(1)).toHaveText('Visible');
+});
+
 test('SendBack_WhenTheDraftGoesBackWithAReason_ShouldAskForTheRulesAgainAndNameTheReason', async ({ page }) => {
   // REQ-002 AC21: the draft is reached through the API; only sending it back is done in the page.
   await draftThroughTheApi(page);

@@ -1,7 +1,7 @@
 @REQ-002
 Feature: Refinement chat
   The agent grills the developer about a ticket step by step, then drafts a
-  spec, hidden scenarios and sub-tasks. On approval the spec
+  spec, visible and hidden scenarios and sub-tasks. On approval the spec
   goes to Jira; the hidden scenarios stay in the orchestrator.
 
   Scenario: The agent asks before it drafts
@@ -14,7 +14,7 @@ Feature: Refinement chat
     Given the factory runs in demo mode
     When I start refining ACME-101
     And I accept every proposal until the draft is ready
-    Then the draft has a spec, 2 hidden feature files and 2 sub-tasks
+    Then the draft has a spec, 2 visible and 2 hidden feature files and 2 sub-tasks
     And the Definition of Ready holds
     When I approve the draft
     Then Jira has a comment on ACME-101 with the spec and the sub-tasks
@@ -50,7 +50,7 @@ Feature: Refinement chat
     And the agent's question names the reason "A rule for holidays is missing"
     And the audit log records the send-back by "demo.developer"
     When I accept every proposal until the draft is ready
-    Then the draft has a spec, 2 hidden feature files and 2 sub-tasks
+    Then the draft has a spec, 2 visible and 2 hidden feature files and 2 sub-tasks
     And Jira has no new comment on ACME-101
 
   Scenario: The check against today's code lists what already holds and lets a real change through

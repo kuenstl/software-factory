@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Factory.Core.Domain;
 using Factory.Core.Runs;
 using Factory.Executors.Fake;
 using Factory.Tests.Acceptance.Steps;
@@ -70,6 +71,29 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
 
     Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     Assert.Contains("Only a draft can be approved.", await response.Content.ReadAsStringAsync());
+  }
+
+  [Fact]
+  public async Task HideExample_WhenSentThroughTheApi_ShouldReturnTheRulesAndFeatureFiles()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-102/start");
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+    while (refinement.Step != RefinementStep.Done)
+    {
+      var replied = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/reply", new ReplyRequest(refinement.Suggestion));
+      var reply = (await replied.Content.ReadFromJsonAsync<ReplyResponse>(WebApiSteps.Json))!;
+      Assert.True(reply.Accepted, reply.Problem);
+      refinement = reply.Refinement;
+    }
+
+    var response = await SendAsync(HttpMethod.Put, $"/api/refinements/{refinement.Id}/rules/0/examples/0", new HideExampleRequest(true));
+    var hidden = (await response.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    Assert.Equal(("unwanted behaviour", true, true), (hidden.Rules[0].Pattern, hidden.Rules[0].Examples[0].Hidden, hidden.Rules[0].Examples[1].Hidden));
+    Assert.Equal(2, hidden.VisibleScenarios.Count);
+    Assert.Single(hidden.HiddenScenarios);
+    Assert.Contains(hidden.DefinitionOfReady, c => c.Label == "Every rule keeps a visible example" && !c.Met);
   }
 
   [Fact]

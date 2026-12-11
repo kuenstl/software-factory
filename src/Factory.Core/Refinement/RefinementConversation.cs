@@ -53,8 +53,18 @@ public static partial class RefinementConversation
         answers.Why = text;
         break;
       case RefinementStep.Rules:
-        var names = Lines(text).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0).ToList();
-        answers.Rules = names.Select(n => new RuleAnswer { Name = n }).ToList();
+        var lines = Lines(text).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0).ToList();
+        var notEars = lines.FirstOrDefault(l => EarsRequirement.ParseRuleLine(l) is null);
+        if (notEars is not null)
+        {
+          refinement.Messages.Add(Message(ChatAuthor.User, answer, now));
+          refinement.Messages.Add(Message(ChatAuthor.Agent, $"\"{notEars}\" is not an EARS rule yet. {EarsRequirement.Hint}", now));
+          return ReplyOutcome.Refused(EarsRequirement.Hint);
+        }
+
+        answers.Rules = lines.Select(EarsRequirement.ParseRuleLine)
+            .Select(r => new RuleAnswer { Name = r!.Name, Requirement = r.Rule.Sentence })
+            .ToList();
         answers.RuleIndex = 0;
         break;
       case RefinementStep.Examples:
@@ -123,7 +133,7 @@ public static partial class RefinementConversation
   {
     RefinementStep.Idea => "What does this ticket change?",
     RefinementStep.Why => "Who benefits from it, and what do they gain?",
-    RefinementStep.Rules => "Which rules must hold? One rule per line.",
+    RefinementStep.Rules => "Which rules must hold? One rule per line, as <name>: <EARS sentence>, e.g. \"Night setback: While it is night, the thermostat shall lower the target\".",
     RefinementStep.Examples => $"Give one or more examples for \"{CurrentRule(refinement)}\", one per line, as Given …, when …, then ….",
     _ => "Which files should the agent start with? One repository path per line.",
   };
@@ -259,7 +269,6 @@ public static partial class RefinementConversation
   [GeneratedRegex(@"^\s*(?:Q\s*)?(\d+)\s*[.):\-](?:\s+(.*))?$", RegexOptions.IgnoreCase)]
   private static partial Regex NumberedLine();
 
-  /// <summary>Back to the first step with nothing answered (REQ-002 AC12).</summary>
   /// <summary>
   /// Sends a draft back to the rules step with the developer's reason (REQ-002 AC21, ADR-0049).
   /// The idea, the why and the decisions stay; what follows from the rules is built again.
@@ -281,12 +290,14 @@ public static partial class RefinementConversation
     refinement.Step = RefinementStep.Rules;
     refinement.Suggestion = "";
     refinement.Spec = "";
+    refinement.VisibleScenarios = [];
     refinement.HiddenScenarios = [];
     refinement.SubTasks = [];
     refinement.ScenarioCheck = null;
     refinement.Messages.Add(Message(ChatAuthor.User, $"Sent the draft back: {reason.Trim()}", now));
   }
 
+  /// <summary>Back to the first step with nothing answered (REQ-002 AC12).</summary>
   public static void Restart(Domain.Refinement refinement)
   {
     if (refinement.State == RefinementState.Approved)
@@ -300,6 +311,7 @@ public static partial class RefinementConversation
     refinement.Messages = [];
     refinement.Suggestion = "";
     refinement.Spec = "";
+    refinement.VisibleScenarios = [];
     refinement.HiddenScenarios = [];
     refinement.ImpactFiles = [];
     refinement.SubTasks = [];

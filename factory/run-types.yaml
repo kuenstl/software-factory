@@ -25,7 +25,7 @@ runTypes:
     issueTypes: [Story, Task, Feature, Improvement]
     description: Implement an approved spec for one ticket, with tests.
     prompt: implement-ticket
-    defaultPromptVersion: v2
+    defaultPromptVersion: v3
     testCommand: dotnet test
     definitionOfDone:
       - Every acceptance criterion in spec.md is covered by at least one new or changed test.

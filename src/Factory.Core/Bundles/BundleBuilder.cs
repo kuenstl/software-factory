@@ -27,6 +27,12 @@ public static partial class BundleBuilder
       throw new ArgumentException($"Impact file '{path}' is not a relative repository path");
     }
 
+    var features = request.Features ?? [];
+    foreach (var feature in features.Where(f => !FeatureFileName().IsMatch(f.FileName)))
+    {
+      throw new ArgumentException($"'{feature.FileName}' is not a feature file name");
+    }
+
     var runType = config.RunType(request.RunType);
     var version = request.PromptVersion ?? runType.DefaultPromptVersion;
     if (!runType.PromptTemplates.TryGetValue(version, out var template))
@@ -81,6 +87,15 @@ public static partial class BundleBuilder
       File.Copy(Path.Combine(config.Directory, skill), target);
     }
 
+    if (features.Count > 0)
+    {
+      var folder = Directory.CreateDirectory(Path.Combine(directory, BundleFiles.Features)).FullName;
+      foreach (var feature in features)
+      {
+        File.WriteAllText(Path.Combine(folder, feature.FileName), feature.Content);
+      }
+    }
+
     return new ContextBundle(directory, task, spec, prompt, impactFiles, manifest, plan);
   }
 
@@ -106,4 +121,8 @@ public static partial class BundleBuilder
 
   [GeneratedRegex(@"^[A-Z][A-Z0-9_]*-\d+$")]
   private static partial Regex TicketKey();
+
+  // As GherkinExamples.FeatureFileNames makes them: no folders, nothing to escape.
+  [GeneratedRegex(@"^[a-z0-9][a-z0-9-]*\.feature$")]
+  private static partial Regex FeatureFileName();
 }

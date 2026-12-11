@@ -311,7 +311,7 @@ public sealed class RefinementService(
   /// </summary>
   public async Task<Refinement> CheckScenariosAsync(int id, string user, CancellationToken ct = default)
   {
-    List<HiddenScenario> hidden;
+    List<FeatureFile> hidden;
     await using (var db = await contexts.CreateDbContextAsync(ct))
     {
       var draft = await RequireAsync(db, id, ct);
@@ -372,16 +372,7 @@ public sealed class RefinementService(
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
-    if (refinement.State != RefinementState.Drafted)
-    {
-      throw new RefinementRefusedException("Only a draft can be edited.");
-    }
-
-    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0))
-    {
-      throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
-    }
-
+    RequireEditableDraft(refinement);
     if (subTasks.Count != refinement.Answers.Rules.Count)
     {
       throw new RefinementRefusedException("There is one sub-task per rule; change the rules by restarting the refinement.");
@@ -392,6 +383,39 @@ public sealed class RefinementService(
     refinement.SubTasks = subTasks.Select(t => new SubTask { Summary = t.Summary.Trim(), Description = t.Description }).ToList();
     await db.SaveChangesAsync(ct);
     return refinement;
+  }
+
+  /// <summary>
+  /// Hides or shows one example of the draft (REQ-038 AC4); the visible and hidden feature files follow.
+  /// </summary>
+  /// <param name="rule">The rule's index, 0 for the first.</param>
+  /// <param name="example">The example's index within the rule, 0 for the first.</param>
+  public async Task<Refinement> SetHiddenAsync(int id, int rule, int example, bool hidden, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await RequireAsync(db, id, ct);
+    RequireEditableDraft(refinement);
+    if (rule < 0 || rule >= refinement.Answers.Rules.Count || example < 0 || example >= refinement.Answers.Rules[rule].Examples.Count)
+    {
+      throw new KeyNotFoundException($"Refinement {id} has no example {example + 1} of rule {rule + 1}");
+    }
+
+    RefinementDraft.SetHidden(refinement, await TicketOfAsync(db, refinement, ct), rule, example, hidden);
+    await db.SaveChangesAsync(ct);
+    return refinement;
+  }
+
+  private static void RequireEditableDraft(Refinement refinement)
+  {
+    if (refinement.State != RefinementState.Drafted)
+    {
+      throw new RefinementRefusedException("Only a draft can be edited.");
+    }
+
+    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0))
+    {
+      throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
+    }
   }
 
   /// <summary>
@@ -480,7 +504,13 @@ public sealed class RefinementService(
     ticket.IssueType = issue.IssueType;
     ticket.Status = issue.Status;
     ticket.SyncedAt = time.GetUtcNow();
-    refinement.HiddenScenarios = RefinementDraft.HiddenScenarios(ticket, refinement.Answers);
+    (refinement.VisibleScenarios, refinement.HiddenScenarios) = RefinementDraft.Scenarios(ticket, refinement.Answers);
+    // The spec and the sub-tasks name the visible feature files (REQ-038): they take the key too.
+    var named = $"features/{issue.Key.ToLowerInvariant()}-";
+    refinement.Spec = refinement.Spec.Replace("features/new-", named, StringComparison.Ordinal);
+    refinement.SubTasks = refinement.SubTasks
+      .Select(t => new SubTask { Summary = t.Summary, Description = t.Description.Replace("features/new-", named, StringComparison.Ordinal), JiraKey = t.JiraKey })
+      .ToList();
     await db.SaveChangesAsync(CancellationToken.None);
   }
 

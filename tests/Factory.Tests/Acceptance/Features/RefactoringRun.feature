@@ -11,6 +11,6 @@ Feature: Refactoring runs
   Scenario: A refactoring that keeps the behaviour becomes a pull request
     When I start ACME-105 with refactor v1
     And the scheduler ticks
-    Then the run succeeded with 6 of 6 hidden scenarios passed
+    Then the run succeeded with 2 of 2 hidden scenarios passed
     And Bitbucket has a pull request "ACME-105: Refactor the heating schedule into a table of periods (run 1)" from factory/ACME-105-1
     And the run report names the files src/Acme.Thermostat/HeatingSchedule.cs and tests/Acme.Thermostat.Tests/HeatingScheduleTests.cs

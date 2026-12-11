@@ -11,7 +11,7 @@ public sealed record VerificationRequest(
   string BaseCommit,
   string Patch,
   string TestCommand,
-  IReadOnlyList<HiddenScenario> HiddenScenarios,
+  IReadOnlyList<FeatureFile> HiddenScenarios,
   string Directory,
   bool FailToPass = false);
 
@@ -76,7 +76,7 @@ public interface IVerifier
 /// </summary>
 public interface IScenarioRunner
 {
-  Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, IReadOnlyList<HiddenScenario> scenarios, CancellationToken ct = default);
+  Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, IReadOnlyList<FeatureFile> scenarios, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -86,7 +86,7 @@ public interface IScenarioRunner
 public interface IScenarioBaseline
 {
   /// <param name="directory">A fresh directory for the clone.</param>
-  Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, IReadOnlyList<HiddenScenario> scenarios, string directory, CancellationToken ct = default);
+  Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, IReadOnlyList<FeatureFile> scenarios, string directory, CancellationToken ct = default);
 }
 
 /// <summary>Extension point: mutation testing on the changed code (REQ-013 AC3, AC8). Only a no-op exists.</summary>

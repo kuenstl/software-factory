@@ -32,8 +32,15 @@ public sealed class PlanningServiceTests : IDisposable
     Assert.Equal(["research", "plan"], _agent.Calls.Select(c => c.Step));
     Assert.Contains("# Planning: research", _agent.Calls[0].Prompt.Instructions);
     Assert.Contains("# Planning: plan", _agent.Calls[1].Prompt.Instructions);
-    Assert.Equal(["The target is lowered at night", "The set target applies by day"], _agent.Calls[1].Prompt.Rules);
+    Assert.Equal(
+      ["The target is lowered at night: While it is between 22:00 and 05:59, the thermostat shall use a target 3 °C below the set target",
+       "The set target applies by day: While it is between 06:00 and 21:59, the thermostat shall use the set target"],
+      _agent.Calls[1].Prompt.Rules);
     Assert.DoesNotContain("Feature:", _agent.Calls[1].Prompt.Spec);
+    // REQ-038: the visible scenarios, never the hidden one (the last example of rule 1).
+    Assert.Contains("features/acme-101-the-target-is-lowered-at-night.feature:", _agent.Calls[1].Prompt.Features);
+    Assert.Contains("When it is 23:00", _agent.Calls[1].Prompt.Features);
+    Assert.DoesNotContain("05:59", _agent.Calls[1].Prompt.Features.Replace("22:00 and 05:59", ""));
     Assert.Equal((PlanState.Drafted, 2), (plan.State, plan.Tasks.Count));
     Assert.False(string.IsNullOrWhiteSpace(plan.Research));
   }

@@ -37,7 +37,7 @@ internal static class PlanEndpoints
 
       return new PlanViewDto(
         TicketDto.From(ticket), true, view.Rules, view.Refinement.Spec,
-        view.Plan is null ? null : await DtoAsync(view.Plan, planning, config, ct), choices);
+        view.Plan is null ? null : await DtoAsync(view.Plan, planning, config, ct), choices, view.Requirements);
     });
 
     // ?again=true replaces a draft with a new research and plan (REQ-034 AC8).

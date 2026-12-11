@@ -3,16 +3,18 @@ using Factory.Core.Domain;
 namespace Factory.Core.Planning;
 
 /// <summary>
-/// What the planning agent may know (REQ-034 AC1): the ticket, the approved spec and its rule
-/// names. Research finds the files itself (ADR-0048). Deliberately no <see cref="Domain.Refinement"/>:
+/// What the planning agent may know (REQ-034 AC1): the ticket, the approved spec, its rules
+/// (name and EARS sentence, REQ-038) and the visible feature files. Research finds the files itself (ADR-0048). Deliberately no <see cref="Domain.Refinement"/>:
 /// the agent never sees a hidden scenario.
 /// </summary>
 /// <param name="Instructions">The step's prompt from <c>factory/planning/</c>: <c>research.md</c>, <c>plan.md</c> or <c>split.md</c>.</param>
+/// <param name="Features">The visible feature files, each after its <c>features/&lt;name&gt;:</c> line; empty for older refinements.</param>
 public sealed record PlanningPrompt(
   Ticket Ticket,
   string Spec,
   IReadOnlyList<string> Rules,
-  string Instructions);
+  string Instructions,
+  string Features = "");
 
 /// <summary>The plan the agent proposes; a person edits and approves it.</summary>
 public sealed record PlanProposal(

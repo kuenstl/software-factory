@@ -18,7 +18,7 @@ public class RefinementConversationTests
     {
       [RefinementStep.Idea] = ["Night mode"],
       [RefinementStep.Why] = ["Residents save energy"],
-      [RefinementStep.Rules] = ["Lowered at night\nSet target by day"],
+      [RefinementStep.Rules] = ["Lowered at night: While it is night, the thermostat shall lower the target\nSet target by day: While it is day, the thermostat shall use the set target"],
       [RefinementStep.Examples] = ["Given 20 °C, when it is 23:00, then 17 °C", "Given 20 °C, when it is 12:00, then 20 °C"],
     };
     foreach (var (s, texts) in answers)
@@ -57,7 +57,7 @@ public class RefinementConversationTests
   {
     var r = AnsweredUpTo(from);
 
-    RefinementConversation.Answer(r, from == RefinementStep.Rules ? "One\nTwo" : from == RefinementStep.Plan ? "src/A.cs" : "text", Now);
+    RefinementConversation.Answer(r, from == RefinementStep.Rules ? "One: The thermostat shall save\nTwo: When asked, the thermostat shall report" : from == RefinementStep.Plan ? "src/A.cs" : "text", Now);
 
     Assert.Equal(to, r.Step);
   }
@@ -94,6 +94,30 @@ public class RefinementConversationTests
     RefinementConversation.Answer(r, "- Given a, when b, then c\n- Given d, when e, then f", Now);
 
     Assert.Equal(["Given a, when b, then c", "Given d, when e, then f"], r.Answers.Rules[0].Examples);
+  }
+
+  [Fact]
+  public void Answer_WhenRulesAreInEars_ShouldKeepNameAndRequirement()
+  {
+    var r = AnsweredUpTo(RefinementStep.Examples);
+
+    Assert.Equal(
+      [("Lowered at night", "While it is night, the thermostat shall lower the target"), ("Set target by day", "While it is day, the thermostat shall use the set target")],
+      r.Answers.Rules.Select(rule => (rule.Name, rule.Requirement)));
+  }
+
+  [Theory]
+  [InlineData("Lowered at night")]
+  [InlineData("Lowered at night: the target goes down")]
+  [InlineData("While it is night, the thermostat shall lower the target")]
+  public void Answer_WhenARuleIsNotEars_ShouldRefuseWithTheHintAndStayOnTheRules(string line)
+  {
+    var r = AnsweredUpTo(RefinementStep.Rules);
+
+    var outcome = RefinementConversation.Answer(r, "Set target by day: While it is day, the thermostat shall use the set target\n" + line, Now);
+
+    Assert.Equal((false, EarsRequirement.Hint, RefinementStep.Rules, 0), (outcome.Accepted, outcome.Problem, r.Step, r.Answers.Rules.Count));
+    Assert.Contains($"\"{line}\" is not an EARS rule yet", r.Messages[^1].Text);
   }
 
   [Fact]

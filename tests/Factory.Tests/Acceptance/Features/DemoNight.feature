@@ -46,7 +46,7 @@ Feature: A night of the factory
   Scenario: A good run becomes a pull request, linked in Jira, with its scenario score
     When I start ACME-101 with implement-ticket v2
     And the scheduler ticks
-    Then the run succeeded with 3 of 3 hidden scenarios passed
+    Then the run succeeded with 2 of 2 hidden scenarios passed
     And Bitbucket has a pull request "ACME-101: Night mode lowers the target temperature (run 1)" from factory/ACME-101-1
     And the pull request description holds the run report
     And Jira has a comment on ACME-101 linking the pull request
@@ -81,7 +81,7 @@ Feature: A night of the factory
     And the scheduler ticks
     Then the Implementation page lists 3 runs, newest first
     And it shows the rejected patch of ACME-102 with its reason
-    And it shows the scenario scores 2 of 3 for v1 and 3 of 3 for v2
+    And it shows the scenario scores 1 of 2 for v1 and 2 of 2 for v2
     And the v1 run is categorised "missing tests"
     And every finished run of ACME-101 shows it finished, its steps, its duration and its tokens out of 400000
     And the rejected run of ACME-102 shows it was rejected by the patch guard

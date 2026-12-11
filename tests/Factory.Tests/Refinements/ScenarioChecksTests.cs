@@ -6,7 +6,7 @@ namespace Factory.Tests.Refinements;
 /// <summary>REQ-002 AC22, ADR-0050: what a check against today's code adds to the Definition of Ready.</summary>
 public class ScenarioChecksTests
 {
-  private static readonly List<HiddenScenario> Hidden = [new() { FileName = "a.feature", Content = "Feature: A" }, new() { FileName = "b.feature", Content = "Feature: B" }];
+  private static readonly List<FeatureFile> Hidden = [new() { FileName = "a.feature", Content = "Feature: A" }, new() { FileName = "b.feature", Content = "Feature: B" }];
 
   private static Core.Domain.Refinement Checked(bool refactoring, params (bool Ran, bool Passed)[] outcomes) => new()
   {
