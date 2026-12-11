@@ -20,7 +20,8 @@ public static class RefinementDraft
         .Select(rule => new SubTask
         {
           Summary = rule.Name,
-          Description = string.Join('\n', rule.Examples.Select(e => "- " + e)),
+          Description = string.Join('\n', rule.Examples.Select(e => "- " + e)
+              .Concat(answers.Clarifications.Where(c => c.Rule == rule.Name && !c.IsOpen).Select(c => $"- Decided: {c.Title}: {c.Answer.Trim()}"))),
         })
         .ToList();
     refinement.Spec = Spec(ticket, answers, refinement.Context);
@@ -76,11 +77,66 @@ public static class RefinementDraft
       lines.AddRange(context.Select(c => $"- {RefinementContext.Label(c)}" + (c.Kind == ContextKind.File ? "" : $": {c.Title.ReplaceLineEndings(" ")}")));
     }
 
-    lines.AddRange(["", "## Out of scope", "", "- Anything not covered by a rule above.", "", "## Open questions", "", "- None."]);
+    lines.AddRange(["", "## Out of scope", "", "- Anything not covered by a rule above.", ""]);
+    return string.Join('\n', lines) + "\n" + DecisionSections(answers);
+  }
+
+  /// <summary>
+  /// The "Decisions" and "Open questions" sections of the spec, from the grilling
+  /// (REQ-002 AC20). They close the spec, so <see cref="ResolveOpenQuestion"/> can redo them.
+  /// </summary>
+  public static string DecisionSections(RefinementAnswers answers)
+  {
+    var decided = answers.Clarifications.Where(c => !c.IsOpen).ToList();
+    var open = answers.Clarifications.Where(c => c.IsOpen).ToList();
+    var lines = new List<string> { DecisionsHeading, "" };
+    lines.AddRange(decided.Count == 0 ? ["- None."] : decided.Select(c => $"- {Label(c)}: {c.Answer.Trim()}"));
+    lines.AddRange(["", "## Open questions", ""]);
+    lines.AddRange(open.Count == 0
+        ? ["- None."]
+        : open.Select(c => $"- {Label(c)}: {c.Question}" + (c.Recommendation.Length > 0 ? $" (recommended: {c.Recommendation})" : "")));
     return string.Join('\n', lines) + "\n";
   }
 
-  /// <summary>The Definition of Ready, decided by the product owner on 2026-11-20.</summary>
+  /// <summary>
+  /// Answers the open question at <paramref name="index"/> of <see cref="RefinementAnswers.Clarifications"/>
+  /// in the draft (REQ-002 AC20), and redoes the spec's decision sections; text above them stays as edited.
+  /// </summary>
+  public static void ResolveOpenQuestion(Domain.Refinement refinement, int index, string answer)
+  {
+    var clarifications = refinement.Answers.Clarifications;
+    if (index < 0 || index >= clarifications.Count)
+    {
+      throw new ArgumentOutOfRangeException(nameof(index), $"There is no question {index}.");
+    }
+
+    if (answer.Trim().Length == 0)
+    {
+      throw new ArgumentException("An answer is required.", nameof(answer));
+    }
+
+    var clarification = clarifications[index];
+    clarification.Answer = answer.Trim();
+    var rule = refinement.Answers.Rules.FindIndex(r => r.Name == clarification.Rule);
+    if (rule >= 0 && rule < refinement.SubTasks.Count)
+    {
+      var subTask = refinement.SubTasks[rule];
+      subTask.Description = subTask.Description.TrimEnd() + (subTask.Description.Trim().Length > 0 ? "\n" : "") + $"- Decided: {clarification.Title}: {clarification.Answer}";
+      // A new list, so EF Core sees the JSON column change.
+      refinement.SubTasks = refinement.SubTasks.ToList();
+    }
+
+    // The last heading at the start of a line: rule names or edits above may contain the same text.
+    var at = refinement.Spec.LastIndexOf("\n" + DecisionsHeading + "\n", StringComparison.Ordinal);
+    var head = at >= 0 ? refinement.Spec[..(at + 1)] : refinement.Spec.TrimEnd() + "\n\n";
+    refinement.Spec = head + DecisionSections(refinement.Answers);
+  }
+
+  private const string DecisionsHeading = "## Decisions";
+
+  private static string Label(Clarification c) => c.Rule is { Length: > 0 } rule ? $"{c.Title} ({rule})" : c.Title;
+
+  /// <summary>The Definition of Ready, decided by the product owner on 2026-11-20; open questions added on 2026-12-10.</summary>
   public static IReadOnlyList<ReadyCheck> DefinitionOfReady(Domain.Refinement refinement)
   {
     var rules = refinement.Answers.Rules;
@@ -90,6 +146,7 @@ public static class RefinementDraft
             new ReadyCheck("At least one rule", rules.Count > 0),
             new ReadyCheck("Every rule has an example", rules.Count > 0 && rules.All(r => r.Examples.Count > 0 && r.Examples.All(e => GherkinExamples.ParseExample(e) is not null))),
             new ReadyCheck("At least one impact file", refinement.ImpactFiles.Count > 0 && refinement.ImpactFiles.All(RefinementConversation.IsRepositoryPath)),
+            new ReadyCheck("Every open question is answered", refinement.Answers.Clarifications.All(c => !c.IsOpen)),
         ];
   }
 

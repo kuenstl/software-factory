@@ -21,7 +21,7 @@ export function issueKindOf(reference: string): Exclude<ContextKind, 'File'> | n
   return GITHUB_ISSUE.test(text) ? 'GitHubIssue' : null;
 }
 
-/** The most bytes a PDF or Word document may have; the API reads its text (REQ-037 AC11, ADR-0045). */
+/** The most bytes a PDF or Word document may have; the API reads its text (REQ-037 AC11, ADR-0046). */
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 
 /** Files the API turns into text, and those it refuses with a reason: it says which. */

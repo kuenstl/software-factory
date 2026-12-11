@@ -448,7 +448,7 @@ and run from the .deb under Xvfb; Windows is built and tested in CI only.
 **UNVERIFIED:** that a backend started with these flags outlives the app on Windows (CI builds
 it but does not run the GUI), and the NSIS per-user install itself.
 
-## PDF and Word text (REQ-037, ADR-0045)
+## PDF and Word text (REQ-037, ADR-0046)
 
 Checked on 2026-12-10 against the XML documentation shipped in the NuGet packages `PdfPig` 0.1.16
 and `DocumentFormat.OpenXml` 3.5.1 (with `DocumentFormat.OpenXml.Framework` 3.5.1), and tried in

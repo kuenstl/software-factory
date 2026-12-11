@@ -3,6 +3,8 @@ using Factory.Core.Execution;
 using Factory.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Factory.Tests.Persistence;
 
@@ -50,6 +52,43 @@ public sealed class FactoryDbContextTests : IAsyncLifetime
     Assert.Equal(
       ("acme-101-night.feature", "What happens at 22:00 exactly?", "Add setback", RefinementState.Approved),
       (refinement.HiddenScenarios.Single().FileName, refinement.Messages.Single().Text, refinement.SubTasks.Single().Summary, refinement.State));
+  }
+
+  [Fact]
+  public async Task Refinement_WhenSavedWithClarifications_ShouldKeepThemAndTheRound()
+  {
+    await using (var db = NewContext())
+    {
+      var refinement = new Refinement { TicketKey = "ACME-101", State = RefinementState.Grilling };
+      refinement.Answers.Clarifications = [new Clarification { Step = RefinementStep.Rules, Title = "Weekends", Question = "Weekends too?", Recommendation = "Yes", Answer = "Yes" }];
+      refinement.Answers.Round = [new Clarification { Step = RefinementStep.Rules, Title = "Boundary", Question = "06:00?" }];
+      refinement.Answers.Rounds = 2;
+      db.Refinements.Add(refinement);
+      await db.SaveChangesAsync();
+    }
+
+    await using var read = NewContext();
+    var answers = (await read.Refinements.SingleAsync()).Answers;
+    Assert.Equal(("Yes", RefinementStep.Rules, "06:00?", 2), (answers.Clarifications.Single().Answer, answers.Clarifications.Single().Step, answers.Round.Single().Question, answers.Rounds));
+  }
+
+  [Fact]
+  public async Task Migrate_WhenARefinementWasStoredBeforeGrillingRounds_ShouldLoadItWithEmptyClarifications()
+  {
+    await using (var db = NewContext())
+    {
+      var migrator = db.GetService<IMigrator>();
+      await migrator.MigrateAsync("20261210050419_ImplementationPlans");
+      await db.Database.ExecuteSqlRawAsync(
+        "INSERT INTO Refinements (TicketKey, State, Spec, ImpactFiles, Step, Suggestion, CreatedBy, CreatedAt, Answers) " +
+        "VALUES ('ACME-101', 'Drafted', '', '[]', 'Done', '', 'dev', '2026-12-01 00:00:00+00:00', {0})",
+        ["{\"Idea\":\"Night\",\"RuleIndex\":0,\"Why\":\"Save\",\"Rules\":[]}"]);
+      await migrator.MigrateAsync();
+    }
+
+    await using var read = NewContext();
+    var answers = (await read.Refinements.SingleAsync()).Answers;
+    Assert.Equal(("Night", 0, 0), (answers.Idea, answers.Clarifications.Count, answers.Round.Count));
   }
 
   [Fact]

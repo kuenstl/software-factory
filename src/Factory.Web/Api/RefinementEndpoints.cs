@@ -53,6 +53,15 @@ internal static class RefinementEndpoints
       return Results.Ok(new ReplyResponse(RefinementDto.From(refinement), outcome.Accepted, outcome.Problem));
     });
 
+    group.MapPost("/{id:int}/move-on", async (int id, RefinementService refinements, CancellationToken ct) =>
+    {
+      var (refinement, outcome) = await refinements.MoveOnAsync(id, ct);
+      return Results.Ok(new ReplyResponse(RefinementDto.From(refinement), outcome.Accepted, outcome.Problem));
+    });
+
+    group.MapPut("/{id:int}/open-questions/{index:int}", async (int id, int index, OpenQuestionAnswer request, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.ResolveOpenQuestionAsync(id, index, request.Answer ?? "", ct)));
+
     group.MapPost("/{id:int}/restart", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.RestartAsync(id, FactoryApi.UserOf(context), ct)));
 

@@ -14,6 +14,10 @@
 
 - …
 
+## Decisions
+
+- <title>: <the answer the developer gave while grilling>
+
 ## Open questions
 
 - None.

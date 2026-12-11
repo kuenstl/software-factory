@@ -167,6 +167,40 @@ public class RefinementAnswers
 
   /// <summary>The rule whose examples are being collected in the Examples step.</summary>
   public int RuleIndex { get; set; }
+
+  /// <summary>Every grilling question asked so far: answered ones are decisions, the others open questions (REQ-002 AC16-AC20).</summary>
+  public List<Clarification> Clarifications { get; set; } = [];
+
+  /// <summary>The grilling round waiting for the developer's answer; empty when none is open.</summary>
+  public List<Clarification> Round { get; set; } = [];
+
+  /// <summary>How many rounds the agent asked in the current step (per rule in the Examples step).</summary>
+  public int Rounds { get; set; }
+}
+
+/// <summary>
+/// One grilling question with the agent's recommended answer (REQ-002 AC16).
+/// An empty <see cref="Answer"/> marks an open question.
+/// </summary>
+public class Clarification
+{
+  public RefinementStep Step { get; set; }
+
+  /// <summary>The rule the question is about, in the Examples step.</summary>
+  public string? Rule { get; set; }
+
+  /// <summary>A short name, e.g. "Night window".</summary>
+  public string Title { get; set; } = "";
+
+  public string Question { get; set; } = "";
+
+  /// <summary>The agent's recommended answer; "yes" accepts it.</summary>
+  public string Recommendation { get; set; } = "";
+
+  /// <summary>The developer's answer; empty while the question is open.</summary>
+  public string Answer { get; set; } = "";
+
+  public bool IsOpen => Answer.Trim().Length == 0;
 }
 
 /// <summary>One rule and its Given/When/Then examples.</summary>

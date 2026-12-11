@@ -49,7 +49,98 @@ public sealed partial class RefinementSteps(DemoContext demo)
   }
 
   [When("I answer {string}")]
-  public Task WhenIAnswer(string text) => SendAsync(text);
+  public Task WhenIAnswer(string text) => SendAsync(text.Replace("\\n", "\n"));
+
+  [When("I accept every proposal until the rules")]
+  public async Task WhenIAcceptUntilTheRules()
+  {
+    while (_refinement!.Step != RefinementStep.Rules)
+    {
+      await SendAsync(_refinement.Suggestion);
+    }
+  }
+
+  [When("I move on")]
+  public async Task WhenIMoveOn()
+  {
+    (_refinement, _outcome) = await Service.MoveOnAsync(_refinement!.Id);
+    Assert.True(_outcome.Accepted, _outcome.Problem);
+  }
+
+  [When("I accept the recommendation of every open question")]
+  public async Task WhenIAcceptEveryRecommendation()
+  {
+    var open = _refinement!.Answers.Clarifications.Select((c, i) => (c, i)).Where(x => x.c.IsOpen).ToList();
+    foreach (var (question, index) in open)
+    {
+      _refinement = await Service.ResolveOpenQuestionAsync(_refinement.Id, index, question.Recommendation);
+    }
+  }
+
+  [Then("the agent asks a round of {int} numbered questions with recommended answers")]
+  public void ThenTheAgentAsksARound(int count)
+  {
+    Assert.Equal(count, _refinement!.Answers.Round.Count);
+    var text = _refinement.Messages[^1].Text;
+    for (var i = 1; i <= count; i++)
+    {
+      Assert.Contains($"{i}. {_refinement.Answers.Round[i - 1].Title}: ", text);
+    }
+
+    Assert.All(_refinement.Answers.Round, q => Assert.Contains("Recommended: " + q.Recommendation, text));
+  }
+
+  [Then("the answer box proposes \"yes\" for each question")]
+  public void ThenTheAnswerBoxProposesYes() =>
+    Assert.Equal(string.Join('\n', _refinement!.Answers.Round.Select((_, i) => $"{i + 1}. yes")), _refinement.Suggestion);
+
+  [Then("the decisions of the rules step are recorded")]
+  public void ThenTheDecisionsAreRecorded()
+  {
+    var decisions = _refinement!.Answers.Clarifications.Where(c => c.Step == RefinementStep.Rules).ToList();
+    Assert.Equal(2, decisions.Count);
+    Assert.Equal(decisions[0].Recommendation, decisions[0].Answer);
+    Assert.Equal("no, only on weekdays", decisions[1].Answer);
+    Assert.Empty(_refinement.Answers.Round);
+  }
+
+  [Then("the agent proposes the rules")]
+  public void ThenTheAgentProposesTheRules()
+  {
+    Assert.Equal(RefinementStep.Rules, _refinement!.Step);
+    Assert.Contains("Which rules must hold?", _refinement.Messages[^1].Text);
+    Assert.Contains("The target is lowered at night", _refinement.Suggestion);
+  }
+
+  [Then("the agent explains how to answer a round")]
+  public void ThenTheAgentExplainsTheRound()
+  {
+    Assert.False(_outcome!.Accepted);
+    Assert.Equal(RefinementConversation.RoundHint, _refinement!.Messages[^1].Text);
+  }
+
+  [Then("the round stays open")]
+  public void ThenTheRoundStaysOpen()
+  {
+    Assert.Equal(2, _refinement!.Answers.Round.Count);
+    Assert.Empty(_refinement.Answers.Clarifications);
+  }
+
+  [Then("the spec lists {int} open questions")]
+  public void ThenTheSpecListsOpenQuestions(int count)
+  {
+    var open = _refinement!.Spec[_refinement.Spec.IndexOf("## Open questions", StringComparison.Ordinal)..];
+    Assert.Equal(count, open.Split('\n').Count(l => l.StartsWith("- ", StringComparison.Ordinal) && l.Contains("(recommended: ")));
+  }
+
+  [Then("the spec lists the answers under {string}")]
+  public void ThenTheSpecListsTheAnswersUnder(string heading)
+  {
+    var spec = _refinement!.Spec;
+    var section = spec[spec.IndexOf("## " + heading, StringComparison.Ordinal)..spec.IndexOf("## Open questions", StringComparison.Ordinal)];
+    Assert.All(_refinement.Answers.Clarifications, c => Assert.Contains($"- {c.Title}: {c.Answer}", section));
+    Assert.EndsWith("## Open questions\n\n- None.\n", spec);
+  }
 
   [When("I remove every impact file")]
   public async Task WhenIRemoveEveryImpactFile() =>

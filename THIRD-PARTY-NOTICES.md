@@ -124,8 +124,8 @@ These are not checked in; NuGet and npm download them. Versions are pinned in
 | Microsoft.EntityFrameworkCore.Sqlite, .Design | Persistence | MIT |
 | Microsoft.AspNetCore.Mvc.Testing, Microsoft.NET.Test.Sdk | Tests | MIT |
 | xunit, xunit.runner.visualstudio | Tests | Apache-2.0 |
-| PdfPig | Text of PDF context files (REQ-037, ADR-0045) | Apache-2.0 |
-| DocumentFormat.OpenXml, DocumentFormat.OpenXml.Framework | Text of Word context files (REQ-037, ADR-0045) | MIT |
+| PdfPig | Text of PDF context files (REQ-037, ADR-0046) | Apache-2.0 |
+| DocumentFormat.OpenXml, DocumentFormat.OpenXml.Framework | Text of Word context files (REQ-037, ADR-0046) | MIT |
 | Reqnroll.xUnit | Acceptance tests | BSD-3-Clause |
 | coverlet.collector | Coverage gate | MIT |
 | YamlDotNet | Factory configuration | MIT |

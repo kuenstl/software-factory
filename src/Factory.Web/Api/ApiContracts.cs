@@ -59,6 +59,8 @@ public sealed record RefinementDto(
   IReadOnlyList<ReadyCheckDto> DefinitionOfReady,
   string? ApprovedBy,
   DateTimeOffset? ApprovedAt,
+  IReadOnlyList<ClarificationDto> Round,
+  IReadOnlyList<ClarificationDto> Clarifications,
   bool NewFeature,
   IReadOnlyList<ContextItemDto> Context)
 {
@@ -69,7 +71,10 @@ public sealed record RefinementDto(
     r.SubTasks.Select(s => new SubTaskDto(s.Summary, s.Description, s.JiraKey)).ToList(),
     r.HiddenScenarios.Select(h => new HiddenScenarioDto(h.FileName, h.Content)).ToList(),
     RefinementDraft.DefinitionOfReady(r).Select(c => new ReadyCheckDto(c.Label, c.Met)).ToList(),
-    r.ApprovedBy, r.ApprovedAt, r.NewFeature,
+    r.ApprovedBy, r.ApprovedAt,
+    r.Answers.Round.Select((c, i) => ClarificationDto.From(c, i)).ToList(),
+    r.Answers.Clarifications.Select((c, i) => ClarificationDto.From(c, i)).ToList(),
+    r.NewFeature,
     r.Context.Select(ContextItemDto.From).ToList());
 }
 
@@ -94,6 +99,18 @@ public sealed record NewFeatureRowDto(int Id, string Summary, RefinementState St
 {
   public static NewFeatureRowDto From(Refinement r) => new(r.Id, r.FeatureSummary, r.State);
 }
+
+/// <summary>
+/// A grilling question (REQ-002 AC16-AC20). <see cref="Index"/> addresses it when an open
+/// question is answered in the draft; an empty <see cref="Answer"/> marks it open.
+/// </summary>
+public sealed record ClarificationDto(int Index, RefinementStep Step, string? Rule, string Title, string Question, string Recommendation, string Answer)
+{
+  public static ClarificationDto From(Clarification c, int index) => new(index, c.Step, c.Rule, c.Title, c.Question, c.Recommendation, c.Answer);
+}
+
+/// <summary>The answer to an open question in the draft.</summary>
+public sealed record OpenQuestionAnswer(string? Answer);
 
 public sealed record ChatMessageDto(ChatAuthor From, string Text, DateTimeOffset At);
 

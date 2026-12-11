@@ -257,10 +257,26 @@ export interface Refinement {
   definitionOfReady: ReadyCheck[];
   approvedBy: string | null;
   approvedAt: string | null;
+  /** The grilling round waiting for an answer; empty when none is open (REQ-002 AC16). */
+  round: Clarification[];
+  /** Every grilling question asked: answered ones are decisions, the others open questions (REQ-002 AC20). */
+  clarifications: Clarification[];
   /** Refined without a Jira ticket; `ticketKey` is empty until the approval creates the issue (REQ-037). */
   newFeature: boolean;
   /** Extra context for the agent (REQ-037), without its content. */
   context: ContextItem[];
+}
+
+/** A grilling question; an empty answer marks it open (REQ-002 AC16-AC20). */
+export interface Clarification {
+  /** Addresses an open question when it is answered in the draft. */
+  index: number;
+  step: RefinementStep;
+  rule: string | null;
+  title: string;
+  question: string;
+  recommendation: string;
+  answer: string;
 }
 
 export type ContextKind = 'File' | 'JiraIssue' | 'GitHubIssue';

@@ -1,4 +1,4 @@
-# ADR-0045: The orchestrator reads the text of PDF and Word context files
+# ADR-0046: The orchestrator reads the text of PDF and Word context files
 
 - **Status:** Accepted
 - **Date:** 2026-12-10
@@ -6,10 +6,10 @@
 
 ## Context
 
-ADR-0044 let developers add text files as refinement context and left PDF and Word documents for
+ADR-0045 let developers add text files as refinement context and left PDF and Word documents for
 later. Specifications, customer requirements and minutes usually arrive as PDF or `.docx`, so
 developers had to copy their text by hand. The agent must still get only text, as delimited
-untrusted data, and no file may reach Jira (ADR-0044).
+untrusted data, and no file may reach Jira (ADR-0045).
 
 ## Decision
 

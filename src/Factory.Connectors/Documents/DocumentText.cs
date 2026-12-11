@@ -16,7 +16,7 @@ public sealed record DocumentTextResult(string? Text, string? Problem)
 
 /// <summary>
 /// Reads the text of a PDF or Word (<c>.docx</c>) file added as refinement context (REQ-037 AC11,
-/// ADR-0045). The file is untrusted: its size is limited before it is parsed, a Word part may not
+/// ADR-0046). The file is untrusted: its size is limited before it is parsed, a Word part may not
 /// exceed the limit (<c>OpenSettings.MaxCharactersInPart</c>), and reading stops once the text is
 /// longer than the caller needs. APIs in docs/api-notes.md.
 /// </summary>

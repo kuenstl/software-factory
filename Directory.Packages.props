@@ -13,7 +13,7 @@
     <!-- Component tests of the Blazor pages (ADR-0025). MIT, published 2026-11-10. -->
     <!-- Reads factory/*.yaml (ADR-0008). MIT, published 2026-06-26. -->
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
-    <!-- Text of PDF and Word files added as refinement context (REQ-037, ADR-0045). -->
+    <!-- Text of PDF and Word files added as refinement context (REQ-037, ADR-0046). -->
     <PackageVersion Include="PdfPig" Version="0.1.16" />
     <PackageVersion Include="DocumentFormat.OpenXml" Version="3.5.1" />
     <!-- Agent runtime of the CopilotSdkExecutor (ADR-0010). MIT. Drives the Copilot CLI runtime 1.0.112. -->
