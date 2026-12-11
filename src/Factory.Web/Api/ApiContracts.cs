@@ -248,7 +248,7 @@ public sealed record MetricsDto(
     new CostDto(metrics.Cost.Tokens, metrics.Cost.MedianPerRun, metrics.Cost.PullRequests, metrics.Cost.PerPullRequest, RatioDto.From(metrics.Cost.OverBudget)),
     metrics.Gates.Select(g => new GateDto(g.Name, g.Station, RatioDto.From(g.Passed))).ToList(),
     RatioDto.From(metrics.Noise),
-    metrics.Experiments.Select(e => new ExperimentDto(e.Group, e.TicketKey, e.Runs.Select(ReportRowDto.From).ToList(), e.Better?.Run.Id)).ToList(),
+    metrics.Experiments.Select(e => new ExperimentDto(e.Group, e.TicketKey, e.Runs.Select(ReportRowDto.From).ToList(), e.Better?.Run.Id, e.Waiting)).ToList(),
     metrics.Findings.Select(f => new ScanFindingDto(f.TicketKey, f.RunId, f.RunType, f.Text)).ToList(),
     metrics.Suggestions.Select(s => new SuggestionDto(s.TicketKey, s.RunId, s.Question, s.Target)).ToList());
 }
@@ -357,8 +357,9 @@ public sealed record ReportRowDto(
 }
 
 /// <summary>The runs of one experiment group side by side (REQ-035 AC6).</summary>
-/// <param name="Better">The run id of the better version, or <c>null</c> when none could be scored.</param>
-public sealed record ExperimentDto(string Group, string TicketKey, IReadOnlyList<ReportRowDto> Runs, int? Better);
+/// <param name="Better">The id of the better run; <c>null</c> while a run has not ended or when no run could be scored.</param>
+/// <param name="Waiting">Runs of the group that have not ended yet (REQ-035 AC6).</param>
+public sealed record ExperimentDto(string Group, string TicketKey, IReadOnlyList<ReportRowDto> Runs, int? Better, int Waiting);
 
 public sealed record SuggestionDto(string TicketKey, int RunId, string Question, string Target);
 

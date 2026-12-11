@@ -240,7 +240,11 @@
             {/each}
           </ul>
           <p class="state" class:filled={better !== undefined}>
-            {better === undefined ? 'No winner: no version could be scored' : `Better: ${better.run.promptVersion} (higher scenario score, then fewer tokens)`}
+            {experiment.waiting > 0
+              ? `No winner yet: waiting for ${plural(experiment.waiting, 'run')} to end`
+              : better === undefined
+                ? 'No winner: no version could be scored'
+                : `Better: ${better.run.promptVersion} (higher scenario score, then fewer tokens)`}
           </p>
         </div>
       {/each}

@@ -134,8 +134,10 @@ export interface Experiment {
   group: string;
   ticketKey: string;
   runs: ReportRow[];
-  /** The run id of the better version, or null when none could be scored. */
+  /** The run id of the better version, or null while a run has not ended or when none could be scored. */
   better: number | null;
+  /** Runs of the group that have not ended yet; the better version is named only when this is 0. */
+  waiting: number;
 }
 
 export interface Suggestion {
