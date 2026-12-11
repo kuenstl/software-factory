@@ -267,6 +267,7 @@ public sealed record StationSpanDto(Station Station, string Wait, string Work, s
 /// <param name="Steps">Steps the agent took; <c>null</c> without a result.</param>
 /// <param name="Duration">How long the executor ran, e.g. "7 min"; <c>null</c> without a result.</param>
 /// <param name="TokenBudget">The run type's token limit as <c>factory/</c> sets it now; <c>null</c> without one.</param>
+/// <param name="UnplannedFiles">Files the patch changed that the approved plan does not list (REQ-006 AC8).</param>
 public sealed record ReportRowDto(
   RunDto Run,
   string? FailureCategory,
@@ -283,7 +284,8 @@ public sealed record ReportRowDto(
   string? StopReason,
   int? Steps,
   string? Duration,
-  int? TokenBudget)
+  int? TokenBudget,
+  IReadOnlyList<string> UnplannedFiles)
 {
   public static ReportRowDto From(ReportRow row) => new(
     RunDto.From(row.Run),
@@ -295,7 +297,8 @@ public sealed record ReportRowDto(
     row.Result?.GuardFindings ?? [], row.Result?.ScenarioFailures ?? [],
     row.StopReason, row.Result?.StepsTaken.Count,
     row.Result is { } result ? StationTimes.Format(result.Duration) : null,
-    row.TokenBudget);
+    row.TokenBudget,
+    row.Result?.UnplannedFiles ?? []);
 }
 
 /// <summary>The runs of one experiment group side by side (REQ-035 AC6).</summary>

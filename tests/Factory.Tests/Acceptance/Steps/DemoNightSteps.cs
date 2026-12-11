@@ -57,6 +57,22 @@ public sealed class DemoNightSteps(DemoContext demo)
     }
   }
 
+  // Narrows the approved demo plan so the demo patch changes a file outside it (REQ-006 AC8).
+  [Given(@"^the approved plan of (ACME-\d+) lists only ([\w./-]+)$")]
+  public async Task GivenThePlanListsOnly(string key, string file)
+  {
+    var contexts = Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>();
+    await using var db = await contexts.CreateDbContextAsync();
+    var plan = await db.Plans.SingleAsync(p => p.TicketKey == key && p.State == PlanState.Approved);
+    foreach (var task in plan.Tasks)
+    {
+      task.Files = [file];
+    }
+
+    db.Entry(plan).Property(p => p.Tasks).IsModified = true;
+    await db.SaveChangesAsync();
+  }
+
   [Given(@"^the time is (\d\d):(\d\d)$")]
   [When(@"^the time is (\d\d):(\d\d)$")]
   public void GivenTheTimeIs(int hour, int minute)
@@ -223,6 +239,25 @@ public sealed class DemoNightSteps(DemoContext demo)
 
   [Then("Bitbucket has no pull request")]
   public async Task ThenBitbucketHasNoPullRequest() => Assert.Empty(await Bitbucket.ListPullRequestsAsync(Repo));
+
+  [Then(@"^the Implementation page shows (\d+) files? outside the plan for the run: ([\w./-]+)$")]
+  public async Task ThenThePageShowsFilesOutsideThePlan(int count, string file)
+  {
+    var row = Assert.Single((await ShownReportAsync()).Rows);
+    Assert.Equal(count, row.UnplannedFiles.Count);
+    Assert.Contains(file, row.UnplannedFiles);
+  }
+
+  [Then("the Implementation page shows no file outside the plan for the run")]
+  public async Task ThenThePageShowsNoFileOutsideThePlan() =>
+    Assert.Empty(Assert.Single((await ShownReportAsync()).Rows).UnplannedFiles);
+
+  [Then(@"^the pull request description names ([\w./-]+) as outside the plan$")]
+  public async Task ThenTheDescriptionNamesTheUnplannedFile(string file)
+  {
+    var description = Assert.Single(await Bitbucket.ListPullRequestsAsync(Repo)).Description;
+    Assert.Contains($"- Files outside the plan: 1 (`{file}`)", description);
+  }
 
   [Then(@"^the Implementation page lists (\d+) runs, newest first$")]
   public async Task ThenTheImplementationPageLists(int count)

@@ -115,6 +115,8 @@ export interface ReportRow {
   duration: string | null;
   /** The run type's token limit as factory/ sets it now; null without one. */
   tokenBudget: number | null;
+  /** Files the patch changed that the approved plan does not list (REQ-006 AC8). */
+  unplannedFiles: string[];
 }
 
 /** The runs of one experiment group side by side (REQ-035 AC6). */

@@ -3,6 +3,7 @@ import {
   countRuns,
   lines,
   nightName,
+  outsidePlan,
   percent,
   planAction,
   planLabel,
@@ -39,6 +40,7 @@ function row(status: RunStatus, extra: Partial<ReportRow> = {}): ReportRow {
     branch: null,
     guardFindings: [],
     scenarioFailures: [],
+    unplannedFiles: [],
     stopReason: null,
     steps: null,
     duration: null,
@@ -190,5 +192,14 @@ describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
 
   it('runProblems_WhenEveryCheckPassed_ShouldBeEmpty', () => {
     expect(runProblems(row('Succeeded'))).toBe('');
+  });
+
+  it('outsidePlan_WhenThePatchChangedUnplannedFiles_ShouldCountThem', () => {
+    expect(outsidePlan(row('Succeeded', { unplannedFiles: ['a.cs'] }))).toBe('1 file outside the plan');
+    expect(outsidePlan(row('Succeeded', { unplannedFiles: ['a.cs', 'b.cs'] }))).toBe('2 files outside the plan');
+  });
+
+  it('outsidePlan_WhenThePatchStayedInsideThePlan_ShouldBeEmpty', () => {
+    expect(outsidePlan(row('Succeeded'))).toBe('');
   });
 });

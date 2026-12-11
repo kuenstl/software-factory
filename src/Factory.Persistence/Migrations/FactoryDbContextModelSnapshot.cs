@@ -430,6 +430,10 @@ namespace Factory.Persistence.Migrations
                     b.Property<string>("TrajectoryPath")
                         .HasColumnType("TEXT");
 
+                    b.PrimitiveCollection<string>("UnplannedFiles")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("Verified")
                         .HasColumnType("INTEGER");
 
