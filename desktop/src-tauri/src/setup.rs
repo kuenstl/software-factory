@@ -16,6 +16,22 @@ pub fn shows_on_open(setup_done: bool, data: &Path) -> bool {
     !setup_done && !data.join("factory").exists()
 }
 
+/// The address the factory's window navigates to for "Switch to real mode" (REQ-017 AC5.6,
+/// ADR-0056). The app catches the navigation, cancels it and opens the wizard; the UI has no
+/// route there.
+pub const SETUP_PATH: &str = "/desktop/setup";
+
+/// The script the app gives the factory's window of a local backend: `window.factoryDesktop.openSetup()`,
+/// which the UI's "Switch to real mode" calls. It grants the backend's UI nothing else; the
+/// wizard's commands stay out of its reach (ADR-0054).
+pub const WINDOW_SCRIPT: &str = "window.factoryDesktop = Object.freeze({ openSetup: () => window.location.assign('/desktop/setup') });";
+
+/// Whether a navigation of the factory's window asks for the wizard: the path of [`SETUP_PATH`]
+/// on the backend's http address.
+pub fn asks_for_setup(scheme: &str, path: &str) -> bool {
+    (scheme == "http" || scheme == "https") && path == SETUP_PATH
+}
+
 /// The output of `git --version`, or None when git cannot be run (the factory needs it, REQ-017 AC5).
 pub fn git_version() -> Option<String> {
     let mut command = Command::new("git");
@@ -123,6 +139,21 @@ mod tests {
             state: data.join("state"),
             data,
         }
+    }
+
+    #[test]
+    fn asks_for_setup_when_the_window_goes_to_the_setup_path_should_be_true_and_otherwise_false() {
+        assert!(asks_for_setup("http", "/desktop/setup"));
+        assert!(asks_for_setup("https", "/desktop/setup"));
+        assert!(!asks_for_setup("http", "/"));
+        assert!(!asks_for_setup("http", "/desktop/setup/more"));
+        assert!(!asks_for_setup("tauri", "/desktop/setup"));
+    }
+
+    #[test]
+    fn window_script_should_navigate_to_the_setup_path() {
+        assert!(WINDOW_SCRIPT.contains(&format!("'{SETUP_PATH}'")));
+        assert!(WINDOW_SCRIPT.starts_with("window.factoryDesktop = "));
     }
 
     #[test]

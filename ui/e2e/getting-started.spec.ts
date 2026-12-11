@@ -53,3 +53,23 @@ test('StartNotice_WhenHideIsPressed_ShouldGoAway', async ({ page }) => {
   await page.locator('#start-notice').getByRole('button', { name: 'Hide' }).click();
   await expect(page.locator('#start-notice')).toHaveCount(0);
 });
+
+// Inside the desktop app (REQ-017 AC5.6, ADR-0056): the app gives the window `factoryDesktop`, as
+// its initialisation script does; here the stand-in counts the calls instead of opening the wizard.
+test('SwitchToRealMode_WhenInsideTheDesktopApp_ShouldOpenTheWizard', async ({ page }) => {
+  await page.addInitScript(() => {
+    const scope = window as unknown as { factoryDesktop: { openSetup(): void }; setupOpened: number };
+    scope.setupOpened = 0;
+    scope.factoryDesktop = Object.freeze({ openSetup: () => void scope.setupOpened++ });
+  });
+  await page.goto('/start');
+  await page.locator('#switch-to-real').click();
+  await page.locator('#switch-mode').click();
+  expect(await page.evaluate(() => (window as unknown as { setupOpened: number }).setupOpened)).toBe(2);
+});
+
+test('SwitchToRealMode_WhenInABrowser_ShouldNotBeOffered', async ({ page }) => {
+  await page.goto('/start');
+  await expect(page.locator('#setup-mode')).toContainText('Demo mode:');
+  await expect(page.getByRole('button', { name: 'Switch to real mode' })).toHaveCount(0);
+});

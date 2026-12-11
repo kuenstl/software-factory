@@ -1,7 +1,8 @@
 //! The Software Factory desktop app (REQ-017, ADR-0020, ADR-0038): it starts the backend when
 //! none runs, shows the UI in a window, and keeps a tray icon with "Open", "Set up…", "Stop backend"
 //! and "Quit". Closing the window, or quitting, leaves the backend running for the night. On the
-//! first start, and from "Set up…", it shows the first-run wizard instead (REQ-017 AC5, ADR-0054).
+//! first start, from "Set up…" and from the UI's "Switch to real mode", it shows the first-run
+//! wizard instead (REQ-017 AC5, ADR-0054, ADR-0056).
 
 pub mod backend;
 pub mod http;
@@ -109,11 +110,7 @@ fn open(app: &AppHandle) {
 
     let window = match app.get_webview_window(WINDOW) {
         Some(window) => window,
-        None => match WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
-            .title("Software Factory")
-            .inner_size(1280.0, 860.0)
-            .build()
-        {
+        None => match factory_window(app).build() {
             Ok(window) => window,
             Err(e) => {
                 eprintln!("The window could not open: {e}");
@@ -144,6 +141,26 @@ fn open(app: &AppHandle) {
             Err(problem) => show_problem(&window, &problem),
         }
     });
+}
+
+/// The factory's window. With a local backend it gets `window.factoryDesktop.openSetup()`, and a
+/// navigation to the setup address opens the wizard instead (AC5.6, ADR-0056); a team server is set
+/// up on the server, so its window gets neither.
+fn factory_window(app: &AppHandle) -> WebviewWindowBuilder<'_, tauri::Wry, AppHandle> {
+    let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+        .title("Software Factory")
+        .inner_size(1280.0, 860.0);
+    let Ok(Target::Local(_)) = target(app) else { return builder };
+    let handle = app.clone();
+    builder.initialization_script(setup::WINDOW_SCRIPT).on_navigation(move |url| {
+        if !setup::asks_for_setup(url.scheme(), url.path()) {
+            return true;
+        }
+        // Not inside the window's own navigation callback: the wizard closes this window.
+        let handle = handle.clone();
+        std::thread::spawn(move || show_setup(&handle));
+        false
+    })
 }
 
 /// The first-run wizard (AC5) in its own window; the factory's window closes meanwhile.

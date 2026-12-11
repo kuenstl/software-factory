@@ -62,3 +62,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0053](0053-the-agent-writes-the-rules-and-examples.md) | The agent writes the rules and examples; issues named in the chat become context | Accepted |
 | [ADR-0054](0054-first-run-wizard-writes-settings-through-the-backend.md) | The first-run wizard writes a settings file through the backend's `setup` command | Accepted |
 | [ADR-0055](0055-github-issues-as-the-issue-tracker.md) | GitHub Issues as the issue tracker, with Jira-shaped keys | Accepted |
+| [ADR-0056](0056-the-factory-window-opens-the-wizard-by-navigation.md) | The factory's window opens the wizard through an address the app catches | Accepted |

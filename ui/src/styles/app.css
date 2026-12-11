@@ -318,6 +318,23 @@ code {
 
 .mode::before { content: ""; width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: currentColor; }
 
+/* "Switch to real mode" beside the demo badge, inside the desktop app only (REQ-017 AC5.6). */
+.switch-mode {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.switch-mode:hover { color: var(--accent-hover); }
+.switch-mode:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
 .main { min-width: 0; }
 
 .content {

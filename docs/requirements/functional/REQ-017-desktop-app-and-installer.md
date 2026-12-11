@@ -20,6 +20,7 @@ As a developer, I want to install the factory with one installer and open it as 
    3. It asks for exactly the tokens those choices need, one password field each, and stores each through `secrets set <name>` with the value on standard input. It shows whether a token is stored, never its value, and writes no token to a settings file.
    4. Before it starts real mode it lists what real mode still needs (REQ-031 AC6); "Start in real mode" is offered only when nothing is missing. It also names settings an environment variable or argument sets over the wizard's, and does not offer real mode while `Factory:Mode` is one of them. Starting restarts a running backend with the new settings.
    5. The settings go to `settings.json` in the data folder, which the backend reads over its bundled `appsettings.json`. The mode changes only when the wizard is finished and the running backend has stopped, so a wizard left half-way, or a backend that does not stop, changes nothing. A settings file that cannot be read is never overwritten: the wizard names it and the problem.
+   6. The wizard can be opened from the app's window, not only from the tray, because some desktops (GNOME by default) show no tray icons. In demo mode on a local backend, the factory's window shows a "Switch to real mode" button beside the "Demo mode" badge and on the getting-started page (REQ-036 AC2). It opens the wizard as "Set up…" does. The UI in a browser shows no such button, and the backend's UI gets no way to call the wizard's commands (ADR-0056).
 6. A tray icon shows whether the backend runs and offers "Open" and "Stop backend". "Stop backend" calls `POST /api/backend/stop` with the token of this start, which answers 202 and, once that answer is sent, stops the backend as on Ctrl+C; any other hosting answers 404.
 7. The app can connect to a team server (REQ-018) by URL instead of a local backend.
 8. Only one backend runs per user, however often the app or the logon task starts it.
@@ -37,6 +38,10 @@ As a developer, I want to install the factory with one installer and open it as 
   the backend's `setup check`, `setup save` and `secrets set`. Tested in `FirstRunSetup.feature`,
   `Web/SetupCommandTests`, `Web/RealModeReadinessTests` and the Rust tests; tried on Ubuntu 24.04
   under Xvfb from demo to real mode. The night window and the start-at-logon task are not built yet.
+- **AC5.6 is built**: the app gives its factory window `window.factoryDesktop.openSetup()`
+  (`desktop/src-tauri/src/setup.rs`, ADR-0056), and the UI's "Switch to real mode" calls it
+  (`ui/src/lib/desktop.ts`). Tested in `FirstRunSetup.feature` (the name both sides use), the Rust
+  tests (the wizard's address) and Vitest (`desktop.test.ts`, `onboarding.test.ts`).
 - **AC2, AC6 and AC7 are built** in the Tauri app (`desktop/`, ADR-0038): it starts the
   backend detached when none answers and opens the overview; closing the window or quitting
   leaves the backend running; the tray has "Open", "Stop backend" (`POST /api/backend/stop`,
