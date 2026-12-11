@@ -84,4 +84,5 @@ when they differ (QUAL-008).
 | [ADR-0063](../../adr/0063-ci-fix-runs-add-a-commit-to-the-factory-s-own-pull-request.md) | CI fix runs add a commit to the factory's own pull request | Proposed | 2026-12-11 |
 | [ADR-0064](../../adr/0064-demo-mode-keeps-its-own-database.md) | Demo mode keeps its own database | Accepted | 2026-12-11 |
 | [ADR-0065](../../adr/0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Accepted | 2026-12-11 |
+| [ADR-0066](../../adr/0066-ci-builds-the-desktop-app-only-when-it-changes.md) | CI builds the desktop app only when it changes | Accepted | 2026-12-11 |
 <!-- END generated: adrLog -->
