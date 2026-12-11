@@ -160,6 +160,28 @@ Gaps:
   one) come from a summary of the page, not its verbatim text. 410 is read as an error.
 - **UNVERIFIED:** the fine-grained permission (`Issues`, read) is not stated on these pages.
 
+### GitHub Issues as the issue tracker (`GitHubIssueTracker`, REQ-039, ADR-0055)
+
+Read on 2026-12-11 from docs.github.com (`rest/issues/issues`: list repository issues, get an issue,
+create an issue; `rest/issues/comments`: list and create issue comments; API version 2026-03-10);
+not tried against a live GitHub. Same base URL, headers and token as `GitHubClient`; the repository
+is `Factory:IssueRepository` (empty: `Factory:Repository`).
+
+| Port method | Call | Notes |
+| --- | --- | --- |
+| `ListIssuesAsync` | `GET /repos/{o}/{r}/issues?state=all&sort=created&direction=asc&per_page&page` → `[{id, number, title, body?, state, type?{name}, labels[], parent_issue_url?, pull_request?}]` | `state` "Can be one of: open, closed, all" (default `open`); pull requests are in the list and carry `pull_request`: dropped. `labels` items are "string" or an object with `name`. Paged until a page is short. |
+| `GetIssueAsync` | `GET /repos/{o}/{r}/issues/{n}` and its comments (as REQ-037 above) | A pull request answers too: read as "no such issue". |
+| `AddCommentAsync` | `POST /repos/{o}/{r}/issues/{n}/comments` `{body}` → 201 | 404 → `KeyNotFoundException`. |
+| `CreateSubTaskAsync` | `GET /repos/{o}/{r}/issues/{parent}` for its `id`, then `POST /repos/{o}/{r}/issues` `{title, body, parent_issue_id}` → 201 | `parent_issue_id`: "The ID of the parent issue to attach this issue to", the `id`, not the number. |
+| `CreateIssueAsync` | `POST /repos/{o}/{r}/issues` `{title, body}` → 201 | Only for this tracker's own `owner/name`. |
+
+Gaps:
+- **UNVERIFIED:** `parent_issue_url` is documented only as `string<uri>`; the parent's number is read
+  from its last path segment (`…/repos/{o}/{r}/issues/{n}`), and a URL of another repository gives no parent.
+- **UNVERIFIED:** the issue `type` field needs issue types to be set up for the organization;
+  without it the type falls back to `Bug` for a `bug` label, else empty.
+- The fine-grained permission is `Issues` (read and write), as for REQ-037 above.
+
 ## GitHub Actions — REST API (`GitHubActionsClient`, REQ-033)
 
 Read on 2026-12-09 from docs.github.com; not tried against a live GitHub. Same base URL, token,
@@ -446,6 +468,9 @@ and run from the .deb under Xvfb; Windows is built and tested in CI only.
 | `tauri_plugin_single_instance::init(|app, args, cwd| ..)` | `tauri-plugin-single-instance/src/lib.rs` | compiled |
 | `bundle.externalBin` (`<name>-<target triple>[.exe]`, installed next to the app without the triple), `bundle.resources` (map), `bundle.targets`, `bundle.windows.nsis.installMode: "currentUser"`, `bundle.linux.deb.depends` | `tauri-utils/src/config.rs` | yes on Linux: `/usr/bin/factory-backend` next to `/usr/bin/software-factory` |
 | `std::os::unix::process::CommandExt::process_group(0)`; `std::os::windows::process::CommandExt::creation_flags` with `CREATE_NEW_PROCESS_GROUP` (0x200) and `CREATE_NO_WINDOW` (0x08000000) | Rust standard library; the flag values are Win32 constants | yes on Linux: the backend outlives the app; Windows compiled for `x86_64-pc-windows-gnu` |
+
+| App commands from a page: `Builder::invoke_handler(generate_handler![..])`, `#[tauri::command] async fn` taking `AppHandle` and `WebviewWindow` (its `label()`); `app.withGlobalTauri` exposes `window.__TAURI__.core.invoke` (first-run wizard, ADR-0054) | `tauri/src/app.rs`, `tauri-macros`, `tauri-utils/src/config.rs` (`with_global_tauri`) | yes: the wizard on Ubuntu 24.04 under Xvfb, demo to real mode |
+| Without an app ACL manifest, app commands are checked only for remote origins, and a remote origin needs an explicit `remote` capability: "remote content can never reach custom commands unless an explicit `remote` capability has been configured for them" (test `remote_origin_blocked_for_custom_commands_without_app_manifest`). Local is `tauri://localhost` or `http://tauri.localhost`; the backend's `http://127.0.0.1:<port>` is remote | `tauri/src/webview/mod.rs` (`is_local_url`, the IPC handler's ACL check) | from the source and its test; the app defines no capabilities, so the backend's UI cannot call the wizard's commands |
 
 **UNVERIFIED:** that a backend started with these flags outlives the app on Windows (CI builds
 it but does not run the GUI), and the NSIS per-user install itself.

@@ -16,11 +16,22 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
   ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null,
 });
 
+// This machine's settings, written by the desktop app's first-run wizard (REQ-017 AC5, ADR-0054).
+UserSettings.AddTo(builder.Configuration, builder.Environment.ContentRootPath);
+
 // `Factory.Web secrets set <name>` stores a token instead of starting the backend (QUAL-005).
 if (args is [SecretsCommand.Name, .. var command])
 {
   return await SecretsCommand.RunAsync(
     SecretsCommand.Words(command), SecretsCommand.DataDirectory(builder.Configuration, builder.Environment.ContentRootPath),
+    ServerOptions.KeyProtectionDescriptorOf(builder.Configuration), Console.In, Console.Out, Console.Error);
+}
+
+// `Factory.Web setup check|save`: the first-run wizard's check and settings (REQ-017 AC5, REQ-031 AC6).
+if (args is [SetupCommand.Name, .. var setup])
+{
+  return await SetupCommand.RunAsync(
+    SecretsCommand.Words(setup), builder.Configuration, builder.Environment.ContentRootPath,
     ServerOptions.KeyProtectionDescriptorOf(builder.Configuration), Console.In, Console.Out, Console.Error);
 }
 

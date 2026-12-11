@@ -96,6 +96,21 @@ pub fn stop(info: &BackendInfo) -> bool {
     http::request(&info.url, "POST", "/api/backend/stop", &headers, HEALTH_TIMEOUT) == Some(202)
 }
 
+/// Stops the running backend, if any, and waits until it no longer answers, so the next start
+/// reads the new settings (the first-run wizard, REQ-017 AC5). False when it still answers.
+pub fn stop_and_wait(state: &Path, timeout: Duration) -> bool {
+    let Some(info) = running(state) else { return true };
+    stop(&info);
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if running(state).is_none() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    false
+}
+
 fn start_detached(layout: &Layout) -> Result<(), String> {
     fs::create_dir_all(&layout.state).map_err(|e| e.to_string())?;
     let log = fs::OpenOptions::new()

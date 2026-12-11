@@ -55,6 +55,10 @@ export interface NightWindow {
 
 export interface Health {
   mode: string;
+  /** Laptop, Desktop or Server (ADR-0030, ADR-0037). */
+  hosting: string;
+  /** Jira or GitHubIssues (REQ-039). */
+  issueTracker: string;
   jira: string;
   sourceControl: string;
   buildServer: string;

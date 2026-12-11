@@ -73,7 +73,7 @@ public sealed class TicketSync(
   /// <returns>The number of tickets synced.</returns>
   public async Task<int> SyncAsync(string actor, CancellationToken ct = default)
   {
-    var projectKey = options.Value.JiraProjectKey;
+    var projectKey = options.Value.TrackerProject;
     var issues = await jira.ListIssuesAsync(projectKey, ct);
     await using var db = await contexts.CreateDbContextAsync(ct);
     var existing = await db.Tickets.ToDictionaryAsync(t => t.Key, ct);
@@ -96,7 +96,7 @@ public sealed class TicketSync(
     }
 
     await db.SaveChangesAsync(ct);
-    await audit.RecordAsync(actor, AuditAction, projectKey, $"{tickets.Count} tickets synced from Jira", ct);
+    await audit.RecordAsync(actor, AuditAction, projectKey, $"{tickets.Count} tickets synced from {(options.Value.IssueTracker == IssueTrackerSystem.GitHubIssues ? "GitHub Issues" : "Jira")}", ct);
     Last = new TicketSyncStatus(now, tickets.Count, null);
     return tickets.Count;
   }

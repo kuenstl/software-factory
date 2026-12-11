@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { base } from '#lib/paths.ts';
-  import { firstTicketSteps, hideNotice, setupChecks, stateClass, stateWord, type Line } from '#lib/onboarding.ts';
+  import { firstTicketSteps, hideNotice, modeLine, setupChecks, stateClass, stateWord, type Line } from '#lib/onboarding.ts';
   import { browserStore } from '#lib/review-marks.ts';
   import { pageHref, stagePage } from '#lib/routes.ts';
   import type { PageData } from './$types';
@@ -11,7 +11,6 @@
   const done = $derived(checks.filter((c) => c.state === 'done').length);
   const allDone = $derived(done === checks.length);
   const steps = $derived(firstTicketSteps(data.overview, stagePage));
-  const demo = $derived(data.health.mode === 'Demo');
 
   function finish() {
     hideNotice(browserStore());
@@ -48,13 +47,7 @@
     <h2 id="setup-heading">Setup</h2>
     <span class="tally" id="setup-tally">{done} of {checks.length} done</span>
   </div>
-  <p class="hint" id="setup-mode">
-    {#if demo}
-      Demo mode: Jira, source control and the build server are in-memory fakes. Nothing leaves this machine.
-    {:else}
-      {data.health.mode} mode: the factory works on {data.health.jira}, {data.health.sourceControl} and {data.health.buildServer}.
-    {/if}
-  </p>
+  <p class="hint" id="setup-mode">{@render line(modeLine(data.health))}</p>
   {#if allDone}
     <details class="panel setup-summary">
       <summary>

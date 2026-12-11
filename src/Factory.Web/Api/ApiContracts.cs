@@ -393,6 +393,8 @@ public sealed record PostedResponse(int Posted);
 /// <summary>Health and settings (REQ-008, REQ-010).</summary>
 public sealed record HealthDto(
   string Mode,
+  string Hosting,
+  string IssueTracker,
   string Jira,
   string SourceControl,
   string BuildServer,

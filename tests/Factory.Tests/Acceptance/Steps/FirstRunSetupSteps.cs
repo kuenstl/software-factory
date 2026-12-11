@@ -1,0 +1,121 @@
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Factory.Tests.Support;
+using Factory.Web.Api;
+using Factory.Web.Hosting;
+using Factory.Web.Hosting.Desktop;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Reqnroll;
+
+namespace Factory.Tests.Acceptance.Steps;
+
+/// <summary>Step bindings of FirstRunSetup.feature (REQ-017 AC5, REQ-031 AC6, ADR-0054).</summary>
+[Binding]
+public sealed class FirstRunSetupSteps : IDisposable
+{
+  private readonly SetupMachine _machine = new();
+  private readonly TempDirectory _state = new();
+  private SetupReport? _report;
+  private (int Exit, string Output, string Error) _save;
+  private WebApplicationFactory<Program>? _app;
+
+  [Given("a desktop backend's data folder where nothing is set up")]
+  public void GivenAFreshDataFolder() => Assert.Empty(_machine.Entries());
+
+  [When("the setup is checked")]
+  public async Task WhenTheSetupIsChecked() => _report = await _machine.CheckAsync();
+
+  [When("the wizard saves these settings:")]
+  public async Task WhenTheWizardSavesTheseSettings(DataTable table)
+  {
+    var settings = new JsonObject();
+    foreach (var row in table.Rows)
+    {
+      settings[row["setting"]] = row["value"];
+    }
+
+    await WhenTheWizardSaves(settings.ToJsonString());
+    Assert.True(_save.Exit == 0, _save.Error);
+  }
+
+  [When(@"^the wizard saves (\{.*\})$")]
+  public async Task WhenTheWizardSaves(string json) => _save = await _machine.SetupAsync(json, "save");
+
+  [When("the wizard stores the token {string} as {string}")]
+  public Task WhenTheWizardStoresTheToken(string name, string value) => _machine.StoreSecretAsync(name, value);
+
+  [When("the desktop backend starts with that data folder")]
+  public void WhenTheDesktopBackendStarts()
+  {
+    // Only what the desktop app passes as arguments: the mode and the systems come from settings.json.
+    _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+    {
+      b.UseSetting("Factory:Hosting", "Desktop");
+      b.UseSetting("Factory:Secrets", "Protected");
+      b.UseSetting("Factory:DataDirectory", _machine.DataDirectory);
+      b.UseSetting("Factory:StateDirectory", _state.Path);
+      b.UseSetting("Factory:SchedulerEnabled", "false");
+      b.UseSetting("Factory:StartupSyncTimeout", "00:00:00.05");
+      b.UseEnvironment("Development");
+    });
+  }
+
+  [Then("real mode is not ready")]
+  public void ThenRealModeIsNotReady() => Assert.False(_report!.Ready);
+
+  [Then("real mode is ready")]
+  public void ThenRealModeIsReady() =>
+    Assert.True(_report!.Ready, string.Join("; ", _report.Items.SelectMany(i => i.Missing).Concat(_report.Hosting)));
+
+  [Then("the check names these as missing:")]
+  public void ThenTheCheckNamesTheseAsMissing(DataTable table) =>
+    Assert.Equal(
+      table.Rows.Select(r => (r["item"], r["missing"])),
+      _report!.Items.Select(i => (i.Key, string.Join(", ", i.Missing))));
+
+  [Then("the check has created no file in the data folder")]
+  public void ThenTheCheckCreatedNoFile() => Assert.Empty(_machine.Entries());
+
+  [Then("the mode is still {string}")]
+  public void ThenTheModeIsStill(string mode) => Assert.Equal(mode, _report!.Mode);
+
+  [Then("the settings file holds no token value")]
+  public void ThenTheSettingsFileHoldsNoTokenValue()
+  {
+    var text = File.ReadAllText(_machine.SettingsFile);
+    Assert.DoesNotContain("-value", text);
+    Assert.DoesNotContain("token", text, StringComparison.OrdinalIgnoreCase);
+  }
+
+  [Then("the check asks for the tokens {string}")]
+  public void ThenTheCheckAsksForTheTokens(string names) =>
+    Assert.Equal(names.Split(", "), _report!.Secrets.Select(s => s.Name));
+
+  [Then("saving fails naming {string}")]
+  public void ThenSavingFailsNaming(string named)
+  {
+    Assert.Equal(1, _save.Exit);
+    Assert.Contains(named, _save.Error);
+  }
+
+  [Then("there is no settings file")]
+  public void ThenThereIsNoSettingsFile() => Assert.False(File.Exists(_machine.SettingsFile));
+
+  [Then("the health page names the mode {string} and the Jira project {string}")]
+  public async Task ThenTheHealthPageNamesTheMode(string mode, string project)
+  {
+    var client = _app!.CreateClient();
+    client.DefaultRequestHeaders.Authorization = new("Bearer", _app.Services.GetRequiredService<DesktopSession>().Token);
+    var health = (await client.GetFromJsonAsync<HealthDto>("/api/health", WebApiSteps.Json))!;
+    Assert.Equal((mode, "Desktop", $"JiraClient (project {project})"), (health.Mode, health.Hosting, health.Jira));
+  }
+
+  public void Dispose()
+  {
+    _app?.Dispose();
+    _machine.Dispose();
+    _state.Dispose();
+  }
+}

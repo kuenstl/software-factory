@@ -1,0 +1,221 @@
+//! The first-run wizard (REQ-017 AC5, ADR-0054): the app's own page `setup.html` asks for the mode,
+//! the systems and the tokens, and these functions hand them to the backend executable's `setup` and
+//! `secrets` commands. Settings and tokens go in on standard input, never as arguments, so they never
+//! show in the process list; the wizard keeps no copy of a token.
+
+use crate::backend::Layout;
+use serde_json::Value;
+use std::io::Write;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+/// Whether "Open" and the app's start show the wizard: only on a first install, before the wizard was
+/// finished and before any backend made the data folder's `factory/` copy. An install from before the
+/// wizard opens the factory as it did; its wizard is in the tray's "Set up…".
+pub fn shows_on_open(setup_done: bool, data: &Path) -> bool {
+    !setup_done && !data.join("factory").exists()
+}
+
+/// The output of `git --version`, or None when git cannot be run (the factory needs it, REQ-017 AC5).
+pub fn git_version() -> Option<String> {
+    let mut command = Command::new("git");
+    command.arg("--version");
+    hide_window(&mut command);
+    let output = command.output().ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+/// The backend executable with a command's words first, then the app's usual arguments, so the
+/// command sees the same data folder and settings file as the backend it starts.
+pub fn sidecar_command(layout: &Layout, words: &[&str]) -> Command {
+    let mut command = Command::new(&layout.executable);
+    command.args(words).args(layout.arguments()).current_dir(&layout.data);
+    hide_window(&mut command);
+    command
+}
+
+/// Runs a command of the backend executable with `input` on standard input; its standard output on
+/// success, else the error it wrote.
+pub fn run(layout: &Layout, words: &[&str], input: &str) -> Result<String, String> {
+    std::fs::create_dir_all(&layout.data).map_err(|e| e.to_string())?;
+    let mut child = sidecar_command(layout, words)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Could not start {}: {e}", layout.executable.display()))?;
+    // A backend that refuses early may exit before reading its input: its exit status and
+    // standard error say why, not the broken pipe of the write.
+    let written = match child.stdin.take() {
+        Some(mut stdin) => stdin.write_all(input.as_bytes()),
+        None => Ok(()),
+    };
+    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    if output.status.success() {
+        written.map_err(|e| e.to_string())?;
+    }
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        let error = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        Err(if error.is_empty() {
+            format!("{} failed ({})", words.join(" "), output.status)
+        } else {
+            error
+        })
+    }
+}
+
+/// `setup check`: what real mode still needs on this machine, as JSON.
+pub fn check(layout: &Layout) -> Result<Value, String> {
+    let output = run(layout, &["setup", "check"], "")?;
+    serde_json::from_str(&output).map_err(|e| format!("setup check: {e}"))
+}
+
+/// `setup save`: the wizard's settings (never a token; the backend refuses unknown fields).
+pub fn save(layout: &Layout, settings: &Value) -> Result<(), String> {
+    run(layout, &["setup", "save"], &settings.to_string()).map(|_| ())
+}
+
+/// `secrets set <name>` with the value on standard input. Only a secret the check asks for is
+/// accepted, and only a one-line value, as `secrets set` reads the first line.
+pub fn store_secret(layout: &Layout, report: &Value, name: &str, value: &str) -> Result<(), String> {
+    if !asks_for(report, name) {
+        return Err(format!("'{name}' is not a token this setup needs."));
+    }
+    let value = value.trim();
+    if value.is_empty() || value.contains(['\n', '\r']) {
+        return Err(format!("The value for '{name}' must be one line."));
+    }
+    run(layout, &["secrets", "set", name], &format!("{value}\n")).map(|_| ())
+}
+
+/// Whether `setup check`'s report names the secret.
+pub fn asks_for(report: &Value, name: &str) -> bool {
+    report["secrets"]
+        .as_array()
+        .is_some_and(|secrets| secrets.iter().any(|s| s["name"].as_str() == Some(name)))
+}
+
+#[cfg(windows)]
+fn hide_window(command: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    command.creation_flags(CREATE_NO_WINDOW);
+}
+
+#[cfg(not(windows))]
+fn hide_window(_command: &mut Command) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::path::PathBuf;
+
+    fn layout(executable: PathBuf, data: PathBuf) -> Layout {
+        Layout {
+            executable,
+            resources: "/opt/sf/backend".into(),
+            state: data.join("state"),
+            data,
+        }
+    }
+
+    #[test]
+    fn shows_on_open_when_first_installed_should_be_true_and_otherwise_false() {
+        let data = tempfile::tempdir().unwrap();
+
+        assert!(shows_on_open(false, data.path()));
+        assert!(!shows_on_open(true, data.path()));
+
+        // A backend from before the wizard copied factory/ into the data folder.
+        std::fs::create_dir_all(data.path().join("factory")).unwrap();
+        assert!(!shows_on_open(false, data.path()));
+    }
+
+    #[test]
+    fn sidecar_command_when_built_should_put_the_words_first_and_the_app_arguments_after() {
+        let layout = layout("/opt/sf/factory-backend".into(), "/home/ann/.local/share/software-factory".into());
+
+        let command = sidecar_command(&layout, &["secrets", "set", "jira-token"]);
+        let args: Vec<String> = command.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+
+        assert_eq!(&args[..3], ["secrets", "set", "jira-token"]);
+        assert!(args.contains(&"--Factory:Secrets=Protected".to_string()));
+        assert_eq!(args.len(), 3 + layout.arguments().len());
+    }
+
+    #[test]
+    fn asks_for_when_the_report_names_the_secret_should_be_true_and_otherwise_false() {
+        let report = json!({ "secrets": [{ "name": "jira-token", "stored": false }] });
+
+        assert!(asks_for(&report, "jira-token"));
+        assert!(!asks_for(&report, "ssh-key"));
+        assert!(!asks_for(&json!({}), "jira-token"));
+    }
+
+    #[test]
+    fn store_secret_when_the_name_is_not_asked_for_should_refuse_without_running_anything() {
+        let data = tempfile::tempdir().unwrap();
+        let layout = layout("/nonexistent/factory-backend".into(), data.path().into());
+
+        let error = store_secret(&layout, &json!({ "secrets": [] }), "jira-token", "t").unwrap_err();
+
+        assert!(error.contains("not a token this setup needs"));
+    }
+
+    #[test]
+    fn store_secret_when_the_value_has_two_lines_should_refuse() {
+        let data = tempfile::tempdir().unwrap();
+        let layout = layout("/nonexistent/factory-backend".into(), data.path().into());
+        let report = json!({ "secrets": [{ "name": "jira-token" }] });
+
+        assert!(store_secret(&layout, &report, "jira-token", "a\nb")
+            .unwrap_err()
+            .contains("one line"));
+        assert!(store_secret(&layout, &report, "jira-token", "  ").unwrap_err().contains("one line"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_when_the_command_reads_standard_input_should_get_the_value_and_never_an_argument() {
+        // A stand-in backend that writes its arguments and its input where the test can read them.
+        let data = tempfile::tempdir().unwrap();
+        let script = data.path().join("backend.sh");
+        std::fs::write(&script, "#!/bin/sh\necho \"$@\" > args.txt\ncat > input.txt\necho ok\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let layout = layout(script, data.path().into());
+        let report = json!({ "secrets": [{ "name": "jira-token" }] });
+
+        store_secret(&layout, &report, "jira-token", " s3cr3t ").unwrap();
+
+        assert_eq!(std::fs::read_to_string(data.path().join("input.txt")).unwrap(), "s3cr3t\n");
+        let args = std::fs::read_to_string(data.path().join("args.txt")).unwrap();
+        assert!(args.starts_with("secrets set jira-token "));
+        assert!(!args.contains("s3cr3t"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_when_the_command_fails_should_return_what_it_wrote_on_standard_error() {
+        let data = tempfile::tempdir().unwrap();
+        let script = data.path().join("backend.sh");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\necho 'jiraBaseUrl must be an absolute https:// URL' >&2\nexit 1\n",
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let layout = layout(script, data.path().into());
+
+        let error = save(&layout, &json!({ "jiraBaseUrl": "http://jira" })).unwrap_err();
+
+        assert_eq!(error, "jiraBaseUrl must be an absolute https:// URL");
+    }
+}

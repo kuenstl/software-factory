@@ -599,7 +599,7 @@ public sealed class RefinementService(
   private async Task CreateFeatureIssueAsync(FactoryDbContext db, Refinement refinement, string user)
   {
     var description = $"{refinement.Answers.Idea.Trim()}\n\nWhy: {refinement.Answers.Why.Trim()}\n\nRefined in the Software Factory.";
-    var issue = await outbound.CreateJiraIssueAsync(user, options.Value.JiraProjectKey, refinement.FeatureSummary, description);
+    var issue = await outbound.CreateJiraIssueAsync(user, options.Value.TrackerProject, refinement.FeatureSummary, description);
     refinement.TicketKey = issue.Key;
     var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Key == issue.Key);
     if (ticket is null)

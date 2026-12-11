@@ -20,7 +20,9 @@ internal static class FactoryEndpoints
       var loaded = await config.LoadAsync(ct);
       return new HealthDto(
         o.Mode.ToString(),
-        $"{jira.GetType().Name} (project {o.JiraProjectKey})",
+        o.Hosting.ToString(),
+        o.IssueTracker.ToString(),
+        $"{jira.GetType().Name} (project {o.TrackerProject})",
         $"{sourceControl.GetType().Name} ({o.Repository})",
         buildServer.GetType().Name,
         executors.Select(e => e.Name).ToList(),

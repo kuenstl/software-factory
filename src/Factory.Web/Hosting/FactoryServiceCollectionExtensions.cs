@@ -198,20 +198,30 @@ public static class FactoryServiceCollectionExtensions
   /// </summary>
   public static IServiceCollection AddFactoryConnectors(this IServiceCollection services, IConfiguration configuration)
   {
-    var jira = Bind<JiraOptions>(configuration, JiraOptions.Section);
-    // Validated now, so a wrong or non-HTTPS URL stops the start instead of the first night run.
-    var jiraUri = jira.BaseUri("Jira");
-    services.AddSingleton(jira);
-    services.AddSingleton(new GuardedSecret(jira.TokenSecret));
-    services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
-      .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
-      .RedactLoggedHeaders(_ => true);
-    services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
-
     var factory = Bind<FactoryOptions>(configuration, FactoryOptions.Section);
     var repo = new RepositoryRef(factory.Repository.Owner, factory.Repository.Name);
-    var usesGitHub = factory.SourceControl == SourceControlSystem.GitHub || factory.BuildServer == BuildServerSystem.GitHubActions;
+    var usesGitHub = factory.SourceControl == SourceControlSystem.GitHub || factory.BuildServer == BuildServerSystem.GitHubActions
+      || factory.IssueTracker == IssueTrackerSystem.GitHubIssues;
     var github = Bind<GitHubOptions>(configuration, GitHubOptions.Section);
+    if (factory.IssueTracker == IssueTrackerSystem.Jira)
+    {
+      var jira = Bind<JiraOptions>(configuration, JiraOptions.Section);
+      // Validated now, so a wrong or non-HTTPS URL stops the start instead of the first night run.
+      var jiraUri = jira.BaseUri("Jira");
+      services.AddSingleton(jira);
+      services.AddSingleton(new GuardedSecret(jira.TokenSecret));
+      services.AddHttpClient<JiraClient>(http => http.BaseAddress = jiraUri)
+        .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
+        .RedactLoggedHeaders(_ => true);
+      services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
+    }
+    else
+    {
+      // GitHub Issues (REQ-039, ADR-0055): the issues of Factory:IssueRepository, or of the repository the agents change.
+      var issues = factory.IssueRepositoryOrDefault;
+      services.AddTransient<IIssueTracker>(sp => new GitHubIssueTracker(GitHubHttp(sp), github, new RepositoryRef(issues.Owner, issues.Name)));
+    }
+
     if (usesGitHub)
     {
       var githubUri = github.BaseUri("GitHub");

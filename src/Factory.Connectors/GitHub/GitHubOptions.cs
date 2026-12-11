@@ -30,6 +30,12 @@ public sealed class GitHubOptions : GitConnectorOptions
   public int PageSize { get; set; } = 100;
 
   /// <summary>
+  /// GitHub Issues as the issue tracker (REQ-039): the prefix of the ticket keys, e.g. <c>WEBSHOP</c> for
+  /// <c>WEBSHOP-42</c>. Empty means the issue repository's name in capitals, without other characters.
+  /// </summary>
+  public string? IssueKeyPrefix { get; set; }
+
+  /// <summary>
   /// GitHub takes a token as the HTTP password of git over HTTPS (personal access tokens and GitHub App
   /// installation tokens, the latter with the user name <c>x-access-token</c>), so git sends Basic auth.
   /// </summary>
