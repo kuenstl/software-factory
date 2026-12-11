@@ -12,14 +12,14 @@ As a developer, I want the factory to turn an approved spec into a plan of small
 
 1. For a ticket with an approved refinement, "Write plan" runs two agent steps, each in a fresh session: research (`factory/planning/research.md`: the files, patterns and risks in the code) and plan (`factory/planning/plan.md`: tasks from the spec and the research findings). The agent gets the spec and its rules, never the hidden scenarios; research finds the files in the repository itself (decided by the product owner on 2026-12-10, ADR-0048). The research findings are stored with the plan.
 2. A plan is a list of tasks plus four texts: risk, rollback, out of scope and open questions. Each task has a title, the files it touches, the rules of the spec it covers, a test or check, and a size `S`, `M` or `L`.
-3. Each task shows the risk tier of its files from `factory/risk-zones.yaml`: the highest tier of the zones its files fall into, `low` when none does.
+3. Each task shows the risk tier of its files from `factory/risk-zones.yaml`: the highest tier of the zones its files fall into, `low` when none does. The page shows the tier as a word ("High risk" with an alert icon), not as a dot.
 4. The plan review has five checks, computed by code, so the same plan gives the same result every time:
    1. Every acceptance scenario maps to a task: the plan has a task, every rule of the spec is covered by at least one task, and a task names only rules the spec has. The hidden scenarios are written one file per rule, so a covered rule means its scenarios are covered.
    2. Files and modules are named: every task names at least one file, and each is a relative repository path.
    3. Each task fits one context window and one commit: no task has size `L`.
    4. Each task has a test or check.
    5. Risk, rollback and out of scope are written down, and no open question is left.
-5. A draft plan can be edited: its tasks (added, changed, removed) and the four texts. Approval is refused, naming the checks that fail, until all five are met; then a person approves it.
+5. A draft plan can be edited: its tasks (added, changed, removed) and the four texts. The page shows each task as text: title, size, risk, check, only the rules it covers, and its files as a list. Edit opens one task, or the four texts, as a form; an approved plan is text only. Approval is refused, naming the checks that fail, until all five are met; then a person approves it.
 6. "Split" asks the agent (`factory/planning/split.md`) to split one task into smaller tasks that keep its rules and check. The demo agent splits a task into one task per file.
 7. Open questions lead back to refinement: the plan page links to the ticket's refinement, and a plan with open questions cannot be approved.
 8. "Write plan again" replaces a draft with a new research and plan. An approved plan is not changed again. A plan belongs to one approved refinement; after the ticket is refined again, it needs a new plan.

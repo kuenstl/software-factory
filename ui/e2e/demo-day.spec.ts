@@ -108,6 +108,14 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await expect(page.locator('#checks > li')).toHaveCount(5);
   await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
   await expect(page.locator('#tasks > li')).toHaveCount(2);
+  // A task reads as text; Edit opens it, Save draft keeps the change (REQ-034 AC5).
+  await expect(page.locator('#tasks input')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit task 1' }).click();
+  await page.locator('#task-title-0').fill('Validate the setpoint range');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.locator('#tasks > li').first()).toContainText('Validate the setpoint range');
+  await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
   // The Jira issue type Story picks the run type (ADR-0051); approving starts the run at once.
   await expect(page.locator('#run-type')).toContainText('from Jira type Story');
   await page.getByRole('button', { name: 'Approve and start' }).click();
