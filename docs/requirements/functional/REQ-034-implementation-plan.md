@@ -10,7 +10,7 @@ As a developer, I want the factory to turn an approved spec into a plan of small
 
 ### Acceptance criteria
 
-1. For a ticket with an approved refinement, "Write plan" runs two agent steps, each in a fresh session: research (`factory/planning/research.md`: the files, patterns and risks in the code) and plan (`factory/planning/plan.md`: tasks from the spec and the research findings). The agent gets the spec, its rules and the impact files, never the hidden scenarios. The research findings are stored with the plan.
+1. For a ticket with an approved refinement, "Write plan" runs two agent steps, each in a fresh session: research (`factory/planning/research.md`: the files, patterns and risks in the code) and plan (`factory/planning/plan.md`: tasks from the spec and the research findings). The agent gets the spec and its rules, never the hidden scenarios; research finds the files in the repository itself (decided by the product owner on 2026-12-10, ADR-0048). The research findings are stored with the plan.
 2. A plan is a list of tasks plus four texts: risk, rollback, out of scope and open questions. Each task has a title, the files it touches, the rules of the spec it covers, a test or check, and a size `S`, `M` or `L`.
 3. Each task shows the risk tier of its files from `factory/risk-zones.yaml`: the highest tier of the zones its files fall into, `low` when none does.
 4. The plan review has five checks, computed by code, so the same plan gives the same result every time:
@@ -23,7 +23,7 @@ As a developer, I want the factory to turn an approved spec into a plan of small
 6. "Split" asks the agent (`factory/planning/split.md`) to split one task into smaller tasks that keep its rules and check. The demo agent splits a task into one task per file.
 7. Open questions lead back to refinement: the plan page links to the ticket's refinement, and a plan with open questions cannot be approved.
 8. "Write plan again" replaces a draft with a new research and plan. An approved plan is not changed again. A plan belongs to one approved refinement; after the ticket is refined again, it needs a new plan.
-9. An approved plan is the context bundle's `plan.md` for its runs (REQ-011): the tasks in order, each with its files, rules, check, size and risk, then risk, rollback and out of scope.
+9. An approved plan is the context bundle's `plan.md` for its runs (REQ-011): the tasks in order, each with its files, rules, check, size and risk, then risk, rollback and out of scope. The bundle's `impact-files.txt` holds the files of the plan's tasks, each once, in the order the tasks name them.
 10. Writing, editing, splitting and approving a plan are recorded in the audit log.
 
 ### Business rules

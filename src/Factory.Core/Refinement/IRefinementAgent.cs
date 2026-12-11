@@ -37,7 +37,7 @@ public sealed record AgentTurn(string Question, string Suggestion, IReadOnlyList
 /// Extension point: the refinement agent (REQ-002). It fills each step of the
 /// conversation with a question and a proposal, may first grill the developer
 /// in rounds of numbered questions with recommended answers, and may read the repository
-/// (read-only) for the impact analysis. Implementations: the demo agent with
+/// (read-only) to look facts up. Implementations: the demo agent with
 /// canned proposals, and the Copilot agent.
 /// </summary>
 public interface IRefinementAgent

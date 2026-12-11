@@ -11,7 +11,7 @@ public class DemoPlanningAgentTests
   private readonly DemoPlanningAgent _agent = new();
 
   private static PlanningPrompt Prompt(string key, params string[] rules) =>
-    new(DemoSpecs.TicketOf(key), "spec", rules, ["src/A.cs", "tests/ATests.cs"], "Plan it.");
+    new(DemoSpecs.TicketOf(key), "spec", rules, "Plan it.");
 
   [Fact]
   public async Task PlanAsync_WhenTheTicketIsCurated_ShouldCoverEveryRule()
@@ -24,15 +24,17 @@ public class DemoPlanningAgentTests
   }
 
   [Fact]
-  public async Task PlanAsync_WhenTheTicketIsNotCurated_ShouldPlanOneTaskPerRuleOverTheImpactFiles()
+  public async Task PlanAsync_WhenTheTicketIsNotCurated_ShouldPlanOneTaskPerRuleAndLeaveTheFilesToTheDeveloper()
   {
     var prompt = Prompt("ACME-103", "Warn below 10 %", "Warn once a day");
 
     var plan = await _agent.PlanAsync(prompt, await _agent.ResearchAsync(prompt));
 
     Assert.Equal([1, 2], plan.Tasks.Select(t => Assert.Single(t.Rules)));
-    Assert.All(plan.Tasks, t => Assert.Equal(["src/A.cs", "tests/ATests.cs"], t.Files));
-    Assert.Contains("`src/A.cs`", await _agent.ResearchAsync(prompt));
+    Assert.All(plan.Tasks, t => Assert.Empty(t.Files));
+    Assert.Contains("name the files", await _agent.ResearchAsync(prompt));
+    var draft = new ImplementationPlan { Tasks = [.. plan.Tasks], Risks = plan.Risks, Rollback = plan.Rollback, OutOfScope = plan.OutOfScope };
+    Assert.False(PlanReview.Checks(draft, prompt.Rules).Single(c => c.Label == PlanReview.FilesCheck).Met);
   }
 
   [Fact]

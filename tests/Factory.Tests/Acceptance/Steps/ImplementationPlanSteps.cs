@@ -103,6 +103,19 @@ public sealed class ImplementationPlanSteps(DemoContext demo)
   public async Task ThenThePromptHoldsThePlan() =>
     Assert.Contains("<untrusted-data source=\"plan\">", await BundleFileAsync(BundleFiles.Prompt));
 
+  [Then("the run's impact files are the files of the plan's tasks, each once")]
+  public async Task ThenTheImpactFilesAreThePlansFiles() =>
+    Assert.Equal(
+      ["src/Acme.Thermostat/Thermostat.cs", "tests/Acme.Thermostat.Tests/ThermostatTests.cs"],
+      (await BundleFileAsync(BundleFiles.ImpactFiles)).Split('\n', StringSplitOptions.RemoveEmptyEntries));
+
+  [Then("the planning agent was given no impact files")]
+  public void ThenTheAgentWasGivenNoImpactFiles() =>
+    Assert.DoesNotContain(typeof(PlanningPrompt).GetProperties(), p => p.Name.Contains("Impact", StringComparison.Ordinal));
+
+  [Then("every task of the plan names its files")]
+  public void ThenEveryTaskNamesItsFiles() => Assert.All(Plan.Tasks, t => Assert.NotEmpty(t.Files));
+
   private async Task ThenApprovingIsRefusedBecauseOf(int[] numbers)
   {
     var refused = await Assert.ThrowsAsync<PlanRefusedException>(() => Planning.ApproveAsync(Plan.Id, User));

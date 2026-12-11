@@ -127,7 +127,9 @@ describe('refinement', () => {
   });
 
   it('stepDone_WhenTheConversationIsPastAStep_ShouldBeTrueOnlyForEarlierSteps', () => {
-    expect(REFINEMENT_STEPS.map((s) => stepDone('Rules', s))).toEqual([true, true, false, false, false]);
+    expect(REFINEMENT_STEPS).toEqual(['Idea', 'Why', 'Rules', 'Examples']);
+    expect(REFINEMENT_STEPS.map((s) => stepDone('Rules', s))).toEqual([true, true, false, false]);
+    expect(REFINEMENT_STEPS.every((s) => stepDone('Plan', s))).toBe(true);
     expect(REFINEMENT_STEPS.every((s) => stepDone('Done', s))).toBe(true);
   });
 

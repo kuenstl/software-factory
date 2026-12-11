@@ -6,7 +6,7 @@ public enum RefinementState
   /// <summary>The agent asks clarifying questions before it writes anything.</summary>
   Grilling,
 
-  /// <summary>Spec, hidden scenarios, impact files and sub-tasks are drafted and editable.</summary>
+  /// <summary>Spec, hidden scenarios and sub-tasks are drafted and editable.</summary>
   Drafted,
 
   /// <summary>A person approved the draft; the ticket can be planned.</summary>
@@ -34,7 +34,10 @@ public class Refinement
   /// <summary>Holdout set: one Gherkin <c>.feature</c> file per rule.</summary>
   public List<HiddenScenario> HiddenScenarios { get; set; } = [];
 
-  /// <summary>Repository paths suggested by the impact analysis.</summary>
+  /// <summary>
+  /// Repository paths of the former plan step. Only older refinements have them; since
+  /// ADR-0048 the Plan station's tasks name the files.
+  /// </summary>
   public List<string> ImpactFiles { get; set; } = [];
 
   /// <summary>Agent-sized sub-tasks.</summary>
@@ -150,6 +153,8 @@ public enum RefinementStep
   Why,
   Rules,
   Examples,
+
+  /// <summary>No longer asked (ADR-0048); a refinement saved here finishes with its next answer.</summary>
   Plan,
 
   /// <summary>All answers are in; the draft can be edited and approved.</summary>

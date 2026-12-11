@@ -42,3 +42,10 @@ Feature: Implementation plan and plan review
     And the scheduler ticks
     Then the run's bundle holds plan.md with "## Task 1: Lower the effective target between 22:00 and 06:00"
     And the run's prompt holds the plan as untrusted data
+    And the run's impact files are the files of the plan's tasks, each once
+
+  Scenario: Research finds the files; the refinement names none
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    Then the planning agent was given no impact files
+    And every task of the plan names its files

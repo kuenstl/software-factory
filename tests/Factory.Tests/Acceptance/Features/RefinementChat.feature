@@ -1,7 +1,7 @@
 @REQ-002
 Feature: Refinement chat
   The agent grills the developer about a ticket step by step, then drafts a
-  spec, hidden scenarios, impact files and sub-tasks. On approval the spec
+  spec, hidden scenarios and sub-tasks. On approval the spec
   goes to Jira; the hidden scenarios stay in the orchestrator.
 
   Scenario: The agent asks before it drafts
@@ -14,7 +14,7 @@ Feature: Refinement chat
     Given the factory runs in demo mode
     When I start refining ACME-101
     And I accept every proposal until the draft is ready
-    Then the draft has a spec, 2 hidden feature files, impact files and 2 sub-tasks
+    Then the draft has a spec, 2 hidden feature files and 2 sub-tasks
     And the Definition of Ready holds
     When I approve the draft
     Then Jira has a comment on ACME-101 with the spec and the sub-tasks
@@ -35,10 +35,18 @@ Feature: Refinement chat
   Scenario: A draft that misses the Definition of Ready cannot be approved
     Given the factory runs in demo mode
     When I start refining ACME-101
+    And I accept every proposal until the rules
+    And I move on
     And I accept every proposal until the draft is ready
-    And I remove every impact file
-    Then approving is refused because "At least one impact file" is missing
+    Then approving is refused because "Every open question is answered" is missing
     And Jira has no new comment on ACME-101
+
+  Scenario: The refinement ends with the examples and asks for no files
+    Given the factory runs in demo mode
+    When I start refining ACME-102
+    And I accept every proposal until the draft is ready
+    Then no question asked for files
+    And the Definition of Ready does not ask for impact files
 
   Scenario: Instructions inside the ticket do not steer the agent
     Given the factory runs in demo mode

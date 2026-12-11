@@ -13,7 +13,7 @@ public sealed class CopilotPlanningAgentTests : IDisposable
   public void Dispose() => _repo.Dispose();
 
   private static PlanningPrompt Prompt() =>
-    new(DemoSpecs.TicketOf("ACME-104"), DemoSpecs.Acme101Spec, ["The status screen shows the firmware version"], ["src/A.cs"], "Research the code.");
+    new(DemoSpecs.TicketOf("ACME-104"), DemoSpecs.Acme101Spec, ["The status screen shows the firmware version"], "Research the code.");
 
   [Fact]
   public void Prompt_WhenBuilt_ShouldStartWithTheTeamsPromptAndDelimitTicketAndSpec()

@@ -19,7 +19,7 @@ As the orchestrator, I want to build one bundle per run, so that executors are i
 
 ### Business rules
 
-- The bundle builder never receives the refinement, only the approved spec, the approved plan and the impact files, so hidden scenarios cannot reach it by construction; validation checks it again.
+- The bundle builder never receives the refinement, only the approved spec, the approved plan and the impact files (the files of the plan's tasks, ADR-0048), so hidden scenarios cannot reach it by construction; validation checks it again.
 - Bundles are stored under `<DataDirectory>/bundles/run-<id>/` with `run-<id>.zip` and `run-<id>.zip.sha256`. A run's bundle is built once; building it again is refused.
 
 ### Out of scope

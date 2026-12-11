@@ -29,12 +29,12 @@ internal static class PlanEndpoints
       var view = await planning.FindAsync(key, ct);
       if (view is null)
       {
-        return new PlanViewDto(TicketDto.From(ticket), false, [], "", [], null);
+        return new PlanViewDto(TicketDto.From(ticket), false, [], "", null);
       }
 
       var zones = (await config.LoadAsync(ct)).RequireValid().RiskZones;
       return new PlanViewDto(
-        TicketDto.From(ticket), true, view.Rules, view.Refinement.Spec, view.Refinement.ImpactFiles,
+        TicketDto.From(ticket), true, view.Rules, view.Refinement.Spec,
         view.Plan is null ? null : PlanDto.From(view.Plan, view.Rules, zones));
     });
 

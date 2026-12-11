@@ -178,6 +178,6 @@ public sealed class RefinementContextServiceTests : IDisposable
     var draft = await DraftAsync(Service, await Service.StartNewFeatureAsync("Frost protection", "", DemoHarness.User));
     await Service.ApproveAsync(draft.Id, DemoHarness.User);
 
-    await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(draft.Id, "x", draft.ImpactFiles, draft.SubTasks));
+    await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(draft.Id, "x", draft.SubTasks));
   }
 }

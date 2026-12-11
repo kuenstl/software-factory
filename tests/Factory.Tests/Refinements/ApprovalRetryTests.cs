@@ -63,7 +63,7 @@ public sealed class ApprovalRetryTests
     using var _ = app;
     await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApproveAsync(draft.Id, "dev"));
 
-    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => service.UpdateDraftAsync(draft.Id, "changed", draft.ImpactFiles, draft.SubTasks));
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => service.UpdateDraftAsync(draft.Id, "changed", draft.SubTasks));
 
     Assert.Contains("approve again", refused.Message);
   }

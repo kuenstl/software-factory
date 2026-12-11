@@ -211,7 +211,7 @@ public sealed class PlanningService(
   {
     var path = Path.Combine(config.Directory, "planning", step);
     var instructions = File.Exists(path) ? await File.ReadAllTextAsync(path, ct) : "";
-    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Name).ToList(), refinement.ImpactFiles, instructions);
+    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Name).ToList(), instructions);
   }
 
   private static List<string> Questions(IEnumerable<string> questions) =>

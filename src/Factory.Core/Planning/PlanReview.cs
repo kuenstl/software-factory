@@ -46,6 +46,13 @@ public static class PlanReview
       .Max();
 
   /// <summary>The approved plan as the context bundle's <c>plan.md</c> (REQ-034 AC9).</summary>
+  /// <summary>
+  /// The files of the plan's tasks, each once, in task order: the bundle's <c>impact-files.txt</c>
+  /// (REQ-034 AC9, ADR-0048).
+  /// </summary>
+  public static IReadOnlyList<string> Files(ImplementationPlan plan) =>
+    plan.Tasks.SelectMany(t => t.Files).Select(f => f.Trim()).Where(f => f.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+
   public static string Markdown(ImplementationPlan plan, IReadOnlyList<string> rules, IReadOnlyList<RiskZone> zones)
   {
     var text = new StringBuilder();

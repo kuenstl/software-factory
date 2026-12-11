@@ -40,7 +40,7 @@ public sealed class RefinementServiceTests : IDisposable
   {
     var refinement = await Service.StartAsync("ACME-101", DemoHarness.User);
 
-    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(refinement.Id, "spec", [], []));
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(refinement.Id, "spec", []));
 
     Assert.Equal("Only a draft can be edited.", refused.Message);
   }
@@ -50,7 +50,7 @@ public sealed class RefinementServiceTests : IDisposable
   {
     var draft = await DraftAsync("ACME-101");
 
-    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(draft.Id, draft.Spec, draft.ImpactFiles, draft.SubTasks.Take(1).ToList()));
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.UpdateDraftAsync(draft.Id, draft.Spec, draft.SubTasks.Take(1).ToList()));
 
     Assert.StartsWith("There is one sub-task per rule", refused.Message);
   }

@@ -32,7 +32,7 @@ the value on standard input. Tokens are never put in `appsettings.json`. The orc
 ```
 factory/ ──FactoryConfigLoader──> FactoryConfig ─┐            (read for every bundle)
                                                  ├─BundleStore.Create─> bundles/run-<id>/ + .zip + .zip.sha256
-Ticket + approved spec + impact files ───────────┘   (build in staging, validate, store)
+Ticket + approved spec + plan's files ───────────┘   (build in staging, validate, store)
                                      hidden scenarios ──> only to the validator
 ```
 
