@@ -15,6 +15,6 @@ public sealed class BitbucketOptions : GitConnectorOptions
   /// <summary>Page size for list calls (Bitbucket's default is 25).</summary>
   public int PageSize { get; set; } = 100;
 
-  /// <summary>Bitbucket's HTTP access tokens go to git as bearer header (docs/api-notes.md).</summary>
+  /// <summary>Bitbucket's HTTP access tokens go to git as bearer header (docs/api-notes/bitbucket.md).</summary>
   public override string GitAuthorization(string token) => "Bearer " + token;
 }

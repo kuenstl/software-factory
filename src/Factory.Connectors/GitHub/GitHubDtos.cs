@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Factory.Connectors.GitHub;
 
-// Wire shapes of the GitHub REST API, only the fields the factory reads (docs/api-notes.md).
+// Wire shapes of the GitHub REST API, only the fields the factory reads (docs/api-notes/github.md).
 
 internal sealed record GitHubCommitRef(string Sha);
 

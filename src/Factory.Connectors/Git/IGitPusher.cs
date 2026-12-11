@@ -3,7 +3,7 @@ namespace Factory.Connectors.Git;
 /// <summary>
 /// Extension point: puts one commit with a patch on a new branch of a remote
 /// repository. Neither Bitbucket's nor GitHub's REST API creates a commit from a patch, so
-/// the orchestrator pushes with git (docs/api-notes.md).
+/// the orchestrator pushes with git (docs/api-notes/bitbucket.md).
 /// </summary>
 public interface IGitPusher
 {

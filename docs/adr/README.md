@@ -70,4 +70,5 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0056](0056-github-token-from-the-github-cli.md) | The GitHub token from the GitHub CLI's sign-in | Accepted |
 | [ADR-0057](0057-the-factory-window-opens-the-wizard-by-navigation.md) | The factory's window opens the wizard through an address the app catches | Accepted |
 | [ADR-0058](0058-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted |
+| [ADR-0059](0059-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted |
 <!-- END generated: adrIndex -->

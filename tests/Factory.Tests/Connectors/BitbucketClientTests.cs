@@ -7,7 +7,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Connectors;
 
-/// <summary>REQ-015: one recorded-response test per Bitbucket call (endpoints in docs/api-notes.md).</summary>
+/// <summary>REQ-015: one recorded-response test per Bitbucket call (endpoints in docs/api-notes/bitbucket.md).</summary>
 public class BitbucketClientTests
 {
   private const string Repo = "/rest/api/latest/projects/ACME/repos/thermostat";

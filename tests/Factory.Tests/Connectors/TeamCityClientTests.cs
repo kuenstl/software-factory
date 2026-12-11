@@ -6,7 +6,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Connectors;
 
-/// <summary>REQ-015: one recorded-response test per TeamCity call (endpoints in docs/api-notes.md).</summary>
+/// <summary>REQ-015: one recorded-response test per TeamCity call (endpoints in docs/api-notes/teamcity.md).</summary>
 public class TeamCityClientTests
 {
   private readonly RecordedHttp _http = new();

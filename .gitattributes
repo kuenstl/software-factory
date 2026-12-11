@@ -8,3 +8,4 @@ docs/adr/README.md merge=union
 docs/architecture/arc42/09-architecture-decisions.md merge=union
 docs/requirements/functional-requirements.md merge=union
 docs/requirements/traceability.md merge=union
+docs/api-notes.md merge=union

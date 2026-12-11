@@ -77,4 +77,5 @@ when they differ (QUAL-008).
 | [ADR-0056](../../adr/0056-github-token-from-the-github-cli.md) | The GitHub token from the GitHub CLI's sign-in | Accepted | 2026-12-11 |
 | [ADR-0057](../../adr/0057-the-factory-window-opens-the-wizard-by-navigation.md) | The factory's window opens the wizard through an address the app catches | Accepted | 2026-12-11 |
 | [ADR-0058](../../adr/0058-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted | 2026-12-11 |
+| [ADR-0059](../../adr/0059-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted | 2026-12-11 |
 <!-- END generated: adrLog -->

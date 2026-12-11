@@ -7,8 +7,8 @@
 //   node tools/docs/docs.mjs new req "Title" create the next requirement from the template
 //
 // The ADR and requirement files are the only source. The index tables in
-// docs/adr/README.md, arc42 §9, functional-requirements.md and the functional part of
-// traceability.md sit between BEGIN/END generated markers and are never edited by hand,
+// docs/adr/README.md, arc42 §9, functional-requirements.md, the functional part of
+// traceability.md and the list in api-notes.md sit between BEGIN/END generated markers and are never edited by hand,
 // so two branches that add an ADR or a requirement touch different files only.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -23,6 +23,7 @@ const targets = {
   adrLog: path.join(root, 'docs', 'architecture', 'arc42', '09-architecture-decisions.md'),
   reqIndex: path.join(root, 'docs', 'requirements', 'functional-requirements.md'),
   trace: path.join(root, 'docs', 'requirements', 'traceability.md'),
+  apiNotes: path.join(root, 'docs', 'api-notes.md'),
 };
 const begin = (name) => `<!-- BEGIN generated: ${name} (node tools/docs/docs.mjs generate) -->`;
 const end = (name) => `<!-- END generated: ${name} -->`;
@@ -52,7 +53,17 @@ function requirements() {
   });
 }
 
+function apiNotes() {
+  const dir = path.join(root, 'docs', 'api-notes');
+  return readdirSync(dir).filter((f) => f.endsWith('.md')).sort().map((file) => {
+    const title = read(path.join(dir, file)).match(/^# (.+)$/m)?.[1].trim();
+    if (!title) throw new Error(`api-notes/${file}: no "# Title" heading`);
+    return { file, title };
+  });
+}
+
 const tables = {
+  apiNotes: () => ['| Notes | File |', '| --- | --- |', ...apiNotes().map((n) => `| ${n.title} | [${n.file}](api-notes/${n.file}) |`)],
   adrIndex: () => [
     '| ADR | Title | Status |', '| --- | --- | --- |',
     ...adrs().map((a) => `| [ADR-${a.id}](${a.file}) | ${a.title} | ${a.status} |`),

@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Factory.Connectors.Jira;
 
 // Wire shapes of Jira DC REST API 2, only the fields the factory reads.
-// Sources: Jira Software DC 11.2 OpenAPI spec and REST reference 9.12 (docs/api-notes.md).
+// Sources: Jira Software DC 11.2 OpenAPI spec and REST reference 9.12 (docs/api-notes/jira.md).
 
 internal sealed record JiraSearchResult(int StartAt, int MaxResults, int Total, List<JiraIssue> Issues);
 

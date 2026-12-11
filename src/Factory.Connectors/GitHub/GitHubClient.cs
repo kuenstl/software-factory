@@ -7,7 +7,7 @@ namespace Factory.Connectors.GitHub;
 
 /// <summary>
 /// GitHub (github.com or Enterprise Server) over the REST API plus git for pushing (REQ-032). Every
-/// endpoint is listed in docs/api-notes.md. A <see cref="RepositoryRef"/> is owner and repository name.
+/// endpoint is listed in docs/api-notes/github.md. A <see cref="RepositoryRef"/> is owner and repository name.
 /// REST calls carry the token as bearer token (added by <see cref="BearerTokenHandler"/>); pushes hand
 /// the same token to <see cref="IGitPusher"/>.
 /// </summary>

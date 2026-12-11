@@ -5,7 +5,7 @@ namespace Factory.Executors.BuildAgent;
 /// <summary>
 /// The Copilot CLI command line of a headless run on a build agent (REQ-014 AC2).
 /// Verified against Copilot CLI 1.0.112 (<c>copilot --help</c>, <c>copilot help permissions</c>,
-/// <c>copilot help environment</c>; docs/api-notes.md).
+/// <c>copilot help environment</c>; docs/api-notes/copilot-cli.md).
 /// </summary>
 public static class CopilotCli
 {

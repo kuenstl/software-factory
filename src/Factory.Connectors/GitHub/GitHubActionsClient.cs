@@ -7,7 +7,7 @@ namespace Factory.Connectors.GitHub;
 
 /// <summary>
 /// GitHub Actions as the build server of the build-agent executor (REQ-033), over the REST API.
-/// Every endpoint is listed in docs/api-notes.md. A build is a workflow run of <paramref name="repo"/>;
+/// Every endpoint is listed in docs/api-notes/github-actions.md. A build is a workflow run of <paramref name="repo"/>;
 /// the build type is the workflow file name (e.g. <c>factory-ai-run.yml</c>, from
 /// github-actions/factory-ai-run.yml). Parameters become <c>workflow_dispatch</c> inputs with
 /// <c>.</c> replaced by <c>_</c>. Each artifact is a zip; its files are listed as
@@ -107,7 +107,7 @@ public sealed class GitHubActionsClient(HttpClient http, GitHubOptions options, 
   }
 
   // The download answers with a redirect to a short-lived URL; HttpClient follows it and drops the
-  // Authorization header on the way (docs/api-notes.md), so the token never reaches the storage host.
+  // Authorization header on the way (docs/api-notes/github-actions.md), so the token never reaches the storage host.
   private async Task ReadZipAsync(GitHubArtifact artifact, Dictionary<string, byte[]> files, CancellationToken ct)
   {
     var request = Request(HttpMethod.Get, $"{RepoPath}/actions/artifacts/{artifact.Id}/zip", accept: "*/*");
@@ -125,7 +125,7 @@ public sealed class GitHubActionsClient(HttpClient http, GitHubOptions options, 
 
   private static Build ToBuild(GitHubWorkflowRun run)
   {
-    // status: queued, requested, waiting, pending, in_progress, completed (docs/api-notes.md).
+    // status: queued, requested, waiting, pending, in_progress, completed (docs/api-notes/github-actions.md).
     var state = run.Status switch
     {
       "completed" => BuildState.Finished,

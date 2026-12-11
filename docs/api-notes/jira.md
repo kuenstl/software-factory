@@ -1,0 +1,44 @@
+# Jira Data Center — REST API 2 (`JiraClient`)
+
+Auth: personal access token as `Authorization: Bearer <token>`, Jira 8.14 and
+later ("you have to pass it as a bearer token in the Authorization header").
+
+| Port method | Call | Verified | Documentation |
+| --- | --- | --- | --- |
+| `ListIssuesAsync` | `GET /rest/api/2/search?jql=…&startAt=…&maxResults=…&fields=…` → `{startAt, maxResults, total, issues[{id, key, fields}]}`; 400 on bad JQL. Paged until `startAt >= total`. | spec `search_1` | [9.12 #api/2/search-search](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/search-search) |
+| `GetIssueAsync` | `GET /rest/api/2/issue/{key}?fields=…` → `{id, key, fields}`; 404 → `null` | spec `getIssue` | [9.12 #api/2/issue-getIssue](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-getIssue) |
+| `GetIssueAsync` (comments) | `GET /rest/api/2/issue/{key}/comment?startAt=…&maxResults=…` → `{startAt, maxResults, total, comments[CommentJsonBean]}` | spec `CommentsWithPaginationJsonBean` | [9.12 #api/2/issue-getComments](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-getComments) |
+| `AddCommentAsync` | `POST /rest/api/2/issue/{key}/comment` body `{"body": …}` → 201 `CommentJsonBean{id, author{name, displayName}, body, created}` | spec `addComment` | [9.12 #api/2/issue-addComment](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-addComment) |
+| `CreateSubTaskAsync` | `POST /rest/api/2/issue` body `{fields:{project:{key}, parent:{key}, summary, description, issuetype:{name}}}` → 201 `{id, key, self}`; then `GetIssueAsync(key)` | spec `createIssue` ("the issueType field must correspond to a sub-task issue type … you must provide a parent field … containing the id or key of the parent issue") | [9.12 #api/2/issue-createIssue](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-createIssue) |
+| `CreateIssueAsync` (REQ-037) | `POST /rest/api/2/issue` body `{fields:{project:{key}, summary, description, issuetype:{name}}}` → 201 `{id, key, self}`; then `GetIssueAsync(key)` | spec `createIssue`, the same call without `parent` | [9.12 #api/2/issue-createIssue](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-createIssue) |
+
+Field shapes used: `summary`, `description` (string), `status` (StatusJsonBean,
+`name`), `issuetype` (IssueTypeJsonBean, `name`, `subtask`). Timestamps look
+like `2012-07-06T18:30:00.000+0000` (CommentJsonBean example). Error bodies:
+`{"errorMessages": [...], "errors": {field: message}}`.
+
+Decisions and gaps:
+- **Comments come from the comment resource**, not from `fields.comment`: the
+  9.12 example shows `fields.comment` as an array, while Jira returns an object
+  with `comments[]`; the comment resource's shape is defined in the spec.
+- **UNVERIFIED:** the read shape of `fields.parent` (`{id, key}`) is not shown
+  in the docs; `JiraClient` reads `parent.key`.
+- **Acceptance criteria** are not a standard field. `Factory:Jira:AcceptanceCriteriaField`
+  names a custom text field (one criterion per line; `*`, `-`, `#`, `1.` markers are stripped).
+- The sub-task issue type name is configurable (`Factory:Jira:SubTaskIssueType`, default `Sub-task`);
+  so is the type of a new feature's issue (`Factory:Jira:FeatureIssueType`, default `Story`). The
+  project key is checked against `^[A-Z][A-Z0-9_]*$` before the create call.
+- The search is `project = "KEY" ORDER BY key ASC`; the key must match
+  `^[A-Z][A-Z0-9_]*$`, so nothing can be injected into the JQL.
+
+## Jira PAT expiry (for milestone 9)
+
+The PAT page documents `/rest/pat/latest/tokens` for creating and listing tokens; the health page's expiry warning can build on it. Not yet checked in detail.
+
+## Sources
+
+| System | Document (version) | Link |
+| --- | --- | --- |
+| Jira DC | OpenAPI spec, Jira Software Data Center 11.2.1 (includes the platform `/rest/api/2` resources) | https://developer.atlassian.com/server/jira/platform/jira_software_dc_11002_swagger.v3.json |
+| Jira DC | REST reference 9.12.0 (examples of issue JSON) | https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/ |
+| Jira DC | Personal access tokens | https://confluence.atlassian.com/enterprise/using-personal-access-tokens-1026032365.html |

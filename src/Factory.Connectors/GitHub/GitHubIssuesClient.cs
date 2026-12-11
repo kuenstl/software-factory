@@ -5,7 +5,7 @@ namespace Factory.Connectors.GitHub;
 
 /// <summary>
 /// Reads GitHub issues as refinement context (REQ-037) over the REST API; read-only. The token is the
-/// orchestrator's GitHub token (<see cref="BearerTokenHandler"/>). Endpoints in docs/api-notes.md.
+/// orchestrator's GitHub token (<see cref="BearerTokenHandler"/>). Endpoints in docs/api-notes/github.md.
 /// </summary>
 public sealed class GitHubIssuesClient(HttpClient http, GitHubOptions options) : IGitHubIssues
 {

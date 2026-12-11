@@ -5,7 +5,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Connectors;
 
-/// <summary>REQ-037: GitHub issues as refinement context, one recorded-response test per call (docs/api-notes.md).</summary>
+/// <summary>REQ-037: GitHub issues as refinement context, one recorded-response test per call (docs/api-notes/github.md).</summary>
 public class GitHubIssuesClientTests
 {
   private const string Repo = "/repos/acme/thermostat";

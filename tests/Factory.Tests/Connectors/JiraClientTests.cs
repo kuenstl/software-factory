@@ -6,7 +6,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Connectors;
 
-/// <summary>REQ-015: one recorded-response test per Jira call (endpoints in docs/api-notes.md).</summary>
+/// <summary>REQ-015: one recorded-response test per Jira call (endpoints in docs/api-notes/jira.md).</summary>
 public class JiraClientTests
 {
   private const string Fields = "summary,description,status,issuetype,parent,customfield_10200";

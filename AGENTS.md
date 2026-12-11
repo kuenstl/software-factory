@@ -31,7 +31,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `src/Factory.Persistence` | EF Core + SQLite, migrations, audit log. |
 | `src/Factory.Connectors` | Jira or GitHub Issues (`Factory:IssueTracker`, ADR-0055), Bitbucket or GitHub (`Factory:SourceControl`), TeamCity or GitHub Actions (`Factory:BuildServer`, ADR-0034, ADR-0035) REST clients, git pusher and mirror (`Git/`) and in-memory fakes (`Fakes/`, `DemoData`). Port contracts in `tests/.../Connectors/Contracts/`. |
 | `src/Factory.Executors` | Executors (`Fake/`, `Copilot/`, `BuildAgent/` for TeamCity or GitHub Actions). Never references Connectors. Manual Copilot check: `tools/Factory.CopilotCheck` (docs/copilot-executor.md). |
-| `src/Factory.Web` | JSON API (`Api/`, REQ-019), serves the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028), no pages of its own; composition root (`Hosting/FactoryServiceCollectionExtensions.cs`). Writes need the `X-Factory-Request` header. |
+| `src/Factory.Web` | JSON API (`Api/`, REQ-019), serves the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028), no pages of its own; composition root (`Hosting/FactoryServiceCollectionExtensions.cs` and one partial file per part, ADR-0059). Writes need the `X-Factory-Request` header. |
 | `ui` | The factory's only UI (SvelteKit 3, TypeScript, REQ-020) over `/api`; styles and fonts in `src/styles`. Imports use `#lib/…`; text from tickets, PRs and diffs never through `{@html}`. |
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
 | `desktop/` | The Tauri desktop app (REQ-017, ADR-0038): `src-tauri/` (Rust), the start page and the first-run wizard in `dist/` (`setup.html`, ADR-0054), `scripts/build-backend.mjs` (backend as sidecar). Installers for Windows (NSIS) and Ubuntu (.deb, AppImage). |
@@ -44,12 +44,12 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
 | `PRODUCT.md`, `DESIGN.md` | Product truth and the UI's design system (light UI, Künstl green; ADR-0011). Read `DESIGN.md` before changing a page. |
 | `LICENSE`, `THIRD-PARTY-NOTICES.md` | MIT License (ADR-0036); every bundled third-party asset is listed with its license. `CONTRIBUTING.md`, `SECURITY.md` for contributors and reporters. |
-| `docs/` | [Brief](docs/IMPLEMENTATION.md), [desktop app and server hosting](docs/desktop-and-server.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture (arc42)](docs/architecture/arc42/), [API notes](docs/api-notes.md), [risks](docs/architecture/arc42/11-risks-and-technical-debt.md). |
+| `docs/` | [Brief](docs/IMPLEMENTATION.md), [desktop app and server hosting](docs/desktop-and-server.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture (arc42)](docs/architecture/arc42/), [API notes](docs/api-notes.md) (one file per system in `docs/api-notes/`), [risks](docs/architecture/arc42/11-risks-and-technical-debt.md). |
 
 ## Rules
 
 1. **Requirements first.** Every behaviour change names a `REQ-###` / `QUAL-###` from `docs/requirements/`. No ID, no change. Update the requirement and add a Gherkin scenario tagged `@REQ-###` before the code; its traceability fields live in the requirement file, then `node tools/docs/docs.mjs generate`.
-2. **Never invent APIs.** Verify Copilot SDK/CLI, Jira DC, Bitbucket DC and TeamCity calls against the package or official docs and record them in `docs/api-notes.md`. Mark anything unverified `// UNVERIFIED:`.
+2. **Never invent APIs.** Verify Copilot SDK/CLI, Jira DC, Bitbucket DC and TeamCity calls against the package or official docs and record them in `docs/api-notes/` (a new file per new API). Mark anything unverified `// UNVERIFIED:`.
 3. **Everything runs without customer systems.** Every external system has an interface in Core and an in-memory fake; demo mode wires all fakes and the FakeExecutor.
 4. **Only the orchestrator holds Jira, Bitbucket and TeamCity tokens.** Executors never receive them, never push. Do not weaken this for convenience.
 5. **Untrusted input.** Ticket text, PR comments and repository content enter prompts only as delimited data. Agents get no network or push tools.
