@@ -40,6 +40,8 @@ export interface Language {
   atTags?: boolean;
   /** Keywords count only as a line's first words, after any list marker (Gherkin and Markdown step words). */
   keywordsAtLineStart?: boolean;
+  /** A line `EARS (<pattern>): <sentence>` holds an EARS rule, highlighted as the chat shows it (REQ-038 AC8). */
+  earsLines?: boolean;
 }
 
 const words = (list: string) => new Set(list.split(/\s+/).filter(Boolean));
@@ -94,7 +96,7 @@ const LANGUAGES: Record<string, Language> = {
   yaml: { name: 'YAML', family: 'yaml', lineComments: ['#'], block: null, keywords: LITERALS, pascalTypes: false, commentAfterSpace: true, quotesOnlyBetweenWords: true },
   xml: { name: 'XML', family: 'xml', lineComments: [], block: ['<!--', '-->'], keywords: new Set(), pascalTypes: false },
   json: { name: 'JSON', family: 'json', lineComments: [], block: null, keywords: LITERALS, pascalTypes: false },
-  feature: code('Gherkin', GHERKIN, false, ['#'], null, { commentAfterSpace: true, atTags: true, keywordsAtLineStart: true }),
+  feature: code('Gherkin', GHERKIN, false, ['#'], null, { commentAfterSpace: true, atTags: true, keywordsAtLineStart: true, earsLines: true }),
   md: { name: 'Markdown', family: 'markdown', lineComments: [], block: null, keywords: SPEC_WORDS, pascalTypes: false, keywordsAtLineStart: true }
 };
 
@@ -166,9 +168,22 @@ function push(tokens: Token[], text: string, kind: TokenKind) {
 export function tokenizeLine(text: string, language: Language | null, state: LineState = START): { tokens: Token[]; state: LineState } {
   if (!language) return { tokens: text.length > 0 ? [{ text, kind: 'plain' }] : [], state };
   const tokens: Token[] = [];
+  const ears = language.earsLines && !state.inBlock ? /^(\s*)(EARS)(\s*\([^)]*\))?(:)(.*)$/.exec(text) : null;
+  if (ears) {
+    push(tokens, ears[1], 'plain');
+    push(tokens, ears[2], 'keyword');
+    push(tokens, ears[3] ?? '', 'comment');
+    push(tokens, ears[4], 'plain');
+    for (const token of highlightSentence(ears[5])) push(tokens, token.text, token.kind);
+    return { tokens, state };
+  }
+
   let { inBlock, inTag } = state;
   let i = 0;
   const atLineStart = (at: number) => text.slice(0, at).trim().length === 0;
+  /** In a spec line that states an EARS rule, a clause word right after a comma or semicolon also counts ("If …, then"). */
+  const earsClause = language.family === 'markdown' && /\bshall\b/i.test(text);
+  const afterComma = (at: number) => /[,;][ \t]*$/.test(text.slice(0, at));
   /** Whether only white space, a list marker and other keywords come before `at`. */
   const stepPosition = (at: number) =>
     !language.keywordsAtLineStart ||
@@ -216,7 +231,14 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
           : span
             ? [span[0], 'string']
             : word
-              ? [word[0], (language.keywords.has(word[0]) && stepPosition(i)) || word[0].toLowerCase() === 'shall' ? 'keyword' : 'plain']
+              ? [
+                  word[0],
+                  (language.keywords.has(word[0]) && stepPosition(i)) ||
+                  word[0].toLowerCase() === 'shall' ||
+                  (earsClause && CLAUSE_WORDS.has(word[0].toLowerCase()) && afterComma(i))
+                    ? 'keyword'
+                    : 'plain'
+                ]
               : [text[i], 'plain'];
       push(tokens, found, kind);
       i += found.length;

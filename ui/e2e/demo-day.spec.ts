@@ -67,6 +67,7 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await expect(page.locator('#hide-0-0')).not.toBeChecked();
   await page.locator('#rule-0 .feature summary').click();
   await expect(page.locator('#rule-0 .code-block .tok-keyword').first()).toHaveText('Feature');
+  await expect(page.locator('#rule-0 .code-block .tok-keyword').filter({ hasText: /^(EARS|While|shall)$/ })).toHaveText(['EARS', 'While', 'shall']);
   await expect(page.locator('#impact')).toHaveCount(0);
   await expect(approve).toBeDisabled();
   await expect(page.locator('#decisions li')).toHaveCount(1);

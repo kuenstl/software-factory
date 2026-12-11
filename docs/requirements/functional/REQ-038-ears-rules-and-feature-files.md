@@ -17,7 +17,7 @@ As a developer refining a ticket, I want every rule written as an EARS requireme
 5. The Definition of Ready also requires that every rule is written in EARS and that every rule keeps at least one visible example.
 6. The spec lists, for each rule, its EARS sentence, its pattern and its visible feature file, never an example. The Jira comment written on approval adds the visible feature files; it never contains a hidden example.
 7. A run's context bundle holds the visible feature files in `features/`. A `.feature` file anywhere else in the bundle, or any text of a hidden scenario, fails validation (REQ-011).
-8. Gherkin keywords (Feature, Scenario, Given, When, Then, And, But, tags and comments) and EARS keywords (When, While, If, then, Where, shall) are highlighted in the draft's feature files, in the chat, in the rules of the Plan page and in the spec section of the review board. Highlighting only colours text; nothing from a ticket or repository becomes markup (QUAL-004).
+8. Gherkin keywords (Feature, Scenario, Given, When, Then, And, But, tags and comments) and EARS keywords (When, While, If, then, Where, shall) are highlighted in the draft's feature files (the EARS line under `Feature:` included, wrapped rather than cut off), in the chat, in the rules of the Plan page and in the spec section of the review board, where a clause word after a comma counts in a line that says "shall" ("If …, then the … shall"). Highlighting only colours text; nothing from a ticket or repository becomes markup (QUAL-004).
 
 ### Business rules
 
