@@ -109,17 +109,29 @@ public static class FactoryServiceCollectionExtensions
         ClaudeRuntime.EffortOf(effort); // a misspelt effort stops the start, not the first run
       }
 
-      services.AddSingleton(new GuardedSecret(claude.ApiKeySecret));
       services.AddSingleton(claude);
-      services.AddSingleton<ClaudeRuntime>();
-      services.AddSingleton<IExecutor>(sp => new CopilotSdkExecutor(sp.GetRequiredService<ClaudeRuntime>(), claude, sp.GetRequiredService<TimeProvider>(), ClaudeRuntime.ExecutorName));
+      if (claude.Runtime == ClaudeRuntimeKind.ApiKey)
+      {
+        services.AddSingleton(new GuardedSecret(claude.ApiKeySecret));
+        services.AddSingleton<ClaudeRuntime>();
+      }
+      else
+      {
+        // The installed Claude CLI and its login (ADR-0060): no key of the factory's to guard.
+        services.AddSingleton<ClaudeCliRuntime>();
+      }
+
+      services.AddSingleton<IExecutor>(sp => new CopilotSdkExecutor(ClaudeAgent(sp), claude, sp.GetRequiredService<TimeProvider>(), ClaudeRuntime.ExecutorName));
     }
+
+    IAgentRuntime ClaudeAgent(IServiceProvider sp) =>
+      claude.Runtime == ClaudeRuntimeKind.ApiKey ? sp.GetRequiredService<ClaudeRuntime>() : sp.GetRequiredService<ClaudeCliRuntime>();
 
     // The refinement chat, the planning agent (REQ-034) and the review use one agent: Copilot when it is enabled, else Claude.
     if (copilot.Enabled || claude.Enabled)
     {
       AgentOptions chat = copilot.Enabled ? copilot : claude;
-      IAgentRuntime Runtime(IServiceProvider sp) => copilot.Enabled ? sp.GetRequiredService<CopilotSdkRuntime>() : sp.GetRequiredService<ClaudeRuntime>();
+      IAgentRuntime Runtime(IServiceProvider sp) => copilot.Enabled ? sp.GetRequiredService<CopilotSdkRuntime>() : ClaudeAgent(sp);
       services.AddSingleton<IRefinementAgent>(sp => new CopilotRefinementAgent(Runtime(sp), chat, sourceRepository));
       services.AddSingleton<IPlanningAgent>(sp => new CopilotPlanningAgent(Runtime(sp), chat, sourceRepository));
       services.AddSingleton<IHunkReviewer>(sp => new CopilotHunkReviewer(Runtime(sp), chat, sourceRepository));

@@ -25,6 +25,9 @@ public sealed class SetupMachine : IDisposable
     Arguments["Factory:DataDirectory"] = _data.Path;
   }
 
+  /// <summary>The command-line tools <c>setup check</c> finds; <c>null</c> looks for none.</summary>
+  public AgentDetection? Detection { get; set; }
+
   public string DataDirectory => _data.Path;
 
   public string SettingsFile => Path.Combine(_data.Path, UserSettings.FileName);
@@ -44,7 +47,7 @@ public sealed class SetupMachine : IDisposable
   {
     var output = new StringWriter();
     var error = new StringWriter();
-    var exit = await SetupCommand.RunAsync(words, Configuration(), RepositoryRoot.Combine("src", "Factory.Web"), null, new StringReader(input), output, error);
+    var exit = await SetupCommand.RunAsync(words, Configuration(), RepositoryRoot.Combine("src", "Factory.Web"), null, new StringReader(input), output, error, Detection);
     return (exit, output.ToString(), error.ToString());
   }
 

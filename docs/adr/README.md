@@ -65,3 +65,5 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0056](0056-github-token-from-the-github-cli.md) | The GitHub token from the GitHub CLI's sign-in | Accepted |
 | [ADR-0057](0057-the-factory-window-opens-the-wizard-by-navigation.md) | The factory's window opens the wizard through an address the app catches | Accepted |
 | [ADR-0058](0058-new-feature-starts-in-the-chat.md) | A new feature starts in the chat, and the agent names it from its goal | Accepted |
+| [ADR-0059](0059-first-run-wizard-asks-for-repository-urls-and-local-agent-logins.md) | The first-run wizard asks for repository addresses and uses the local agents' logins | Accepted |
+| [ADR-0060](0060-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted |

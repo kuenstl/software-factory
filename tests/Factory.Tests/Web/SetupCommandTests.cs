@@ -153,4 +153,66 @@ public sealed class SetupCommandTests : IDisposable
 
     Assert.Equal("Demo", configuration["Factory:Mode"]);
   }
+
+  [Fact]
+  public void Expand_WhenAGitHubAddressIsGiven_ShouldDefaultTheIssuesAndTheBuildsToGitHub()
+  {
+    var s = SetupCommand.Expand(new SetupSettings(RepositoryUrl: "https://github.example.test/team/shop"));
+
+    Assert.Equal(
+      ("GitHub", "team", "shop", "https://github.example.test/api/v3", "https://github.example.test", "GitHubIssues", "GitHubActions", ""),
+      (s.SourceControl, s.RepositoryOwner, s.RepositoryName, s.GitHubBaseUrl, s.GitHubGitUrl, s.IssueTracker, s.BuildServer, s.BitbucketBaseUrl));
+  }
+
+  [Fact]
+  public void Expand_WhenAFieldIsGivenToo_ShouldKeepTheFieldOverTheAddress()
+  {
+    var s = SetupCommand.Expand(new SetupSettings(RepositoryUrl: "https://github.com/team/shop", IssueTracker: "Jira", BuildServer: "TeamCity", RepositoryName: "other"));
+
+    Assert.Equal(("Jira", "TeamCity", "other", ""), (s.IssueTracker, s.BuildServer, s.RepositoryName, s.GitHubGitUrl));
+  }
+
+  [Fact]
+  public void Expand_WhenBitbucketCodeHasGitHubIssues_ShouldKeepTheGitHubAddressesForTheIssues()
+  {
+    var s = SetupCommand.Expand(new SetupSettings(RepositoryUrl: "https://bitbucket.example.test/scm/SHOP/webshop.git", IssueRepositoryUrl: "https://github.com/team/tickets"));
+
+    Assert.Equal(
+      ("Bitbucket", "SHOP", "webshop", "https://bitbucket.example.test", "GitHubIssues", "team", "tickets", "https://api.github.com", "TeamCity"),
+      (s.SourceControl, s.RepositoryOwner, s.RepositoryName, s.BitbucketBaseUrl, s.IssueTracker, s.IssueRepositoryOwner, s.IssueRepositoryName, s.GitHubBaseUrl, s.BuildServer));
+  }
+
+  [Fact]
+  public void Expand_WhenBitbucketCodeHasJira_ShouldClearTheGitHubAddresses()
+  {
+    var s = SetupCommand.Expand(new SetupSettings(RepositoryUrl: "https://bitbucket.example.test/scm/SHOP/webshop.git"));
+
+    Assert.Equal(("Jira", "", ""), (s.IssueTracker, s.GitHubBaseUrl, s.GitHubGitUrl));
+  }
+
+  [Fact]
+  public void Expand_WhenNoAddressIsGiven_ShouldChangeNothing()
+  {
+    var given = new SetupSettings(Mode: "Demo", JiraBaseUrl: "https://jira.example.test");
+
+    Assert.Equal(given, SetupCommand.Expand(given));
+  }
+
+  [Fact]
+  public async Task SaveAsync_WhenTheAgentsAreChosen_ShouldWriteTheCliPathsAndTheClaudeRuntime()
+  {
+    var problems = await SetupCommand.SaveAsync("""{ "executor": "claude", "claudeRuntime": "Cli", "claudeCliPath": "/usr/bin/claude", "copilotCliPath": "/usr/bin/copilot" }""", _machine.SettingsFile);
+
+    Assert.Empty(problems);
+    var executors = JsonNode.Parse(await File.ReadAllTextAsync(_machine.SettingsFile))!["Factory"]!["Executors"]!;
+    Assert.Equal(("Cli", "/usr/bin/claude", "/usr/bin/copilot"), ((string?)executors["Claude"]!["Runtime"], (string?)executors["Claude"]!["CliPath"], (string?)executors["CopilotSdk"]!["CliPath"]));
+  }
+
+  [Fact]
+  public void Validate_WhenTheClaudeRuntimeIsUnknown_ShouldNameIt()
+  {
+    var problems = SetupCommand.Validate(new SetupSettings(ClaudeRuntime: "Sdk"));
+
+    Assert.StartsWith("claudeRuntime must be Cli or ApiKey", Assert.Single(problems));
+  }
 }

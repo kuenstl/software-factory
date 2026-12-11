@@ -1,0 +1,254 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Factory.Core.Secrets;
+using Factory.Executors.Copilot;
+
+namespace Factory.Executors.Claude;
+
+/// <summary>
+/// The agent runtime backed by the installed Claude CLI (ADR-0060): <c>claude -p</c> in the run's
+/// workspace, with the login the CLI already holds, so the factory stores no Anthropic API key. The
+/// CLI runs its own tools, but the factory decides every one of them: the CLI asks over its
+/// stream-json channel before it uses a tool (<c>--permission-prompt-tool stdio</c>), the runtime maps
+/// the request onto a <see cref="ToolRequest"/> and answers with <see cref="IAgentHost.Decide"/>'s
+/// verdict. A tool use the CLI did not ask about is decided after the fact, and a denied one stops the
+/// session (fail closed).
+/// </summary>
+/// <remarks>
+/// UNVERIFIED: the stream-json events, the permission prompt protocol (<c>control_request</c> of subtype
+/// <c>can_use_tool</c> and its <c>control_response</c>) and <c>--permission-mode manual</c> follow the
+/// documented Claude Code SDK protocol and <c>claude --help</c> of 2.1.345, but need a signed-in CLI to be
+/// tried; the tests drive the loop over recorded lines (docs/api-notes.md).
+/// The CLI runs with the orchestrator's secrets removed (<see cref="ChildEnvironment"/>), also
+/// <c>ANTHROPIC_API_KEY</c> and <c>CLAUDE_CODE_OAUTH_TOKEN</c>: only the login of <c>claude auth login</c> counts.
+/// </remarks>
+public sealed class ClaudeCliRuntime : IAgentRuntime
+{
+  /// <summary>The CLI's tools a session may use; web, agent and MCP tools are left out.</summary>
+  internal const string Tools = "Read,Write,Edit,MultiEdit,Glob,Grep,LS,Bash";
+
+  private readonly ClaudeOptions _options;
+
+  public ClaudeCliRuntime(ClaudeOptions options) => _options = options;
+
+  public async Task RunAsync(AgentRequest request, IAgentHost host, CancellationToken ct)
+  {
+    var start = new ProcessStartInfo(_options.CliPath is { Length: > 0 } path ? path : "claude")
+    {
+      WorkingDirectory = request.WorkspacePath,
+      RedirectStandardInput = true,
+      RedirectStandardOutput = true,
+      RedirectStandardError = true,
+      UseShellExecute = false,
+    };
+    foreach (var argument in Arguments(_options, request.Model))
+    {
+      start.ArgumentList.Add(argument);
+    }
+
+    ChildEnvironment.Scrub(start.Environment);
+    using var process = Process.Start(start) ?? throw new InvalidOperationException($"{start.FileName} could not be started");
+    _ = process.StandardError.ReadToEndAsync(CancellationToken.None); // drained so a full pipe never blocks the CLI
+    await using var cancellation = ct.Register(() => Stop(process));
+    try
+    {
+      await RunSessionAsync(request, host, process.StandardInput, process.StandardOutput, ct);
+    }
+    catch
+    {
+      Stop(process);
+      throw;
+    }
+
+    process.StandardInput.Close();
+    await process.WaitForExitAsync(CancellationToken.None);
+  }
+
+  /// <summary>The CLI's arguments: headless, streaming, asking the factory about every tool, without project settings or MCP servers.</summary>
+  internal static IReadOnlyList<string> Arguments(ClaudeOptions options, string? model)
+  {
+    List<string> arguments =
+    [
+      "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+      "--permission-mode", "manual", "--permission-prompt-tool", "stdio",
+      // The workspace is a repository: its .claude folder is untrusted and never read; the user's own settings and login are.
+      "--setting-sources", "user", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+      "--tools", Tools,
+    ];
+    if ((model ?? options.Model) is { Length: > 0 } chosen)
+    {
+      arguments.AddRange(["--model", chosen]);
+    }
+
+    if (options.Effort is { Length: > 0 } effort)
+    {
+      arguments.AddRange(["--effort", effort]);
+    }
+
+    return arguments;
+  }
+
+  /// <summary>
+  /// The conversation over the CLI's streams: sends the prompt, answers permission prompts, records what
+  /// Claude says and ends with the CLI's <c>result</c>.
+  /// </summary>
+  internal static async Task RunSessionAsync(AgentRequest request, IAgentHost host, TextWriter toCli, TextReader fromCli, CancellationToken ct)
+  {
+    await SendAsync(toCli, new JsonObject { ["type"] = "user", ["message"] = new JsonObject { ["role"] = "user", ["content"] = request.Prompt } });
+    var asked = new HashSet<string>(StringComparer.Ordinal);
+    while (await fromCli.ReadLineAsync(ct) is { } line)
+    {
+      if (string.IsNullOrWhiteSpace(line))
+      {
+        continue;
+      }
+
+      JsonNode? message;
+      try
+      {
+        message = JsonNode.Parse(line);
+      }
+      catch (JsonException)
+      {
+        host.Record("cli", line);
+        continue;
+      }
+
+      switch ((string?)message?["type"])
+      {
+        case "control_request":
+          await AnswerAsync(message!, host, toCli, asked);
+          break;
+        case "assistant":
+          Handle(message!, host, asked);
+          break;
+        case "result":
+          Finish(message!, host);
+          return;
+      }
+    }
+
+    throw new InvalidOperationException("The Claude CLI ended without a result; is it signed in (claude auth login)?");
+  }
+
+  private static async Task AnswerAsync(JsonNode message, IAgentHost host, TextWriter toCli, HashSet<string> asked)
+  {
+    var id = (string?)message["request_id"];
+    var request = message["request"];
+    object response;
+    if ((string?)request?["subtype"] != "can_use_tool")
+    {
+      response = new JsonObject { ["subtype"] = "error", ["request_id"] = id, ["error"] = "unsupported request" };
+    }
+    else
+    {
+      var name = (string?)request["tool_name"] ?? "";
+      var input = request["input"] as JsonObject ?? [];
+      if ((string?)request["tool_use_id"] is { } toolUse)
+      {
+        asked.Add(toolUse);
+      }
+
+      host.Record("tool-start", name);
+      var (toolRequest, problem) = ToRequest(name, input);
+      var decision = toolRequest is null ? ToolDecision.Deny(problem!) : host.Decide(toolRequest);
+      response = new JsonObject
+      {
+        ["subtype"] = "success",
+        ["request_id"] = id,
+        ["response"] = decision.Allowed
+          ? new JsonObject { ["behavior"] = "allow", ["updatedInput"] = input.DeepClone() }
+          : new JsonObject { ["behavior"] = "deny", ["message"] = "Denied by the factory's tool policy: " + decision.Reason },
+      };
+    }
+
+    await SendAsync(toCli, new JsonObject { ["type"] = "control_response", ["response"] = (JsonNode)response });
+  }
+
+  // Text goes to the trajectory. A tool use the CLI never asked about (it allowed it itself) is decided now; a denied one ends the session.
+  private static void Handle(JsonNode message, IAgentHost host, HashSet<string> asked)
+  {
+    if (message["message"]?["content"] is not JsonArray content)
+    {
+      return;
+    }
+
+    foreach (var block in content)
+    {
+      switch ((string?)block?["type"])
+      {
+        case "text":
+          host.Record("assistant", (string?)block!["text"] ?? "");
+          break;
+        case "tool_use" when !asked.Contains((string?)block!["id"] ?? ""):
+          var name = (string?)block["name"] ?? "";
+          var (toolRequest, problem) = ToRequest(name, block["input"] as JsonObject ?? []);
+          var decision = toolRequest is null ? ToolDecision.Deny(problem!) : host.Decide(toolRequest);
+          if (!decision.Allowed)
+          {
+            throw new InvalidOperationException($"The Claude CLI used {name} without asking, and the factory's tool policy denies it: {decision.Reason}");
+          }
+
+          host.Record("tool-start", name);
+          break;
+      }
+    }
+  }
+
+  private static void Finish(JsonNode result, IAgentHost host)
+  {
+    var usage = result["usage"];
+    host.ReportUsage(
+      ((long?)usage?["input_tokens"] ?? 0) + ((long?)usage?["cache_creation_input_tokens"] ?? 0),
+      (long?)usage?["output_tokens"] ?? 0,
+      0);
+    if ((bool?)result["is_error"] == true || ((string?)result["subtype"] ?? "success") != "success")
+    {
+      throw new InvalidOperationException($"The Claude CLI stopped: {(string?)result["result"] ?? (string?)result["subtype"] ?? "no reason given"}");
+    }
+  }
+
+  /// <summary>The policy's view of a CLI tool call, or the reason it cannot even be asked.</summary>
+  internal static (ToolRequest? Request, string? Problem) ToRequest(string name, JsonObject input)
+  {
+    string? Text(string key) => input[key] is JsonValue value && value.TryGetValue<string>(out var text) && text.Length > 0 ? text : null;
+    switch (name)
+    {
+      case "Read" or "LS":
+        return (Text("file_path") ?? Text("path")) is { } read ? (new ToolRequest(ToolKind.Read, name, Path: read), null) : (null, "a path is required");
+      case "Glob" or "Grep":
+        var pattern = Text("pattern") ?? "";
+        return name == "Glob" && (pattern.StartsWith('/') || pattern.StartsWith('\\') || pattern.Contains("..") || pattern.Contains(':'))
+          ? (null, "a pattern must stay inside the repository")
+          : (new ToolRequest(ToolKind.Read, name, Path: Text("path") ?? "."), null);
+      case "Write" or "Edit" or "MultiEdit":
+        return Text("file_path") is { } write ? (new ToolRequest(ToolKind.Write, name, Path: write), null) : (null, "file_path is required");
+      case "Bash":
+        return Text("command") is { } command ? (new ToolRequest(ToolKind.Shell, name, Command: command), null) : (null, "command is required");
+      default:
+        return (new ToolRequest(ToolKind.Other, name), null);
+    }
+  }
+
+  private static async Task SendAsync(TextWriter toCli, JsonNode message)
+  {
+    await toCli.WriteLineAsync(message.ToJsonString());
+    await toCli.FlushAsync();
+  }
+
+  private static void Stop(Process process)
+  {
+    try
+    {
+      if (!process.HasExited)
+      {
+        process.Kill(entireProcessTree: true);
+      }
+    }
+    catch (InvalidOperationException)
+    {
+      // It ended on its own in the meantime.
+    }
+  }
+}

@@ -39,6 +39,16 @@ public sealed class FirstRunSetupSteps : IDisposable
   [Given("a desktop backend's data folder where nothing is set up")]
   public void GivenAFreshDataFolder() => Assert.Empty(_machine.Entries());
 
+  [Given("the Copilot CLI and a signed-in Claude CLI are installed")]
+  public void GivenBothCliToolsAreInstalled() => _machine.Detection = FakeAgents(claudeSignedIn: true);
+
+  [Given("the Claude CLI is installed but not signed in")]
+  public void GivenTheClaudeCliIsNotSignedIn() => _machine.Detection = FakeAgents(claudeSignedIn: false);
+
+  private static AgentDetection FakeAgents(bool claudeSignedIn) => new(
+    command => "/tools/" + command,
+    (_, args) => args is ["auth", "status"] ? $$"""{ "loggedIn": {{claudeSignedIn.ToString().ToLowerInvariant()}} }""" : "1.2.3\nmore");
+
   [When("the setup is checked")]
   public async Task WhenTheSetupIsChecked() => _report = await _machine.CheckAsync();
 
@@ -95,6 +105,23 @@ public sealed class FirstRunSetupSteps : IDisposable
 
   [Then("the mode is still {string}")]
   public void ThenTheModeIsStill(string mode) => Assert.Equal(mode, _report!.Mode);
+
+  [Then("the saved settings hold the GitHub repository {string} and use GitHub Issues and GitHub Actions")]
+  public void ThenTheSavedSettingsHoldTheGitHubRepository(string repository)
+  {
+    var factory = JsonNode.Parse(File.ReadAllText(_machine.SettingsFile))!["Factory"]!;
+    Assert.Equal(
+      ("GitHub", repository, "GitHubIssues", "GitHubActions", "https://api.github.com", null),
+      ((string?)factory["SourceControl"], $"{(string?)factory["Repository"]!["Owner"]}/{(string?)factory["Repository"]!["Name"]}", (string?)factory["IssueTracker"], (string?)factory["BuildServer"],
+        (string?)factory["GitHub"]!["BaseUrl"], (string?)factory["GitHub"]!["GitUrl"]));
+  }
+
+  [Then("the check shows the repository address {string}")]
+  public void ThenTheCheckShowsTheRepositoryAddress(string address) => Assert.Equal(address, _report!.Settings.RepositoryUrl);
+
+  [Then("the check lists the agents {string} as installed")]
+  public void ThenTheCheckListsTheAgents(string executors) =>
+    Assert.Equal(executors.Split(", "), _report!.Agents!.Where(a => a.Found).Select(a => a.Executor));
 
   [Then("the settings file holds no token value")]
   public void ThenTheSettingsFileHoldsNoTokenValue()
