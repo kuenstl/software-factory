@@ -115,6 +115,7 @@ mod tests {
     use super::*;
     use serde_json::json;
     use std::path::PathBuf;
+    #[cfg(unix)]
     use std::sync::Mutex;
 
     // The tests that write a stand-in backend and run it take turns: a fork in another test while
