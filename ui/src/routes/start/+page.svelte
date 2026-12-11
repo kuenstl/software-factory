@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { base } from '#lib/paths.ts';
+  import { desktopApp, offersRealMode } from '#lib/desktop.ts';
   import { firstTicketSteps, hideNotice, modeLine, setupChecks, stateClass, stateWord, type Line } from '#lib/onboarding.ts';
   import { browserStore } from '#lib/review-marks.ts';
   import { pageHref, stagePage } from '#lib/routes.ts';
@@ -11,6 +12,9 @@
   const done = $derived(checks.filter((c) => c.state === 'done').length);
   const allDone = $derived(done === checks.length);
   const steps = $derived(firstTicketSteps(data.overview, stagePage));
+  // Inside the desktop app, "Switch to real mode" opens the first-run wizard (REQ-017 AC5.6).
+  const app = desktopApp();
+  const switchable = $derived(offersRealMode(data.health.mode, app));
 
   function finish() {
     hideNotice(browserStore());
@@ -47,7 +51,10 @@
     <h2 id="setup-heading">Setup</h2>
     <span class="tally" id="setup-tally">{done} of {checks.length} done</span>
   </div>
-  <p class="hint" id="setup-mode">{@render line(modeLine(data.health))}</p>
+  <p class="hint" id="setup-mode">{@render line(modeLine(data.health, app !== null))}</p>
+  {#if switchable}
+    <p><button type="button" class="button primary" id="switch-to-real" onclick={() => app?.openSetup()}>Switch to real mode</button></p>
+  {/if}
   {#if allDone}
     <details class="panel setup-summary">
       <summary>

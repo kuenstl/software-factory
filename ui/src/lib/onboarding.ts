@@ -35,16 +35,18 @@ export function executorName(id: string): string {
 
 /**
  * The line under "Setup" that names the mode (REQ-036 AC2). A desktop backend in demo mode points to
- * the app's first-run wizard, which switches it to real mode (REQ-017 AC5).
+ * the app's first-run wizard, which switches it to real mode (REQ-017 AC5): inside the app to the
+ * page's "Switch to real mode" button (AC5.6), in a browser to the app's tray menu.
  */
-export function modeLine(health: Health): Line {
+export function modeLine(health: Health, inApp = false): Line {
   if (health.mode !== 'Demo') {
     return [`${health.mode} mode: the factory works on ${health.jira}, ${health.sourceControl} and ${health.buildServer}.`];
   }
   const line: Line = ['Demo mode: Jira, source control and the build server are in-memory fakes. Nothing leaves this machine.'];
-  return health.hosting === 'Desktop'
-    ? [...line, ' To work on your real Jira, repository and build server, choose ', { code: 'Set up…' }, " in the app's tray menu."]
-    : line;
+  if (health.hosting !== 'Desktop') return line;
+  return inApp
+    ? [...line, ' To work on your real Jira, repository and build server, switch to real mode.']
+    : [...line, ' To work on your real Jira, repository and build server, choose ', { code: 'Set up…' }, " in the app's tray menu."];
 }
 
 /** The four checks of the setup (REQ-036 AC2), in the order the page lists them. */

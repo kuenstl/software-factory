@@ -73,3 +73,6 @@ Feature: First-run setup
       | executor         | claude                         |
     And the desktop backend starts with that data folder
     Then the health page names the mode "Production" and the Jira project "SHOP"
+
+  Scenario: The factory's window can open the wizard without the tray
+    Then the app gives its factory window the function the UI's "Switch to real mode" calls
