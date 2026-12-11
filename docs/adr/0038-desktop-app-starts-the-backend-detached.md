@@ -1,6 +1,6 @@
 # ADR-0038: The desktop app starts the backend detached and shows it in a plain webview
 
-- **Status:** Accepted
+- **Status:** Accepted; closing the window and "Quit" superseded by ADR-0063
 - **Date:** 2026-12-09
 - **Requirements:** REQ-017, REQ-018, QUAL-005
 
