@@ -31,4 +31,11 @@ internal sealed record JiraSubTaskFields(
   string Description,
   [property: JsonPropertyName("issuetype")] JiraNameRef IssueType);
 
-internal sealed record JiraCreateIssueRequest(JiraSubTaskFields Fields);
+/// <summary>The fields of a new issue that is not a sub-task (REQ-037).</summary>
+internal sealed record JiraIssueFields(
+  JiraKeyRef Project,
+  string Summary,
+  string Description,
+  [property: JsonPropertyName("issuetype")] JiraNameRef IssueType);
+
+internal sealed record JiraCreateIssueRequest<TFields>(TFields Fields);

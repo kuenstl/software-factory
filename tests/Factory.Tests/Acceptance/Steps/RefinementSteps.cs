@@ -10,7 +10,7 @@ namespace Factory.Tests.Acceptance.Steps;
 
 /// <summary>Step bindings of RefinementChat.feature (REQ-002), on the demo app's services.</summary>
 [Binding]
-public sealed class RefinementSteps(DemoContext demo)
+public sealed partial class RefinementSteps(DemoContext demo)
 {
   private const string User = "demo.developer";
   private Refinement? _refinement;

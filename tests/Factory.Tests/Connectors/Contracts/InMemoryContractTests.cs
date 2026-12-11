@@ -28,6 +28,23 @@ public sealed class InMemoryJiraContractTests : IssueTrackerContract
   }
 }
 
+public sealed class InMemoryGitHubIssuesTests
+{
+  [Fact]
+  public async Task GetIssueAsync_WhenTheDemoIssueIsAskedForInAnyCase_ShouldReturnIt()
+  {
+    var issue = await DemoData.CreateGitHubIssues().GetIssueAsync(new RepositoryRef("ACME", "Thermostat-App"), 12);
+
+    Assert.Equal("Show night mode in the app", issue!.Title);
+  }
+
+  [Fact]
+  public async Task GetIssueAsync_WhenTheNumberIsUnknown_ShouldReturnNull()
+  {
+    Assert.Null(await DemoData.CreateGitHubIssues().GetIssueAsync(DemoData.AppRepository, 999));
+  }
+}
+
 public sealed class InMemoryBitbucketContractTests : SourceControlContract
 {
   protected override ISourceControl CreateSourceControl() => DemoData.CreateBitbucket(new FixedTimeProvider());

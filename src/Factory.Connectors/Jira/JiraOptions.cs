@@ -15,6 +15,9 @@ public sealed class JiraOptions : ConnectorOptions
   /// <summary>The name of the sub-task issue type in this Jira (default <c>Sub-task</c>).</summary>
   public string SubTaskIssueType { get; set; } = "Sub-task";
 
+  /// <summary>The issue type a new feature is created as on approval (REQ-037 AC8; default <c>Story</c>).</summary>
+  public string FeatureIssueType { get; set; } = "Story";
+
   /// <summary>
   /// The id of the custom field holding acceptance criteria, e.g.
   /// <c>customfield_10200</c>, one criterion per line. Jira has no standard

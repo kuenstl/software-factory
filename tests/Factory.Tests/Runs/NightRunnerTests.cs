@@ -55,6 +55,8 @@ public sealed class NightRunnerTests
       body.Contains("pull request", StringComparison.Ordinal) ? throw new InvalidOperationException("Jira is down") : inner.AddCommentAsync(issueKey, body, ct);
 
     public Task<Issue> CreateSubTaskAsync(string parentKey, string summary, string description, CancellationToken ct = default) => inner.CreateSubTaskAsync(parentKey, summary, description, ct);
+
+    public Task<Issue> CreateIssueAsync(string projectKey, string summary, string description, CancellationToken ct = default) => inner.CreateIssueAsync(projectKey, summary, description, ct);
   }
 
   [Fact]

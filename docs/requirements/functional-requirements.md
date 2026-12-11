@@ -40,3 +40,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-034](functional/REQ-034-implementation-plan.md) | Implementation plan and plan review | Implemented | Workshop 2026 |
 | [REQ-035](functional/REQ-035-metrics.md) | Metrics | Implemented | Workshop 2026 |
 | [REQ-036](functional/REQ-036-getting-started.md) | Getting started page | Implemented | 10 |
+| [REQ-037](functional/REQ-037-refinement-context-and-new-features.md) | Context for the refinement chat, and new features | Implemented | 10 |

@@ -60,7 +60,9 @@ public sealed record RefinementDto(
   string? ApprovedBy,
   DateTimeOffset? ApprovedAt,
   IReadOnlyList<ClarificationDto> Round,
-  IReadOnlyList<ClarificationDto> Clarifications)
+  IReadOnlyList<ClarificationDto> Clarifications,
+  bool NewFeature,
+  IReadOnlyList<ContextItemDto> Context)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
@@ -71,7 +73,31 @@ public sealed record RefinementDto(
     RefinementDraft.DefinitionOfReady(r).Select(c => new ReadyCheckDto(c.Label, c.Met)).ToList(),
     r.ApprovedBy, r.ApprovedAt,
     r.Answers.Round.Select((c, i) => ClarificationDto.From(c, i)).ToList(),
-    r.Answers.Clarifications.Select((c, i) => ClarificationDto.From(c, i)).ToList());
+    r.Answers.Clarifications.Select((c, i) => ClarificationDto.From(c, i)).ToList(),
+    r.NewFeature,
+    r.Context.Select(ContextItemDto.From).ToList());
+}
+
+/// <summary>An item of refinement context (REQ-037), without its content: the agent reads that, the page needs only its size.</summary>
+public sealed record ContextItemDto(ContextKind Kind, string Reference, string Label, string Title, int Characters, bool Truncated, string AddedBy, DateTimeOffset AddedAt)
+{
+  public static ContextItemDto From(ContextItem c) =>
+    new(c.Kind, c.Reference, RefinementContext.Label(c), c.Title, c.Content.Length, c.Truncated, c.AddedBy, c.AddedAt);
+}
+
+/// <summary>
+/// Adds context: a Jira key or a GitHub issue as <see cref="Reference"/>, or a file's name with its
+/// text as <see cref="Content"/>, or a PDF or Word file's bytes in base64 as <see cref="Data"/> (REQ-037 AC11).
+/// </summary>
+public sealed record AddContextRequest(ContextKind Kind, string Reference, string? Content, string? Data = null);
+
+/// <summary>Starts a new feature (REQ-037 AC7).</summary>
+public sealed record NewFeatureRequest(string Summary, string? Description);
+
+/// <summary>A new feature that is not approved yet, as the Refine page lists it.</summary>
+public sealed record NewFeatureRowDto(int Id, string Summary, RefinementState State)
+{
+  public static NewFeatureRowDto From(Refinement r) => new(r.Id, r.FeatureSummary, r.State);
 }
 
 /// <summary>

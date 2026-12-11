@@ -64,6 +64,17 @@ public sealed class InMemoryJira : IIssueTracker
     }
   }
 
+  public Task<Issue> CreateIssueAsync(string projectKey, string summary, string description, CancellationToken ct = default)
+  {
+    lock (_gate)
+    {
+      var numbers = _issues.Where(i => ProjectOf(i.Key) == projectKey).Select(i => NumberOf(i.Key)).ToList();
+      var issue = new Issue($"{projectKey}-{(numbers.Count == 0 ? 1 : numbers.Max() + 1)}", "Story", summary, description, "To Do", null, [], []);
+      _issues.Add(issue);
+      return Task.FromResult(issue);
+    }
+  }
+
   private Issue Require(string key) =>
     _issues.FirstOrDefault(i => i.Key == key) ?? throw new KeyNotFoundException($"Issue {key} does not exist");
 

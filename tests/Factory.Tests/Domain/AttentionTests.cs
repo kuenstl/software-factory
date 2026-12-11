@@ -133,4 +133,18 @@ public class AttentionTests
 
     Assert.Equal([2, 0, 0, 0], counts.OrderBy(c => c.Key).Select(c => c.Value));
   }
+
+  [Fact]
+  public void Collect_WhenNewFeaturesAreOpen_ShouldListThemUnderRefineByRefinementAndSkipApprovedOnes()
+  {
+    Refinement Feature(int id, RefinementState state, string key = "") =>
+      new() { Id = id, NewFeature = true, TicketKey = key, FeatureSummary = $"Feature {id}", State = state };
+
+    var items = Collect(refinements: [Feature(1, RefinementState.Grilling), Feature(2, RefinementState.Drafted), Feature(3, RefinementState.Approved, "ACME-9")]);
+
+    Assert.Equal(
+      [(AttentionKind.Refine, "Feature 1", 1), (AttentionKind.ApproveSpec, "Feature 2", 2)],
+      items.Select(i => (i.Kind, i.Detail, i.RefinementId!.Value)));
+    Assert.All(items, i => Assert.Equal((Stage.Refine, "New", (string?)null), (i.Stage!.Value, i.Subject, i.TicketKey)));
+  }
 }
