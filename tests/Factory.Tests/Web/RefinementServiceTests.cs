@@ -1,8 +1,11 @@
 using Factory.Core.Domain;
+using Factory.Core.Ports;
 using Factory.Core.Refinement;
+using Factory.Executors.Fake;
 using Factory.Tests.Support;
 using Factory.Web.Api;
 using Factory.Web.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Factory.Tests.Web;
 
@@ -212,5 +215,65 @@ public sealed class RefinementServiceTests : IDisposable
     var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.ResolveOpenQuestionAsync(refinement.Id, 0, "No"));
 
     Assert.StartsWith("Write an answer to an open question", refused.Message);
+  }
+
+  [Fact]
+  public async Task StartAndReplyAsync_ShouldRefreshAndHoldTheMirrorAroundEveryAgentTurn()
+  {
+    var log = new List<string>();
+    using var temp = new TempDirectory();
+    Git.CopyDemoRepo(Path.Combine(temp.Path, "source"));
+    var mirror = new LoggingMirror(new DemoSourceMirror(Path.Combine(temp.Path, "source"), Path.Combine(temp.Path, "mirror")), log);
+    using var app = new DemoHarness(new DemoApp
+    {
+      ExtraServices = s =>
+      {
+        s.AddSingleton<ISourceMirror>(mirror);
+        s.AddSingleton<IRefinementAgent>(new LoggingAgent(new DemoRefinementAgent(), log));
+      },
+    });
+    var service = app.Service<RefinementService>();
+
+    var refinement = await service.StartAsync("ACME-101", DemoHarness.User);
+    app.App.Time.Advance(RefinementMirror.FreshFor);
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+    app.App.Time.Advance(RefinementMirror.FreshFor);
+    await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+
+    string[] turn = ["refresh main", "hold", "turn", "release"];
+    Assert.Equal([.. turn, .. turn, .. turn], log);
+  }
+
+  private sealed class LoggingMirror(ISourceMirror inner, List<string> log) : ISourceMirror
+  {
+    public Task<SourceSnapshot> RefreshAsync(string branch, CancellationToken ct = default)
+    {
+      log.Add($"refresh {branch}");
+      return inner.RefreshAsync(branch, ct);
+    }
+
+    public async Task<IAsyncDisposable> HoldAsync(CancellationToken ct = default)
+    {
+      log.Add("hold");
+      return new LoggedHold(await inner.HoldAsync(ct), log);
+    }
+
+    private sealed class LoggedHold(IAsyncDisposable inner, List<string> log) : IAsyncDisposable
+    {
+      public ValueTask DisposeAsync()
+      {
+        log.Add("release");
+        return inner.DisposeAsync();
+      }
+    }
+  }
+
+  private sealed class LoggingAgent(IRefinementAgent inner, List<string> log) : IRefinementAgent
+  {
+    public Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)
+    {
+      log.Add("turn");
+      return inner.NextAsync(prompt, ct);
+    }
   }
 }

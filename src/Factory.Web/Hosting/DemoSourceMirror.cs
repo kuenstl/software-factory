@@ -20,10 +20,16 @@ public sealed class DemoSourceMirror(string folder, string mirror) : ISourceMirr
     {
       if (!Directory.Exists(Path.Combine(mirror, ".git")))
       {
-        Copy(folder, mirror);
-        await Git(mirror, ct, "init", "--quiet", "--initial-branch", branch);
-        await Git(mirror, ct, "add", "-A");
-        await Git(mirror, ct, "-c", "user.name=Software Factory", "-c", "user.email=software-factory@localhost", "commit", "--quiet", "-m", "Demo repository");
+        // Built beside the mirror and moved into place when complete, so a cancelled or failed
+        // build (e.g. a refinement request the user left, REQ-002 AC24) leaves no half-made mirror.
+        var building = mirror + ".building";
+        NightRunner.DeleteQuietly(building);
+        Copy(folder, building);
+        await Git(building, ct, "init", "--quiet", "--initial-branch", branch);
+        await Git(building, ct, "add", "-A");
+        await Git(building, ct, "-c", "user.name=Software Factory", "-c", "user.email=software-factory@localhost", "commit", "--quiet", "-m", "Demo repository");
+        NightRunner.DeleteQuietly(mirror); // a folder without .git, left by an older version
+        Directory.Move(building, mirror);
       }
 
       return new SourceSnapshot(mirror, (await Git(mirror, ct, "rev-parse", "HEAD")).Trim());
@@ -32,6 +38,16 @@ public sealed class DemoSourceMirror(string folder, string mirror) : ISourceMirr
     {
       _gate.Release();
     }
+  }
+
+  /// <summary>The demo mirror never changes once made, so a hold has nothing to wait for.</summary>
+  public Task<IAsyncDisposable> HoldAsync(CancellationToken ct = default) => Task.FromResult<IAsyncDisposable>(NoHold.Instance);
+
+  private sealed class NoHold : IAsyncDisposable
+  {
+    public static readonly NoHold Instance = new();
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
   }
 
   private static async Task<string> Git(string dir, CancellationToken ct, params string[] args)

@@ -16,7 +16,9 @@ namespace Factory.Connectors.Git;
 /// <param name="system">The system named in error messages, e.g. <c>Bitbucket</c>.</param>
 public sealed class GitSourceMirror(string remoteUrl, string folder, ISecretProvider secrets, GitConnectorOptions options, string system) : ISourceMirror
 {
+  // One refresh at a time; a new hold waits while a refresh runs, so a waiting refresh is not starved.
   private readonly SemaphoreSlim _gate = new(1, 1);
+  private readonly WorkingTreeHolds _holds = new();
 
   public async Task<SourceSnapshot> RefreshAsync(string branch, CancellationToken ct = default)
   {
@@ -24,6 +26,8 @@ public sealed class GitSourceMirror(string remoteUrl, string folder, ISecretProv
     await _gate.WaitAsync(ct);
     try
     {
+      // The refinement agent may be reading the working tree (REQ-002 AC24); it is not changed under it.
+      await _holds.Released.WaitAsync(ct);
       var token = await secrets.GetSecretAsync(options.TokenSecret, ct);
       var git = new GitRunner(folder, remoteUrl, token, options);
       if (!Directory.Exists(Path.Combine(folder, ".git")))
@@ -42,6 +46,19 @@ public sealed class GitSourceMirror(string remoteUrl, string folder, ISecretProv
       await git.RunAsync(ct, "checkout", "--quiet", "--force", "--detach", commit);
       await git.RunAsync(ct, "clean", "--quiet", "-d", "--force", "-x");
       return new SourceSnapshot(folder, commit);
+    }
+    finally
+    {
+      _gate.Release();
+    }
+  }
+
+  public async Task<IAsyncDisposable> HoldAsync(CancellationToken ct = default)
+  {
+    await _gate.WaitAsync(ct);
+    try
+    {
+      return _holds.Take();
     }
     finally
     {

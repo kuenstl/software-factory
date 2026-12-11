@@ -99,4 +99,20 @@ public sealed class GitSourceMirrorTests : IAsyncLifetime
 
     Assert.False(File.Exists(marker));
   }
+
+  [Fact]
+  public async Task RefreshAsync_WhileTheMirrorIsHeld_ShouldWaitUntilTheHoldEnds()
+  {
+    await _mirror.RefreshAsync("main");
+    var hold = await _mirror.HoldAsync();
+    var head = await _remote.CommitFileAsync("docs/new.md", "pushed while held");
+
+    var refresh = _mirror.RefreshAsync("main");
+    var heldTree = File.Exists(Path.Combine(_folder, "docs", "new.md"));
+    var finishedWhileHeld = refresh.IsCompleted;
+    await hold.DisposeAsync();
+    var snapshot = await refresh;
+
+    Assert.Equal((false, false, head), (heldTree, finishedWhileHeld, snapshot.Commit));
+  }
 }

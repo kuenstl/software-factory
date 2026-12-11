@@ -36,6 +36,7 @@ public sealed class RefinementService(
   ISourceMirror mirror,
   IScenarioBaseline baseline,
   IHostEnvironment environment,
+  RefinementMirror agentMirror,
   IGitHubIssues? github = null)
 {
   /// <summary>The latest refinement of a ticket, or <c>null</c>.</summary>
@@ -676,9 +677,13 @@ public sealed class RefinementService(
     var prompt = new RefinementPrompt(
       ticket, refinement.Step, refinement.Answers, RefinementConversation.CurrentRule(refinement), instructions,
       refinement.Context, RefinementConversation.MayGrill(refinement), nameFeature);
-    // REQ-002 AC24: the agent reads the mirror, so it holds the base branch's head, and exists, before the turn.
-    await mirror.RefreshAsync(options.Value.BaseBranch, ct);
-    var turn = await agent.NextAsync(prompt, ct);
+    // REQ-002 AC24: the agent reads a current mirror that no refresh changes during the turn.
+    AgentTurn turn;
+    await using (await agentMirror.ReadAsync(ct))
+    {
+      turn = await agent.NextAsync(prompt, ct);
+    }
+
     if (nameFeature)
     {
       refinement.FeatureSummary = FeatureName.Clean(turn.Name) ?? FeatureName.From(refinement.Answers.Idea);
