@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Factory.Connectors.GitHub;
@@ -36,27 +37,29 @@ internal sealed record GitHubNewReviewComment(
 
 internal sealed record GitHubComment(long Id, string Body, GitHubUser? User, [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
 
-internal sealed record GitHubIssueType(string Name);
+internal sealed record GitHubIssueDto(int Number, string Title, string? Body, string State);
 
-internal sealed record GitHubIssueDto(
+/// <summary>An issue as the issue tracker reads it (REQ-039): its id for <c>parent_issue_id</c>, type, labels and parent.</summary>
+internal sealed record GitHubTrackedIssue(
+  long Id,
   int Number,
   string Title,
   string? Body,
   string State,
-  long Id = 0,
-  GitHubIssueType? Type = null,
-  [property: JsonPropertyName("parent_issue_url")] string? ParentIssueUrl = null,
-  [property: JsonPropertyName("pull_request")] System.Text.Json.JsonElement? PullRequest = null)
-{
-  /// <summary>"GitHub's REST API considers every pull request an issue"; those carry a <c>pull_request</c> key.</summary>
-  public bool IsPullRequest => PullRequest is { ValueKind: not System.Text.Json.JsonValueKind.Null and not System.Text.Json.JsonValueKind.Undefined };
-}
+  GitHubIssueType? Type,
+  // The docs allow a label to be a string or an object with a name.
+  List<JsonElement>? Labels,
+  [property: JsonPropertyName("parent_issue_url")] string? ParentIssueUrl,
+  [property: JsonPropertyName("pull_request")] JsonElement? PullRequest);
 
-internal sealed record GitHubNewIssue(
+internal sealed record GitHubIssueType(string Name);
+
+internal sealed record GitHubCreateIssue(
   string Title,
   string Body,
-  string? Type = null,
-  [property: JsonPropertyName("parent_issue_id")] long? ParentIssueId = null);
+  [property: JsonPropertyName("parent_issue_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? ParentIssueId);
+
+internal sealed record GitHubCommentRequest(string Body);
 
 internal sealed record GitHubDispatch(string Ref, Dictionary<string, string> Inputs);
 

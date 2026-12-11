@@ -1,14 +1,11 @@
-using System.Net.Http.Json;
+using System.Net;
 using Factory.Connectors.GitHub;
 using Factory.Connectors.Jira;
 using Factory.Core;
-using Factory.Core.Audit;
-using Factory.Core.Domain;
 using Factory.Core.Ports;
 using Factory.Core.Secrets;
 using Factory.Persistence;
 using Factory.Tests.Support;
-using Factory.Web.Api;
 using Factory.Web.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -19,38 +16,34 @@ namespace Factory.Tests.Acceptance.Steps;
 
 /// <summary>Step bindings of IssueTrackerChoice.feature (REQ-039). One instance per scenario.</summary>
 [Binding]
-public sealed class IssueTrackerChoiceSteps(DemoContext demo) : IDisposable
+public sealed class IssueTrackerChoiceSteps : IDisposable
 {
-  private const string User = "demo.developer";
-
   private readonly Dictionary<string, string?> _settings = new()
   {
+    ["Factory:Repository:Owner"] = "acme",
     ["Factory:Jira:BaseUrl"] = "https://jira.example.test",
     ["Factory:Bitbucket:BaseUrl"] = "https://bitbucket.example.test",
     ["Factory:TeamCity:BaseUrl"] = "https://teamcity.example.test",
   };
 
+  private readonly RecordedHttp _http = new();
   private ServiceProvider? _services;
-  private Refinement? _refinement;
+  private DemoApp? _app;
+  private SetupReport? _report;
 
-  [Given(@"^the issue tracker is configured as GitHub for the repository ([\w.-]+)/([\w.-]+)$")]
-  public void GivenGitHubIssues(string owner, string name)
+  [Given("the issue tracker is configured as GitHub Issues of {word}")]
+  public void GivenGitHubIssuesIsConfigured(string repository)
   {
-    _settings["Factory:IssueTracker"] = "GitHub";
-    _settings["Factory:Repository:Owner"] = owner;
-    _settings["Factory:Repository:Name"] = name;
+    var (owner, name) = Split(repository);
+    _settings["Factory:IssueTracker"] = "GitHubIssues";
+    _settings["Factory:IssueRepository:Owner"] = owner;
+    _settings["Factory:IssueRepository:Name"] = name;
   }
 
-  [Given("the board name is {string}")]
-  public void GivenTheBoardName(string name) => _settings["Factory:GitHub:IssueKeyPrefix"] = name;
-
-  [Given("the GitHub token source is {string}")]
-  public void GivenTheTokenSource(string source) => _settings["Factory:GitHub:TokenSource"] = source;
-
   [Given("no issue tracker is configured")]
-  public void GivenNoIssueTracker() => _settings.Remove("Factory:IssueTracker");
+  public void GivenNoTrackerIsConfigured() => _settings.Remove("Factory:IssueTracker");
 
-  [When("the orchestrator wires the connectors for the configured issue tracker")]
+  [When("the orchestrator wires the connectors for the configured tracker")]
   public void WhenTheOrchestratorWires()
   {
     var services = new ServiceCollection();
@@ -61,22 +54,94 @@ public sealed class IssueTrackerChoiceSteps(DemoContext demo) : IDisposable
     _services = services.BuildServiceProvider();
   }
 
-  [Then("the issue tracker port is the GitHub issues client")]
-  public void ThenThePortIsGitHub()
-  {
-    Assert.IsType<GitHubIssueTracker>(_services!.GetRequiredService<IIssueTracker>());
-    Assert.Null(_services!.GetService<JiraOptions>());
-  }
+  [Then("the issue tracker port is the GitHub Issues client for {word}")]
+  public void ThenThePortIsGitHubIssues(string repository) =>
+    Assert.Equal(repository, Assert.IsType<GitHubIssueTracker>(_services!.GetRequiredService<IIssueTracker>()).Project);
 
   [Then("the issue tracker port is the Jira client")]
   public void ThenThePortIsJira() => Assert.IsType<JiraClient>(_services!.GetRequiredService<IIssueTracker>());
 
-  [Then(@"^GitHub issue (\d+) is the ticket ([\w-]+)$")]
-  public void ThenTheIssueIsTheTicket(int number, string key)
+  [Given("GitHub has issues 1 and 2, pull request 3 and issue 4 as a sub-issue of issue 1 in {word}")]
+  public void GivenGitHubHasIssues(string repository)
   {
-    var project = _services!.GetRequiredService<IssueProject>();
-    Assert.Equal(IssueTrackerSystem.GitHub, project.System);
-    Assert.Equal(key, GitHubIssueKeys.Key(project.Key, number));
+    for (var sync = 0; sync < 2; sync++)
+    {
+      _http.Expect(HttpMethod.Get, $"/repos/{repository}/issues?state=all&sort=created&direction=asc&per_page=3&page=1", HttpStatusCode.OK, "github/tracker-issues-page1.json")
+       .Expect(HttpMethod.Get, $"/repos/{repository}/issues?state=all&sort=created&direction=asc&per_page=3&page=2", HttpStatusCode.OK, "github/tracker-issues-page2.json");
+    }
+  }
+
+  [When("the factory syncs the tickets from GitHub Issues")]
+  public async Task WhenTheFactorySyncs()
+  {
+    var tracker = new GitHubIssueTracker(_http.Client("https://api.github.com/"), new GitHubOptions { PageSize = 3 }, new RepositoryRef("acme", "webshop"));
+    _app = new DemoApp
+    {
+      ExtraServices = s =>
+      {
+        s.AddSingleton<IIssueTracker>(tracker);
+        s.PostConfigure<FactoryOptions>(o =>
+        {
+          o.IssueTracker = IssueTrackerSystem.GitHubIssues;
+          o.IssueRepository = new RepositoryOptions { Owner = "acme", Name = "webshop" };
+        });
+      },
+    };
+
+    // Starting the app syncs once (FactoryStartup); the step syncs again, as the night run does.
+    await _app.Services.GetRequiredService<TicketSync>().SyncAsync("test");
+    Assert.True(_http.AllUsed);
+  }
+
+  [Then("the tickets are {word} and {word}")]
+  public async Task ThenTheTicketsAre(string first, string second)
+  {
+    await using var db = await _app!.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    Assert.Equal([first, second], await db.Tickets.OrderBy(t => t.Key).Select(t => t.Key).ToListAsync());
+  }
+
+  [Then("the audit log says {string}")]
+  public async Task ThenTheAuditLogSays(string text)
+  {
+    await using var db = await _app!.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    Assert.Contains(await db.AuditEntries.Where(e => e.Action == TicketSync.AuditAction).Select(e => e.Details).ToListAsync(), d => d == text);
+  }
+
+  [Given("this machine's settings choose GitHub Issues, GitHub and GitHub Actions for {word}")]
+  public void GivenTheSettingsChooseGitHub(string repository)
+  {
+    var (owner, name) = Split(repository);
+    _settings.Clear();
+    _settings["Factory:Hosting"] = "Desktop";
+    _settings["Factory:Secrets"] = "Protected";
+    _settings["Factory:IssueTracker"] = "GitHubIssues";
+    _settings["Factory:SourceControl"] = "GitHub";
+    _settings["Factory:BuildServer"] = "GitHubActions";
+    _settings["Factory:Repository:Owner"] = owner;
+    _settings["Factory:Repository:Name"] = name;
+    _settings["Factory:Executors:CopilotSdk:Enabled"] = "true";
+  }
+
+  [When("the first-run check runs")]
+  public void WhenTheCheckRuns() =>
+    _report = RealModeReadiness.Check(new ConfigurationBuilder().AddInMemoryCollection(_settings).Build(), FactoryMode.Demo, "/data", "/data/settings.json", []);
+
+  [Then("the tokens it asks for are {word} and {word}")]
+  public void ThenTheTokensAre(string first, string second)
+  {
+    Assert.Equal([first, second], _report!.Secrets.Select(s => s.Name));
+    Assert.Equal(["token " + first], _report.Items.Single(i => i.Key == "tokens").Missing);
+    Assert.True(_report.Items.Where(i => i.Key != "tokens").All(i => i.Done));
+  }
+
+  [Given("the GitHub token source is {string}")]
+  public void GivenTheTokenSource(string source) => _settings["Factory:GitHub:TokenSource"] = source;
+
+  [Then("the GitHub token is optional and no token is missing")]
+  public void ThenTheGitHubTokenIsOptional()
+  {
+    Assert.False(_report!.Secrets.Single(s => s.Name == "github-token").Required);
+    Assert.Empty(_report.Items.Single(i => i.Key == "tokens").Missing);
   }
 
   [Then("the GitHub token is asked from the GitHub CLI first")]
@@ -85,146 +150,30 @@ public sealed class IssueTrackerChoiceSteps(DemoContext demo) : IDisposable
   [Then("the GitHub token is read from the secret store only")]
   public void ThenTheTokenComesFromTheStore() => Assert.IsType<StaticSecrets>(_services!.GetRequiredService<ISecretProvider>());
 
-  [Given("the demo factory takes its tickets from GitHub issues")]
-  public void GivenTheDemoTakesGitHubIssues() => demo.App = new DemoApp { IssueTracker = "GitHub" };
+  private Issue? _issue;
 
-  [Then(@"^the tickets (\w+)-(\d+) to \w+-(\d+) are synced from GitHub$")]
-  public async Task ThenTheTicketsAreSynced(string prefix, int first, int last)
+  [Given("GitHub issue {int} of {word} lists three items under {string}")]
+  public void GivenAnIssueWithCriteria(int number, string repository, string heading)
   {
-    var keys = (await Service<TicketQueries>().ListAsync()).Select(t => t.Ticket.Key).ToList();
-    Assert.Equal(Enumerable.Range(first, last - first + 1).Select(n => $"{prefix}-{n}"), keys.Order(Comparer<string>.Create((a, b) => Number(a).CompareTo(Number(b)))));
-    var audit = await Service<IAuditLog>().ListAsync(50);
-    Assert.Contains(audit, e => e.Action == TicketSync.AuditAction && e.Target == prefix && e.Details.EndsWith("synced from GitHub", StringComparison.Ordinal));
+    Assert.Equal("## Acceptance criteria", heading);
+    _http.Expect(HttpMethod.Get, $"/repos/{repository}/issues/{number}", HttpStatusCode.OK, "github/tracker-issue-5-criteria.json")
+       .Expect(HttpMethod.Get, $"/repos/{repository}/issues/{number}/comments?per_page=3&page=1", HttpStatusCode.OK, "github/issue-comments-page1.json");
   }
 
-  [Then("the health page names GitHub as the issue tracker")]
-  public async Task ThenTheHealthPageNamesGitHub()
+  [When("the factory reads the ticket {word}")]
+  public async Task WhenTheFactoryReads(string key) =>
+    _issue = await new GitHubIssueTracker(_http.Client("https://api.github.com/"), new GitHubOptions { PageSize = 3 }, new RepositoryRef("acme", "webshop")).GetIssueAsync(key);
+
+  [Then("its acceptance criteria are those three items")]
+  public void ThenTheCriteriaAreTheItems() =>
+    Assert.Equal(["A long press locks the buttons", "Unlocking needs another long press", "The display shows a lock"], _issue!.AcceptanceCriteria);
+
+  private static (string Owner, string Name) Split(string repository) =>
+    repository.Split('/') is [var owner, var name] ? (owner, name) : throw new ArgumentException(repository);
+
+  public void Dispose()
   {
-    using var client = demo.RequireApp().CreateClient();
-    var health = (await client.GetFromJsonAsync<HealthDto>("/api/health", WebApiSteps.Json))!;
-    Assert.Equal("GitHub", health.IssueTracker);
-    Assert.Contains("thermostat-<number>", health.Tickets);
+    _services?.Dispose();
+    _app?.Dispose();
   }
-
-  [When(@"^I refine and approve the ticket ([\w-]+)$")]
-  public async Task WhenIRefineAndApprove(string key)
-  {
-    var refinements = Service<RefinementService>();
-    var refinement = await refinements.StartAsync(key, User);
-    _refinement = await ApproveAsync(refinements, refinement);
-  }
-
-  [When("I refine and approve the new feature {string}")]
-  public async Task WhenIRefineAndApproveTheNewFeature(string summary)
-  {
-    var refinements = Service<RefinementService>();
-    var refinement = await refinements.StartNewFeatureAsync(summary, "Keep pipes from freezing.", User);
-    _refinement = await ApproveAsync(refinements, refinement);
-  }
-
-  [When(@"^I start refining the ticket ([\w-]+)$")]
-  public async Task WhenIStartRefining(string key) => _refinement = await Service<RefinementService>().StartAsync(key, User);
-
-  [Then(@"^([\w-]+) has a sub-issue per sub-task and a comment with the spec in Markdown$")]
-  public async Task ThenTheIssueHasSubIssuesAndTheComment(string key)
-  {
-    var issues = Service<IIssueTracker>();
-    var subIssues = (await issues.ListIssuesAsync("thermostat")).Where(i => i.ParentKey == key).ToList();
-    Assert.Equal(_refinement!.SubTasks.Count, subIssues.Count);
-    Assert.Equal(subIssues.Select(i => i.Key).Order(), _refinement.SubTasks.Select(t => t.JiraKey!).Order());
-    var comment = (await issues.GetIssueAsync(key))!.Comments[^1].Body;
-    Assert.Contains("```gherkin", comment);
-    Assert.DoesNotContain("{code}", comment);
-  }
-
-  [Then("the audit log names the writes issues.subtask and issues.comment")]
-  public async Task ThenTheAuditLogNamesTheWrites()
-  {
-    var actions = (await Service<IAuditLog>().ListAsync(100)).Where(e => e.Actor == User).Select(e => e.Action).ToList();
-    Assert.Equal(_refinement!.SubTasks.Count, actions.Count(a => a == "issues.subtask"));
-    Assert.Single(actions, a => a == "issues.comment");
-  }
-
-  [Then(@"^the GitHub issue ([\w-]+) is created and synced as a ticket$")]
-  public async Task ThenTheIssueIsCreated(string key)
-  {
-    Assert.Equal(key, _refinement!.TicketKey);
-    var issue = (await Service<IIssueTracker>().GetIssueAsync(key))!;
-    Assert.Equal(("Frost protection", "open", GitHubIssueTracker.DefaultType), (issue.Summary, issue.Status, issue.IssueType));
-    Assert.Equal("Frost protection", (await Service<TicketQueries>().FindAsync(key))!.Summary);
-    var audit = await Service<IAuditLog>().ListAsync(100);
-    Assert.Contains(audit, e => e.Action == "issues.create" && e.Target == "thermostat");
-  }
-
-  [Then(@"^the plan of ([\w-]+) can be written$")]
-  public async Task ThenThePlanCanBeWritten(string key)
-  {
-    var plan = await Service<PlanningService>().WriteAsync(key, User);
-    Assert.Equal((key, PlanState.Drafted), (plan.TicketKey, plan.State));
-  }
-
-  [When(@"^the plan of ([\w-]+) is approved$")]
-  public async Task WhenThePlanIsApproved(string key)
-  {
-    var plan = await Service<PlanningService>().WriteAsync(key, User);
-    var start = await Service<PlanApprovalService>().ApproveAndStartAsync(plan.Id, User);
-    Assert.True(start.Start.Accepted, string.Join("; ", start.Start.Problems));
-  }
-
-  [When("the night runner ticks")]
-  public Task WhenTheNightRunnerTicks() => Service<NightRunner>().TickAsync();
-
-  [Then(@"^the run of ([\w-]+) pushed a branch factory/([\w-]+)-<run> and commented on the GitHub issue$")]
-  public async Task ThenTheRunPushedAndCommented(string key, string branchKey)
-  {
-    await using var db = await Service<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
-    var run = await db.Runs.AsNoTracking().Include(r => r.Result).SingleAsync(r => r.TicketKey == key);
-    Assert.Equal($"factory/{branchKey}-{run.Id}", run.Result?.Branch);
-    var comment = (await Service<IIssueTracker>().GetIssueAsync(key))!.Comments[^1].Body;
-    Assert.Contains($"factory/{branchKey}-{run.Id}", comment);
-  }
-
-  [Then(@"^the Jira issue ([A-Z]+-\d+) cannot be added as context because ""(.+)""$")]
-  public async Task ThenJiraContextIsRefused(string key, string reason)
-  {
-    var error = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service<RefinementService>().AddJiraContextAsync(_refinement!.Id, key, User));
-    Assert.Contains(reason, error.Message);
-  }
-
-  [When("I name {string} in the chat")]
-  public async Task WhenINameInTheChat(string text) =>
-    _refinement = await Service<RefinementService>().AddMentionedContextAsync(_refinement!.Id, text, User);
-
-  [Then(@"^the refinement's context is only the GitHub issue (\S+)$")]
-  public void ThenTheContextIsOnlyTheGitHubIssue(string reference)
-  {
-    var item = Assert.Single(_refinement!.Context);
-    Assert.Equal(ContextKind.GitHubIssue, item.Kind);
-    Assert.Equal(reference, item.Reference);
-  }
-
-  [Then("naming only {string} in the chat is refused because {string}")]
-  public async Task ThenNamingOnlyIsRefused(string text, string reason)
-  {
-    var error = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service<RefinementService>().AddMentionedContextAsync(_refinement!.Id, text, User));
-    Assert.Contains(reason, error.Message);
-  }
-
-  public void Dispose() => _services?.Dispose();
-
-  private static async Task<Refinement> ApproveAsync(RefinementService refinements, Refinement refinement)
-  {
-    while (refinement.Step != RefinementStep.Done)
-    {
-      (refinement, var outcome) = await refinements.ReplyAsync(refinement.Id, refinement.Suggestion);
-      Assert.True(outcome.Accepted, outcome.Problem);
-    }
-
-    return await refinements.ApproveAsync(refinement.Id, User);
-  }
-
-  private T Service<T>()
-    where T : notnull => demo.RequireApp().Services.GetRequiredService<T>();
-
-  private static int Number(string key) => int.Parse(key[(key.LastIndexOf('-') + 1)..], System.Globalization.CultureInfo.InvariantCulture);
 }

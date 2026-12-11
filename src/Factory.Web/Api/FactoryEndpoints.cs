@@ -15,17 +15,16 @@ internal static class FactoryEndpoints
   public static void MapFactoryEndpoints(this RouteGroupBuilder api)
   {
     api.MapGet("/health", async (
-      IOptions<FactoryOptions> options, IEnumerable<IExecutor> executors, IIssueTracker issues, ISourceControl sourceControl, IBuildServer buildServer,
-      FactoryConfigSource config, TicketSync sync, IssueProject project, ISecretProvider secrets, CancellationToken ct) =>
+      IOptions<FactoryOptions> options, IEnumerable<IExecutor> executors, IIssueTracker jira, ISourceControl sourceControl, IBuildServer buildServer,
+      FactoryConfigSource config, TicketSync sync, ISecretProvider secrets, CancellationToken ct) =>
     {
       var o = options.Value;
       var loaded = await config.LoadAsync(ct);
       return new HealthDto(
         o.Mode.ToString(),
-        project.TrackerName,
-        project.System == IssueTrackerSystem.GitHub
-          ? $"{issues.GetType().Name} (issues of {o.Repository} as {project.Key}-<number>)"
-          : $"{issues.GetType().Name} (project {project.Key})",
+        o.Hosting.ToString(),
+        o.IssueTracker.ToString(),
+        $"{jira.GetType().Name} (project {o.TrackerProject})",
         $"{sourceControl.GetType().Name} ({o.Repository})",
         buildServer.GetType().Name,
         executors.Select(e => e.Name).ToList(),

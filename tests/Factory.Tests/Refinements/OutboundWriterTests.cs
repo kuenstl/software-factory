@@ -32,27 +32,27 @@ public class OutboundWriterTests
   }
 
   [Fact]
-  public async Task AddIssueCommentAsync_WhenItWorks_ShouldAuditActorActionAndTarget()
+  public async Task AddJiraCommentAsync_WhenItWorks_ShouldAuditActorActionAndTarget()
   {
-    await _writer.AddTrackerCommentAsync("alice", "ACME-101", "hello");
+    await _writer.AddJiraCommentAsync("alice", "ACME-101", "hello");
 
-    Assert.Equal(("alice", "issues.comment", "ACME-101"), (_audit.Entries.Single().Actor, _audit.Entries.Single().Action, _audit.Entries.Single().Target));
+    Assert.Equal(("alice", "jira.comment", "ACME-101"), (_audit.Entries.Single().Actor, _audit.Entries.Single().Action, _audit.Entries.Single().Target));
   }
 
   [Fact]
-  public async Task CreateSubTaskAsync_WhenItWorks_ShouldAuditTheNewKey()
+  public async Task CreateJiraSubTaskAsync_WhenItWorks_ShouldAuditTheNewKey()
   {
-    await _writer.CreateTrackerSubTaskAsync("alice", "ACME-101", "Add setback", "");
+    await _writer.CreateJiraSubTaskAsync("alice", "ACME-101", "Add setback", "");
 
     Assert.Equal("created ACME-109: Add setback", _audit.Entries.Single().Details);
   }
 
   [Fact]
-  public async Task AddIssueCommentAsync_WhenJiraFails_ShouldAuditTheFailureAndRethrow()
+  public async Task AddJiraCommentAsync_WhenJiraFails_ShouldAuditTheFailureAndRethrow()
   {
-    await Assert.ThrowsAsync<KeyNotFoundException>(() => _writer.AddTrackerCommentAsync("alice", "ACME-999", "x"));
+    await Assert.ThrowsAsync<KeyNotFoundException>(() => _writer.AddJiraCommentAsync("alice", "ACME-999", "x"));
 
-    Assert.Equal("issues.comment.failed", _audit.Entries.Single().Action);
+    Assert.Equal("jira.comment.failed", _audit.Entries.Single().Action);
   }
 
   [Fact]
@@ -113,10 +113,10 @@ public class OutboundWriterTests
   }
 
   [Fact]
-  public async Task AddIssueCommentAsync_WhenNoGuardedSecretIsInTheText_ShouldWrite()
+  public async Task AddJiraCommentAsync_WhenNoGuardedSecretIsInTheText_ShouldWrite()
   {
-    await GuardedWriter(DemoData.CreateBitbucket(new FixedTimeProvider())).AddTrackerCommentAsync("alice", "ACME-101", "hello");
+    await GuardedWriter(DemoData.CreateBitbucket(new FixedTimeProvider())).AddJiraCommentAsync("alice", "ACME-101", "hello");
 
-    Assert.Equal("issues.comment", _audit.Entries.Single().Action);
+    Assert.Equal("jira.comment", _audit.Entries.Single().Action);
   }
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { trackerName } from '#lib/tracker.ts';
-  // Jira or GitHub Issues (REQ-039).
+  // Jira or GitHub Issues (REQ-039 AC10).
   const tracker = $derived(trackerName(page.data.me));
   import { invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
@@ -10,8 +10,8 @@
   import { lines } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
   import { runStateClass } from '#lib/format.ts';
-  import type { Plan, PlanStart, TaskSize } from '#lib/types.ts';
-  import { untrack } from 'svelte';
+  import type { Plan, PlanStart, RiskTier, TaskSize } from '#lib/types.ts';
+  import { tick, untrack } from 'svelte';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -25,6 +25,8 @@
     rules: number[];
     check: string;
     size: TaskSize;
+    /** The saved task's risk tier; a task added on the page has none until it is saved. */
+    risk?: RiskTier;
   }
 
   let plan = $state<Plan | null>(null);
@@ -37,6 +39,12 @@
   // Why the plan's run did not start after "Approve and start" or "Start run" (REQ-003 AC1).
   let startProblems = $state<string[]>([]);
   let busy = $state(false);
+  // The one task open for editing, and whether the four texts are; everything else reads as text (REQ-034 AC5).
+  let editing = $state<number | null>(null);
+  let editingNotes = $state(false);
+
+  const sizes: TaskSize[] = ['S', 'M', 'L'];
+  const sizeText: Record<TaskSize, string> = { S: 'a few lines', M: 'one context window, one commit', L: 'too big, split it' };
 
   // The page's own copy of the plan; a new load replaces it, a live update that leaves it as it was
   // keeps what is being typed (REQ-030 AC6).
@@ -61,7 +69,9 @@
   function show(next: Plan | null) {
     plan = next;
     problem = null;
-    tasks = next?.tasks.map((t) => ({ title: t.title, files: t.files.join('\n'), rules: [...t.rules], check: t.check, size: t.size })) ?? [];
+    editing = null;
+    editingNotes = false;
+    tasks = next?.tasks.map((t) => ({ title: t.title, files: t.files.join('\n'), rules: [...t.rules], check: t.check, size: t.size, risk: t.risk })) ?? [];
     risks = next?.risks ?? '';
     rollback = next?.rollback ?? '';
     outOfScope = next?.outOfScope ?? '';
@@ -145,10 +155,38 @@
 
   function addTask() {
     tasks.push({ title: '', files: '', rules: [], check: '', size: 'S' });
+    void openTask(tasks.length - 1);
+  }
+
+  /** Opens one task as a form and puts the keyboard in its title. */
+  async function openTask(index: number) {
+    editing = index;
+    await tick();
+    document.getElementById(`task-title-${index}`)?.focus();
+  }
+
+  /** Closes the form and gives the keyboard back to the task's Edit button. */
+  async function closeTask(index: number) {
+    editing = null;
+    await tick();
+    document.getElementById(`edit-task-${index}`)?.focus();
+  }
+
+  async function openNotes() {
+    editingNotes = true;
+    await tick();
+    document.getElementById('risks')?.focus();
+  }
+
+  async function closeNotes() {
+    editingNotes = false;
+    await tick();
+    document.getElementById('edit-notes')?.focus();
   }
 
   function removeTask(index: number) {
     tasks.splice(index, 1);
+    editing = null;
   }
 </script>
 
@@ -273,45 +311,94 @@
       </div>
       <ol class="plan-tasks panel" id="tasks">
         {#each tasks as task, i (i)}
-          {@const risk = plan.tasks[i]?.risk}
-          <li class="task form">
+          {@const risk = task.risk}
+          {@const files = lines(task.files)}
+          <li class="task" class:editing={editing === i}>
             <div class="task-head">
-              <span class="rule-number">Task {i + 1}</span>
-              {#if risk}
-                <span class="state" class:bad={risk === 'High'} title="The highest risk zone of its files (risk-zones.yaml)">{risk} risk</span>
+              <span class="task-number">{i + 1}</span>
+              {#if editing === i}
+                <label class="sr-only" for="task-title-{i}">Title of task {i + 1}</label>
+                <input id="task-title-{i}" class="task-title-input" placeholder="Title" bind:value={task.title} />
+                <label class="sr-only" for="task-size-{i}">Size of task {i + 1}</label>
+                <select id="task-size-{i}" class="task-size-input" bind:value={task.size}>
+                  {#each sizes as size (size)}
+                    <option value={size}>{size}: {sizeText[size]}</option>
+                  {/each}
+                </select>
+              {:else}
+                <span class="task-title" class:missing={task.title.trim() === ''}>{task.title.trim() || 'No title'}</span>
+                <span class="task-meta">
+                  <span class="size-label" class:bad={task.size === 'L'} title="{task.size}: {sizeText[task.size]}">{task.size}</span>
+                  {#if risk}
+                    <span class="task-risk tier-{risk.toLowerCase()}" title="The highest risk zone of its files (risk-zones.yaml)">
+                      <span class="tier">{#if risk === 'High'}<Icon name="alert" />{/if}{risk} risk</span>
+                    </span>
+                  {/if}
+                </span>
               {/if}
             </div>
-            <label for="task-title-{i}">Title</label>
-            <input id="task-title-{i}" bind:value={task.title} disabled={approved} />
 
-            <label for="task-files-{i}">Files, one per line</label>
-            <textarea id="task-files-{i}" rows={Math.max(2, task.files.split('\n').length)} class="mono" bind:value={task.files} disabled={approved}></textarea>
+            {#if editing === i}
+              <div class="task-edit">
+                <label for="task-check-{i}">Test or check</label>
+                <input id="task-check-{i}" bind:value={task.check} />
 
-            <fieldset>
-              <legend>Rules it covers</legend>
-              {#each view.rules as rule, r (r)}
-                <label class="choice">
-                  <input type="checkbox" checked={task.rules.includes(r + 1)} disabled={approved} onchange={(e) => toggleRule(task, r + 1, e.currentTarget.checked)} />
-                  <span>Rule {r + 1}: {rule}</span>
-                </label>
-              {/each}
-            </fieldset>
+                <label for="task-files-{i}">Files, one per line</label>
+                <textarea id="task-files-{i}" rows={Math.max(2, task.files.split('\n').length)} class="mono" bind:value={task.files}></textarea>
 
-            <label for="task-check-{i}">Test or check</label>
-            <input id="task-check-{i}" bind:value={task.check} disabled={approved} />
+                <fieldset class="rule-choices">
+                  <legend>Rules it covers</legend>
+                  {#each view.rules as rule, r (r)}
+                    <label class="rule-choice" title={rule}>
+                      <input type="checkbox" checked={task.rules.includes(r + 1)} onchange={(e) => toggleRule(task, r + 1, e.currentTarget.checked)} />
+                      <span>Rule {r + 1}</span>
+                    </label>
+                  {/each}
+                </fieldset>
 
-            <label for="task-size-{i}">Size</label>
-            <select id="task-size-{i}" bind:value={task.size} disabled={approved}>
-              <option value="S">S: a few lines</option>
-              <option value="M">M: one context window, one commit</option>
-              <option value="L">L: too big, split it</option>
-            </select>
-
-            {#if !approved}
-              <div class="actions">
-                <button class="button" disabled={busy || plan.tasks[i] === undefined} onclick={() => split(i)}>Split</button>
-                <button class="button quiet" disabled={busy} onclick={() => removeTask(i)}>Remove task {i + 1}</button>
+                <div class="actions">
+                  <button class="button quiet" onclick={() => closeTask(i)}>Done</button>
+                </div>
               </div>
+            {:else}
+              <dl class="task-facts">
+                <dt>Check</dt>
+                <dd class:missing={task.check.trim() === ''}>{task.check.trim() || 'No test or check'}</dd>
+                <dt>Rules</dt>
+                <dd>
+                  {#if task.rules.length === 0}
+                    <span class="missing">No rule</span>
+                  {:else}
+                    <span class="rule-chips">
+                      {#each [...new Set(task.rules)].sort((a, b) => a - b) as rule (rule)}
+                        <span class="rule-chip" title={view.rules[rule - 1] ?? 'Not a rule of the spec'} class:bad={view.rules[rule - 1] === undefined}>Rule {rule}</span>
+                      {/each}
+                    </span>
+                  {/if}
+                </dd>
+                <dt>Files</dt>
+                <dd>
+                  {#if files.length === 0}
+                    <span class="missing">No file</span>
+                  {:else}
+                    <ul class="task-files">
+                      {#each files as file, f (f)}
+                        <li>{file}</li>
+                      {/each}
+                    </ul>
+                  {/if}
+                </dd>
+              </dl>
+              {#if !approved}
+                <div class="task-actions">
+                  <button class="button quiet" id="edit-task-{i}" disabled={busy} onclick={() => openTask(i)} aria-label="Edit task {i + 1}">Edit</button>
+                  <button class="button quiet" disabled={busy} onclick={() => removeTask(i)} aria-label="Remove task {i + 1}">Remove</button>
+                  {#if task.size === 'L'}
+                    <!-- Only an L task fails check 3, so only it needs the agent's split (REQ-034 AC6). -->
+                    <button class="button quiet" disabled={busy || plan.tasks[i] === undefined} onclick={() => split(i)} aria-label="Split task {i + 1}">Split</button>
+                  {/if}
+                </div>
+              {/if}
             {/if}
           </li>
         {/each}
@@ -323,18 +410,50 @@
       {/if}
     </section>
 
-    <section class="panel form" aria-label="Risk, rollback, out of scope and open questions">
-      <label for="risks">Risk</label>
-      <textarea id="risks" rows="3" bind:value={risks} disabled={approved}></textarea>
+    <section class="panel form plan-notes" aria-labelledby="notes-heading">
+      <div class="section-head">
+        <h2 id="notes-heading">Risk and scope</h2>
+        {#if !approved && !editingNotes}
+          <button class="button quiet" id="edit-notes" disabled={busy} onclick={openNotes}>Edit</button>
+        {/if}
+      </div>
+      {#if editingNotes}
+        <label for="risks">Risk</label>
+        <textarea id="risks" rows="3" bind:value={risks}></textarea>
 
-      <label for="rollback">Rollback</label>
-      <textarea id="rollback" rows="2" bind:value={rollback} disabled={approved}></textarea>
+        <label for="rollback">Rollback</label>
+        <textarea id="rollback" rows="2" bind:value={rollback}></textarea>
 
-      <label for="out-of-scope">Out of scope</label>
-      <textarea id="out-of-scope" rows="2" bind:value={outOfScope} disabled={approved}></textarea>
+        <label for="out-of-scope">Out of scope</label>
+        <textarea id="out-of-scope" rows="2" bind:value={outOfScope}></textarea>
 
-      <label for="open-questions">Open questions, one per line</label>
-      <textarea id="open-questions" rows="2" bind:value={openQuestions} disabled={approved}></textarea>
+        <label for="open-questions">Open questions, one per line</label>
+        <textarea id="open-questions" rows="2" bind:value={openQuestions}></textarea>
+        <div class="actions">
+          <button class="button quiet" onclick={closeNotes}>Done</button>
+        </div>
+      {:else}
+        <dl class="plan-notes-list">
+          <dt>Risk</dt>
+          <dd class:missing={risks.trim() === ''}>{risks.trim() || 'Not written'}</dd>
+          <dt>Rollback</dt>
+          <dd class:missing={rollback.trim() === ''}>{rollback.trim() || 'Not written'}</dd>
+          <dt>Out of scope</dt>
+          <dd class:missing={outOfScope.trim() === ''}>{outOfScope.trim() || 'Not written'}</dd>
+          <dt>Open questions</dt>
+          <dd>
+            {#if lines(openQuestions).length === 0}
+              None
+            {:else}
+              <ul class="open-list">
+                {#each lines(openQuestions) as question, q (q)}
+                  <li class="missing">{question}</li>
+                {/each}
+              </ul>
+            {/if}
+          </dd>
+        </dl>
+      {/if}
       {#if !approved && lines(openQuestions).length > 0}
         <p class="hint">Open questions go back to refinement: <a href="{base()}/refinement/{encodeURIComponent(ticket.key)}">answer them there</a>, then remove them here.</p>
       {/if}

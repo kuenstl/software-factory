@@ -15,8 +15,7 @@
 #                    fail there and every one of those must pass with the patch (REQ-027). Default false.
 # model:             the model id the executor asks for (REQ-010 AC9); without it the executor's own
 #                    setting applies. E.g. a cheaper model for report-only runs.
-# issueTypes:        the Jira issue types whose approved plan starts this run type (REQ-010 AC10, ADR-0051);
-#                    with GitHub Issues the issue type, or Issue for an issue without one (REQ-039).
+# issueTypes:        the Jira issue types whose approved plan starts this run type (REQ-010 AC10, ADR-0051).
 #                    Approving a plan starts its run at once; nobody picks a run type by hand. An issue
 #                    type belongs to one run type; report run types start with a button instead.
 # defaultRunType:    the run type of a ticket whose issue type no run type lists.

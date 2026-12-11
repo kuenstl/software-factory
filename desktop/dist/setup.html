@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Set up Software Factory</title>
+    <style>
+      /* DESIGN.md: canvas, surface, border, text, muted, green, accent-soft, critical; 8px controls, 12px panels. */
+      :root { color-scheme: light; accent-color: #1f4d3a; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #fbfcfb; color: #121a16; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+      h1 { margin: 0 0 0.25rem; font-size: 1.5rem; color: #1f4d3a; }
+      h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
+      h3 { margin: 1.25rem 0 0.5rem; font-size: 1rem; }
+      p { margin: 0 0 0.75rem; }
+      .muted, .step-count { color: #5a6560; }
+      .step-count { font-size: 14px; font-weight: 500; margin-bottom: 1.25rem; }
+      section[hidden] { display: none; }
+      .panel { background: #fff; border: 1px solid #e1e6e3; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 2px rgba(18, 26, 22, 0.05); }
+      label { display: block; font-size: 14px; font-weight: 500; margin: 0.75rem 0 0.25rem; }
+      input[type="text"], input[type="url"], input[type="password"] {
+        width: 100%; font: inherit; padding: 0.5rem 0.625rem; border: 1px solid #c8d0cc; border-radius: 8px; background: #fff; color: inherit; }
+      input:focus-visible, button:focus-visible { outline: 2px solid #2f7a58; outline-offset: 2px; }
+      .choice { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.25rem 0; }
+      .choice label { display: flex; align-items: flex-start; gap: 0.5rem; flex: 1 1 14rem; margin: 0; padding: 0.75rem; border: 1px solid #e1e6e3; border-radius: 8px; font-weight: 400; font-size: 16px; cursor: pointer; background: #fff; }
+      .choice label:has(input:checked) { border-color: #1f4d3a; background: #e6f0ea; }
+      .choice strong { display: block; }
+      .note { font-size: 14px; color: #5a6560; margin: 0.25rem 0 0; }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 1.5rem; }
+      button { font: 500 14px/1 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 0.625rem 0.875rem; border-radius: 8px; border: 1px solid #c8d0cc; background: #fff; color: #121a16; cursor: pointer; }
+      button:hover { background: #f6f8f7; }
+      button.primary { background: #1f4d3a; border-color: #1f4d3a; color: #fff; }
+      button.primary:hover { background: #163a2b; }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      button.link { border: none; background: none; padding: 0; color: #1f4d3a; text-decoration: underline; text-underline-offset: 2px; }
+      .problem { color: #b42318; background: #fdf1ef; border: 1px solid #f4c7c1; border-radius: 12px; padding: 0.75rem 1rem; white-space: pre-wrap; margin-top: 1rem; }
+      .problem[hidden] { display: none; }
+      ol.checks, ul.tokens { list-style: none; margin: 0; padding: 0; }
+      ol.checks li, ul.tokens li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 1rem; padding: 0.75rem 0; border-top: 1px solid #e1e6e3; }
+      ol.checks li:first-child, ul.tokens li:first-child { border-top: none; }
+      .state { font-size: 14px; font-weight: 500; white-space: nowrap; }
+      .state::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.375rem; box-shadow: inset 0 0 0 1.5px #c8d0cc; vertical-align: 1px; }
+      .state.done { color: #1f4d3a; }
+      .state.done::before { background: #1f4d3a; box-shadow: none; }
+      .state.missing { color: #b42318; }
+      .state.missing::before { background: #b42318; box-shadow: none; }
+      .detail { grid-column: 1 / -1; color: #5a6560; font-size: 14px; }
+      .detail.bad { color: #b42318; }
+      .token-entry { grid-column: 1 / -1; display: flex; gap: 0.5rem; }
+      .token-entry input { flex: 1; }
+      code { font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace; font-size: 0.9em; overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Set up Software Factory</h1>
+      <p class="step-count" id="step-count"></p>
+
+      <section id="step-git" data-step="1">
+        <div class="panel">
+          <h2>Git</h2>
+          <p id="git-status" class="muted">Looking for git…</p>
+          <p id="git-help" class="note" hidden>Install git (on Windows from git-scm.com, on Ubuntu with <code>sudo apt install git</code>), then check again.</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="git-next" disabled>Continue</button>
+          <button type="button" id="git-again">Check again</button>
+        </div>
+      </section>
+
+      <section id="step-mode" data-step="2" hidden>
+        <div class="panel">
+          <h2>Demo or your real systems</h2>
+          <div class="choice">
+            <label><input type="radio" name="mode" value="Demo" /><span><strong>Demo</strong>Jira, source control and the build server are in-memory fakes, and the agent is canned. Nothing leaves this machine.</span></label>
+            <label><input type="radio" name="mode" value="Production" /><span><strong>Real systems</strong>The factory works on your Jira project and repository, with Copilot or Claude as its agent. You need an address and a token for each system.</span></label>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="mode-next">Continue</button>
+          <button type="button" data-back="step-git">Back</button>
+        </div>
+      </section>
+
+      <section id="step-systems" data-step="3" hidden>
+        <form class="panel" id="systems" novalidate>
+          <h2>Your systems</h2>
+          <p class="muted">For each system, choose it, then give its address (<code>https://</code>) and project. Tokens come in the next step.</p>
+
+          <h3>Issue tracker</h3>
+          <div class="choice">
+            <label><input type="radio" name="issueTracker" value="Jira" /><span><strong>Jira</strong>Jira Data Center</span></label>
+            <label><input type="radio" name="issueTracker" value="GitHubIssues" /><span><strong>GitHub Issues</strong>The issues of a GitHub repository</span></label>
+          </div>
+          <div id="jira-fields">
+            <label for="jiraBaseUrl">Jira base URL</label>
+            <input type="url" id="jiraBaseUrl" placeholder="https://jira.example.com" autocomplete="off" />
+            <label for="jiraProjectKey">Jira project key</label>
+            <input type="text" id="jiraProjectKey" placeholder="SHOP" autocomplete="off" />
+          </div>
+          <div id="issues-fields">
+            <label for="gitHubBaseUrl-issues">GitHub API URL</label>
+            <input type="url" id="gitHubBaseUrl-issues" class="github-api" placeholder="https://api.github.com" autocomplete="off" />
+            <label for="issueRepositoryOwner">Repository of the issues: owner</label>
+            <input type="text" id="issueRepositoryOwner" autocomplete="off" />
+            <label for="issueRepositoryName">Repository of the issues: name</label>
+            <input type="text" id="issueRepositoryName" autocomplete="off" />
+            <p class="note">Leave both empty to use the issues of the repository below. Tickets are named like <code>WEBSHOP-42</code>, after the repository and the issue number.</p>
+          </div>
+
+          <h3>Source control</h3>
+          <div class="choice">
+            <label><input type="radio" name="sourceControl" value="Bitbucket" /><span><strong>Bitbucket</strong>Bitbucket Data Center</span></label>
+            <label><input type="radio" name="sourceControl" value="GitHub" /><span><strong>GitHub</strong>github.com or GitHub Enterprise Server</span></label>
+          </div>
+          <div id="bitbucket-fields">
+            <label for="bitbucketBaseUrl">Bitbucket base URL</label>
+            <input type="url" id="bitbucketBaseUrl" placeholder="https://bitbucket.example.com" autocomplete="off" />
+          </div>
+          <div id="github-source-fields">
+            <label for="gitHubBaseUrl-source">GitHub API URL</label>
+            <input type="url" id="gitHubBaseUrl-source" class="github-api" placeholder="https://api.github.com" autocomplete="off" />
+            <p class="note">For GitHub Enterprise Server: <code>https://HOSTNAME/api/v3</code>, and its address for git below.</p>
+            <label for="gitHubGitUrl">GitHub Enterprise Server's address for git</label>
+            <input type="url" id="gitHubGitUrl" placeholder="https://github.example.com" autocomplete="off" />
+          </div>
+          <label for="repositoryOwner" id="repositoryOwnerLabel">Bitbucket project key</label>
+          <input type="text" id="repositoryOwner" autocomplete="off" />
+          <label for="repositoryName">Repository name</label>
+          <input type="text" id="repositoryName" autocomplete="off" />
+
+          <h3>Build server</h3>
+          <div class="choice">
+            <label><input type="radio" name="buildServer" value="TeamCity" /><span><strong>TeamCity</strong></span></label>
+            <label><input type="radio" name="buildServer" value="GitHubActions" /><span><strong>GitHub Actions</strong>In the repository above</span></label>
+          </div>
+          <div id="teamcity-fields">
+            <label for="teamCityBaseUrl">TeamCity base URL</label>
+            <input type="url" id="teamCityBaseUrl" placeholder="https://teamcity.example.com" autocomplete="off" />
+            <p class="note">The factory reads the builds of the repository above; it needs no TeamCity project here.</p>
+          </div>
+          <div id="actions-fields">
+            <label for="gitHubBaseUrl-actions">GitHub API URL</label>
+            <input type="url" id="gitHubBaseUrl-actions" class="github-api" placeholder="https://api.github.com" autocomplete="off" />
+          </div>
+
+          <h3>Agent</h3>
+          <div class="choice">
+            <label><input type="radio" name="executor" value="copilot-sdk" /><span><strong>Copilot</strong>The Copilot SDK on this machine</span></label>
+            <label><input type="radio" name="executor" value="claude" /><span><strong>Claude</strong>With an Anthropic API key</span></label>
+          </div>
+          <p class="note">The build-agent executor is not offered here: build agents cannot reach a backend on this machine's loopback address.</p>
+        </form>
+        <div class="actions">
+          <button type="button" class="primary" id="systems-next">Save and continue</button>
+          <button type="button" data-back="step-mode">Back</button>
+        </div>
+      </section>
+
+      <section id="step-tokens" data-step="4" hidden>
+        <div class="panel">
+          <h2>Tokens</h2>
+          <p class="muted">Each token is encrypted for your user account on this machine. It is never shown again and never written to a settings file. The agents never get these tokens; the factory pushes, comments and opens pull requests itself.</p>
+          <ul class="tokens" id="tokens"></ul>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="tokens-next">Continue</button>
+          <button type="button" data-back="step-systems">Back</button>
+        </div>
+      </section>
+
+      <section id="step-check" data-step="5" hidden>
+        <div class="panel">
+          <h2>Ready for real mode?</h2>
+          <p id="check-summary" class="muted"></p>
+          <ol class="checks" id="checks"></ol>
+          <p class="problem" id="overridden" hidden></p>
+          <p class="note" id="where"></p>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="start-real" disabled>Start in real mode</button>
+          <button type="button" data-back="step-systems">Change systems</button>
+          <button type="button" data-back="step-tokens">Change tokens</button>
+          <button type="button" class="link" id="start-demo">Start in demo mode for now</button>
+        </div>
+      </section>
+
+      <p class="problem" id="problem" role="alert" hidden></p>
+    </main>
+    <script src="setup.js"></script>
+  </body>
+</html>

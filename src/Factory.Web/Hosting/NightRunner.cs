@@ -376,13 +376,13 @@ public sealed class NightRunner(
     result.Branch = branch;
     if (autonomy == Autonomy.Branch)
     {
-      await outbound.AddTrackerCommentAsync(Actor, run.TicketKey, $"The factory pushed {branch} in {repo} (run {run.Id}, verified); a person decides whether it becomes a pull request.", ct);
+      await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory pushed {branch} in {repo} (run {run.Id}, verified); a person decides whether it becomes a pull request.", ct);
       return;
     }
 
     var pullRequest = await outbound.OpenPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result), branch, options.Value.BaseBranch), ct);
     result.PullRequestId = pullRequest.Id;
-    await outbound.AddTrackerCommentAsync(Actor, run.TicketKey, $"The factory opened pull request #{pullRequest.Id} in {repo} from {branch}: {title}", ct);
+    await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory opened pull request #{pullRequest.Id} in {repo} from {branch}: {title}", ct);
     await audit.RecordAsync(Actor, "review.requested", $"{repo} #{pullRequest.Id}", "awaits the risk-based review (REQ-007)", ct);
   }
 

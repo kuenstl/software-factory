@@ -5,7 +5,7 @@ namespace Factory.Tests.Connectors.Contracts;
 /// <summary>
 /// REQ-015: what every <see cref="IIssueTracker"/> must do, written once and
 /// run against each implementation. Implementations under test hold the demo
-/// project <c>ACME</c> with ACME-101…ACME-108 (DemoData), or the same tickets as GitHub issues (<see cref="Project"/>). A subclass for a real
+/// project <c>ACME</c> with ACME-101…ACME-108 (DemoData). A subclass for a real
 /// Jira needs such a project in a test instance; never point it at a
 /// production Jira, the write tests create comments and sub-tasks.
 /// </summary>
@@ -13,26 +13,21 @@ public abstract class IssueTrackerContract
 {
   protected abstract IIssueTracker CreateTracker();
 
-  /// <summary>The demo project: <c>ACME</c> in Jira, the key prefix <c>thermostat</c> for GitHub issues (REQ-039).</summary>
-  protected virtual string Project => "ACME";
-
-  private string Key(int number) => $"{Project}-{number}";
-
   [Fact]
   public async Task ListIssuesAsync_WhenProjectHasIssues_ShouldReturnThemInKeyOrder()
   {
-    var issues = await CreateTracker().ListIssuesAsync(Project);
+    var issues = await CreateTracker().ListIssuesAsync("ACME");
 
-    Assert.Equal(Enumerable.Range(101, 8).Select(Key), issues.Select(i => i.Key));
+    Assert.Equal(["ACME-101", "ACME-102", "ACME-103", "ACME-104", "ACME-105", "ACME-106", "ACME-107", "ACME-108"], issues.Select(i => i.Key));
   }
 
   [Fact]
   public async Task ListIssuesAsync_WhenIssuesHaveComments_ShouldLeaveCommentsOut()
   {
     var tracker = CreateTracker();
-    await tracker.AddCommentAsync(Key(101), "hello");
+    await tracker.AddCommentAsync("ACME-101", "hello");
 
-    var issues = await tracker.ListIssuesAsync(Project);
+    var issues = await tracker.ListIssuesAsync("ACME");
 
     Assert.All(issues, i => Assert.Empty(i.Comments));
   }
@@ -46,7 +41,7 @@ public abstract class IssueTrackerContract
   [Fact]
   public async Task GetIssueAsync_WhenIssueDoesNotExist_ShouldReturnNull()
   {
-    Assert.Null(await CreateTracker().GetIssueAsync(Key(999)));
+    Assert.Null(await CreateTracker().GetIssueAsync("ACME-999"));
   }
 
   [Fact]
@@ -54,16 +49,16 @@ public abstract class IssueTrackerContract
   {
     var tracker = CreateTracker();
 
-    var comment = await tracker.AddCommentAsync(Key(101), "Spec approved");
+    var comment = await tracker.AddCommentAsync("ACME-101", "Spec approved");
 
-    var issue = await tracker.GetIssueAsync(Key(101));
+    var issue = await tracker.GetIssueAsync("ACME-101");
     Assert.Contains(issue!.Comments, c => c.Id == comment.Id && c.Body == "Spec approved");
   }
 
   [Fact]
   public async Task AddCommentAsync_WhenIssueDoesNotExist_ShouldThrowKeyNotFound()
   {
-    await Assert.ThrowsAsync<KeyNotFoundException>(() => CreateTracker().AddCommentAsync(Key(999), "x"));
+    await Assert.ThrowsAsync<KeyNotFoundException>(() => CreateTracker().AddCommentAsync("ACME-999", "x"));
   }
 
   [Fact]
@@ -71,10 +66,10 @@ public abstract class IssueTrackerContract
   {
     var tracker = CreateTracker();
 
-    var subTask = await tracker.CreateSubTaskAsync(Key(101), "Add setback constant", "");
+    var subTask = await tracker.CreateSubTaskAsync("ACME-101", "Add setback constant", "");
 
     var read = await tracker.GetIssueAsync(subTask.Key);
-    Assert.Equal((Key(101), "Add setback constant"), (read!.ParentKey, read.Summary));
+    Assert.Equal(("ACME-101", "Add setback constant"), (read!.ParentKey, read.Summary));
   }
 
   [Fact]
@@ -82,11 +77,11 @@ public abstract class IssueTrackerContract
   {
     var tracker = CreateTracker();
 
-    var created = await tracker.CreateIssueAsync(Project, "Frost protection", "Keep pipes from freezing.");
+    var created = await tracker.CreateIssueAsync("ACME", "Frost protection", "Keep pipes from freezing.");
 
     var read = await tracker.GetIssueAsync(created.Key);
     Assert.Equal(("Frost protection", null), (read!.Summary, read.ParentKey));
-    Assert.StartsWith(Project + "-", created.Key);
-    Assert.Contains(await tracker.ListIssuesAsync(Project), i => i.Key == created.Key);
+    Assert.StartsWith("ACME-", created.Key);
+    Assert.Contains(await tracker.ListIssuesAsync("ACME"), i => i.Key == created.Key);
   }
 }

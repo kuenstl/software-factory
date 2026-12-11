@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { trackerName } from '#lib/tracker.ts';
-  // Jira or GitHub Issues (REQ-039).
+  // Jira or GitHub Issues (REQ-039 AC10).
   const tracker = $derived(trackerName(page.data.me));
   import { base } from '#lib/paths.ts';
   import Icon from '#lib/components/Icon.svelte';

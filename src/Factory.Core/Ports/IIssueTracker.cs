@@ -1,5 +1,3 @@
-using Factory.Core;
-
 namespace Factory.Core.Ports;
 
 /// <summary>
@@ -45,13 +43,3 @@ public sealed record Issue(
   IReadOnlyList<IssueComment> Comments);
 
 public sealed record IssueComment(string Id, string Author, string Body, DateTimeOffset Created);
-
-/// <summary>
-/// Where the tickets come from and where a new feature is created (REQ-039): the Jira project key, or
-/// the key prefix of the GitHub repository's issues (<c>flow</c> in <c>flow-42</c>). Registered by the wiring.
-/// </summary>
-public sealed record IssueProject(IssueTrackerSystem System, string Key)
-{
-  /// <summary>The tracker's name for messages and the UI: <c>Jira</c> or <c>GitHub</c>.</summary>
-  public string TrackerName => System == IssueTrackerSystem.GitHub ? "GitHub" : "Jira";
-}

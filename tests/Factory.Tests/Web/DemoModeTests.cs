@@ -72,7 +72,7 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
   {
     var health = await GetAsync<HealthDto>("/api/health");
 
-    Assert.All(new[] { (health.Tickets, "InMemoryJira"), (health.SourceControl, "InMemoryBitbucket"), (health.BuildServer, "InMemoryTeamCity") }, c => Assert.StartsWith(c.Item2, c.Item1));
+    Assert.All(new[] { (health.Jira, "InMemoryJira"), (health.SourceControl, "InMemoryBitbucket"), (health.BuildServer, "InMemoryTeamCity") }, c => Assert.StartsWith(c.Item2, c.Item1));
     Assert.Contains("fake", health.Executors);
   }
 

@@ -121,6 +121,49 @@ On GNOME the tray icon needs the AppIndicator extension.
 
 ## Starting real mode (REQ-031)
 
+### With the desktop app's wizard (REQ-017 AC5, ADR-0054)
+
+The app shows its first-run wizard on its first start (an install that already has a factory
+database goes on as before), and again from the tray's **Set up…**. It checks git, then asks for
+demo or your real systems. For real mode you choose each system, then give its address and project:
+
+1. The issue tracker: Jira (base URL `https://…` and project key) or GitHub Issues (API URL and
+   the repository whose issues are the tickets; empty means the code repository, REQ-039). Issue
+   keys then look like `WEBSHOP-42`.
+2. Source control: Bitbucket Data Center (base URL) or GitHub (API URL; for GitHub Enterprise
+   Server also its address for git), plus the repository's owner (Bitbucket: project key) and name.
+3. The build server: TeamCity (base URL) or GitHub Actions (the same GitHub).
+4. The agent: Copilot or Claude. The build-agent executor is not offered on a desktop backend.
+5. The tokens those choices need (`jira-token`, `bitbucket-token` or `github-token`,
+   `teamcity-token`, `anthropic-api-key`; `copilot-token` is optional), typed into a password
+   field each. They go to the protected store, never into a file or onto a command line. One
+   `github-token` serves GitHub Issues, the repository and Actions.
+   If you are signed in with the GitHub CLI (`gh auth login`), you can leave `github-token`
+   empty: the backend asks `gh auth token` for it (ADR-0056).
+
+The last step lists what real mode still needs, the same list the backend would refuse to
+start with, and offers "Start in real mode" once nothing is missing. It warns about settings an
+environment variable or argument sets over the wizard's (e.g. `Factory__Mode`). The mode is
+saved only after the running backend has stopped. The settings land in
+`settings.json` in the data folder (`%LOCALAPPDATA%\SoftwareFactory\data` or
+`~/.local/share/software-factory`). It overrides the bundled `appsettings.json`, and
+environment variables and arguments override it in turn.
+
+The same check works from a terminal, with the arguments the app gives the backend:
+
+```bash
+dotnet run --project src/Factory.Web -- setup check --Factory:Hosting=Desktop --Factory:Secrets=Protected
+```
+
+### By hand
+
+With GitHub (issues, repository or Actions), sign in with the GitHub CLI first and skip
+`github-token`: by default (`"GitHub": { "TokenSource": "GhCli" }`) the backend takes the token
+from `gh auth token --hostname <host>` and falls back to a stored `github-token`. Set
+`"TokenSource": "Store"` to use only the stored token (a server does, ADR-0056). Where the token
+came from shows on the health page, never the token. The `gh` token usually has wider scopes
+than a fine-grained token (RISK-013).
+
 Store the tokens first. Each value is read from standard input, never from an argument:
 
 ```bash
@@ -131,7 +174,7 @@ dotnet run --project src/Factory.Web -- secrets set copilot-token
 ```
 
 Then start the desktop backend in real mode, with the base URLs (HTTPS only) and the
-project in `appsettings.json` next to the backend, environment variables (`Factory__Mode`) or command-line arguments (`--Factory:Mode=Production`):
+project in `settings.json` in the data folder (`setup save` writes it), `appsettings.json` next to the backend, environment variables (`Factory__Mode`) or command-line arguments (`--Factory:Mode=Production`):
 
 ```json
 {
@@ -149,37 +192,9 @@ project in `appsettings.json` next to the backend, environment variables (`Facto
 }
 ```
 
-### Tickets from GitHub issues, signed in with the GitHub CLI (REQ-039)
-
-A team on GitHub sets `"IssueTracker": "GitHub"` (and usually `"SourceControl": "GitHub"`) and
-leaves out `JiraProjectKey` and `Jira`. The repository's issues become the tickets, keyed after
-a board name or the repository's name:
-
-```json
-{
-  "Factory": {
-    "IssueTracker": "GitHub",
-    "SourceControl": "GitHub",
-    "Repository": { "Owner": "acme", "Name": "flow" },
-    "GitHub": { "IssueKeyPrefix": "flow", "FeatureIssueType": "Feature" }
-  }
-}
-```
-
-Issue `#42` is then the ticket `flow-42`; sub-tasks become sub-issues, acceptance criteria are
-the list under an "Acceptance criteria" heading of the issue. No GitHub token needs storing: the
-backend asks the GitHub CLI (`gh auth token`) of the person it runs as, so sign in once with
-
-```bash
-gh auth login
-```
-
-When `gh` is not installed or not signed in, a stored `github-token` is used. Set
-`"GitHub": { "TokenSource": "Store" }` to use only the stored token (a server does, ADR-0054).
-
 A setup that would half work stops the start, naming every problem: laptop hosting,
 environment secrets, neither the Copilot nor the Claude executor (`"Claude": { "Enabled": true }` works in place of Copilot, ADR-0039), or the build-agent executor on a desktop backend
-(ADR-0033). The health page shows whether the tickets were synced from Jira (or GitHub) at start,
+(ADR-0033). The health page shows whether the tickets were synced from Jira at start,
 and if not, why.
 
 ## Prerequisites on a dev PC, by role

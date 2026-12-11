@@ -10,29 +10,26 @@ namespace Factory.Core.Outbound;
 /// a failed write is recorded too, then rethrown. No write sends the value of a guarded secret
 /// (<see cref="SecretLeakCheck"/>, ADR-0018).
 /// </summary>
-public sealed class OutboundWriter(IIssueTracker issues, ISourceControl sourceControl, IBuildServer buildServer, IAuditLog audit, SecretLeakCheck? leaks = null)
+public sealed class OutboundWriter(IIssueTracker jira, ISourceControl sourceControl, IBuildServer buildServer, IAuditLog audit, SecretLeakCheck? leaks = null)
 {
-  // Vendor-neutral since REQ-039 (Jira or GitHub Issues); entries written before keep jira.* (append-only log).
-  public const string TrackerComment = "issues.comment";
-  public const string TrackerSubTask = "issues.subtask";
-  public const string TrackerIssue = "issues.create";
+  public const string JiraComment = "jira.comment";
+  public const string JiraSubTask = "jira.subtask";
+  public const string JiraIssue = "jira.issue";
   public const string BranchPush = "scm.push";
   public const string PullRequest = "scm.pull-request";
   public const string PullRequestComment = "scm.comment";
   public const string BuildTrigger = "build.trigger";
   public const string BuildCancel = "build.cancel";
 
-  /// <summary>Comments on a ticket in Jira or on GitHub (REQ-039).</summary>
-  public Task<IssueComment> AddTrackerCommentAsync(string actor, string issueKey, string body, CancellationToken ct = default) =>
-    RecordAsync(actor, TrackerComment, issueKey, [body], () => issues.AddCommentAsync(issueKey, body, ct), c => $"comment {c.Id}", ct);
+  public Task<IssueComment> AddJiraCommentAsync(string actor, string issueKey, string body, CancellationToken ct = default) =>
+    RecordAsync(actor, JiraComment, issueKey, [body], () => jira.AddCommentAsync(issueKey, body, ct), c => $"comment {c.Id}", ct);
 
-  /// <summary>Creates a Jira sub-task or a GitHub sub-issue.</summary>
-  public Task<Issue> CreateTrackerSubTaskAsync(string actor, string parentKey, string summary, string description, CancellationToken ct = default) =>
-    RecordAsync(actor, TrackerSubTask, parentKey, [summary, description], () => issues.CreateSubTaskAsync(parentKey, summary, description, ct), i => $"created {i.Key}: {i.Summary}", ct);
+  public Task<Issue> CreateJiraSubTaskAsync(string actor, string parentKey, string summary, string description, CancellationToken ct = default) =>
+    RecordAsync(actor, JiraSubTask, parentKey, [summary, description], () => jira.CreateSubTaskAsync(parentKey, summary, description, ct), i => $"created {i.Key}: {i.Summary}", ct);
 
-  /// <summary>Creates the issue of a new feature in Jira or on GitHub (REQ-037 AC8, REQ-039).</summary>
-  public Task<Issue> CreateTrackerIssueAsync(string actor, string projectKey, string summary, string description, CancellationToken ct = default) =>
-    RecordAsync(actor, TrackerIssue, projectKey, [summary, description], () => issues.CreateIssueAsync(projectKey, summary, description, ct), i => $"created {i.Key}: {i.Summary}", ct);
+  /// <summary>Creates the Jira issue of a new feature (REQ-037 AC8).</summary>
+  public Task<Issue> CreateJiraIssueAsync(string actor, string projectKey, string summary, string description, CancellationToken ct = default) =>
+    RecordAsync(actor, JiraIssue, projectKey, [summary, description], () => jira.CreateIssueAsync(projectKey, summary, description, ct), i => $"created {i.Key}: {i.Summary}", ct);
 
   /// <param name="baseCommit">The commit the patch was verified on; the pushed commit's parent (ADR-0018).</param>
   public Task<Branch> PushRepositoryBranchAsync(string actor, RepositoryRef repo, string branch, string baseBranch, string patch, string message, string? baseCommit = null, CancellationToken ct = default) =>

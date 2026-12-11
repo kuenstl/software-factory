@@ -3,7 +3,6 @@ using Factory.Core.Audit;
 using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Execution;
-using Factory.Core.Ports;
 using Factory.Core.Runs;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -16,8 +15,7 @@ public sealed class RunPlanningService(
   FactoryConfigSource config,
   IEnumerable<IExecutor> executors,
   IAuditLog audit,
-  TimeProvider time,
-  IssueProject? project = null)
+  TimeProvider time)
 {
   /// <summary>The night "tonight" means right now.</summary>
   public async Task<DateOnly> TonightAsync(CancellationToken ct = default) =>
@@ -133,7 +131,7 @@ public sealed class RunPlanningService(
     {
       if (!await db.Tickets.AnyAsync(t => t.Key == ticketKey, ct))
       {
-        return new PlanOutcome([], [$"Ticket {ticketKey} is not synced from {project?.TrackerName ?? "Jira"}"]);
+        return new PlanOutcome([], [$"Ticket {ticketKey} is not synced from Jira"]);
       }
     }
 

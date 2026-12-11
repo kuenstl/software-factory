@@ -11,18 +11,12 @@ public sealed class InMemoryJira : IIssueTracker
   private readonly object _gate = new();
   private readonly List<Issue> _issues;
   private readonly TimeProvider _time;
-  private readonly string _featureType;
-  private readonly string _newStatus;
   private int _nextCommentId = 10_001;
 
-  /// <param name="featureType">The issue type of a created issue (Jira: <c>Story</c>).</param>
-  /// <param name="newStatus">The status of a created issue or sub-task (Jira: <c>To Do</c>).</param>
-  public InMemoryJira(TimeProvider time, IEnumerable<Issue> seed, string featureType = "Story", string newStatus = "To Do")
+  public InMemoryJira(TimeProvider time, IEnumerable<Issue> seed)
   {
     _time = time;
     _issues = seed.ToList();
-    _featureType = featureType;
-    _newStatus = newStatus;
   }
 
   public Task<IReadOnlyList<Issue>> ListIssuesAsync(string projectKey, CancellationToken ct = default)
@@ -64,7 +58,7 @@ public sealed class InMemoryJira : IIssueTracker
       var parent = Require(parentKey);
       var project = ProjectOf(parent.Key);
       var number = _issues.Where(i => ProjectOf(i.Key) == project).Max(i => NumberOf(i.Key)) + 1;
-      var subTask = new Issue($"{project}-{number}", "Sub-task", summary, description, _newStatus, parent.Key, [], []);
+      var subTask = new Issue($"{project}-{number}", "Sub-task", summary, description, "To Do", parent.Key, [], []);
       _issues.Add(subTask);
       return Task.FromResult(subTask);
     }
@@ -75,7 +69,7 @@ public sealed class InMemoryJira : IIssueTracker
     lock (_gate)
     {
       var numbers = _issues.Where(i => ProjectOf(i.Key) == projectKey).Select(i => NumberOf(i.Key)).ToList();
-      var issue = new Issue($"{projectKey}-{(numbers.Count == 0 ? 1 : numbers.Max() + 1)}", _featureType, summary, description, _newStatus, null, [], []);
+      var issue = new Issue($"{projectKey}-{(numbers.Count == 0 ? 1 : numbers.Max() + 1)}", "Story", summary, description, "To Do", null, [], []);
       _issues.Add(issue);
       return Task.FromResult(issue);
     }

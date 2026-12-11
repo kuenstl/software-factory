@@ -189,7 +189,7 @@ public sealed class DemoNightSteps(DemoContext demo)
   public async Task ThenTheAuditLogRecords(string actor)
   {
     var entries = await Services.GetRequiredService<IAuditLog>().ListAsync(100);
-    foreach (var action in new[] { OutboundWriter.BranchPush, OutboundWriter.PullRequest, OutboundWriter.TrackerComment, "review.requested" })
+    foreach (var action in new[] { OutboundWriter.BranchPush, OutboundWriter.PullRequest, OutboundWriter.JiraComment, "review.requested" })
     {
       Assert.Contains(entries, e => e.Action == action && e.Actor == actor);
     }
@@ -223,7 +223,7 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.False(run.Result!.Verified);
     Assert.Null(run.Result.Branch);
     var writes = await Services.GetRequiredService<Factory.Core.Audit.IAuditLog>().ListAsync(200);
-    Assert.DoesNotContain(writes, e => e.Action is OutboundWriter.TrackerComment or OutboundWriter.TrackerSubTask or OutboundWriter.BranchPush or OutboundWriter.PullRequest or OutboundWriter.PullRequestComment);
+    Assert.DoesNotContain(writes, e => e.Action is OutboundWriter.JiraComment or OutboundWriter.JiraSubTask or OutboundWriter.BranchPush or OutboundWriter.PullRequest or OutboundWriter.PullRequestComment);
   }
 
   [Then(@"^the metrics page lists (\d+) findings of (ACME-\d+)$")]
@@ -380,7 +380,7 @@ public sealed class DemoNightSteps(DemoContext demo)
   public async Task ThenNothingWasWritten()
   {
     var writes = await Services.GetRequiredService<Factory.Core.Audit.IAuditLog>().ListAsync(200);
-    Assert.DoesNotContain(writes, e => e.Action is OutboundWriter.TrackerComment or OutboundWriter.TrackerSubTask or OutboundWriter.BranchPush or OutboundWriter.PullRequest or OutboundWriter.PullRequestComment);
+    Assert.DoesNotContain(writes, e => e.Action is OutboundWriter.JiraComment or OutboundWriter.JiraSubTask or OutboundWriter.BranchPush or OutboundWriter.PullRequest or OutboundWriter.PullRequestComment);
   }
 
   private ISourceControl Bitbucket => Services.GetRequiredService<ISourceControl>();

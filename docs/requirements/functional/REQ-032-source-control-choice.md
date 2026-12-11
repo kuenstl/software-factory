@@ -25,9 +25,9 @@ As a team, I want to say in the orchestrator's settings whether our repository l
 
 ### Out of scope
 
-- GitHub Issues instead of Jira is REQ-039 (`Factory:IssueTracker`). GitHub Actions instead of TeamCity is REQ-033.
+- GitHub Issues instead of Jira: REQ-039 (`Factory:IssueTracker`). GitHub Actions instead of TeamCity is REQ-033.
 - Choosing the system per run or in `factory/` (the connectors are wired once at start).
-- GitHub App authentication (minting installation tokens); a token with the `Contents` and `Pull requests` permissions is stored as `github-token`, or taken from the GitHub CLI's sign-in (REQ-039 AC8).
+- GitHub App authentication (minting installation tokens); a token with the `Contents` and `Pull requests` permissions is stored as `github-token`.
 
 ### Open questions
 

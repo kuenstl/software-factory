@@ -5,6 +5,8 @@
 
   let { data }: { data: PageData } = $props();
   const health = $derived(data.health);
+  // Jira or GitHub Issues (REQ-039 AC10).
+  const tracker = $derived(health.issueTracker === 'GitHubIssues' ? 'GitHub Issues' : 'Jira');
 </script>
 
 <svelte:head><title>Health &amp; settings · Software Factory</title></svelte:head>
@@ -21,15 +23,15 @@
     <table class="table keyed" id="wiring">
       <tbody>
         <tr><th>Mode</th><td>{health.mode}</td></tr>
-        <tr><th>Issue tracker</th><td>{health.issueTracker}: {health.tickets}</td></tr>
-        <tr><th>Source control</th><td>{health.sourceControl}</td></tr>
-        <tr><th>Build server</th><td>{health.buildServer}</td></tr>
-        <tr><th>Executors</th><td>{health.executors.join(', ')}</td></tr>
+        <tr><th>{tracker}</th><td>{health.jira}</td></tr>
         {#if health.gitHubToken}
           <tr><th>GitHub token</th><td id="github-token">{health.gitHubToken}</td></tr>
         {/if}
+        <tr><th>Source control</th><td>{health.sourceControl}</td></tr>
+        <tr><th>Build server</th><td>{health.buildServer}</td></tr>
+        <tr><th>Executors</th><td>{health.executors.join(', ')}</td></tr>
         <tr>
-          <th>Tickets from {health.issueTracker}</th>
+          <th>Tickets from {tracker}</th>
           <td id="ticket-sync">
             {#if health.ticketSync?.error}
               <span class="state bad">Not synced</span>

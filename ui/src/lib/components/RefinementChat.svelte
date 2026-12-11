@@ -4,8 +4,6 @@
 -->
 <script lang="ts">
   import { afterNavigate, invalidateAll } from '$app/navigation';
-  import { page } from '$app/state';
-  import { subTaskWord, trackerName } from '#lib/tracker.ts';
   import { attempt, send } from '#lib/api.ts';
   import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, mentions, readContextFile } from '#lib/context.ts';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
@@ -15,16 +13,19 @@
   import { checkResultText, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
+  import { page } from '$app/state';
+  import { subTaskWord, trackerName } from '#lib/tracker.ts';
 
   type Choice = 'yes' | 'other' | 'open';
   import { tick, untrack } from 'svelte';
 
   let { view }: { view: RefinementView } = $props();
-  // Jira or GitHub Issues (REQ-039): the words follow where the tickets live.
+  const ticket = $derived(view.ticket);
+  // Jira or GitHub Issues (REQ-039 AC10): the words follow where the tickets live.
   const tracker = $derived(trackerName(page.data.me));
   const onGitHub = $derived(tracker === 'GitHub');
-  const ticket = $derived(view.ticket);
-  /** A new feature without its Jira issue yet (REQ-037 AC7). */
+
+  /** A new feature without its issue in the tracker yet (REQ-037 AC7). */
   const newFeature = $derived(view.refinement?.newFeature ?? false);
   /** How the page names what is refined: the ticket key, or the new feature. */
   const subject = $derived(ticket.key !== '' ? ticket.key : 'this new feature');
@@ -136,7 +137,7 @@
     const room = MAX_CONTEXT_ITEMS - r.context.length;
     return room <= 0
       ? []
-      : mentions(text, !onGitHub)
+      : mentions(text)
           .filter((m) => m !== ticket.key && !r.context.some((c) => c.reference.toUpperCase() === m.toUpperCase()))
           .slice(0, room);
   }
@@ -615,7 +616,7 @@
               bind:this={answerBox}
               bind:value={answer}
               onkeydown={keydown}
-              placeholder={proposing ? 'For example: also lock the buttons while the display is off' : onGitHub ? 'Write your answer; name a GitHub issue to add it' : 'Write your answer; name a Jira or GitHub issue to add it'}
+              placeholder={proposing ? 'For example: also lock the buttons while the display is off' : onGitHub ? 'Write your answer; name an issue to add it' : 'Write your answer; name a Jira or GitHub issue to add it'}
               aria-describedby="composer-hint"
             ></textarea>
             <button class="send" type="submit" id="send" aria-label="Send" title="Send" disabled={!canSend}><Icon name="arrow-up" /></button>
@@ -825,7 +826,7 @@
           {#each refinement.context as item (item.kind + item.reference)}
             <li>
               <span class="context-text">
-                <span class="context-ref"><span class="context-kind">{item.kind === 'File' ? 'File' : item.kind === 'JiraIssue' ? 'Jira' : 'GitHub'}</span> <span class="mono">{item.reference}</span></span>
+                <span class="context-ref"><span class="context-kind">{item.kind === 'File' ? 'File' : item.kind === 'JiraIssue' ? tracker : 'GitHub'}</span> <span class="mono">{item.reference}</span></span>
                 {#if item.kind !== 'File'}<span class="context-title">{item.title}</span>{/if}
                 <span class="context-size">{characterCount(item.characters)}{item.truncated ? ', cut at the limit' : ''}</span>
               </span>
@@ -837,7 +838,7 @@
         </ul>
       {/if}
       {#if canAddContext}
-        <p class="context-hint">Drop notes or a design (text, PDF, Word) onto the chat. {onGitHub ? 'GitHub issues you name in the chat (owner/repo#12 or an issue link) are added for you.' : 'Jira and GitHub issues you name in the chat are added for you.'}</p>
+        <p class="context-hint">Drop notes or a design (text, PDF, Word) onto the chat. {onGitHub ? 'Ticket keys and GitHub issues (owner/repo#12 or an issue link) you name in the chat are added for you.' : 'Jira and GitHub issues you name in the chat are added for you.'}</p>
         {#if nameInContext}
           <form class="context-name" onsubmit={addNamed}>
             <label class="sr-only" for="context-named">Name an issue</label>

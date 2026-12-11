@@ -172,7 +172,7 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
     var health = await GetAsync<HealthDto>("/api/health");
 
     Assert.Equal(("Demo", true), (health.Mode, health.ConfigValid));
-    Assert.StartsWith("InMemory", health.Tickets);
+    Assert.StartsWith("InMemory", health.Jira);
   }
 
   [Fact]

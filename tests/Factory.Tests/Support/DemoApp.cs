@@ -42,9 +42,6 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   /// <summary><c>Factory:Secrets</c>, e.g. <c>Protected</c> (QUAL-005).</summary>
   public string? Secrets { get; init; }
 
-  /// <summary><c>Factory:IssueTracker</c>, e.g. <c>GitHub</c> for the demo tickets as GitHub issues (REQ-039).</summary>
-  public string? IssueTracker { get; init; }
-
   /// <summary>Registers the CopilotSdkExecutor (it is never started in tests).</summary>
   public bool CopilotSdkEnabled { get; init; }
 
@@ -97,11 +94,6 @@ public sealed class DemoApp : WebApplicationFactory<Program>
       {
         builder.UseSetting(key, value);
       }
-    }
-
-    if (IssueTracker is not null)
-    {
-      builder.UseSetting("Factory:IssueTracker", IssueTracker);
     }
 
     if (Secrets is not null)

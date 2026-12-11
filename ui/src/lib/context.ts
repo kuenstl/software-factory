@@ -18,15 +18,14 @@ export const MAX_MENTIONS = 5;
 /**
  * The issues a text names, in order and without repeats, as the API reads them when the text is sent
  * (REQ-037 AC12): shown under the answer box before sending. Whether each exists is the API's to find out.
- * Without `jira` (the tickets are GitHub issues, REQ-039) Jira keys are left out, as the API does.
  */
-export function mentions(text: string, jira = true): string[] {
+export function mentions(text: string): string[] {
   const found: { at: number; reference: string }[] = [];
   for (const match of text.matchAll(MENTIONED_GITHUB)) {
     found.push({ at: match.index, reference: match[0].replace(/[.,;:)!?]+$/, '') });
   }
 
-  for (const match of jira ? text.matchAll(MENTIONED_JIRA) : []) {
+  for (const match of text.matchAll(MENTIONED_JIRA)) {
     if (!found.some((f) => match.index >= f.at && match.index < f.at + f.reference.length)) {
       found.push({ at: match.index, reference: match[0] });
     }

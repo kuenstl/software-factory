@@ -47,7 +47,7 @@ public sealed class RealModeSteps : IDisposable
   {
     var health = await HealthAsync();
     Assert.Equal(("Production", "JiraClient", "BitbucketClient", "TeamCityClient"),
-      (health.Mode, health.Tickets.Split(' ')[0], health.SourceControl.Split(' ')[0], health.BuildServer));
+      (health.Mode, health.Jira.Split(' ')[0], health.SourceControl.Split(' ')[0], health.BuildServer));
   }
 
   [Then("the only executor is {string}")]

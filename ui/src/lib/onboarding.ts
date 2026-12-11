@@ -33,15 +33,29 @@ export function executorName(id: string): string {
   return EXECUTOR_NAMES[id] ?? id;
 }
 
+/**
+ * The line under "Setup" that names the mode (REQ-036 AC2). A desktop backend in demo mode points to
+ * the app's first-run wizard, which switches it to real mode (REQ-017 AC5).
+ */
+export function modeLine(health: Health): Line {
+  if (health.mode !== 'Demo') {
+    return [`${health.mode} mode: the factory works on ${health.jira}, ${health.sourceControl} and ${health.buildServer}.`];
+  }
+  const line: Line = ['Demo mode: Jira, source control and the build server are in-memory fakes. Nothing leaves this machine.'];
+  return health.hosting === 'Desktop'
+    ? [...line, ' To work on your real Jira, repository and build server, choose ', { code: 'Set up…' }, " in the app's tray menu."]
+    : line;
+}
+
 /** The four checks of the setup (REQ-036 AC2), in the order the page lists them. */
 export function setupChecks(health: Health): SetupCheck[] {
   const sync = health.ticketSync;
   const night = health.night;
+  const github = health.issueTracker === 'GitHubIssues';
   const executors = health.executors.map(executorName);
-  const tracker = health.issueTracker === 'GitHub' ? 'GitHub' : 'Jira';
   return [
     {
-      name: `Tickets from ${tracker}`,
+      name: github ? 'Tickets from GitHub Issues' : 'Tickets from Jira',
       state: sync === null ? 'todo' : sync.error === null ? 'done' : 'problem',
       detail:
         sync === null
@@ -54,8 +68,9 @@ export function setupChecks(health: Health): SetupCheck[] {
           ? ['Tickets are synced when the backend starts: restart it once the setup is done.']
           : sync.error === null
             ? null
-            : tracker === 'GitHub'
-              ? ['Check the repository and the GitHub sign-in (', { code: 'gh auth login' }, ' or ', { code: 'secrets set github-token' }, '), then restart the backend.']
+            : github
+              ? // The GitHub CLI's sign-in stands in for a stored token (REQ-039 AC8, ADR-0056).
+                ['Check the GitHub address, then sign in with ', { code: 'gh auth login' }, ' or store a token (', { code: 'secrets set github-token' }, ') and restart the backend.']
               : ['Check the Jira address and its token (', { code: 'secrets set jira-token' }, '), then restart the backend.']
     },
     {
@@ -103,7 +118,7 @@ const STAGE_TASKS: Readonly<Record<number, string>> = {
 
 /** When a stage has something for a person, for a stage that has nothing yet. */
 const STAGE_OPENS: Readonly<Record<number, string>> = {
-  1: 'Opens when the issue tracker has a ticket for the factory.',
+  1: 'Opens when Jira has a ticket for the factory.',
   2: 'Opens when a spec is approved.',
   3: 'Opens when runs are started.',
   4: 'Opens when a run has opened a pull request.'

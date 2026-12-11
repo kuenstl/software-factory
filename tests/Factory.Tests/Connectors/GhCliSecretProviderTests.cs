@@ -5,7 +5,7 @@ using Factory.Tests.Support;
 namespace Factory.Tests.Connectors;
 
 /// <summary>
-/// REQ-039 AC8, ADR-0054: the GitHub token from the GitHub CLI's sign-in, else the stored one. The fake <c>gh</c>
+/// REQ-039 AC8, ADR-0056: the GitHub token from the GitHub CLI's sign-in, else the stored one. The fake <c>gh</c>
 /// is a POSIX shell script, so these tests check nothing on Windows; the wiring tests cover the rest there.
 /// </summary>
 public sealed class GhCliSecretProviderTests : IDisposable

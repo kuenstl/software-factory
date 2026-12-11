@@ -141,8 +141,7 @@ Gaps:
 - **UNVERIFIED:** git over HTTPS with the Basic header against a live GitHub; it is the documented
   user name/password pair in header form.
 - The token needs the `Contents` (read and write) and `Pull requests` (read and write) permissions,
-  and `Issues` (read) to add GitHub issues as refinement context (REQ-037), read and write when the
-  issues are the tickets (REQ-039).
+  and `Issues` (read) to add GitHub issues as refinement context (REQ-037).
 
 ### GitHub issues as refinement context (`GitHubIssuesClient`, REQ-037)
 
@@ -161,30 +160,30 @@ Gaps:
   one) come from a summary of the page, not its verbatim text. 410 is read as an error.
 - **UNVERIFIED:** the fine-grained permission (`Issues`, read) is not stated on these pages.
 
-### GitHub Issues as the issue tracker (`GitHubIssueTracker`, REQ-039)
+### GitHub Issues as the issue tracker (`GitHubIssueTracker`, REQ-039, ADR-0055)
 
-Read on 2026-12-11 from docs.github.com (`rest/issues/issues` "List repository issues" and "Create an
-issue", `rest/issues/sub-issues`, `rest/issues/comments#create-an-issue-comment`, API version
-2026-03-10); not tried against a live GitHub. Same base URL, headers and token as `GitHubClient`.
-Issue `n` is the ticket `<prefix>-n` (`GitHubIssueKeys`).
+Read on 2026-12-11 from docs.github.com (`rest/issues/issues`: list repository issues, get an issue,
+create an issue; `rest/issues/comments`: list and create issue comments; API version 2026-03-10);
+not tried against a live GitHub. Same base URL, headers and token as `GitHubClient`; the repository
+is `Factory:IssueRepository` (empty: `Factory:Repository`).
 
 | Port method | Call | Notes |
 | --- | --- | --- |
-| `ListIssuesAsync` | `GET /repos/{o}/{r}/issues?state&sort=created&direction=asc&per_page&page` → `[{id, number, title, body?, state, type?, parent_issue_url?, pull_request?}]` | "Only open issues will be listed" by default (`state`: `open`, `closed`, `all`); "You can identify pull requests by the pull_request key"; `type` is an Issue Type object with `name`; `parent_issue_url` is "string or null, format: uri" |
-| `GetIssueAsync` | `GET /repos/{o}/{r}/issues/{n}`, comments as for refinement context; 404 → `null` | a pull request reads as `null` |
-| `AddCommentAsync` | `POST /repos/{o}/{r}/issues/{n}/comments` `{body}` → 201 `{id, body, user?, created_at}` | "This endpoint triggers notifications" |
-| `CreateIssueAsync` | `POST /repos/{o}/{r}/issues` `{title, body, type?}` → 201 issue | labels, assignees, milestone and `type` are "silently dropped" without push access; 410 when issues are disabled |
-| `CreateSubTaskAsync` | `GET` the parent, then `POST /repos/{o}/{r}/issues` `{title, body, parent_issue_id}` → 201 issue | `parent_issue_id` needs triage access to both repositories |
+| `ListIssuesAsync` | `GET /repos/{o}/{r}/issues?state=all&sort=created&direction=asc&per_page&page` → `[{id, number, title, body?, state, type?{name}, labels[], parent_issue_url?, pull_request?}]` | `state` "Can be one of: open, closed, all" (default `open`); pull requests are in the list and carry `pull_request`: dropped. `labels` items are "string" or an object with `name`. Paged until a page is short. |
+| `GetIssueAsync` | `GET /repos/{o}/{r}/issues/{n}` and its comments (as REQ-037 above) | A pull request answers too: read as "no such issue". |
+| `AddCommentAsync` | `POST /repos/{o}/{r}/issues/{n}/comments` `{body}` → 201 | 404 → `KeyNotFoundException`. |
+| `CreateSubTaskAsync` | `GET /repos/{o}/{r}/issues/{parent}` for its `id`, then `POST /repos/{o}/{r}/issues` `{title, body, parent_issue_id}` → 201 | `parent_issue_id`: "The ID of the parent issue to attach this issue to", the `id`, not the number. |
+| `CreateIssueAsync` | `POST /repos/{o}/{r}/issues` `{title, body}` → 201 | Only for this tracker's own `owner/name`. |
 
 Gaps:
-- **UNVERIFIED:** `parent_issue_id` takes the parent's `id`, not its number; "Add sub-issue" says of
-  its `sub_issue_id` "The id of the sub-issue", and the factory reads both the same way.
-- **UNVERIFIED:** "Get an issue" was read only in part; that it returns `type` and
-  `parent_issue_url` as the list does is assumed. The shape `…/repos/{o}/{r}/issues/{n}` of
-  `parent_issue_url` is assumed; another shape is kept as the parent's key as it is.
-- **UNVERIFIED:** the fine-grained permission for writes (`Issues`, read and write) is not stated on these pages.
+- **UNVERIFIED:** `parent_issue_url` is documented only as `string<uri>`; the parent's number is read
+  from its last path segment (`…/repos/{o}/{r}/issues/{n}`), and a URL of another repository gives no parent.
+- **UNVERIFIED:** the issue `type` field needs issue types to be set up for the organization;
+  without it the type falls back to `Bug` for a `bug` label, else empty.
+- The fine-grained permission is `Issues` (read and write), as for REQ-037 above.
+- Acceptance criteria (REQ-039 AC4) are read from the `body` Markdown, not from an API field: the list items under the configured heading.
 
-### The GitHub CLI's token (`GhCliSecretProvider`, REQ-039, ADR-0054)
+### The GitHub CLI's token (`GhCliSecretProvider`, REQ-039, ADR-0056)
 
 `gh auth token [--hostname HOST] [--user USER]` "outputs the authentication token for an account on a
 given GitHub host" (`gh auth token --help`, GitHub CLI; checked on the installed CLI on 2026-12-11).
@@ -479,6 +478,9 @@ and run from the .deb under Xvfb; Windows is built and tested in CI only.
 | `tauri_plugin_single_instance::init(|app, args, cwd| ..)` | `tauri-plugin-single-instance/src/lib.rs` | compiled |
 | `bundle.externalBin` (`<name>-<target triple>[.exe]`, installed next to the app without the triple), `bundle.resources` (map), `bundle.targets`, `bundle.windows.nsis.installMode: "currentUser"`, `bundle.linux.deb.depends` | `tauri-utils/src/config.rs` | yes on Linux: `/usr/bin/factory-backend` next to `/usr/bin/software-factory` |
 | `std::os::unix::process::CommandExt::process_group(0)`; `std::os::windows::process::CommandExt::creation_flags` with `CREATE_NEW_PROCESS_GROUP` (0x200) and `CREATE_NO_WINDOW` (0x08000000) | Rust standard library; the flag values are Win32 constants | yes on Linux: the backend outlives the app; Windows compiled for `x86_64-pc-windows-gnu` |
+
+| App commands from a page: `Builder::invoke_handler(generate_handler![..])`, `#[tauri::command] async fn` taking `AppHandle` and `WebviewWindow` (its `label()`); `app.withGlobalTauri` exposes `window.__TAURI__.core.invoke` (first-run wizard, ADR-0054) | `tauri/src/app.rs`, `tauri-macros`, `tauri-utils/src/config.rs` (`with_global_tauri`) | yes: the wizard on Ubuntu 24.04 under Xvfb, demo to real mode |
+| Without an app ACL manifest, app commands are checked only for remote origins, and a remote origin needs an explicit `remote` capability: "remote content can never reach custom commands unless an explicit `remote` capability has been configured for them" (test `remote_origin_blocked_for_custom_commands_without_app_manifest`). Local is `tauri://localhost` or `http://tauri.localhost`; the backend's `http://127.0.0.1:<port>` is remote | `tauri/src/webview/mod.rs` (`is_local_url`, the IPC handler's ACL check) | from the source and its test; the app defines no capabilities, so the backend's UI cannot call the wizard's commands |
 
 **UNVERIFIED:** that a backend started with these flags outlives the app on Windows (CI builds
 it but does not run the GUI), and the NSIS per-user install itself.

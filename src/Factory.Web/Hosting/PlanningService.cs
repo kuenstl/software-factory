@@ -2,7 +2,6 @@ using Factory.Core.Audit;
 using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Planning;
-using Factory.Core.Ports;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -39,8 +38,7 @@ public sealed class PlanningService(
   IPlanningAgent agent,
   IAuditLog audit,
   FactoryConfigSource config,
-  TimeProvider time,
-  IssueProject? project = null)
+  TimeProvider time)
 {
   // One change at a time: a double click on "Write plan" or "Approve" waits, then finds it done.
   private readonly SemaphoreSlim _writing = new(1, 1);
@@ -285,6 +283,6 @@ public sealed class PlanningService(
     return plan.State == PlanState.Drafted ? plan : throw new PlanRefusedException("The plan is approved; it is not changed again.");
   }
 
-  private async Task<Ticket> RequireTicketAsync(FactoryDbContext db, string key, CancellationToken ct) =>
-    await db.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Key == key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from {project?.TrackerName ?? "Jira"}");
+  private static async Task<Ticket> RequireTicketAsync(FactoryDbContext db, string key, CancellationToken ct) =>
+    await db.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Key == key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from Jira");
 }

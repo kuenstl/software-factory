@@ -119,8 +119,7 @@ public static partial class BundleBuilder
     && !path.Split('/').Any(part => part is "" or "." or "..")
     && !path.Any(char.IsControl);
 
-  // A Jira key (ACME-101) or a GitHub issue's key (flow-42, software-factory-7; REQ-039): safe in a branch name and a path.
-  [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*-[1-9][0-9]*$")]
+  [GeneratedRegex(@"^[A-Z][A-Z0-9_]*-\d+$")]
   private static partial Regex TicketKey();
 
   // As GherkinExamples.FeatureFileNames makes them: no folders, nothing to escape.

@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { characterCount, isDocument, mentions, readContextFile } from './context.ts';
 
 describe('mentions', () => {
-  it('mentions_WhenTheTicketsAreGitHubIssues_ShouldLeaveJiraKeysOut', () => {
-    // REQ-039: with GitHub as the tracker the API takes no Jira issue from the chat.
-    expect(mentions('See ACME-102 and acme/app#12.', false)).toEqual(['acme/app#12']);
-  });
-
   it.each([
     ['Like ACME-102, but for the display.', ['ACME-102']],
     ['See ACME-102 and acme/thermostat-app#12; also ACME-102 again', ['ACME-102', 'acme/thermostat-app#12']],

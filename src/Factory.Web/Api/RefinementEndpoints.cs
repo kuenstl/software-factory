@@ -1,5 +1,4 @@
 using Factory.Core.Domain;
-using Factory.Core.Ports;
 using Factory.Web.Hosting;
 
 namespace Factory.Web.Api;
@@ -21,7 +20,7 @@ internal static class RefinementEndpoints
     group.MapPost("/new", async (NewFeatureRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.StartNewFeatureAsync(request.Summary ?? "", request.Description ?? "", FactoryApi.UserOf(context), ct)));
 
-    group.MapGet("/new/{id:int}", async (int id, RefinementService refinements, IssueProject project, CancellationToken ct) =>
+    group.MapGet("/new/{id:int}", async (int id, RefinementService refinements, CancellationToken ct) =>
     {
       var refinement = await refinements.FindByIdAsync(id, ct);
       if (refinement is null || !refinement.NewFeature)
@@ -29,13 +28,13 @@ internal static class RefinementEndpoints
         throw new KeyNotFoundException($"New feature {id} does not exist");
       }
 
-      var ticket = new TicketDto(refinement.TicketKey, refinement.FeatureSummary, refinement.FeatureDescription, [], refinement.TicketKey.Length == 0 ? $"Not in {project.TrackerName} yet" : "Created");
+      var ticket = new TicketDto(refinement.TicketKey, refinement.FeatureSummary, refinement.FeatureDescription, [], refinement.TicketKey.Length == 0 ? "Not in Jira yet" : "Created");
       return new RefinementViewDto(ticket, RefinementDto.From(refinement));
     });
 
-    group.MapGet("/{key}", async (string key, TicketQueries tickets, RefinementService refinements, IssueProject project, CancellationToken ct) =>
+    group.MapGet("/{key}", async (string key, TicketQueries tickets, RefinementService refinements, CancellationToken ct) =>
     {
-      var ticket = await tickets.FindAsync(key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from {project.TrackerName}");
+      var ticket = await tickets.FindAsync(key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from Jira");
       var refinement = await refinements.FindAsync(key, ct);
       return new RefinementViewDto(TicketDto.From(ticket), refinement is null ? null : RefinementDto.From(refinement));
     });

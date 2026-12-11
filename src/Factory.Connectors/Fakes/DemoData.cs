@@ -137,24 +137,6 @@ public static class DemoData
 
   public static InMemoryGitHubIssues CreateGitHubIssues() => new(GitHubIssues);
 
-  /// <summary>The key prefix of the demo tickets as GitHub issues (REQ-039): the repository's name.</summary>
-  public const string GitHubIssuePrefix = "thermostat";
-
-  /// <summary>
-  /// The demo tickets as GitHub issues of <c>ACME/thermostat</c> (REQ-039): <c>ACME-101</c> is <c>thermostat-101</c>,
-  /// state <c>open</c>, its acceptance criteria under the "Acceptance criteria" heading of the body.
-  /// </summary>
-  public static InMemoryGitHubIssueTracker CreateGitHubIssueTracker(TimeProvider time) => new(time, Issues.Select(AsGitHubIssue));
-
-  private static Issue AsGitHubIssue(Issue issue) => issue with
-  {
-    Key = GitHubIssuePrefix + issue.Key[ProjectKey.Length..],
-    Status = "open",
-    Description = issue.AcceptanceCriteria.Count == 0
-      ? issue.Description
-      : $"{issue.Description}\n\n## Acceptance criteria\n\n{string.Join("\n", issue.AcceptanceCriteria.Select(c => "- " + c))}",
-  };
-
   public static InMemoryBitbucket CreateBitbucket(TimeProvider time) => new(time, Repository);
 
   public static InMemoryTeamCity CreateTeamCity() => new([AiBuildType]);
