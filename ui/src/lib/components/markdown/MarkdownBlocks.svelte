@@ -1,5 +1,5 @@
 <!-- Blocks of a Markdown document (REQ-039 AC11), rendered as elements from the tree `parseMarkdown` builds;
-     never {@html} (QUAL-004). Headings start at <h3>, below the page's own headings. -->
+     never inserted as raw HTML (QUAL-004). Headings start at <h3>, below the page's own headings. -->
 <script lang="ts">
   import type { Block } from '#lib/markdown.ts';
   import MarkdownBlocks from '#lib/components/markdown/MarkdownBlocks.svelte';

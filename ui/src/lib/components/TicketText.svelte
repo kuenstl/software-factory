@@ -1,5 +1,5 @@
 <!-- A ticket's description (REQ-039 AC11): a GitHub issue's Markdown body rendered as headings, lists, tables
-     and so on, built as elements from a parsed tree, never {@html} (QUAL-004); a Jira description as plain text. -->
+     and so on, built as elements from a parsed tree, never inserted as raw HTML (QUAL-004); a Jira description as plain text. -->
 <script lang="ts">
   import { parseMarkdown } from '#lib/markdown.ts';
   import MarkdownBlocks from '#lib/components/markdown/MarkdownBlocks.svelte';

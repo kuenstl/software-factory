@@ -1,5 +1,5 @@
 <!-- Inline spans of a Markdown block (REQ-039 AC11). Text only: every span is an element with text content,
-     never {@html} (QUAL-004). Links show their text, with the address as a tooltip; the factory opens none. -->
+     never inserted as raw HTML (QUAL-004). Links show their text, with the address as a tooltip; the factory opens none. -->
 <script lang="ts">
   import type { Inline } from '#lib/markdown.ts';
   import MarkdownInline from '#lib/components/markdown/MarkdownInline.svelte';
