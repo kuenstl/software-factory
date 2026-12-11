@@ -15,12 +15,22 @@ test.afterAll(async () => {
   await page.close();
 });
 
-/** Sends the proposed answer and waits for the agent's next message. */
+/**
+ * Takes the agent's proposal and waits for its next message: the answer box's proposal for the idea and
+ * the why, "Looks right" for the rules and examples the agent writes itself (REQ-002 AC23).
+ */
 async function acceptProposal() {
   const messages = page.locator('#messages > li');
   const before = await messages.count();
-  await expect(page.locator('#answer')).not.toHaveValue('');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const looksRight = page.getByRole('button', { name: 'Looks right' });
+  if (await looksRight.isVisible()) {
+    await expect(page.locator('#answer')).toHaveValue('');
+    await looksRight.click();
+  } else {
+    await expect(page.locator('#answer')).not.toHaveValue('');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+  }
+
   await expect(messages).toHaveCount(before + 2);
 }
 
@@ -91,12 +101,12 @@ test('Example_WhenItLacksGivenWhenThen_ShouldShowTheRefusalInThePage', async () 
     await acceptProposal();
   }
 
-  await page.locator('#answer').fill('it should reject 40 degrees');
+  await page.locator('#answer').fill('Given a target of 20 °C, it rejects 40 °C');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   // The agent explains the form in its reply; the note under the answer box does not repeat it (REQ-002 AC14).
   await expect(page.locator('#messages > li.agent').last()).toContainText('Given');
   await expect(page.getByRole('alert')).toHaveText('Not sent: see the agent’s reply above.');
-  await expect(page.locator('#answer')).toHaveValue('it should reject 40 degrees');
+  await expect(page.locator('#answer')).toHaveValue('Given a target of 20 °C, it rejects 40 °C');
 });
 
 test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {

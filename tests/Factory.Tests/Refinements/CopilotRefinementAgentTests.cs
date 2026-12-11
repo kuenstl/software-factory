@@ -66,6 +66,24 @@ public sealed class CopilotRefinementAgentTests : IDisposable
   public void Prompt_WhenBuiltForAStep_ShouldNameThatStep(RefinementStep step, string expected) =>
     Assert.Contains(expected, CopilotRefinementAgent.Prompt(Prompt(step)));
 
+  // REQ-002 AC23, ADR-0053: the agent writes the rules and examples, and applies the developer's changes.
+  [Theory]
+  [InlineData(RefinementStep.Rules)]
+  [InlineData(RefinementStep.Examples)]
+  public void Prompt_WhenBuiltForRulesOrExamples_ShouldTellTheAgentToWriteThemItself(RefinementStep step) =>
+    Assert.Contains("never ask the developer to write them", CopilotRefinementAgent.Prompt(Prompt(step)));
+
+  [Fact]
+  public void Prompt_WhenTheDeveloperGaveFeedback_ShouldAskForTheProposalAgainWithIt()
+  {
+    var answers = new RefinementAnswers { Feedback = ["also keep the target on holidays"] };
+
+    var text = CopilotRefinementAgent.Prompt(new RefinementPrompt(DemoSpecs.TicketOf("ACME-104"), RefinementStep.Rules, answers, null, ""));
+
+    Assert.Contains("Propose the step again with every change applied", text);
+    Assert.Contains("also keep the target on holidays", text);
+  }
+
   [Theory]
   [InlineData("{\"question\": \"Who?\"")]
   [InlineData("{not json}")]
