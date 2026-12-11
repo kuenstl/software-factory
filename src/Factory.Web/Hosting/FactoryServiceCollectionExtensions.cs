@@ -48,6 +48,7 @@ public static partial class FactoryServiceCollectionExtensions
     // No outbound write may carry one of the factory's own tokens (ADR-0018); each mode adds the names it uses.
     services.AddSingleton<SecretLeakCheck>();
     services.AddSingleton<RefinementService>();
+    services.AddSingleton<RefinementMirror>();
     services.AddSingleton<PlanningService>();
     // The mirror is always <DataDirectory>/mirror (REQ-021). Demo mode fills it from
     // SourceRepository; otherwise it is fetched from Bitbucket or GitHub and the agents read it.

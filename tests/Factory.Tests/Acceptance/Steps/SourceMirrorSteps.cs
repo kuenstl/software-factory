@@ -16,6 +16,8 @@ public sealed class SourceMirrorSteps : IDisposable
   private string _folder = "";
   private SourceSnapshot? _snapshot;
   private Exception? _error;
+  private IAsyncDisposable? _hold;
+  private Task<SourceSnapshot>? _pending;
 
   [Given("Bitbucket holds the demo repository on main")]
   public async Task GivenBitbucketHoldsTheDemoRepository()
@@ -38,6 +40,26 @@ public sealed class SourceMirrorSteps : IDisposable
 
   [Given("someone left {word} in the mirror")]
   public Task GivenSomeoneLeft(string file) => File.WriteAllTextAsync(Path.Combine(_folder, file), "left behind");
+
+  [Given("the mirror is held")]
+  public async Task GivenTheMirrorIsHeld() => _hold = await _mirror.HoldAsync();
+
+  [When("a refresh of the source mirror starts")]
+  public void WhenARefreshStarts() => _pending = _mirror.RefreshAsync("main");
+
+  [When("the hold ends")]
+  public async Task WhenTheHoldEnds()
+  {
+    Assert.False(_pending!.IsCompleted);
+    await _hold!.DisposeAsync();
+  }
+
+  [Then("the refresh finishes at the remote's head of main")]
+  public async Task ThenTheRefreshFinishes()
+  {
+    _snapshot = await _pending!;
+    Assert.Equal(await _remote.HeadAsync(), _snapshot.Commit);
+  }
 
   [Then("the mirror is at the remote's head of main")]
   public async Task ThenTheMirrorIsAtTheHead() => Assert.Equal(await _remote.HeadAsync(), _snapshot!.Commit);
