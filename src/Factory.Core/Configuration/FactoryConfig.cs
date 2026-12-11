@@ -10,13 +10,16 @@ namespace Factory.Core.Configuration;
 /// <param name="Directory">The <c>factory/</c> folder it was read from.</param>
 /// <param name="AutoPost"><c>autoPost</c> of <c>risk-zones.yaml</c>.</param>
 /// <param name="Version">The git commit of the folder (see <see cref="IConfigVersionSource"/>).</param>
+/// <param name="DefaultRunType"><c>defaultRunType</c> of <c>run-types.yaml</c>: the run type of a ticket whose issue type
+/// no run type lists (REQ-010 AC10); <c>null</c> without one.</param>
 public sealed record FactoryConfig(
   string Directory,
   string Version,
   IReadOnlyDictionary<string, RunTypeConfig> RunTypes,
   BudgetsConfig Budgets,
   IReadOnlyList<RiskZone> RiskZones,
-  IReadOnlyList<ZoneTier>? AutoPost = null)
+  IReadOnlyList<ZoneTier>? AutoPost = null,
+  string? DefaultRunType = null)
 {
   /// <summary>Tiers whose kept review findings are posted without a click (REQ-007 AC13); empty by default.</summary>
   public IReadOnlyList<ZoneTier> AutoPostTiers => AutoPost ?? [];
@@ -51,6 +54,7 @@ public enum Autonomy
 /// <param name="VerifyFailToPass"><c>verifyFailToPass</c>: verification runs the hidden scenarios on the base commit
 /// first, and at least one must fail there and pass with the patch (REQ-027).</param>
 /// <param name="Model"><c>model</c>: the model id the executor asks for; <c>null</c> keeps the executor's own setting (REQ-010 AC9).</param>
+/// <param name="IssueTypes"><c>issueTypes</c>: Jira issue types that pick this run type (REQ-010 AC10).</param>
 public sealed record RunTypeConfig(
   string Name,
   string Description,
@@ -67,8 +71,12 @@ public sealed record RunTypeConfig(
   RunBudget Budget,
   Autonomy Autonomy = Autonomy.PullRequest,
   bool VerifyFailToPass = false,
-  string? Model = null)
+  string? Model = null,
+  IReadOnlyList<string>? IssueTypes = null)
 {
+  /// <summary><c>issueTypes</c>: the Jira issue types whose approved plans start a run of this type (REQ-010 AC10).</summary>
+  public IReadOnlyList<string> IssueTypeNames => IssueTypes ?? [];
+
   /// <summary>The level as written in <c>run-types.yaml</c>.</summary>
   public static string AutonomyName(Autonomy autonomy) => autonomy switch
   {

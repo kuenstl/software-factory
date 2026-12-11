@@ -1,0 +1,75 @@
+@REQ-003
+Feature: Runs start by themselves
+  Nobody picks a run type to start an ordinary run. The Jira issue type picks
+  it when the plan is written, the person can change it on the draft, and
+  approving the plan starts the run. Report runs start with one button.
+
+  Background:
+    Given the factory runs in demo mode
+
+  @REQ-034 @REQ-010
+  Scenario: Approving the plan of a story starts an implement-ticket run
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    Then the plan starts the run type implement-ticket
+    When I approve and start the plan
+    Then the plan is now approved by "demo.developer"
+    And one run of ACME-101 is planned with implement-ticket v3 on the fake executor
+    And the run belongs to the plan
+
+  @REQ-034 @REQ-010 @REQ-027
+  Scenario: The plan of a bug starts a fix-bug run
+    Given ACME-107 is refined and approved
+    When I write the plan of ACME-107
+    Then the plan starts the run type fix-bug
+    When I approve and start the plan
+    Then one run of ACME-107 is planned with fix-bug v1 on the fake executor
+
+  @REQ-034
+  Scenario: A person changes the run type of the draft before approving it
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I change the plan's run type to refactor
+    And I approve and start the plan
+    Then one run of ACME-101 is planned with refactor v1 on the fake executor
+    And the audit log records "plan.runtype" for ACME-101
+
+  @REQ-034
+  Scenario: A report run type cannot be chosen for a plan
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    Then changing the plan's run type to triage is refused
+
+  Scenario: Approving twice does not start a second run
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve and start the plan
+    Then approving the plan again is refused
+    And 1 run is planned
+
+  Scenario: A refused start leaves the plan approved and can be tried again
+    Given ACME-101 is refined and approved
+    And the night already holds its limit of runs
+    When I write the plan of ACME-101
+    And I approve and start the plan
+    Then the start is refused because "the limit is"
+    And the plan is now approved by "demo.developer"
+    When the night's runs are removed
+    And I start the plan's run again
+    Then one run of ACME-101 is planned with implement-ticket v3 on the fake executor
+
+  @REQ-028
+  Scenario: A triage starts with one button and needs no plan
+    When I press the button triage for ACME-103
+    Then one run of ACME-103 is planned with triage v1 on the fake executor
+
+  Scenario: A run type that needs a plan has no button
+    When I press the button implement-ticket for ACME-101
+    Then the button is refused because "starts when its plan is approved"
+
+  Scenario: A Prompt lab version joins the run its plan's approval started
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve and start the plan
+    And I start ACME-101 with implement-ticket v1
+    Then 2 runs are planned in one experiment group

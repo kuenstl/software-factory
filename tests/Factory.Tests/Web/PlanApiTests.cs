@@ -42,8 +42,12 @@ public sealed class PlanApiTests : IDisposable
     var split = await ReadAsync<PlanDto>(await SendAsync(HttpMethod.Post, $"/api/plans/{written.Id}/tasks/1/split"));
     Assert.All(split.Checks, c => Assert.True(c.Met));
 
-    var approved = await ReadAsync<PlanDto>(await SendAsync(HttpMethod.Post, $"/api/plans/{written.Id}/approve"));
+    // Approving starts the plan's run (REQ-003 AC1, ADR-0051).
+    var started = await ReadAsync<PlanStartDto>(await SendAsync(HttpMethod.Post, $"/api/plans/{written.Id}/approve"));
+    var approved = started.Plan;
     Assert.Equal((PlanState.Approved, DemoHarness.User), (approved.State, approved.ApprovedBy));
+    Assert.Empty(started.Problems);
+    Assert.Equal(("implement-ticket", "ACME-104"), (approved.Run!.RunType, approved.Run.TicketKey));
 
     var row = Assert.Single(await GetAsync<List<PlanRowDto>>("/api/plans"));
     Assert.Equal(("ACME-104", PlanState.Approved, 5, 5), (row.TicketKey, row.State, row.ChecksMet, row.Checks));

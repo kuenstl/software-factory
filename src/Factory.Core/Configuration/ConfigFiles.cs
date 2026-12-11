@@ -7,6 +7,8 @@ namespace Factory.Core.Configuration;
 internal sealed class RunTypesFile
 {
   public Dictionary<string, RunTypeEntry?>? RunTypes { get; set; }
+
+  public string? DefaultRunType { get; set; }
 }
 
 internal sealed class RunTypeEntry
@@ -23,6 +25,7 @@ internal sealed class RunTypeEntry
   public string? Autonomy { get; set; }
   public bool? VerifyFailToPass { get; set; }
   public string? Model { get; set; }
+  public List<string>? IssueTypes { get; set; }
   public List<string>? Skills { get; set; }
   public BudgetEntry? Budget { get; set; }
 }

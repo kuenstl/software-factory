@@ -501,6 +501,7 @@ public sealed class RefinementService(
     ticket.Summary = issue.Summary;
     ticket.Description = issue.Description;
     ticket.AcceptanceCriteria = issue.AcceptanceCriteria.ToList();
+    ticket.IssueType = issue.IssueType;
     ticket.Status = issue.Status;
     ticket.SyncedAt = time.GetUtcNow();
     (refinement.VisibleScenarios, refinement.HiddenScenarios) = RefinementDraft.Scenarios(ticket, refinement.Answers);

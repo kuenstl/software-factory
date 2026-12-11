@@ -1,4 +1,4 @@
-# ADR-0051: EARS rules, and visible and hidden feature files
+# ADR-0052: EARS rules, and visible and hidden feature files
 
 - **Status:** Accepted
 - **Date:** 2026-12-11

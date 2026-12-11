@@ -108,17 +108,22 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await expect(page.locator('#checks > li')).toHaveCount(5);
   await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
   await expect(page.locator('#tasks > li')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Approve plan' }).click();
+  // The Jira issue type Story picks the run type (ADR-0051); approving starts the run at once.
+  await expect(page.locator('#run-type')).toContainText('from Jira type Story');
+  await page.getByRole('button', { name: 'Approve and start' }).click();
   await expect(page.locator('#plan-state')).toHaveText('Approved');
   await expect(page.getByText('Approved by demo.developer')).toBeVisible();
+  await expect(page.locator('#run-state')).toContainText('Run 1');
 });
 
-test('StartRuns_WhenTwoPromptVersionsArePicked_ShouldListAnAbPair', async () => {
+test('PromptLab_WhenAnotherVersionIsStarted_ShouldPairItWithTheApprovedRun', async () => {
   await page.goto('/runs');
+  await expect(page.getByRole('heading', { level: 1, name: 'Prompt lab' })).toBeVisible();
   await page.getByRole('checkbox', { name: /ACME-101/ }).check();
-  // v3 is the default; v1 next to it makes an A/B pair. In the demo, v1's pull request has findings.
+  // Approval started v3, the default; v1 joins it as an A/B pair. In the demo, v1's pull request has findings.
+  await page.getByRole('checkbox', { name: 'v3', exact: true }).uncheck();
   await page.getByRole('checkbox', { name: 'v1', exact: true }).check();
-  await page.getByRole('button', { name: 'Start 2 runs' }).click();
+  await page.getByRole('button', { name: 'Start 1 run' }).click();
   await expect(page.locator('#runs tbody tr')).toHaveCount(2);
   await expect(page.locator('#runs')).toContainText('(A/B)');
   await expect(page.locator('#budget')).toContainText('2 of');
@@ -134,7 +139,7 @@ test('Implementation_WhenTheRunsHaveFinished_ShouldListThemNewestFirst', async (
   await expect(page.getByRole('heading', { level: 1, name: 'Implementation' })).toBeVisible();
   await expect(page.locator('#summary')).toContainText('2 succeeded');
   await expect(page.locator('#report tbody tr')).toHaveCount(2);
-  await expect(page.locator('#report tbody tr').first()).toContainText('v3');
+  await expect(page.locator('#report tbody tr').first()).toContainText('v1');
 });
 
 test('Implementation_WhenACheckFailed_ShouldShowItInTheRunsRow', async () => {

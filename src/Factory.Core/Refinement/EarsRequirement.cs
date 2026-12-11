@@ -31,7 +31,7 @@ public sealed record EarsRule(EarsPattern Pattern, string Sentence);
 public sealed record RuleLine(string Name, EarsRule Rule);
 
 /// <summary>
-/// Recognises EARS requirements (Easy Approach to Requirements Syntax, Mavin et al.; REQ-038, ADR-0051).
+/// Recognises EARS requirements (Easy Approach to Requirements Syntax, Mavin et al.; REQ-038, ADR-0052).
 /// Deliberately shallow: the first word gives the pattern and "shall" must follow some text. Pure.
 /// </summary>
 public static partial class EarsRequirement
