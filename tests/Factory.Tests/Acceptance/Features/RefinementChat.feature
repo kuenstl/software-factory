@@ -138,3 +138,10 @@ Feature: Refinement chat
     And I accept every proposal until the examples of the first rule
     And I answer "yes"
     Then the first rule has the examples the agent proposed
+
+  # AC24: the agent's turn reads a refreshed source mirror, even before any run or review made it.
+  Scenario: The agent reads a refreshed source mirror
+    Given the factory runs in demo mode
+    And the source mirror does not exist yet
+    When I start refining ACME-102
+    Then the source mirror exists

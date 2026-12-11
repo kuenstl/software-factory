@@ -676,6 +676,8 @@ public sealed class RefinementService(
     var prompt = new RefinementPrompt(
       ticket, refinement.Step, refinement.Answers, RefinementConversation.CurrentRule(refinement), instructions,
       refinement.Context, RefinementConversation.MayGrill(refinement), nameFeature);
+    // REQ-002 AC24: the agent reads the mirror, so it holds the base branch's head, and exists, before the turn.
+    await mirror.RefreshAsync(options.Value.BaseBranch, ct);
     var turn = await agent.NextAsync(prompt, ct);
     if (nameFeature)
     {
