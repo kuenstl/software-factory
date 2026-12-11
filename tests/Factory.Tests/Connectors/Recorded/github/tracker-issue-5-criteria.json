@@ -1,0 +1,4 @@
+{ "id": 9005, "number": 5, "state": "open", "title": "Lock the buttons",
+  "body": "Parents want to lock the thermostat.\r\n\r\n## Acceptance criteria\r\n\r\n- [ ] A long press locks the buttons\r\n* Unlocking needs another long press\r\n1. The display shows a lock\r\n\r\n## Notes\r\n\r\n- Not a criterion",
+  "type": null, "labels": [], "parent_issue_url": null,
+  "user": { "login": "octocat" }, "created_at": "2026-11-03T09:00:00Z" }

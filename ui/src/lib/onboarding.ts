@@ -70,7 +70,10 @@ export function setupChecks(health: Health): SetupCheck[] {
           ? ['Tickets are synced when the backend starts: restart it once the setup is done.']
           : sync.error === null
             ? null
-            : [`Check the ${github ? 'GitHub' : 'Jira'} address and its token (`, { code: github ? 'secrets set github-token' : 'secrets set jira-token' }, '), then restart the backend.']
+            : github
+              ? // The GitHub CLI's sign-in stands in for a stored token (REQ-039 AC8, ADR-0056).
+                ['Check the GitHub address, then sign in with ', { code: 'gh auth login' }, ' or store a token (', { code: 'secrets set github-token' }, ') and restart the backend.']
+              : ['Check the Jira address and its token (', { code: 'secrets set jira-token' }, '), then restart the backend.']
     },
     {
       name: 'Factory configuration',

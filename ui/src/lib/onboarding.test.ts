@@ -71,6 +71,12 @@ describe('setupChecks', () => {
     expect(text(sync.fix)).toContain('`secrets set github-token`');
   });
 
+  it('setupChecks_WhenGitHubIssuesIsTheTrackerAndTheSyncFailed_ShouldOfferTheGitHubCliSignIn', () => {
+    // REQ-039 AC8: the GitHub CLI's sign-in will do instead of a stored token.
+    const [sync] = setupChecks(health({ issueTracker: 'GitHubIssues', ticketSync: { at: '2026-12-10T07:30:00Z', tickets: null, error: "Secret 'github-token' is not configured" } }));
+    expect(text(sync.fix)).toContain('`gh auth login`');
+  });
+
   it('setupChecks_WhenNothingWasSyncedYet_ShouldShowNotYetAndARestart', () => {
     const [sync] = setupChecks(health({ ticketSync: null }));
     expect(sync.state).toBe('todo');

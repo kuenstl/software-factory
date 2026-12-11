@@ -134,6 +134,40 @@ public sealed class IssueTrackerChoiceSteps : IDisposable
     Assert.True(_report.Items.Where(i => i.Key != "tokens").All(i => i.Done));
   }
 
+  [Given("the GitHub token source is {string}")]
+  public void GivenTheTokenSource(string source) => _settings["Factory:GitHub:TokenSource"] = source;
+
+  [Then("the GitHub token is optional and no token is missing")]
+  public void ThenTheGitHubTokenIsOptional()
+  {
+    Assert.False(_report!.Secrets.Single(s => s.Name == "github-token").Required);
+    Assert.Empty(_report.Items.Single(i => i.Key == "tokens").Missing);
+  }
+
+  [Then("the GitHub token is asked from the GitHub CLI first")]
+  public void ThenTheTokenComesFromGh() => Assert.IsType<GhCliSecretProvider>(_services!.GetRequiredService<ISecretProvider>());
+
+  [Then("the GitHub token is read from the secret store only")]
+  public void ThenTheTokenComesFromTheStore() => Assert.IsType<StaticSecrets>(_services!.GetRequiredService<ISecretProvider>());
+
+  private Issue? _issue;
+
+  [Given("GitHub issue {int} of {word} lists three items under {string}")]
+  public void GivenAnIssueWithCriteria(int number, string repository, string heading)
+  {
+    Assert.Equal("## Acceptance criteria", heading);
+    _http.Expect(HttpMethod.Get, $"/repos/{repository}/issues/{number}", HttpStatusCode.OK, "github/tracker-issue-5-criteria.json")
+       .Expect(HttpMethod.Get, $"/repos/{repository}/issues/{number}/comments?per_page=3&page=1", HttpStatusCode.OK, "github/issue-comments-page1.json");
+  }
+
+  [When("the factory reads the ticket {word}")]
+  public async Task WhenTheFactoryReads(string key) =>
+    _issue = await new GitHubIssueTracker(_http.Client("https://api.github.com/"), new GitHubOptions { PageSize = 3 }, new RepositoryRef("acme", "webshop")).GetIssueAsync(key);
+
+  [Then("its acceptance criteria are those three items")]
+  public void ThenTheCriteriaAreTheItems() =>
+    Assert.Equal(["A long press locks the buttons", "Unlocking needs another long press", "The display shows a lock"], _issue!.AcceptanceCriteria);
+
   private static (string Owner, string Name) Split(string repository) =>
     repository.Split('/') is [var owner, var name] ? (owner, name) : throw new ArgumentException(repository);
 

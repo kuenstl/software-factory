@@ -54,7 +54,7 @@ test('StartNotice_WhenHideIsPressed_ShouldGoAway', async ({ page }) => {
   await expect(page.locator('#start-notice')).toHaveCount(0);
 });
 
-// Inside the desktop app (REQ-017 AC5.6, ADR-0056): the app gives the window `factoryDesktop`, as
+// Inside the desktop app (REQ-017 AC5.6, ADR-0057): the app gives the window `factoryDesktop`, as
 // its initialisation script does; here the stand-in counts the calls instead of opening the wizard.
 test('SwitchToRealMode_WhenInsideTheDesktopApp_ShouldOpenTheWizard', async ({ page }) => {
   await page.addInitScript(() => {

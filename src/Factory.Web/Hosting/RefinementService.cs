@@ -581,7 +581,7 @@ public sealed class RefinementService(
     var keys = refinement.SubTasks.Select(s => s.JiraKey!).ToList();
     if (refinement.SpecCommentId is null)
     {
-      var comment = await outbound.AddJiraCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user), ct);
+      var comment = await outbound.AddJiraCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user, markdown: options.Value.IssueTracker == IssueTrackerSystem.GitHubIssues), ct);
       refinement.SpecCommentId = comment.Id;
       await db.SaveChangesAsync(CancellationToken.None);
     }

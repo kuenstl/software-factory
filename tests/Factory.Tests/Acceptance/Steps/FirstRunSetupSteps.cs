@@ -24,7 +24,7 @@ public sealed class FirstRunSetupSteps : IDisposable
   [Then("the app gives its factory window the function the UI's \"Switch to real mode\" calls")]
   public void ThenTheWindowAndTheUiAgreeOnOpenSetup()
   {
-    // A contract between Rust and TypeScript (REQ-017 AC5.6, ADR-0056): neither side's own tests see the other.
+    // A contract between Rust and TypeScript (REQ-017 AC5.6, ADR-0057): neither side's own tests see the other.
     var app = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "setup.rs"));
     var lib = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "lib.rs"));
     var ui = File.ReadAllText(RepositoryRoot.Combine("ui", "src", "lib", "desktop.ts"));

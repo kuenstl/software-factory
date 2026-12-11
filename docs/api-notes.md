@@ -181,6 +181,16 @@ Gaps:
 - **UNVERIFIED:** the issue `type` field needs issue types to be set up for the organization;
   without it the type falls back to `Bug` for a `bug` label, else empty.
 - The fine-grained permission is `Issues` (read and write), as for REQ-037 above.
+- Acceptance criteria (REQ-039 AC4) are read from the `body` Markdown, not from an API field: the list items under the configured heading.
+
+### The GitHub CLI's token (`GhCliSecretProvider`, REQ-039, ADR-0056)
+
+`gh auth token [--hostname HOST] [--user USER]` "outputs the authentication token for an account on a
+given GitHub host" (`gh auth token --help`, GitHub CLI; checked on the installed CLI on 2026-12-11).
+The factory runs it without a shell, with `GH_PROMPT_DISABLED=1` and a 10 s limit, and takes a
+non-zero exit or an answer with white space as "no sign-in".
+- **UNVERIFIED:** that the OAuth token `gh auth login` stores is accepted for REST calls and as the
+  password of git over HTTPS as a personal access token is (not tried against a live GitHub).
 
 ## GitHub Actions — REST API (`GitHubActionsClient`, REQ-033)
 
@@ -471,7 +481,7 @@ and run from the .deb under Xvfb; Windows is built and tested in CI only.
 
 | App commands from a page: `Builder::invoke_handler(generate_handler![..])`, `#[tauri::command] async fn` taking `AppHandle` and `WebviewWindow` (its `label()`); `app.withGlobalTauri` exposes `window.__TAURI__.core.invoke` (first-run wizard, ADR-0054) | `tauri/src/app.rs`, `tauri-macros`, `tauri-utils/src/config.rs` (`with_global_tauri`) | yes: the wizard on Ubuntu 24.04 under Xvfb, demo to real mode |
 | Without an app ACL manifest, app commands are checked only for remote origins, and a remote origin needs an explicit `remote` capability: "remote content can never reach custom commands unless an explicit `remote` capability has been configured for them" (test `remote_origin_blocked_for_custom_commands_without_app_manifest`). Local is `tauri://localhost` or `http://tauri.localhost`; the backend's `http://127.0.0.1:<port>` is remote | `tauri/src/webview/mod.rs` (`is_local_url`, the IPC handler's ACL check) | from the source and its test; the app defines no capabilities, so the backend's UI cannot call the wizard's commands |
-| `WebviewWindowBuilder::initialization_script(script)` (main frame only, runs before the page's scripts on every top-level navigation, remote pages included) and `.on_navigation(|url| -> bool)` (`false` cancels the navigation) for "Switch to real mode" (ADR-0056). `AppHandle::run_on_main_thread` runs at once when called on the main thread (`tauri-runtime-wry` `send_user_message`), so the wizard opens from another thread instead | `tauri/src/webview/webview_window.rs`, `tauri-runtime-wry/src/lib.rs` | compiled; **UNVERIFIED** in a running WebKitGTK or WebView2 window |
+| `WebviewWindowBuilder::initialization_script(script)` (main frame only, runs before the page's scripts on every top-level navigation, remote pages included) and `.on_navigation(|url| -> bool)` (`false` cancels the navigation) for "Switch to real mode" (ADR-0057). `AppHandle::run_on_main_thread` runs at once when called on the main thread (`tauri-runtime-wry` `send_user_message`), so the wizard opens from another thread instead | `tauri/src/webview/webview_window.rs`, `tauri-runtime-wry/src/lib.rs` | compiled; **UNVERIFIED** in a running WebKitGTK or WebView2 window |
 
 **UNVERIFIED:** that a backend started with these flags outlives the app on Windows (CI builds
 it but does not run the GUI), and the NSIS per-user install itself.

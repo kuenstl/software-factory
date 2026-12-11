@@ -17,7 +17,7 @@ pub fn shows_on_open(setup_done: bool, data: &Path) -> bool {
 }
 
 /// The address the factory's window navigates to for "Switch to real mode" (REQ-017 AC5.6,
-/// ADR-0056). The app catches the navigation, cancels it and opens the wizard; the UI has no
+/// ADR-0057). The app catches the navigation, cancels it and opens the wizard; the UI has no
 /// route there.
 pub const SETUP_PATH: &str = "/desktop/setup";
 
@@ -131,6 +131,13 @@ mod tests {
     use super::*;
     use serde_json::json;
     use std::path::PathBuf;
+    #[cfg(unix)]
+    use std::sync::Mutex;
+
+    // The tests that write a stand-in backend and run it take turns: a fork in another test while
+    // the script is still open for writing makes its exec fail with "Text file busy" (ETXTBSY).
+    #[cfg(unix)]
+    static STAND_IN_BACKENDS: Mutex<()> = Mutex::new(());
 
     fn layout(executable: PathBuf, data: PathBuf) -> Layout {
         Layout {
@@ -215,6 +222,7 @@ mod tests {
     #[test]
     fn run_when_the_command_reads_standard_input_should_get_the_value_and_never_an_argument() {
         // A stand-in backend that writes its arguments and its input where the test can read them.
+        let _turn = STAND_IN_BACKENDS.lock().unwrap_or_else(|e| e.into_inner());
         let data = tempfile::tempdir().unwrap();
         let script = data.path().join("backend.sh");
         std::fs::write(&script, "#!/bin/sh\necho \"$@\" > args.txt\ncat > input.txt\necho ok\n").unwrap();
@@ -234,6 +242,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn run_when_the_command_fails_should_return_what_it_wrote_on_standard_error() {
+        let _turn = STAND_IN_BACKENDS.lock().unwrap_or_else(|e| e.into_inner());
         let data = tempfile::tempdir().unwrap();
         let script = data.path().join("backend.sh");
         std::fs::write(

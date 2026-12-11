@@ -2,7 +2,7 @@
 //! none runs, shows the UI in a window, and keeps a tray icon with "Open", "Set up…", "Stop backend"
 //! and "Quit". Closing the window, or quitting, leaves the backend running for the night. On the
 //! first start, from "Set up…" and from the UI's "Switch to real mode", it shows the first-run
-//! wizard instead (REQ-017 AC5, ADR-0054, ADR-0056).
+//! wizard instead (REQ-017 AC5, ADR-0054, ADR-0057).
 
 pub mod backend;
 pub mod http;
@@ -144,7 +144,7 @@ fn open(app: &AppHandle) {
 }
 
 /// The factory's window. With a local backend it gets `window.factoryDesktop.openSetup()`, and a
-/// navigation to the setup address opens the wizard instead (AC5.6, ADR-0056); a team server is set
+/// navigation to the setup address opens the wizard instead (AC5.6, ADR-0057); a team server is set
 /// up on the server, so its window gets neither.
 fn factory_window(app: &AppHandle) -> WebviewWindowBuilder<'_, tauri::Wry, AppHandle> {
     let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))

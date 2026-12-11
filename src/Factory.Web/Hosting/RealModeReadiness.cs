@@ -170,7 +170,10 @@ public static class RealModeReadiness
       Need(github.TokenSecret, "GitHub (" + string.Join(", ", new[]
       {
         usesGitHubIssues ? "issues" : null, usesGitHubSource ? "repository" : null, usesActions ? "Actions" : null,
-      }.Where(p => p is not null)) + ")");
+      }.Where(p => p is not null)) + ")",
+        // With TokenSource=GhCli the GitHub CLI's sign-in will do, so the token is optional (REQ-039 AC8, ADR-0056);
+        // the check reads only stored names and does not run gh.
+        required: github.TokenSource == GitHubTokenSource.Store);
     }
 
     if (!usesGitHubSource)

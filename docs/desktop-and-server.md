@@ -138,6 +138,8 @@ demo or your real systems. For real mode you choose each system, then give its a
    `teamcity-token`, `anthropic-api-key`; `copilot-token` is optional), typed into a password
    field each. They go to the protected store, never into a file or onto a command line. One
    `github-token` serves GitHub Issues, the repository and Actions.
+   If you are signed in with the GitHub CLI (`gh auth login`), you can leave `github-token`
+   empty: the backend asks `gh auth token` for it (ADR-0056).
 
 The last step lists what real mode still needs, the same list the backend would refuse to
 start with, and offers "Start in real mode" once nothing is missing. It warns about settings an
@@ -154,6 +156,13 @@ dotnet run --project src/Factory.Web -- setup check --Factory:Hosting=Desktop --
 ```
 
 ### By hand
+
+With GitHub (issues, repository or Actions), sign in with the GitHub CLI first and skip
+`github-token`: by default (`"GitHub": { "TokenSource": "GhCli" }`) the backend takes the token
+from `gh auth token --hostname <host>` and falls back to a stored `github-token`. Set
+`"TokenSource": "Store"` to use only the stored token (a server does, ADR-0056). Where the token
+came from shows on the health page, never the token. The `gh` token usually has wider scopes
+than a fine-grained token (RISK-013).
 
 Store the tokens first. Each value is read from standard input, never from an argument:
 

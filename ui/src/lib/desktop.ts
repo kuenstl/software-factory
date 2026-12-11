@@ -1,4 +1,4 @@
-// What the desktop app gives the factory's window (REQ-017 AC5.6, ADR-0056). The app adds
+// What the desktop app gives the factory's window (REQ-017 AC5.6, ADR-0057). The app adds
 // `window.factoryDesktop` with an initialisation script; a browser has none, so the UI offers
 // "Switch to real mode" only inside the app.
 

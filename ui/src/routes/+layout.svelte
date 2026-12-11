@@ -14,7 +14,7 @@
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
   const total = $derived(data.overview?.items.length ?? 0);
-  // Inside the desktop app the demo badge offers the first-run wizard (REQ-017 AC5.6, ADR-0056).
+  // Inside the desktop app the demo badge offers the first-run wizard (REQ-017 AC5.6, ADR-0057).
   const app = desktopApp();
 
   // Live updates (REQ-030): the counts and the open page read again what changed. Whenever the stream

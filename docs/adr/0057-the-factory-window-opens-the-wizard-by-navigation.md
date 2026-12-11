@@ -1,4 +1,4 @@
-# ADR-0056: The factory's window opens the wizard through an address the app catches
+# ADR-0057: The factory's window opens the wizard through an address the app catches
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
