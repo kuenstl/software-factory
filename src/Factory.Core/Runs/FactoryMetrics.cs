@@ -40,8 +40,9 @@ public sealed record CostMetrics(long Tokens, long? MedianPerRun, int PullReques
 public sealed record GateResult(string Name, Station Station, Ratio Passed);
 
 /// <summary>Two or more prompt versions of one ticket, side by side (REQ-035 AC6).</summary>
-/// <param name="Better">The run with the higher scenario score, then fewer tokens; <c>null</c> when no run could be scored.</param>
-public sealed record Experiment(string Group, string TicketKey, IReadOnlyList<ReportRow> Runs, ReportRow? Better);
+/// <param name="Better">The run with the higher scenario score, then fewer tokens; <c>null</c> while a run has not ended or when no run could be scored.</param>
+/// <param name="Waiting">Runs of the group that have not ended yet; the better run is named only when this is 0.</param>
+public sealed record Experiment(string Group, string TicketKey, IReadOnlyList<ReportRow> Runs, ReportRow? Better, int Waiting);
 
 /// <summary>An open question turned into a suggested improvement (REQ-035 AC6).</summary>
 public sealed record Suggestion(string TicketKey, int RunId, string Question, string Target);
@@ -194,7 +195,9 @@ public static partial class FactoryMetrics
       .Select(g =>
       {
         var rows = g.OrderBy(r => r.Id).Select(r => RunList.Row(r)).ToList();
-        return new Experiment(g.Key, rows[0].Run.TicketKey, rows, Better(rows));
+        // A winner named while a version still runs could change once it ends (REQ-035 AC6).
+        var waiting = rows.Count(r => !IsEnded(r.Run));
+        return new Experiment(g.Key, rows[0].Run.TicketKey, rows, waiting == 0 ? Better(rows) : null, waiting);
       })
       .ToList();
 
