@@ -228,6 +228,10 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Confidence")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -428,6 +432,10 @@ namespace Factory.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("TrajectoryPath")
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("UnplannedFiles")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("Verified")

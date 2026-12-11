@@ -115,6 +115,10 @@ export interface ReportRow {
   duration: string | null;
   /** The run type's token limit as factory/ sets it now; null without one. */
   tokenBudget: number | null;
+  /** Files the patch changed that the approved plan does not list (REQ-006 AC8). */
+  unplannedFiles: string[];
+  /** The diff size: lines the patch adds and removes (REQ-035 AC6); null without a result. */
+  changedLines: number | null;
 }
 
 /** The runs of one experiment group side by side (REQ-035 AC6). */
@@ -417,6 +421,9 @@ export interface PlanRunsResponse {
 
 export type RiskTier = 'Low' | 'Medium' | 'High';
 export type FindingSeverity = 'Info' | 'Minor' | 'Major' | 'Critical';
+
+/** How sure the reviewer is of a finding (REQ-007 AC14). */
+export type FindingConfidence = 'Low' | 'Medium' | 'High';
 export type FindingStatus = 'Open' | 'Accepted' | 'Dismissed' | 'Posted';
 
 /** An open factory pull request on the review board; `review` is null until it was reviewed. */
@@ -464,4 +471,6 @@ export interface Finding {
   reason: string;
   category: string;
   status: FindingStatus;
+  /** The lower of the two reviewer passes' confidences. */
+  confidence: FindingConfidence;
 }

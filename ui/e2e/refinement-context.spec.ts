@@ -83,7 +83,7 @@ test('NewFeature_WhenRefinedAndApproved_ShouldBeCreatedInJira', async ({ page })
 
   // Four steps for one rule: idea, why, rules, examples (ADR-0048).
   for (let turn = 0; turn < 4; turn++) {
-    await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
     await page.locator('#answer').press('Enter');
     await expect(page.locator('#pending')).toHaveCount(0);
   }

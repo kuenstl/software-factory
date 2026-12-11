@@ -24,6 +24,12 @@ Feature: Patch guard
     When the patch guard checks it for the implement-ticket run type
     Then the patch is rejected because it "changes which tests run in src/Acme.Thermostat/Acme.Thermostat.csproj"
 
+  Scenario: A wait added to a test is flagged
+    Given a patch that adds Thread.Sleep to a test
+    When the patch guard checks it for the implement-ticket run type
+    Then the patch is flagged because it "adds a wait in tests/Acme.Thermostat.Tests/ThermostatTests.cs"
+    And the patch is not rejected
+
   Scenario: A clean patch passes
     Given a patch that changes src/Acme.Thermostat/Thermostat.cs
     When the patch guard checks it for the implement-ticket run type

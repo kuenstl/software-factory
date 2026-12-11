@@ -101,6 +101,21 @@ public sealed class CopilotRefinementAgentTests : IDisposable
     Assert.Null(turn.Round);
   }
 
+  [Fact]
+  public void Prompt_WhenTheDraftWasSentBack_ShouldTellTheAgentToChangeWhatTheReasonsAsk()
+  {
+    var answers = new RefinementAnswers { SentBack = ["A holiday rule is missing."] };
+
+    var text = CopilotRefinementAgent.Prompt(Prompt(RefinementStep.Rules) with { Answers = answers });
+
+    Assert.Contains("The developer sent the draft back", text);
+    Assert.Contains("\"SentBack\":[\"A holiday rule is missing.\"]", text);
+  }
+
+  [Fact]
+  public void Prompt_WhenNothingWasSentBack_ShouldNotMentionIt() =>
+    Assert.DoesNotContain("sent the draft back", CopilotRefinementAgent.Prompt(Prompt()));
+
   [Theory]
   [InlineData(true, "\"round\": [")]
   [InlineData(false, "Do not ask follow-up questions now")]

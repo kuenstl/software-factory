@@ -20,7 +20,7 @@ async function acceptProposal() {
   const messages = page.locator('#messages > li');
   const before = await messages.count();
   await expect(page.locator('#answer')).not.toHaveValue('');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(messages).toHaveCount(before + 2);
 }
 
@@ -34,7 +34,7 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   // rules it grills in a round of two questions, with nothing chosen (REQ-002 AC16): the first
   // takes its recommendation, the second stays open and must be answered in the draft (AC20).
   const approve = page.getByRole('button', { name: 'Approve and write to Jira' });
-  const send = page.getByRole('button', { name: 'Send' });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
   const round = page.locator('#round');
   let grilled = false;
   for (let step = 0; step < 12 && ((await send.isVisible()) || (await round.isVisible())); step++) {
@@ -83,7 +83,7 @@ test('Example_WhenItLacksGivenWhenThen_ShouldShowTheRefusalInThePage', async () 
   }
 
   await page.locator('#answer').fill('it should reject 40 degrees');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   // The agent explains the form in its reply; the note under the answer box does not repeat it (REQ-002 AC14).
   await expect(page.locator('#messages > li.agent').last()).toContainText('Given');
   await expect(page.getByRole('alert')).toHaveText('Not sent: see the agent’s reply above.');

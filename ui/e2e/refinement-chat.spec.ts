@@ -33,9 +33,9 @@ test('RefinementChat_WhenShiftEnterIsPressed_ShouldStartANewLine', async ({ page
 test('RefinementChat_WhenTheAnswerIsEmpty_ShouldNotOfferSend', async ({ page }) => {
   await page.goto('/refinement/ACME-107');
   await page.locator('#answer').fill('   ');
-  await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   await page.locator('#answer').fill('Developers see a number, not NaN, on the first day.');
-  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
 });
 
 test('RefinementChat_WhileTheReplyIsPending_ShouldShowTheAnswerAndThatTheAgentThinks', async ({ page }) => {
@@ -100,4 +100,34 @@ test('RefinementChat_WhenTheConversationIsShort_ShouldShowTheAnswerBoxAtTheBotto
   const composer = await page.locator('.composer').boundingBox();
   const height = page.viewportSize()!.height;
   expect(Math.round(composer!.y + composer!.height)).toBe(height);
+});
+
+test('SendBack_WhenTheDraftGoesBackWithAReason_ShouldAskForTheRulesAgainAndNameTheReason', async ({ page }) => {
+  // REQ-002 AC21: the draft is reached through the API; only sending it back is done in the page.
+  const write = { 'X-Factory-Request': '1' };
+  let refinement = await (await page.request.post('/api/refinements/ACME-107/start', { headers: write })).json();
+  const fallback: Record<string, string> = {
+    Why: 'Residents see how long they heated, so that they can save energy.',
+    Examples: 'Given a week without heating, when the statistics open, then they show 0 h'
+  };
+  for (let step = 0; step < 20 && refinement.step !== 'Done'; step++) {
+    const path = refinement.round.length > 0 ? 'move-on' : 'reply';
+    const answer = refinement.suggestion || fallback[refinement.step] || 'The statistics show the heating hours per week.';
+    const response = await page.request.post(`/api/refinements/${refinement.id}/${path}`, { headers: write, data: { answer } });
+    expect(response.ok()).toBe(true);
+    refinement = (await response.json()).refinement;
+  }
+
+  expect(refinement.step).toBe('Done');
+  await page.goto('/refinement/ACME-107');
+  const sendBack = page.locator('#send-back');
+  await sendBack.click();
+  const dialog = page.getByRole('dialog', { name: 'Send the draft back?' });
+  await expect(dialog.getByRole('button', { name: 'Send back' })).toBeDisabled();
+  await dialog.getByLabel('Why does the draft go back?').fill('A rule for an empty week is missing.');
+  await dialog.getByRole('button', { name: 'Send back' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(`${messages}.you`).last()).toContainText('Sent the draft back: A rule for an empty week is missing.');
+  await expect(page.locator(`${messages}.agent`).last()).toContainText('A rule for an empty week is missing.');
+  await expect(sendBack).toBeHidden();
 });

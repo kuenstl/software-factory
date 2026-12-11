@@ -16,6 +16,14 @@ public enum FindingSeverity
   Critical,
 }
 
+/// <summary>How sure the reviewer is of a finding (REQ-007). Low-confidence findings are hidden on the board by default.</summary>
+public enum FindingConfidence
+{
+  Low,
+  Medium,
+  High,
+}
+
 public enum FindingStatus
 {
   Open,
@@ -44,6 +52,9 @@ public class ReviewFinding
   public RiskTier Tier { get; set; }
 
   public FindingSeverity Severity { get; set; }
+
+  /// <summary>The lower of the two passes' confidences.</summary>
+  public FindingConfidence Confidence { get; set; } = FindingConfidence.High;
 
   public string Reason { get; set; } = "";
 

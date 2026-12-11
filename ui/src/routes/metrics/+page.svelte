@@ -232,6 +232,7 @@
                 <span>{row.run.status}</span>
                 <span>{row.scenariosTotal ? `${scenarioScore(row)} hidden scenarios` : 'not scored'}</span>
                 {#if row.tokens !== null}<span class="detail">{thousands(row.tokens)} tokens</span>{/if}
+                {#if row.changedLines !== null}<span class="detail">{plural(row.changedLines, 'changed line')}</span>{/if}
               </li>
             {/each}
           </ul>

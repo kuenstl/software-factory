@@ -17,7 +17,7 @@ function hunk(filePath: string, tier: Hunk['tier']): Hunk {
 }
 
 function finding(hunkIndex: number, line: number, status: Finding['status'] = 'Open'): Finding {
-  return { id: hunkIndex * 100 + line, hunkIndex, filePath: '', line, severity: 'Minor', reason: 'r', category: 'c', status };
+  return { id: hunkIndex * 100 + line, hunkIndex, filePath: '', line, severity: 'Minor', reason: 'r', category: 'c', status, confidence: 'High' };
 }
 
 describe('parseHunk', () => {

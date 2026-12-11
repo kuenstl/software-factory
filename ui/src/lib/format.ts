@@ -61,6 +61,12 @@ export function runProblems(row: ReportRow): string {
   return parts.join(' · ');
 }
 
+/** "1 file outside the plan", "2 files outside the plan"; empty when the patch stayed inside its plan (REQ-006 AC8). */
+export function outsidePlan(row: ReportRow): string {
+  const count = row.unplannedFiles.length;
+  return count === 0 ? '' : `${count} ${count === 1 ? 'file' : 'files'} outside the plan`;
+}
+
 /** "03:00:00" → "03:00". */
 export function clock(time: string): string {
   return time.slice(0, 5);

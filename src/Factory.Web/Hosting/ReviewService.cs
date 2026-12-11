@@ -232,6 +232,7 @@ public sealed class ReviewService(
           Line = finding.Line,
           Tier = hunk.Hunk.Tier,
           Severity = finding.Severity,
+          Confidence = finding.Confidence,
           Reason = finding.Reason,
           Category = finding.Category,
           HunkIndex = index,

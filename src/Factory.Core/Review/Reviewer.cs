@@ -21,7 +21,8 @@ public sealed record HunkReviewRequest(
 /// <summary>A finding as a reviewer pass proposes it.</summary>
 /// <param name="Line">A line of the new file version.</param>
 /// <param name="Category">bug risk, missing tests or spec deviation.</param>
-public sealed record ProposedFinding(int Line, FindingSeverity Severity, string Reason, string Category);
+/// <param name="Confidence">How sure the pass is; an answer without one counts as medium.</param>
+public sealed record ProposedFinding(int Line, FindingSeverity Severity, string Reason, string Category, FindingConfidence Confidence = FindingConfidence.High);
 
 /// <summary>A pass's answer for one hunk: its classification and its findings.</summary>
 /// <param name="Tier">The reviewer's tier, or <c>null</c> when it gave none.</param>
