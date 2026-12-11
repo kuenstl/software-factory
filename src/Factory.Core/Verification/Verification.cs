@@ -79,6 +79,16 @@ public interface IScenarioRunner
   Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, IReadOnlyList<HiddenScenario> scenarios, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Extension point: the hidden scenarios of a draft on today's code, before any change (REQ-002 AC22, ADR-0050).
+/// Implementation: <c>GitScenarioBaseline</c>, a clean clone of the source repository at the commit.
+/// </summary>
+public interface IScenarioBaseline
+{
+  /// <param name="directory">A fresh directory for the clone.</param>
+  Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, IReadOnlyList<HiddenScenario> scenarios, string directory, CancellationToken ct = default);
+}
+
 /// <summary>Extension point: mutation testing on the changed code (REQ-013 AC3, AC8). Only a no-op exists.</summary>
 public interface IMutationTester
 {

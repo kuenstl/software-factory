@@ -3,6 +3,7 @@ import {
   countRuns,
   lines,
   nightName,
+  checkResultText,
   outsidePlan,
   percent,
   planAction,
@@ -202,5 +203,23 @@ describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
 
   it('outsidePlan_WhenThePatchStayedInsideThePlan_ShouldBeEmpty', () => {
     expect(outsidePlan(row('Succeeded'))).toBe('');
+  });
+});
+
+describe('check against today\'s code (REQ-002 AC22)', () => {
+  const outcome = (result: 'fails' | 'unbound' | 'passes') => ({ feature: 'f', scenario: 's', result, message: '' });
+
+  it('checkResultText_WhenNotARefactoring_ShouldCallAPassingScenarioAGuard', () => {
+    expect(checkResultText(outcome('passes'), false)).toBe('already passes today: guards existing behaviour');
+    expect(checkResultText(outcome('fails'), false)).toBe('fails today');
+  });
+
+  it('checkResultText_WhenARefactoring_ShouldCallAFailingScenarioWrong', () => {
+    expect(checkResultText(outcome('fails'), true)).toBe('fails today: does not describe today’s behaviour');
+    expect(checkResultText(outcome('passes'), true)).toBe('passes today');
+  });
+
+  it('checkResultText_WhenAStepIsUnbound_ShouldSayItChecksNothing', () => {
+    expect(checkResultText(outcome('unbound'), false)).toBe('checks nothing yet: a step has no binding');
   });
 });

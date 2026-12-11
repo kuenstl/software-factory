@@ -56,3 +56,4 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0047](0047-review-board-files-viewed-one-pull-request.md) | The review board shows one pull request at a time and marks files viewed | Accepted |
 | [ADR-0048](0048-impact-files-come-from-the-plan.md) | The Plan station finds the files to change; refinement ends with the examples | Accepted |
 | [ADR-0049](0049-send-back-returns-to-the-rules.md) | A draft sent back returns to the rules, with the reason for the agent | Accepted |
+| [ADR-0050](0050-scenario-check-against-todays-code.md) | The check against today's code is a button; it blocks only a draft that would change nothing | Accepted |

@@ -53,6 +53,24 @@ Feature: Refinement chat
     Then the draft has a spec, 2 hidden feature files and 2 sub-tasks
     And Jira has no new comment on ACME-101
 
+  Scenario: The check against today's code lists what already holds and lets a real change through
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    Then the check lists the scenario of "The set target applies by day" as already passing and the others as failing
+    And the Definition of Ready holds
+    And the audit log records the scenario check by "demo.developer"
+
+  Scenario: A draft whose scenarios all pass today is approved only as a refactoring
+    Given the factory runs in demo mode
+    When I start refining ACME-105
+    And I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    Then approving is refused because "A hidden scenario fails on today's code" is missing
+    When I mark the draft as a refactoring
+    Then the Definition of Ready holds
+
   Scenario: A draft is not sent back without a reason
     Given the factory runs in demo mode
     When I start refining ACME-101

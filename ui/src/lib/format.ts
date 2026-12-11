@@ -1,4 +1,4 @@
-import type { Hunk, PlanRow, Ratio, RefinementState, RefinementStep, ReportRow, RunStatus, TicketSyncStatus } from './types';
+import type { Hunk, PlanRow, Ratio, RefinementState, RefinementStep, ReportRow, RunStatus, ScenarioCheckOutcome, TicketSyncStatus } from './types';
 
 /** "1 open", "3 open"; "1 ticket", "4 tickets". */
 export function tally(count: number, one: string, many: string): string {
@@ -195,4 +195,16 @@ export function percent(ratio: Ratio): string {
 /** A rate's count and base, "4 of 5" (REQ-035 AC7). */
 export function ratioText(ratio: Ratio): string {
   return `${ratio.count} of ${ratio.of}`;
+}
+
+/** What a hidden scenario did on today's code, in words (REQ-002 AC22, ADR-0050). */
+export function checkResultText(outcome: ScenarioCheckOutcome, refactoring: boolean): string {
+  switch (outcome.result) {
+    case 'fails':
+      return refactoring ? 'fails today: does not describe today’s behaviour' : 'fails today';
+    case 'unbound':
+      return 'checks nothing yet: a step has no binding';
+    default:
+      return refactoring ? 'passes today' : 'already passes today: guards existing behaviour';
+  }
 }

@@ -1030,3 +1030,10 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 .ab .variants .mono { min-width: 2.5rem; font-weight: 500; }
 .ab .variants li.winner .mono { color: var(--accent-text); }
 .next-step { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding: 0.875rem 1.125rem; }
+
+/* The draft's check against today's code (REQ-002 AC22, ADR-0050). */
+.scenario-check { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.scenario-check h3 { margin: 0; }
+.scenario-check ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.375rem; }
+.scenario-check li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: baseline; }
+.scenario-check .refactoring { display: inline-flex; align-items: center; gap: 0.375rem; cursor: pointer; }

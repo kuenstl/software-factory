@@ -65,13 +65,16 @@ internal static class RefinementEndpoints
     group.MapPost("/{id:int}/send-back", async (int id, SendBackRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.SendBackAsync(id, request.Reason ?? "", FactoryApi.UserOf(context), ct)));
 
+    group.MapPost("/{id:int}/scenario-check", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.CheckScenariosAsync(id, FactoryApi.UserOf(context), ct)));
+
     group.MapPost("/{id:int}/restart", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.RestartAsync(id, FactoryApi.UserOf(context), ct)));
 
     group.MapPut("/{id:int}/draft", async (int id, DraftRequest request, RefinementService refinements, CancellationToken ct) =>
     {
       var subTasks = request.SubTasks.Select(s => new SubTask { Summary = s.Summary, Description = s.Description }).ToList();
-      return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, subTasks, ct));
+      return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, subTasks, request.Refactoring, ct));
     });
 
     // Context for the agent (REQ-037 AC1, AC2).

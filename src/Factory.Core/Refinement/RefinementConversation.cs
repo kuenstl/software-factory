@@ -283,6 +283,7 @@ public static partial class RefinementConversation
     refinement.Spec = "";
     refinement.HiddenScenarios = [];
     refinement.SubTasks = [];
+    refinement.ScenarioCheck = null;
     refinement.Messages.Add(Message(ChatAuthor.User, $"Sent the draft back: {reason.Trim()}", now));
   }
 
@@ -302,6 +303,8 @@ public static partial class RefinementConversation
     refinement.HiddenScenarios = [];
     refinement.ImpactFiles = [];
     refinement.SubTasks = [];
+    refinement.ScenarioCheck = null;
+    refinement.Refactoring = false;
   }
 
   private static RefinementStep Next(Domain.Refinement refinement)
