@@ -9,6 +9,7 @@
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
+  import TicketText from '#lib/components/TicketText.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { checkResultText, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
@@ -509,7 +510,7 @@
   {#if refinement === null}
     <section class="panel ticket" aria-labelledby="ticket-heading">
       <h2 id="ticket-heading" class="sr-only">Ticket</h2>
-      <p class="ticket-text">{ticket.description}</p>
+      <TicketText text={ticket.description} markdown={onGitHub} />
       {#if ticket.acceptanceCriteria.length > 0}
         <ul class="criteria">
           {#each ticket.acceptanceCriteria as criterion, i (i)}

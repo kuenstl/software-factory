@@ -4,8 +4,8 @@
 - **Milestone:** 10
 - **Rationale:** A team whose code lives on GitHub often keeps its tickets in GitHub Issues, not in Jira. Choosing the tracker should be configuration, like source control (REQ-032) and the build server (REQ-033), and the first-run wizard (REQ-017 AC5) should offer it (ADR-0055).
 - **Gherkin:** `Acceptance/Features/IssueTrackerChoice.feature`
-- **Tests:** `Connectors/GitHubIssueTrackerTests`, `Web/RealModeReadinessTests` (GitHub Issues), `Web/SetupCommandTests` (`issueTracker`), `Connectors/GhCliSecretProviderTests`, `Web/ConnectorWiringTests` (gh token), `Refinements/RefinementDraftTests` (Markdown); Vitest `ui/src/lib/onboarding.test.ts` (GitHub Issues sync), `ui/src/lib/tracker.test.ts`
-- **Implementation:** `Factory.Connectors/GitHub/GitHubIssueTracker.cs`, `Factory.Core/FactoryMode.cs` (`IssueTrackerSystem`, `TrackerProject`), `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`), `Factory.Web/Hosting/TicketSync.cs`, `Factory.Web/Hosting/RealModeReadiness.cs`, `Factory.Web/Hosting/SetupCommand.cs`, `desktop/dist/setup.html`, `Factory.Connectors/GitHub/GhCliSecretProvider.cs`, `Factory.Core/Refinement/RefinementDraft.cs` (`JiraComment`), `ui/src/lib/onboarding.ts`, `ui/src/lib/tracker.ts`
+- **Tests:** `Connectors/GitHubIssueTrackerTests`, `Web/RealModeReadinessTests` (GitHub Issues), `Web/SetupCommandTests` (`issueTracker`), `Connectors/GhCliSecretProviderTests`, `Web/ConnectorWiringTests` (gh token), `Refinements/RefinementDraftTests` (Markdown); Vitest `ui/src/lib/onboarding.test.ts` (GitHub Issues sync), `ui/src/lib/tracker.test.ts`, `ui/src/lib/syntax.test.ts` (GitHub issue bodies)
+- **Implementation:** `Factory.Connectors/GitHub/GitHubIssueTracker.cs`, `Factory.Core/FactoryMode.cs` (`IssueTrackerSystem`, `TrackerProject`), `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`), `Factory.Web/Hosting/TicketSync.cs`, `Factory.Web/Hosting/RealModeReadiness.cs`, `Factory.Web/Hosting/SetupCommand.cs`, `desktop/dist/setup.html`, `Factory.Connectors/GitHub/GhCliSecretProvider.cs`, `Factory.Core/Refinement/RefinementDraft.cs` (`JiraComment`), `ui/src/lib/onboarding.ts`, `ui/src/lib/tracker.ts`, `ui/src/lib/components/TicketText.svelte`, `ui/src/lib/syntax.ts` (Markdown)
 
 ### User story
 
@@ -23,6 +23,7 @@ As a team on GitHub, I want to say that our tickets are the issues of a GitHub r
 8. The GitHub token (issues, repository and Actions alike) comes from the GitHub CLI's sign-in by default (`Factory:GitHub:TokenSource=GhCli`): the orchestrator runs `gh auth token --hostname <host>` (`--user` from `Factory:GitHub:GhUser`), keeps the answer in memory for a few minutes and never logs it. Without a sign-in it uses the stored `github-token`; with neither, the secret is missing and the message says to run `gh auth login`. `TokenSource=Store` never runs `gh` (server hosting sets it). The token stays in the orchestrator (QUAL-001). The health page says where the token came from, never the token; the first-run check lists `github-token` as optional with `GhCli` (ADR-0056).
 9. The spec comment written on approval to a GitHub issue shows the visible feature files as Markdown `gherkin` code blocks, not Jira's `{code}` blocks.
 10. The UI names the configured tracker where it said Jira (the refinement, plan, home and health pages): "GitHub" and "sub-issue" with GitHub Issues.
+11. With GitHub Issues, the refinement page shows the issue body highlighted as Markdown (headings, list markers, table pipes and rules, `code` spans, **bold**, step words), as text, never rendered HTML (QUAL-004). A Jira description stays plain text.
 
 ### Out of scope
 
