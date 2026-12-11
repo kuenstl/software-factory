@@ -1,8 +1,9 @@
 @REQ-037
 Feature: Context for the refinement chat, and new features
   The developer gives the refinement agent extra context: files, other Jira
-  issues and GitHub issues. A new feature is refined without a ticket and
-  created in Jira when its spec is approved.
+  issues and GitHub issues. A new feature is refined without a ticket, starts
+  with the developer's first message in the chat, is named from its idea, and
+  is created in Jira when its spec is approved.
 
   Scenario: A Jira issue added as context reaches the agent and the spec
     Given the factory runs in demo mode
@@ -56,7 +57,7 @@ Feature: Context for the refinement chat, and new features
 
   Scenario: A new feature is refined from scratch and created in Jira on approval
     Given the factory runs in demo mode
-    When I start a new feature "Frost protection" described as "Keep pipes from freezing."
+    When I start a new feature with "Frost protection"
     Then the new feature waits in Needs you
     When I accept every proposal until the draft is ready
     And I approve the draft
@@ -66,10 +67,10 @@ Feature: Context for the refinement chat, and new features
     And the hidden scenarios are named after the new Story
     And the audit log records creating the Jira issue by "demo.developer"
 
-  # AC12: issues named in the chat or in a new feature's description join the context by themselves.
+  # AC12: issues named in the chat or in a new feature's first message join the context by themselves.
   Scenario: Issues named in the chat are added to the context
     Given the factory runs in demo mode
-    When I start a new feature "Child lock" described as "Lock the buttons. Works like ACME-102."
+    When I start a new feature with "Lock the buttons. Works like ACME-102."
     Then the refinement has the context "Jira ACME-102"
     And the agent's first turn says it added Jira ACME-102
     When I answer "Lock the buttons, as in ACME-104 and not UTF-8"
@@ -79,7 +80,20 @@ Feature: Context for the refinement chat, and new features
 
   Scenario: An issue named in a draft joins the context
     Given the factory runs in demo mode
-    When I start a new feature "Frost protection" described as "Keep pipes from freezing."
+    When I start a new feature with "Keep pipes from freezing."
     And I accept every proposal until the draft is ready
     And I name "see ACME-103" in the context
     Then the refinement has the context "Jira ACME-103"
+
+  # AC7, AC14 (ADR-0056): no start form; the feature is named from its idea once the idea is accepted.
+  Scenario: A new feature starts with the first message and is named from its idea
+    Given the factory runs in demo mode
+    When I start a new feature with "Keep pipes from freezing while the residents are away. They travel a lot."
+    Then the new feature has no name yet
+    When I answer "Keep pipes from freezing while away."
+    Then the new feature is named "Keep pipes from freezing while away"
+    When I accept every proposal until the draft is ready
+    And I rename the new feature to "Frost guard" in the draft
+    And I approve the draft
+    Then Jira has a new Story "Frost guard" with the idea and why
+    And the new Story has the spec comment and 1 sub-task

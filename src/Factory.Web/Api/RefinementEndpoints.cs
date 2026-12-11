@@ -18,7 +18,7 @@ internal static class RefinementEndpoints
       (await refinements.ListNewFeaturesAsync(ct)).Select(NewFeatureRowDto.From).ToList());
 
     group.MapPost("/new", async (NewFeatureRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
-      RefinementDto.From(await refinements.StartNewFeatureAsync(request.Summary ?? "", request.Description ?? "", FactoryApi.UserOf(context), ct)));
+      RefinementDto.From(await refinements.StartNewFeatureAsync(request.Idea ?? "", FactoryApi.UserOf(context), ct)));
 
     group.MapGet("/new/{id:int}", async (int id, RefinementService refinements, CancellationToken ct) =>
     {
@@ -74,7 +74,7 @@ internal static class RefinementEndpoints
     group.MapPut("/{id:int}/draft", async (int id, DraftRequest request, RefinementService refinements, CancellationToken ct) =>
     {
       var subTasks = request.SubTasks.Select(s => new SubTask { Summary = s.Summary, Description = s.Description }).ToList();
-      return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, subTasks, request.Refactoring, ct));
+      return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, subTasks, request.Refactoring, ct, request.Name));
     });
 
     // Visible or hidden (REQ-038 AC4); rule and example count from 0.

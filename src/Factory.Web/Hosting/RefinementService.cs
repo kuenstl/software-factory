@@ -88,31 +88,38 @@ public sealed class RefinementService(
       .ToListAsync(ct);
   }
 
-  /// <summary>Starts refining a new feature without a Jira ticket (REQ-037 AC7).</summary>
-  public async Task<Refinement> StartNewFeatureAsync(string summary, string description, string user, CancellationToken ct = default)
+  /// <summary>The longest first message of a new feature (REQ-037 AC7).</summary>
+  public const int MaxOpeningLength = 10_000;
+
+  /// <summary>
+  /// Starts refining a new feature without a Jira ticket from the developer's first message in the chat
+  /// (REQ-037 AC7, ADR-0056). It has no name until the idea is accepted (AC14).
+  /// </summary>
+  public async Task<Refinement> StartNewFeatureAsync(string opening, string user, CancellationToken ct = default)
   {
-    var title = summary.Trim();
-    if (title.Length == 0 || title.Length > 255 || title.Any(char.IsControl))
+    var text = opening.Trim();
+    if (text.Length == 0 || text.Length > MaxOpeningLength)
     {
-      throw new RefinementRefusedException("Give the new feature a one-line summary of at most 255 characters.");
+      throw new RefinementRefusedException($"Say in a sentence or two what the feature should do (at most {MaxOpeningLength:N0} characters).");
     }
 
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = new Refinement
     {
       NewFeature = true,
-      FeatureSummary = title,
-      FeatureDescription = description.Trim(),
+      FeatureSummary = "",
+      FeatureDescription = text,
       State = RefinementState.Grilling,
       Step = RefinementStep.Idea,
       CreatedBy = user,
       CreatedAt = time.GetUtcNow(),
     };
-    var added = await AddMentionsAsync(refinement, $"{title}\n{refinement.FeatureDescription}", user, ct);
+    refinement.Messages.Add(new ChatMessage { From = ChatAuthor.User, Text = text, At = time.GetUtcNow() });
+    var added = await AddMentionsAsync(refinement, text, user, ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, TicketOf(refinement), ct), time.GetUtcNow(), Added(added));
     db.Refinements.Add(refinement);
     await db.SaveChangesAsync(ct);
-    await audit.RecordAsync(user, "refinement.start", "new feature", $"refinement {refinement.Id}: {title}", ct);
+    await audit.RecordAsync(user, "refinement.start", "new feature", $"refinement {refinement.Id}: {refinement.FeatureLabel}", ct);
     await AuditMentionsAsync(refinement, added, user, ct);
     return refinement;
   }
@@ -337,7 +344,7 @@ public sealed class RefinementService(
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
-    var ticket = await RequireTicketAsync(db, refinement.TicketKey, ct);
+    var ticket = await TicketOfAsync(db, refinement, ct);
     var outcome = RefinementConversation.MoveOn(refinement, time.GetUtcNow());
     await ContinueAsync(refinement, ticket, outcome, ct);
     await db.SaveChangesAsync(ct);
@@ -471,14 +478,21 @@ public sealed class RefinementService(
     var refinement = await RequireAsync(db, id, ct);
     var ticket = await TicketOfAsync(db, refinement, ct);
     RefinementConversation.Restart(refinement);
+    if (refinement.NewFeature && refinement.TicketKey.Length == 0)
+    {
+      // The name comes from the idea, which starts over too (REQ-037 AC14).
+      refinement.FeatureSummary = "";
+    }
+
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "refinement.restart", Subject(refinement), $"refinement {refinement.Id}", ct);
     return refinement;
   }
 
-  /// <summary>Saves the user's edits to the draft (REQ-002 AC9).</summary>
-  public async Task<Refinement> UpdateDraftAsync(int id, string spec, IReadOnlyList<SubTask> subTasks, bool? refactoring = null, CancellationToken ct = default)
+  /// <summary>Saves the user's edits to the draft (REQ-002 AC9), and a new feature's name (REQ-037 AC14).</summary>
+  /// <param name="name">A new feature's name; <c>null</c> keeps it. Refused for a ticket.</param>
+  public async Task<Refinement> UpdateDraftAsync(int id, string spec, IReadOnlyList<SubTask> subTasks, bool? refactoring = null, CancellationToken ct = default, string? name = null)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
@@ -488,7 +502,31 @@ public sealed class RefinementService(
       throw new RefinementRefusedException("There is one sub-task per rule; change the rules by restarting the refinement.");
     }
 
+    var previous = refinement.FeatureSummary;
+    if (name is not null)
+    {
+      if (!refinement.NewFeature)
+      {
+        throw new RefinementRefusedException("Only a new feature has a name to edit; a ticket's summary is changed in Jira.");
+      }
+
+      refinement.FeatureSummary = FeatureName.Clean(name)
+        ?? throw new RefinementRefusedException($"Give the feature a one-line name of at most {FeatureName.MaxLength} characters.");
+    }
+
     refinement.Spec = spec;
+    if (refinement.FeatureSummary != previous)
+    {
+      // The spec's title and the feature files carry the name (REQ-037 AC14).
+      var title = $"# Spec: {previous}";
+      if (refinement.Spec.StartsWith(title + "\n", StringComparison.Ordinal) || refinement.Spec == title)
+      {
+        refinement.Spec = $"# Spec: {refinement.FeatureSummary}" + refinement.Spec[title.Length..];
+      }
+
+      (refinement.VisibleScenarios, refinement.HiddenScenarios) = RefinementDraft.Scenarios(TicketOf(refinement), refinement.Answers);
+    }
+
     refinement.Refactoring = refactoring ?? refinement.Refactoring;
     refinement.SubTasks = subTasks.Select(t => new SubTask { Summary = t.Summary.Trim(), Description = t.Description }).ToList();
     await db.SaveChangesAsync(ct);
@@ -599,6 +637,11 @@ public sealed class RefinementService(
   private async Task CreateFeatureIssueAsync(FactoryDbContext db, Refinement refinement, string user)
   {
     var description = $"{refinement.Answers.Idea.Trim()}\n\nWhy: {refinement.Answers.Why.Trim()}\n\nRefined in the Software Factory.";
+    if (refinement.FeatureSummary.Length == 0)
+    {
+      refinement.FeatureSummary = FeatureName.From(refinement.Answers.Idea);
+    }
+
     var issue = await outbound.CreateJiraIssueAsync(user, options.Value.TrackerProject, refinement.FeatureSummary, description);
     refinement.TicketKey = issue.Key;
     var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Key == issue.Key);
@@ -627,10 +670,19 @@ public sealed class RefinementService(
   private async Task<AgentTurn> AskAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
   {
     var instructions = await ReadInstructionsAsync(ct);
+    // ADR-0056: a new feature is named on the first turn after its idea is accepted.
+    var nameFeature = refinement.NewFeature && refinement.TicketKey.Length == 0
+      && refinement.FeatureSummary.Length == 0 && refinement.Answers.Idea.Trim().Length > 0;
     var prompt = new RefinementPrompt(
       ticket, refinement.Step, refinement.Answers, RefinementConversation.CurrentRule(refinement), instructions,
-      refinement.Context, RefinementConversation.MayGrill(refinement));
-    return await agent.NextAsync(prompt, ct);
+      refinement.Context, RefinementConversation.MayGrill(refinement), nameFeature);
+    var turn = await agent.NextAsync(prompt, ct);
+    if (nameFeature)
+    {
+      refinement.FeatureSummary = FeatureName.Clean(turn.Name) ?? FeatureName.From(refinement.Answers.Idea);
+    }
+
+    return turn;
   }
 
   /// <summary>The ticket being refined; for a new feature without an issue yet, one made of its summary and description.</summary>

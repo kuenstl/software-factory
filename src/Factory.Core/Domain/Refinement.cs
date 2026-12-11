@@ -78,11 +78,35 @@ public class Refinement
   /// </summary>
   public bool NewFeature { get; set; }
 
-  /// <summary>The summary of a new feature; the summary of the Jira issue its approval creates.</summary>
+  /// <summary>
+  /// The name of a new feature, empty until the agent names it (REQ-037 AC14, ADR-0056); the summary of the Jira
+  /// issue its approval creates.
+  /// </summary>
   public string FeatureSummary { get; set; } = "";
 
-  /// <summary>What the developer wrote about a new feature when starting it. Untrusted like ticket text.</summary>
+  /// <summary>
+  /// What the developer wrote about a new feature when starting it: since ADR-0056 their first message in the chat.
+  /// Untrusted like ticket text.
+  /// </summary>
   public string FeatureDescription { get; set; } = "";
+
+  /// <summary>
+  /// What lists show for a new feature: its name, or the start of its first message until the agent names it
+  /// (REQ-037 AC14). Not stored.
+  /// </summary>
+  public string FeatureLabel
+  {
+    get
+    {
+      if (FeatureSummary.Length > 0)
+      {
+        return FeatureSummary;
+      }
+
+      var line = string.Join(' ', FeatureDescription.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+      return line.Length <= 80 ? line : line[..80].TrimEnd() + "…";
+    }
+  }
 
   /// <summary>Extra context for the agent: files, Jira issues, GitHub issues (REQ-037).</summary>
   public List<ContextItem> Context { get; set; } = [];

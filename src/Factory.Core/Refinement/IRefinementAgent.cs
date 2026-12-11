@@ -8,6 +8,9 @@ namespace Factory.Core.Refinement;
 /// <param name="RuleName">The rule whose examples are asked for, in the Examples step.</param>
 /// <param name="Context">Extra context the developer added (REQ-037); untrusted, like the ticket.</param>
 /// <param name="MayGrill">Whether the agent may ask a round of follow-up questions now (REQ-002 AC16, AC18, AC19).</param>
+/// <param name="NameFeature">
+/// Whether the agent names the new feature from the accepted idea in <see cref="AgentTurn.Name"/> (REQ-037 AC14, ADR-0056).
+/// </param>
 public sealed record RefinementPrompt(
     Ticket Ticket,
     RefinementStep Step,
@@ -15,7 +18,8 @@ public sealed record RefinementPrompt(
     string? RuleName,
     string Instructions,
     IReadOnlyList<ContextItem>? Context = null,
-    bool MayGrill = false)
+    bool MayGrill = false,
+    bool NameFeature = false)
 {
   /// <summary>The context, empty when there is none.</summary>
   public IReadOnlyList<ContextItem> ContextItems => Context ?? [];
@@ -31,7 +35,8 @@ public sealed record GrillQuestion(string Title, string Question, string Recomme
 /// One turn of the agent: either a grilling <paramref name="Round"/> (when it is not empty and
 /// grilling is allowed), or the question for the step and a proposed answer.
 /// </summary>
-public sealed record AgentTurn(string Question, string Suggestion, IReadOnlyList<GrillQuestion>? Round = null);
+/// <param name="Name">The new feature's name, when <see cref="RefinementPrompt.NameFeature"/> asked for it (ADR-0056).</param>
+public sealed record AgentTurn(string Question, string Suggestion, IReadOnlyList<GrillQuestion>? Round = null, string? Name = null);
 
 /// <summary>
 /// Extension point: the refinement agent (REQ-002). It fills each step of the

@@ -81,12 +81,14 @@ function pdf(text: string): Buffer {
 test('NewFeature_WhenRefinedAndApproved_ShouldBeCreatedInJira', async ({ page }) => {
   await page.goto('/refinement');
   await page.getByRole('link', { name: 'New feature' }).click();
-  await page.getByLabel('Summary').fill('Frost protection');
-  await page.getByLabel('What you have in mind (optional)').fill('Keep pipes from freezing while the residents are away.');
-  await page.getByRole('button', { name: 'Start refinement' }).click();
+
+  // No form: the chat starts with the first message, and the agent names the feature from its idea (ADR-0056).
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('New feature');
+  await page.locator('#answer').fill('Keep pipes from freezing while the residents are away.');
+  await page.locator('#answer').press('Enter');
 
   await expect(page).toHaveURL(/\/refinement\/new\/\d+$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('New feature');
+  await expect(page.locator('#feature-name-lead')).toHaveText('Named once the idea is agreed');
   await expect(page.locator('#answer')).toHaveValue('Keep pipes from freezing while the residents are away.');
 
   // Four steps for one rule: idea, why, then the rules and examples the agent writes (ADR-0048, ADR-0053).
@@ -101,12 +103,16 @@ test('NewFeature_WhenRefinedAndApproved_ShouldBeCreatedInJira', async ({ page })
     await expect(page.locator('#pending')).toHaveCount(0);
   }
 
+  await expect(page.locator('#feature-name-lead')).toHaveText('Keep pipes from freezing while the residents');
+
   // In the draft no answer is asked for: an issue is named in the context column instead (REQ-037 AC12).
   await page.getByLabel('Name an issue').fill('see ACME-103');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.locator(contextItems)).toHaveCount(1);
   await expect(page.getByLabel('Name an issue')).toHaveValue('');
 
+  // The name is the developer's to change; approving saves it with the draft (REQ-037 AC14).
+  await page.locator('#feature-name').fill('Frost protection');
   await expect(page.locator('#ready .state.bad')).toHaveCount(0);
   await page.getByRole('button', { name: 'Approve and create in Jira' }).click();
   await expect(page.locator('.notice')).toContainText('Written to Jira: the new issue ACME-');

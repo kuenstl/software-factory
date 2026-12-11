@@ -34,6 +34,36 @@ public sealed class CopilotRefinementAgentTests : IDisposable
   }
 
   [Fact]
+  public void Prompt_WhenTheFeatureIsToBeNamed_ShouldAskForAName()
+  {
+    var named = CopilotRefinementAgent.Prompt(Prompt() with { NameFeature = true });
+    var unnamed = CopilotRefinementAgent.Prompt(Prompt());
+
+    Assert.Contains("Also name the new feature", named);
+    Assert.DoesNotContain("Also name the new feature", unnamed);
+  }
+
+  [Fact]
+  public void Parse_WhenAskedToNameTheFeature_ShouldTakeTheName()
+  {
+    var prompt = Prompt() with { NameFeature = true };
+
+    var turn = CopilotRefinementAgent.Parse("{\"question\": \"Who benefits?\", \"suggestion\": \"Residents\", \"name\": \" Frost guard \"}", prompt);
+    var round = CopilotRefinementAgent.Parse("{\"round\": [{\"title\": \"Who\", \"question\": \"Residents?\", \"recommendation\": \"Yes\"}], \"name\": \"Frost guard\"}", prompt);
+
+    Assert.Equal(("Who benefits?", "Residents", "Frost guard"), (turn.Question, turn.Suggestion, turn.Name));
+    Assert.Equal(("Frost guard", 1), (round.Name, round.Round!.Count));
+  }
+
+  [Fact]
+  public void Parse_WhenNotAskedToNameTheFeature_ShouldIgnoreAName()
+  {
+    var turn = CopilotRefinementAgent.Parse("{\"question\": \"Who benefits?\", \"suggestion\": \"Residents\", \"name\": \"Frost guard\"}", Prompt());
+
+    Assert.Null(turn.Name);
+  }
+
+  [Fact]
   public void Parse_WhenTheAgentAnswersInProse_ShouldUseTheTextAsTheQuestion()
   {
     Assert.Equal(new AgentTurn("Who benefits from this?", ""), CopilotRefinementAgent.Parse("Who benefits from this?", Prompt()));
