@@ -21,7 +21,8 @@ internal static class FactoryEndpoints
       return new HealthDto(
         o.Mode.ToString(),
         o.Hosting.ToString(),
-        $"{jira.GetType().Name} (project {o.JiraProjectKey})",
+        o.IssueTracker.ToString(),
+        $"{jira.GetType().Name} (project {o.TrackerProject})",
         $"{sourceControl.GetType().Name} ({o.Repository})",
         buildServer.GetType().Name,
         executors.Select(e => e.Name).ToList(),

@@ -23,6 +23,8 @@ public sealed class RealModeReadinessTests
   private static SetupReport Check(Dictionary<string, string?> settings, params string[] stored) =>
     RealModeReadiness.Check(new ConfigurationBuilder().AddInMemoryCollection(settings).Build(), FactoryMode.Demo, "/data", "/data/settings.json", stored);
 
+  private static readonly string[] GitHubOnly = ["github-token"];
+
   private static Dictionary<string, string?> With(params (string Key, string? Value)[] changes)
   {
     var settings = new Dictionary<string, string?>(Complete);
@@ -89,6 +91,79 @@ public sealed class RealModeReadinessTests
     Assert.Equal("claude", report.Settings.Executor);
     Assert.False(report.Ready);
     Assert.Equal(["token anthropic-api-key"], report.Items.Single(i => i.Key == "tokens").Missing);
+  }
+
+  [Fact]
+  public void Check_WhenGitHubIssuesIsTheTrackerWithGitHubEverywhere_ShouldNeedOnlyTheGitHubToken()
+  {
+    var report = Check(With(
+      ("Factory:IssueTracker", "GitHubIssues"), ("Factory:JiraProjectKey", null), ("Factory:Jira:BaseUrl", null),
+      ("Factory:SourceControl", "GitHub"), ("Factory:BuildServer", "GitHubActions")), GitHubOnly);
+
+    Assert.True(report.Ready);
+    Assert.Equal(["github-token", "copilot-token"], report.Secrets.Select(s => s.Name));
+    Assert.Equal("GitHub (issues, repository, Actions)", report.Secrets[0].For);
+    Assert.Equal(("Issue tracker (GitHub Issues)", "GitHubIssues"), (report.Items.Single(i => i.Key == "issueTracker").Name, report.Settings.IssueTracker));
+  }
+
+  [Fact]
+  public void Check_WhenGitHubIssuesHasNoRepository_ShouldAskForIt()
+  {
+    var report = Check(With(("Factory:IssueTracker", "GitHubIssues"), ("Factory:Repository:Owner", null)), "github-token", "bitbucket-token", "teamcity-token");
+
+    Assert.Equal(["repository of the issues (owner and name)"], report.Items.Single(i => i.Key == "issueTracker").Missing);
+    Assert.DoesNotContain(report.Secrets, s => s.Name == "jira-token");
+  }
+
+  [Fact]
+  public void Check_WhenGitHubEnterpriseHasNoGitAddress_ShouldAskForIt()
+  {
+    var enterprise = With(("Factory:SourceControl", "GitHub"), ("Factory:GitHub:BaseUrl", "https://github.example.test/api/v3"));
+
+    var missing = Check(enterprise, "jira-token", "github-token", "teamcity-token").Items.Single(i => i.Key == "sourceControl").Missing;
+    enterprise["Factory:GitHub:GitUrl"] = "https://github.example.test";
+    var ready = Check(enterprise, "jira-token", "github-token", "teamcity-token");
+
+    Assert.Equal(["GitHub Enterprise Server's address for git (https://…)"], missing);
+    Assert.True(ready.Ready);
+  }
+
+  [Fact]
+  public void Check_WhenTheModeIsOverridden_ShouldNotBeReady()
+  {
+    var report = RealModeReadiness.Check(
+      new ConfigurationBuilder().AddInMemoryCollection(Complete).Build(), FactoryMode.Demo, "/data", "/data/settings.json",
+      ["jira-token", "bitbucket-token", "teamcity-token"], [UserSettings.ModeKey]);
+
+    Assert.True(report.Items.All(i => i.Done));
+    Assert.False(report.Ready);
+    Assert.Equal([UserSettings.ModeKey], report.Overridden);
+  }
+
+  [Fact]
+  public void Overridden_WhenAnEnvironmentVariableSetsTheMode_ShouldNameOnlyThatSetting()
+  {
+    var dir = Directory.CreateTempSubdirectory();
+    try
+    {
+      var configuration = new ConfigurationManager();
+      configuration.AddJsonFile(Path.Combine(dir.FullName, "appsettings.json"), optional: true);
+      configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Factory:DataDirectory"] = dir.FullName });
+      UserSettings.AddTo(configuration, dir.FullName);
+      configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Factory:Mode"] = "Demo", ["Factory:Hosting"] = "Desktop" });
+
+      Assert.Equal([UserSettings.ModeKey], UserSettings.Overridden(configuration));
+    }
+    finally
+    {
+      dir.Delete(recursive: true);
+    }
+  }
+
+  [Fact]
+  public void Overridden_WhenTheSettingsFileWasNotAdded_ShouldBeEmpty()
+  {
+    Assert.Empty(UserSettings.Overridden(new ConfigurationBuilder().AddInMemoryCollection(Complete)));
   }
 
   [Fact]

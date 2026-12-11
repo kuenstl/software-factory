@@ -7,6 +7,7 @@ function health(change: Partial<Health> = {}): Health {
   return {
     mode: 'Demo',
     hosting: 'Laptop',
+    issueTracker: 'Jira',
     jira: 'InMemoryIssueTracker (project ACME)',
     sourceControl: 'InMemorySourceControl (ACME/thermostat)',
     buildServer: 'InMemoryBuildServer',
@@ -62,6 +63,12 @@ describe('setupChecks', () => {
     expect(sync.state).toBe('problem');
     expect(text(sync.detail)).toBe('Failed at `2026-12-10 07:30 UTC`: Jira answered 401');
     expect(text(sync.fix)).toContain('`secrets set jira-token`');
+  });
+
+  it('setupChecks_WhenGitHubIssuesIsTheTrackerAndTheSyncFailed_ShouldNameGitHubAndItsToken', () => {
+    const [sync] = setupChecks(health({ issueTracker: 'GitHubIssues', ticketSync: { at: '2026-12-10T07:30:00Z', tickets: null, error: 'GitHub Issues answered 401' } }));
+    expect(sync.name).toBe('Tickets from GitHub Issues');
+    expect(text(sync.fix)).toContain('`secrets set github-token`');
   });
 
   it('setupChecks_WhenNothingWasSyncedYet_ShouldShowNotYetAndARestart', () => {

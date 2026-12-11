@@ -160,6 +160,28 @@ Gaps:
   one) come from a summary of the page, not its verbatim text. 410 is read as an error.
 - **UNVERIFIED:** the fine-grained permission (`Issues`, read) is not stated on these pages.
 
+### GitHub Issues as the issue tracker (`GitHubIssueTracker`, REQ-039, ADR-0054)
+
+Read on 2026-12-11 from docs.github.com (`rest/issues/issues`: list repository issues, get an issue,
+create an issue; `rest/issues/comments`: list and create issue comments; API version 2026-03-10);
+not tried against a live GitHub. Same base URL, headers and token as `GitHubClient`; the repository
+is `Factory:IssueRepository` (empty: `Factory:Repository`).
+
+| Port method | Call | Notes |
+| --- | --- | --- |
+| `ListIssuesAsync` | `GET /repos/{o}/{r}/issues?state=all&sort=created&direction=asc&per_page&page` → `[{id, number, title, body?, state, type?{name}, labels[], parent_issue_url?, pull_request?}]` | `state` "Can be one of: open, closed, all" (default `open`); pull requests are in the list and carry `pull_request`: dropped. `labels` items are "string" or an object with `name`. Paged until a page is short. |
+| `GetIssueAsync` | `GET /repos/{o}/{r}/issues/{n}` and its comments (as REQ-037 above) | A pull request answers too: read as "no such issue". |
+| `AddCommentAsync` | `POST /repos/{o}/{r}/issues/{n}/comments` `{body}` → 201 | 404 → `KeyNotFoundException`. |
+| `CreateSubTaskAsync` | `GET /repos/{o}/{r}/issues/{parent}` for its `id`, then `POST /repos/{o}/{r}/issues` `{title, body, parent_issue_id}` → 201 | `parent_issue_id`: "The ID of the parent issue to attach this issue to", the `id`, not the number. |
+| `CreateIssueAsync` | `POST /repos/{o}/{r}/issues` `{title, body}` → 201 | Only for this tracker's own `owner/name`. |
+
+Gaps:
+- **UNVERIFIED:** `parent_issue_url` is documented only as `string<uri>`; the parent's number is read
+  from its last path segment (`…/repos/{o}/{r}/issues/{n}`), and a URL of another repository gives no parent.
+- **UNVERIFIED:** the issue `type` field needs issue types to be set up for the organization;
+  without it the type falls back to `Bug` for a `bug` label, else empty.
+- The fine-grained permission is `Issues` (read and write), as for REQ-037 above.
+
 ## GitHub Actions — REST API (`GitHubActionsClient`, REQ-033)
 
 Read on 2026-12-09 from docs.github.com; not tried against a live GitHub. Same base URL, token,

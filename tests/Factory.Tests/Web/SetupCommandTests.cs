@@ -99,6 +99,41 @@ public sealed class SetupCommandTests : IDisposable
     Assert.Equal(("Production", "SHOP", "Desktop"), (configuration["Factory:Mode"], configuration["Factory:JiraProjectKey"], configuration["Factory:Hosting"]));
   }
 
+  [Theory]
+  [InlineData("{ \"Factory\": ", "Fix or delete it")]
+  [InlineData("[1, 2]", "top level is not an object")]
+  [InlineData("{ \"Factory\": \"Demo\" }", "'Factory' is not an object")]
+  [InlineData("{ \"Factory\": { \"Jira\": 3 } }", "'Jira' is not an object")]
+  public async Task SaveAsync_WhenTheSettingsFileIsBroken_ShouldSaySoAndLeaveItAsItIs(string content, string reason)
+  {
+    await File.WriteAllTextAsync(_machine.SettingsFile, content);
+
+    var problems = await SetupCommand.SaveAsync("""{ "mode": "Production", "jiraBaseUrl": "https://jira.example.test" }""", _machine.SettingsFile);
+
+    var problem = Assert.Single(problems);
+    Assert.Contains("cannot be updated", problem);
+    Assert.Contains(reason, problem, StringComparison.OrdinalIgnoreCase);
+    Assert.Equal(content, await File.ReadAllTextAsync(_machine.SettingsFile));
+  }
+
+  [Fact]
+  public async Task SaveAsync_WhenGitHubIssuesIsChosen_ShouldWriteTheTrackerAndItsRepository()
+  {
+    var problems = await SetupCommand.SaveAsync("""{ "issueTracker": "GitHubIssues", "issueRepositoryOwner": "acme", "issueRepositoryName": "webshop" }""", _machine.SettingsFile);
+
+    Assert.Empty(problems);
+    var saved = JsonNode.Parse(await File.ReadAllTextAsync(_machine.SettingsFile))!["Factory"]!;
+    Assert.Equal(("GitHubIssues", "acme", "webshop"), ((string?)saved["IssueTracker"], (string?)saved["IssueRepository"]!["Owner"], (string?)saved["IssueRepository"]!["Name"]));
+  }
+
+  [Fact]
+  public void Validate_WhenTheIssueTrackerIsUnknown_ShouldNameIt()
+  {
+    var problems = SetupCommand.Validate(new SetupSettings(IssueTracker: "YouTrack"));
+
+    Assert.Equal(["issueTracker"], problems.Select(p => p.Split(' ')[0]));
+  }
+
   [Fact]
   public void AddTo_WhenThereIsNoFile_ShouldKeepTheBundledSettings()
   {

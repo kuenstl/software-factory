@@ -86,23 +86,44 @@
       <section id="step-systems" data-step="3" hidden>
         <form class="panel" id="systems" novalidate>
           <h2>Your systems</h2>
-          <p class="muted">Addresses must start with <code>https://</code>. Tokens come in the next step.</p>
+          <p class="muted">For each system, choose it, then give its address (<code>https://</code>) and project. Tokens come in the next step.</p>
 
-          <h3>Issue tracker: Jira</h3>
-          <label for="jiraBaseUrl">Jira base URL</label>
-          <input type="url" id="jiraBaseUrl" placeholder="https://jira.example.com" autocomplete="off" />
-          <label for="jiraProjectKey">Project key</label>
-          <input type="text" id="jiraProjectKey" placeholder="SHOP" autocomplete="off" />
-          <p class="note">Jira is the factory's issue tracker. With the repository on GitHub, its issues are also read as refinement context.</p>
+          <h3>Issue tracker</h3>
+          <div class="choice">
+            <label><input type="radio" name="issueTracker" value="Jira" /><span><strong>Jira</strong>Jira Data Center</span></label>
+            <label><input type="radio" name="issueTracker" value="GitHubIssues" /><span><strong>GitHub Issues</strong>The issues of a GitHub repository</span></label>
+          </div>
+          <div id="jira-fields">
+            <label for="jiraBaseUrl">Jira base URL</label>
+            <input type="url" id="jiraBaseUrl" placeholder="https://jira.example.com" autocomplete="off" />
+            <label for="jiraProjectKey">Jira project key</label>
+            <input type="text" id="jiraProjectKey" placeholder="SHOP" autocomplete="off" />
+          </div>
+          <div id="issues-fields">
+            <label for="gitHubBaseUrl-issues">GitHub API URL</label>
+            <input type="url" id="gitHubBaseUrl-issues" class="github-api" placeholder="https://api.github.com" autocomplete="off" />
+            <label for="issueRepositoryOwner">Repository of the issues: owner</label>
+            <input type="text" id="issueRepositoryOwner" autocomplete="off" />
+            <label for="issueRepositoryName">Repository of the issues: name</label>
+            <input type="text" id="issueRepositoryName" autocomplete="off" />
+            <p class="note">Leave both empty to use the issues of the repository below. Tickets are named like <code>WEBSHOP-42</code>, after the repository and the issue number.</p>
+          </div>
 
           <h3>Source control</h3>
           <div class="choice">
-            <label><input type="radio" name="sourceControl" value="Bitbucket" /><span><strong>Bitbucket Data Center</strong></span></label>
+            <label><input type="radio" name="sourceControl" value="Bitbucket" /><span><strong>Bitbucket</strong>Bitbucket Data Center</span></label>
             <label><input type="radio" name="sourceControl" value="GitHub" /><span><strong>GitHub</strong>github.com or GitHub Enterprise Server</span></label>
           </div>
           <div id="bitbucket-fields">
             <label for="bitbucketBaseUrl">Bitbucket base URL</label>
             <input type="url" id="bitbucketBaseUrl" placeholder="https://bitbucket.example.com" autocomplete="off" />
+          </div>
+          <div id="github-source-fields">
+            <label for="gitHubBaseUrl-source">GitHub API URL</label>
+            <input type="url" id="gitHubBaseUrl-source" class="github-api" placeholder="https://api.github.com" autocomplete="off" />
+            <p class="note">For GitHub Enterprise Server: <code>https://HOSTNAME/api/v3</code>, and its address for git below.</p>
+            <label for="gitHubGitUrl">GitHub Enterprise Server's address for git</label>
+            <input type="url" id="gitHubGitUrl" placeholder="https://github.example.com" autocomplete="off" />
           </div>
           <label for="repositoryOwner" id="repositoryOwnerLabel">Bitbucket project key</label>
           <input type="text" id="repositoryOwner" autocomplete="off" />
@@ -112,18 +133,16 @@
           <h3>Build server</h3>
           <div class="choice">
             <label><input type="radio" name="buildServer" value="TeamCity" /><span><strong>TeamCity</strong></span></label>
-            <label><input type="radio" name="buildServer" value="GitHubActions" /><span><strong>GitHub Actions</strong></span></label>
+            <label><input type="radio" name="buildServer" value="GitHubActions" /><span><strong>GitHub Actions</strong>In the repository above</span></label>
           </div>
           <div id="teamcity-fields">
             <label for="teamCityBaseUrl">TeamCity base URL</label>
             <input type="url" id="teamCityBaseUrl" placeholder="https://teamcity.example.com" autocomplete="off" />
+            <p class="note">The factory reads the builds of the repository above; it needs no TeamCity project here.</p>
           </div>
-          <div id="github-fields">
-            <label for="gitHubBaseUrl">GitHub API URL</label>
-            <input type="url" id="gitHubBaseUrl" placeholder="https://api.github.com" autocomplete="off" />
-            <p class="note">For GitHub Enterprise Server: <code>https://HOSTNAME/api/v3</code>, and its address for git below.</p>
-            <label for="gitHubGitUrl">GitHub address for git (Enterprise Server only)</label>
-            <input type="url" id="gitHubGitUrl" placeholder="https://github.com" autocomplete="off" />
+          <div id="actions-fields">
+            <label for="gitHubBaseUrl-actions">GitHub API URL</label>
+            <input type="url" id="gitHubBaseUrl-actions" class="github-api" placeholder="https://api.github.com" autocomplete="off" />
           </div>
 
           <h3>Agent</h3>
@@ -156,6 +175,7 @@
           <h2>Ready for real mode?</h2>
           <p id="check-summary" class="muted"></p>
           <ol class="checks" id="checks"></ol>
+          <p class="problem" id="overridden" hidden></p>
           <p class="note" id="where"></p>
         </div>
         <div class="actions">

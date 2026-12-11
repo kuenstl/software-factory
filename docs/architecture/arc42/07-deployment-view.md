@@ -10,7 +10,7 @@
 `Production` (REQ-031, ADR-0033) starts only with `Factory:Hosting=Desktop` or `Server`,
 `Factory:Secrets=Protected` and the Copilot SDK or the Claude executor on, and without the
 build-agent executor behind a desktop backend. Otherwise the start stops and names
-every problem. A Jira that does not answer at start does not stop it: the health
+every problem. An issue tracker (Jira or GitHub Issues, ADR-0054) that does not answer at start does not stop it: the health
 page shows why the ticket sync failed. The desktop app's first-run wizard (REQ-017 AC5,
 ADR-0053) lists these needs before the start (`Factory.Web setup check`) and writes the
 settings to `<DataDirectory>/settings.json`, which overrides the bundled `appsettings.json`

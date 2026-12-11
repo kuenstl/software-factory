@@ -1,0 +1,8 @@
+[
+  { "id": 9001, "number": 1, "state": "open", "title": "Show night mode in the app", "body": "A moon icon at night.",
+    "type": { "id": 1, "node_id": "IT_1", "name": "Feature", "description": null }, "labels": [], "parent_issue_url": null },
+  { "id": 9002, "number": 2, "state": "closed", "title": "Display flickers", "body": null,
+    "labels": [ { "id": 7, "name": "Bug", "color": "d73a4a" } ], "parent_issue_url": null },
+  { "id": 9003, "number": 3, "state": "open", "title": "Bump the firmware", "body": "",
+    "labels": [], "pull_request": { "url": "https://api.github.com/repos/acme/webshop/pulls/3" } }
+]

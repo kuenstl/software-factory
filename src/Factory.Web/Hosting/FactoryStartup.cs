@@ -27,7 +27,7 @@ public static class FactoryStartup
     var timeout = app.Services.GetRequiredService<IOptions<FactoryOptions>>().Value.StartupSyncTimeout;
     if (!await sync.TrySyncAsync(SystemActor, timeout))
     {
-      app.Logger.LogWarning("Tickets could not be synced from Jira at start: {Error}", sync.Last?.Error);
+      app.Logger.LogWarning("Tickets could not be synced from the issue tracker at start: {Error}", sync.Last?.Error);
     }
   }
 }

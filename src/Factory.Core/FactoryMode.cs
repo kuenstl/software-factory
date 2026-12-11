@@ -87,8 +87,31 @@ public class FactoryOptions
   /// <summary>Whether the night scheduler ticks on its own (REQ-004). Tests turn it off and tick by hand.</summary>
   public bool SchedulerEnabled { get; set; } = true;
 
+  /// <summary>
+  /// Where the tickets come from (REQ-039): <see cref="IssueTrackerSystem.Jira"/> (default, <c>Factory:Jira</c>,
+  /// project <see cref="JiraProjectKey"/>) or <see cref="IssueTrackerSystem.GitHubIssues"/> (<c>Factory:GitHub</c>,
+  /// repository <see cref="IssueRepository"/>). Demo mode always uses the in-memory fake.
+  /// </summary>
+  public IssueTrackerSystem IssueTracker { get; set; } = IssueTrackerSystem.Jira;
+
   /// <summary>The Jira project whose tickets the factory works on.</summary>
   public string JiraProjectKey { get; set; } = "ACME";
+
+  /// <summary>
+  /// GitHub Issues only: the repository whose issues are the tickets (<c>Factory:IssueRepository</c>,
+  /// REQ-039). Empty owner and name mean <see cref="Repository"/>, the repository the agents change.
+  /// </summary>
+  public RepositoryOptions IssueRepository { get; set; } = new() { Owner = "", Name = "" };
+
+  /// <summary>
+  /// The tracker's project as the <c>IIssueTracker</c> calls take it: the Jira project key, or
+  /// <c>owner/name</c> of the GitHub repository whose issues are the tickets.
+  /// </summary>
+  public string TrackerProject => IssueTracker == IssueTrackerSystem.GitHubIssues ? IssueRepositoryOrDefault.ToString() : JiraProjectKey;
+
+  /// <summary><see cref="IssueRepository"/>, or <see cref="Repository"/> when it names none.</summary>
+  public RepositoryOptions IssueRepositoryOrDefault =>
+    string.IsNullOrWhiteSpace(IssueRepository.Owner) || string.IsNullOrWhiteSpace(IssueRepository.Name) ? Repository : IssueRepository;
 
   /// <summary>
   /// Where the repository the agents change is hosted (REQ-032): <see cref="SourceControlSystem.Bitbucket"/>
@@ -115,6 +138,16 @@ public class FactoryOptions
 
   /// <summary>The user name signed in in demo mode.</summary>
   public string DemoUser { get; set; } = "demo.developer";
+}
+
+/// <summary>The systems the tickets can come from (<c>Factory:IssueTracker</c>, REQ-039).</summary>
+public enum IssueTrackerSystem
+{
+  /// <summary>Jira Data Center (REQ-015).</summary>
+  Jira,
+
+  /// <summary>The issues of a repository on github.com or GitHub Enterprise Server.</summary>
+  GitHubIssues,
 }
 
 /// <summary>The systems that can host the repository the agents change (<c>Factory:SourceControl</c>, REQ-032).</summary>

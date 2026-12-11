@@ -51,10 +51,11 @@ export function modeLine(health: Health): Line {
 export function setupChecks(health: Health): SetupCheck[] {
   const sync = health.ticketSync;
   const night = health.night;
+  const github = health.issueTracker === 'GitHubIssues';
   const executors = health.executors.map(executorName);
   return [
     {
-      name: 'Tickets from Jira',
+      name: github ? 'Tickets from GitHub Issues' : 'Tickets from Jira',
       state: sync === null ? 'todo' : sync.error === null ? 'done' : 'problem',
       detail:
         sync === null
@@ -67,7 +68,7 @@ export function setupChecks(health: Health): SetupCheck[] {
           ? ['Tickets are synced when the backend starts: restart it once the setup is done.']
           : sync.error === null
             ? null
-            : ['Check the Jira address and its token (', { code: 'secrets set jira-token' }, '), then restart the backend.']
+            : [`Check the ${github ? 'GitHub' : 'Jira'} address and its token (`, { code: github ? 'secrets set github-token' : 'secrets set jira-token' }, '), then restart the backend.']
     },
     {
       name: 'Factory configuration',

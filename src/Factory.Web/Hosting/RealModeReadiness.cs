@@ -24,13 +24,18 @@ public sealed record SetupSecret(string Name, string For, bool Required, bool St
 
 /// <summary>What the wizard has entered so far, without tokens; also the input of <c>setup save</c>.</summary>
 /// <param name="Mode">Demo or Production.</param>
+/// <param name="IssueTracker">Jira or GitHubIssues (REQ-039).</param>
+/// <param name="IssueRepositoryOwner">GitHub Issues: the owner of the repository whose issues are the tickets; empty means the code repository.</param>
 /// <param name="SourceControl">Bitbucket or GitHub.</param>
 /// <param name="BuildServer">TeamCity or GitHubActions.</param>
 /// <param name="Executor">copilot-sdk or claude.</param>
 public sealed record SetupSettings(
   string? Mode = null,
+  string? IssueTracker = null,
   string? JiraBaseUrl = null,
   string? JiraProjectKey = null,
+  string? IssueRepositoryOwner = null,
+  string? IssueRepositoryName = null,
   string? SourceControl = null,
   string? BitbucketBaseUrl = null,
   string? GitHubBaseUrl = null,
@@ -44,6 +49,10 @@ public sealed record SetupSettings(
 /// <summary>The answer of <c>setup check</c>: whether real mode could start on this machine, and what is missing.</summary>
 /// <param name="Mode">The mode the backend would start in now.</param>
 /// <param name="Hosting">Problems of the hosting or the secret store; the desktop app's arguments always avoid them.</param>
+/// <param name="Overridden">
+/// Settings the wizard writes that an environment variable or argument sets too, and so overrides. An
+/// overridden <c>Factory:Mode</c> keeps real mode from being ready: the wizard's choice would not take effect.
+/// </param>
 public sealed record SetupReport(
   string Mode,
   string DataDirectory,
@@ -51,15 +60,16 @@ public sealed record SetupReport(
   SetupSettings Settings,
   IReadOnlyList<SetupItem> Items,
   IReadOnlyList<SetupSecret> Secrets,
-  IReadOnlyList<string> Hosting)
+  IReadOnlyList<string> Hosting,
+  IReadOnlyList<string> Overridden)
 {
-  /// <summary>Real mode would start: every item is done and the hosting is right.</summary>
-  public bool Ready => Items.All(i => i.Done) && Hosting.Count == 0;
+  /// <summary>Real mode would start: every item is done, the hosting is right and the mode is the wizard's to set.</summary>
+  public bool Ready => Items.All(i => i.Done) && Hosting.Count == 0 && !Overridden.Contains(UserSettings.ModeKey);
 }
 
 /// <summary>
 /// What real mode (REQ-031) still needs on this machine, without starting it: the issue tracker, source
-/// control, build server, executor and their tokens (REQ-017 AC5, REQ-031 AC6). It reads the
+/// control, build server, agent and their tokens (REQ-017 AC5, REQ-031 AC6, REQ-039). It reads the
 /// configuration this machine sets (<see cref="UserSettings.WithoutBundledSettings"/>) and only the
 /// names of the stored secrets, never their values.
 /// </summary>
@@ -68,10 +78,15 @@ public static class RealModeReadiness
   public const string CopilotExecutor = "copilot-sdk";
   public const string ClaudeExecutor = "claude";
 
+  /// <summary>The REST API of github.com; any other API URL is a GitHub Enterprise Server.</summary>
+  public const string GitHubDotComApi = "https://api.github.com";
+
   /// <param name="local">The configuration without the bundled settings.</param>
   /// <param name="mode">The mode the full configuration starts in.</param>
   /// <param name="storedSecrets">The names in the protected store.</param>
-  public static SetupReport Check(IConfiguration local, FactoryMode mode, string dataDirectory, string settingsFile, IReadOnlyCollection<string> storedSecrets)
+  /// <param name="overridden">Settings the wizard writes that an environment variable or argument overrides.</param>
+  public static SetupReport Check(
+    IConfiguration local, FactoryMode mode, string dataDirectory, string settingsFile, IReadOnlyCollection<string> storedSecrets, IReadOnlyList<string>? overridden = null)
   {
     var factory = Bind<FactoryOptions>(local, FactoryOptions.Section);
     var jira = Bind<JiraOptions>(local, JiraOptions.Section);
@@ -81,27 +96,45 @@ public static class RealModeReadiness
     var copilot = Bind<CopilotSdkOptions>(local, CopilotSdkOptions.Section);
     var claude = Bind<ClaudeOptions>(local, ClaudeOptions.Section);
     var buildAgent = Bind<BuildAgentExecutorOptions>(local, BuildAgentExecutorOptions.Section);
+    var usesGitHubIssues = factory.IssueTracker == IssueTrackerSystem.GitHubIssues;
     var usesGitHubSource = factory.SourceControl == SourceControlSystem.GitHub;
     var usesActions = factory.BuildServer == BuildServerSystem.GitHubActions;
+    var codeRepositorySet = Set(local, "Factory:Repository:Owner") && Set(local, "Factory:Repository:Name");
 
     var tracker = new List<string>();
-    Url(tracker, jira, "Jira base URL (https://…)");
-    if (string.IsNullOrWhiteSpace(local[$"{FactoryOptions.Section}:{nameof(FactoryOptions.JiraProjectKey)}"]))
+    if (usesGitHubIssues)
     {
-      tracker.Add("Jira project key");
+      Url(tracker, github, "GitHub API URL (https://…)");
+      if (!(Set(local, "Factory:IssueRepository:Owner") && Set(local, "Factory:IssueRepository:Name")) && !codeRepositorySet)
+      {
+        tracker.Add("repository of the issues (owner and name)");
+      }
+    }
+    else
+    {
+      Url(tracker, jira, "Jira base URL (https://…)");
+      if (!Set(local, "Factory:JiraProjectKey"))
+      {
+        tracker.Add("Jira project key");
+      }
     }
 
     var source = new List<string>();
     if (usesGitHubSource)
     {
       Url(source, github, "GitHub API URL (https://…)");
+      // An Enterprise Server's git is not at github.com, the default of GitUrl.
+      if (!github.BaseUrl.TrimEnd('/').Equals(GitHubDotComApi, StringComparison.OrdinalIgnoreCase) && !Set(local, "Factory:GitHub:GitUrl"))
+      {
+        source.Add("GitHub Enterprise Server's address for git (https://…)");
+      }
     }
     else
     {
       Url(source, bitbucket, "Bitbucket base URL (https://…)");
     }
 
-    if (string.IsNullOrWhiteSpace(local["Factory:Repository:Owner"]) || string.IsNullOrWhiteSpace(local["Factory:Repository:Name"]))
+    if (!codeRepositorySet)
     {
       source.Add(usesGitHubSource ? "repository owner and name" : "repository project key and name");
     }
@@ -127,10 +160,17 @@ public static class RealModeReadiness
       }
     }
 
-    Need(jira.TokenSecret, "Jira");
-    if (usesGitHubSource || usesActions)
+    if (!usesGitHubIssues)
     {
-      Need(github.TokenSecret, "GitHub (repository, Actions and issues)");
+      Need(jira.TokenSecret, "Jira");
+    }
+
+    if (usesGitHubIssues || usesGitHubSource || usesActions)
+    {
+      Need(github.TokenSecret, "GitHub (" + string.Join(", ", new[]
+      {
+        usesGitHubIssues ? "issues" : null, usesGitHubSource ? "repository" : null, usesActions ? "Actions" : null,
+      }.Where(p => p is not null)) + ")");
     }
 
     if (!usesGitHubSource)
@@ -161,15 +201,18 @@ public static class RealModeReadiness
       settingsFile,
       SettingsOf(local, factory, copilot, claude),
       [
-        new SetupItem("issueTracker", "Issue tracker (Jira)", tracker),
+        new SetupItem("issueTracker", usesGitHubIssues ? "Issue tracker (GitHub Issues)" : "Issue tracker (Jira)", tracker),
         new SetupItem("sourceControl", usesGitHubSource ? "Source control (GitHub)" : "Source control (Bitbucket)", source),
         new SetupItem("buildServer", usesActions ? "Build server (GitHub Actions)" : "Build server (TeamCity)", build),
         new SetupItem("executor", "Agent", executor),
         new SetupItem("tokens", "Tokens", tokens),
       ],
       secrets,
-      RealMode.HostingProblems(factory, buildAgent));
+      RealMode.HostingProblems(factory, buildAgent),
+      overridden ?? []);
   }
+
+  private static bool Set(IConfiguration local, string key) => !string.IsNullOrWhiteSpace(local[key]);
 
   private static void Url(List<string> missing, ConnectorOptions options, string what)
   {
@@ -187,8 +230,11 @@ public static class RealModeReadiness
   private static SetupSettings SettingsOf(IConfiguration local, FactoryOptions factory, CopilotSdkOptions copilot, ClaudeOptions claude) =>
     new(
       local["Factory:Mode"],
+      factory.IssueTracker.ToString(),
       local["Factory:Jira:BaseUrl"],
       local["Factory:JiraProjectKey"],
+      local["Factory:IssueRepository:Owner"],
+      local["Factory:IssueRepository:Name"],
       factory.SourceControl.ToString(),
       local["Factory:Bitbucket:BaseUrl"],
       local["Factory:GitHub:BaseUrl"],

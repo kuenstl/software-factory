@@ -123,21 +123,26 @@ On GNOME the tray icon needs the AppIndicator extension.
 
 ### With the desktop app's wizard (REQ-017 AC5, ADR-0053)
 
-The app shows its first-run wizard on its first start, and again from the tray's **Set up…**.
-It checks git, then asks for demo or your real systems. For real mode it asks for:
+The app shows its first-run wizard on its first start (an install that already has a factory
+database goes on as before), and again from the tray's **Set up…**. It checks git, then asks for
+demo or your real systems. For real mode you choose each system, then give its address and project:
 
-1. The issue tracker: the Jira base URL (`https://`) and the project key. GitHub issues are read
-   as refinement context when the repository is on GitHub, but Jira stays the issue tracker.
-2. Source control: Bitbucket Data Center (base URL) or GitHub (API URL), plus the repository's
-   owner (Bitbucket: project key) and name.
-3. The build server: TeamCity (base URL) or GitHub Actions.
+1. The issue tracker: Jira (base URL `https://…` and project key) or GitHub Issues (API URL and
+   the repository whose issues are the tickets; empty means the code repository, REQ-039). Issue
+   keys then look like `WEBSHOP-42`.
+2. Source control: Bitbucket Data Center (base URL) or GitHub (API URL; for GitHub Enterprise
+   Server also its address for git), plus the repository's owner (Bitbucket: project key) and name.
+3. The build server: TeamCity (base URL) or GitHub Actions (the same GitHub).
 4. The agent: Copilot or Claude. The build-agent executor is not offered on a desktop backend.
 5. The tokens those choices need (`jira-token`, `bitbucket-token` or `github-token`,
    `teamcity-token`, `anthropic-api-key`; `copilot-token` is optional), typed into a password
-   field each. They go to the protected store, never into a file or onto a command line.
+   field each. They go to the protected store, never into a file or onto a command line. One
+   `github-token` serves GitHub Issues, the repository and Actions.
 
 The last step lists what real mode still needs, the same list the backend would refuse to
-start with, and offers "Start in real mode" once nothing is missing. The settings land in
+start with, and offers "Start in real mode" once nothing is missing. It warns about settings an
+environment variable or argument sets over the wizard's (e.g. `Factory__Mode`). The mode is
+saved only after the running backend has stopped. The settings land in
 `settings.json` in the data folder (`%LOCALAPPDATA%\SoftwareFactory\data` or
 `~/.local/share/software-factory`). It overrides the bundled `appsettings.json`, and
 environment variables and arguments override it in turn.

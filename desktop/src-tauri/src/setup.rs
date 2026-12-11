@@ -6,7 +6,15 @@
 use crate::backend::Layout;
 use serde_json::Value;
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Stdio};
+
+/// Whether "Open" and the app's start show the wizard: only on a first install, before the wizard was
+/// finished and before any backend made the data folder's `factory/` copy. An install from before the
+/// wizard opens the factory as it did; its wizard is in the tray's "Set up…".
+pub fn shows_on_open(setup_done: bool, data: &Path) -> bool {
+    !setup_done && !data.join("factory").exists()
+}
 
 /// The output of `git --version`, or None when git cannot be run (the factory needs it, REQ-017 AC5).
 pub fn git_version() -> Option<String> {
@@ -39,10 +47,16 @@ pub fn run(layout: &Layout, words: &[&str], input: &str) -> Result<String, Strin
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Could not start {}: {e}", layout.executable.display()))?;
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(input.as_bytes()).map_err(|e| e.to_string())?;
-    }
+    // A backend that refuses early may exit before reading its input: its exit status and
+    // standard error say why, not the broken pipe of the write.
+    let written = match child.stdin.take() {
+        Some(mut stdin) => stdin.write_all(input.as_bytes()),
+        None => Ok(()),
+    };
     let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    if output.status.success() {
+        written.map_err(|e| e.to_string())?;
+    }
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     } else {
@@ -109,6 +123,18 @@ mod tests {
             state: data.join("state"),
             data,
         }
+    }
+
+    #[test]
+    fn shows_on_open_when_first_installed_should_be_true_and_otherwise_false() {
+        let data = tempfile::tempdir().unwrap();
+
+        assert!(shows_on_open(false, data.path()));
+        assert!(!shows_on_open(true, data.path()));
+
+        // A backend from before the wizard copied factory/ into the data folder.
+        std::fs::create_dir_all(data.path().join("factory")).unwrap();
+        assert!(!shows_on_open(false, data.path()));
     }
 
     #[test]

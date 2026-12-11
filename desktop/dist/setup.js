@@ -7,7 +7,9 @@
 const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
 const $ = (id) => document.getElementById(id);
 const steps = ['step-git', 'step-mode', 'step-systems', 'step-tokens', 'step-check'];
-const fields = ['jiraBaseUrl', 'jiraProjectKey', 'bitbucketBaseUrl', 'gitHubBaseUrl', 'gitHubGitUrl', 'repositoryOwner', 'repositoryName', 'teamCityBaseUrl'];
+const fields = ['jiraBaseUrl', 'jiraProjectKey', 'issueRepositoryOwner', 'issueRepositoryName', 'bitbucketBaseUrl', 'gitHubGitUrl', 'repositoryOwner', 'repositoryName', 'teamCityBaseUrl'];
+// The GitHub API URL is one setting, shown in each section that uses GitHub.
+const githubApi = () => [...document.querySelectorAll('input.github-api')];
 let report = null;
 
 function show(id) {
@@ -34,9 +36,11 @@ async function busy(button, work) {
   }
 }
 
-const radio = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? null;
+const radios = (name) => [...document.getElementsByName(name)];
+const radio = (name) => radios(name).find((r) => r.checked)?.value ?? null;
+// Compared, not put into a selector: the value comes from settings.json, which a person may have edited.
 function check(name, value) {
-  const input = document.querySelector(`input[name="${name}"][value="${value}"]`);
+  const input = radios(name).find((r) => r.value === value);
   if (input) input.checked = true;
 }
 
@@ -57,24 +61,31 @@ async function loadState() {
 function fill(settings) {
   for (const field of fields) $(field).value = settings[field] ?? '';
   check('mode', settings.mode === 'Production' || report.mode === 'Production' ? 'Production' : 'Demo');
+  check('issueTracker', settings.issueTracker ?? 'Jira');
   check('sourceControl', settings.sourceControl ?? 'Bitbucket');
   check('buildServer', settings.buildServer ?? 'TeamCity');
   check('executor', settings.executor ?? 'copilot-sdk');
-  if (!$('gitHubBaseUrl').value) $('gitHubBaseUrl').value = 'https://api.github.com';
+  for (const input of githubApi()) input.value = settings.gitHubBaseUrl || 'https://api.github.com';
   showSystemFields();
 }
 
 function showSystemFields() {
+  const issues = radio('issueTracker') === 'GitHubIssues';
   const github = radio('sourceControl') === 'GitHub';
   const actions = radio('buildServer') === 'GitHubActions';
+  $('jira-fields').hidden = issues;
+  $('issues-fields').hidden = !issues;
   $('bitbucket-fields').hidden = github;
+  $('github-source-fields').hidden = !github;
   $('teamcity-fields').hidden = actions;
-  $('github-fields').hidden = !github && !actions;
+  $('actions-fields').hidden = !actions;
   $('repositoryOwnerLabel').textContent = github ? 'Repository owner (user or organisation)' : 'Bitbucket project key';
 }
 
 function systems() {
   const settings = Object.fromEntries(fields.map((f) => [f, $(f).value.trim()]));
+  settings.gitHubBaseUrl = githubApi()[0].value.trim();
+  settings.issueTracker = radio('issueTracker');
   settings.sourceControl = radio('sourceControl');
   settings.buildServer = radio('buildServer');
   settings.executor = radio('executor');
@@ -127,6 +138,9 @@ function renderCheck() {
   list.replaceChildren();
   const rows = report.items.map((i) => ({ name: i.name, done: i.done, detail: i.done ? '' : `Missing: ${i.missing.join(', ')}` }));
   if (report.hosting.length > 0) rows.push({ name: 'This backend', done: false, detail: report.hosting.join('\n') });
+  if (report.overridden.includes('Factory:Mode')) {
+    rows.push({ name: 'Mode', done: false, detail: 'An environment variable or argument sets Factory:Mode; remove it so the wizard can choose the mode.' });
+  }
   for (const row of rows) {
     const item = document.createElement('li');
     const name = document.createElement('span');
@@ -147,6 +161,9 @@ function renderCheck() {
     : missing === 1
       ? 'Real mode still needs one thing. Without it the backend would refuse to start.'
       : `Real mode still needs ${missing} things. Without them the backend would refuse to start.`;
+  $('overridden').hidden = report.overridden.length === 0;
+  $('overridden').textContent = report.overridden.length === 0 ? ''
+    : `An environment variable or argument sets ${report.overridden.join(', ')}, and wins over this wizard. Remove it, or the setting here does not take effect.`;
   $('where').textContent = `Settings are in ${report.settingsFile}; the tokens are encrypted in the secrets folder next to it.`;
   $('start-real').disabled = !report.ready;
 }
@@ -154,7 +171,8 @@ function renderCheck() {
 // Wiring -----------------------------------------------------------------------------------------
 
 for (const back of document.querySelectorAll('[data-back]')) back.addEventListener('click', () => show(back.dataset.back));
-for (const input of document.querySelectorAll('input[name="sourceControl"], input[name="buildServer"]')) input.addEventListener('change', showSystemFields);
+for (const name of ['issueTracker', 'sourceControl', 'buildServer']) for (const input of radios(name)) input.addEventListener('change', showSystemFields);
+for (const input of githubApi()) input.addEventListener('input', () => { for (const other of githubApi()) if (other !== input) other.value = input.value; });
 
 $('git-again').addEventListener('click', (e) => busy(e.currentTarget, loadState));
 $('git-next').addEventListener('click', () => show('step-mode'));
@@ -176,11 +194,11 @@ $('tokens-next').addEventListener('click', (e) =>
 $('start-real').addEventListener('click', (e) => finish(e.currentTarget, 'Production'));
 $('start-demo').addEventListener('click', (e) => finish(e.currentTarget, 'Demo'));
 
+// The app stops the backend first and saves the mode only once it has stopped (finish_setup).
 function finish(button, mode) {
   return busy(button, async () => {
-    await invoke('save_settings', { settings: { mode } });
     $('step-count').textContent = mode === 'Production' ? 'Starting the factory in real mode…' : 'Starting the factory in demo mode…';
-    await invoke('finish_setup');
+    await invoke('finish_setup', { mode });
   });
 }
 

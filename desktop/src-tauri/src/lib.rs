@@ -97,7 +97,8 @@ fn tray(app: &AppHandle) -> tauri::Result<TrayIcon> {
 /// local backend the first-run wizard instead (AC5).
 fn open(app: &AppHandle) {
     if let Ok(Target::Local(layout)) = target(app) {
-        if !DesktopSettings::read(&layout.state).map(|s| s.setup_done).unwrap_or(true) {
+        let setup_done = DesktopSettings::read(&layout.state).map(|s| s.setup_done).unwrap_or(true);
+        if setup::shows_on_open(setup_done, &layout.data) {
             show_setup(app);
             return;
         }
@@ -206,17 +207,24 @@ async fn store_secret(app: AppHandle, window: tauri::WebviewWindow, name: String
     setup::check(&layout)
 }
 
-/// Ends the wizard: remembers it, stops a running backend so the next one reads the new settings,
-/// and opens the factory, which starts it.
+/// Ends the wizard with `mode` (Demo or Production): stops a running backend first, so that nothing
+/// changes when it does not stop; then saves the mode, remembers the wizard as done and opens the
+/// factory, which starts the backend with the new settings.
 #[tauri::command]
-async fn finish_setup(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+async fn finish_setup(app: AppHandle, window: tauri::WebviewWindow, mode: String) -> Result<(), String> {
     let layout = wizard_layout(&app, &window)?;
+    if mode != "Demo" && mode != "Production" {
+        return Err(format!("'{mode}' is not a mode."));
+    }
+    if !backend::stop_and_wait(&layout.state, START_TIMEOUT) {
+        return Err(
+            "The running backend did not stop, so nothing was changed. Choose \"Stop backend\" in the tray, then try again.".into(),
+        );
+    }
+    setup::save(&layout, &json!({ "mode": mode }))?;
     let mut settings = DesktopSettings::read(&layout.state)?;
     settings.setup_done = true;
     settings.write(&layout.state)?;
-    if !backend::stop_and_wait(&layout.state, START_TIMEOUT) {
-        return Err("The running backend did not stop; choose \"Stop backend\" in the tray, then try again.".into());
-    }
     open(&app);
     Ok(())
 }

@@ -391,6 +391,7 @@ public sealed record PostedResponse(int Posted);
 public sealed record HealthDto(
   string Mode,
   string Hosting,
+  string IssueTracker,
   string Jira,
   string SourceControl,
   string BuildServer,

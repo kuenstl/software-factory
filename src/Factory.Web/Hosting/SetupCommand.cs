@@ -62,13 +62,14 @@ public static class SetupCommand
   }
 
   /// <summary>The report of this machine. The secret store is only opened when its folder exists, so a check creates nothing.</summary>
-  public static SetupReport Check(IConfigurationBuilder configuration, string dataDirectory, string settingsFile, string? keyProtectionDescriptor)
+  public static SetupReport Check(ConfigurationManager configuration, string dataDirectory, string settingsFile, string? keyProtectionDescriptor)
   {
-    var mode = ((IConfiguration)configuration).GetSection(FactoryOptions.Section).Get<FactoryOptions>()?.Mode ?? FactoryMode.Demo;
+    var mode = configuration.GetSection(FactoryOptions.Section).Get<FactoryOptions>()?.Mode ?? FactoryMode.Demo;
     var stored = Directory.Exists(Path.Combine(dataDirectory, "secrets"))
       ? ProtectedSecretStore.Open(dataDirectory, keyProtectionDescriptor).Names()
       : [];
-    return RealModeReadiness.Check(UserSettings.WithoutBundledSettings(configuration), mode, dataDirectory, settingsFile, stored);
+    return RealModeReadiness.Check(
+      UserSettings.WithoutBundledSettings(configuration), mode, dataDirectory, settingsFile, stored, UserSettings.Overridden(configuration));
   }
 
   /// <summary>
@@ -93,8 +94,18 @@ public static class SetupCommand
       return problems;
     }
 
-    var root = File.Exists(settingsFile) ? JsonNode.Parse(await File.ReadAllTextAsync(settingsFile)) as JsonObject ?? [] : [];
-    Merge(root, settings);
+    JsonObject root;
+    try
+    {
+      root = File.Exists(settingsFile) ? JsonNode.Parse(await File.ReadAllTextAsync(settingsFile)) as JsonObject ?? throw new FormatException("its top level is not an object") : [];
+      Merge(root, settings);
+    }
+    catch (Exception e) when (e is JsonException or FormatException)
+    {
+      // A hand-edited file is never overwritten: the user fixes it, or removes it to start over.
+      return [$"{settingsFile} cannot be updated: {e.Message}. Fix or delete it, then save again."];
+    }
+
     Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
     var staging = settingsFile + ".tmp";
     await File.WriteAllTextAsync(staging, root.ToJsonString(Json));
@@ -115,6 +126,7 @@ public static class SetupCommand
   {
     var problems = new List<string>();
     OneOf(problems, "mode", settings.Mode, nameof(FactoryMode.Demo), nameof(FactoryMode.Production));
+    OneOf(problems, "issueTracker", settings.IssueTracker, nameof(IssueTrackerSystem.Jira), nameof(IssueTrackerSystem.GitHubIssues));
     OneOf(problems, "sourceControl", settings.SourceControl, nameof(SourceControlSystem.Bitbucket), nameof(SourceControlSystem.GitHub));
     OneOf(problems, "buildServer", settings.BuildServer, nameof(BuildServerSystem.TeamCity), nameof(BuildServerSystem.GitHubActions));
     OneOf(problems, "executor", settings.Executor, RealModeReadiness.CopilotExecutor, RealModeReadiness.ClaudeExecutor);
@@ -145,7 +157,10 @@ public static class SetupCommand
   {
     var factory = Section(root, "Factory");
     Set(factory, "Mode", s.Mode);
+    Set(factory, "IssueTracker", s.IssueTracker);
     Set(factory, "JiraProjectKey", s.JiraProjectKey);
+    Set(Section(factory, "IssueRepository"), "Owner", s.IssueRepositoryOwner);
+    Set(Section(factory, "IssueRepository"), "Name", s.IssueRepositoryName);
     Set(factory, "SourceControl", s.SourceControl);
     Set(factory, "BuildServer", s.BuildServer);
     Set(Section(factory, "Repository"), "Owner", s.RepositoryOwner);
@@ -186,6 +201,11 @@ public static class SetupCommand
     if (parent[name] is JsonObject section)
     {
       return section;
+    }
+
+    if (parent[name] is not null)
+    {
+      throw new FormatException($"'{name}' is not an object");
     }
 
     section = [];

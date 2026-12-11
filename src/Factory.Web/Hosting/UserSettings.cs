@@ -13,6 +13,17 @@ public static class UserSettings
 {
   public const string FileName = "settings.json";
 
+  public const string ModeKey = "Factory:Mode";
+
+  /// <summary>Every setting <c>setup save</c> writes (<see cref="SetupCommand"/>).</summary>
+  public static readonly IReadOnlyList<string> WizardKeys =
+  [
+    ModeKey, "Factory:IssueTracker", "Factory:JiraProjectKey", "Factory:IssueRepository:Owner", "Factory:IssueRepository:Name",
+    "Factory:SourceControl", "Factory:BuildServer", "Factory:Repository:Owner", "Factory:Repository:Name",
+    "Factory:Jira:BaseUrl", "Factory:Bitbucket:BaseUrl", "Factory:GitHub:BaseUrl", "Factory:GitHub:GitUrl", "Factory:TeamCity:BaseUrl",
+    "Factory:Executors:CopilotSdk:Enabled", "Factory:Executors:Claude:Enabled",
+  ];
+
   /// <summary>The settings file of the data folder the configuration names.</summary>
   public static string PathOf(IConfiguration configuration, string contentRoot) =>
     Path.Combine(SecretsCommand.DataDirectory(configuration, contentRoot), FileName);
@@ -23,9 +34,33 @@ public static class UserSettings
     var path = PathOf(configuration, contentRoot);
     var sources = configuration.Sources;
     var after = sources.Select((s, i) => (s, i)).LastOrDefault(x => x.s is JsonConfigurationSource, (null!, -1)).Item2;
-    var source = new JsonConfigurationSource { Path = path, Optional = true, ReloadOnChange = false };
+    var source = new Source { Path = path, Optional = true, ReloadOnChange = false };
     source.ResolveFileProvider();
     sources.Insert(after + 1, source);
+  }
+
+  /// <summary>
+  /// The settings of <see cref="WizardKeys"/> that a source after the settings file sets, such as an
+  /// environment variable (<c>Factory__Mode</c>) or an argument: what the wizard writes there does not
+  /// take effect. Empty when the settings file was not added.
+  /// </summary>
+  public static IReadOnlyList<string> Overridden(IConfigurationBuilder configuration)
+  {
+    var sources = configuration.Sources.ToList();
+    var file = sources.FindIndex(s => s is Source);
+    if (file < 0)
+    {
+      return [];
+    }
+
+    var builder = new ConfigurationBuilder();
+    foreach (var later in sources.Skip(file + 1))
+    {
+      builder.Add(later);
+    }
+
+    var after = builder.Build();
+    return WizardKeys.Where(k => after[k] is not null).ToList();
   }
 
   /// <summary>
@@ -48,4 +83,7 @@ public static class UserSettings
 
     return builder.Build();
   }
+
+  /// <summary>The settings file's source, told apart from the other JSON files.</summary>
+  private sealed class Source : JsonConfigurationSource;
 }
