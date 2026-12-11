@@ -360,8 +360,11 @@
               {#if !approved}
                 <div class="task-actions">
                   <button class="button quiet" disabled={busy} onclick={() => (editing = i)} aria-label="Edit task {i + 1}">Edit</button>
-                  <button class="button quiet" disabled={busy || plan.tasks[i] === undefined} onclick={() => split(i)} aria-label="Split task {i + 1}">Split</button>
                   <button class="button quiet" disabled={busy} onclick={() => removeTask(i)} aria-label="Remove task {i + 1}">Remove</button>
+                  {#if task.size === 'L'}
+                    <!-- Only an L task fails check 3, so only it needs the agent's split (REQ-034 AC6). -->
+                    <button class="button quiet" disabled={busy || plan.tasks[i] === undefined} onclick={() => split(i)} aria-label="Split task {i + 1}">Split</button>
+                  {/if}
                 </div>
               {/if}
             {/if}

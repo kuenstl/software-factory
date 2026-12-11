@@ -20,7 +20,7 @@ As a developer, I want the factory to turn an approved spec into a plan of small
    4. Each task has a test or check.
    5. Risk, rollback and out of scope are written down, and no open question is left.
 5. A draft plan can be edited: its tasks (added, changed, removed) and the four texts. The page shows each task as text: title, size, risk, check, only the rules it covers, and its files as a list. Edit opens one task, or the four texts, as a form; an approved plan is text only. Approval is refused, naming the checks that fail, until all five are met; then a person approves it.
-6. "Split" asks the agent (`factory/planning/split.md`) to split one task into smaller tasks that keep its rules and check. The demo agent splits a task into one task per file.
+6. "Split" asks the agent (`factory/planning/split.md`) to split one task into smaller tasks that keep its rules and check. The demo agent splits a task into one task per file. The Split button shows only on a task of size `L`, the size that fails check 3.
 7. Open questions lead back to refinement: the plan page links to the ticket's refinement, and a plan with open questions cannot be approved.
 8. "Write plan again" replaces a draft with a new research and plan. An approved plan is not changed again. A plan belongs to one approved refinement; after the ticket is refined again, it needs a new plan.
 9. An approved plan is the context bundle's `plan.md` for its runs (REQ-011): the tasks in order, each with its files, rules, check, size and risk, then risk, rollback and out of scope. The bundle's `impact-files.txt` holds the files of the plan's tasks, each once, in the order the tasks name them.
