@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
 - **Rationale:** The factory's configuration improves when someone looks at how its runs went. A report-only run can do the first reading; a person decides what changes in `factory/` (ADR-0031).
+- **Gherkin:** `Acceptance/Features/FactoryRetrospective.feature`
+- **Tests:** `Runs/RunHistoryTests`, `Configuration/PromptTemplateTests` (`runHistory`)
+- **Implementation:** `Factory.Core/Runs/RunHistory.cs`, `Factory.Core/Configuration/PromptTemplate.cs`, `Factory.Web/Hosting/NightRunner.cs` (`RunHistoryAsync`), `factory/prompts/factory-retrospective/`, `Factory.Executors/Fake/Reports/ACME-108.md`
 
 ### User story
 

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** Agents must not weaken the safety net they are measured by.
+- **Gherkin:** `Acceptance/Features/DemoNight.feature`, `Acceptance/Features/PatchGuard.feature`
+- **Tests:** `Runs/PatchGuardTests` (build settings, protected extensions, waits in tests), `Runs/UnifiedDiffTests`
+- **Implementation:** `Factory.Core/Guard/*`, `factory/run-types.yaml`
 
 ### User story
 

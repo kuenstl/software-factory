@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** Developers decide what the factory works on by approving a plan; the plan's run starts at once, with no form to fill in (ADR-0040, ADR-0051).
+- **Gherkin:** `Acceptance/Features/DemoNight.feature`, `Acceptance/Features/RunStart.feature`
+- **Tests:** `Runs/RunPlannerTests` (duplicates, no approved plan), `Runs/NightClockTests`, `Web/WebApiTests` (planner); Playwright `ui/e2e/demo-day.spec.ts`
+- **Implementation:** `Factory.Core/Runs/RunPlanner.cs`, `Factory.Core/Runs/NightClock.cs`, `Factory.Web/Hosting/RunPlanningService.cs`, `Factory.Web/Hosting/PlanApprovalService.cs`, `ui/src/routes/runs/*` (Prompt lab), `ui/src/lib/components/ReportRuns.svelte`
 
 ### User story
 

@@ -8,7 +8,7 @@ namespace Factory.Executors.Copilot;
 
 /// <summary>
 /// The only class that talks to the GitHub Copilot SDK (GitHub.Copilot.SDK 1.0.34,
-/// verified from the package's README and XML docs; docs/api-notes.md). Every
+/// verified from the package's README and XML docs; docs/api-notes/copilot-sdk.md). Every
 /// permission request goes through <see cref="IAgentHost.Decide"/>; nothing is
 /// approved without it.
 /// </summary>

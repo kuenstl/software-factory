@@ -8,7 +8,7 @@ namespace Factory.Connectors.Jira;
 
 /// <summary>
 /// Jira Data Center over REST API 2 (REQ-015). Every endpoint is listed in
-/// docs/api-notes.md. Authenticates with a personal access token as bearer
+/// docs/api-notes/jira.md. Authenticates with a personal access token as bearer
 /// token (added by <see cref="BearerTokenHandler"/>, never by this class).
 /// </summary>
 public sealed partial class JiraClient(HttpClient http, JiraOptions options) : IIssueTracker

@@ -8,7 +8,7 @@ namespace Factory.Connectors.GitHub;
 
 /// <summary>
 /// The issues of one GitHub repository as the factory's tickets (REQ-039, ADR-0055), over the REST API
-/// (endpoints in docs/api-notes.md). A ticket's key is <c>&lt;prefix&gt;-&lt;number&gt;</c>, e.g. <c>WEBSHOP-42</c>
+/// (endpoints in docs/api-notes/github.md). A ticket's key is <c>&lt;prefix&gt;-&lt;number&gt;</c>, e.g. <c>WEBSHOP-42</c>
 /// (<see cref="KeyPrefix"/>), so keys look and sort like Jira's everywhere else. Pull requests, which
 /// GitHub lists as issues too, are left out. A sub-issue is read as a <c>Sub-task</c> of its parent, and
 /// a sub-task is created as a sub-issue (<c>parent_issue_id</c>). The type is the issue's GitHub issue

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** After the setup (the installer and its secrets in REQ-017, the Windows Server install in REQ-018, real mode in REQ-031) a developer opens a factory they have never used. One page should say whether the setup worked and how a ticket goes through the four stages, so that the first day does not start with the docs.
+- **Gherkin:** `Acceptance/Features/GettingStarted.feature`
+- **Tests:** Vitest `ui/src/lib/onboarding.test.ts`; Playwright `ui/e2e/getting-started.spec.ts`, `ui/e2e/pages.spec.ts` (navigation)
+- **Implementation:** `ui/src/lib/onboarding.ts`, `ui/src/routes/start/*`, `ui/src/routes/+page.svelte` (notice), `ui/src/routes/+layout.svelte` (navigation)
 
 ### User story
 

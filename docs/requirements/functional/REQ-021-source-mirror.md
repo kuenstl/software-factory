@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 9
 - **Rationale:** Runs and reviews must start from the current code of the team's repository, without giving executors a token (ADR-0023, RISK-005).
+- **Gherkin:** `Acceptance/Features/SourceMirror.feature`
+- **Tests:** `Connectors/GitSourceMirrorTests`, `Web/ConnectorWiringTests` (mirror)
+- **Implementation:** `Factory.Connectors/Git/GitSourceMirror.cs`, `Factory.Connectors/Git/GitRunner.cs`, `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`)
 
 ### User story
 

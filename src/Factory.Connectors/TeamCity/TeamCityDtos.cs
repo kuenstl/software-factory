@@ -1,7 +1,7 @@
 namespace Factory.Connectors.TeamCity;
 
 // Wire shapes of the TeamCity REST API, only the fields the factory reads.
-// Source: TeamCity REST API reference 2026.2 (docs/api-notes.md).
+// Source: TeamCity REST API reference 2026.2 (docs/api-notes/teamcity.md).
 
 internal sealed record TeamCityBuild(long Id, string? BuildTypeId, string? BranchName, string? State, string? Status, string? StatusText);
 

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
 - **Rationale:** A bug fix is only a fix when the bug was there before and is gone after. The factory must prove both on its own, not take the agent's word for it (ADR-0031).
+- **Gherkin:** `Acceptance/Features/BugFixRun.feature`
+- **Tests:** `Verification/GitVerifierTests` (fail-to-pass, unbound steps), `Runs/NightRunnerTests` (`FailToPassProblem`, pairing by position), `Configuration/FactoryConfigLoaderTests` (`verifyFailToPass`), `Executors/FakeExecutorTests`
+- **Implementation:** `Factory.Core/Verification/Verification.cs`, `Factory.Executors/Verification/GitVerifier.cs`, `Factory.Executors/Verification/StepBindings.cs`, `Factory.Executors/Verification/StepBindingScenarioRunner.cs` (`Ran`), `Factory.Web/Hosting/NightRunner.cs` (`FailToPassProblem`), `Factory.Executors/Fake/Patches/ACME-107.diff`, `factory/prompts/fix-bug/`, `factory/skills/reproduce-bug.md`
 
 ### User story
 

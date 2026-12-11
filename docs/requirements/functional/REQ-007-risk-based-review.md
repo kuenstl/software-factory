@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 7
 - **Rationale:** Reviewers must spend their attention where the risk is.
+- **Gherkin:** `Acceptance/Features/ReviewBoard.feature`
+- **Tests:** `Review/ReviewRulesTests` (zone floor, diff paths, confidence), `Review/CodeContextTests`, `Review/ReviewersTests` (confidence), `Review/AutoPostTests`, `Review/ReviewServiceTests`, `Verification/GitPatchedFilesTests`, `Web/WebApiNightTests`, Vitest `ui/src/lib/review-confidence.test.ts`
+- **Implementation:** `Factory.Core/Review/*`, `Factory.Core/Domain/PullRequestReview.cs`, `Factory.Core/Domain/ReviewFinding.cs`, `factory/review/skills/*.md`, `Factory.Executors/Fake/DemoHunkReviewer.cs`, `Factory.Executors/Copilot/CopilotHunkReviewer.cs`, `Factory.Executors/Verification/GitPatchedFiles.cs`, `Factory.Web/Hosting/ReviewService.cs`, `ui/src/routes/review/*`
 
 ### User story
 

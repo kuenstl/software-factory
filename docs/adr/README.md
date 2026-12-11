@@ -1,10 +1,15 @@
 # Architecture decision records
 
-New decision: copy [template.md](template.md), take the next number, add a row
-below **and** in the [arc42 §9 decision log](../architecture/arc42/09-architecture-decisions.md)
-(same status; the log also carries the date). Never edit the decision of an
-accepted ADR; supersede it. `DocumentationTests` checks both tables.
+New decision: `node tools/docs/docs.mjs new adr "Title"` copies [template.md](template.md)
+under the next free number (the highest on `origin/main` or in your tree, plus one) and
+regenerates the tables. The table below and the
+[arc42 §9 decision log](../architecture/arc42/09-architecture-decisions.md) are generated
+from the ADR files (title, status, date): never edit them by hand, run
+`node tools/docs/docs.mjs generate` after changing an ADR (ADR-0061). Never edit the
+decision of an accepted ADR; supersede it. `DocumentationTests` checks the tables and that
+no number is used twice; if two branches took the same number, the later one renames its file.
 
+<!-- BEGIN generated: adrIndex (node tools/docs/docs.mjs generate) -->
 | ADR | Title | Status |
 | --- | --- | --- |
 | [ADR-0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
@@ -23,13 +28,13 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0014](0014-risk-based-review.md) | Risk-based review per hunk: zone first, two fresh reviewer passes, posting only on request | Accepted; "the zone always wins" is superseded by ADR-0018 |
 | [ADR-0015](0015-teamcity-executor.md) | TeamCity executor: one-time bundle link, Copilot CLI on the agent, results as artifacts | Accepted; the link lifetime is superseded by ADR-0016 |
 | [ADR-0016](0016-hardening-the-teamcity-agent-run.md) | Hardening the TeamCity agent run: the agent is treated as hostile after it starts | Accepted; when the token is removed is superseded by ADR-0018 |
-| [ADR-0017](0017-untrusted-code-outside-the-tool-policy.md) | Code the agent wrote runs outside the tool policy: no secrets in its environment, git that runs nothing, a guard that rejects what it cannot read | Accepted |
+| [ADR-0017](0017-untrusted-code-outside-the-tool-policy.md) | Code the agent wrote runs outside the tool policy | Accepted |
 | [ADR-0018](0018-agent-code-shares-the-orchestrators-account.md) | Agent code shares the orchestrator's account: isolated git, guarded outbound writes, a verified base | Accepted |
 | [ADR-0019](0019-spa-ui-over-a-json-api.md) | A SvelteKit single-page UI over a JSON API replaces the Blazor Server UI | Accepted |
 | [ADR-0020](0020-desktop-app-with-tauri-and-a-backend-sidecar.md) | Desktop app with Tauri and the backend as a per-user sidecar | Accepted; CORS for the Tauri origins is superseded by ADR-0030 |
 | [ADR-0021](0021-hosting-on-windows-server.md) | The same backend runs on a Windows Server as a service for the team | Accepted |
 | [ADR-0022](0022-svelte-ui-under-ui-during-the-migration.md) | The Svelte UI is served under /ui/ while the Blazor pages remain | Superseded by ADR-0028 |
-| [ADR-0023](0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda: source mirror, refactoring runs, station times, autonomy levels, tech-debt scan | Accepted; the morning report superseded by ADR-0043 |
+| [ADR-0023](0023-workshop-2026-agenda-additions.md) | Additions for the 2026 workshop agenda | Accepted; the morning report superseded by ADR-0043 |
 | [ADR-0024](0024-arc42-coverage-gate-and-ci.md) | arc42 documentation, a ratcheting coverage gate and CI | Accepted; coverlet.msbuild is superseded by ADR-0029, the CI triggers by ADR-0042 |
 | [ADR-0025](0025-component-tests-for-blazor-pages.md) | Component tests for the Blazor pages with bUnit | Superseded by ADR-0028 |
 | [ADR-0026](0026-review-first-diff-view.md) | A review-first diff view with findings at their lines | Accepted; per-hunk marks and `j`/`k`, `r` superseded by ADR-0047 |
@@ -67,3 +72,6 @@ accepted ADR; supersede it. `DocumentationTests` checks both tables.
 | [ADR-0058](0058-new-feature-starts-in-the-chat.md) | A new feature starts in the chat, and the agent names it from its goal | Accepted |
 | [ADR-0059](0059-first-run-wizard-asks-for-repository-urls-and-local-agent-logins.md) | The first-run wizard asks for repository addresses and uses the local agents' logins | Accepted |
 | [ADR-0060](0060-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted |
+| [ADR-0061](0061-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted |
+| [ADR-0062](0062-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted |
+<!-- END generated: adrIndex -->

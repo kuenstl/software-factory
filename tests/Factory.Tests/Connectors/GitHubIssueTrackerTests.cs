@@ -6,7 +6,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Connectors;
 
-/// <summary>REQ-039: GitHub Issues as the issue tracker, one recorded-response test per call (docs/api-notes.md).</summary>
+/// <summary>REQ-039: GitHub Issues as the issue tracker, one recorded-response test per call (docs/api-notes/github.md).</summary>
 public class GitHubIssueTrackerTests
 {
   private const string Repo = "/repos/acme/webshop";

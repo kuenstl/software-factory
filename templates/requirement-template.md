@@ -3,11 +3,14 @@
 - **Status:** Proposed
 - **Milestone:** <!-- docs/IMPLEMENTATION.md milestone number -->
 - **Rationale:** <!-- why this behaviour must exist -->
+- **Gherkin:** —
+- **Tests:** —
+- **Implementation:** —
 
 <!-- Status: Proposed | Accepted | Implemented | Obsolete | Superseded by REQ-NNN.
-     File: docs/requirements/functional/REQ-NNN-short-title.md. Next free number;
-     never reuse one. Add a row to functional-requirements.md and to
-     traceability.md with the same status (DocumentationTests checks this). -->
+     Create with `node tools/docs/docs.mjs new req "Title"` (next free number; never reuse one).
+     Gherkin, Tests and Implementation are the requirement's traceability row. The index
+     and traceability.md are generated from this file: `node tools/docs/docs.mjs generate`. -->
 
 ### User story
 

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 1
 - **Rationale:** Everything must run without customer systems, so the workshop and development work on a laptop.
+- **Gherkin:** `Acceptance/Features/DemoMode.feature`
+- **Tests:** `Web/DemoModeTests` (sign-in from this machine only), `Executors/FakeExecutorTests`, `Connectors/Contracts/InMemoryContractTests`
+- **Implementation:** `Factory.Web/Hosting/*` (`DemoAuthenticationHandler`), `Factory.Connectors/Fakes/*`, `Factory.Executors/Fake/FakeExecutor.cs`, `samples/demo-repo`
 
 ### User story
 

@@ -18,12 +18,15 @@ a requirement may not add behaviour that is not in it without a recorded decisio
   longer applies becomes `Obsolete` or `Superseded by REQ-###`.
 - Lifecycle: `Proposed → Accepted → Implemented`. `Implemented` means its
   acceptance scenarios pass.
-- A requirement's status is written in its file, its index row and its
-  traceability row; `DocumentationTests` fails the build when they differ.
+- A requirement's status, milestone and traceability (`Gherkin`, `Tests`,
+  `Implementation`) are written in its file only. The index and the functional part of
+  `traceability.md` are generated: `node tools/docs/docs.mjs generate`
+  (`new req "Title"` creates a requirement under the next free number; ADR-0061).
+  `DocumentationTests` fails the build when a table is stale or a number is used twice.
 - Gherkin features under `tests/Factory.Tests/Acceptance/Features/` carry the
   tag `@REQ-###` of the requirement they verify.
 - Open questions are written into the requirement, never guessed away.
 - Coverage of `src/` may not fall below the thresholds of QUAL-011; check with
   `dotnet test SoftwareFactory.sln -p:CollectCoverage=true`.
 
-New requirement: copy [templates/requirement-template.md](../../templates/requirement-template.md).
+New requirement: `node tools/docs/docs.mjs new req "Title"` (from [templates/requirement-template.md](../../templates/requirement-template.md)).

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 6
 - **Rationale:** A successful run must reach the team as a reviewable pull request.
+- **Gherkin:** `Acceptance/Features/DemoNight.feature`
+- **Tests:** `Refinements/OutboundWriterTests` (guarded secrets), `Runs/NightRunnerTests` (publishing fails part way), `Connectors/GitCliPusherTests` (verified base commit)
+- **Implementation:** `Factory.Web/Hosting/NightRunner.cs` (`PublishAsync`), `Factory.Core/Outbound/OutboundWriter.cs`, `Factory.Core/Secrets/SecretLeakCheck.cs`
 
 ### User story
 

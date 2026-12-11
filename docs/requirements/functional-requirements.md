@@ -2,6 +2,7 @@
 
 Index of all `REQ-###`. One file per requirement under [functional/](functional/).
 
+<!-- BEGIN generated: reqIndex (node tools/docs/docs.mjs generate) -->
 | Requirement | Title | Status | Milestone |
 | --- | --- | --- | --- |
 | [REQ-001](functional/REQ-001-demo-mode.md) | Demo mode | Implemented | 1 |
@@ -17,9 +18,9 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-011](functional/REQ-011-context-bundle.md) | Context bundle | Implemented | 3 |
 | [REQ-012](functional/REQ-012-patch-guard.md) | Patch guard | Implemented | 6 |
 | [REQ-013](functional/REQ-013-verification.md) | Verification with hidden scenarios | Implemented | 6 |
-| [REQ-014](functional/REQ-014-executors.md) | Executors | Implemented | 4, 8 |
+| [REQ-014](functional/REQ-014-executors.md) | Executors | Implemented | 4 (CopilotSdkExecutor), 8 (BuildAgentExecutor, then TeamCityExecutor) |
 | [REQ-015](functional/REQ-015-connectors.md) | Real connectors | Implemented | 2 |
-| [REQ-016](functional/REQ-016-needs-you-overview.md) | "Needs you" overview | Implemented | UI |
+| [REQ-016](functional/REQ-016-needs-you-overview.md) | "Needs you" overview | Implemented | UI refresh (between 3 and 4) |
 | [REQ-017](functional/REQ-017-desktop-app-and-installer.md) | Desktop app and installer | Accepted | 10 |
 | [REQ-018](functional/REQ-018-server-hosting.md) | Hosting on Windows Server | Implemented | 10 |
 | [REQ-019](functional/REQ-019-web-api.md) | Web API | Implemented | 10 |
@@ -43,3 +44,4 @@ Index of all `REQ-###`. One file per requirement under [functional/](functional/
 | [REQ-037](functional/REQ-037-refinement-context-and-new-features.md) | Context for the refinement chat, and new features | Implemented | 10 |
 | [REQ-038](functional/REQ-038-ears-rules-and-feature-files.md) | EARS rules and separate feature files | Implemented | 10 |
 | [REQ-039](functional/REQ-039-issue-tracker-choice.md) | Choosing the issue tracker | Implemented | 10 |
+<!-- END generated: reqIndex -->

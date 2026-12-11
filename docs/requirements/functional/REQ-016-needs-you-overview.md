@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** UI refresh (between 3 and 4)
 - **Rationale:** People open the factory to find what waits for a human. The overview leads with that instead of a ticket table (structure chosen by the product owner on 2026-11-20).
+- **Gherkin:** `Acceptance/Features/NeedsYou.feature`
+- **Tests:** `Domain/AttentionTests`, `Web/DemoModeTests`
+- **Implementation:** `Factory.Core/Domain/Attention.cs`, `Factory.Web/Api/OverviewEndpoints.cs`, `ui/src/routes/+page.svelte`, `ui/src/routes/+layout.svelte`
 
 ### User story
 

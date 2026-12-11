@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 4 (CopilotSdkExecutor), 8 (BuildAgentExecutor, then TeamCityExecutor)
 - **Rationale:** Agents must run where the customer allows, with the same contract.
+- **Gherkin:** `Acceptance/Features/CopilotSdkExecutor.feature`, `Acceptance/Features/ClaudeExecutor.feature`, `Acceptance/Features/BuildAgentExecutor.feature`, `Acceptance/Features/RealMode.feature` (Claude alone)
+- **Tests:** `Executors/ToolPolicyTests`, `Executors/CopilotSdkExecutorTests`, `Executors/ClaudeRuntimeTests` (with `ClaudeToolsTests`, `CommandLineTests`), `Executors/ClaudeCliRuntimeTests` (AC18), `Web/RealModeTests`, `Executors/TestCommandTests`, `Executors/BuildAgentExecutorTests`, `Executors/BundleLinksTests`, `Executors/AgentScriptTests` (planted git configuration, linked run report), `Connectors/TeamCityClientTests` (cancel)
+- **Implementation:** `Factory.Executors/Copilot/*`, `Factory.Executors/Claude/*`, `Factory.Executors/BuildAgent/*`, `Factory.Executors/Fake/DemoTeamCityAgent.cs`, `Factory.Core/Execution/BundleLinks.cs`, `Factory.Web/Hosting/BundleEndpoint.cs`, `teamcity/`
 
 ### User story
 

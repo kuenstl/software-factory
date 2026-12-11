@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 2
 - **Rationale:** The factory must work against the team's on-prem stack.
+- **Gherkin:** `Acceptance/Features/Connectors.feature`
+- **Tests:** `Connectors/Contracts/*`, `Connectors/JiraClientTests`, `Connectors/BitbucketClientTests`, `Connectors/TeamCityClientTests`, `Connectors/GitCliPusherTests`, `Web/ConnectorWiringTests`
+- **Implementation:** `Factory.Core/Secrets/GitIsolation.cs`, `Factory.Connectors/Jira/*`, `Factory.Connectors/Bitbucket/*`, `Factory.Connectors/Git/*`, `Factory.Connectors/TeamCity/*`, `Factory.Connectors/Http/*`, `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`)
 
 ### User story
 

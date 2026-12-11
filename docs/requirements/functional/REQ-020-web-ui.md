@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** The desktop app and a team server need a UI that is built and shipped apart from the backend and talks to it only through the JSON API (ADR-0019, ADR-0027, ADR-0028, REQ-019).
+- **Gherkin:** `Acceptance/Features/WebUi.feature`
+- **Tests:** `Web/WebUiTests`, `Web/LateDirectoryFileProviderTests`; Vitest in `ui/src/lib/*.test.ts`; Playwright in `ui/e2e/*.spec.ts` (AC7)
+- **Implementation:** `ui/` (the only UI, ADR-0028), `Factory.Web/Hosting/WebUi.cs`, `Factory.Web/Hosting/LateDirectoryFileProvider.cs`, `Factory.Web.csproj` (`PublishWebUi`)
 
 ### User story
 

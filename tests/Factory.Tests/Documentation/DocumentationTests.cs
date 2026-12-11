@@ -90,6 +90,23 @@ public partial class DocumentationTests
   }
 
   [Fact]
+  public void AdrFiles_WhenNumbered_ShouldUseEachNumberOnce()
+  {
+    var files = Directory.EnumerateFiles(RepositoryRoot.Combine("docs", "adr"), "*.md")
+      .Select(Path.GetFileName).Where(n => AdrFileName().IsMatch(n!));
+
+    AssertUniqueNumbers(files!, length: 4, "docs/adr");
+  }
+
+  [Fact]
+  public void RequirementFiles_WhenNumbered_ShouldUseEachNumberOnce()
+  {
+    var files = Directory.EnumerateFiles(Requirements("functional"), "REQ-*.md").Select(Path.GetFileName);
+
+    AssertUniqueNumbers(files!, length: 7, "docs/requirements/functional");
+  }
+
+  [Fact]
   public void Arc42_WhenDocumented_ShouldHaveAllTwelveSections()
   {
     var present = Directory.EnumerateFiles(Arc42(), "*.md").Select(Path.GetFileName).ToHashSet();
@@ -112,7 +129,8 @@ public partial class DocumentationTests
   private static Dictionary<string, string> AdrFiles() =>
     Directory.EnumerateFiles(RepositoryRoot.Combine("docs", "adr"), "*.md")
       .Where(f => AdrFileName().IsMatch(Path.GetFileName(f)))
-      .ToDictionary(f => "ADR-" + Path.GetFileName(f)[..4], f => f);
+      .GroupBy(f => "ADR-" + Path.GetFileName(f)[..4])
+      .ToDictionary(g => g.Key, g => g.First());
 
   private static string DateLine(string file)
   {
@@ -123,7 +141,8 @@ public partial class DocumentationTests
 
   private static Dictionary<string, string> RequirementFiles() =>
     Directory.EnumerateFiles(Requirements("functional"), "REQ-*.md")
-      .ToDictionary(f => Path.GetFileName(f)[..7], StatusLine);
+      .GroupBy(f => Path.GetFileName(f)[..7])
+      .ToDictionary(g => g.Key, g => StatusLine(g.First()));
 
   private static Dictionary<string, string[]> FeatureTags() =>
     Directory.EnumerateFiles(RepositoryRoot.Combine("tests", "Factory.Tests", "Acceptance", "Features"), "*.feature")
@@ -147,6 +166,15 @@ public partial class DocumentationTests
       .ToList();
   }
 
+  /// <summary>Two branches can each take the next number; the later one renames its file (ADR-0061).</summary>
+  private static void AssertUniqueNumbers(IEnumerable<string> fileNames, int length, string where)
+  {
+    var twice = fileNames.GroupBy(n => n[..length]).Where(g => g.Count() > 1)
+      .Select(g => $"{g.Key} in {where}: {string.Join(", ", g)}");
+
+    Assert.True(!twice.Any(), "Number used twice; rename the newer file and its references: " + string.Join("; ", twice));
+  }
+
   private static void AssertSameStatuses(IReadOnlyDictionary<string, string> defined, List<(string Id, string Status)> rows, string where)
   {
     var problems = new List<string>();
@@ -164,7 +192,7 @@ public partial class DocumentationTests
     }
 
     problems.AddRange(rows.Where(r => !defined.ContainsKey(r.Id)).Select(r => $"{r.Id}: row in {where} without a definition"));
-    Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems) + Environment.NewLine + "Run: node tools/docs/docs.mjs generate");
   }
 
   [GeneratedRegex(@"^- \*\*Status:\*\*\s*(.+)$", RegexOptions.Multiline)]

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 3
 - **Rationale:** Participants change behaviour through versioned files, not code.
+- **Gherkin:** `Acceptance/Features/FactoryConfiguration.feature`, `Acceptance/Features/RunStart.feature`
+- **Tests:** `Configuration/FactoryConfigLoaderTests`, `Configuration/RunTypeChooserTests`, `Configuration/PromptTemplateTests`, `Web/GitConfigVersionSourceTests`, `Web/DemoModeTests` (health page)
+- **Implementation:** `Factory.Core/Configuration/*`, `Factory.Web/Hosting/GitConfigVersionSource.cs`, `Factory.Web/Hosting/FactoryConfigSource.cs`, `ui/src/routes/health/*`, `factory/`
 
 ### User story
 

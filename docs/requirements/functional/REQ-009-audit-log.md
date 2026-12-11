@@ -3,6 +3,9 @@
 - **Status:** Proposed
 - **Milestone:** 9
 - **Rationale:** Every action with an effect outside the factory must be accountable.
+- **Gherkin:** —
+- **Tests:** `Persistence/EfAuditLogTests` (log only)
+- **Implementation:** `Factory.Persistence/EfAuditLog.cs`, `ui/src/routes/audit/*` (partial)
 
 ### User story
 

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
 - **Rationale:** The workshop's control room measures the factory with delivery metrics: stability and throughput together, every speed number with a quality partner, and numbers for the team, never to rate a person (ADR-0043). The page replaces the per-night morning report as the place to learn from the runs.
+- **Gherkin:** `Acceptance/Features/Metrics.feature`
+- **Tests:** `Runs/FactoryMetricsTests`, `Runs/RunListTests` (diff size), `Web/WebApiNightTests` (metrics), `Web/WebApiTests` (`/api/metrics`); Vitest `ui/src/lib/format.test.ts` (`ratio`); Playwright `ui/e2e/demo-day.spec.ts` (Metrics), `ui/e2e/pages.spec.ts` (navigation)
+- **Implementation:** `Factory.Core/Runs/FactoryMetrics.cs`, `Factory.Core/Runs/RunList.cs` (`ChangedLines`), `Factory.Core/Runs/StationTimes.cs`, `Factory.Web/Hosting/RunQueries.cs`, `Factory.Web/Api/RunEndpoints.cs`, `Factory.Web/Api/ApiContracts.cs` (`MetricsDto`), `ui/src/routes/metrics/*`
 
 ### User story
 

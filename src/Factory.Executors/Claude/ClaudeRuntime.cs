@@ -8,7 +8,7 @@ namespace Factory.Executors.Claude;
 
 /// <summary>
 /// The agent runtime backed by Claude (ADR-0039): the official Anthropic C# SDK (package
-/// <c>Anthropic</c> 13.19.0, docs/api-notes.md) and a tool loop the factory owns. Claude gets only
+/// <c>Anthropic</c> 13.19.0, docs/api-notes/anthropic-sdk.md) and a tool loop the factory owns. Claude gets only
 /// the tools in <see cref="ClaudeTools"/>; every call goes through <see cref="IAgentHost.Decide"/>
 /// first, and the runtime itself runs a call only when it was allowed. A denied call returns the
 /// policy's reason to Claude as an error result.

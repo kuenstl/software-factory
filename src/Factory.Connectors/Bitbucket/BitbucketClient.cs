@@ -7,7 +7,7 @@ namespace Factory.Connectors.Bitbucket;
 
 /// <summary>
 /// Bitbucket Data Center over REST API 1.0 (<c>/rest/api/latest</c>) plus git
-/// for pushing (REQ-015). Every endpoint is listed in docs/api-notes.md. REST
+/// for pushing (REQ-015). Every endpoint is listed in docs/api-notes/bitbucket.md. REST
 /// calls carry an HTTP access token as bearer token (added by
 /// <see cref="BearerTokenHandler"/>); pushes hand the same token to
 /// <see cref="IGitPusher"/>.

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** A ticket rarely says everything. The developer often has notes, a design document, a related Jira issue or a GitHub issue the agent should know about. And not every feature starts as a Jira ticket: an idea should be refinable from scratch and become a Jira issue only when its spec is approved.
+- **Gherkin:** `Acceptance/Features/RefinementContext.feature`
+- **Tests:** `Refinements/RefinementContextTests` (`Mentions`, AC12), `Web/RefinementContextServiceTests`, `Web/WebApiTests` (new features, context), `Domain/AttentionTests` (new features), `Refinements/FeatureNameTests` (AC14), `Refinements/CopilotRefinementAgentTests` (the name, AC14), `Connectors/GitHubIssuesClientTests`, `Connectors/DocumentTextTests` (with `Support/TestDocuments`), `Connectors/JiraClientTests` (`CreateIssueAsync`), `Connectors/Contracts/IssueTrackerContract` (`CreateIssueAsync`), `Connectors/Contracts/InMemoryContractTests` (`InMemoryGitHubIssuesTests`); Vitest `ui/src/lib/context.test.ts`; Playwright `ui/e2e/refinement-context.spec.ts`
+- **Implementation:** `Factory.Core/Refinement/RefinementContext.cs`, `Factory.Core/Refinement/FeatureName.cs` (AC14), `Factory.Core/Domain/Refinement.cs` (`ContextItem`, new feature fields), `Factory.Core/Ports/IGitHubIssues.cs`, `Factory.Core/Ports/IIssueTracker.cs` (`CreateIssueAsync`), `Factory.Core/Outbound/OutboundWriter.cs` (`CreateJiraIssueAsync`), `Factory.Connectors/GitHub/GitHubIssuesClient.cs`, `Factory.Connectors/Fakes/InMemoryGitHubIssues.cs`, `Factory.Connectors/Documents/DocumentText.cs`, `Factory.Web/Hosting/RefinementService.cs`, `Factory.Web/Api/RefinementEndpoints.cs`, `ui/src/lib/components/RefinementChat.svelte`, `ui/src/lib/context.ts`, `ui/src/routes/refinement/new/*`
 
 ### User story
 

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** The web UI, the desktop app and a team server share one backend; the UI talks to it only through a JSON API (ADR-0019).
+- **Gherkin:** `Acceptance/Features/WebApi.feature`
+- **Tests:** `Web/WebApiTests`, `Web/WebApiNightTests`
+- **Implementation:** `Factory.Web/Api/*`, `Factory.Web/Hosting/TicketQueries.cs`, `Factory.Web/Hosting/RunQueries.cs`
 
 ### User story
 

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
 - **Rationale:** Tickets reach refinement in every state of completeness. A report-only run can read a ticket and the code before a person spends time on it (ADR-0031).
+- **Gherkin:** `Acceptance/Features/Triage.feature`, `Acceptance/Features/RunStart.feature` (one button)
+- **Tests:** `Executors/FakeExecutorTests` (report per run type, no patch without `write`), `Configuration/PromptTemplateTests` (`runTypes`), `Acceptance/Features/FactoryConfiguration.feature` (the triage prompt lists the run types)
+- **Implementation:** `factory/prompts/triage/`, `Factory.Executors/Fake/FakeExecutor.cs` (`LoadReport`), `Factory.Executors/Fake/Reports/ACME-103.triage.md`, `Factory.Core/Bundles/BundleBuilder.cs` (`runTypes`)
 
 ### User story
 

@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 10
 - **Rationale:** A reviewer reads a factory pull request faster when the findings sit next to the lines they are about and the board can be worked from the keyboard, the way review-first diff viewers for agent-written changes do it (ADR-0026). It refines the review board of REQ-007 AC5 in the Svelte UI (REQ-020).
+- **Gherkin:** `Acceptance/Features/ReviewDiffView.feature`
+- **Tests:** Vitest in `ui/src/lib/diff.test.ts`, `ui/src/lib/syntax.test.ts`, `ui/src/lib/review-marks.test.ts`, `ui/src/lib/review-nav.test.ts`, `ui/src/lib/review-groups.test.ts`, `ui/src/lib/review-select.test.ts`; Playwright in `ui/e2e/demo-day.spec.ts`
+- **Implementation:** `ui/src/lib/diff.ts`, `ui/src/lib/syntax.ts`, `ui/src/lib/review-marks.ts`, `ui/src/lib/review-nav.ts`, `ui/src/lib/review-groups.ts`, `ui/src/lib/review-select.ts`, `src/Factory.Web/Hosting/ReviewService.cs`, `src/Factory.Web/Api/ApiContracts.cs`, `ui/src/lib/components/DiffView.svelte`, `ui/src/lib/components/CodeBlock.svelte`, `ui/src/routes/review/+page.svelte`
 
 ### User story
 

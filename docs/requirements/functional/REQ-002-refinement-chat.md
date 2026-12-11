@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** 5
 - **Rationale:** Tickets must become specs an agent can work from before a run is planned. The steps follow Example Mapping (idea and why it matters, then rules, then examples per rule), carried over from agent-pipeline (`docs/reuse-from-agent-pipeline.md`); grilling inside each step leaves as little as possible unsaid.
+- **Gherkin:** `Acceptance/Features/RefinementChat.feature`
+- **Tests:** `Refinements/GherkinTests`, `Refinements/RefinementConversationTests`, `Refinements/RefinementDraftTests`, `Refinements/GrillingTests` (AC16-AC20), `Refinements/RefinementConversationTests` (send back, AC21; proposals and feedback, AC23), `Refinements/RefinementContextTests` (demo agent writes the rules, AC23), `Refinements/ScenarioChecksTests` and `Verification/GitScenarioBaselineTests` (AC22), `Refinements/CopilotRefinementAgentTests`, `Web/RefinementServiceTests`, `Persistence/FactoryDbContextTests`, `Web/DemoModeTests`, `Web/WebApiTests`; Playwright `ui/e2e/demo-day.spec.ts`, `ui/e2e/refinement-chat.spec.ts` (AC13-AC15, AC21, AC22)
+- **Implementation:** `Factory.Core/Refinement/*`, `Factory.Executors/Fake/DemoRefinementAgent.cs`, `Factory.Executors/Copilot/CopilotRefinementAgent.cs`, `Factory.Web/Hosting/RefinementService.cs`, `Factory.Web/Api/RefinementEndpoints.cs`, `ui/src/routes/refinement/*`
 
 ### User story
 

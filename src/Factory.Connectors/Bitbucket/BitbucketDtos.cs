@@ -1,7 +1,7 @@
 namespace Factory.Connectors.Bitbucket;
 
 // Wire shapes of Bitbucket DC REST API (latest = 1.0), only the fields the factory reads.
-// Source: Bitbucket Data Center 10.5 OpenAPI spec (docs/api-notes.md).
+// Source: Bitbucket Data Center 10.5 OpenAPI spec (docs/api-notes/bitbucket.md).
 
 internal sealed record BitbucketPage<T>(List<T> Values, bool IsLastPage, int? NextPageStart);
 

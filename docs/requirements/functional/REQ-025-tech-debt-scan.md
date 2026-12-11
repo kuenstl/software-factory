@@ -3,6 +3,9 @@
 - **Status:** Implemented
 - **Milestone:** Workshop 2026
 - **Rationale:** Scaling out implementation includes a nightly tech-debt scan that feeds the backlog without touching the code (ADR-0023).
+- **Gherkin:** `Acceptance/Features/TechDebtScan.feature`
+- **Tests:** `Runs/FactoryMetricsTests` (findings), `Executors/FakeExecutorTests` (canned report), `Configuration/FactoryConfigLoaderTests`
+- **Implementation:** `factory/run-types.yaml` (`tech-debt-scan`), `factory/prompts/tech-debt-scan/v1.md`, `Factory.Core/Runs/FactoryMetrics.cs` (`Finding`), `Factory.Executors/Fake/FakeExecutor.cs`, `Factory.Executors/Fake/Reports/ACME-106.md`, `Factory.Connectors/Fakes/DemoData.cs` (ACME-106), `Factory.Web/Hosting/RunQueries.cs`, `ui/src/routes/metrics/*`
 
 ### User story
 
