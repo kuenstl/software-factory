@@ -69,7 +69,7 @@ public static partial class RefinementConversation
 
         answers.Rules[answers.RuleIndex].Examples = examples;
         break;
-      // No longer asked (ADR-0047): only a refinement saved at this step still answers it.
+      // No longer asked (ADR-0048): only a refinement saved at this step still answers it.
       case RefinementStep.Plan:
         var files = Lines(text).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0).ToList();
         var invalid = files.FirstOrDefault(f => !IsRepositoryPath(f));

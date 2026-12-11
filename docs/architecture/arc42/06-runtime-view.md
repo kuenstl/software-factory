@@ -2,7 +2,7 @@
 
 ## Refinement (REQ-002, ADR-0012, ADR-0044)
 
-1. The developer opens a ticket; `RefinementConversation` walks the steps idea, why, rules, examples per rule (ADR-0047: no plan step; the Plan station finds the files).
+1. The developer opens a ticket; `RefinementConversation` walks the steps idea, why, rules, examples per rule (ADR-0048: no plan step; the Plan station finds the files).
 2. For each step `IRefinementAgent` may first grill: a round of numbered questions with recommended answers, at most 3 rounds per step. The developer answers them line by line ("yes" accepts) or moves on, which leaves them as open questions.
 3. Then the agent proposes the step's answer; the developer confirms or edits it. The draft is built only from confirmed answers and lists the decisions and open questions; every open question must be answered before approval.
 4. Approval checks the Definition of Ready, then `OutboundWriter` creates one Jira sub-task per rule and one comment with the spec. Hidden scenarios stay in the refinement.
@@ -18,7 +18,7 @@
 
 ## Risk-based review (REQ-007, ADR-0014)
 
-1. After a pull request is opened (or on "Review again"), the diff is split into hunks with their enclosing code.
+1. After a pull request is opened (or on "Run AI review again"), the diff is split into hunks with their enclosing code.
 2. Each hunk gets a tier: risk zone first, then the reviewer's tier, then size.
 3. Two fresh reviewer passes (`IHunkReviewer`) see only the hunk, its context and the spec section; findings that agree are kept.
 4. Accepted findings are posted as Bitbucket line comments through `OutboundWriter` on request, or automatically for the tiers named in `autoPost`.

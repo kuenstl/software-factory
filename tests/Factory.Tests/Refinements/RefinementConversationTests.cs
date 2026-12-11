@@ -30,7 +30,7 @@ public class RefinementConversationTests
 
       if (s == RefinementStep.Plan)
       {
-        continue; // no longer asked (ADR-0047)
+        continue; // no longer asked (ADR-0048)
       }
 
       foreach (var text in texts)
@@ -41,7 +41,7 @@ public class RefinementConversationTests
 
     if (step == RefinementStep.Plan)
     {
-      // No longer asked (ADR-0047): only a refinement saved before stands at the plan step.
+      // No longer asked (ADR-0048): only a refinement saved before stands at the plan step.
       r.Step = RefinementStep.Plan;
     }
 

@@ -136,7 +136,7 @@ public static class RefinementDraft
 
   private static string Label(Clarification c) => c.Rule is { Length: > 0 } rule ? $"{c.Title} ({rule})" : c.Title;
 
-  /// <summary>The Definition of Ready, decided by the product owner on 2026-11-20; open questions added and impact files left to the Plan station on 2026-12-10 (ADR-0047).</summary>
+  /// <summary>The Definition of Ready, decided by the product owner on 2026-11-20; open questions added and impact files left to the Plan station on 2026-12-10 (ADR-0048).</summary>
   public static IReadOnlyList<ReadyCheck> DefinitionOfReady(Domain.Refinement refinement)
   {
     var rules = refinement.Answers.Rules;

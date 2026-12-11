@@ -6,7 +6,7 @@ namespace Factory.Executors.Fake;
 /// <summary>
 /// The planning agent of demo mode (REQ-034): fixed research and plans for the demo tickets
 /// ACME-101, 102, 104, 105 and 107; other tickets get one task per rule that names no file
-/// yet, so check 2 asks the developer to add them (ADR-0047). ACME-104's plan has a task of size L on purpose, so the demo shows a red check and
+/// yet, so check 2 asks the developer to add them (ADR-0048). ACME-104's plan has a task of size L on purpose, so the demo shows a red check and
 /// the split. Splitting makes one task per file, keeping the rules and the check.
 /// </summary>
 public sealed class DemoPlanningAgent : IPlanningAgent

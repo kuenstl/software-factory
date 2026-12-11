@@ -222,7 +222,7 @@ export interface StationSpan {
   lead: string;
 }
 
-/** 'Plan' is only where a refinement saved before ADR-0047 may stand. */
+/** 'Plan' is only where a refinement saved before ADR-0048 may stand. */
 export type RefinementStep = 'Idea' | 'Why' | 'Rules' | 'Examples' | 'Plan' | 'Done';
 export type ChatAuthor = 'Agent' | 'User';
 

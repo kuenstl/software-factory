@@ -1,4 +1,4 @@
-# ADR-0047: The Plan station finds the files to change; refinement ends with the examples
+# ADR-0048: The Plan station finds the files to change; refinement ends with the examples
 
 - **Status:** Accepted
 - **Date:** 2026-12-11

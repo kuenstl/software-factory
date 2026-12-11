@@ -36,7 +36,7 @@ public class Refinement
 
   /// <summary>
   /// Repository paths of the former plan step. Only older refinements have them; since
-  /// ADR-0047 the Plan station's tasks name the files.
+  /// ADR-0048 the Plan station's tasks name the files.
   /// </summary>
   public List<string> ImpactFiles { get; set; } = [];
 
@@ -154,7 +154,7 @@ public enum RefinementStep
   Rules,
   Examples,
 
-  /// <summary>No longer asked (ADR-0047); a refinement saved here finishes with its next answer.</summary>
+  /// <summary>No longer asked (ADR-0048); a refinement saved here finishes with its next answer.</summary>
   Plan,
 
   /// <summary>All answers are in; the draft can be edited and approved.</summary>

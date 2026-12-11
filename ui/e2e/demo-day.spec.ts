@@ -144,7 +144,7 @@ test('Implementation_WhenARunIsFollowed_ShouldOpenItsTicketAndPullRequest', asyn
   // REQ-006 AC6.
   const row = page.locator('#report tbody tr').first();
   await expect(row.getByRole('link', { name: 'ACME-101' })).toHaveAttribute('href', '/refinement/ACME-101');
-  await expect(row.getByRole('link', { name: /^Pull request #\d+$/ })).toHaveAttribute('href', /^\/review#pr-\d+$/);
+  await expect(row.getByRole('link', { name: /^Pull request #\d+$/ })).toHaveAttribute('href', /^\/review\?pr=\d+$/);
   await expect(page.locator('#next-step')).toContainText('findings to decide on');
   await expect(page.locator('#next-step').getByRole('link', { name: 'Open the review board' })).toHaveAttribute('href', '/review');
 });
@@ -161,11 +161,16 @@ test('Metrics_WhenTheRunsHaveFinished_ShouldRateThemAndCompareTheAbPair', async 
 });
 
 test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToThePullRequest', async () => {
+  // REQ-026 AC14: the A/B pair is listed together and one pull request is shown at a time.
   await page.goto('/review');
-  await expect(page.locator('section.review')).toHaveCount(2);
-  const review = page.locator('section.review').filter({ has: page.locator('.finding-row') });
-  await expect(review).toHaveCount(1);
-  await expect(review.locator('.hunk').first()).toBeVisible();
+  const rows = page.locator('.pr-list .pr-row');
+  await expect(rows).toHaveCount(2);
+  await expect(page.locator('section.review')).toHaveCount(1);
+  await rows.filter({ hasText: /[1-9]\d* open findings?/ }).click();
+  await expect(page).toHaveURL(/\/review\?pr=\d+$/);
+  const review = page.locator('section.review');
+  await expect(review.locator('.finding-row').first()).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Run AI review again' })).toBeVisible();
 
   const [first, second] = [review.locator('.finding-row').nth(0), review.locator('.finding-row').nth(1)];
   await first.getByRole('button', { name: 'Accept' }).click();
@@ -176,6 +181,21 @@ test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToThePullRequest', async ()
   await review.getByRole('button', { name: 'Post 1 accepted finding to the pull request' }).click();
   await expect(first.getByText('Posted')).toBeVisible();
   await expect(second.getByRole('button', { name: 'Dismiss' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('ReviewBoard_WhenAFileIsMarkedViewed_ShouldFoldItAndCountIt', async () => {
+  // REQ-026 AC6: progress is counted in files, and a viewed file folds to its head.
+  const review = page.locator('section.review');
+  const file = review.locator('.review-file').first();
+  await expect(review.locator('.tally')).toHaveText(/^0 of \d+ files? viewed$/);
+  await expect(file.locator('.hunk').first()).toBeVisible();
+
+  await file.getByRole('button', { name: 'Viewed' }).click();
+
+  await expect(file.getByRole('button', { name: 'Viewed' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(file.locator('.hunk')).toHaveCount(0);
+  await expect(review.locator('.tally')).toHaveText(/^1 of \d+ files? viewed$/);
+  await expect(page.locator('.pr-list li.chosen')).toContainText(/1 of \d+ files? viewed/);
 });
 
 test('AuditLog_AfterTheDemoDay_ShouldListTheWritesOfTheDemoUser', async () => {

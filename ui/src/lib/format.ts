@@ -138,7 +138,7 @@ export function planAction(row: Pick<PlanRow, 'state'>): string {
   }
 }
 
-/** The steps of the refinement conversation, in order; Done is after the last. The Plan station finds the files (ADR-0047). */
+/** The steps of the refinement conversation, in order; Done is after the last. The Plan station finds the files (ADR-0048). */
 export const REFINEMENT_STEPS: readonly RefinementStep[] = ['Idea', 'Why', 'Rules', 'Examples'];
 
 /** The name of a refinement step. */
@@ -148,7 +148,7 @@ export function stepName(step: RefinementStep): string {
 
 /** Whether the conversation is past `step`. */
 export function stepDone(current: RefinementStep, step: RefinementStep): boolean {
-  // 'Plan' is only where a refinement saved before ADR-0047 may stand: after the examples.
+  // 'Plan' is only where a refinement saved before ADR-0048 may stand: after the examples.
   const order = [...REFINEMENT_STEPS, 'Plan', 'Done'];
   return order.indexOf(current) > order.indexOf(step);
 }
