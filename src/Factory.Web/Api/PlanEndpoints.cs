@@ -1,3 +1,4 @@
+using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Planning;
 using Factory.Web.Hosting;
@@ -27,15 +28,16 @@ internal static class PlanEndpoints
     {
       var ticket = await tickets.FindAsync(key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from Jira");
       var view = await planning.FindAsync(key, ct);
+      var factory = (await config.LoadAsync(ct)).RequireValid();
+      var choices = RunTypeChooser.Planned(factory).Select(RunTypeChoiceDto.From).ToList();
       if (view is null)
       {
-        return new PlanViewDto(TicketDto.From(ticket), false, [], "", null);
+        return new PlanViewDto(TicketDto.From(ticket), false, [], "", null, choices);
       }
 
-      var zones = (await config.LoadAsync(ct)).RequireValid().RiskZones;
       return new PlanViewDto(
         TicketDto.From(ticket), true, view.Rules, view.Refinement.Spec,
-        view.Plan is null ? null : PlanDto.From(view.Plan, view.Rules, zones));
+        view.Plan is null ? null : await DtoAsync(view.Plan, planning, config, ct), choices);
     });
 
     // ?again=true replaces a draft with a new research and plan (REQ-034 AC8).
@@ -57,13 +59,29 @@ internal static class PlanEndpoints
     group.MapPost("/{id:int}/tasks/{number:int}/split", async (int id, int number, HttpContext context, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
       await DtoAsync(await planning.SplitAsync(id, number - 1, FactoryApi.UserOf(context), ct), planning, config, ct));
 
-    group.MapPost("/{id:int}/approve", async (int id, HttpContext context, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
-      await DtoAsync(await planning.ApproveAsync(id, FactoryApi.UserOf(context), ct), planning, config, ct));
+    group.MapPut("/{id:int}/run-type", async (int id, PlanRunTypeRequest request, HttpContext context, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
+      await DtoAsync(await planning.SetRunTypeAsync(id, request.RunType, FactoryApi.UserOf(context), ct), planning, config, ct));
+
+    // Approving starts the plan's run at once (REQ-003 AC1, ADR-0049); a refused start leaves the plan approved.
+    group.MapPost("/{id:int}/approve", async (int id, HttpContext context, PlanApprovalService approval, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
+    {
+      var started = await approval.ApproveAndStartAsync(id, FactoryApi.UserOf(context), ct);
+      return new PlanStartDto(await DtoAsync(started.Plan, planning, config, ct), started.Start.Problems);
+    });
+
+    // Starts the run of an approved plan again: after a refused start, or to run it once more.
+    group.MapPost("/{id:int}/start", async (int id, HttpContext context, PlanApprovalService approval, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
+    {
+      var started = await approval.StartAsync(id, FactoryApi.UserOf(context), ct);
+      return new PlanStartDto(await DtoAsync(started.Plan, planning, config, ct), started.Start.Problems);
+    });
   }
 
   private static async Task<PlanDto> DtoAsync(ImplementationPlan plan, PlanningService planning, FactoryConfigSource config, CancellationToken ct)
   {
     var rules = await planning.RulesOfAsync(plan, ct);
-    return PlanDto.From(plan, rules, (await config.LoadAsync(ct)).RequireValid().RiskZones);
+    var factory = (await config.LoadAsync(ct)).RequireValid();
+    var runType = string.IsNullOrEmpty(plan.RunType) ? await planning.ChosenRunTypeAsync(plan, factory, ct) : plan.RunType;
+    return PlanDto.From(plan, rules, factory.RiskZones, runType, await planning.LatestRunOfAsync(plan.Id, ct));
   }
 }

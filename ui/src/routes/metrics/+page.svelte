@@ -2,6 +2,7 @@
   import { percent, plural, ratioText, scenarioScore, thousands } from '#lib/format.ts';
   import { pageHref } from '#lib/routes.ts';
   import { base } from '#lib/paths.ts';
+  import ReportRuns from '#lib/components/ReportRuns.svelte';
   import type { PageData } from './$types';
 
   // Team numbers of the factory (REQ-035): every speed number has a quality partner.
@@ -18,12 +19,14 @@
     <h1>Metrics</h1>
     <span class="tally" id="ended">{plural(m.endedRuns, 'ended run')}</span>
   </div>
-  <p class="lead">How the factory does, over every stored run. Every speed number has a quality partner. The numbers are for the team, never to rate a person.</p>
+  <p class="lead">How the factory does, over every stored run. Every speed number has a quality partner. The numbers are for the team, never to rate a person. Compare prompt versions in the <a href={pageHref('runs', base())}>Prompt lab</a>.</p>
 </header>
+
+<ReportRuns runTypes={data.runTypes} tickets={data.tickets} />
 
 {#if m.endedRuns === 0}
   <p class="panel empty-line" id="nothing-yet">
-    Nothing to measure yet. Metrics appear once a run has ended. <a href={pageHref('runs', base())}>Start runs</a>.
+    Nothing to measure yet. Metrics appear once a run has ended. <a href={pageHref('plan', base())}>Approve a plan</a> to start one.
   </p>
 {:else}
   <section aria-labelledby="lead-heading">

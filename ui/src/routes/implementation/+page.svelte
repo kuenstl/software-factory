@@ -23,7 +23,7 @@
 </header>
 
 {#if rows.length === 0}
-  <p class="empty"><Icon name="info" /><span>No runs yet. <a href={pageHref('runs', base())}>Start runs</a>.</span></p>
+  <p class="empty"><Icon name="info" /><span>No runs yet. <a href={pageHref('plan', base())}>Approve a plan</a>: approving starts its run.</span></p>
 {:else}
   <ul class="ready panel" aria-label="Summary" id="summary">
     <li class="state filled">{countRuns(rows, 'Succeeded')} succeeded</li>

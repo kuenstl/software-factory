@@ -12,7 +12,7 @@ As a team, I want the factory to scan our code for tech debt at night and list w
 
 1. `factory/run-types.yaml` has a `tech-debt-scan` run type at autonomy `report` (REQ-024) with a prompt `prompts/tech-debt-scan/v1.md`; it may read and run the build and tests, but not write.
 2. The prompt says what counts as tech debt and asks for one finding per bullet under `## Open questions`, worst first, each naming a file.
-3. A scan can be planned for any synced ticket; the demo Jira has the standing ticket ACME-106 for it.
+3. A scan can be started for any synced ticket with the "Scan tech debt" button on the metrics page (REQ-003 AC10); the demo Jira has the standing ticket ACME-106 for it.
 4. The metrics page (REQ-035 AC6) lists the open questions of succeeded report-level runs as findings, candidates for new tickets, and not as suggested improvements.
 5. A scan changes no file and writes nothing to Jira or Bitbucket (REQ-024 AC2).
 6. In demo mode the FakeExecutor answers ACME-106 with a canned run report: real findings about the demo repository and no patch.

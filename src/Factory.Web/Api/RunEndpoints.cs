@@ -31,6 +31,13 @@ internal static class RunEndpoints
       return new PlanRunsResponse(outcome.Accepted, outcome.Problems, outcome.Runs.Select(RunDto.From).ToList());
     });
 
+    // One button per report run (REQ-024 AC4): triage, tech-debt scan, retrospective.
+    api.MapPost("/runs/report", async (ReportRunRequest request, HttpContext context, RunPlanningService planning, CancellationToken ct) =>
+    {
+      var outcome = await planning.StartReportAsync(request.RunType, request.TicketKey, FactoryApi.UserOf(context), ct);
+      return new PlanRunsResponse(outcome.Accepted, outcome.Problems, outcome.Runs.Select(RunDto.From).ToList());
+    });
+
     api.MapGet("/runs", async (RunQueries runs, CancellationToken ct) => RunListDto.From(await runs.LatestAsync(ct)));
 
     api.MapGet("/stations", async (RunQueries runs, CancellationToken ct) => StationReportDto.From(await runs.StationTimesAsync(ct)));

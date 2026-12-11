@@ -35,9 +35,9 @@ public sealed record TicketRowDto(string Key, string Summary, string JiraStatus,
 }
 
 /// <summary>A ticket as Jira describes it. Its text is untrusted: clients show it as text only (QUAL-004).</summary>
-public sealed record TicketDto(string Key, string Summary, string Description, IReadOnlyList<string> AcceptanceCriteria, string JiraStatus)
+public sealed record TicketDto(string Key, string Summary, string Description, IReadOnlyList<string> AcceptanceCriteria, string JiraStatus, string IssueType = "")
 {
-  public static TicketDto From(Ticket ticket) => new(ticket.Key, ticket.Summary, ticket.Description, ticket.AcceptanceCriteria, ticket.Status);
+  public static TicketDto From(Ticket ticket) => new(ticket.Key, ticket.Summary, ticket.Description, ticket.AcceptanceCriteria, ticket.Status, ticket.IssueType);
 }
 
 /// <summary>The refinement page: the ticket and its latest refinement, if one was started.</summary>
@@ -145,10 +145,11 @@ public sealed record BudgetDto(int Runs, int MaxRuns, long Tokens)
   public static BudgetDto From(NightBudget budget) => new(budget.Runs, budget.MaxRuns, budget.Tokens);
 }
 
-public sealed record RunTypeDto(string Name, string Description, string DefaultPromptVersion, IReadOnlyList<string> PromptVersions)
+/// <param name="Autonomy">As written in <c>run-types.yaml</c>; <c>report</c> runs start with a button (REQ-003 AC10).</param>
+public sealed record RunTypeDto(string Name, string Description, string DefaultPromptVersion, IReadOnlyList<string> PromptVersions, string Autonomy = "pull-request")
 {
   public static RunTypeDto From(RunTypeConfig runType) =>
-    new(runType.Name, runType.Description, runType.DefaultPromptVersion, runType.PromptTemplates.Keys.ToList());
+    new(runType.Name, runType.Description, runType.DefaultPromptVersion, runType.PromptTemplates.Keys.ToList(), RunTypeConfig.AutonomyName(runType.Autonomy));
 }
 
 /// <summary>A planned or finished run, without its result.</summary>
@@ -362,7 +363,23 @@ public sealed record PlanRowDto(string TicketKey, string Summary, int? PlanId, P
 
 /// <summary>The plan page of one ticket: its approved spec, the rules and the plan, if one was written.</summary>
 /// <param name="SpecApproved">Whether the ticket has an approved refinement; without one there is nothing to plan.</param>
-public sealed record PlanViewDto(TicketDto Ticket, bool SpecApproved, IReadOnlyList<string> Rules, string Spec, PlanDto? Plan);
+/// <param name="RunTypes">The run types a plan can start (REQ-034 AC11), in the order of <c>run-types.yaml</c>.</param>
+public sealed record PlanViewDto(TicketDto Ticket, bool SpecApproved, IReadOnlyList<string> Rules, string Spec, PlanDto? Plan, IReadOnlyList<RunTypeChoiceDto> RunTypes);
+
+/// <summary>A run type as the plan page offers it: its name, what it does, and the issue types that pick it.</summary>
+public sealed record RunTypeChoiceDto(string Name, string Description, IReadOnlyList<string> IssueTypes)
+{
+  public static RunTypeChoiceDto From(RunTypeConfig runType) => new(runType.Name, runType.Description, runType.IssueTypeNames);
+}
+
+/// <summary>A plan after "Approve" or "Start run" (REQ-003 AC1): the plan, its run, and why the run did not start.</summary>
+public sealed record PlanStartDto(PlanDto Plan, IReadOnlyList<string> Problems);
+
+/// <summary>The run type a draft starts (REQ-034 AC11).</summary>
+public sealed record PlanRunTypeRequest(string RunType);
+
+/// <summary>A report run started with one button (REQ-024 AC4): triage, tech-debt scan, retrospective.</summary>
+public sealed record ReportRunRequest(string RunType, string TicketKey);
 
 /// <summary>A plan with its five checks and the risk of each task (REQ-034).</summary>
 public sealed record PlanDto(
@@ -379,14 +396,19 @@ public sealed record PlanDto(
   string CreatedBy,
   DateTimeOffset CreatedAt,
   string? ApprovedBy,
-  DateTimeOffset? ApprovedAt)
+  DateTimeOffset? ApprovedAt,
+  string RunType,
+  RunDto? Run)
 {
-  public static PlanDto From(ImplementationPlan plan, IReadOnlyList<string> rules, IReadOnlyList<RiskZone> zones) => new(
+  /// <param name="runType">The run type the plan starts: its own, or the one its ticket's issue type picks (ADR-0049).</param>
+  /// <param name="run">The latest run started from the plan.</param>
+  public static PlanDto From(ImplementationPlan plan, IReadOnlyList<string> rules, IReadOnlyList<RiskZone> zones, string runType, Run? run) => new(
     plan.Id, plan.TicketKey, plan.State, plan.Research,
     plan.Tasks.Select(t => new PlanTaskDto(t.Title, t.Files, t.Rules, t.Check, t.Size, PlanReview.RiskOf(t, zones))).ToList(),
     plan.Risks, plan.Rollback, plan.OutOfScope, plan.OpenQuestions,
     PlanReview.Checks(plan, rules).Select(c => new PlanCheckDto(c.Number, c.Label, c.Met, c.Problems)).ToList(),
-    plan.CreatedBy, plan.CreatedAt, plan.ApprovedBy, plan.ApprovedAt);
+    plan.CreatedBy, plan.CreatedAt, plan.ApprovedBy, plan.ApprovedAt,
+    runType, run is null ? null : RunDto.From(run));
 }
 
 /// <summary>One task; <see cref="Risk"/> is computed from <c>risk-zones.yaml</c>, not stored.</summary>

@@ -1,5 +1,6 @@
 using Factory.Core;
 using Factory.Core.Audit;
+using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Execution;
 using Factory.Core.Runs;
@@ -49,9 +50,11 @@ public sealed class RunPlanningService(
       return outcome;
     }
 
+    // Runs of the same tickets, run type and night not in a group yet: a new version joins them (REQ-003 business rule).
+    var earlier = await db.Runs.Where(r => r.Night == request.Night && r.RunType == request.RunType && r.ExperimentGroup == null && request.TicketKeys.Contains(r.TicketKey)).ToListAsync(ct);
     db.Runs.AddRange(outcome.Runs);
     await db.SaveChangesAsync(ct);
-    RunPlanner.GroupExperiments(outcome.Runs);
+    RunPlanner.GroupExperiments(outcome.Runs, earlier);
     await db.SaveChangesAsync(ct);
     foreach (var run in outcome.Runs)
     {
@@ -75,6 +78,70 @@ public sealed class RunPlanningService(
       .Where(p => latestApproved.TryGetValue(p.TicketKey, out var refinement) && refinement == p.RefinementId)
       .GroupBy(p => p.TicketKey)
       .ToDictionary(g => g.Key, g => new ApprovedPlan(g.First().RefinementId, g.Max(p => p.Id)));
+  }
+
+  /// <summary>
+  /// Starts the one run of an approved plan (REQ-003 AC1, ADR-0049): the plan's run type (or the one its
+  /// ticket's issue type picks), that run type's default prompt version, the first configured executor.
+  /// Refusals (the night's limit, no executor) leave the plan approved; the person starts it again later.
+  /// </summary>
+  public async Task<PlanOutcome> StartPlanAsync(ImplementationPlan plan, string user, CancellationToken ct = default)
+  {
+    var factory = (await config.LoadAsync(ct)).RequireValid();
+    string? runTypeName = plan.RunType;
+    if (string.IsNullOrEmpty(runTypeName))
+    {
+      await using var db = await contexts.CreateDbContextAsync(ct);
+      var issueType = await db.Tickets.AsNoTracking().Where(t => t.Key == plan.TicketKey).Select(t => t.IssueType).FirstOrDefaultAsync(ct);
+      runTypeName = RunTypeChooser.For(issueType, factory);
+    }
+
+    if (runTypeName is null || !factory.RunTypes.TryGetValue(runTypeName, out var runType))
+    {
+      return new PlanOutcome([], [$"No run type in run-types.yaml starts from a plan (looked for '{runTypeName}')"]);
+    }
+
+    var executor = executors.Select(e => e.Name).FirstOrDefault();
+    if (executor is null)
+    {
+      return new PlanOutcome([], ["No executor is configured"]);
+    }
+
+    return await PlanAsync(new PlanRequest([plan.TicketKey], runType.Name, [runType.DefaultPromptVersion], executor, await TonightAsync(ct), user, time.GetUtcNow()), ct);
+  }
+
+  /// <summary>
+  /// Starts a report run (REQ-024, REQ-025, REQ-028, REQ-029) with one button: the run type's default prompt
+  /// version on the first configured executor. Refused for a run type that needs a plan.
+  /// </summary>
+  public async Task<PlanOutcome> StartReportAsync(string runTypeName, string ticketKey, string user, CancellationToken ct = default)
+  {
+    var factory = (await config.LoadAsync(ct)).RequireValid();
+    if (!factory.RunTypes.TryGetValue(runTypeName, out var runType))
+    {
+      return new PlanOutcome([], [$"Run type {runTypeName} is not in run-types.yaml"]);
+    }
+
+    if (runType.Autonomy != Autonomy.Report)
+    {
+      return new PlanOutcome([], [$"{runTypeName} starts when its plan is approved, not with a button"]);
+    }
+
+    await using (var db = await contexts.CreateDbContextAsync(ct))
+    {
+      if (!await db.Tickets.AnyAsync(t => t.Key == ticketKey, ct))
+      {
+        return new PlanOutcome([], [$"Ticket {ticketKey} is not synced from Jira"]);
+      }
+    }
+
+    var executor = executors.Select(e => e.Name).FirstOrDefault();
+    if (executor is null)
+    {
+      return new PlanOutcome([], ["No executor is configured"]);
+    }
+
+    return await PlanAsync(new PlanRequest([ticketKey], runType.Name, [runType.DefaultPromptVersion], executor, await TonightAsync(ct), user, time.GetUtcNow()), ct);
   }
 
   public async Task<NightBudget> BudgetAsync(DateOnly night, CancellationToken ct = default)

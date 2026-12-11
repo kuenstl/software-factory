@@ -48,7 +48,9 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     }
 
     var budgets = ReadBudgets(Parse<Configuration.BudgetsFile>(directory, BudgetsFile, problems), problems);
-    var runTypes = ReadRunTypes(directory, Parse<Configuration.RunTypesFile>(directory, RunTypesFile, problems), budgets?.DefaultRunBudget, problems);
+    var runTypesFile = Parse<Configuration.RunTypesFile>(directory, RunTypesFile, problems);
+    var runTypes = ReadRunTypes(directory, runTypesFile, budgets?.DefaultRunBudget, problems);
+    var defaultRunType = ReadIssueTypes(runTypesFile, runTypes, problems);
     var zonesFile = Parse<Configuration.RiskZonesFile>(directory, RiskZonesFile, problems);
     var zones = ReadRiskZones(zonesFile, problems);
     var autoPost = ReadAutoPost(zonesFile, problems);
@@ -59,7 +61,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     }
 
     var version = await versions.GetVersionAsync(directory, ct);
-    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost), []);
+    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, defaultRunType), []);
   }
 
   private static T? Parse<T>(string directory, string file, List<ConfigProblem> problems)
@@ -263,7 +265,59 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       budget,
       autonomy!.Value,
       entry.VerifyFailToPass ?? false,
-      entry.Model);
+      entry.Model,
+      entry.IssueTypes ?? []);
+  }
+
+  /// <summary>
+  /// Checks <c>issueTypes</c> and <c>defaultRunType</c> (REQ-010 AC10): an issue type picks at most one run
+  /// type, ignoring case. The issue types of a report run type are ignored (<see cref="RunTypeChooser"/>).
+  /// </summary>
+  private static string? ReadIssueTypes(RunTypesFile? file, IReadOnlyDictionary<string, RunTypeConfig>? runTypes, List<ConfigProblem> problems)
+  {
+    if (file is null || runTypes is null)
+    {
+      return null;
+    }
+
+    var owner = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var runType in runTypes.Values)
+    {
+      foreach (var issueType in runType.IssueTypeNames)
+      {
+        if (string.IsNullOrWhiteSpace(issueType))
+        {
+          problems.Add(new ConfigProblem(RunTypesFile, null, $"run type {runType.Name}: an issue type is empty"));
+        }
+        else if (owner.TryGetValue(issueType.Trim(), out var other))
+        {
+          problems.Add(new ConfigProblem(RunTypesFile, null, $"issue type {issueType.Trim()} is listed by both {other} and {runType.Name}"));
+        }
+        else
+        {
+          owner[issueType.Trim()] = runType.Name;
+        }
+      }
+    }
+
+    if (file.DefaultRunType is null)
+    {
+      return null;
+    }
+
+    if (!runTypes.TryGetValue(file.DefaultRunType, out var fallback))
+    {
+      // A run type with problems of its own is reported once, not again here.
+      if (file.RunTypes?.ContainsKey(file.DefaultRunType) == true)
+      {
+        return null;
+      }
+
+      problems.Add(new ConfigProblem(RunTypesFile, null, $"defaultRunType '{file.DefaultRunType}' is not one of {string.Join(", ", runTypes.Keys)}"));
+      return null;
+    }
+
+    return fallback.Name;
   }
 
   private static IReadOnlyList<ZoneTier> ReadAutoPost(RiskZonesFile? file, List<ConfigProblem> problems)

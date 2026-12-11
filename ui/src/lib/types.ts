@@ -232,6 +232,8 @@ export interface Ticket {
   description: string;
   acceptanceCriteria: string[];
   jiraStatus: string;
+  /** The Jira issue type (Story, Bug, …); it picks the run type (ADR-0049). */
+  issueType: string;
 }
 
 /** The refinement page: the ticket and its latest refinement, null until one is started. */
@@ -365,6 +367,21 @@ export interface PlanView {
   rules: string[];
   spec: string;
   plan: Plan | null;
+  /** The run types a plan can start, in the order of run-types.yaml. */
+  runTypes: RunTypeChoice[];
+}
+
+/** A run type as the plan page offers it (REQ-034 AC11). */
+export interface RunTypeChoice {
+  name: string;
+  description: string;
+  issueTypes: string[];
+}
+
+/** A plan after "Approve and start" or "Start run": why its run did not start, if it did not. */
+export interface PlanStart {
+  plan: Plan;
+  problems: string[];
 }
 
 /** An implementation plan with its five checks (REQ-034). */
@@ -383,6 +400,10 @@ export interface Plan {
   createdAt: string;
   approvedBy: string | null;
   approvedAt: string | null;
+  /** The run type approval starts. */
+  runType: string;
+  /** The latest run started from the plan. */
+  run: RunSummary | null;
 }
 
 /** One task; `rules` are 1-based rule numbers of the spec, `risk` comes from risk-zones.yaml. */
@@ -407,6 +428,8 @@ export interface RunType {
   description: string;
   defaultPromptVersion: string;
   promptVersions: string[];
+  /** report, branch or pull-request; report runs start with a button (REQ-003 AC10). */
+  autonomy: string;
 }
 
 export interface PlanRunsResponse {

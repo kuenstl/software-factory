@@ -76,6 +76,7 @@ public static class FactoryServiceCollectionExtensions
     // The night (REQ-003..006, REQ-012, REQ-013): planner, runner, scheduler and verification.
     // Verification runs the agent's code on this machine (RISK-004).
     services.AddSingleton<RunPlanningService>();
+    services.AddSingleton<PlanApprovalService>();
     services.AddSingleton<NightRunner>();
     services.AddHostedService<NightScheduler>();
     services.AddSingleton<IVerifier>(_ => new GitVerifier(
