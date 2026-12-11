@@ -202,6 +202,19 @@ public class FactoryMetricsTests
     Assert.Equal("v1", Build([Run(1, group: "ab", passed: 3, total: 3, tokens: 10), Run(2, version: "v2", group: "ab", passed: 3, total: 3)]).Experiments[0].Better!.Run.PromptVersion);
 
   [Fact]
+  public void Build_WhenARunOfAGroupHasNotEnded_ShouldNameNoWinnerYet()
+  {
+    var experiment = Assert.Single(Build([Run(1, group: "ab", passed: 3, total: 3), Run(2, RunStatus.Running, version: "v2", group: "ab")]).Experiments);
+
+    Assert.Null(experiment.Better);
+    Assert.Equal(1, experiment.Waiting);
+  }
+
+  [Fact]
+  public void Build_WhenEveryRunOfAGroupHasEnded_ShouldWaitForNone() =>
+    Assert.Equal(0, Assert.Single(Build([Run(1, group: "ab", passed: 3, total: 3), Run(2, RunStatus.Failed, version: "v2", group: "ab")]).Experiments).Waiting);
+
+  [Fact]
   public void Build_WhenNoRunOfAGroupSucceeded_ShouldNameNoWinner() =>
     Assert.Null(Build([Run(1, RunStatus.Rejected, group: "ab"), Run(2, RunStatus.Failed, version: "v2", group: "ab")]).Experiments[0].Better);
 

@@ -323,6 +323,13 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Equal(version, Assert.Single(experiment.Runs, r => r.Run.Id == experiment.Better).Run.PromptVersion);
   }
 
+  [Then(@"^the A/B comparison of (ACME-\d+) names no better version while it waits for (\d+) runs?$")]
+  public async Task ThenTheComparisonWaits(string key, int waiting)
+  {
+    var experiment = Assert.Single((await MetricsSteps.ReadAsync(demo)).Experiments, e => e.TicketKey == key);
+    Assert.Equal((null, waiting), (experiment.Better, experiment.Waiting));
+  }
+
   [Then(@"^the A/B comparison of (ACME-\d+) shows (\d+) changed lines for (v\d+) and (\d+) for (v\d+)$")]
   public async Task ThenTheComparisonShowsTheDiffSize(string key, int linesA, string a, int linesB, string b)
   {
