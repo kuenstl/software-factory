@@ -433,24 +433,42 @@ const CLAUSE_WORDS = new Set(['given', 'when', 'then', 'and', 'but', 'while', 'i
 
 /**
  * Tokens of prose that may hold Given/When/Then examples and EARS rules (REQ-038 AC8), as the chat and the
- * Plan page show them: a clause word counts at the start of a line (after a list marker), after a comma,
- * a semicolon or a rule's `name: `; "shall" counts anywhere. Text only, never HTML (QUAL-004).
+ * Plan page show them. Only a line that is a rule or an example is marked: a rule says "shall", an example
+ * starts with "Given" (or "When …, then …"), and the When/Then/And/But lines right after an example line
+ * belong to it; a blank line ends it. On such a line a clause word counts at its start (after a list marker or a rule's `name: `),
+ * after a comma or a semicolon; "shall" counts anywhere. In ordinary prose ("…, and both read that table")
+ * nothing is marked. Text only, never HTML (QUAL-004).
  */
 export function highlightSentence(text: string): Token[] {
   const tokens: Token[] = [];
-  const words = /[A-Za-z]+/g;
-  let last = 0;
-  for (let match = words.exec(text); match; match = words.exec(text)) {
-    const word = match[0].toLowerCase();
-    const before = text.slice(0, match.index);
-    const clauseStart = /(^|\n)[ \t]*(?:(?:[-*+]|\d+\.)[ \t]+)?$/.test(before) || /[,;][ \t]*$/.test(before) || /[A-Za-z)][ \t]*:[ \t]+$/.test(before);
-    if (word === 'shall' || (CLAUSE_WORDS.has(word) && clauseStart)) {
-      push(tokens, text.slice(last, match.index), 'plain');
-      push(tokens, match[0], 'keyword');
-      last = match.index + match[0].length;
+  let inExample = false;
+  for (const [n, line] of text.split('\n').entries()) {
+    if (n > 0) push(tokens, '\n', 'plain');
+    const lead = /^[ \t]*(?:(?:[-*+]|\d+\.)[ \t]+)?(?:[A-Za-z][\w ()-]*:[ \t]+)?/.exec(line)![0];
+    const first = /^[A-Za-z]+/.exec(line.slice(lead.length))?.[0].toLowerCase() ?? '';
+    const rule = /\bshall\b/i.test(line);
+    const example: boolean =
+      first === 'given' ||
+      (first === 'when' && /[,;][ \t]*then\b/i.test(line)) ||
+      (inExample && ['when', 'then', 'and', 'but'].includes(first));
+    inExample = example;
+    if (!rule && !example) {
+      push(tokens, line, 'plain');
+      continue;
     }
-  }
 
-  push(tokens, text.slice(last), 'plain');
+    const words = /[A-Za-z]+/g;
+    let last = 0;
+    for (let match = words.exec(line); match; match = words.exec(line)) {
+      const word = match[0].toLowerCase();
+      const clauseStart = match.index === lead.length || /[,;][ \t]*$/.test(line.slice(0, match.index));
+      if (word === 'shall' || (CLAUSE_WORDS.has(word) && clauseStart)) {
+        push(tokens, line.slice(last, match.index), 'plain');
+        push(tokens, match[0], 'keyword');
+        last = match.index + match[0].length;
+      }
+    }
+    push(tokens, line.slice(last), 'plain');
+  }
   return tokens;
 }
