@@ -75,7 +75,7 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
         && Rounds.TryGetValue((ticket.Key, prompt.Step), out var round)
         && !prompt.Answers.Clarifications.Any(c => c.Step == prompt.Step))
     {
-      return Task.FromResult(new AgentTurn("", "", round));
+      return Task.FromResult(new AgentTurn("", "", round, NameOf(prompt)));
     }
 
     Demo.TryGetValue(ticket.Key, out var curated);
@@ -84,12 +84,12 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
     {
       RefinementStep.Idea => new AgentTurn(
         (newFeature
-          ? $"Let's refine the new feature \"{ticket.Summary}\". Before I write anything: in one or two sentences, what does it change?"
+          ? "Let's refine your new feature. Before I write anything: in one or two sentences, what does it change?"
           : $"Let's refine {ticket.Key}. Before I write anything: in one or two sentences, what does this ticket change?"),
         newFeature && ticket.Description.Trim().Length > 0 ? ticket.Description.Trim() : ticket.Summary),
       RefinementStep.Why => new AgentTurn(
         "Who benefits from it, and what do they gain? Finish the sentence \"so that …\" in your own words.",
-        curated?.Why ?? (newFeature ? $"Residents get \"{ticket.Summary}\" without asking the installer." : "")),
+        curated?.Why ?? (newFeature ? $"Residents get \"{FeatureTitle(prompt)}\" without asking the installer." : "")),
       RefinementStep.Rules => new AgentTurn(
         SentBack(prompt) + (prompt.Answers.Feedback.Count == 0
           ? "From the idea, why it matters and the context, these are the rules I propose; each becomes a feature file and a sub-task. Do they look right, or what should change?"
@@ -109,8 +109,16 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
         curated is not null ? string.Join('\n', curated.ImpactFiles) : newFeature ? "src/Acme.Thermostat/Thermostat.cs" : ""),
       _ => new AgentTurn("The draft is ready. Edit it if needed, then approve.", ""),
     };
-    return Task.FromResult(turn);
+    return Task.FromResult(turn with { Name = NameOf(prompt) });
   }
+
+  // ADR-0058: the demo names a new feature from its accepted idea, as the factory's fallback does.
+  private static string? NameOf(RefinementPrompt prompt) =>
+    prompt.NameFeature ? FeatureName.From(prompt.Answers.Idea) : null;
+
+  // A new feature's name, also on the turn that names it.
+  private static string FeatureTitle(RefinementPrompt prompt) =>
+    prompt.Ticket.Summary.Length > 0 ? prompt.Ticket.Summary : FeatureName.From(prompt.Answers.Idea);
 
   // The demo answers a sent-back draft by naming the latest reason (REQ-002 AC21).
   private static string SentBack(RefinementPrompt prompt) =>
@@ -134,7 +142,7 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
     }
 
     var idea = Clause(prompt.Answers.Idea.Length > 0 ? prompt.Answers.Idea : ticket.Summary);
-    return [$"{Name(ticket.Summary)}: The thermostat shall {Lower(Shall(idea))}"];
+    return [$"{Name(prompt.NewFeature ? FeatureTitle(prompt) : ticket.Summary)}: The thermostat shall {Lower(Shall(idea))}"];
   }
 
   // What the developer asked for becomes a rule of its own; a sentence in EARS is taken as it is.

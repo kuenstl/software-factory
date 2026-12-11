@@ -287,6 +287,8 @@ export interface Refinement {
   refactoring: boolean;
   /** The last check against today's code; null until someone runs it (ADR-0050). */
   scenarioCheck: ScenarioCheck | null;
+  /** A new feature's name, empty until the agent names it from the idea (REQ-037 AC14); empty for a ticket. */
+  featureName: string;
 }
 
 /** The draft's hidden scenarios on today's code (REQ-002 AC22). */

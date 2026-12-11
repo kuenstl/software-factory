@@ -33,6 +33,8 @@
   let refinement = $state<Refinement | null>(null);
   let answer = $state('');
   let spec = $state('');
+  /** A new feature's name, editable in the draft (REQ-037 AC14). */
+  let featureName = $state('');
   let subTasks = $state<string[]>([]);
   /** Behaviour must not change (REQ-002 AC22). */
   let refactoring = $state(false);
@@ -172,6 +174,7 @@
     // The rules and examples are in the agent's turn; the answer box is left for what to change.
     answer = next === null || isProposal(next) ? '' : next.suggestion;
     spec = next?.spec ?? '';
+    featureName = next?.featureName ?? '';
     subTasks = next?.subTasks.map((s) => s.summary) ?? [];
     refactoring = next?.refactoring ?? false;
     const round = JSON.stringify(next?.round ?? []);
@@ -352,7 +355,9 @@
     return {
       spec,
       subTasks: subTasks.map((summary, i) => ({ summary, description: current.subTasks[i]?.description ?? '' })),
-      refactoring
+      refactoring,
+      // Only a new feature has a name to edit; null keeps it.
+      name: current.newFeature ? featureName : null
     };
   }
 
@@ -479,7 +484,11 @@
         {/if}
         <span class="tally">{refinementLabel(refinement?.state ?? null)}</span>
       </div>
-      <p class="lead">{ticket.summary}</p>
+      {#if newFeature && (refinement?.featureName ?? '') === ''}
+        <p class="lead" id="feature-name-lead">Named once the idea is agreed</p>
+      {:else}
+        <p class="lead" id="feature-name-lead">{newFeature ? refinement?.featureName : ticket.summary}</p>
+      {/if}
     </header>
 
     {#if refinement !== null}
@@ -781,6 +790,11 @@
         {/if}
 
         <div class="panel form">
+          {#if refinement.newFeature}
+            <label for="feature-name">Name</label>
+            <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={approved} aria-describedby="feature-name-hint" />
+            <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the {tracker} issue.</p>
+          {/if}
           <label for="spec">Spec</label>
           <textarea id="spec" rows="16" class="mono" bind:value={spec} disabled={approved}></textarea>
 

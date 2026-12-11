@@ -45,7 +45,7 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
       ? "No extra context."
       : string.Join("\n", prompt.ContextItems.Select(c => UntrustedData.Wrap($"context {RefinementContext.Label(c)}", c.Content)));
     var subject = prompt.NewFeature
-      ? "a new feature that has no Jira ticket yet; the developer's summary and description are below"
+      ? "a new feature that has no ticket in the issue tracker yet; the developer's opening message is the ticket's description below, and its summary is the feature's name once it has one"
       : "the ticket below";
     var grilling = prompt.MayGrill
       ? """
@@ -63,6 +63,13 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
     var feedback = prompt.Answers.Feedback.Count == 0
       ? ""
       : "The developer asked for changes to your last proposal of this step; \"feedback\" in the answers says what, oldest first. Propose the step again with every change applied.";
+    // ADR-0058: the turn after the idea is accepted also names the new feature.
+    var naming = prompt.NameFeature
+      ? """
+        Also name the new feature: add "name": "<a short name of at most 8 words>" to your JSON object,
+        also to a grilling round. Name what answers.idea says the feature does, as an issue summary would.
+        """
+      : "";
     return $"""
       {prompt.Instructions}
 
@@ -76,6 +83,8 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
       {sentBack}
 
       {feedback}
+
+      {naming}
 
       Answers so far (JSON): {answers}
 
@@ -106,14 +115,16 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
         var question = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("question", out var q) && q.ValueKind == JsonValueKind.String ? q.GetString() : null;
         var suggestion = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("suggestion", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
         var round = Round(root);
+        var name = prompt.NameFeature && root.ValueKind == JsonValueKind.Object ? Text(root, "name") : "";
+        var named = name.Length > 0 ? name : null;
         if (round.Count > 0)
         {
-          return new AgentTurn(question ?? "", suggestion ?? "", round);
+          return new AgentTurn(question ?? "", suggestion ?? "", round, named);
         }
 
         if (!string.IsNullOrWhiteSpace(question))
         {
-          return new AgentTurn(question!, suggestion ?? "");
+          return new AgentTurn(question!, suggestion ?? "", Name: named);
         }
       }
       catch (JsonException)
