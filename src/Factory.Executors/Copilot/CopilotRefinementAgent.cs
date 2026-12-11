@@ -45,7 +45,7 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
       ? "No extra context."
       : string.Join("\n", prompt.ContextItems.Select(c => UntrustedData.Wrap($"context {RefinementContext.Label(c)}", c.Content)));
     var subject = prompt.NewFeature
-      ? "a new feature that has no Jira ticket yet; the developer's opening message is the ticket's description below, and its summary is the feature's name once it has one"
+      ? "a new feature that has no ticket in the issue tracker yet; the developer's opening message is the ticket's description below, and its summary is the feature's name once it has one"
       : "the ticket below";
     var grilling = prompt.MayGrill
       ? """
@@ -63,11 +63,11 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
     var feedback = prompt.Answers.Feedback.Count == 0
       ? ""
       : "The developer asked for changes to your last proposal of this step; \"feedback\" in the answers says what, oldest first. Propose the step again with every change applied.";
-    // ADR-0056: the turn after the idea is accepted also names the new feature.
+    // ADR-0057: the turn after the idea is accepted also names the new feature.
     var naming = prompt.NameFeature
       ? """
         Also name the new feature: add "name": "<a short name of at most 8 words>" to your JSON object,
-        also to a grilling round. Name what answers.idea says the feature does, as a Jira summary would.
+        also to a grilling round. Name what answers.idea says the feature does, as an issue summary would.
         """
       : "";
     return $"""

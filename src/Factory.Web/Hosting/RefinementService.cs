@@ -93,7 +93,7 @@ public sealed class RefinementService(
 
   /// <summary>
   /// Starts refining a new feature without a Jira ticket from the developer's first message in the chat
-  /// (REQ-037 AC7, ADR-0056). It has no name until the idea is accepted (AC14).
+  /// (REQ-037 AC7, ADR-0057). It has no name until the idea is accepted (AC14).
   /// </summary>
   public async Task<Refinement> StartNewFeatureAsync(string opening, string user, CancellationToken ct = default)
   {
@@ -507,7 +507,7 @@ public sealed class RefinementService(
     {
       if (!refinement.NewFeature)
       {
-        throw new RefinementRefusedException("Only a new feature has a name to edit; a ticket's summary is changed in Jira.");
+        throw new RefinementRefusedException("Only a new feature has a name to edit; a ticket's summary is changed in the issue tracker.");
       }
 
       refinement.FeatureSummary = FeatureName.Clean(name)
@@ -619,7 +619,7 @@ public sealed class RefinementService(
     var keys = refinement.SubTasks.Select(s => s.JiraKey!).ToList();
     if (refinement.SpecCommentId is null)
     {
-      var comment = await outbound.AddJiraCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user), ct);
+      var comment = await outbound.AddJiraCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user, markdown: options.Value.IssueTracker == IssueTrackerSystem.GitHubIssues), ct);
       refinement.SpecCommentId = comment.Id;
       await db.SaveChangesAsync(CancellationToken.None);
     }
@@ -670,7 +670,7 @@ public sealed class RefinementService(
   private async Task<AgentTurn> AskAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
   {
     var instructions = await ReadInstructionsAsync(ct);
-    // ADR-0056: a new feature is named on the first turn after its idea is accepted.
+    // ADR-0057: a new feature is named on the first turn after its idea is accepted.
     var nameFeature = refinement.NewFeature && refinement.TicketKey.Length == 0
       && refinement.FeatureSummary.Length == 0 && refinement.Answers.Idea.Trim().Length > 0;
     var prompt = new RefinementPrompt(

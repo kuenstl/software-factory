@@ -13,13 +13,19 @@
   import { checkResultText, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
+  import { page } from '$app/state';
+  import { subTaskWord, trackerName } from '#lib/tracker.ts';
 
   type Choice = 'yes' | 'other' | 'open';
   import { tick, untrack } from 'svelte';
 
   let { view }: { view: RefinementView } = $props();
   const ticket = $derived(view.ticket);
-  /** A new feature without its Jira issue yet (REQ-037 AC7). */
+  // Jira or GitHub Issues (REQ-039 AC10): the words follow where the tickets live.
+  const tracker = $derived(trackerName(page.data.me));
+  const onGitHub = $derived(tracker === 'GitHub');
+
+  /** A new feature without its issue in the tracker yet (REQ-037 AC7). */
   const newFeature = $derived(view.refinement?.newFeature ?? false);
   /** How the page names what is refined: the ticket key, or the new feature. */
   const subject = $derived(ticket.key !== '' ? ticket.key : 'this new feature');
@@ -619,7 +625,7 @@
               bind:this={answerBox}
               bind:value={answer}
               onkeydown={keydown}
-              placeholder={proposing ? 'For example: also lock the buttons while the display is off' : 'Write your answer; name a Jira or GitHub issue to add it'}
+              placeholder={proposing ? 'For example: also lock the buttons while the display is off' : onGitHub ? 'Write your answer; name an issue to add it' : 'Write your answer; name a Jira or GitHub issue to add it'}
               aria-describedby="composer-hint"
             ></textarea>
             <button class="send" type="submit" id="send" aria-label="Send" title="Send" disabled={!canSend}><Icon name="arrow-up" /></button>
@@ -651,11 +657,11 @@
             <Icon name="check" />
             {#if refinement.newFeature}
               <span
-                ><strong>Written to Jira:</strong> the new issue <a class="mono" href="{base()}/refinement/{encodeURIComponent(refinement.ticketKey)}">{refinement.ticketKey}</a>, the spec as
-                a comment on it and one sub-task per rule. The hidden scenarios stay in the orchestrator.</span
+                ><strong>Written to {tracker}:</strong> the new issue <a class="mono" href="{base()}/refinement/{encodeURIComponent(refinement.ticketKey)}">{refinement.ticketKey}</a>, the spec as
+                a comment on it and one {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span
               >
             {:else}
-              <span><strong>Written to Jira:</strong> the spec as a comment on {refinement.ticketKey} and one sub-task per rule. The hidden scenarios stay in the orchestrator.</span>
+              <span><strong>Written to {tracker}:</strong> the spec as a comment on {refinement.ticketKey} and one {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span>
             {/if}
           </p>
         {:else}
@@ -736,7 +742,7 @@
         {#if refinement.rules.length > 0}
           <section class="panel rules" aria-labelledby="rules-heading" id="rules">
             <h3 id="rules-heading">Rules and scenarios ({refinement.rules.length})</h3>
-            <p class="hint">Visible examples go to the agent and to Jira as feature files. Hide one or two: the factory keeps them back to check the run.</p>
+            <p class="hint">Visible examples go to the agent and to {tracker} as feature files. Hide one or two: the factory keeps them back to check the run.</p>
             <ol class="rule-list">
               {#each refinement.rules as rule, r (r)}
                 {@const visible = refinement.visibleScenarios[r]}
@@ -787,7 +793,7 @@
           {#if refinement.newFeature}
             <label for="feature-name">Name</label>
             <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={approved} aria-describedby="feature-name-hint" />
-            <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the Jira issue.</p>
+            <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the {tracker} issue.</p>
           {/if}
           <label for="spec">Spec</label>
           <textarea id="spec" rows="16" class="mono" bind:value={spec} disabled={approved}></textarea>
@@ -806,7 +812,7 @@
           {#if !approved}
             <div class="actions">
               <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve}
-                >{newFeature ? 'Approve and create in Jira' : 'Approve and write to Jira'}</button
+                >{newFeature ? `Approve and create in ${tracker}` : `Approve and write to ${tracker}`}</button
               >
               <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
               <button class="button quiet" id="send-back" disabled={busy} onclick={askSendBack}>Send back</button>
@@ -815,7 +821,7 @@
         </div>
 
         <details class="panel scenarios">
-          <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to Jira or an agent</summary>
+          <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to {tracker} or an agent</summary>
           {#each refinement.hiddenScenarios as scenario (scenario.fileName)}
             <h3 class="mono">{scenario.fileName}</h3>
             <CodeBlock path={scenario.fileName} text={scenario.content} />
@@ -834,7 +840,7 @@
           {#each refinement.context as item (item.kind + item.reference)}
             <li>
               <span class="context-text">
-                <span class="context-ref"><span class="context-kind">{item.kind === 'File' ? 'File' : item.kind === 'JiraIssue' ? 'Jira' : 'GitHub'}</span> <span class="mono">{item.reference}</span></span>
+                <span class="context-ref"><span class="context-kind">{item.kind === 'File' ? 'File' : item.kind === 'JiraIssue' ? tracker : 'GitHub'}</span> <span class="mono">{item.reference}</span></span>
                 {#if item.kind !== 'File'}<span class="context-title">{item.title}</span>{/if}
                 <span class="context-size">{characterCount(item.characters)}{item.truncated ? ', cut at the limit' : ''}</span>
               </span>
@@ -846,7 +852,7 @@
         </ul>
       {/if}
       {#if canAddContext}
-        <p class="context-hint">Drop notes or a design (text, PDF, Word) onto the chat. Jira and GitHub issues you name in the chat are added for you.</p>
+        <p class="context-hint">Drop notes or a design (text, PDF, Word) onto the chat. {onGitHub ? 'Ticket keys and GitHub issues (owner/repo#12 or an issue link) you name in the chat are added for you.' : 'Jira and GitHub issues you name in the chat are added for you.'}</p>
         {#if nameInContext}
           <form class="context-name" onsubmit={addNamed}>
             <label class="sr-only" for="context-named">Name an issue</label>

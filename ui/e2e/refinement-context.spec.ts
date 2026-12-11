@@ -82,7 +82,7 @@ test('NewFeature_WhenRefinedAndApproved_ShouldBeCreatedInJira', async ({ page })
   await page.goto('/refinement');
   await page.getByRole('link', { name: 'New feature' }).click();
 
-  // No form: the chat starts with the first message, and the agent names the feature from its idea (ADR-0056).
+  // No form: the chat starts with the first message, and the agent names the feature from its idea (ADR-0057).
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('New feature');
   await page.locator('#answer').fill('Keep pipes from freezing while the residents are away.');
   await page.locator('#answer').press('Enter');

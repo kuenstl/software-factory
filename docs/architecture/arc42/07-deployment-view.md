@@ -14,7 +14,9 @@ every problem. An issue tracker (Jira or GitHub Issues, ADR-0055) that does not 
 page shows why the ticket sync failed. The desktop app's first-run wizard (REQ-017 AC5,
 ADR-0054) lists these needs before the start (`Factory.Web setup check`) and writes the
 settings to `<DataDirectory>/settings.json`, which overrides the bundled `appsettings.json`
-and is overridden by environment variables and arguments.
+and is overridden by environment variables and arguments. The GitHub token comes from
+the GitHub CLI's sign-in of the account the backend runs as, else from the store; a server
+uses the store only (`Factory:GitHub:TokenSource=Store`, ADR-0056).
 
 ## Hostings (ADR-0030)
 

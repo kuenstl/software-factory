@@ -1,8 +1,9 @@
 <!--
-  A new feature starts in the chat, with no form (REQ-037 AC7, ADR-0056): the developer's first message
+  A new feature starts in the chat, with no form (REQ-037 AC7, ADR-0057): the developer's first message
   starts the refinement, and the agent names the feature once the idea is agreed (AC14).
 -->
 <script lang="ts">
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
   import { mentions } from '#lib/context.ts';
@@ -10,7 +11,11 @@
   import Icon from '#lib/components/Icon.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
   import { base } from '#lib/paths.ts';
+  import { trackerName } from '#lib/tracker.ts';
   import type { Refinement } from '#lib/types.ts';
+
+  // Jira or GitHub Issues (REQ-039 AC10).
+  const tracker = $derived(trackerName(page.data.me));
 
   let answer = $state('');
   let problem = $state<string | null>(null);
@@ -83,7 +88,7 @@
         <h1>New feature</h1>
         <span class="tally">Not started</span>
       </div>
-      <p class="lead">An idea without a Jira ticket yet. The agent asks before it writes; the Jira issue is created when you approve the spec.</p>
+      <p class="lead">An idea without a {tracker} ticket yet. The agent asks before it writes; the {tracker} issue is created when you approve the spec.</p>
     </header>
   </div>
 

@@ -9,7 +9,7 @@ namespace Factory.Core.Refinement;
 /// <param name="Context">Extra context the developer added (REQ-037); untrusted, like the ticket.</param>
 /// <param name="MayGrill">Whether the agent may ask a round of follow-up questions now (REQ-002 AC16, AC18, AC19).</param>
 /// <param name="NameFeature">
-/// Whether the agent names the new feature from the accepted idea in <see cref="AgentTurn.Name"/> (REQ-037 AC14, ADR-0056).
+/// Whether the agent names the new feature from the accepted idea in <see cref="AgentTurn.Name"/> (REQ-037 AC14, ADR-0057).
 /// </param>
 public sealed record RefinementPrompt(
     Ticket Ticket,
@@ -35,7 +35,7 @@ public sealed record GrillQuestion(string Title, string Question, string Recomme
 /// One turn of the agent: either a grilling <paramref name="Round"/> (when it is not empty and
 /// grilling is allowed), or the question for the step and a proposed answer.
 /// </summary>
-/// <param name="Name">The new feature's name, when <see cref="RefinementPrompt.NameFeature"/> asked for it (ADR-0056).</param>
+/// <param name="Name">The new feature's name, when <see cref="RefinementPrompt.NameFeature"/> asked for it (ADR-0057).</param>
 public sealed record AgentTurn(string Question, string Suggestion, IReadOnlyList<GrillQuestion>? Round = null, string? Name = null);
 
 /// <summary>

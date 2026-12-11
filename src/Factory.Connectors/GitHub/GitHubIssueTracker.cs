@@ -142,7 +142,7 @@ public sealed partial class GitHubIssueTracker(HttpClient http, GitHubOptions op
       issue.Body ?? "",
       issue.State,
       parent is null ? null : $"{KeyPrefix}-{parent}",
-      [],
+      AcceptanceCriteria(issue.Body ?? "", options.AcceptanceCriteriaHeading),
       comments);
   }
 
@@ -175,8 +175,43 @@ public sealed partial class GitHubIssueTracker(HttpClient http, GitHubOptions op
       : null;
   }
 
+  /// <summary>
+  /// The acceptance criteria (REQ-039 AC4): the list items under <paramref name="heading"/> in the body, without
+  /// their markers or task-list boxes. Empty when the body has no such heading.
+  /// </summary>
+  public static IReadOnlyList<string> AcceptanceCriteria(string body, string heading)
+  {
+    var criteria = new List<string>();
+    var inSection = false;
+    foreach (var line in body.Replace("\r\n", "\n").Split('\n'))
+    {
+      var title = Heading().Match(line);
+      if (title.Success)
+      {
+        inSection = string.Equals(title.Groups["text"].Value.Trim().TrimEnd(':').Trim(), heading.Trim(), StringComparison.OrdinalIgnoreCase);
+        continue;
+      }
+
+      var item = ListItem().Match(line);
+      if (inSection && item.Success && item.Groups["text"].Value.Trim() is { Length: > 0 } text)
+      {
+        criteria.Add(text);
+      }
+    }
+
+    return criteria;
+  }
+
   private static IssueComment ToComment(GitHubComment c) =>
     new(c.Id.ToString(CultureInfo.InvariantCulture), c.User?.Login ?? "", c.Body, c.CreatedAt);
+
+  // A Markdown ATX heading: up to three spaces, one to six '#', the text, optional closing '#'.
+  [GeneratedRegex(@"^\s{0,3}#{1,6}\s+(?<text>.*?)\s*#*\s*$")]
+  private static partial Regex Heading();
+
+  // A list item: '-', '*', '+' or '1.' / '1)', optionally a task-list box.
+  [GeneratedRegex(@"^\s*(?:[*+-]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(?<text>.*)$")]
+  private static partial Regex ListItem();
 
   [GeneratedRegex("[^A-Z0-9]")]
   private static partial Regex NotKeyCharacters();

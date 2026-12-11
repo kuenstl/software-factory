@@ -85,7 +85,7 @@ Feature: Context for the refinement chat, and new features
     And I name "see ACME-103" in the context
     Then the refinement has the context "Jira ACME-103"
 
-  # AC7, AC14 (ADR-0056): no start form; the feature is named from its idea once the idea is accepted.
+  # AC7, AC14 (ADR-0057): no start form; the feature is named from its idea once the idea is accepted.
   Scenario: A new feature starts with the first message and is named from its idea
     Given the factory runs in demo mode
     When I start a new feature with "Keep pipes from freezing while the residents are away. They travel a lot."

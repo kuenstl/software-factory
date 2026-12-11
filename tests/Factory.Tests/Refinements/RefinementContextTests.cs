@@ -228,7 +228,7 @@ public sealed class RefinementContextTests
 
     var text = CopilotRefinementAgent.Prompt(new RefinementPrompt(ticket, RefinementStep.Idea, new RefinementAnswers(), null, "Ask."));
 
-    Assert.Contains("a new feature that has no Jira ticket yet", text);
+    Assert.Contains("a new feature that has no ticket in the issue tracker yet", text);
     Assert.Contains("No extra context.", text);
   }
 

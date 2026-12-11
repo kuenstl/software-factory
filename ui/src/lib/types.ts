@@ -10,6 +10,8 @@ export type RunStatus = 'Planned' | 'Running' | 'Succeeded' | 'Failed' | 'Reject
 export interface Me {
   user: string;
   mode: string;
+  /** Jira or GitHubIssues (REQ-039); missing from an older backend. */
+  issueTracker?: string;
 }
 
 export interface Overview {
@@ -70,6 +72,8 @@ export interface Health {
   runTypes: string[];
   night: NightWindow | null;
   ticketSync: TicketSyncStatus | null;
+  /** Where the GitHub token came from (`gh` or the stored secret), or null without the GitHub CLI's sign-in (ADR-0056). */
+  gitHubToken?: string | null;
 }
 
 /** How the last ticket sync from Jira ended (REQ-031 AC5): a count, or the error that stopped it. */

@@ -1,7 +1,9 @@
+using Factory.Connectors.GitHub;
 using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Execution;
 using Factory.Core.Ports;
+using Factory.Core.Secrets;
 using Factory.Web.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -14,7 +16,7 @@ internal static class FactoryEndpoints
   {
     api.MapGet("/health", async (
       IOptions<FactoryOptions> options, IEnumerable<IExecutor> executors, IIssueTracker jira, ISourceControl sourceControl, IBuildServer buildServer,
-      FactoryConfigSource config, TicketSync sync, CancellationToken ct) =>
+      FactoryConfigSource config, TicketSync sync, ISecretProvider secrets, CancellationToken ct) =>
     {
       var o = options.Value;
       var loaded = await config.LoadAsync(ct);
@@ -32,7 +34,8 @@ internal static class FactoryEndpoints
         loaded.Problems.Select(p => p.ToString()).ToList(),
         loaded.Config?.RunTypes.Keys.ToList() ?? [],
         loaded.Config?.Budgets.Night,
-        sync.Last);
+        sync.Last,
+        secrets is GhCliSecretProvider gh ? gh.LastSource ?? "gh (not asked yet)" : null);
     });
 
     api.MapGet("/audit", async (int? limit, IAuditLog audit, CancellationToken ct) =>
