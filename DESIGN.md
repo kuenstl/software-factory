@@ -177,7 +177,7 @@ This system replaces the earlier print-style Künstl look. Confirmed rejections 
 A grey-green neutral family with a single deep green accent and a single red for problems; the dark theme swaps every role, not just the canvas.
 
 ### Primary
-- **Künstl Green** (green): the brand accent. Fills primary buttons, the current page's stage chip, a non-zero count on the active nav item, the factory mark's tile and the Demo mode dot. In light mode it is also the accent text colour (links, active nav label, filled states, row-action labels).
+- **Künstl Green** (green): the brand accent. Fills primary buttons, the current page's stage chip, a non-zero count on the active nav item, the factory mark's tile and the Demo mode label. In light mode it is also the accent text colour (links, active nav label, filled states, row-action labels).
 - **Deep Künstl Green** (green-deep): hover for filled green controls only.
 - **Green Wash** (accent-soft): the soft fill behind the active nav item, inbox stage chips, row-action buttons, the Demo mode pill and text selection.
 - **Signal Green** (focus): the 2px focus outline. In the dark theme this role becomes the pale mint (dark-accent-text), and the filled accent lightens to dark-accent so it holds contrast on near-black.
@@ -226,11 +226,11 @@ A grey-green neutral family with a single deep green accent and a single red for
 
 ## Layout
 
-A two-column shell: a sticky 15rem sidebar (brand, Needs you, a "Workflow" group with the four stages, a "Factory" group with Metrics, Health & settings, Audit log and Getting started, then a foot with the Demo mode pill and the signed-in user) beside one working column capped at 72rem. The column pads 40px at the top, clamp(16px, 4vw, 48px) at the sides and 64px at the bottom, and stacks its blocks 32px apart; within a section, heading and panel sit 14px apart. Every page opens with the same head: headline (plus tally) and a one-line lead.
+A two-column shell: a sticky 15rem sidebar (brand, Needs you, a "Workflow" group with the four stages, a "Factory" group with Metrics, Health & settings, Audit log and Getting started, then a foot with the Demo mode card and one line with the signed-in user and the live state) beside one working column capped at 72rem. The column pads 40px at the top, clamp(16px, 4vw, 48px) at the sides and 64px at the bottom, and stacks its blocks 32px apart; within a section, heading and panel sit 14px apart. Every page opens with the same head: headline (plus tally) and a one-line lead.
 
 Spacing runs on a 4px base, mostly 8 / 12 / 16 with 32 between sections. Rows in panels pad 14px vertically and 16-18px horizontally; table cells pad 12px by 16px with 18px at the outer edges so content lines up with the inbox.
 
-At 860px and below the sidebar becomes a sticky top bar: brand and Demo pill on one line, the nav as a horizontally scrolling row of 40px pills that fades out at the right edge, group labels and user name hidden. The column pads 24px top and 16px sides (respecting safe-area insets) and stacks 24px apart. Inbox rows put the action under the text; tables marked as stacking become one block per row, key on the left and labelled values beneath.
+At 860px and below the sidebar becomes a sticky top bar: brand and the Demo card, folded into a pill ("Demo mode" and, in the desktop app, "Switch to real mode →"), on one line, the nav as a horizontally scrolling row of 40px pills that fades out at the right edge, group labels, the card's note, user name and live state hidden. The column pads 24px top and 16px sides (respecting safe-area insets) and stacks 24px apart. Inbox rows put the action under the text; tables marked as stacking become one block per row, key on the left and labelled values beneath.
 
 ## Elevation & Depth
 
@@ -245,7 +245,7 @@ Nearly flat. There is one raised layer: panels on the canvas. Depth is carried b
 
 ## Shapes
 
-Gently rounded, never pill-shaped containers. Three radii plus a pill: 6px for small marks (stage chips, the focus outline), 8px for controls (buttons, nav items), 12px for every panel (inbox, table wrapper, notice, empty state, problems list, dialog). Pills (999px) are reserved for counts, tallies and the Demo mode badge. Dots are circles: 8px state dots and 7px mode dot. Borders are always 1px hairlines; the only 2px line is the focus outline. Hollow marks (zero-state dots, stage chips in the nav) are drawn with an inset 1-1.5px ring rather than a border so they do not shift layout.
+Gently rounded, never pill-shaped containers. Three radii plus a pill: 6px for small marks (stage chips, the focus outline), 8px for controls (buttons, nav items), 12px for every panel (inbox, table wrapper, notice, empty state, problems list, dialog). Pills (999px) are reserved for counts, tallies and the folded Demo card on narrow screens. Dots are circles: 8px state dots, and nothing else carries a dot. Borders are always 1px hairlines; the only 2px line is the focus outline. Hollow marks (zero-state dots, stage chips in the nav) are drawn with an inset 1-1.5px ring rather than a border so they do not shift layout.
 
 ## Components
 
@@ -261,7 +261,7 @@ Quiet, compact, directional: every button ends in a small chevron that nudges 2p
 - **Stage chip:** a 28px rounded square (6px) holding the stage numeral I-IV (or "!" for configuration). In the inbox it is Green Wash with green numeral; in a configuration row it fills Problem Red. In the nav it shrinks to 22px, goes hollow (Strong Hairline ring, Slate numeral) and fills solid green on the current page.
 - **Count:** a 13px tabular-figure pill on a 9% ink tint; zero counts drop the fill and turn Faint Slate. Green only on the active nav item.
 - **Tally:** a 14px Slate pill with a hairline border on white, beside headlines and section titles ("4 open", "4 tickets").
-- **Mode badge:** Green Wash pill with a green dot and the words "Demo mode".
+- **Demo card:** in the sidebar foot, one Green Wash block (8px radius): "Demo mode" in green 14px/600, a Slate 13px note ("Fake tracker, repo and CI"), and in the desktop app "Switch to real mode →" as a green 14px/600 text button at least 28px tall, no underline. No dot: a dot means a state (the live stream), never the mode. Below it, one Slate line: the user name in Ink 600 at the left, the live state dot and word at the right.
 
 ### Cards / Containers
 - **Corner Style:** 12px.
