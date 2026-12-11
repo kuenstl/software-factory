@@ -85,7 +85,7 @@ one UI (`ui/`), orthogonal to `Factory:Mode=Demo|…`.
    `desktop/scripts/build-backend.mjs`, with its files as resources. The app starts it
    detached when `/healthz` does not answer, opens the UI with the token of this start, and
    keeps a tray with "Open", "Stop backend" and "Quit"; closing the window asks "Hide" or
-   "Quit" (ADR-0063); `desktop.json` with `serverUrl` shows a team server instead. See "Building the desktop app" below.
+   "Quit" (ADR-0065); `desktop.json` with `serverUrl` shows a team server instead. See "Building the desktop app" below.
 5. **Setup.** NSIS per-user installer (Windows) and .deb and AppImage (Ubuntu) from
    `npm run build` in `desktop/` (done with phase 4); first-run wizard (git, mode, tokens, night window, logon task via `schtasks`);
    `deploy/windows-server/install.ps1` and `uninstall.ps1` and `docs/setup-windows-server.md`
@@ -119,7 +119,7 @@ To use a team server (REQ-018) instead of a backend on this PC, write
 `{ "serverUrl": "https://factory.example.com" }` into `desktop.json` and open the app again.
 On GNOME the tray icon needs the AppIndicator extension.
 
-Closing the window asks (REQ-017 AC9, ADR-0063):
+Closing the window asks (REQ-017 AC9, ADR-0065):
 
 - **Hide** hides the window; the app stays in the tray (Windows: the notification area) and the
   backend keeps running, so the night's runs go on. Start the app again to open the window; that

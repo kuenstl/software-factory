@@ -21,6 +21,14 @@ Feature: Metrics
     And the A/B comparison of ACME-101 names v2 as the better version
     And the A/B comparison of ACME-101 shows 31 changed lines for v1 and 32 for v2
 
+  Scenario: An A/B comparison names the better version only once every run has ended
+    When I start ACME-102 with implement-ticket v2
+    And I start ACME-101 with implement-ticket v1 and v2
+    And the scheduler ticks
+    Then the A/B comparison of ACME-101 names no better version while it waits for 1 run
+    When the scheduler ticks
+    Then the A/B comparison of ACME-101 names v2 as the better version
+
   Scenario: Without ended runs there is nothing to measure
     When I open the metrics page
     Then the metrics page says there is nothing to measure yet

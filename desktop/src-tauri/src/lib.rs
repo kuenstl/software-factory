@@ -2,7 +2,7 @@
 //! none runs, shows the UI in a window, and keeps a tray icon with "Open", "Set up…", "Stop backend"
 //! and "Quit". Closing the window asks "Hide" (the app stays in the tray and the backend runs on for
 //! the night) or "Quit" (the backend stops and the app exits, as the tray's "Quit" does; AC9,
-//! ADR-0063); the wizard's window closes without asking. On the first start, from "Set up…" and
+//! ADR-0065); the wizard's window closes without asking. On the first start, from "Set up…" and
 //! from the UI's "Switch to real mode", it shows the first-run wizard instead (REQ-017 AC5,
 //! ADR-0054, ADR-0057).
 
@@ -41,7 +41,7 @@ pub fn run() {
     tauri::Builder::default()
         // A second start of the app opens the first one's window instead (AC8 for the app).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open(app)))
-        // Used from Rust only: no capability grants its commands to a page (ADR-0063).
+        // Used from Rust only: no capability grants its commands to a page (ADR-0065).
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {

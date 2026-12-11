@@ -102,11 +102,13 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
-  public void Startup_WhenInDemoMode_ShouldCreateTheDatabaseInTheDataDirectory()
+  public void Startup_WhenInDemoMode_ShouldCreateTheDatabaseInTheDemoFolderOfTheDataDirectory()
   {
     _ = app.Services; // starts the host
 
-    Assert.True(File.Exists(Path.Combine(app.DataDirectory, "factory.db")));
+    // REQ-001 AC7: apart from real mode's factory.db.
+    Assert.True(File.Exists(Path.Combine(app.DataDirectory, "demo", "factory.db")));
+    Assert.False(File.Exists(Path.Combine(app.DataDirectory, "factory.db")));
   }
 
   private async Task<T> GetAsync<T>(string path) => (await app.CreateClient().GetFromJsonAsync<T>(path, WebApiSteps.Json))!;

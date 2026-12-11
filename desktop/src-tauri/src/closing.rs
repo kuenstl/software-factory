@@ -1,4 +1,4 @@
-//! Closing the factory's window asks "Hide" or "Quit" (REQ-017 AC9, ADR-0063). Only the choice and
+//! Closing the factory's window asks "Hide" or "Quit" (REQ-017 AC9, ADR-0065). Only the choice and
 //! the dialog's text live here; `lib.rs` shows the dialog and acts on the choice.
 
 use tauri_plugin_dialog::MessageDialogResult;

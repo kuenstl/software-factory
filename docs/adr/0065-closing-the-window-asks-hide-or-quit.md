@@ -1,4 +1,4 @@
-# ADR-0063: Closing the window asks Hide or Quit
+# ADR-0065: Closing the window asks Hide or Quit
 
 - **Status:** Accepted
 - **Date:** 2026-12-11

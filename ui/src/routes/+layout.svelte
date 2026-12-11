@@ -65,14 +65,19 @@
     </nav>
     <div class="sidebar-foot">
       {#if data.me?.mode === 'Demo'}
-        <span class="mode" title="The issue tracker, source control and build server are in-memory fakes">Demo mode</span>
-      {/if}
-      {#if offersRealMode(data.me?.mode, app)}
-        <button type="button" class="switch-mode" id="switch-mode" onclick={() => app?.openSetup()}>Switch to real mode</button>
+        <div class="demo">
+          <span class="mode">Demo mode</span>
+          <span class="demo-note">Fake tracker, repo and CI</span>
+          {#if offersRealMode(data.me?.mode, app)}
+            <button type="button" class="switch-mode" id="switch-mode" onclick={() => app?.openSetup()}>Switch to real mode <span aria-hidden="true">→</span></button>
+          {/if}
+        </div>
       {/if}
       {#if data.me}
-        <span class="live state" class:filled={live === 'live'} id="live" role="status">{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</span>
-        <span class="user">Signed in as <strong>{data.me.user}</strong></span>
+        <p class="presence">
+          <span class="user" title="Signed in as {data.me.user}"><span class="sr-only">Signed in as </span><strong>{data.me.user}</strong></span>
+          <span class="live state" class:filled={live === 'live'} id="live" role="status">{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</span>
+        </p>
       {/if}
     </div>
   </aside>

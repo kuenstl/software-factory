@@ -37,7 +37,9 @@ public static partial class FactoryServiceCollectionExtensions
 
     var dataDirectory = Path.GetFullPath(options.DataDirectory, contentRoot);
     Directory.CreateDirectory(dataDirectory);
-    AddPersistence(services, configuration, options, dataDirectory);
+    var workDirectory = WorkDirectory(dataDirectory, options.Mode);
+    Directory.CreateDirectory(workDirectory);
+    AddPersistence(services, configuration, options, dataDirectory, workDirectory);
 
     // Factory configuration and context bundles (REQ-010, REQ-011).
     services.AddSingleton<IConfigVersionSource, GitConfigVersionSource>();
@@ -54,7 +56,7 @@ public static partial class FactoryServiceCollectionExtensions
     var mirrorFolder = new SourceMirrorFolder(Path.Combine(dataDirectory, "mirror"));
     services.AddSingleton(mirrorFolder);
     var sourceRepository = options.Mode == FactoryMode.Demo ? Path.GetFullPath(options.SourceRepository, contentRoot) : mirrorFolder.Path;
-    services.AddSingleton(new BundleStore(Path.Combine(dataDirectory, "bundles")));
+    services.AddSingleton(new BundleStore(Path.Combine(workDirectory, "bundles")));
     services.AddSingleton<BundleLinks>();
 
     AddNight(services, sourceRepository, mirrorFolder);
@@ -62,9 +64,17 @@ public static partial class FactoryServiceCollectionExtensions
     return services;
   }
 
-  private static void AddPersistence(IServiceCollection services, IConfiguration configuration, FactoryOptions options, string dataDirectory)
+  /// <summary>
+  /// Where the mode keeps its database and its context bundles (REQ-001 AC7, ADR-0064): demo mode in
+  /// <c>&lt;DataDirectory&gt;/demo</c>, so real mode never shows the demo's tickets, runs or audit entries;
+  /// real mode in the data folder itself, where it always was. Tokens, settings and the mirror stay shared.
+  /// </summary>
+  public static string WorkDirectory(string dataDirectory, FactoryMode mode) =>
+    mode == FactoryMode.Demo ? Path.Combine(dataDirectory, "demo") : dataDirectory;
+
+  private static void AddPersistence(IServiceCollection services, IConfiguration configuration, FactoryOptions options, string dataDirectory, string workDirectory)
   {
-    var database = Path.Combine(dataDirectory, "factory.db");
+    var database = Path.Combine(workDirectory, "factory.db");
     // Every save is announced to the open pages (REQ-030, ADR-0032).
     services.AddSingleton<ChangeFeed>();
     services.AddSingleton<ChangeFeedInterceptor>();

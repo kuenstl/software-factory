@@ -56,7 +56,7 @@ when they differ (QUAL-008).
 | [ADR-0035](../../adr/0035-neutral-names-and-github-actions-build-server.md) | Vendor-neutral names, and GitHub Actions as a build server | Accepted | 2026-12-09 |
 | [ADR-0036](../../adr/0036-open-source-under-the-mit-license.md) | Open source under the MIT License | Accepted | 2026-12-09 |
 | [ADR-0037](../../adr/0037-server-hosting-details.md) | Server hosting signs in with Negotiate and an AD role, on one HTTPS endpoint | Accepted | 2026-12-09 |
-| [ADR-0038](../../adr/0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted; closing the window and "Quit" superseded by ADR-0063 | 2026-12-09 |
+| [ADR-0038](../../adr/0038-desktop-app-starts-the-backend-detached.md) | The desktop app starts the backend detached and shows it in a plain webview | Accepted; closing the window and "Quit" superseded by ADR-0065 | 2026-12-09 |
 | [ADR-0039](../../adr/0039-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted | 2026-12-09 |
 | [ADR-0040](../../adr/0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted; the impact files from refinement superseded by ADR-0048; starting runs by hand superseded by ADR-0051 | 2026-12-09 |
 | [ADR-0041](../../adr/0041-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted | 2026-12-09 |
@@ -81,5 +81,7 @@ when they differ (QUAL-008).
 | [ADR-0060](../../adr/0060-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted | 2026-12-11 |
 | [ADR-0061](../../adr/0061-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted | 2026-12-11 |
 | [ADR-0062](../../adr/0062-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted | 2026-12-11 |
-| [ADR-0063](../../adr/0063-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Accepted | 2026-12-11 |
+| [ADR-0063](../../adr/0063-ci-fix-runs-add-a-commit-to-the-factory-s-own-pull-request.md) | CI fix runs add a commit to the factory's own pull request | Proposed | 2026-12-11 |
+| [ADR-0064](../../adr/0064-demo-mode-keeps-its-own-database.md) | Demo mode keeps its own database | Accepted | 2026-12-11 |
+| [ADR-0065](../../adr/0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Accepted | 2026-12-11 |
 <!-- END generated: adrLog -->

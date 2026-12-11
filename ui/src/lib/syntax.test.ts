@@ -231,6 +231,33 @@ describe('Markdown specs', () => {
   });
 });
 
+describe('GitHub issue bodies as Markdown (REQ-039 AC11)', () => {
+  const md = languageOf('issue.md');
+
+  it('tokenizeLine_WhenGivenATableRow_ShouldMarkThePipesAndKeepTheCells', () => {
+    expect(kinds(tokenizeLine('| Mon–Thu | 08–17 | Away | base − 2 °C |', md).tokens)).toEqual([
+      ['comment', '|'],
+      ['comment', '|'],
+      ['comment', '|'],
+      ['comment', '|'],
+      ['comment', '|']
+    ]);
+  });
+
+  it('tokenizeLine_WhenGivenATableRule_ShouldMarkTheWholeLine', () => {
+    expect(tokenizeLine('| --- | :---: | ---: |', md).tokens).toEqual([{ text: '| --- | :---: | ---: |', kind: 'comment' }]);
+  });
+
+  it('tokenizeLine_WhenGivenBoldText_ShouldMarkItAndNotAListMarker', () => {
+    expect(kinds(tokenizeLine('**Behaviour must not change.** This is a refactoring.', md).tokens)).toEqual([['key', '**Behaviour must not change.**']]);
+    expect(kinds(tokenizeLine('* an item', md).tokens)).toEqual([['tag', '* ']]);
+  });
+
+  it('tokenizeLine_WhenAPipeIsInsideProse_ShouldKeepItPlain', () => {
+    expect(kinds(tokenizeLine('either a | b', md).tokens)).toEqual([]);
+  });
+});
+
 describe('third review findings on the tokenizer', () => {
   const md = languageOf('spec.md');
 

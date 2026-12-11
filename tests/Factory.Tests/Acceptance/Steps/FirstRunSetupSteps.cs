@@ -72,7 +72,14 @@ public sealed class FirstRunSetupSteps : IDisposable
   public Task WhenTheWizardStoresTheToken(string name, string value) => _machine.StoreSecretAsync(name, value);
 
   [When("the desktop backend starts with that data folder")]
-  public void WhenTheDesktopBackendStarts()
+  public void WhenTheDesktopBackendStarts() => Start("00:00:00.05");
+
+  // The demo's fake Jira answers at once, so its tickets are synced before the first request.
+  [When("the desktop backend starts in demo mode with that data folder")]
+  public void WhenTheDesktopBackendStartsInDemoMode() => Start("00:00:30");
+
+  // A real system that is not there must not hold up the start.
+  private void Start(string syncTimeout)
   {
     // Only what the desktop app passes as arguments: the mode and the systems come from settings.json.
     _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
@@ -82,9 +89,32 @@ public sealed class FirstRunSetupSteps : IDisposable
       b.UseSetting("Factory:DataDirectory", _machine.DataDirectory);
       b.UseSetting("Factory:StateDirectory", _state.Path);
       b.UseSetting("Factory:SchedulerEnabled", "false");
-      b.UseSetting("Factory:StartupSyncTimeout", "00:00:00.05");
+      b.UseSetting("Factory:StartupSyncTimeout", syncTimeout);
       b.UseEnvironment("Development");
     });
+  }
+
+  [When("the desktop backend stops")]
+  public void WhenTheDesktopBackendStops()
+  {
+    _app?.Dispose();
+    _app = null;
+    // SQLite pools its connections; the next backend must find the files free, as after a real stop.
+    Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+  }
+
+  [Then("the overview lists the ticket {string}")]
+  public async Task ThenTheOverviewListsTheTicket(string key) =>
+    Assert.Contains(key, (await OverviewAsync()).Tickets.Select(t => t.Key));
+
+  [Then("the overview lists no ticket")]
+  public async Task ThenTheOverviewListsNoTicket() => Assert.Empty((await OverviewAsync()).Tickets);
+
+  private async Task<OverviewDto> OverviewAsync()
+  {
+    var client = _app!.CreateClient();
+    client.DefaultRequestHeaders.Authorization = new("Bearer", _app.Services.GetRequiredService<DesktopSession>().Token);
+    return (await client.GetFromJsonAsync<OverviewDto>("/api/overview", WebApiSteps.Json))!;
   }
 
   [Then("real mode is not ready")]
