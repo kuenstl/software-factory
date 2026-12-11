@@ -171,6 +171,36 @@ public class RefinementConversationTests
   }
 
   [Fact]
+  public void SendBack_WhenADraftIsSentBack_ShouldReturnToTheRulesAndKeepTheIdeaAndTheReason()
+  {
+    var r = AnsweredUpTo(RefinementStep.Done);
+    r.State = RefinementState.Drafted;
+    r.Spec = "spec";
+
+    RefinementConversation.SendBack(r, "  A holiday rule is missing. ", Now);
+
+    Assert.Equal((RefinementStep.Rules, RefinementState.Grilling, "Night mode", 0, ""), (r.Step, r.State, r.Answers.Idea, r.Answers.Rules.Count, r.Spec));
+    Assert.Equal(["A holiday rule is missing."], r.Answers.SentBack);
+    Assert.Equal("Sent the draft back: A holiday rule is missing.", r.Messages[^1].Text);
+  }
+
+  [Fact]
+  public void SendBack_WhenNotADraft_ShouldRefuse() =>
+    Assert.Throws<InvalidOperationException>(() => RefinementConversation.SendBack(AnsweredUpTo(RefinementStep.Rules), "why", Now));
+
+  [Fact]
+  public void Restart_WhenSentBackBefore_ShouldForgetTheReasons()
+  {
+    var r = AnsweredUpTo(RefinementStep.Done);
+    r.State = RefinementState.Drafted;
+    RefinementConversation.SendBack(r, "why", Now);
+
+    RefinementConversation.Restart(r);
+
+    Assert.Empty(r.Answers.SentBack);
+  }
+
+  [Fact]
   public void Restart_WhenApproved_ShouldRefuse()
   {
     var r = New();

@@ -11,7 +11,7 @@ Feature: Bug-fix runs
     Given ACME-107 is refined and planned
     When I start ACME-107 with fix-bug v1
     And the scheduler ticks
-    Then the run succeeded with 1 of 1 hidden scenarios passed
+    Then the run succeeded with 2 of 2 hidden scenarios passed
     And 1 hidden scenario reproduced the bug on the base commit
     And Bitbucket has a pull request "ACME-107: The energy screen shows NaN before any heating hours are recorded (run 1)" from factory/ACME-107-1
     And the pull request description reports the fail-to-pass check

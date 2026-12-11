@@ -15,10 +15,11 @@ Feature: Metrics
     And the scheduler ticks
     And I open the metrics page
     Then 2 of 3 ended runs finished without help
-    And the hidden scenarios passed 1 of 2
+    And the hidden scenarios passed 3 of 4
     And the gate "Patch guard" passed 2 of 3
     And the tokens per pull request are all tokens divided by 2 pull requests
     And the A/B comparison of ACME-101 names v2 as the better version
+    And the A/B comparison of ACME-101 shows 31 changed lines for v1 and 32 for v2
 
   Scenario: Without ended runs there is nothing to measure
     When I open the metrics page

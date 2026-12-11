@@ -60,6 +60,9 @@ public class RunResult
   /// <summary>Reasons the patch guard rejected or flagged the patch.</summary>
   public List<string> GuardFindings { get; set; } = [];
 
+  /// <summary>Files the patch changed that the approved plan does not list (REQ-006 AC8).</summary>
+  public List<string> UnplannedFiles { get; set; } = [];
+
   /// <summary>The pushed branch, e.g. <c>factory/ACME-101-7</c>.</summary>
   public string? Branch { get; set; }
 

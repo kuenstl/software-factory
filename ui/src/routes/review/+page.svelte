@@ -10,6 +10,7 @@
   import { base } from '#lib/paths.ts';
   import { pageHref } from '#lib/routes.ts';
   import { hunkTop, nextOpen, UNPLACED, type Cursor, type Spot } from '#lib/review-nav.ts';
+  import { byConfidence } from '#lib/review-confidence.ts';
   import { compareRuns, foldableRepeats, groupByTicket, repeats, splitPath, type TicketGroup } from '#lib/review-groups.ts';
   import { browserStore, loadLayout, loadMarks, saveLayout, saveMarks, type Layout } from '#lib/review-marks.ts';
   import { chosenPullRequest, pullRequestHref } from '#lib/review-select.ts';
@@ -17,8 +18,11 @@
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
+  /** Open low-confidence findings stay hidden until asked for (REQ-007 AC14). */
+  let showLow = $state(false);
+  const shown = $derived(byConfidence(data.board, showLow));
   /** The board in list order: the runs of one ticket together (REQ-026 AC10). */
-  const groups = $derived(groupByTicket(data.board));
+  const groups = $derived(groupByTicket(shown.board));
   const board = $derived(groups.flatMap((g) => g.entries));
 
   // ---- One pull request at a time (REQ-026 AC14, ADR-0047) ----
@@ -288,6 +292,12 @@
       <button class="button quiet" class:chosen={layout === 'unified'} aria-pressed={layout === 'unified'} onclick={() => setLayout('unified')}>Unified</button>
       <button class="button quiet" class:chosen={layout === 'split'} aria-pressed={layout === 'split'} onclick={() => setLayout('split')}>Side by side</button>
     </div>
+    {#if shown.hidden > 0}
+      <label class="low-confidence">
+        <input type="checkbox" bind:checked={showLow} />
+        Show {plural(shown.hidden, 'low-confidence finding')}
+      </label>
+    {/if}
     <details class="shortcuts">
       <summary>Keyboard shortcuts</summary>
       <dl>

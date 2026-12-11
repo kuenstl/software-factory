@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from '#lib/components/Icon.svelte';
-  import { countRuns, plural, runProblems, runStateClass, scenarioScore, testResult, thousands } from '#lib/format.ts';
+  import { countRuns, outsidePlan, plural, runProblems, runStateClass, scenarioScore, testResult, thousands } from '#lib/format.ts';
   import { pageHref } from '#lib/routes.ts';
   import { base } from '#lib/paths.ts';
   import type { PageData } from './$types';
@@ -82,6 +82,16 @@
               <td class="checks" data-label="Checks">
                 {row.scenariosTotal ? `${scenarioScore(row)} hidden scenarios` : '–'}
                 {#if row.verified}<span class="detail">Tests {testResult(row)}</span>{/if}
+                {#if row.unplannedFiles.length > 0}
+                  <details class="run-problems unplanned-files">
+                    <summary><span class="detail">{outsidePlan(row)}</span><span class="toggle">Files</span></summary>
+                    <ul>
+                      {#each row.unplannedFiles as file (file)}
+                        <li class="mono">{file}</li>
+                      {/each}
+                    </ul>
+                  </details>
+                {/if}
               </td>
               <td class="num" data-label="Tokens">
                 {row.tokens === null ? '–' : thousands(row.tokens)}

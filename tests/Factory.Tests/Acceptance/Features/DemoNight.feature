@@ -46,11 +46,25 @@ Feature: A night of the factory
   Scenario: A good run becomes a pull request, linked in Jira, with its scenario score
     When I start ACME-101 with implement-ticket v2
     And the scheduler ticks
-    Then the run succeeded with 1 of 1 hidden scenarios passed
+    Then the run succeeded with 2 of 2 hidden scenarios passed
     And Bitbucket has a pull request "ACME-101: Night mode lowers the target temperature (run 1)" from factory/ACME-101-1
     And the pull request description holds the run report
     And Jira has a comment on ACME-101 linking the pull request
     And the audit log records the push, the pull request and the Jira comment by "factory"
+
+  @REQ-006
+  Scenario: A patch that changes a file the plan does not list names it
+    Given the approved plan of ACME-101 lists only src/Acme.Thermostat/Thermostat.cs
+    When I start ACME-101 with implement-ticket v2
+    And the scheduler ticks
+    Then the Implementation page shows 1 file outside the plan for the run: tests/Acme.Thermostat.Tests/ThermostatTests.cs
+    And the pull request description names tests/Acme.Thermostat.Tests/ThermostatTests.cs as outside the plan
+
+  @REQ-006
+  Scenario: A patch that stays inside its plan names no other file
+    When I start ACME-101 with implement-ticket v2
+    And the scheduler ticks
+    Then the Implementation page shows no file outside the plan for the run
 
   @REQ-012
   Scenario: A patch that skips a test is rejected and nothing is pushed
@@ -67,7 +81,7 @@ Feature: A night of the factory
     And the scheduler ticks
     Then the Implementation page lists 3 runs, newest first
     And it shows the rejected patch of ACME-102 with its reason
-    And it shows the scenario scores 0 of 1 for v1 and 1 of 1 for v2
+    And it shows the scenario scores 1 of 2 for v1 and 2 of 2 for v2
     And the v1 run is categorised "missing tests"
     And every finished run of ACME-101 shows it finished, its steps, its duration and its tokens out of 400000
     And the rejected run of ACME-102 shows it was rejected by the patch guard

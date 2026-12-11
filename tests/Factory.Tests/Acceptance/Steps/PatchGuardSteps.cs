@@ -29,6 +29,9 @@ public sealed class PatchGuardSteps : IDisposable
   [Given("a patch that creates a symbolic link")]
   public void GivenALink() => _patch = "diff --git a/src/Leak.cs b/src/Leak.cs\nnew file mode 120000\nindex 0000000..1111111\n--- /dev/null\n+++ b/src/Leak.cs\n@@ -0,0 +1 @@\n+/etc/passwd\n";
 
+  [Given("a patch that adds Thread.Sleep to a test")]
+  public void GivenAWait() => _patch = Diff(TestFile, ["Thread.Sleep(500);"]);
+
   [Given(@"^a patch that switches the tests off in (\S+)$")]
   public void GivenATestSwitch(string project) => _patch = Diff(project, ["<IsTestProject>false</IsTestProject>"]);
 
@@ -45,6 +48,13 @@ public sealed class PatchGuardSteps : IDisposable
     Assert.True(_result!.Rejected);
     Assert.Contains(_result.Findings, f => f.Severity == GuardSeverity.Reject && f.Reason.Contains(reason, StringComparison.Ordinal));
   }
+
+  [Then("the patch is flagged because it {string}")]
+  public void ThenFlagged(string reason) =>
+    Assert.Contains(_result!.Findings, f => f.Severity == GuardSeverity.Flag && f.Reason.Contains(reason, StringComparison.Ordinal));
+
+  [Then("the patch is not rejected")]
+  public void ThenNotRejected() => Assert.False(_result!.Rejected);
 
   [Then("the patch guard finds nothing")]
   public void ThenNothing() => Assert.Empty(_result!.Findings);

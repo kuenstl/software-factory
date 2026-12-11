@@ -115,6 +115,10 @@ export interface ReportRow {
   duration: string | null;
   /** The run type's token limit as factory/ sets it now; null without one. */
   tokenBudget: number | null;
+  /** Files the patch changed that the approved plan does not list (REQ-006 AC8). */
+  unplannedFiles: string[];
+  /** The diff size: lines the patch adds and removes (REQ-035 AC6); null without a result. */
+  changedLines: number | null;
 }
 
 /** The runs of one experiment group side by side (REQ-035 AC6). */
@@ -269,6 +273,26 @@ export interface Refinement {
   newFeature: boolean;
   /** Extra context for the agent (REQ-037), without its content. */
   context: ContextItem[];
+  /** Behaviour must not change: the hidden scenarios must already pass (REQ-002 AC22). */
+  refactoring: boolean;
+  /** The last check against today's code; null until someone runs it (ADR-0050). */
+  scenarioCheck: ScenarioCheck | null;
+}
+
+/** The draft's hidden scenarios on today's code (REQ-002 AC22). */
+export interface ScenarioCheck {
+  commit: string;
+  at: string;
+  /** False when the hidden scenarios changed since the check. */
+  current: boolean;
+  outcomes: ScenarioCheckOutcome[];
+}
+
+export interface ScenarioCheckOutcome {
+  feature: string;
+  scenario: string;
+  result: 'fails' | 'unbound' | 'passes';
+  message: string;
 }
 
 /** A grilling question; an empty answer marks it open (REQ-002 AC16-AC20). */
@@ -440,6 +464,9 @@ export interface PlanRunsResponse {
 
 export type RiskTier = 'Low' | 'Medium' | 'High';
 export type FindingSeverity = 'Info' | 'Minor' | 'Major' | 'Critical';
+
+/** How sure the reviewer is of a finding (REQ-007 AC14). */
+export type FindingConfidence = 'Low' | 'Medium' | 'High';
 export type FindingStatus = 'Open' | 'Accepted' | 'Dismissed' | 'Posted';
 
 /** An open factory pull request on the review board; `review` is null until it was reviewed. */
@@ -487,4 +514,6 @@ export interface Finding {
   reason: string;
   category: string;
   status: FindingStatus;
+  /** The lower of the two reviewer passes' confidences. */
+  confidence: FindingConfidence;
 }

@@ -206,7 +206,7 @@ public static class RefinementDraft
   public static IReadOnlyList<ReadyCheck> DefinitionOfReady(Domain.Refinement refinement)
   {
     var rules = refinement.Answers.Rules;
-    return
+    List<ReadyCheck> checks =
     [
         new ReadyCheck("Why it matters is written", refinement.Answers.Why.Trim().Length > 0),
             new ReadyCheck("At least one rule", rules.Count > 0),
@@ -215,6 +215,13 @@ public static class RefinementDraft
             new ReadyCheck("Every rule is written in EARS", rules.Count > 0 && rules.All(r => EarsRequirement.Parse(r.Requirement) is not null)),
             new ReadyCheck("Every rule keeps a visible example", rules.Count > 0 && rules.All(r => r.Examples.Where((_, i) => !r.Hidden.Contains(i)).Any())),
         ];
+    // Only a check someone ran asks more (REQ-002 AC22, ADR-0050).
+    if (ScenarioChecks.Ready(refinement) is { } againstToday)
+    {
+      checks.Add(againstToday);
+    }
+
+    return checks;
   }
 
   /// <summary>The Jira comment written on approval: the spec, the visible feature files and the sub-tasks, never a hidden scenario.</summary>

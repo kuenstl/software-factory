@@ -1,4 +1,4 @@
-# ADR-0049: EARS rules, and visible and hidden feature files
+# ADR-0051: EARS rules, and visible and hidden feature files
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
@@ -51,3 +51,8 @@ from Jira as well. Refinements drafted before this decision miss the EARS check 
 are started over; approved ones keep working (their hidden files stay, they have no visible
 ones). A rule with a single example cannot be hidden, so a ticket whose rules each have one
 example has no holdout until the developer adds a second example.
+
+The check against today's code (ADR-0050) runs the hidden scenarios only. Its stored hash
+covers the hidden set, so hiding or showing an example makes an earlier check stale. The demo
+ticket ACME-101 holds back one example per rule (05:59 by night, 06:00 by day), so the check
+shows one rule that fails today and one that already holds.

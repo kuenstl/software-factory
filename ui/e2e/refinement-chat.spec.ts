@@ -1,4 +1,4 @@
-import type { Route } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 // The refinement chat as a conversation (REQ-002 AC13-AC15).
@@ -6,6 +6,26 @@ import { expect, test } from './fixtures.ts';
 test.describe.configure({ mode: 'serial' });
 
 const messages = '#messages > li';
+
+const write = { 'X-Factory-Request': '1' };
+
+/** Brings ACME-107 to a draft through the API, so a test drives only the draft in the page. */
+async function draftThroughTheApi(page: Page) {
+  let refinement = await (await page.request.post('/api/refinements/ACME-107/start', { headers: write })).json();
+  const fallback: Record<string, string> = {
+    Why: 'Residents see how long they heated, so that they can save energy.',
+    Examples: 'Given a week without heating, when the statistics open, then they show 0 h'
+  };
+  for (let step = 0; step < 20 && refinement.step !== 'Done'; step++) {
+    const path = refinement.round.length > 0 ? 'move-on' : 'reply';
+    const answer = refinement.suggestion || fallback[refinement.step] || 'The statistics show the heating hours per week.';
+    const response = await page.request.post(`/api/refinements/${refinement.id}/${path}`, { headers: write, data: { answer } });
+    expect(response.ok()).toBe(true);
+    refinement = (await response.json()).refinement;
+  }
+
+  expect(refinement.step).toBe('Done');
+}
 
 test('RefinementChat_WhenEnterIsPressed_ShouldSendTheAnswer', async ({ page }) => {
   await page.goto('/refinement/ACME-107');
@@ -33,9 +53,9 @@ test('RefinementChat_WhenShiftEnterIsPressed_ShouldStartANewLine', async ({ page
 test('RefinementChat_WhenTheAnswerIsEmpty_ShouldNotOfferSend', async ({ page }) => {
   await page.goto('/refinement/ACME-107');
   await page.locator('#answer').fill('   ');
-  await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   await page.locator('#answer').fill('Developers see a number, not NaN, on the first day.');
-  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
 });
 
 test('RefinementChat_WhileTheReplyIsPending_ShouldShowTheAnswerAndThatTheAgentThinks', async ({ page }) => {
@@ -130,8 +150,37 @@ test('Draft_WhenAnExampleIsHidden_ShouldMoveItToTheHiddenFeatureFile', async ({ 
 
   await expect(page.locator(`${messages}.you`).last().locator('.tok-keyword').first()).toHaveText('Given');
   await expect(page.locator('#hide-0-1')).toBeChecked();
-  await expect(page.locator('details.scenarios summary')).toContainText('Hidden scenarios (1)');
+  await expect(page.locator('details.scenarios summary')).toContainText('Hidden scenarios (2)');
   await page.locator('#hide-0-1').uncheck();
-  await expect(page.locator('details.scenarios summary')).toContainText('Hidden scenarios (0)');
+  await expect(page.locator('details.scenarios summary')).toContainText('Hidden scenarios (1)');
   await expect(page.locator('#rule-0 .example-state').nth(1)).toHaveText('Visible');
+});
+
+test('SendBack_WhenTheDraftGoesBackWithAReason_ShouldAskForTheRulesAgainAndNameTheReason', async ({ page }) => {
+  // REQ-002 AC21: the draft is reached through the API; only sending it back is done in the page.
+  await draftThroughTheApi(page);
+  await page.goto('/refinement/ACME-107');
+  const sendBack = page.locator('#send-back');
+  await sendBack.click();
+  const dialog = page.getByRole('dialog', { name: 'Send the draft back?' });
+  await expect(dialog.getByRole('button', { name: 'Send back' })).toBeDisabled();
+  await dialog.getByLabel('Why does the draft go back?').fill('A rule for an empty week is missing.');
+  await dialog.getByRole('button', { name: 'Send back' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(`${messages}.you`).last()).toContainText('Sent the draft back: A rule for an empty week is missing.');
+  await expect(page.locator(`${messages}.agent`).last()).toContainText('A rule for an empty week is missing.');
+  await expect(sendBack).toBeHidden();
+});
+
+test('ScenarioCheck_WhenTheDraftIsCheckedAgainstTodaysCode_ShouldListEachScenarioWithTheCommit', async ({ page }) => {
+  // REQ-002 AC22, ADR-0050: ACME-107's empty-week rule fails today, the averaging rule already holds.
+  await draftThroughTheApi(page);
+  await page.goto('/refinement/ACME-107');
+  await page.locator('#check-scenarios').click();
+  const check = page.locator('#scenario-check');
+  await expect(check.locator('li')).not.toHaveCount(0, { timeout: 120_000 });
+  await expect(check).toContainText('Checked on');
+  await expect(check).toContainText('fails today');
+  await expect(check).toContainText('already passes today: guards existing behaviour');
+  await expect(page.locator('#ready')).toContainText("A hidden scenario fails on today's code");
 });

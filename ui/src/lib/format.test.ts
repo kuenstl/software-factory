@@ -3,6 +3,8 @@ import {
   countRuns,
   lines,
   nightName,
+  checkResultText,
+  outsidePlan,
   percent,
   planAction,
   planLabel,
@@ -39,6 +41,8 @@ function row(status: RunStatus, extra: Partial<ReportRow> = {}): ReportRow {
     branch: null,
     guardFindings: [],
     scenarioFailures: [],
+    unplannedFiles: [],
+    changedLines: null,
     stopReason: null,
     steps: null,
     duration: null,
@@ -190,5 +194,32 @@ describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
 
   it('runProblems_WhenEveryCheckPassed_ShouldBeEmpty', () => {
     expect(runProblems(row('Succeeded'))).toBe('');
+  });
+
+  it('outsidePlan_WhenThePatchChangedUnplannedFiles_ShouldCountThem', () => {
+    expect(outsidePlan(row('Succeeded', { unplannedFiles: ['a.cs'] }))).toBe('1 file outside the plan');
+    expect(outsidePlan(row('Succeeded', { unplannedFiles: ['a.cs', 'b.cs'] }))).toBe('2 files outside the plan');
+  });
+
+  it('outsidePlan_WhenThePatchStayedInsideThePlan_ShouldBeEmpty', () => {
+    expect(outsidePlan(row('Succeeded'))).toBe('');
+  });
+});
+
+describe('check against today\'s code (REQ-002 AC22)', () => {
+  const outcome = (result: 'fails' | 'unbound' | 'passes') => ({ feature: 'f', scenario: 's', result, message: '' });
+
+  it('checkResultText_WhenNotARefactoring_ShouldCallAPassingScenarioAGuard', () => {
+    expect(checkResultText(outcome('passes'), false)).toBe('already passes today: guards existing behaviour');
+    expect(checkResultText(outcome('fails'), false)).toBe('fails today');
+  });
+
+  it('checkResultText_WhenARefactoring_ShouldCallAFailingScenarioWrong', () => {
+    expect(checkResultText(outcome('fails'), true)).toBe('fails today: does not describe today’s behaviour');
+    expect(checkResultText(outcome('passes'), true)).toBe('passes today');
+  });
+
+  it('checkResultText_WhenAStepIsUnbound_ShouldSayItChecksNothing', () => {
+    expect(checkResultText(outcome('unbound'), false)).toBe('checks nothing yet: a step has no binding');
   });
 });

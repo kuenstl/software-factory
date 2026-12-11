@@ -57,6 +57,9 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
         "clarifications" in the answers already settles. When nothing is open, propose the step's answer.
         """
       : "Do not ask follow-up questions now; propose the step's answer, built on the clarifications so far.";
+    var sentBack = prompt.Answers.SentBack.Count == 0
+      ? ""
+      : "The developer sent the draft back; \"sentBack\" in the answers says why. Change what those reasons ask for.";
     return $"""
       {prompt.Instructions}
 
@@ -66,6 +69,8 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
       {step}
 
       {grilling}
+
+      {sentBack}
 
       Answers so far (JSON): {answers}
 

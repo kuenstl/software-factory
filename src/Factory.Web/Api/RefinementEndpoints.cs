@@ -62,13 +62,19 @@ internal static class RefinementEndpoints
     group.MapPut("/{id:int}/open-questions/{index:int}", async (int id, int index, OpenQuestionAnswer request, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.ResolveOpenQuestionAsync(id, index, request.Answer ?? "", ct)));
 
+    group.MapPost("/{id:int}/send-back", async (int id, SendBackRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.SendBackAsync(id, request.Reason ?? "", FactoryApi.UserOf(context), ct)));
+
+    group.MapPost("/{id:int}/scenario-check", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.CheckScenariosAsync(id, FactoryApi.UserOf(context), ct)));
+
     group.MapPost("/{id:int}/restart", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.RestartAsync(id, FactoryApi.UserOf(context), ct)));
 
     group.MapPut("/{id:int}/draft", async (int id, DraftRequest request, RefinementService refinements, CancellationToken ct) =>
     {
       var subTasks = request.SubTasks.Select(s => new SubTask { Summary = s.Summary, Description = s.Description }).ToList();
-      return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, subTasks, ct));
+      return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, subTasks, request.Refactoring, ct));
     });
 
     // Visible or hidden (REQ-038 AC4); rule and example count from 0.

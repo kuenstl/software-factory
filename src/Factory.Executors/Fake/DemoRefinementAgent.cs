@@ -22,7 +22,7 @@ public sealed class DemoRefinementAgent : IRefinementAgent
       ["The target is lowered at night: While it is between 22:00 and 05:59, the thermostat shall use a target 3 °C below the set target", "The set target applies by day: While it is between 06:00 and 21:59, the thermostat shall use the set target"],
       [
         ["Given a target of 20 °C, when it is 23:00, then the effective target is 17 °C", "Given a target of 20 °C, when it is 05:59, then the effective target is 17 °C"],
-        ["Given a target of 20 °C, when it is 12:00, then the effective target is 20 °C"],
+        ["Given a target of 20 °C, when it is 12:00, then the effective target is 20 °C", "Given a target of 20 °C, when it is 06:00, then the effective target is 20 °C"],
       ],
       ["src/Acme.Thermostat/Thermostat.cs", "tests/Acme.Thermostat.Tests/ThermostatTests.cs"]),
     ["ACME-102"] = new(
@@ -52,7 +52,7 @@ public sealed class DemoRefinementAgent : IRefinementAgent
       ["An empty history averages to zero: If no heating hours are recorded, then the energy screen shall show an average of 0 hours", "Recorded days are averaged as before: When the energy screen opens, the energy screen shall show the average of the recorded days"],
       [
         ["Given no heating hours are recorded, when the energy screen opens, then the average of the last week is 0 hours", "Given no heating hours are recorded, when the energy screen opens, then the average of the last month is 0 hours"],
-        ["Given 4 hours are recorded on each of 3 days, when the energy screen opens, then the average of the last week is 4 hours"],
+        ["Given 4 hours are recorded on each of 3 days, when the energy screen opens, then the average of the last week is 4 hours", "Given 2 hours are recorded on each of 7 days, when the energy screen opens, then the average of the last week is 2 hours"],
       ],
       ["src/Acme.Thermostat/UsageStatistics.cs", "tests/Acme.Thermostat.Tests/UsageStatisticsTests.cs"]),
   };
@@ -89,7 +89,7 @@ public sealed class DemoRefinementAgent : IRefinementAgent
         "Who benefits from it, and what do they gain? Finish the sentence \"so that …\" in your own words.",
         curated?.Why ?? (newFeature ? $"Residents get \"{ticket.Summary}\" without asking the installer." : "")),
       RefinementStep.Rules => new AgentTurn(
-        "Which rules must hold? One rule per line, as <name>: <EARS sentence>; each becomes a feature file and a sub-task.",
+        SentBack(prompt) + "Which rules must hold? One rule per line, as <name>: <EARS sentence>; each becomes a feature file and a sub-task.",
         curated is not null
           ? string.Join('\n', curated.Rules)
           : newFeature
@@ -105,6 +105,10 @@ public sealed class DemoRefinementAgent : IRefinementAgent
     };
     return Task.FromResult(turn);
   }
+
+  // The demo answers a sent-back draft by naming the latest reason (REQ-002 AC21).
+  private static string SentBack(RefinementPrompt prompt) =>
+    prompt.Answers.SentBack.Count == 0 ? "" : $"You sent the draft back: \"{prompt.Answers.SentBack[^1]}\". ";
 
   private static string Lower(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 

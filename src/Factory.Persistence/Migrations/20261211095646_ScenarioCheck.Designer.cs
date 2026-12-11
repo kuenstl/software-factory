@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Factory.Persistence.Migrations
 {
     [DbContext(typeof(FactoryDbContext))]
-    [Migration("20261211084723_EarsAndVisibleScenarios")]
-    partial class EarsAndVisibleScenarios
+    [Migration("20261211095646_ScenarioCheck")]
+    partial class ScenarioCheck
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -191,6 +191,9 @@ namespace Factory.Persistence.Migrations
                     b.Property<bool>("NewFeature")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("Refactoring")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Spec")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -228,6 +231,10 @@ namespace Factory.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Confidence")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -433,6 +440,10 @@ namespace Factory.Persistence.Migrations
                     b.Property<string>("TrajectoryPath")
                         .HasColumnType("TEXT");
 
+                    b.PrimitiveCollection<string>("UnplannedFiles")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("Verified")
                         .HasColumnType("INTEGER");
 
@@ -607,7 +618,7 @@ namespace Factory.Persistence.Migrations
                                 .HasForeignKey("RefinementId");
                         });
 
-                    b.OwnsMany("Factory.Core.Domain.FeatureFile", "HiddenScenarios", b1 =>
+                    b.OwnsMany("Factory.Core.Domain.HiddenScenario", "HiddenScenarios", b1 =>
                         {
                             b1.Property<int>("RefinementId");
 
@@ -632,31 +643,6 @@ namespace Factory.Persistence.Migrations
                                 .HasForeignKey("RefinementId");
                         });
 
-                    b.OwnsMany("Factory.Core.Domain.FeatureFile", "VisibleScenarios", b1 =>
-                        {
-                            b1.Property<int>("RefinementId");
-
-                            b1.Property<int>("__synthesizedOrdinal")
-                                .ValueGeneratedOnAddOrUpdate();
-
-                            b1.Property<string>("Content")
-                                .IsRequired();
-
-                            b1.Property<string>("FileName")
-                                .IsRequired();
-
-                            b1.HasKey("RefinementId", "__synthesizedOrdinal");
-
-                            b1.ToTable("Refinements");
-
-                            b1
-                                .ToJson("VisibleScenarios")
-                                .HasColumnType("TEXT");
-
-                            b1.WithOwner()
-                                .HasForeignKey("RefinementId");
-                        });
-
                     b.OwnsOne("Factory.Core.Domain.RefinementAnswers", "Answers", b1 =>
                         {
                             b1.Property<int>("RefinementId");
@@ -667,6 +653,9 @@ namespace Factory.Persistence.Migrations
                             b1.Property<int>("Rounds");
 
                             b1.Property<int>("RuleIndex");
+
+                            b1.PrimitiveCollection<string>("SentBack")
+                                .IsRequired();
 
                             b1.Property<string>("Why")
                                 .IsRequired();
@@ -756,13 +745,7 @@ namespace Factory.Persistence.Migrations
                                     b2.PrimitiveCollection<string>("Examples")
                                         .IsRequired();
 
-                                    b2.PrimitiveCollection<string>("Hidden")
-                                        .IsRequired();
-
                                     b2.Property<string>("Name")
-                                        .IsRequired();
-
-                                    b2.Property<string>("Requirement")
                                         .IsRequired();
 
                                     b2.HasKey("RefinementAnswersRefinementId", "__synthesizedOrdinal");
@@ -778,6 +761,60 @@ namespace Factory.Persistence.Migrations
                             b1.Navigation("Round");
 
                             b1.Navigation("Rules");
+                        });
+
+                    b.OwnsOne("Factory.Core.Domain.ScenarioCheck", "ScenarioCheck", b1 =>
+                        {
+                            b1.Property<int>("RefinementId");
+
+                            b1.Property<DateTimeOffset>("At");
+
+                            b1.Property<string>("Commit")
+                                .IsRequired();
+
+                            b1.Property<string>("ScenariosHash")
+                                .IsRequired();
+
+                            b1.HasKey("RefinementId");
+
+                            b1.ToTable("Refinements");
+
+                            b1
+                                .ToJson("ScenarioCheck")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RefinementId");
+
+                            b1.OwnsMany("Factory.Core.Domain.ScenarioCheckOutcome", "Outcomes", b2 =>
+                                {
+                                    b2.Property<int>("ScenarioCheckRefinementId");
+
+                                    b2.Property<int>("__synthesizedOrdinal")
+                                        .ValueGeneratedOnAddOrUpdate();
+
+                                    b2.Property<string>("Feature")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Message")
+                                        .IsRequired();
+
+                                    b2.Property<bool>("Passed");
+
+                                    b2.Property<bool>("Ran");
+
+                                    b2.Property<string>("Scenario")
+                                        .IsRequired();
+
+                                    b2.HasKey("ScenarioCheckRefinementId", "__synthesizedOrdinal");
+
+                                    b2.ToTable("Refinements");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("ScenarioCheckRefinementId");
+                                });
+
+                            b1.Navigation("Outcomes");
                         });
 
                     b.OwnsMany("Factory.Core.Domain.SubTask", "SubTasks", b1 =>
@@ -816,9 +853,9 @@ namespace Factory.Persistence.Migrations
 
                     b.Navigation("Messages");
 
-                    b.Navigation("SubTasks");
+                    b.Navigation("ScenarioCheck");
 
-                    b.Navigation("VisibleScenarios");
+                    b.Navigation("SubTasks");
                 });
 
             modelBuilder.Entity("Factory.Core.Domain.RunResult", b =>

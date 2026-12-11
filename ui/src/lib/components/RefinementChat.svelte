@@ -10,7 +10,7 @@
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
   import Icon from '#lib/components/Icon.svelte';
-  import { refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
+  import { checkResultText, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import type { ContextItem, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
 
@@ -28,6 +28,10 @@
   let answer = $state('');
   let spec = $state('');
   let subTasks = $state<string[]>([]);
+  /** Behaviour must not change (REQ-002 AC22). */
+  let refactoring = $state(false);
+  /** The hidden scenarios are running on today's code (ADR-0050). */
+  let checking = $state(false);
   /** The developer's choice for each question of the open round, by its position (REQ-002 AC16). */
   let choices = $state<Record<number, Choice>>({});
   /** The text of each "Other" answer in the open round, by its position. */
@@ -40,6 +44,9 @@
   let pending = $state<string | null>(null);
   let answerBox = $state<HTMLTextAreaElement>();
   let confirmRestart = $state<HTMLDialogElement>();
+  /** Sending the draft back asks for a reason first (REQ-002 AC21). */
+  let sendBackDialog = $state<HTMLDialogElement>();
+  let sendBackReason = $state('');
   /** The Jira key or GitHub issue typed into the context form (REQ-037). */
   let reference = $state('');
   let contextProblem = $state<string | null>(null);
@@ -115,6 +122,7 @@
     answer = next?.suggestion ?? '';
     spec = next?.spec ?? '';
     subTasks = next?.subTasks.map((s) => s.summary) ?? [];
+    refactoring = next?.refactoring ?? false;
     const round = JSON.stringify(next?.round ?? []);
     if (round !== shownRound) {
       shownRound = round;
@@ -209,6 +217,23 @@
     return write(() => send('POST', `/refinements/${id()}/restart`));
   }
 
+  function askSendBack() {
+    sendBackReason = '';
+    sendBackDialog?.showModal();
+  }
+
+  /** Sends the draft back to the rules step; the reason goes to the agent and the audit log (REQ-002 AC21, ADR-0049). */
+  function sendBack(event: SubmitEvent) {
+    event.preventDefault();
+    const reason = sendBackReason.trim();
+    if (!reason) {
+      return;
+    }
+
+    sendBackDialog?.close();
+    return write(() => send('POST', `/refinements/${id()}/send-back`, { reason }));
+  }
+
   /** Enter sends, Shift+Enter starts a new line; a touch keyboard's Enter always starts a new line (REQ-002 AC14). */
   function keydown(event: KeyboardEvent) {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing || window.matchMedia('(pointer: coarse)').matches) {
@@ -225,7 +250,8 @@
     const current = refinement!;
     return {
       spec,
-      subTasks: subTasks.map((summary, i) => ({ summary, description: current.subTasks[i]?.description ?? '' }))
+      subTasks: subTasks.map((summary, i) => ({ summary, description: current.subTasks[i]?.description ?? '' })),
+      refactoring
     };
   }
 
@@ -247,6 +273,16 @@
       await send('PUT', `/refinements/${id()}/draft`, draft());
       await send('PUT', `/refinements/${id()}/rules/${rule}/examples/${example}`, { hidden });
     });
+
+  /** Runs the hidden scenarios on today's code; the draft is saved first (REQ-002 AC22, ADR-0050). */
+  async function checkScenarios() {
+    checking = true;
+    await write(async () => {
+      await send('PUT', `/refinements/${id()}/draft`, draft());
+      await send('POST', `/refinements/${id()}/scenario-check`);
+    });
+    checking = false;
+  }
   const approve = () =>
     write(async () => {
       await send('PUT', `/refinements/${id()}/draft`, draft());
@@ -507,6 +543,19 @@
       </div>
     </dialog>
 
+    <dialog class="confirm" bind:this={sendBackDialog} aria-labelledby="send-back-heading">
+      <form onsubmit={sendBack}>
+        <h2 id="send-back-heading">Send the draft back?</h2>
+        <p>The agent asks for the rules again and gets your reason. The idea, the why and the decisions stay; the rules, examples and sub-tasks are built again.</p>
+        <label for="send-back-reason">Why does the draft go back?</label>
+        <textarea id="send-back-reason" rows="3" required bind:value={sendBackReason}></textarea>
+        <div class="actions">
+          <button class="button primary" type="submit" disabled={!sendBackReason.trim()}>Send back</button>
+          <button class="button quiet" type="button" onclick={() => sendBackDialog?.close()}>Keep the draft</button>
+        </div>
+      </form>
+    </dialog>
+
     {#if refinement.state !== 'Grilling'}
       <section class="draft" aria-labelledby="draft-heading">
         <div class="section-head">
@@ -534,6 +583,33 @@
               <li class="state" class:filled={check.met} class:bad={!check.met}>{check.label}</li>
             {/each}
           </ul>
+
+          <section class="panel scenario-check" aria-labelledby="scenario-check-heading" id="scenario-check">
+            <h3 id="scenario-check-heading">Today's code</h3>
+            <label class="refactoring">
+              <input type="checkbox" bind:checked={refactoring} disabled={busy} onchange={save} />
+              Behaviour must not change (refactoring)
+            </label>
+            {#if refinement.scenarioCheck}
+              {@const check = refinement.scenarioCheck}
+              <p class="hint">
+                Checked on <span class="mono">{check.commit.slice(0, 10)}</span>{check.current ? '' : ': the hidden scenarios changed since, so it no longer counts'}.
+              </p>
+              <ul>
+                {#each check.outcomes as outcome, i (i)}
+                  <li>
+                    <span class="state" class:filled={outcome.result !== 'unbound'}>{outcome.scenario}</span>
+                    <span class="detail">{checkResultText(outcome, refactoring)}</span>
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing cannot be approved.</p>
+            {/if}
+            <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
+              {checking ? 'Running the hidden scenarios…' : "Check against today's code"}
+            </button>
+          </section>
         {/if}
 
         {#if decisions.length > 0}
@@ -647,6 +723,7 @@
                 >{newFeature ? 'Approve and create in Jira' : 'Approve and write to Jira'}</button
               >
               <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
+              <button class="button quiet" id="send-back" disabled={busy} onclick={askSendBack}>Send back</button>
             </div>
           {/if}
         </div>

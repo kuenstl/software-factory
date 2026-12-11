@@ -27,8 +27,10 @@ Feature: EARS rules and separate feature files
     When I start refining ACME-101
     And I accept every proposal until the draft is ready
     And I show example 2 of rule 1
+    And I show example 2 of rule 2
     Then there is no hidden feature file
     When I hide example 1 of rule 2
+    And I hide example 2 of rule 2
     Then approving is refused because "Every rule keeps a visible example" is missing
 
   Scenario: The bundle of a run carries the visible feature files and no hidden scenario

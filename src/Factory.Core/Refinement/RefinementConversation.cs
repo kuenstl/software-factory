@@ -269,6 +269,34 @@ public static partial class RefinementConversation
   [GeneratedRegex(@"^\s*(?:Q\s*)?(\d+)\s*[.):\-](?:\s+(.*))?$", RegexOptions.IgnoreCase)]
   private static partial Regex NumberedLine();
 
+  /// <summary>
+  /// Sends a draft back to the rules step with the developer's reason (REQ-002 AC21, ADR-0049).
+  /// The idea, the why and the decisions stay; what follows from the rules is built again.
+  /// </summary>
+  public static void SendBack(Domain.Refinement refinement, string reason, DateTimeOffset now)
+  {
+    if (refinement.State != RefinementState.Drafted)
+    {
+      throw new InvalidOperationException("Only a draft can be sent back");
+    }
+
+    var answers = refinement.Answers;
+    answers.SentBack.Add(reason.Trim());
+    answers.Rules = [];
+    answers.RuleIndex = 0;
+    answers.Round = [];
+    answers.Rounds = 0;
+    refinement.State = RefinementState.Grilling;
+    refinement.Step = RefinementStep.Rules;
+    refinement.Suggestion = "";
+    refinement.Spec = "";
+    refinement.VisibleScenarios = [];
+    refinement.HiddenScenarios = [];
+    refinement.SubTasks = [];
+    refinement.ScenarioCheck = null;
+    refinement.Messages.Add(Message(ChatAuthor.User, $"Sent the draft back: {reason.Trim()}", now));
+  }
+
   /// <summary>Back to the first step with nothing answered (REQ-002 AC12).</summary>
   public static void Restart(Domain.Refinement refinement)
   {
@@ -283,9 +311,12 @@ public static partial class RefinementConversation
     refinement.Messages = [];
     refinement.Suggestion = "";
     refinement.Spec = "";
+    refinement.VisibleScenarios = [];
     refinement.HiddenScenarios = [];
     refinement.ImpactFiles = [];
     refinement.SubTasks = [];
+    refinement.ScenarioCheck = null;
+    refinement.Refactoring = false;
   }
 
   private static RefinementStep Next(Domain.Refinement refinement)

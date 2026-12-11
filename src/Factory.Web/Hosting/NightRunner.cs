@@ -217,6 +217,7 @@ public sealed class NightRunner(
       return;
     }
 
+    result.UnplannedFiles = UnplannedFiles.Of(execution.Patch, impactFiles);
     var guard = PatchGuard.Check(execution.Patch, runType);
     result.GuardFindings = guard.Findings.Select(f => f.ToString()).ToList();
     if (guard.Rejected)
@@ -418,6 +419,11 @@ public sealed class NightRunner(
     foreach (var finding in result.GuardFindings)
     {
       text.AppendLine($"- Patch guard: {finding}");
+    }
+
+    if (result.UnplannedFiles.Count > 0)
+    {
+      text.AppendLine($"- Files outside the plan: {result.UnplannedFiles.Count} ({string.Join(", ", result.UnplannedFiles.Select(f => $"`{f}`"))})");
     }
 
     text.AppendLine().AppendLine("### Steps");

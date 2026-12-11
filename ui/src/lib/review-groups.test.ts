@@ -22,6 +22,7 @@ const finding = (id: number, status: FindingStatus): Finding => ({
   severity: 'Major',
   reason: 'r',
   category: 'bug risk',
+  confidence: 'High',
   status
 });
 

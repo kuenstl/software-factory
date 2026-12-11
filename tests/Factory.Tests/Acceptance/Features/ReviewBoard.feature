@@ -30,6 +30,10 @@ Feature: Risk-based review of factory pull requests
     And the v2 pull request has 0 findings kept and 1 dropped
 
   @REQ-007
+  Scenario: A kept finding carries the lower confidence of the two passes
+    Then the v1 pull request shows its spec deviation with high confidence and its missing test with medium confidence
+
+  @REQ-007
   Scenario: The reviewer never sees how the patch was written
     Then every reviewer session got the hunk, its context, the spec section and the acceptance criteria
     And no reviewer session got the run report

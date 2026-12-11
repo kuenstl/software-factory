@@ -17,6 +17,8 @@ public sealed partial class RefinementSteps(DemoContext demo)
   private ReplyOutcome? _outcome;
   private Exception? _error;
   private int _commentsBefore;
+  private string _idea = "";
+  private int _decisions;
 
   private RefinementService Service => demo.RequireApp().Services.GetRequiredService<RefinementService>();
 
@@ -142,6 +144,79 @@ public sealed partial class RefinementSteps(DemoContext demo)
     Assert.EndsWith("## Open questions\n\n- None.\n", spec);
   }
 
+  [When("I send the draft back because {string}")]
+  public async Task WhenISendTheDraftBack(string reason)
+  {
+    _idea = _refinement!.Answers.Idea;
+    _decisions = _refinement.Answers.Clarifications.Count;
+    _refinement = await Service.SendBackAsync(_refinement.Id, reason, User);
+  }
+
+  [Then("the chat is back at the rules with the idea, the why and the decisions kept")]
+  public void ThenTheChatIsBackAtTheRules()
+  {
+    Assert.Equal((RefinementState.Grilling, RefinementStep.Rules), (_refinement!.State, _refinement.Step));
+    Assert.Equal(_idea, _refinement.Answers.Idea);
+    Assert.NotEmpty(_refinement.Answers.Why);
+    Assert.Equal(_decisions, _refinement.Answers.Clarifications.Count);
+    Assert.Empty(_refinement.Answers.Rules);
+    Assert.Equal("", _refinement.Spec);
+  }
+
+  [Then("the agent's question names the reason {string}")]
+  public void ThenTheQuestionNamesTheReason(string reason)
+  {
+    Assert.Equal($"Sent the draft back: {reason}", _refinement!.Messages[^2].Text);
+    Assert.Contains(reason, _refinement.Messages[^1].Text);
+    Assert.Equal([reason], _refinement.Answers.SentBack);
+  }
+
+  [Then("the audit log records the send-back by {string}")]
+  public async Task ThenTheAuditLogRecordsTheSendBack(string user)
+  {
+    var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
+    Assert.Contains(entries, e => e.Actor == user && e.Action == "refinement.send-back");
+  }
+
+  [Then("sending the draft back without a reason is refused")]
+  public async Task ThenSendingBackWithoutAReasonIsRefused()
+  {
+    _error = await Record.ExceptionAsync(() => Service.SendBackAsync(_refinement!.Id, "  ", User));
+    Assert.Equal(RefinementService.SendBackNeedsAReason, Assert.IsType<RefinementRefusedException>(_error).Message);
+  }
+
+  [Then("the draft is still ready to approve")]
+  public async Task ThenTheDraftIsStillReady()
+  {
+    var stored = (await Service.FindByIdAsync(_refinement!.Id))!;
+    Assert.Equal((RefinementState.Drafted, RefinementStep.Done), (stored.State, stored.Step));
+    Assert.Empty(stored.Answers.SentBack);
+  }
+
+  [When("I check the draft against today's code")]
+  public async Task WhenICheckAgainstTodaysCode() => _refinement = await Service.CheckScenariosAsync(_refinement!.Id, User);
+
+  [When("I mark the draft as a refactoring")]
+  public async Task WhenIMarkTheDraftAsARefactoring() =>
+    _refinement = await Service.UpdateDraftAsync(_refinement!.Id, _refinement.Spec, _refinement.SubTasks, refactoring: true);
+
+  [Then("the check lists the scenario of {string} as already passing and the others as failing")]
+  public void ThenTheCheckLists(string rule)
+  {
+    var outcomes = _refinement!.ScenarioCheck!.Outcomes;
+    var passing = Assert.Single(outcomes, o => o.Ran && o.Passed);
+    var file = Assert.Single(_refinement.HiddenScenarios, h => h.Content.Contains(rule, StringComparison.Ordinal)).FileName;
+    Assert.Contains(Path.GetFileNameWithoutExtension(file), passing.Feature, StringComparison.OrdinalIgnoreCase);
+    Assert.All(outcomes.Where(o => o != passing), o => Assert.False(o.Passed, o.Scenario));
+  }
+
+  [Then("the audit log records the scenario check by {string}")]
+  public async Task ThenTheAuditLogRecordsTheCheck(string user)
+  {
+    var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
+    Assert.Contains(entries, e => e.Actor == user && e.Action == "refinement.scenario-check");
+  }
+
   [When("I approve the draft")]
   public async Task WhenIApprove() => _refinement = await Service.ApproveAsync(_refinement!.Id, User);
 
@@ -219,7 +294,7 @@ public sealed partial class RefinementSteps(DemoContext demo)
   public async Task ThenTheScenariosAreStored()
   {
     var stored = await Service.FindAsync(_refinement!.TicketKey);
-    Assert.Equal((RefinementState.Approved, 1), (stored!.State, stored.HiddenScenarios.Count));
+    Assert.Equal((RefinementState.Approved, 2), (stored!.State, stored.HiddenScenarios.Count));
     Assert.Contains("Scenario:", stored.HiddenScenarios[0].Content);
   }
 
