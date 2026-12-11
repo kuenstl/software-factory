@@ -117,13 +117,13 @@ describe('placeFindings', () => {
 });
 
 describe('fileList', () => {
-  it('fileList_WhenAFileHasSeveralHunks_ShouldShowItsHighestTierAndOpenFindings', () => {
+  it('fileList_WhenAFileHasSeveralHunks_ShouldShowItsHighestTierOpenFindingsAndHunks', () => {
     const hunks = [hunk('src/A.cs', 'Medium'), hunk('tests/ATests.cs', 'Low'), hunk('src/A.cs', 'High')];
     const findings = [finding(0, 1), finding(2, 1), finding(2, 2, 'Dismissed'), finding(9, 1)];
 
     expect(fileList(hunks, findings)).toEqual([
-      { path: 'src/A.cs', tier: 'High', openFindings: 2, firstHunk: 0 },
-      { path: 'tests/ATests.cs', tier: 'Low', openFindings: 0, firstHunk: 1 }
+      { path: 'src/A.cs', tier: 'High', openFindings: 2, firstHunk: 0, hunks: [0, 2] },
+      { path: 'tests/ATests.cs', tier: 'Low', openFindings: 0, firstHunk: 1, hunks: [1] }
     ]);
   });
 });
