@@ -120,7 +120,7 @@ public sealed class BuildAgentExecutor(
         if (time.GetUtcNow() >= deadline)
         {
           await StopAsync(build.Id, link, $"the run did not finish within {wait}", Note);
-          return Result(ExecutionStatus.TimedOut, "", NotRun(manifest), ($"Build {build.Id} did not finish within {wait}.", [], []), [], trajectory, started);
+          return Result(manifest, ExecutionStatus.TimedOut, "", NotRun(manifest), ($"Build {build.Id} did not finish within {wait}.", [], []), [], trajectory, started);
         }
 
         await _wait(options.PollInterval, ct);
@@ -152,7 +152,7 @@ public sealed class BuildAgentExecutor(
     if (agentExit is null)
     {
       var why = stderr.Length > 0 ? stderr : build.StatusText;
-      return Result(ExecutionStatus.Failed, patch, NotRun(manifest), ($"Build {build.Id} ended without running the agent: {why}", [], []), usage, trajectory, started);
+      return Result(manifest, ExecutionStatus.Failed, patch, NotRun(manifest), ($"Build {build.Id} ended without running the agent: {why}", [], []), usage, trajectory, started);
     }
 
     if (agentExit is not 0 and not AgentFiles.TimedOut && stderr.Length > 0)
@@ -167,13 +167,13 @@ public sealed class BuildAgentExecutor(
 
     if (agentExit == AgentFiles.TimedOut)
     {
-      return Result(ExecutionStatus.TimedOut, patch, NotRun(manifest), report, usage, trajectory, started);
+      return Result(manifest, ExecutionStatus.TimedOut, patch, NotRun(manifest), report, usage, trajectory, started);
     }
 
     if (manifest.Budget.MaxTokens is { } max && tokens > max)
     {
       // UNVERIFIED shape of the usage file; the CLI cannot be stopped at a token count, so the budget is checked afterwards.
-      return Result(ExecutionStatus.BudgetExceeded, patch, NotRun(manifest), report, usage, trajectory, started);
+      return Result(manifest, ExecutionStatus.BudgetExceeded, patch, NotRun(manifest), report, usage, trajectory, started);
     }
 
     var testOutput = await Read(AgentFiles.TestOutput);
@@ -184,7 +184,7 @@ public sealed class BuildAgentExecutor(
       : patch.Length == 0 && report.OpenQuestions.Count > 0 ? ExecutionStatus.Blocked
       : tests.Failed > 0 || patch.Length == 0 ? ExecutionStatus.Failed
       : ExecutionStatus.Succeeded;
-    return Result(status, patch, tests, report, usage, trajectory, started);
+    return Result(manifest, status, patch, tests, report, usage, trajectory, started);
   }
 
   // Cancels the build so it no longer holds an agent and the Copilot token, and ends its link (REQ-014 AC13).
@@ -307,6 +307,7 @@ public sealed class BuildAgentExecutor(
 
   private static TestResults NotRun(RunManifest manifest) => new(manifest.TestCommand, 0, 0, 0, "Not run");
 
-  private ExecutionResult Result(ExecutionStatus status, string patch, TestResults tests, (string Summary, IReadOnlyList<string> Questions, IReadOnlyList<string> Steps) report, IReadOnlyList<TokenUsage> usage, IReadOnlyList<string> trajectory, DateTimeOffset started) =>
-    new(status, patch, tests, new RunReport(report.Summary, report.Questions, report.Steps), usage, trajectory, time.GetUtcNow() - started);
+  // The model the Copilot CLI was asked for, as CopilotCli.Arguments chooses it; null lets the CLI choose (REQ-005 AC10).
+  private ExecutionResult Result(RunManifest manifest, ExecutionStatus status, string patch, TestResults tests, (string Summary, IReadOnlyList<string> Questions, IReadOnlyList<string> Steps) report, IReadOnlyList<TokenUsage> usage, IReadOnlyList<string> trajectory, DateTimeOffset started) =>
+    new(status, patch, tests, new RunReport(report.Summary, report.Questions, report.Steps), usage, trajectory, time.GetUtcNow() - started, manifest.Model ?? options.Model);
 }

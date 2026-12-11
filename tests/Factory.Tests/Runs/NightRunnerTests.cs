@@ -237,6 +237,22 @@ public sealed class NightRunnerTests
   }
 
   [Fact]
+  public void RunReportOf_WhenTheExecutorAskedForAModel_ShouldNameIt()
+  {
+    var run = new Run { Id = 7, TicketKey = "ACME-101", RunType = "implement-ticket", PromptVersion = "v1", Executor = "claude", FactoryConfigCommit = "abc" };
+
+    Assert.Contains("- Model: claude-opus-5-5", NightRunner.RunReportOf(run, new RunResult { Model = "claude-opus-5-5" }));
+  }
+
+  [Fact]
+  public void RunReportOf_WhenNoModelWasNamed_ShouldSayTheRuntimeChoseIt()
+  {
+    var run = new Run { Id = 7, TicketKey = "ACME-101", RunType = "implement-ticket", PromptVersion = "v1", Executor = "copilot-sdk", FactoryConfigCommit = "abc" };
+
+    Assert.Contains($"- Model: {NightRunner.RuntimeDefaultModel}", NightRunner.RunReportOf(run, new RunResult()));
+  }
+
+  [Fact]
   public void RunReportOf_WhenThePatchStayedInsideThePlan_ShouldNotMentionIt()
   {
     var run = new Run { Id = 7, TicketKey = "ACME-101", RunType = "implement-ticket", PromptVersion = "v1", Executor = "fake", FactoryConfigCommit = "abc" };

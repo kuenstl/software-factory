@@ -176,6 +176,20 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Contains("### Open questions", description);
   }
 
+  [Then(@"^the run records the model ""(.+)""$")]
+  public async Task ThenTheRunRecordsTheModel(string model) => Assert.Equal(model, Assert.Single(await RunsAsync()).Result!.Model);
+
+  [Then("the run records no model")]
+  public async Task ThenTheRunRecordsNoModel() => Assert.Null(Assert.Single(await RunsAsync()).Result!.Model);
+
+  [Then(@"^the pull request description names the model ""(.+)""$")]
+  public async Task ThenTheDescriptionNamesTheModel(string model) =>
+    Assert.Contains($"- Model: {model}", Assert.Single(await Bitbucket.ListPullRequestsAsync(Repo)).Description);
+
+  [Then("the pull request description says the runtime chose the model")]
+  public async Task ThenTheDescriptionSaysTheRuntimeChose() =>
+    Assert.Contains($"- Model: {NightRunner.RuntimeDefaultModel}", Assert.Single(await Bitbucket.ListPullRequestsAsync(Repo)).Description);
+
   [Then(@"^Jira has a comment on (ACME-\d+) linking the pull request$")]
   public async Task ThenJiraLinksThePullRequest(string key)
   {

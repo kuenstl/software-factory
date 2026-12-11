@@ -14,6 +14,7 @@ public enum ExecutionStatus
 /// <summary>What an executor returns for one bundle.</summary>
 /// <param name="Patch">Unified diff against <see cref="WorkspaceInfo.BaseCommit"/>; empty when nothing changed.</param>
 /// <param name="Trajectory">The agent's steps as JSON lines.</param>
+/// <param name="Model">The model id the executor asked for; <c>null</c> when it left the choice to the agent's runtime (REQ-005 AC10).</param>
 public sealed record ExecutionResult(
   ExecutionStatus Status,
   string Patch,
@@ -21,7 +22,8 @@ public sealed record ExecutionResult(
   RunReport Report,
   IReadOnlyList<TokenUsage> TokenUsage,
   IReadOnlyList<string> Trajectory,
-  TimeSpan Duration);
+  TimeSpan Duration,
+  string? Model = null);
 
 /// <summary>Result of the run type's test command.</summary>
 public sealed record TestResults(string Command, int Passed, int Failed, int Skipped, string Output);

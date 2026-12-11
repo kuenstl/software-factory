@@ -35,10 +35,11 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     stop.CancelAfter(manifest.Budget.Timeout);
     host.OverBudget += stop.Cancel;
 
+    var model = manifest.Model ?? options.Model;
     var status = ExecutionStatus.Succeeded;
     try
     {
-      await runtime.RunAsync(new AgentRequest(workspace.Path, bundle.Prompt + RunReportFile.Protocol, bundle.Manifest.Model ?? options.Model), host, stop.Token);
+      await runtime.RunAsync(new AgentRequest(workspace.Path, bundle.Prompt + RunReportFile.Protocol, model), host, stop.Token);
     }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
     {
@@ -69,7 +70,8 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
       new RunReport(summary, questions, steps),
       [new TokenUsage { Source = "model", Tokens = host.Tokens }],
       host.Trajectory,
-      time.GetUtcNow() - started);
+      time.GetUtcNow() - started,
+      model ?? options.RuntimeDefaultModel);
   }
 
   private static async Task PrepareWorkspaceAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)

@@ -13,6 +13,12 @@ public abstract class AgentOptions
   /// <summary>Model id; <c>null</c> lets the runtime choose.</summary>
   public string? Model { get; set; }
 
+  /// <summary>
+  /// The model the runtime uses when neither the run type nor <see cref="Model"/> names one, if the factory
+  /// fixes it; <c>null</c> when the runtime chooses its own default. It is what the run report names (REQ-005 AC10).
+  /// </summary>
+  public virtual string? RuntimeDefaultModel => null;
+
   /// <summary>Model of the review's second pass (REQ-007 AC4); <c>null</c> uses <see cref="Model"/> with the reordered prompt only.</summary>
   public string? ReviewSecondPassModel { get; set; }
 

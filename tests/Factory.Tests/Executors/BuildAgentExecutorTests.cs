@@ -93,6 +93,20 @@ public sealed class BuildAgentExecutorTests : IDisposable
     };
   }
 
+  [Theory]
+  [InlineData("run-type-model", "run-type-model")]
+  [InlineData(null, null)]
+  public async Task ExecuteAsync_WhenTheBuildFinishes_ShouldReportTheModelTheCliWasAskedFor(string? runTypeModel, string? expected)
+  {
+    DemoAgent();
+    var bundle = Bundle();
+    bundle = bundle with { Manifest = bundle.Manifest with { Model = runTypeModel } };
+
+    var result = await Executor().ExecuteAsync(bundle, Workspace, CancellationToken.None);
+
+    Assert.Equal(expected, result.Model);
+  }
+
   [Fact]
   public async Task ExecuteAsync_WhenTheDemoAgentRunsTheBuild_ShouldReturnItsPatchTestsAndReport()
   {

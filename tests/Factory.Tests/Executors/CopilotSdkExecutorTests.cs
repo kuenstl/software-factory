@@ -1,5 +1,6 @@
 using Factory.Core.Bundles;
 using Factory.Core.Execution;
+using Factory.Executors.Claude;
 using Factory.Executors.Copilot;
 using Factory.Executors.Fake;
 using Factory.Tests.Support;
@@ -268,6 +269,30 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
     await new CopilotSdkExecutor(agent, new CopilotSdkOptions { Model = executorModel }, TimeProvider.System).ExecuteAsync(bundle, Workspace(), CancellationToken.None);
 
     Assert.Equal(expected, agent.Request!.Model);
+  }
+
+  [Theory]
+  [InlineData(null, null, null)]
+  [InlineData(null, "executor-model", "executor-model")]
+  [InlineData("run-type-model", "executor-model", "run-type-model")]
+  public async Task ExecuteAsync_WhenItFinishes_ShouldReportTheModelItAskedFor(string? runTypeModel, string? executorModel, string? expected)
+  {
+    var bundle = Bundle();
+    bundle = bundle with { Manifest = bundle.Manifest with { Model = runTypeModel } };
+
+    var result = await new CopilotSdkExecutor(new ScriptedAgent((_, _, _) => Task.CompletedTask), new CopilotSdkOptions { Model = executorModel }, TimeProvider.System).ExecuteAsync(bundle, Workspace(), CancellationToken.None);
+
+    Assert.Equal(expected, result.Model);
+  }
+
+  [Theory]
+  [InlineData(ClaudeRuntimeKind.ApiKey, ClaudeOptions.DefaultModel)]
+  [InlineData(ClaudeRuntimeKind.Cli, null)]
+  public async Task ExecuteAsync_WhenClaudeNamesNoModel_ShouldReportTheRuntimesFixedDefault(ClaudeRuntimeKind runtime, string? expected)
+  {
+    var result = await new CopilotSdkExecutor(new ScriptedAgent((_, _, _) => Task.CompletedTask), new ClaudeOptions { Runtime = runtime }, TimeProvider.System).ExecuteAsync(Bundle(), Workspace(), CancellationToken.None);
+
+    Assert.Equal(expected, result.Model);
   }
 
   [Fact]

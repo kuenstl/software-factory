@@ -44,6 +44,14 @@ public sealed class DemoModeSteps(DemoContext demo)
     demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
   }
 
+  [Given(@"^the factory runs in demo mode where ([\w-]+) asks for the model ""(.+)""$")]
+  public void GivenDemoModeWithAModel(string runType, string model)
+  {
+    demo.Config = new FactoryConfigCopy();
+    demo.Config.Replace("run-types.yaml", $"  {runType}:\n", $"  {runType}:\n    model: {model}\n");
+    demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
+  }
+
   [Then(@"^""Refine"" is listed for (.+) and (ACME-\d+) in stage I$")]
   public void ThenRefineIsListedFor(string list, string last)
   {
