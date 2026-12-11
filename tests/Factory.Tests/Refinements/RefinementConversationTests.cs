@@ -20,7 +20,6 @@ public class RefinementConversationTests
       [RefinementStep.Why] = ["Residents save energy"],
       [RefinementStep.Rules] = ["Lowered at night\nSet target by day"],
       [RefinementStep.Examples] = ["Given 20 °C, when it is 23:00, then 17 °C", "Given 20 °C, when it is 12:00, then 20 °C"],
-      [RefinementStep.Plan] = ["src/Acme.Thermostat/Thermostat.cs"],
     };
     foreach (var (s, texts) in answers)
     {
@@ -29,10 +28,21 @@ public class RefinementConversationTests
         break;
       }
 
+      if (s == RefinementStep.Plan)
+      {
+        continue; // no longer asked (ADR-0045)
+      }
+
       foreach (var text in texts)
       {
         Assert.True(RefinementConversation.Answer(r, text, Now).Accepted);
       }
+    }
+
+    if (step == RefinementStep.Plan)
+    {
+      // No longer asked (ADR-0045): only a refinement saved before stands at the plan step.
+      r.Step = RefinementStep.Plan;
     }
 
     return r;
@@ -61,7 +71,19 @@ public class RefinementConversationTests
     RefinementConversation.Answer(r, "Given 20 °C, when it is 23:00, then 17 °C", Now);
     Assert.Equal(("Set target by day", RefinementStep.Examples), (RefinementConversation.CurrentRule(r), r.Step));
     RefinementConversation.Answer(r, "Given 20 °C, when it is 12:00, then 20 °C", Now);
-    Assert.Equal(RefinementStep.Plan, r.Step);
+    Assert.Equal(RefinementStep.Done, r.Step);
+  }
+
+  [Fact]
+  public void Answer_WhenTheLastRuleHasItsExamples_ShouldFinishWithoutAskingForFiles()
+  {
+    var r = AnsweredUpTo(RefinementStep.Examples);
+
+    RefinementConversation.Answer(r, "Given 20 °C, when it is 23:00, then 17 °C", Now);
+    RefinementConversation.Answer(r, "Given 20 °C, when it is 12:00, then 20 °C", Now);
+
+    Assert.Equal(RefinementStep.Done, r.Step);
+    Assert.Empty(r.ImpactFiles);
   }
 
   [Fact]

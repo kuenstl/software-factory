@@ -49,7 +49,7 @@ internal static class RefinementEndpoints
     group.MapPut("/{id:int}/draft", async (int id, DraftRequest request, RefinementService refinements, CancellationToken ct) =>
     {
       var subTasks = request.SubTasks.Select(s => new SubTask { Summary = s.Summary, Description = s.Description }).ToList();
-      return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, request.ImpactFiles, subTasks, ct));
+      return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, subTasks, ct));
     });
 
     group.MapPost("/{id:int}/approve", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>

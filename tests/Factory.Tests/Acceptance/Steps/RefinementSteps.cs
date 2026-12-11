@@ -142,10 +142,6 @@ public sealed class RefinementSteps(DemoContext demo)
     Assert.EndsWith("## Open questions\n\n- None.\n", spec);
   }
 
-  [When("I remove every impact file")]
-  public async Task WhenIRemoveEveryImpactFile() =>
-    _refinement = await Service.UpdateDraftAsync(_refinement!.Id, _refinement.Spec, [], _refinement.SubTasks);
-
   [When("I approve the draft")]
   public async Task WhenIApprove() => _refinement = await Service.ApproveAsync(_refinement!.Id, User);
 
@@ -165,15 +161,26 @@ public sealed class RefinementSteps(DemoContext demo)
     Assert.Empty(_refinement.HiddenScenarios);
   }
 
-  [Then("the draft has a spec, {int} hidden feature files, impact files and {int} sub-tasks")]
+  [Then("the draft has a spec, {int} hidden feature files and {int} sub-tasks")]
   public void ThenTheDraftHas(int features, int subTasks)
   {
     Assert.Equal(RefinementState.Drafted, _refinement!.State);
     Assert.StartsWith("# Spec: ACME-101", _refinement.Spec);
     Assert.Equal(features, _refinement.HiddenScenarios.Count);
-    Assert.NotEmpty(_refinement.ImpactFiles);
     Assert.Equal(subTasks, _refinement.SubTasks.Count);
   }
+
+  [Then("no question asked for files")]
+  public void ThenNoQuestionAskedForFiles()
+  {
+    Assert.Equal(RefinementStep.Done, _refinement!.Step);
+    Assert.DoesNotContain(_refinement.Messages, m => m.From == ChatAuthor.Agent && m.Text.Contains("files", StringComparison.OrdinalIgnoreCase));
+    Assert.Empty(_refinement.ImpactFiles);
+  }
+
+  [Then("the Definition of Ready does not ask for impact files")]
+  public void ThenTheDefinitionOfReadyAsksForNoFiles() =>
+    Assert.DoesNotContain(RefinementDraft.DefinitionOfReady(_refinement!), c => c.Label.Contains("impact", StringComparison.OrdinalIgnoreCase));
 
   [Then("the Definition of Ready holds")]
   public void ThenTheDefinitionOfReadyHolds() => Assert.All(RefinementDraft.DefinitionOfReady(_refinement!), c => Assert.True(c.Met, c.Label));

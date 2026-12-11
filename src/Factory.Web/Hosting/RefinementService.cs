@@ -136,7 +136,7 @@ public sealed class RefinementService(
   }
 
   /// <summary>Saves the user's edits to the draft (REQ-002 AC9).</summary>
-  public async Task<Refinement> UpdateDraftAsync(int id, string spec, IReadOnlyList<string> impactFiles, IReadOnlyList<SubTask> subTasks, CancellationToken ct = default)
+  public async Task<Refinement> UpdateDraftAsync(int id, string spec, IReadOnlyList<SubTask> subTasks, CancellationToken ct = default)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
@@ -156,7 +156,6 @@ public sealed class RefinementService(
     }
 
     refinement.Spec = spec;
-    refinement.ImpactFiles = impactFiles.Select(f => f.Trim()).Where(f => f.Length > 0).ToList();
     refinement.SubTasks = subTasks.Select(t => new SubTask { Summary = t.Summary.Trim(), Description = t.Description }).ToList();
     await db.SaveChangesAsync(ct);
     return refinement;

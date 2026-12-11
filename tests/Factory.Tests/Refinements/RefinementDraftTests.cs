@@ -53,11 +53,20 @@ public class RefinementDraftTests
     Assert.All(RefinementDraft.DefinitionOfReady(Drafted()), c => Assert.True(c.Met, c.Label));
   }
 
+  [Fact]
+  public void DefinitionOfReady_WhenTheDraftHasNoImpactFiles_ShouldStillBeMet()
+  {
+    var r = Drafted();
+    r.ImpactFiles = [];
+
+    Assert.All(RefinementDraft.DefinitionOfReady(r), c => Assert.True(c.Met, c.Label));
+  }
+
   [Theory]
   [InlineData("Why it matters is written")]
   [InlineData("At least one rule")]
   [InlineData("Every rule has an example")]
-  [InlineData("At least one impact file")]
+  [InlineData("Every open question is answered")]
   public void DefinitionOfReady_WhenAPartIsMissing_ShouldFailThatCheck(string label)
   {
     var r = Drafted();
@@ -66,7 +75,7 @@ public class RefinementDraftTests
       case "Why it matters is written": r.Answers.Why = " "; break;
       case "At least one rule": r.Answers.Rules = []; break;
       case "Every rule has an example": r.Answers.Rules[1].Examples = []; break;
-      default: r.ImpactFiles = []; break;
+      default: r.Answers.Clarifications = [new Clarification { Title = "Weekends", Question = "Weekends too?" }]; break;
     }
 
     Assert.False(RefinementDraft.DefinitionOfReady(r).Single(c => c.Label == label).Met);

@@ -53,7 +53,6 @@ public sealed record RefinementDto(
   IReadOnlyList<ChatMessageDto> Messages,
   string Suggestion,
   string Spec,
-  IReadOnlyList<string> ImpactFiles,
   IReadOnlyList<SubTaskDto> SubTasks,
   IReadOnlyList<HiddenScenarioDto> HiddenScenarios,
   IReadOnlyList<ReadyCheckDto> DefinitionOfReady,
@@ -65,7 +64,7 @@ public sealed record RefinementDto(
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
     r.Messages.Select(m => new ChatMessageDto(m.From, m.Text, m.At)).ToList(),
-    r.Suggestion, r.Spec, r.ImpactFiles,
+    r.Suggestion, r.Spec,
     r.SubTasks.Select(s => new SubTaskDto(s.Summary, s.Description, s.JiraKey)).ToList(),
     r.HiddenScenarios.Select(h => new HiddenScenarioDto(h.FileName, h.Content)).ToList(),
     RefinementDraft.DefinitionOfReady(r).Select(c => new ReadyCheckDto(c.Label, c.Met)).ToList(),
@@ -102,7 +101,7 @@ public sealed record ReplyRequest(string Answer);
 public sealed record ReplyResponse(RefinementDto Refinement, bool Accepted, string? Problem);
 
 /// <summary>The edited draft. Sub-tasks stay one per rule (REQ-002).</summary>
-public sealed record DraftRequest(string Spec, IReadOnlyList<string> ImpactFiles, IReadOnlyList<SubTaskDraft> SubTasks);
+public sealed record DraftRequest(string Spec, IReadOnlyList<SubTaskDraft> SubTasks);
 
 public sealed record SubTaskDraft(string Summary, string Description);
 
@@ -337,7 +336,7 @@ public sealed record PlanRowDto(string TicketKey, string Summary, int? PlanId, P
 
 /// <summary>The plan page of one ticket: its approved spec, the rules and the plan, if one was written.</summary>
 /// <param name="SpecApproved">Whether the ticket has an approved refinement; without one there is nothing to plan.</param>
-public sealed record PlanViewDto(TicketDto Ticket, bool SpecApproved, IReadOnlyList<string> Rules, string Spec, IReadOnlyList<string> ImpactFiles, PlanDto? Plan);
+public sealed record PlanViewDto(TicketDto Ticket, bool SpecApproved, IReadOnlyList<string> Rules, string Spec, PlanDto? Plan);
 
 /// <summary>A plan with its five checks and the risk of each task (REQ-034).</summary>
 public sealed record PlanDto(

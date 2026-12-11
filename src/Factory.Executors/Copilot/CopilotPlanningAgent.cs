@@ -55,7 +55,6 @@ public sealed class CopilotPlanningAgent(IAgentRuntime runtime, AgentOptions opt
       {UntrustedData.Wrap("ticket.summary", ticket.Summary)}
       {UntrustedData.Wrap("spec", prompt.Spec)}
       {UntrustedData.Wrap("rules", rules)}
-      {UntrustedData.Wrap("impactFiles", string.Join('\n', prompt.ImpactFiles))}
 
       {extra}
       """;

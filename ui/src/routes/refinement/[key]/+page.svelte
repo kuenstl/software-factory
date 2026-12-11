@@ -3,7 +3,7 @@
   import { attempt, send } from '#lib/api.ts';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
-  import { lines, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
+  import { refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import type { Refinement, ReplyResponse } from '#lib/types.ts';
 
   type Choice = 'yes' | 'other' | 'open';
@@ -16,7 +16,6 @@
   let refinement = $state<Refinement | null>(null);
   let answer = $state('');
   let spec = $state('');
-  let impactFiles = $state('');
   let subTasks = $state<string[]>([]);
   /** The developer's choice for each question of the open round, by its position (REQ-002 AC16). */
   let choices = $state<Record<number, Choice>>({});
@@ -98,7 +97,6 @@
     problem = null;
     answer = next?.suggestion ?? '';
     spec = next?.spec ?? '';
-    impactFiles = next?.impactFiles.join('\n') ?? '';
     subTasks = next?.subTasks.map((s) => s.summary) ?? [];
     const round = JSON.stringify(next?.round ?? []);
     if (round !== shownRound) {
@@ -149,7 +147,6 @@
     const current = refinement!;
     return {
       spec,
-      impactFiles: lines(impactFiles),
       subTasks: subTasks.map((summary, i) => ({ summary, description: current.subTasks[i]?.description ?? '' }))
     };
   }
@@ -443,9 +440,6 @@
         <div class="panel form">
           <label for="spec">Spec</label>
           <textarea id="spec" rows="16" class="mono" bind:value={spec} disabled={approved}></textarea>
-
-          <label for="impact">Impact files, one per line</label>
-          <textarea id="impact" rows="3" class="mono" bind:value={impactFiles} disabled={approved}></textarea>
 
           <fieldset>
             <legend>Sub-tasks, one per rule</legend>

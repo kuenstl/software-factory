@@ -1,6 +1,6 @@
 # ADR-0012: Refinement as a pure state machine, agents behind a port, one outbound writer
 
-- **Status:** Accepted
+- **Status:** Accepted; the plan step superseded by ADR-0045
 - **Date:** 2026-11-21
 - **Requirements:** REQ-002, QUAL-002, QUAL-004, QUAL-006
 

@@ -13,7 +13,7 @@
 | Night | The window in which planned runs start; it holds the limit on runs per night. |
 | Patch guard | Checks a patch before anything is pushed (protected paths, weakened tests, size). |
 | Scenario score | Hidden scenarios passed / total for one run. |
-| Definition of Ready | What a refinement draft must have before approval: why it matters, at least one rule, an example for every rule, at least one impact file, every open question answered. |
+| Definition of Ready | What a refinement draft must have before approval: why it matters, at least one rule, an example for every rule, every open question answered. |
 | Grilling | The refinement agent asks clarifying questions before it writes a spec: in rounds of numbered questions, each with a recommended answer that "yes" accepts (REQ-002 AC16). |
 | Decision | A grilling question the developer answered; listed in the spec under "Decisions". |
 | Open question | A grilling question left unanswered by "Move on"; it must be answered in the draft before approval. |

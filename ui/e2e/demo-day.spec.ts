@@ -58,7 +58,8 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   }
 
   expect(grilled).toBe(true);
-  await expect(page.locator('#ready li')).toHaveCount(5);
+  await expect(page.locator('#ready li')).toHaveCount(4);
+  await expect(page.locator('#impact')).toHaveCount(0);
   await expect(approve).toBeDisabled();
   await expect(page.locator('#decisions li')).toHaveCount(1);
   await expect(page.locator('#decisions')).toContainText('Yes, 06:00 is day.');

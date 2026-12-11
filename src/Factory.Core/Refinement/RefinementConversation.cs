@@ -69,6 +69,7 @@ public static partial class RefinementConversation
 
         answers.Rules[answers.RuleIndex].Examples = examples;
         break;
+      // No longer asked (ADR-0045): only a refinement saved at this step still answers it.
       case RefinementStep.Plan:
         var files = Lines(text).Select(l => l.TrimStart('-', '*', ' ')).Where(l => l.Length > 0).ToList();
         var invalid = files.FirstOrDefault(f => !IsRepositoryPath(f));
@@ -291,7 +292,7 @@ public static partial class RefinementConversation
         return answers.Rules.Count == 0 ? RefinementStep.Rules : RefinementStep.Examples;
       case RefinementStep.Examples:
         answers.RuleIndex++;
-        return answers.RuleIndex < answers.Rules.Count ? RefinementStep.Examples : RefinementStep.Plan;
+        return answers.RuleIndex < answers.Rules.Count ? RefinementStep.Examples : RefinementStep.Done;
       default:
         return RefinementStep.Done;
     }

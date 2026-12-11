@@ -222,6 +222,7 @@ export interface StationSpan {
   lead: string;
 }
 
+/** 'Plan' is only where a refinement saved before ADR-0045 may stand. */
 export type RefinementStep = 'Idea' | 'Why' | 'Rules' | 'Examples' | 'Plan' | 'Done';
 export type ChatAuthor = 'Agent' | 'User';
 
@@ -250,7 +251,6 @@ export interface Refinement {
   /** The agent's proposed answer, prefilled in the composer. */
   suggestion: string;
   spec: string;
-  impactFiles: string[];
   subTasks: SubTask[];
   /** Shown to the signed-in user only; never sent to Jira or an agent (QUAL-002). */
   hiddenScenarios: HiddenScenario[];
@@ -336,7 +336,6 @@ export interface PlanView {
   specApproved: boolean;
   rules: string[];
   spec: string;
-  impactFiles: string[];
   plan: Plan | null;
 }
 

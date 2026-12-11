@@ -154,14 +154,11 @@
         <li><span class="rule-number">Rule {i + 1}</span> {rule}</li>
       {/each}
     </ol>
-    {#if view.impactFiles.length > 0}
-      <p class="hint">Impact files: {#each view.impactFiles as file, i (file)}<code>{file}</code>{i < view.impactFiles.length - 1 ? ', ' : ''}{/each}</p>
-    {/if}
   </section>
 
   {#if plan === null}
     <section class="panel form" aria-label="Write plan">
-      <p>The agent researches the code first, then plans the tasks, each in a fresh session. It gets the spec, its rules and the impact files, never the hidden scenarios.</p>
+      <p>The agent researches the code first, then plans the tasks, each in a fresh session. It gets the spec and its rules, never the hidden scenarios, and finds the files to change in the code itself.</p>
       {#if problem}
         <p class="field-problem" role="alert">{problem}</p>
       {/if}

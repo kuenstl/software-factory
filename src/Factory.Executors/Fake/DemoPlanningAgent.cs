@@ -5,8 +5,8 @@ namespace Factory.Executors.Fake;
 
 /// <summary>
 /// The planning agent of demo mode (REQ-034): fixed research and plans for the demo tickets
-/// ACME-101, 102, 104, 105 and 107; other tickets get one task per rule over their impact
-/// files. ACME-104's plan has a task of size L on purpose, so the demo shows a red check and
+/// ACME-101, 102, 104, 105 and 107; other tickets get one task per rule that names no file
+/// yet, so check 2 asks the developer to add them (ADR-0045). ACME-104's plan has a task of size L on purpose, so the demo shows a red check and
 /// the split. Splitting makes one task per file, keeping the rules and the check.
 /// </summary>
 public sealed class DemoPlanningAgent : IPlanningAgent
@@ -85,7 +85,7 @@ public sealed class DemoPlanningAgent : IPlanningAgent
   public Task<string> ResearchAsync(PlanningPrompt prompt, CancellationToken ct = default) =>
     Task.FromResult(Demo.TryGetValue(prompt.Ticket.Key, out var curated)
       ? curated.Research.Trim()
-      : string.Join('\n', prompt.ImpactFiles.Select(f => $"- `{f}` is named by the refinement; read it before changing it.")));
+      : "- No research for this ticket in demo mode: name the files of each task before approving.");
 
   public Task<PlanProposal> PlanAsync(PlanningPrompt prompt, string research, CancellationToken ct = default)
   {
@@ -95,9 +95,9 @@ public sealed class DemoPlanningAgent : IPlanningAgent
     }
 
     var tasks = prompt.Rules
-      .Select((rule, i) => Make(rule, prompt.ImpactFiles.ToArray(), [i + 1], $"A test for each example of rule {i + 1} passes", TaskSize.M))
+      .Select((rule, i) => Make(rule, [], [i + 1], $"A test for each example of rule {i + 1} passes", TaskSize.M))
       .ToList();
-    return Task.FromResult(new PlanProposal(tasks, "Only the files named above change.", "Revert the pull request.", "Anything the spec does not name.", []));
+    return Task.FromResult(new PlanProposal(tasks, "Only the files the tasks name change.", "Revert the pull request.", "Anything the spec does not name.", []));
   }
 
   public Task<IReadOnlyList<PlanTask>> SplitAsync(PlanningPrompt prompt, PlanTask task, CancellationToken ct = default)

@@ -119,7 +119,7 @@ public static class RefinementDraft
 
   private static string Label(Clarification c) => c.Rule is { Length: > 0 } rule ? $"{c.Title} ({rule})" : c.Title;
 
-  /// <summary>The Definition of Ready, decided by the product owner on 2026-11-20; open questions added on 2026-12-10.</summary>
+  /// <summary>The Definition of Ready, decided by the product owner on 2026-11-20; open questions added and impact files left to the Plan station on 2026-12-10 (ADR-0045).</summary>
   public static IReadOnlyList<ReadyCheck> DefinitionOfReady(Domain.Refinement refinement)
   {
     var rules = refinement.Answers.Rules;
@@ -128,7 +128,6 @@ public static class RefinementDraft
         new ReadyCheck("Why it matters is written", refinement.Answers.Why.Trim().Length > 0),
             new ReadyCheck("At least one rule", rules.Count > 0),
             new ReadyCheck("Every rule has an example", rules.Count > 0 && rules.All(r => r.Examples.Count > 0 && r.Examples.All(e => GherkinExamples.ParseExample(e) is not null))),
-            new ReadyCheck("At least one impact file", refinement.ImpactFiles.Count > 0 && refinement.ImpactFiles.All(RefinementConversation.IsRepositoryPath)),
             new ReadyCheck("Every open question is answered", refinement.Answers.Clarifications.All(c => !c.IsOpen)),
         ];
   }

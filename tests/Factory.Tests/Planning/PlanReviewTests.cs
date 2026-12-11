@@ -121,4 +121,15 @@ public class PlanReviewTests
 
     Assert.Equal(("T", "a.cs b.cs", "1 2", "c", TaskSize.M), (tidy.Title, string.Join(' ', tidy.Files), string.Join(' ', tidy.Rules), tidy.Check, tidy.Size));
   }
+
+  [Fact]
+  public void Files_WhenTasksShareFiles_ShouldListEachOnceInTaskOrder()
+  {
+    var plan = new ImplementationPlan
+    {
+      Tasks = [Task([1], ["src/B.cs", " src/A.cs "]), Task([2], ["src/A.cs", "", "tests/ATests.cs"])],
+    };
+
+    Assert.Equal(["src/B.cs", "src/A.cs", "tests/ATests.cs"], PlanReview.Files(plan));
+  }
 }
