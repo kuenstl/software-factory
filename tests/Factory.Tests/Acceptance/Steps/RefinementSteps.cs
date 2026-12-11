@@ -24,6 +24,14 @@ public sealed partial class RefinementSteps(DemoContext demo)
 
   private IIssueTracker Jira => demo.RequireApp().Services.GetRequiredService<IIssueTracker>();
 
+  [Given("the source mirror does not exist yet")]
+  public void GivenTheSourceMirrorDoesNotExistYet() =>
+    Assert.False(Directory.Exists(Path.Combine(demo.RequireApp().DataDirectory, "mirror", ".git")));
+
+  [Then("the source mirror exists")]
+  public void ThenTheSourceMirrorExists() =>
+    Assert.True(Directory.Exists(Path.Combine(demo.RequireApp().DataDirectory, "mirror", ".git")));
+
   [When(@"^I start refining (ACME-\d+)$")]
   public async Task WhenIStartRefining(string key)
   {
