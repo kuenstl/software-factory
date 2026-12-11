@@ -1,6 +1,7 @@
 using Factory.Core.Domain;
 using Factory.Core.Refinement;
 using Factory.Tests.Support;
+using Factory.Web.Api;
 using Factory.Web.Hosting;
 
 namespace Factory.Tests.Web;
@@ -63,6 +64,36 @@ public sealed class RefinementServiceTests : IDisposable
     var restarted = await Service.RestartAsync(draft.Id, DemoHarness.User);
 
     Assert.Equal((RefinementState.Grilling, RefinementStep.Idea), (restarted.State, restarted.Step));
+  }
+
+  [Fact]
+  public async Task CheckScenariosAsync_WhenNotADraft_ShouldRefuse()
+  {
+    var refinement = await Service.StartAsync("ACME-101", DemoHarness.User);
+
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.CheckScenariosAsync(refinement.Id, DemoHarness.User));
+
+    Assert.StartsWith("Only a draft with hidden scenarios", refused.Message);
+  }
+
+  [Fact]
+  public void ScenarioCheckDto_WhenOutcomesAreMapped_ShouldNameFailsUnboundAndPasses()
+  {
+    var refinement = new Refinement
+    {
+      ScenarioCheck = new ScenarioCheck
+      {
+        Commit = "abc",
+        ScenariosHash = ScenarioChecks.Hash([]),
+        Outcomes = [new() { Ran = true, Passed = false }, new() { Ran = false }, new() { Ran = true, Passed = true }],
+      },
+    };
+
+    var dto = ScenarioCheckDto.From(refinement)!;
+
+    Assert.True(dto.Current);
+    Assert.Equal(["fails", "unbound", "passes"], dto.Outcomes.Select(o => o.Result));
+    Assert.Null(ScenarioCheckDto.From(new Refinement()));
   }
 
   [Fact]

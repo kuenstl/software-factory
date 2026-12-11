@@ -269,6 +269,26 @@ export interface Refinement {
   newFeature: boolean;
   /** Extra context for the agent (REQ-037), without its content. */
   context: ContextItem[];
+  /** Behaviour must not change: the hidden scenarios must already pass (REQ-002 AC22). */
+  refactoring: boolean;
+  /** The last check against today's code; null until someone runs it (ADR-0050). */
+  scenarioCheck: ScenarioCheck | null;
+}
+
+/** The draft's hidden scenarios on today's code (REQ-002 AC22). */
+export interface ScenarioCheck {
+  commit: string;
+  at: string;
+  /** False when the hidden scenarios changed since the check. */
+  current: boolean;
+  outcomes: ScenarioCheckOutcome[];
+}
+
+export interface ScenarioCheckOutcome {
+  feature: string;
+  scenario: string;
+  result: 'fails' | 'unbound' | 'passes';
+  message: string;
 }
 
 /** A grilling question; an empty answer marks it open (REQ-002 AC16-AC20). */

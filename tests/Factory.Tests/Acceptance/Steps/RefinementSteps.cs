@@ -193,6 +193,30 @@ public sealed partial class RefinementSteps(DemoContext demo)
     Assert.Empty(stored.Answers.SentBack);
   }
 
+  [When("I check the draft against today's code")]
+  public async Task WhenICheckAgainstTodaysCode() => _refinement = await Service.CheckScenariosAsync(_refinement!.Id, User);
+
+  [When("I mark the draft as a refactoring")]
+  public async Task WhenIMarkTheDraftAsARefactoring() =>
+    _refinement = await Service.UpdateDraftAsync(_refinement!.Id, _refinement.Spec, _refinement.SubTasks, refactoring: true);
+
+  [Then("the check lists the scenario of {string} as already passing and the others as failing")]
+  public void ThenTheCheckLists(string rule)
+  {
+    var outcomes = _refinement!.ScenarioCheck!.Outcomes;
+    var passing = Assert.Single(outcomes, o => o.Ran && o.Passed);
+    var file = Assert.Single(_refinement.HiddenScenarios, h => h.Content.Contains(rule, StringComparison.Ordinal)).FileName;
+    Assert.Contains(Path.GetFileNameWithoutExtension(file), passing.Feature, StringComparison.OrdinalIgnoreCase);
+    Assert.All(outcomes.Where(o => o != passing), o => Assert.False(o.Passed, o.Scenario));
+  }
+
+  [Then("the audit log records the scenario check by {string}")]
+  public async Task ThenTheAuditLogRecordsTheCheck(string user)
+  {
+    var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
+    Assert.Contains(entries, e => e.Actor == user && e.Action == "refinement.scenario-check");
+  }
+
   [When("I approve the draft")]
   public async Task WhenIApprove() => _refinement = await Service.ApproveAsync(_refinement!.Id, User);
 

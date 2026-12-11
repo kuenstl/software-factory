@@ -8,7 +8,7 @@
   import { CONTEXT_FILE_TYPES, characterCount, issueKindOf, readContextFile } from '#lib/context.ts';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
-  import { refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
+  import { checkResultText, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import type { ContextItem, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
 
@@ -26,6 +26,10 @@
   let answer = $state('');
   let spec = $state('');
   let subTasks = $state<string[]>([]);
+  /** Behaviour must not change (REQ-002 AC22). */
+  let refactoring = $state(false);
+  /** The hidden scenarios are running on today's code (ADR-0050). */
+  let checking = $state(false);
   /** The developer's choice for each question of the open round, by its position (REQ-002 AC16). */
   let choices = $state<Record<number, Choice>>({});
   /** The text of each "Other" answer in the open round, by its position. */
@@ -116,6 +120,7 @@
     answer = next?.suggestion ?? '';
     spec = next?.spec ?? '';
     subTasks = next?.subTasks.map((s) => s.summary) ?? [];
+    refactoring = next?.refactoring ?? false;
     const round = JSON.stringify(next?.round ?? []);
     if (round !== shownRound) {
       shownRound = round;
@@ -243,7 +248,8 @@
     const current = refinement!;
     return {
       spec,
-      subTasks: subTasks.map((summary, i) => ({ summary, description: current.subTasks[i]?.description ?? '' }))
+      subTasks: subTasks.map((summary, i) => ({ summary, description: current.subTasks[i]?.description ?? '' })),
+      refactoring
     };
   }
 
@@ -258,6 +264,16 @@
     });
 
   const save = () => write(() => send('PUT', `/refinements/${id()}/draft`, draft()));
+
+  /** Runs the hidden scenarios on today's code; the draft is saved first (REQ-002 AC22, ADR-0050). */
+  async function checkScenarios() {
+    checking = true;
+    await write(async () => {
+      await send('PUT', `/refinements/${id()}/draft`, draft());
+      await send('POST', `/refinements/${id()}/scenario-check`);
+    });
+    checking = false;
+  }
   const approve = () =>
     write(async () => {
       await send('PUT', `/refinements/${id()}/draft`, draft());
@@ -558,6 +574,33 @@
               <li class="state" class:filled={check.met} class:bad={!check.met}>{check.label}</li>
             {/each}
           </ul>
+
+          <section class="panel scenario-check" aria-labelledby="scenario-check-heading" id="scenario-check">
+            <h3 id="scenario-check-heading">Today's code</h3>
+            <label class="refactoring">
+              <input type="checkbox" bind:checked={refactoring} disabled={busy} onchange={save} />
+              Behaviour must not change (refactoring)
+            </label>
+            {#if refinement.scenarioCheck}
+              {@const check = refinement.scenarioCheck}
+              <p class="hint">
+                Checked on <span class="mono">{check.commit.slice(0, 10)}</span>{check.current ? '' : ': the hidden scenarios changed since, so it no longer counts'}.
+              </p>
+              <ul>
+                {#each check.outcomes as outcome, i (i)}
+                  <li>
+                    <span class="state" class:filled={outcome.result !== 'unbound'}>{outcome.scenario}</span>
+                    <span class="detail">{checkResultText(outcome, refactoring)}</span>
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing cannot be approved.</p>
+            {/if}
+            <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
+              {checking ? 'Running the hidden scenarios…' : "Check against today's code"}
+            </button>
+          </section>
         {/if}
 
         {#if decisions.length > 0}
