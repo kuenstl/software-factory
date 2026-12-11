@@ -14,7 +14,12 @@ As a developer, I want to install the factory with one installer and open it as 
 2. Opening the app starts the backend when none is running and shows the overview; closing the window leaves the backend running.
 3. The backend listens on the loopback address only; a request without the per-start token, or with a `Host` other than `localhost` or `127.0.0.1`, is refused.
 4. The port and the token are written to a file only the signed-in user can read.
-5. A first-run wizard checks that git is installed, sets the mode (demo or real), stores tokens through the secrets provider, sets the night window and turns the start-at-logon task on or off.
+5. A first-run wizard checks that git is installed, sets the mode (demo or real), stores tokens through the secrets provider, sets the night window and turns the start-at-logon task on or off. In detail (ADR-0053):
+   1. The app shows the wizard instead of the factory on its first start with a local backend, and again from the tray's "Set up…"; with a team server (AC7) it offers none.
+   2. Real mode asks for the issue tracker (Jira: base URL and project key), source control (Bitbucket base URL, or GitHub API URL) with the repository's owner and name, the build server (TeamCity base URL, or GitHub Actions) and the agent (Copilot or Claude). It does not offer the build-agent executor, which a desktop backend cannot serve (REQ-031 AC4). Addresses must be `https://`.
+   3. It asks for exactly the tokens those choices need, one password field each, and stores each through `secrets set <name>` with the value on standard input. It shows whether a token is stored, never its value, and writes no token to a settings file.
+   4. Before it starts real mode it lists what real mode still needs (REQ-031 AC6); "Start in real mode" is offered only when nothing is missing. Starting restarts a running backend with the new settings.
+   5. The settings go to `settings.json` in the data folder, which the backend reads over its bundled `appsettings.json`. The mode changes only when the wizard is finished, so a wizard left half-way changes nothing.
 6. A tray icon shows whether the backend runs and offers "Open" and "Stop backend". "Stop backend" calls `POST /api/backend/stop` with the token of this start, which answers 202 and, once that answer is sent, stops the backend as on Ctrl+C; any other hosting answers 404.
 7. The app can connect to a team server (REQ-018) by URL instead of a local backend.
 8. Only one backend runs per user, however often the app or the logon task starts it.
@@ -26,15 +31,19 @@ As a developer, I want to install the factory with one installer and open it as 
   `<url>/#token=<token>` from `backend.json`, and the UI sends the token as a bearer
   header.
 - **AC5's secrets provider is built** (`Factory:Secrets=Protected`, filled by
-  `Factory.Web secrets set <name>` until the wizard exists). The wizard is not.
+  `Factory.Web secrets set <name>`, which the wizard uses too).
+- **AC5's wizard is built for git, the mode, the systems and the tokens** (AC5.1–5.5, ADR-0053):
+  `desktop/dist/setup.html` over the app's commands (`desktop/src-tauri/src/setup.rs`), which run
+  the backend's `setup check`, `setup save` and `secrets set`. Tested in `FirstRunSetup.feature`,
+  `Web/SetupCommandTests`, `Web/RealModeReadinessTests` and the Rust tests; tried on Ubuntu 24.04
+  under Xvfb from demo to real mode. The night window and the start-at-logon task are not built yet.
 - **AC2, AC6 and AC7 are built** in the Tauri app (`desktop/`, ADR-0038): it starts the
   backend detached when none answers and opens the overview; closing the window or quitting
   leaves the backend running; the tray has "Open", "Stop backend" (`POST /api/backend/stop`,
   `DesktopHosting.feature`) and "Quit"; `desktop.json` with `serverUrl` shows a team server.
   Tried on Ubuntu 24.04 from the .deb under Xvfb; on Windows CI builds and tests it.
 - **AC1 is built in part**: the NSIS per-user installer (Windows) and the .deb and AppImage
-  (Ubuntu) contain the app, the self-contained backend and the default `factory/`. The
-  first-run wizard (AC5) and signing are not.
+  (Ubuntu) contain the app, the self-contained backend and the default `factory/`. Signing is not.
 
 ### Building
 

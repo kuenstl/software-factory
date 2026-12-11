@@ -121,6 +121,35 @@ On GNOME the tray icon needs the AppIndicator extension.
 
 ## Starting real mode (REQ-031)
 
+### With the desktop app's wizard (REQ-017 AC5, ADR-0053)
+
+The app shows its first-run wizard on its first start, and again from the tray's **Set up…**.
+It checks git, then asks for demo or your real systems. For real mode it asks for:
+
+1. The issue tracker: the Jira base URL (`https://`) and the project key. GitHub issues are read
+   as refinement context when the repository is on GitHub, but Jira stays the issue tracker.
+2. Source control: Bitbucket Data Center (base URL) or GitHub (API URL), plus the repository's
+   owner (Bitbucket: project key) and name.
+3. The build server: TeamCity (base URL) or GitHub Actions.
+4. The agent: Copilot or Claude. The build-agent executor is not offered on a desktop backend.
+5. The tokens those choices need (`jira-token`, `bitbucket-token` or `github-token`,
+   `teamcity-token`, `anthropic-api-key`; `copilot-token` is optional), typed into a password
+   field each. They go to the protected store, never into a file or onto a command line.
+
+The last step lists what real mode still needs, the same list the backend would refuse to
+start with, and offers "Start in real mode" once nothing is missing. The settings land in
+`settings.json` in the data folder (`%LOCALAPPDATA%\SoftwareFactory\data` or
+`~/.local/share/software-factory`). It overrides the bundled `appsettings.json`, and
+environment variables and arguments override it in turn.
+
+The same check works from a terminal, with the arguments the app gives the backend:
+
+```bash
+dotnet run --project src/Factory.Web -- setup check --Factory:Hosting=Desktop --Factory:Secrets=Protected
+```
+
+### By hand
+
 Store the tokens first. Each value is read from standard input, never from an argument:
 
 ```bash
@@ -131,7 +160,7 @@ dotnet run --project src/Factory.Web -- secrets set copilot-token
 ```
 
 Then start the desktop backend in real mode, with the base URLs (HTTPS only) and the
-project in `appsettings.json` next to the backend, environment variables (`Factory__Mode`) or command-line arguments (`--Factory:Mode=Production`):
+project in `settings.json` in the data folder (`setup save` writes it), `appsettings.json` next to the backend, environment variables (`Factory__Mode`) or command-line arguments (`--Factory:Mode=Production`):
 
 ```json
 {

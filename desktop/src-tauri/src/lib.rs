@@ -1,13 +1,16 @@
 //! The Software Factory desktop app (REQ-017, ADR-0020, ADR-0038): it starts the backend when
-//! none runs, shows the UI in a window, and keeps a tray icon with "Open", "Stop backend" and
-//! "Quit". Closing the window, or quitting, leaves the backend running for the night.
+//! none runs, shows the UI in a window, and keeps a tray icon with "Open", "Set up…", "Stop backend"
+//! and "Quit". Closing the window, or quitting, leaves the backend running for the night. On the
+//! first start, and from "Set up…", it shows the first-run wizard instead (REQ-017 AC5, ADR-0053).
 
 pub mod backend;
 pub mod http;
 pub mod paths;
 pub mod settings;
+pub mod setup;
 
 use backend::Layout;
+use serde_json::{json, Value};
 use settings::DesktopSettings;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -16,6 +19,9 @@ use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 
 const WINDOW: &str = "main";
+/// The wizard's window. Its page is the app's own, so only it can call the wizard's commands: Tauri
+/// refuses app commands from remote pages such as the backend's UI (ADR-0053).
+const SETUP_WINDOW: &str = "setup";
 const TRAY: &str = "factory";
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -29,6 +35,7 @@ pub fn run() {
     tauri::Builder::default()
         // A second start of the app opens the first one's window instead (AC8 for the app).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open(app)))
+        .invoke_handler(tauri::generate_handler![setup_state, save_settings, store_secret, finish_setup])
         .setup(|app| {
             tray(app.handle())?;
             open(app.handle());
@@ -46,14 +53,16 @@ pub fn run() {
 
 fn tray(app: &AppHandle) -> tauri::Result<TrayIcon> {
     let open_item = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
+    let setup_item = MenuItem::with_id(app, "setup", "Set up…", true, None::<&str>)?;
     let stop_item = MenuItem::with_id(app, "stop", "Stop backend", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit (the backend keeps running)", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open_item, &stop_item, &quit_item])?;
+    let menu = Menu::with_items(app, &[&open_item, &setup_item, &stop_item, &quit_item])?;
     let mut builder = TrayIconBuilder::with_id(TRAY)
         .menu(&menu)
         .tooltip("Software Factory")
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => open(app),
+            "setup" => show_setup(app),
             "stop" => stop(app),
             "quit" => app.exit(0),
             _ => {}
@@ -77,14 +86,26 @@ fn tray(app: &AppHandle) -> tauri::Result<TrayIcon> {
         }
         if let Ok(Target::Server(_)) = target(&handle) {
             let _ = stop_item.set_enabled(false);
+            let _ = setup_item.set_enabled(false);
         }
         std::thread::sleep(Duration::from_secs(5));
     });
     Ok(tray)
 }
 
-/// Shows the window, starting the backend first when none runs (AC2).
+/// Shows the window, starting the backend first when none runs (AC2); on the first start of a
+/// local backend the first-run wizard instead (AC5).
 fn open(app: &AppHandle) {
+    if let Ok(Target::Local(layout)) = target(app) {
+        if !DesktopSettings::read(&layout.state).map(|s| s.setup_done).unwrap_or(true) {
+            show_setup(app);
+            return;
+        }
+    }
+    if let Some(setup) = app.get_webview_window(SETUP_WINDOW) {
+        let _ = setup.close();
+    }
+
     let window = match app.get_webview_window(WINDOW) {
         Some(window) => window,
         None => match WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
@@ -122,6 +143,82 @@ fn open(app: &AppHandle) {
             Err(problem) => show_problem(&window, &problem),
         }
     });
+}
+
+/// The first-run wizard (AC5) in its own window; the factory's window closes meanwhile.
+fn show_setup(app: &AppHandle) {
+    let Ok(Target::Local(_)) = target(app) else { return };
+    let window = match app.get_webview_window(SETUP_WINDOW) {
+        Some(window) => window,
+        None => match WebviewWindowBuilder::new(app, SETUP_WINDOW, WebviewUrl::App("setup.html".into()))
+            .title("Set up Software Factory")
+            .inner_size(860.0, 820.0)
+            .build()
+        {
+            Ok(window) => window,
+            Err(e) => {
+                eprintln!("The setup window could not open: {e}");
+                return;
+            }
+        },
+    };
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+    if let Some(main) = app.get_webview_window(WINDOW) {
+        let _ = main.close();
+    }
+}
+
+/// The local backend's layout, for the wizard's window only.
+fn wizard_layout(app: &AppHandle, window: &tauri::WebviewWindow) -> Result<Layout, String> {
+    if window.label() != SETUP_WINDOW {
+        return Err("Only the setup window can change the setup.".into());
+    }
+    match target(app)? {
+        Target::Local(layout) => Ok(layout),
+        Target::Server(url) => Err(format!("This app shows the team server {url}; it is set up there.")),
+    }
+}
+
+/// The wizard's state: git, and what real mode still needs (`setup check`).
+#[tauri::command]
+async fn setup_state(app: AppHandle, window: tauri::WebviewWindow) -> Result<Value, String> {
+    let layout = wizard_layout(&app, &window)?;
+    let report = setup::check(&layout)?;
+    Ok(json!({ "git": setup::git_version(), "report": report }))
+}
+
+/// Saves the wizard's settings (`setup save`) and answers the new check.
+#[tauri::command]
+async fn save_settings(app: AppHandle, window: tauri::WebviewWindow, settings: Value) -> Result<Value, String> {
+    let layout = wizard_layout(&app, &window)?;
+    setup::save(&layout, &settings)?;
+    setup::check(&layout)
+}
+
+/// Stores one token (`secrets set <name>`, value on standard input) and answers the new check.
+#[tauri::command]
+async fn store_secret(app: AppHandle, window: tauri::WebviewWindow, name: String, value: String) -> Result<Value, String> {
+    let layout = wizard_layout(&app, &window)?;
+    let report = setup::check(&layout)?;
+    setup::store_secret(&layout, &report, &name, &value)?;
+    setup::check(&layout)
+}
+
+/// Ends the wizard: remembers it, stops a running backend so the next one reads the new settings,
+/// and opens the factory, which starts it.
+#[tauri::command]
+async fn finish_setup(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+    let layout = wizard_layout(&app, &window)?;
+    let mut settings = DesktopSettings::read(&layout.state)?;
+    settings.setup_done = true;
+    settings.write(&layout.state)?;
+    if !backend::stop_and_wait(&layout.state, START_TIMEOUT) {
+        return Err("The running backend did not stop; choose \"Stop backend\" in the tray, then try again.".into());
+    }
+    open(&app);
+    Ok(())
 }
 
 /// "Stop backend" (AC6); the window shows the start page again.

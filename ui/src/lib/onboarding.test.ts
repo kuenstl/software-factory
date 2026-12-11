@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { executorName, firstTicketSteps, hideNotice, noticeHidden, setupChecks, stateClass, stateWord, type Line } from './onboarding';
+import { executorName, firstTicketSteps, hideNotice, modeLine, noticeHidden, setupChecks, stateClass, stateWord, type Line } from './onboarding';
 import { stagePage } from './routes';
 import type { Health, Overview } from './types';
 
 function health(change: Partial<Health> = {}): Health {
   return {
     mode: 'Demo',
+    hosting: 'Laptop',
     jira: 'InMemoryIssueTracker (project ACME)',
     sourceControl: 'InMemorySourceControl (ACME/thermostat)',
     buildServer: 'InMemoryBuildServer',
@@ -77,6 +78,24 @@ describe('setupChecks', () => {
     expect(text(checks[1].fix)).toBe('Fix the problems Health & settings lists, then commit the fix.');
     expect(text(checks[2].fix)).toContain('`Factory:Executors`');
     expect(text(checks[3].fix)).toContain('`factory/budgets.yaml`');
+  });
+});
+
+describe('modeLine', () => {
+  it('modeLine_WhenDemoOnADesktopBackend_ShouldPointToTheSetUpWizard', () => {
+    expect(text(modeLine(health({ hosting: 'Desktop' })))).toBe(
+      "Demo mode: Jira, source control and the build server are in-memory fakes. Nothing leaves this machine. To work on your real Jira, repository and build server, choose `Set up…` in the app's tray menu."
+    );
+  });
+
+  it('modeLine_WhenDemoWithoutTheDesktopApp_ShouldNotMentionTheTray', () => {
+    expect(text(modeLine(health()))).not.toContain('tray');
+  });
+
+  it('modeLine_WhenProduction_ShouldNameTheRealSystems', () => {
+    expect(text(modeLine(health({ mode: 'Production', jira: 'JiraClient (project SHOP)', sourceControl: 'GitHubClient (acme/shop)', buildServer: 'GitHubActionsClient' })))).toBe(
+      'Production mode: the factory works on JiraClient (project SHOP), GitHubClient (acme/shop) and GitHubActionsClient.'
+    );
   });
 });
 

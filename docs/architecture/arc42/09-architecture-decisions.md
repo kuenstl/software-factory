@@ -68,3 +68,4 @@ here, the same date. `DocumentationTests` fails the build otherwise (QUAL-008).
 | [ADR-0050](../../adr/0050-scenario-check-against-todays-code.md) | The check against today's code is a button; it blocks only a draft that would change nothing | Accepted | 2026-12-11 |
 | [ADR-0051](../../adr/0051-runs-start-on-plan-approval.md) | Approving a plan starts its run; the Jira issue type picks the run type | Accepted | 2026-12-11 |
 | [ADR-0052](../../adr/0052-ears-rules-and-visible-and-hidden-feature-files.md) | EARS rules, and visible and hidden feature files | Accepted | 2026-12-11 |
+| [ADR-0053](../../adr/0053-first-run-wizard-writes-settings-through-the-backend.md) | The first-run wizard writes a settings file through the backend's `setup` command | Accepted | 2026-12-11 |

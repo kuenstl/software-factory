@@ -15,6 +15,18 @@ public static class RealMode
   /// <summary>The problems of a real-mode setup; empty when it may start.</summary>
   public static IReadOnlyList<string> Problems(FactoryOptions factory, CopilotSdkOptions copilot, ClaudeOptions claude, BuildAgentExecutorOptions buildAgent)
   {
+    var problems = HostingProblems(factory, buildAgent).ToList();
+    if (ExecutorProblem(copilot, claude) is { } executor)
+    {
+      problems.Add(executor);
+    }
+
+    return problems;
+  }
+
+  /// <summary>The problems of how this backend is hosted and where its tokens come from; the first-run check (REQ-017 AC5) shows them apart.</summary>
+  public static IReadOnlyList<string> HostingProblems(FactoryOptions factory, BuildAgentExecutorOptions buildAgent)
+  {
     var problems = new List<string>();
     if (factory.Hosting == FactoryHosting.Laptop)
     {
@@ -26,11 +38,6 @@ public static class RealMode
       problems.Add("Factory:Secrets=Environment is for development only; use Factory:Secrets=Protected and store the tokens with `Factory.Web secrets set <name>`");
     }
 
-    if (!copilot.Enabled && !claude.Enabled)
-    {
-      problems.Add("Neither Factory:Executors:CopilotSdk:Enabled nor Factory:Executors:Claude:Enabled is true, but the refinement chat and the review need an agent (ADR-0039)");
-    }
-
     if (factory.Hosting == FactoryHosting.Desktop && buildAgent.Enabled)
     {
       problems.Add("Factory:Executors:BuildAgent:Enabled needs a backend the build agents (TeamCity agents or GitHub Actions runners) can reach; a desktop backend listens on loopback only (ADR-0030)");
@@ -38,6 +45,12 @@ public static class RealMode
 
     return problems;
   }
+
+  /// <summary>Null when the Copilot or the Claude executor is enabled; the refinement chat and the review need one (ADR-0039).</summary>
+  public static string? ExecutorProblem(CopilotSdkOptions copilot, ClaudeOptions claude) =>
+    copilot.Enabled || claude.Enabled
+      ? null
+      : "Neither Factory:Executors:CopilotSdk:Enabled nor Factory:Executors:Claude:Enabled is true, but the refinement chat and the review need an agent (ADR-0039)";
 
   /// <summary>Throws when <see cref="Problems"/> names any.</summary>
   public static void EnsureCanStart(FactoryOptions factory, CopilotSdkOptions copilot, ClaudeOptions claude, BuildAgentExecutorOptions buildAgent)

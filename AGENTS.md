@@ -12,6 +12,7 @@ dotnet test samples/demo-repo/Acme.Thermostat.sln             # the demo reposit
 dotnet run --project src/Factory.Web                          # demo mode: http://localhost:5114 (build ui/ first)
 dotnet run --project src/Factory.Web -- --Factory:Hosting=Desktop   # desktop backend: free loopback port, address and token in backend.json (ADR-0030)
 dotnet run --project src/Factory.Web -- secrets set jira-token      # store a token from stdin (Factory:Secrets=Protected)
+dotnet run --project src/Factory.Web -- setup check                 # what real mode still needs on this machine (REQ-031 AC6)
 cd ui && npm ci && npm run check && npm test                  # the Svelte UI: types and Vitest
 cd ui && npm run e2e                                          # build the UI, Playwright against demo mode on :5199 (ADR-0027)
 cd ui && npm run dev                                          # Svelte UI on http://localhost:5173/, /api goes to :5114
@@ -32,7 +33,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `src/Factory.Web` | JSON API (`Api/`, REQ-019), serves the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028), no pages of its own; composition root (`Hosting/FactoryServiceCollectionExtensions.cs`). Writes need the `X-Factory-Request` header. |
 | `ui` | The factory's only UI (SvelteKit 3, TypeScript, REQ-020) over `/api`; styles and fonts in `src/styles`. Imports use `#lib/…`; text from tickets, PRs and diffs never through `{@html}`. |
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
-| `desktop/` | The Tauri desktop app (REQ-017, ADR-0038): `src-tauri/` (Rust), the start page in `dist/`, `scripts/build-backend.mjs` (backend as sidecar). Installers for Windows (NSIS) and Ubuntu (.deb, AppImage). |
+| `desktop/` | The Tauri desktop app (REQ-017, ADR-0038): `src-tauri/` (Rust), the start page and the first-run wizard in `dist/` (`setup.html`, ADR-0053), `scripts/build-backend.mjs` (backend as sidecar). Installers for Windows (NSIS) and Ubuntu (.deb, AppImage). |
 | `samples/demo-repo` | The repository agents change in demo mode. |
 | `agent/` | The agent script the build-agent executor runs on TeamCity and GitHub Actions (`factory-ai-run.sh`). |
 | `teamcity/` | The TeamCity AI build configuration (Kotlin DSL); setup in `docs/teamcity.md`. |
