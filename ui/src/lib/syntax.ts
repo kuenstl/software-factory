@@ -219,27 +219,30 @@ export function tokenizeLine(text: string, language: Language | null, state: Lin
     }
 
     if (language.family === 'markdown') {
-      // Headings and list markers at the start, `code` spans, and Gherkin step words; the rest is prose.
+      // Headings and list markers at the start, table rules and cells, `code` spans, **bold** and Gherkin
+      // step words; the rest is prose.
       const heading = i === 0 ? /^#{1,6}\s.*$/.exec(text) : null;
+      const tableRule = i === 0 ? /^\s*\|[\s|:-]*-[\s|:-]*$/.exec(text) : null;
+      const pipe = rest[0] === '|' && /^\s*\|/.test(text) ? ['|'] : null;
       const bullet = atLineStart(i) ? /^([-*+]|\d+\.)\s/.exec(rest) : null;
       const span = /^`[^`]*`/.exec(rest);
+      const bold = /^\*\*[^*\s](?:[^*]*[^*\s])?\*\*/.exec(rest);
       const word = /^\w+/.exec(rest);
+      const stepWord = (w: string) =>
+        (language.keywords.has(w) && stepPosition(i)) || w.toLowerCase() === 'shall' || (earsClause && CLAUSE_WORDS.has(w.toLowerCase()) && afterComma(i));
       const [found, kind]: [string, TokenKind] = heading
         ? [heading[0], 'key']
-        : bullet
-          ? [bullet[0], 'tag']
-          : span
-            ? [span[0], 'string']
-            : word
-              ? [
-                  word[0],
-                  (language.keywords.has(word[0]) && stepPosition(i)) ||
-                  word[0].toLowerCase() === 'shall' ||
-                  (earsClause && CLAUSE_WORDS.has(word[0].toLowerCase()) && afterComma(i))
-                    ? 'keyword'
-                    : 'plain'
-                ]
-              : [text[i], 'plain'];
+        : tableRule || pipe
+          ? [(tableRule ?? pipe)![0], 'comment']
+          : bullet
+            ? [bullet[0], 'tag']
+            : span
+              ? [span[0], 'string']
+              : bold
+                ? [bold[0], 'key']
+                : word
+                  ? [word[0], stepWord(word[0]) ? 'keyword' : 'plain']
+                  : [text[i], 'plain'];
       push(tokens, found, kind);
       i += found.length;
       continue;

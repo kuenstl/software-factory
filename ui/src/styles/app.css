@@ -762,6 +762,11 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 
 .ticket { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.125rem; }
 .ticket-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ticket-text.markdown .tok-key { color: var(--syntax-key); font-weight: 600; }
+.ticket-text.markdown .tok-tag { color: var(--syntax-type); }
+.ticket-text.markdown .tok-string { color: var(--syntax-string); font-family: var(--font-mono); font-size: 0.9em; }
+.ticket-text.markdown .tok-comment { color: var(--faint); }
+.ticket-text.markdown .tok-keyword { color: var(--syntax-keyword); font-weight: 500; }
 .criteria { margin: 0; padding-left: 1.25rem; color: var(--muted); }
 
 .draft { display: flex; flex-direction: column; gap: 0.875rem; }
