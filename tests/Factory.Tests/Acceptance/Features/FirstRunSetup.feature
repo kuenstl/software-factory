@@ -74,6 +74,25 @@ Feature: First-run setup
     And the desktop backend starts with that data folder
     Then the health page names the mode "Production" and the Jira project "SHOP"
 
+  @REQ-001
+  Scenario: Real mode after the demo shows none of the demo's tickets
+    Given a desktop backend's data folder where nothing is set up
+    When the desktop backend starts in demo mode with that data folder
+    Then the overview lists the ticket "ACME-101"
+    When the desktop backend stops
+    And the wizard saves these settings:
+      | setting          | value                          |
+      | mode             | Production                     |
+      | jiraBaseUrl      | https://jira.example.test      |
+      | jiraProjectKey   | SHOP                           |
+      | bitbucketBaseUrl | https://bitbucket.example.test |
+      | repositoryOwner  | SHOP                           |
+      | repositoryName   | webshop                        |
+      | teamCityBaseUrl  | https://teamcity.example.test  |
+      | executor         | claude                         |
+    And the desktop backend starts with that data folder
+    Then the overview lists no ticket
+
   Scenario: The factory's window can open the wizard without the tray
     Then the app gives its factory window the function the UI's "Switch to real mode" calls
 

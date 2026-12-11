@@ -172,6 +172,9 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Wizard page tests
+        run: npm test
+
       # Tauri's build script needs the sidecar, so the backend comes first.
       - name: Backend as sidecar
         run: node scripts/build-backend.mjs

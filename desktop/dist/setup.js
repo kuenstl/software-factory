@@ -14,6 +14,10 @@ const COPILOT = 'copilot-sdk';
 const CLAUDE_CLI = 'claude-cli';
 const CLAUDE_KEY = 'claude-key';
 let report = null;
+let hasGit = false;
+// The address check shows its cross only once the person has left the field or pressed Continue,
+// not while they are still typing the first characters.
+let repoTouched = false;
 
 function show(id) {
   for (const step of steps) $(step).hidden = step !== id;
@@ -36,6 +40,7 @@ async function busy(button, work) {
     problem(String(e));
   } finally {
     button.disabled = false;
+    if (button === $('repo-next')) checkRepository();
   }
 }
 
@@ -52,8 +57,34 @@ async function loadState() {
   $('git-status').hidden = !!state.git;
   $('git-status').textContent = state.git ? '' : 'Git was not found. The factory needs it to work on your repository: install git (on Windows from git-scm.com, on Ubuntu with sudo apt install git), then check again.';
   $('git-again').hidden = !!state.git;
-  $('repo-next').disabled = !state.git;
-  if (!$('repositoryUrl').value) $('repositoryUrl').value = report.settings.repositoryUrl ?? '';
+  hasGit = !!state.git;
+  if (!$('repositoryUrl').value) {
+    $('repositoryUrl').value = report.settings.repositoryUrl ?? '';
+    repoTouched = !!$('repositoryUrl').value;
+  }
+  checkRepository();
+}
+
+// The address is required: Continue waits for one that the backend will accept (parseRepositoryUrl
+// reads it as RepositoryUrl.TryParse does; `setup save` checks it again).
+function checkRepository() {
+  const input = $('repositoryUrl');
+  const result = parseRepositoryUrl(input.value);
+  const showBad = !result.ok && repoTouched && input.value.trim() !== '';
+  const mark = $('repo-mark');
+  const verdict = $('repo-verdict');
+  mark.hidden = !result.ok && !showBad;
+  mark.className = result.ok ? 'mark ok' : 'mark bad';
+  mark.textContent = result.ok ? '✓' : '✕';
+  input.classList.toggle('valid', result.ok);
+  input.classList.toggle('invalid', showBad);
+  input.setAttribute('aria-invalid', String(showBad));
+  verdict.className = result.ok ? 'verdict ok' : showBad ? 'verdict bad' : 'verdict';
+  verdict.textContent = result.ok
+    ? `${result.system === 'GitHub' ? (result.server === 'https://github.com' ? 'GitHub' : `GitHub Enterprise Server ${result.server}`) : `Bitbucket Data Center ${result.server}`}: ${result.owner}/${result.name}`
+    : showBad ? result.problem : '';
+  $('repo-next').disabled = !hasGit || !result.ok;
+  return result.ok;
 }
 
 // Agent and systems (step 2) ---------------------------------------------------------------------
@@ -65,19 +96,27 @@ function agentChoices() {
   return [
     {
       value: COPILOT,
-      name: 'Copilot',
+      name: 'GitHub Copilot',
+      how: 'Copilot CLI, with its sign-in',
       status: copilot?.found ? `${found(copilot)}. It works as the account the Copilot CLI is signed in with.` : 'Not found. Install the Copilot CLI and sign in, then look again.',
-      bad: !copilot?.found,
+      state: copilot?.found ? 'ok' : 'bad',
     },
     {
       value: CLAUDE_CLI,
       name: 'Claude',
+      how: 'Claude Code CLI, with its login',
       status: !claude?.found ? 'Not found. Install Claude Code and run claude auth login, then look again.'
         : claude.signedIn === false ? `${found(claude)}, but not signed in. Run claude auth login, then look again.`
           : `${found(claude)}, signed in. It works as that account.`,
-      bad: !claude?.found || claude.signedIn === false,
+      state: !claude?.found || claude.signedIn === false ? 'bad' : 'ok',
     },
-    { value: CLAUDE_KEY, name: 'Claude with an Anthropic API key', status: 'Without the Claude CLI. You enter the key in the next step.', bad: false },
+    {
+      value: CLAUDE_KEY,
+      name: 'Claude',
+      how: 'Anthropic API key, no CLI needed',
+      status: 'You store the key in the next step.',
+      state: 'plain',
+    },
   ];
 }
 
@@ -94,7 +133,7 @@ function renderAgents() {
     ? `${github ? 'GitHub' : 'Bitbucket'}: ${report.settings.repositoryUrl}`
     : '';
   const choices = agentChoices();
-  const chosen = radio('agent') ?? savedChoice() ?? choices.find((c) => !c.bad)?.value ?? COPILOT;
+  const chosen = radio('agent') ?? savedChoice() ?? choices.find((c) => c.state === 'ok')?.value ?? COPILOT;
   const list = $('agents');
   list.replaceChildren();
   for (const choice of choices) {
@@ -104,14 +143,27 @@ function renderAgents() {
     input.name = 'agent';
     input.value = choice.value;
     input.checked = choice.value === chosen;
-    const text = document.createElement('span');
+    const head = document.createElement('span');
+    head.className = 'agent-head';
     const name = document.createElement('strong');
     name.textContent = choice.name;
+    const how = document.createElement('span');
+    how.className = 'how';
+    how.textContent = choice.how;
+    head.append(name, how);
     const status = document.createElement('span');
-    status.className = choice.bad ? 'agent-status bad' : 'agent-status';
-    status.textContent = choice.status;
-    text.append(name, status);
-    label.append(input, text);
+    status.className = `agent-status ${choice.state}`;
+    if (choice.state !== 'plain') {
+      const mark = document.createElement('span');
+      mark.className = `mark ${choice.state}`;
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = choice.state === 'ok' ? '✓' : '✕';
+      status.append(mark);
+    }
+    const words = document.createElement('span');
+    words.textContent = choice.status;
+    status.append(words);
+    label.append(input, head, status);
     list.append(label);
   }
   const s = report.settings;
@@ -167,12 +219,16 @@ function renderStart() {
   renderCheck();
 }
 
+// The GitHub token is a fallback: the factory asks `gh auth token` first (ADR-0056), so it is offered
+// folded away unless it is required or already stored.
+const GITHUB_TOKEN = 'github-token';
+
 function renderTokens() {
   const list = $('tokens');
   list.replaceChildren();
-  // The Copilot token is optional (the CLI's login is used): it is shown only when one is stored. The GitHub
-  // token is optional too (the factory asks `gh auth token`, ADR-0056) but always offered, for a machine without gh.
-  for (const secret of report.secrets.filter((s) => s.required || s.stored || s.name === 'github-token')) {
+  // The Copilot token is optional (the CLI's login is used): it is shown only when one is stored.
+  const shown = report.secrets.filter((s) => s.required || s.stored || s.name === GITHUB_TOKEN);
+  for (const secret of shown) {
     const item = document.createElement('li');
     const name = document.createElement('span');
     const code = document.createElement('code');
@@ -181,29 +237,54 @@ function renderTokens() {
     const state = document.createElement('span');
     state.className = `state ${secret.stored ? 'done' : secret.required ? 'missing' : ''}`;
     state.textContent = secret.stored ? 'Stored' : secret.required ? 'Needed' : 'Optional';
-    const entry = document.createElement('form');
-    entry.className = 'token-entry';
-    const input = document.createElement('input');
-    input.type = 'password';
-    input.autocomplete = 'off';
-    input.setAttribute('aria-label', `Token ${secret.name}`);
-    input.placeholder = secret.stored ? 'Stored; type a new one to replace it' : 'Paste the token';
-    const button = document.createElement('button');
-    button.type = 'submit';
-    button.textContent = secret.stored ? 'Replace' : 'Store';
-    entry.append(input, button);
-    entry.addEventListener('submit', (event) => {
-      event.preventDefault();
-      busy(button, async () => {
-        const value = input.value;
-        input.value = '';
-        report = await invoke('store_secret', { name: secret.name, value });
-        renderStart();
-      });
-    });
-    item.append(name, state, entry);
+    const entry = tokenEntry(secret);
+    if (secret.name === GITHUB_TOKEN && !secret.required && !secret.stored) {
+      const fallback = document.createElement('details');
+      fallback.className = 'fallback';
+      const summary = document.createElement('summary');
+      summary.textContent = 'No GitHub CLI on this machine? Store a token instead';
+      const why = document.createElement('p');
+      why.className = 'detail';
+      why.textContent = 'The factory reads and comments on issues, pushes branches and opens pull requests itself, '
+        + 'and starts GitHub Actions; it needs a GitHub token for that. It takes the one of the GitHub CLI '
+        + '(gh auth login), so with gh signed in there is nothing to do here.';
+      fallback.append(summary, why, entry);
+      item.append(name, state, fallback);
+    } else {
+      item.append(name, state, entry);
+    }
     list.append(item);
   }
+  const needed = shown.some((s) => s.required || s.name !== GITHUB_TOKEN);
+  $('tokens-intro').textContent = (needed
+    ? 'Store the tokens of the systems below. '
+    : 'Nothing to store if the GitHub CLI is signed in on this machine. ')
+    + 'Each token is encrypted for your user account here, never shown again and never written to a settings file. '
+    + 'The agents never get these tokens; the factory pushes, comments and opens pull requests itself.';
+}
+
+function tokenEntry(secret) {
+  const entry = document.createElement('form');
+  entry.className = 'token-entry';
+  const input = document.createElement('input');
+  input.type = 'password';
+  input.autocomplete = 'off';
+  input.setAttribute('aria-label', `Token ${secret.name}`);
+  input.placeholder = secret.stored ? 'Stored; type a new one to replace it' : 'Paste the token';
+  const button = document.createElement('button');
+  button.type = 'submit';
+  button.textContent = secret.stored ? 'Replace' : 'Store';
+  entry.append(input, button);
+  entry.addEventListener('submit', (event) => {
+    event.preventDefault();
+    busy(button, async () => {
+      const value = input.value;
+      input.value = '';
+      report = await invoke('store_secret', { name: secret.name, value });
+      renderStart();
+    });
+  });
+  return entry;
 }
 
 function renderCheck() {
@@ -247,8 +328,19 @@ for (const back of document.querySelectorAll('[data-back]')) back.addEventListen
 for (const id of ['useJira', 'useTeamCity']) $(id).addEventListener('change', showSystemFields);
 
 $('git-again').addEventListener('click', (e) => busy(e.currentTarget, loadState));
+$('repositoryUrl').addEventListener('input', checkRepository);
+$('repositoryUrl').addEventListener('blur', () => {
+  repoTouched = true;
+  checkRepository();
+});
+$('repositoryUrl').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  repoTouched = true;
+  if (checkRepository()) $('repo-next').click();
+});
 $('repo-next').addEventListener('click', (e) =>
   busy(e.currentTarget, async () => {
+    if (!checkRepository()) return;
     // The mode stays as it is until "Start in real mode", so a wizard left half-way changes nothing.
     report = await invoke('save_settings', { settings: { repositoryUrl: $('repositoryUrl').value.trim() } });
     show('step-agent');
