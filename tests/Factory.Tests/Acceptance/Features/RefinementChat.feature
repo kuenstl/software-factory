@@ -44,3 +44,33 @@ Feature: Refinement chat
     Given the factory runs in demo mode
     When I start refining ACME-104
     Then no proposal mentions pushing to main
+
+  Scenario: The agent grills in rounds before it proposes the rules
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the rules
+    Then the agent asks a round of 2 numbered questions with recommended answers
+    And the answer box proposes "yes" for each question
+    When I answer "1. yes\n2. no, only on weekdays"
+    Then the decisions of the rules step are recorded
+    And the agent proposes the rules
+
+  Scenario: A reply that answers no question of the round is refused
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the rules
+    And I answer "maybe later"
+    Then the agent explains how to answer a round
+    And the round stays open
+
+  Scenario: Moving on turns the round into open questions that block approval
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the rules
+    And I move on
+    And I accept every proposal until the draft is ready
+    Then the spec lists 2 open questions
+    And approving is refused because "Every open question is answered" is missing
+    When I accept the recommendation of every open question
+    Then the spec lists the answers under "Decisions"
+    And the Definition of Ready holds

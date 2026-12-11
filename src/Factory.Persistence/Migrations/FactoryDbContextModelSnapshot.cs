@@ -587,6 +587,8 @@ namespace Factory.Persistence.Migrations
                             b1.Property<string>("Idea")
                                 .IsRequired();
 
+                            b1.Property<int>("Rounds");
+
                             b1.Property<int>("RuleIndex");
 
                             b1.Property<string>("Why")
@@ -602,6 +604,70 @@ namespace Factory.Persistence.Migrations
 
                             b1.WithOwner()
                                 .HasForeignKey("RefinementId");
+
+                            b1.OwnsMany("Factory.Core.Domain.Clarification", "Clarifications", b2 =>
+                                {
+                                    b2.Property<int>("RefinementAnswersRefinementId");
+
+                                    b2.Property<int>("__synthesizedOrdinal")
+                                        .ValueGeneratedOnAddOrUpdate();
+
+                                    b2.Property<string>("Answer")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Question")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Recommendation")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Rule");
+
+                                    b2.Property<string>("Step")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Title")
+                                        .IsRequired();
+
+                                    b2.HasKey("RefinementAnswersRefinementId", "__synthesizedOrdinal");
+
+                                    b2.ToTable("Refinements");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("RefinementAnswersRefinementId");
+                                });
+
+                            b1.OwnsMany("Factory.Core.Domain.Clarification", "Round", b2 =>
+                                {
+                                    b2.Property<int>("RefinementAnswersRefinementId");
+
+                                    b2.Property<int>("__synthesizedOrdinal")
+                                        .ValueGeneratedOnAddOrUpdate();
+
+                                    b2.Property<string>("Answer")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Question")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Recommendation")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Rule");
+
+                                    b2.Property<string>("Step")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Title")
+                                        .IsRequired();
+
+                                    b2.HasKey("RefinementAnswersRefinementId", "__synthesizedOrdinal");
+
+                                    b2.ToTable("Refinements");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("RefinementAnswersRefinementId");
+                                });
 
                             b1.OwnsMany("Factory.Core.Domain.RuleAnswer", "Rules", b2 =>
                                 {
@@ -623,6 +689,10 @@ namespace Factory.Persistence.Migrations
                                     b2.WithOwner()
                                         .HasForeignKey("RefinementAnswersRefinementId");
                                 });
+
+                            b1.Navigation("Clarifications");
+
+                            b1.Navigation("Round");
 
                             b1.Navigation("Rules");
                         });

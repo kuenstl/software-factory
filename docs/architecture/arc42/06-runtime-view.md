@@ -1,10 +1,11 @@
 # 6. Runtime view
 
-## Refinement (REQ-002, ADR-0012)
+## Refinement (REQ-002, ADR-0012, ADR-0044)
 
 1. The developer opens a ticket; `RefinementConversation` walks the steps idea, why, rules, examples per rule, plan.
-2. For each step `IRefinementAgent` proposes a question and an answer; the developer confirms or edits it. The draft is built only from confirmed answers.
-3. Approval checks the Definition of Ready, then `OutboundWriter` creates one Jira sub-task per rule and one comment with the spec. Hidden scenarios stay in the refinement.
+2. For each step `IRefinementAgent` may first grill: a round of numbered questions with recommended answers, at most 3 rounds per step. The developer answers them line by line ("yes" accepts) or moves on, which leaves them as open questions.
+3. Then the agent proposes the step's answer; the developer confirms or edits it. The draft is built only from confirmed answers and lists the decisions and open questions; every open question must be answered before approval.
+4. Approval checks the Definition of Ready, then `OutboundWriter` creates one Jira sub-task per rule and one comment with the spec. Hidden scenarios stay in the refinement.
 
 ## The night (REQ-003 – REQ-006, REQ-011 – REQ-013, ADR-0013)
 
