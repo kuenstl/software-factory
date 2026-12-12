@@ -51,6 +51,9 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   /// <summary>Last changes to the services, e.g. a connector that fails on purpose.</summary>
   public Action<IServiceCollection>? ExtraServices { get; init; }
 
+  /// <summary>More settings, e.g. those real mode saved and demo mode must not use (REQ-001 AC2).</summary>
+  public Dictionary<string, string> Settings { get; init; } = [];
+
   /// <summary>The clock every service sees; the night scenarios move it.</summary>
   public FixedTimeProvider Time { get; } = new();
 
@@ -73,6 +76,10 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     // UseSetting, not ConfigureAppConfiguration: Program.cs reads these before Build().
     builder.UseSetting("Factory:Mode", "Demo");
     builder.UseSetting("Factory:DataDirectory", _data.Path);
+    foreach (var (key, value) in Settings)
+    {
+      builder.UseSetting(key, value);
+    }
     if (DesktopStateDirectory is not null)
     {
       builder.UseSetting("Factory:Hosting", "Desktop");

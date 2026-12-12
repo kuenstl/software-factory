@@ -37,7 +37,7 @@ test('RefinementChat_WhenEnterIsPressed_ShouldSendTheAnswer', async ({ page }) =
   await expect(page.locator('#suggestion')).toBeVisible();
   // The agent read the code before its first question (REQ-002 AC25, ADR-0073).
   const research = page.getByRole('region', { name: 'In the code today' });
-  // To change is open, Already there folded with its count (ADR-0074).
+  // To change is open, Already there folded with its count (ADR-0077).
   await expect(research.locator('#research-changes')).toHaveAttribute('open', '');
   await expect(research.locator('#research-existing')).not.toHaveAttribute('open');
   await expect(research.locator('#research-existing summary')).toHaveText(/Already there\s*\d+/);
@@ -232,7 +232,7 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', a
 
   const proposal = page.locator('#suggestion .proposal');
   await expect(page.locator('#suggestion-heading')).toHaveText('Proposed rules');
-  // The proposal stands in the agent's newest turn, with Accept below it (ADR-0072).
+  // The proposal stands in the agent's newest turn, with Accept below it (ADR-0074).
   await expect(page.locator(`${messages}.agent`).last().locator('#suggestion')).toBeVisible();
   await expect(proposal.locator('.tok-keyword').filter({ hasText: /^shall$/ }).first()).toBeVisible();
   await expect(page.locator('#answer')).toHaveValue('');

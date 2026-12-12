@@ -19,7 +19,7 @@
   import { subTaskWord, trackerName } from '#lib/tracker.ts';
   import { tick, untrack } from 'svelte';
 
-  /** A file in the answer box, read by the browser, that goes with the answer (REQ-037 AC1, ADR-0072). */
+  /** A file in the answer box, read by the browser, that goes with the answer (REQ-037 AC1, ADR-0074). */
   type Attachment = { name: string; size: number; content?: string; data?: string };
 
   let { view }: { view: RefinementView } = $props();
@@ -93,7 +93,7 @@
   const canAddContext = $derived(refinement !== null && refinement.state !== 'Approved');
   const canSend = $derived(!busy && answer.trim() !== '');
   const grilling = $derived((refinement?.round.length ?? 0) > 0);
-  /** The answer box is shown: files go into it instead of straight into the context (ADR-0072). */
+  /** The answer box is shown: files go into it instead of straight into the context (ADR-0074). */
   const answering = $derived(refinement?.state === 'Grilling' && !grilling);
   /** What the developer has agreed to so far, listed as links in the side column (REQ-002 AC7). */
   const agreed = $derived(
@@ -231,7 +231,7 @@
     await (answering ? attach(files) : addFileList(files));
   }
 
-  /** Puts files into the answer box; the browser reads them now and says at once what it cannot take (ADR-0072). */
+  /** Puts files into the answer box; the browser reads them now and says at once what it cannot take (ADR-0074). */
   async function attach(files: File[]) {
     attachProblem = null;
     for (const file of files) {
@@ -315,7 +315,7 @@
     }
 
     const files = [...(event.dataTransfer?.files ?? [])];
-    // With the answer box shown, a dropped file goes into it; elsewhere it is added at once (ADR-0072).
+    // With the answer box shown, a dropped file goes into it; elsewhere it is added at once (ADR-0074).
     if (answering) {
       attach(files);
     } else {
@@ -520,7 +520,7 @@
     answerBox?.focus();
   }
 
-  /** A sent round answer read against the round before it, so the thread names each question (ADR-0074). */
+  /** A sent round answer read against the round before it, so the thread names each question (ADR-0077). */
   function picksFor(text: string, before: string | undefined): RoundPick[] | null {
     const asked = before === undefined ? null : askedQuestions(before);
     return asked === null ? null : roundPicks(text, asked);
@@ -574,7 +574,7 @@
 </script>
 
 {#snippet roundPicksList(picks: RoundPick[])}
-  <!-- A sent round: each question's title and the decision itself, so a later proposal can be checked against it; never "1. yes" (ADR-0074). -->
+  <!-- A sent round: each question's title and the decision itself, so a later proposal can be checked against it; never "1. yes" (ADR-0077). -->
   <ul class="round-picks">
     {#each picks as pick, n (n)}
       <li class={pick.picked}>
@@ -664,7 +664,7 @@
         <ol class="messages" id="messages">
           {#each refinement.messages as message, i (i)}
             {@const agent = message.from === 'Agent'}
-            <!-- A round's questions stand in the tabs while it is open, and in the answer below it once sent: here only its first line (ADR-0074). -->
+            <!-- A round's questions stand in the tabs while it is open, and in the answer below it once sent: here only its first line (ADR-0077). -->
             {@const text = agent && askedQuestions(message.text) !== null ? message.text.split('\n')[0] : message.text}
             {@const picks = agent ? null : picksFor(message.text, refinement.messages[i - 1]?.text)}
             <li class="message {agent ? 'agent' : 'you'}">
@@ -672,7 +672,7 @@
               <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
               {#if agent}
                 {@const turn = parts(text)}
-                <!-- The open proposal stands in the newest turn with its buttons; earlier ones stay as they were (REQ-002 AC7, AC23, ADR-0072). -->
+                <!-- The open proposal stands in the newest turn with its buttons; earlier ones stay as they were (REQ-002 AC7, AC23, ADR-0074). -->
                 {@const newest = i === refinement.messages.length - 1 && pending === null}
                 <div class="turn">
                   <p><Sentence text={turn.say} /></p>
@@ -729,7 +729,7 @@
       </div>
 
       {#if grilling}
-        <!-- A round is a row of tabs, one question at a time, as in the Copilot CLI (REQ-002 AC16, ADR-0072). -->
+        <!-- A round is a row of tabs, one question at a time, as in the Copilot CLI (REQ-002 AC16, ADR-0074). -->
         <form class="composer round" onsubmit={answerRound} aria-labelledby="round-heading">
           <h3 id="round-heading" class="round-heading">Your answers</h3>
           <div class="round-tabs" role="tablist" aria-labelledby="round-heading" tabindex="-1" onkeydown={tabKeydown}>
@@ -1026,7 +1026,7 @@
     </div>
     <aside class="context" aria-labelledby="context-heading">
       {#if agreed.length > 0 || agreedRules.length > 0}
-        <!-- What was accepted, as links that open; the proposals themselves stand in the chat (REQ-002 AC7, ADR-0072). -->
+        <!-- What was accepted, as links that open; the proposals themselves stand in the chat (REQ-002 AC7, ADR-0074). -->
         <section class="agreed" aria-labelledby="agreed-heading" id="agreed">
           <h2 id="agreed-heading">Agreed</h2>
           <ul class="panel agreed-list">
@@ -1064,7 +1064,7 @@
         </section>
       {/if}
       {#if research.failed || research.existing.length > 0 || research.changes.length > 0}
-        <!-- Two folding lists, what is to change open first; the agent's lines stay short (ADR-0074). -->
+        <!-- Two folding lists, what is to change open first; the agent's lines stay short (ADR-0077). -->
         <section class="code-research" aria-labelledby="code-research-heading" id="code-research">
           <h2 id="code-research-heading">In the code today</h2>
           {#if research.existing.length > 0 || research.changes.length > 0}
@@ -1115,7 +1115,7 @@
         </ul>
       {/if}
       {#if canAddContext}
-        <!-- No button or field here: files are attached in the answer box, issues named in the chat (REQ-037 AC1, AC12, ADR-0072). -->
+        <!-- No button or field here: files are attached in the answer box, issues named in the chat (REQ-037 AC1, AC12, ADR-0074). -->
         <p class="context-hint">
           {answering ? 'Attach files with the paperclip in the answer box, or drop them on the chat.' : 'Drop notes or a design (text, PDF, Word) on the page to add them.'}
           {onGitHub ? 'Issues you name in the chat (a ticket key, owner/repo#12 or an issue link) are added for you.' : 'Jira and GitHub issues you name in the chat are added for you.'}

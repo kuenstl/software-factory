@@ -49,7 +49,7 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   for (let step = 0; step < 12 && ((await send.isVisible()) || (await round.isVisible())); step++) {
     if (await round.isVisible()) {
       await expect(page.locator('#messages > li.agent').last().locator('p')).toHaveText('Before I propose the rules, 2 questions:');
-      // One tab per question, one question shown at a time, each answered with its recommendation (ADR-0072).
+      // One tab per question, one question shown at a time, each answered with its recommendation (ADR-0074).
       const tabs = page.getByRole('tab');
       await expect(tabs).toHaveCount(2);
       await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
@@ -71,7 +71,7 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
       const before = await page.locator('#messages > li').count();
       await sendRound.click();
       await expect(page.locator('#messages > li')).toHaveCount(before + 2);
-      // The sent round names each question and its pick, not "1. yes" (ADR-0074); the round turn keeps its first line.
+      // The sent round names each question and its pick, not "1. yes" (ADR-0077); the round turn keeps its first line.
       const sent = page.locator('#messages > li.you').last();
       await expect(sent.locator('.round-picks li')).toHaveCount(2);
       await expect(sent.locator('.round-picks li').first()).toContainText('Recommended');

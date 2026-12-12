@@ -1,4 +1,4 @@
-// A grilling round as tabs (REQ-002 AC16, ADR-0072): what each question's tab shows, and where to go next.
+// A grilling round as tabs (REQ-002 AC16, ADR-0074): what each question's tab shows, and where to go next.
 
 /** What the developer picked for a question: the recommendation, an answer of their own, or leave it open. */
 export type Choice = 'yes' | 'other' | 'open';
@@ -63,7 +63,7 @@ export type RoundPick = { title: string; picked: 'recommendation' | 'own' | 'ope
 
 /**
  * The questions of a round turn ("1. Title: question", "   Recommended: …" under a first line),
- * or null when the turn is no round (REQ-002 AC16, ADR-0074).
+ * or null when the turn is no round (REQ-002 AC16, ADR-0077).
  */
 export function askedQuestions(text: string): AskedQuestion[] | null {
   const questions: AskedQuestion[] = [];
@@ -82,7 +82,7 @@ export function askedQuestions(text: string): AskedQuestion[] | null {
 
 /**
  * A sent round answer ("1. yes", "2. my words") read against its questions, one pick per question;
- * a question without a line was left open. Null when the answer has no numbered line (ADR-0074).
+ * a question without a line was left open. Null when the answer has no numbered line (ADR-0077).
  */
 export function roundPicks(answer: string, questions: AskedQuestion[]): RoundPick[] | null {
   const lines = new Map<number, string>();

@@ -59,6 +59,30 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
     Assert.All(new[] { "ACME-101", "ACME-102", "ACME-103", "ACME-104" }, key => Assert.Contains(overview.Tickets, t => t.Key == key));
   }
 
+  // REQ-001 AC2: settings real mode saved stay shared (AC7), but the demo keeps its own systems.
+  [Fact]
+  public async Task Overview_WhenRealModesSettingsNameAnotherTracker_ShouldStillListTheDemoTickets()
+  {
+    using var demo = new DemoApp
+    {
+      Settings =
+      {
+        ["Factory:IssueTracker"] = "GitHubIssues",
+        ["Factory:JiraProjectKey"] = "SHOP",
+        ["Factory:Repository:Owner"] = "SHOP",
+        ["Factory:Repository:Name"] = "webshop",
+        ["Factory:SourceControl"] = "GitHub",
+        ["Factory:BuildServer"] = "GitHubActions",
+      },
+    };
+
+    var overview = (await demo.CreateClient().GetFromJsonAsync<OverviewDto>("/api/overview", WebApiSteps.Json))!;
+    var me = (await demo.CreateClient().GetFromJsonAsync<MeDto>("/api/me", WebApiSteps.Json))!;
+
+    Assert.Contains(overview.Tickets, t => t.Key == "ACME-101");
+    Assert.Equal("Jira", me.IssueTracker);
+  }
+
   [Fact]
   public async Task Me_WhenReadInDemoMode_ShouldNameTheDevUser()
   {

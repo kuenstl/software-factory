@@ -176,7 +176,7 @@ public sealed record ReadyCheckDto(string Label, bool Met);
 
 /// <summary>
 /// An answer in the refinement chat, with the files attached to it in the answer box (REQ-037 AC1,
-/// ADR-0072); they join the context when the answer is taken.
+/// ADR-0074); they join the context when the answer is taken.
 /// </summary>
 public sealed record ReplyRequest(string Answer, IReadOnlyList<ReplyFile>? Files = null);
 

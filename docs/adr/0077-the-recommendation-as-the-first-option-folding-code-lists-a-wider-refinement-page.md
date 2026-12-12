@@ -1,4 +1,4 @@
-# ADR-0074: The recommendation as the first option, folding code lists, a wider refinement page
+# ADR-0077: The recommendation as the first option, folding code lists, a wider refinement page
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
@@ -32,8 +32,8 @@ the context out of view.
 - **A wider page.** The refinement page may grow to 84rem: the chat column up to 56rem (was 48rem),
   the side column between 17rem and 22rem (was 17rem), option rows up to 40rem.
 
-This supersedes ADR-0072 only where it names the first option "Use the recommendation"; the rest of
-ADR-0072 stands.
+This supersedes ADR-0074 only where it names the first option "Use the recommendation"; the rest of
+ADR-0074 stands.
 
 ## Alternatives
 
