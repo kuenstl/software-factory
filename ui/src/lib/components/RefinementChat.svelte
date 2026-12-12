@@ -223,8 +223,8 @@
     const round = JSON.stringify(next?.round ?? []);
     if (round !== shownRound) {
       shownRound = round;
-      // A question with a recommendation starts with it chosen (REQ-002 AC16).
-      choices = Object.fromEntries((next?.round ?? []).flatMap((q, i) => (q.recommendation ? [[i, 'yes' as Choice]] : [])));
+      // Nothing starts chosen: the recommendation is highlighted, the developer picks it (REQ-002 AC16, ADR-t6ss).
+      choices = {};
       others = {};
       activeTab = 0;
     }
@@ -519,6 +519,9 @@
     const next = nextUnanswered(choices, refinement!.round.length, i);
     if (next !== i) {
       showQuestion(next, false);
+    } else if (canSendRound) {
+      // The last question got its answer: Send answers is next.
+      document.getElementById('send-round')?.focus();
     }
   }
 
@@ -922,7 +925,7 @@
       {/if}
 
       {#if grilling}
-        <!-- A round is a row of tabs, one question at a time, as in the Copilot CLI (REQ-002 AC16, ADR-0074). -->
+        <!-- A round is a row of tabs, one question at a time, as in the Copilot CLI (REQ-002 AC16, ADR-0074); the titles carry no state mark, only the accessible name does (ADR-t6ss). -->
         <form class="composer round" onsubmit={answerRound} aria-labelledby="round-heading">
           <h3 id="round-heading" class="round-heading">Your answers</h3>
           <div class="round-tabs" role="tablist" aria-labelledby="round-heading" tabindex="-1" onkeydown={tabKeydown}>
@@ -938,7 +941,6 @@
                 tabindex={i === activeTab ? 0 : -1}
                 onclick={() => showQuestion(i)}
               >
-                <span class="round-mark" aria-hidden="true">{#if state === 'answered'}<Icon name="tick" />{:else if state === 'open'}<Icon name="minus" />{/if}</span>
                 <span class="round-tab-title">{q.title}</span>
                 <span class="sr-only">{state === 'answered' ? ', answered' : state === 'open' ? ', left open' : ', no answer yet'}</span>
               </button>

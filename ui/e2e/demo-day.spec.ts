@@ -51,8 +51,8 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await expect(page.locator('#messages')).toContainText('what does this ticket change?');
 
   // The demo agent proposes every answer; Send accepts it, until the draft is there. Before the
-  // rules it grills in a round of two questions, each starting on its recommendation (REQ-002 AC16):
-  // the first keeps it, the second is left open and must be answered in the draft (AC20).
+  // rules it grills in a round of two questions, nothing chosen, the recommendation highlighted (REQ-002 AC16):
+  // the first takes it, the second is left open and must be answered in the draft (AC20).
   const approve = page.getByRole('button', { name: 'Approve and write to Jira' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const round = page.locator('#round');
@@ -60,15 +60,19 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   for (let step = 0; step < 12 && ((await send.isVisible()) || (await round.isVisible())); step++) {
     if (await round.isVisible()) {
       await expect(page.locator('#messages > li.agent').last().locator('p')).toHaveText('Before I propose the rules, 2 questions:');
-      // One tab per question, one question shown at a time, each answered with its recommendation (ADR-0074).
+      // One tab per question, one question shown at a time, nothing chosen until the developer picks (ADR-0074, ADR-t6ss).
       const tabs = page.getByRole('tab');
       await expect(tabs).toHaveCount(2);
       await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByRole('tabpanel')).toHaveCount(1);
-      await expect(page.getByRole('tabpanel').getByRole('radio', { name: /^Recommended / })).toBeChecked();
+      const recommended = page.getByRole('tabpanel').getByRole('radio', { name: /^Recommended / });
+      await expect(recommended).not.toBeChecked();
       const sendRound = page.getByRole('button', { name: 'Send answers' });
-      await expect(sendRound).toBeEnabled();
-      await page.getByRole('tab', { name: /Weekends/ }).click();
+      await expect(sendRound).toBeDisabled();
+      // Picking the recommendation moves on to the next question.
+      await recommended.check();
+      await expect(page.getByRole('tab', { name: /Weekends/ })).toHaveAttribute('aria-selected', 'true');
+      await expect(sendRound).toBeDisabled();
       const weekends = page.getByRole('tabpanel').getByRole('group', { name: /Weekends/ });
       // A real trade-off offers an alternative after the recommendation, its consequence below it (ADR-k2d5).
       const alternative = weekends.getByRole('radio', { name: /^Only on weekdays/ });
@@ -82,7 +86,9 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
       await page.keyboard.press('4');
       await expect(weekends.getByRole('radio', { name: 'Leave open' })).toBeChecked();
       await expect(page.getByRole('tab', { name: /Weekends.*left open/ })).toBeVisible();
+      // With every question answered, Send answers is next.
       await expect(sendRound).toBeEnabled();
+      await expect(sendRound).toBeFocused();
       const before = await page.locator('#messages > li').count();
       await sendRound.click();
       await expect(page.locator('#messages > li')).toHaveCount(before + 2);
