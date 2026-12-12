@@ -51,7 +51,8 @@ carries the feature files, the step definitions and, where needed, the test proj
   nothing ran after the patch fails ("No hidden scenario ran").
 - **The pull request** gets a second commit, "Acceptance scenarios for <key>", through the same
   audited push: visible and hidden feature files under `<project>/Features/<key>/` (without the
-  `@factory-hidden` tag; a hidden one named `<rule>-hidden.feature`, as a rule can have both), the
+  `@factory-hidden` tag; a hidden one named `Hidden/<rule>-hidden.feature`, as a rule can have both and the two must build
+  as separate Reqnroll classes), the
   step definitions and the generated project. Once merged, they are
   the repository's own steps for the next run (ADR-0085). The hidden examples become visible
   then, after the run they graded.

@@ -121,7 +121,11 @@ public sealed class ReviewFixSteps(DemoContext demo)
   }
 
   [Then("the review fix run succeeded")]
-  public async Task ThenTheFixSucceeded() => Assert.Equal(RunStatus.Succeeded, (await FixRunAsync()).Status);
+  public async Task ThenTheFixSucceeded()
+  {
+    var run = await FixRunAsync();
+    Assert.True(run.Status == RunStatus.Succeeded, run.Result?.Summary);
+  }
 
   [Then("the review fix run failed because the branch changed")]
   public async Task ThenTheFixFailedOnTheBranch()
