@@ -223,8 +223,8 @@
     const round = JSON.stringify(next?.round ?? []);
     if (round !== shownRound) {
       shownRound = round;
-      // A question with a recommendation starts with it chosen (REQ-002 AC16).
-      choices = Object.fromEntries((next?.round ?? []).flatMap((q, i) => (q.recommendation ? [[i, 'yes' as Choice]] : [])));
+      // Nothing starts chosen: the recommendation is highlighted, the developer picks it (REQ-002 AC16, ADR-t6ss).
+      choices = {};
       others = {};
       activeTab = 0;
     }
@@ -519,6 +519,9 @@
     const next = nextUnanswered(choices, refinement!.round.length, i);
     if (next !== i) {
       showQuestion(next, false);
+    } else if (canSendRound) {
+      // The last question got its answer: Send answers is next.
+      document.getElementById('send-round')?.focus();
     }
   }
 
