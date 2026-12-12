@@ -21,9 +21,9 @@ namespace Factory.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "FeatureIssueType",
-                table: "Refinements");
+            // SQLite's own DROP COLUMN (3.35+): EF's DropColumn rebuilds the table from the earlier model and
+            // loses the defaults of columns added since, so a row inserted afterwards would fail (FeatureDescription).
+            migrationBuilder.Sql("ALTER TABLE \"Refinements\" DROP COLUMN \"FeatureIssueType\";");
         }
     }
 }
