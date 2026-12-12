@@ -88,11 +88,7 @@ public sealed class GitSourceMirrorTests : IAsyncLifetime
     await _mirror.RefreshAsync("main");
     var marker = Path.Combine(_temp.Path, "hook-ran");
     var hook = Path.Combine(_folder, ".git", "hooks", "post-checkout");
-    await File.WriteAllTextAsync(hook, $"#!/bin/sh\ntouch '{marker}'\n");
-    if (!OperatingSystem.IsWindows())
-    {
-      File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
+    ExecutableScript.Write(hook, $"#!/bin/sh\ntouch '{marker}'\n");
 
     await _remote.CommitFileAsync("docs/new.md", "x");
     await _mirror.RefreshAsync("main");

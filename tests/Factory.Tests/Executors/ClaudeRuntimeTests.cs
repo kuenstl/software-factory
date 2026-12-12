@@ -432,8 +432,7 @@ public sealed class ClaudeToolsTests : IDisposable
     }
 
     var script = Path.Combine(_workspace.Path, "hello.sh");
-    File.WriteAllText(script, "#!/bin/sh\necho from-the-workspace\n");
-    File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    ExecutableScript.Write(script, "#!/bin/sh\necho from-the-workspace\n");
 
     var outcome = await RunAsync("run_command", new { command = "./hello.sh" });
 

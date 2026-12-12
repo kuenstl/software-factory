@@ -122,11 +122,7 @@ public sealed class GhCliSecretProviderTests : IDisposable
   private string FakeGh(string body)
   {
     var script = Path.Combine(_folder.Path, "gh");
-    File.WriteAllText(script, $"#!/bin/sh\necho \"$@\" > '{ArgumentsFile}'\n{body}\n");
-    if (!OperatingSystem.IsWindows())
-    {
-      File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
+    ExecutableScript.Write(script, $"#!/bin/sh\necho \"$@\" > '{ArgumentsFile}'\n{body}\n");
 
     return script;
   }
