@@ -14,7 +14,7 @@
 # verifyFailToPass:  verification runs the hidden scenarios on the base commit first; at least one must
 #                    fail there and every one of those must pass with the patch (REQ-027). Default false.
 # verifyPassToPass:  verification runs the hidden scenarios and the patch's test files on the base commit first;
-#                    all must pass there, and the scenarios must still pass with the patch (REQ-022, ADR-0087).
+#                    all must pass there, and the scenarios must still pass with the patch (REQ-022, ADR-yg8h).
 #                    Default false; excludes verifyFailToPass.
 # model:             the model id the executor asks for (REQ-010 AC9); without it the executor's own
 #                    setting applies. E.g. a cheaper model for report-only runs.
