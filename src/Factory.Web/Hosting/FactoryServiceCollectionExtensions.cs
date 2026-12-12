@@ -93,6 +93,8 @@ public static partial class FactoryServiceCollectionExtensions
       ? ProtectedSecretStore.Open(dataDirectory, Server.ServerOptions.KeyProtectionDescriptorOf(configuration))
       : new EnvironmentSecretProvider()));
     services.AddSingleton<TicketSync>();
+    // The tracker's page of an issue (REQ-002 AC28); Jira and GitHub Issues replace it, demo mode has none.
+    services.TryAddSingleton(IssueLinks.None);
     services.AddSingleton<TicketSyncLoop>();
     services.AddHostedService(sp => sp.GetRequiredService<TicketSyncLoop>());
   }

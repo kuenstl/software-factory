@@ -211,4 +211,13 @@ public class JiraClientTests
 
     Assert.Equal(HttpStatusCode.Unauthorized, error.Status);
   }
+
+  [Fact]
+  public void BrowseUrl_WhenJiraHasAContextPath_ShouldKeepIt()
+  {
+    // REQ-002 AC28: the issue's page in Jira's web UI.
+    var uri = new JiraOptions { BaseUrl = "https://example.test/jira" }.BaseUri("Jira");
+
+    Assert.Equal("https://example.test/jira/browse/ACME-16", JiraClient.BrowseUrl(uri, "ACME-16").AbsoluteUri);
+  }
 }

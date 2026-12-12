@@ -12,6 +12,10 @@ later ("you have to pass it as a bearer token in the Authorization header").
 | `CreateSubTaskAsync` | `POST /rest/api/2/issue` body `{fields:{project:{key}, parent:{key}, summary, description, issuetype:{name}}}` → 201 `{id, key, self}`; then `GetIssueAsync(key)` | spec `createIssue` ("the issueType field must correspond to a sub-task issue type … you must provide a parent field … containing the id or key of the parent issue") | [9.12 #api/2/issue-createIssue](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-createIssue) |
 | `CreateIssueAsync` (REQ-037) | `POST /rest/api/2/issue` body `{fields:{project:{key}, summary, description, issuetype:{name}}}` → 201 `{id, key, self}`; then `GetIssueAsync(key)` | spec `createIssue`, the same call without `parent` | [9.12 #api/2/issue-createIssue](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/issue-createIssue) |
 
+The issue's page in Jira's web UI (`JiraClient.BrowseUrl`, REQ-002 AC28) is `<base URL>/browse/<key>`,
+the issue link Jira itself shows; it is a web page, not a REST call, so no request is made for it.
+**UNVERIFIED** against the 9.12 REST documentation, which describes only the REST resources (`self`).
+
 Field shapes used: `summary`, `description` (string), `status` (StatusJsonBean,
 `name`), `issuetype` (IssueTypeJsonBean, `name`, `subtask`). Timestamps look
 like `2012-07-06T18:30:00.000+0000` (CommentJsonBean example). Error bodies:

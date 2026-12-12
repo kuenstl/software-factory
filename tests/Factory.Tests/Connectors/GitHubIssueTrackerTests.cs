@@ -163,4 +163,25 @@ public class GitHubIssueTrackerTests
   [InlineData(" SHOP ", "webshop", "SHOP")]
   public void PrefixFor_WhenGivenARepository_ShouldBeAKeyPrefix(string? configured, string repository, string prefix) =>
     Assert.Equal(prefix, GitHubIssueTracker.PrefixFor(configured, repository));
+
+  [Fact]
+  public void WebUrl_WhenTheKeyHasTheRepositorysPrefix_ShouldBeTheIssuesPage()
+  {
+    // REQ-002 AC28: the page the REST API gives as html_url.
+    Assert.Equal("https://github.com/acme/webshop/issues/42", _tracker.WebUrl("WEBSHOP-42")?.AbsoluteUri);
+  }
+
+  [Fact]
+  public void WebUrl_WhenTheKeyHasAnotherPrefix_ShouldBeNull()
+  {
+    Assert.Null(_tracker.WebUrl("ACME-42"));
+  }
+
+  [Fact]
+  public void WebUrl_WhenGitHubIsAnEnterpriseServer_ShouldUseItsAddress()
+  {
+    var tracker = new GitHubIssueTracker(_http.Client("https://github.example.test/api/v3/"), new GitHubOptions { GitUrl = "https://github.example.test" }, new RepositoryRef("acme", "webshop"));
+
+    Assert.Equal("https://github.example.test/acme/webshop/issues/7", tracker.WebUrl("WEBSHOP-7")?.AbsoluteUri);
+  }
 }

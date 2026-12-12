@@ -14,6 +14,18 @@ Feature: Choosing the issue tracker
     When the orchestrator wires the connectors for the configured tracker
     Then the issue tracker port is the Jira client
 
+  @REQ-002
+  Scenario: A Jira ticket links to its page in Jira
+    Given no issue tracker is configured
+    When the orchestrator wires the connectors for the configured tracker
+    Then the page of issue ACME-16 is https://jira.example.test/browse/ACME-16
+
+  @REQ-002
+  Scenario: A GitHub ticket links to its issue on GitHub
+    Given the issue tracker is configured as GitHub Issues of acme/webshop
+    When the orchestrator wires the connectors for the configured tracker
+    Then the page of issue WEBSHOP-16 is https://github.com/acme/webshop/issues/16
+
   Scenario: Issues become tickets, pull requests and sub-issues do not
     Given GitHub has issues 1 and 2, pull request 3 and issue 4 as a sub-issue of issue 1 in acme/webshop
     When the factory syncs the tickets from GitHub Issues

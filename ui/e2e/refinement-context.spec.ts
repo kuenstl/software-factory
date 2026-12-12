@@ -130,6 +130,11 @@ test('NewFeature_WhenRefinedAndApproved_ShouldBeCreatedInJira', async ({ page })
   await expect(page.locator('#ready .state.bad')).toHaveCount(0);
   await page.getByRole('button', { name: 'Approve and create in Jira' }).click();
   await expect(page.locator('.notice')).toContainText('Written to Jira: the new issue ACME-');
+  // Demo mode's tracker has no web page, so the key is plain text; the next step is the plan (REQ-002 AC28).
+  await expect(page.locator('#approved-notice a.issue-key')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Plan it' }).click();
+  await expect(page).toHaveURL(/\/plan\/ACME-\d+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Plan ACME-');
 
   await page.goto('/refinement');
   await expect(page.locator('#new-features')).toHaveCount(0);

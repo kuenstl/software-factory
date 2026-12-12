@@ -89,6 +89,9 @@ public sealed class WebUiSteps(DemoContext demo)
   public void ThenEveryPageHasAnEndToEndTest() =>
     Assert.Empty(UiSource.RouteSections().Except(UiSource.EndToEndPages()));
 
+  [Then("^every page under ui/src/routes below a list page shows a breadcrumb to it$")]
+  public void ThenEveryDetailPageShowsABreadcrumb() => Assert.Empty(UiSource.PagesWithoutBreadcrumb());
+
   [Then("^no file under ui/src renders HTML from data$")]
   public void ThenNoFileRendersHtml() => Assert.Empty(UiSource.FilesRenderingHtml());
 }
