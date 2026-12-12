@@ -4,6 +4,8 @@ using Factory.Core.Domain;
 using Factory.Tests.Acceptance.Steps;
 using Factory.Tests.Support;
 using Factory.Web.Api;
+using Factory.Web.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Factory.Tests.Web;
 
@@ -53,6 +55,19 @@ public sealed class PlanApiTests : IDisposable
     Assert.Equal(("ACME-104", PlanState.Approved, 5, 5), (row.TicketKey, row.State, row.ChecksMet, row.Checks));
     var planner = await GetAsync<PlannerDto>("/api/runs/planner");
     Assert.Equal("ACME-104", Assert.Single(planner.ApprovedPlans).Key);
+  }
+
+  // REQ-034 AC12: a write in progress is not lost when its page is left; the list says it is being written.
+  [Fact]
+  public async Task PlanList_WhenAPlanIsBeingWritten_ShouldShowItsStep()
+  {
+    await _demo.ApproveSpecAsync("ACME-104");
+    using var writing = _demo.App.Services.GetRequiredService<PlanWritings>().Begin("ACME-104", DemoHarness.User, again: false, CancellationToken.None);
+    writing.Step(PlanWritingStep.Research);
+
+    var row = Assert.Single(await GetAsync<List<PlanRowDto>>("/api/plans"));
+
+    Assert.Equal(("ACME-104", (PlanState?)null, PlanWritingStep.Research), (row.TicketKey, row.State, row.Writing?.Step));
   }
 
   [Fact]

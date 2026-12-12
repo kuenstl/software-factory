@@ -1124,6 +1124,9 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .writing-head .tally { margin-left: auto; font-variant-numeric: tabular-nums; }
 .writing-step { font-weight: 500; }
 .writing .actions { margin-top: 0.25rem; }
+.approval-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; margin-top: 0.75rem; font-weight: 500; }
+.approval-progress[hidden] { display: none; }
+.approval-progress progress { flex: 1 1 8rem; max-width: 14rem; height: 0.5rem; accent-color: var(--accent); }
 .spinner { flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {

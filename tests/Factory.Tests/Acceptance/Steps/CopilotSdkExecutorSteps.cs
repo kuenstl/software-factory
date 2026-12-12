@@ -169,6 +169,53 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
     Assert.Contains(tool, ask);
   }
 
+  private string[] _cliLines = [];
+  private string _cliAnswers = "";
+  private Exception? _cliError;
+
+  // The order a signed-in CLI really sends (docs/api-notes/claude-cli.md): the tool use, then its question, then its result.
+  [Given("the Claude CLI streams a Bash call of {string} before it asks about it")]
+  public void GivenTheCliStreamsFirst(string command)
+  {
+    string Line(object value) => System.Text.Json.JsonSerializer.Serialize(value);
+    _cliLines =
+    [
+      Line(new { type = "assistant", message = new { content = new object[] { new { type = "tool_use", id = "t1", name = "Bash", input = new { command } } } } }),
+      Line(new { type = "control_request", request_id = "r1", request = new { subtype = "can_use_tool", tool_name = "Bash", tool_use_id = "t1", input = new { command } } }),
+      Line(new { type = "user", message = new { content = new object[] { new { type = "tool_result", tool_use_id = "t1", content = "denied", is_error = true } } } }),
+      Line(new { type = "assistant", message = new { content = new object[] { new { type = "text", text = "Listed the files with LS instead." } } } }),
+      Line(new { type = "result", subtype = "success", is_error = false, result = "Done.", usage = new { input_tokens = 1, output_tokens = 1 } }),
+    ];
+  }
+
+  [When(@"^the Claude CLI session runs under the tool policy of demo ticket (ACME-\d+)$")]
+  public async Task WhenTheCliSessionRuns(string ticket)
+  {
+    var host = new CollectingHost(new ToolPolicy(_data.Path, TestBundles.For(ticket).Manifest));
+    var toCli = new StringWriter();
+    try
+    {
+      await ClaudeCliRuntime.RunSessionAsync(new AgentRequest(_data.Path, "Fix it.", null), host, toCli, new StringReader(string.Join('\n', _cliLines)), CancellationToken.None);
+    }
+    catch (InvalidOperationException e)
+    {
+      _cliError = e;
+    }
+
+    _cliAnswers = toCli.ToString();
+  }
+
+  [Then("the CLI is answered {string} because commands that chain or pipe are not allowed")]
+  public void ThenTheCliIsAnswered(string behavior)
+  {
+    var answer = JsonNode.Parse(_cliAnswers.Split('\n', StringSplitOptions.RemoveEmptyEntries)[1])!["response"]!["response"]!;
+    Assert.Equal(behavior, (string?)answer["behavior"]);
+    Assert.Contains("chain, pipe", (string?)answer["message"]);
+  }
+
+  [Then("the session ends with Claude's result")]
+  public void ThenTheSessionEnds() => Assert.Null(_cliError);
+
   [When("the Claude executor runs the bundle")]
   public Task WhenTheClaudeExecutorRuns() =>
     RunAsync(new CopilotSdkExecutor(new ClaudeRuntime(new ClaudeOptions(), new RecordedClaude.Key(), _claude!.Client()), new ClaudeOptions(), TimeProvider.System, ClaudeRuntime.ExecutorName));

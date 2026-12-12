@@ -38,8 +38,31 @@ public class RefinementDraftTests
     var r = Drafted();
 
     Assert.Equal(["acme-101-the-target-is-lowered-at-night.feature", "acme-101-the-set-target-applies-by-day.feature"], r.VisibleScenarios.Select(h => h.FileName));
-    Assert.Equal(["The target is lowered at night", "The set target applies by day"], r.SubTasks.Select(t => t.Summary));
+    Assert.Equal(
+      ["The target is lowered at night: While it is night, the thermostat shall lower the target by 3 °C", "The set target applies by day: While it is day, the thermostat shall use the set target"],
+      r.SubTasks.Select(t => t.Summary));
     Assert.Equal(RefinementState.Drafted, r.State);
+  }
+
+  [Theory]
+  [InlineData("Boost period", "", "Boost period")]
+  [InlineData("Boost period", "When boost is pressed, the thermostat shall heat for 30 minutes.", "Boost period: When boost is pressed, the thermostat shall heat for 30 minutes")]
+  public void SubTaskSummary_WhenARuleHasANameAndASentence_ShouldSayWhatTheRuleRequires(string name, string requirement, string expected)
+  {
+    Assert.Equal(expected, RefinementDraft.SubTaskSummary(new RuleAnswer { Name = name, Requirement = requirement }));
+  }
+
+  [Fact]
+  public void SubTaskSummary_WhenTheSentenceIsLong_ShouldCutItAtAWordWithAnEllipsis()
+  {
+    var rule = new RuleAnswer { Name = "Boost period", Requirement = "When boost is pressed " + string.Join(' ', Enumerable.Repeat("and the room is cold", 20)) + ", the thermostat shall heat" };
+
+    var summary = RefinementDraft.SubTaskSummary(rule);
+
+    Assert.True(summary.Length <= RefinementDraft.MaxSubTaskSummary, summary);
+    Assert.StartsWith("Boost period: When boost is pressed and the room", summary);
+    Assert.EndsWith("…", summary);
+    Assert.DoesNotContain(" …", summary);
   }
 
   [Fact]

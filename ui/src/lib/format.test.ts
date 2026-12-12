@@ -133,6 +133,13 @@ describe('refinement', () => {
     expect(([null, 'Drafted', 'Approved'] as const).map((state) => planAction({ state }))).toEqual(['Write plan', 'Review plan', 'View']);
   });
 
+  it('planLabel_WhenAPlanIsBeingWritten_ShouldSaySoInsteadOfNotPlanned', () => {
+    const writing = { step: 'Research' as const, startedAt: '2026-12-12T10:00:00Z', startedBy: 'dev', again: false };
+    expect(planLabel({ state: null, checksMet: 0, checks: 5, writing })).toBe('Writing…');
+    expect(planLabel({ state: 'Drafted', checksMet: 2, checks: 5, writing: { ...writing, again: true } })).toBe('Writing again…');
+    expect(planAction({ state: null, writing })).toBe('View progress');
+  });
+
   it('stepDone_WhenTheConversationIsPastAStep_ShouldBeTrueOnlyForEarlierSteps', () => {
     expect(REFINEMENT_STEPS).toEqual(['Idea', 'Why', 'Rules', 'Examples']);
     expect(REFINEMENT_STEPS.map((s) => stepDone('Rules', s))).toEqual([true, true, false, false]);

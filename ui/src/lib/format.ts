@@ -148,7 +148,12 @@ export function refinementAction(state: RefinementState | null): string {
 }
 
 /** The plan state of a row on the plan list (REQ-034). */
-export function planLabel(row: Pick<PlanRow, 'state' | 'checksMet' | 'checks'>): string {
+export function planLabel(row: Pick<PlanRow, 'state' | 'checksMet' | 'checks' | 'writing'>): string {
+  // A write in progress is not lost when its page is left: the list says so (REQ-034 AC12).
+  if (row.writing) {
+    return row.writing.again ? 'Writing again…' : 'Writing…';
+  }
+
   switch (row.state) {
     case null:
       return 'Not planned';
@@ -160,7 +165,11 @@ export function planLabel(row: Pick<PlanRow, 'state' | 'checksMet' | 'checks'>):
 }
 
 /** The button of a ticket on the plan list. */
-export function planAction(row: Pick<PlanRow, 'state'>): string {
+export function planAction(row: Pick<PlanRow, 'state' | 'writing'>): string {
+  if (row.writing) {
+    return 'View progress';
+  }
+
   switch (row.state) {
     case null:
       return 'Write plan';

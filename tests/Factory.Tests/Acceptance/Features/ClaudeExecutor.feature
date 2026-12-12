@@ -16,3 +16,9 @@ Feature: Claude executor
   Scenario: The Claude CLI asks the factory before every tool, read-only commands too
     Given the Claude executor runs on the Claude CLI
     Then the CLI is told to ask about every tool it offers, "Bash" included
+
+  Scenario: A piped command the Claude CLI streams before it asks is denied and the session goes on
+    Given the Claude CLI streams a Bash call of "ls -la | head -5" before it asks about it
+    When the Claude CLI session runs under the tool policy of demo ticket ACME-101
+    Then the CLI is answered "deny" because commands that chain or pipe are not allowed
+    And the session ends with Claude's result

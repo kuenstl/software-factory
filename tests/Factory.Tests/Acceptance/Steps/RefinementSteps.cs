@@ -321,6 +321,15 @@ public sealed partial class RefinementSteps(DemoContext demo)
     Assert.Equal(count, issues.Count(i => i.ParentKey == parent && i.IssueType == "Sub-task"));
   }
 
+  [Then(@"^each sub-task under (ACME-\d+) is titled with its rule's name and what the rule requires$")]
+  public async Task ThenEachSubTaskIsTitled(string parent)
+  {
+    var stored = await Service.FindAsync(parent);
+    var titles = (await Jira.ListIssuesAsync("ACME")).Where(i => i.ParentKey == parent && i.IssueType == "Sub-task").Select(i => i.Summary).ToList();
+    Assert.Equal(stored!.Answers.Rules.Select(r => $"{r.Name}: {r.Requirement.TrimEnd('.')}"), titles);
+    Assert.All(titles, t => Assert.Contains(" shall ", t));
+  }
+
   [Then("the hidden scenarios are stored with the refinement")]
   public async Task ThenTheScenariosAreStored()
   {

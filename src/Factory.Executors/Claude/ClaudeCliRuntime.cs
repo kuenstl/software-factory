@@ -13,7 +13,8 @@ namespace Factory.Executors.Claude;
 /// stream-json channel before it uses a tool (<c>--permission-prompt-tool stdio</c>, with an ask rule
 /// for every tool), the runtime maps
 /// the request onto a <see cref="ToolRequest"/> and answers with <see cref="IAgentHost.Decide"/>'s
-/// verdict. A tool use the CLI did not ask about is decided after the fact, and a denied one stops the
+/// verdict. The CLI streams a tool use before it asks about it, so a tool use is only judged once its
+/// result arrives without a question: then it is decided after the fact, and a denied one stops the
 /// session (fail closed).
 /// </summary>
 /// <remarks>
@@ -122,6 +123,7 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
   {
     await SendAsync(toCli, new JsonObject { ["type"] = "user", ["message"] = new JsonObject { ["role"] = "user", ["content"] = request.Prompt } });
     var asked = new HashSet<string>(StringComparer.Ordinal);
+    var unasked = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
     while (await fromCli.ReadLineAsync(ct) is { } line)
     {
       if (string.IsNullOrWhiteSpace(line))
@@ -143,10 +145,13 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
       switch ((string?)message?["type"])
       {
         case "control_request":
-          await AnswerAsync(message!, host, toCli, asked);
+          await AnswerAsync(message!, host, toCli, asked, unasked);
           break;
         case "assistant":
-          Handle(message!, host, asked);
+          Handle(message!, host, asked, unasked);
+          break;
+        case "user":
+          CheckResults(message!, host, unasked);
           break;
         case "result":
           Finish(message!, host);
@@ -157,7 +162,7 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
     throw new InvalidOperationException("The Claude CLI ended without a result; is it signed in (claude auth login)?");
   }
 
-  private static async Task AnswerAsync(JsonNode message, IAgentHost host, TextWriter toCli, HashSet<string> asked)
+  private static async Task AnswerAsync(JsonNode message, IAgentHost host, TextWriter toCli, HashSet<string> asked, Dictionary<string, JsonNode> unasked)
   {
     var id = (string?)message["request_id"];
     var request = message["request"];
@@ -173,6 +178,7 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
       if ((string?)request["tool_use_id"] is { } toolUse)
       {
         asked.Add(toolUse);
+        unasked.Remove(toolUse);
       }
 
       host.Record("tool-start", name);
@@ -191,8 +197,9 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
     await SendAsync(toCli, new JsonObject { ["type"] = "control_response", ["response"] = (JsonNode)response });
   }
 
-  // Text goes to the trajectory. A tool use the CLI never asked about (it allowed it itself) is decided now; a denied one ends the session.
-  private static void Handle(JsonNode message, IAgentHost host, HashSet<string> asked)
+  // Text goes to the trajectory. The CLI streams a tool use before its permission prompt
+  // (docs/api-notes/claude-cli.md), so a tool use not asked about yet waits for its question or its result.
+  private static void Handle(JsonNode message, IAgentHost host, HashSet<string> asked, Dictionary<string, JsonNode> unasked)
   {
     if (message["message"]?["content"] is not JsonArray content)
     {
@@ -206,18 +213,38 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
         case "text":
           host.Record("assistant", (string?)block!["text"] ?? "");
           break;
-        case "tool_use" when !asked.Contains((string?)block!["id"] ?? ""):
-          var name = (string?)block["name"] ?? "";
-          var (toolRequest, problem) = ToRequest(name, block["input"] as JsonObject ?? []);
-          var decision = toolRequest is null ? ToolDecision.Deny(problem!) : host.Decide(toolRequest);
-          if (!decision.Allowed)
-          {
-            throw new InvalidOperationException($"The Claude CLI used {name} without asking, and the factory's tool policy denies it: {decision.Reason}");
-          }
-
-          host.Record("tool-start", name);
+        case "tool_use" when (string?)block!["id"] is { Length: > 0 } id && !asked.Contains(id):
+          unasked[id] = block;
           break;
       }
+    }
+  }
+
+  // A tool result for a tool use the CLI never asked about: it ran the tool on its own. It is decided
+  // now, and a denied one ends the session.
+  private static void CheckResults(JsonNode message, IAgentHost host, Dictionary<string, JsonNode> unasked)
+  {
+    if (message["message"]?["content"] is not JsonArray content)
+    {
+      return;
+    }
+
+    foreach (var block in content)
+    {
+      if ((string?)block?["type"] != "tool_result" || (string?)block!["tool_use_id"] is not { } id || !unasked.Remove(id, out var use))
+      {
+        continue;
+      }
+
+      var name = (string?)use["name"] ?? "";
+      var (toolRequest, problem) = ToRequest(name, use["input"] as JsonObject ?? []);
+      var decision = toolRequest is null ? ToolDecision.Deny(problem!) : host.Decide(toolRequest);
+      if (!decision.Allowed)
+      {
+        throw new InvalidOperationException($"The Claude CLI used {name} without asking, and the factory's tool policy denies it: {decision.Reason}");
+      }
+
+      host.Record("tool-start", name);
     }
   }
 

@@ -12,7 +12,7 @@ internal static class PlanEndpoints
   {
     var group = api.MapGroup("/plans");
 
-    group.MapGet("/", async (PlanningService planning, TicketQueries tickets, CancellationToken ct) =>
+    group.MapGet("/", async (PlanningService planning, TicketQueries tickets, PlanWritings writings, CancellationToken ct) =>
     {
       var summaries = (await tickets.ListAsync(ct)).ToDictionary(t => t.Ticket.Key, t => t.Ticket.Summary);
       return (await planning.ListAsync(ct)).Select(view =>
@@ -20,7 +20,7 @@ internal static class PlanEndpoints
         var checks = view.Plan is null ? [] : PlanReview.Checks(view.Plan, view.Rules);
         return new PlanRowDto(
           view.Refinement.TicketKey, summaries.GetValueOrDefault(view.Refinement.TicketKey, ""), view.Plan?.Id, view.Plan?.State,
-          view.Plan?.Tasks.Count ?? 0, checks.Count(c => c.Met), 5, view.Plan?.ApprovedBy);
+          view.Plan?.Tasks.Count ?? 0, checks.Count(c => c.Met), 5, view.Plan?.ApprovedBy, PlanWritingDto.From(writings.Of(view.Refinement.TicketKey)));
       }).ToList();
     });
 
