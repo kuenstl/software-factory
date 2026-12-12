@@ -612,7 +612,7 @@
   const approvalWrites = $derived.by(() => {
     const count = refinement?.subTasks.length ?? 0;
     const tasks = `${count} ${subTaskWord(tracker)}${count === 1 ? '' : 's'}`;
-    return newFeature ? `Creates the issue and ${tasks} in ${tracker}` : `Creates ${tasks} in ${tracker}`;
+    return newFeature ? `Creates the issue and ${tasks} in ${tracker}, one per rule` : `Creates ${tasks} in ${tracker}, one per rule`;
   });
 
   /** The chat column is scrolled up from its end: a button offers to go back down (REQ-002 AC13, ADR-0077). */
@@ -895,7 +895,7 @@
         {@render conversation(refinement)}
       {:else}
         <details class="panel conversation-fold" id="conversation">
-          <summary><Icon name="chevron-right" />Conversation <span class="tally">{turnCount(refinement)}</span></summary>
+          <summary>Conversation <span class="tally">{turnCount(refinement)}</span></summary>
           {@render conversation(refinement)}
         </details>
       {/if}
@@ -1046,47 +1046,20 @@
               <li class="state" class:filled={check.met} class:bad={!check.met}>{check.label}</li>
             {/each}
           </ul>
-
-          <section class="panel scenario-check" aria-labelledby="scenario-check-heading" id="scenario-check">
-            <h3 id="scenario-check-heading">Today's code</h3>
-            <label class="refactoring">
-              <input type="checkbox" bind:checked={refactoring} disabled={busy} onchange={save} />
-              Behaviour must not change (refactoring)
-            </label>
-            {#if refinement.scenarioCheck}
-              {@const check = refinement.scenarioCheck}
-              <p class="hint">
-                Checked on <span class="mono">{check.commit.slice(0, 10)}</span>{check.current ? '' : ': the hidden scenarios changed since, so it no longer counts'}.
-              </p>
-              <ul>
-                {#each check.outcomes as outcome, i (i)}
-                  <li>
-                    <span class="state" class:filled={outcome.result === 'fails' || outcome.result === 'passes'}>{outcome.scenario}</span>
-                    <span class="detail">{checkResultText(outcome, refactoring)}</span>
-                  </li>
-                {/each}
-              </ul>
-            {:else}
-              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
-            {/if}
-            <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
-              {checking ? 'Running the hidden scenarios…' : "Check against today's code"}
-            </button>
-          </section>
         {/if}
 
-        {#if decisions.length > 0}
-          <section class="panel decisions" aria-labelledby="decisions-heading" id="decisions">
-            <h3 id="decisions-heading">Decisions ({decisions.length})</h3>
-            <ul>
-              {#each decisions as d (d.index)}
-                <li>
-                  <p class="asked"><span class="round-title">{d.title}</span>{d.rule ? ` (${d.rule})` : ''}: {d.question}</p>
-                  <p>{d.answer}</p>
-                </li>
-              {/each}
-            </ul>
-          </section>
+        {#if problem && approved}
+          <p class="field-problem" role="alert">{problem}</p>
+        {/if}
+
+        <!-- What still needs the user comes first, then what approval writes, then what was settled (REQ-002 AC30, ADR-0083).
+             The spec and the sub-tasks are not repeated: one sub-task per rule, so the rules stand for both and the approval bar counts them (AC9). -->
+        {#if refinement.newFeature}
+          <div class="panel form">
+            <label for="feature-name">Name</label>
+            <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={approved} aria-describedby="feature-name-hint" />
+            <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the {tracker} issue.</p>
+          </div>
         {/if}
 
         {#if !approved && openQuestions.length > 0}
@@ -1165,24 +1138,48 @@
           </section>
         {/if}
 
-        <div class="panel form">
-          {#if refinement.newFeature}
-            <label for="feature-name">Name</label>
-            <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={approved} aria-describedby="feature-name-hint" />
-            <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the {tracker} issue.</p>
-          {/if}
-          <!-- The spec is not repeated: its rules, decisions and open questions stand above. The sub-tasks read as a plain list, not editable (REQ-002 AC9). -->
-          <h3 class="spec-label" id="subtasks-heading">Sub-tasks, one per rule</h3>
-          <ol class="subtask-list" id="subtasks" aria-labelledby="subtasks-heading">
-            {#each subTasks as summary, i (i)}
-              <li>{summary}</li>
-            {/each}
-          </ol>
+        {#if !approved}
+          <section class="panel scenario-check" aria-labelledby="scenario-check-heading" id="scenario-check">
+            <h3 id="scenario-check-heading">Today's code</h3>
+            <label class="refactoring">
+              <input type="checkbox" bind:checked={refactoring} disabled={busy} onchange={save} />
+              Behaviour must not change (refactoring)
+            </label>
+            {#if refinement.scenarioCheck}
+              {@const check = refinement.scenarioCheck}
+              <p class="hint">
+                Checked on <span class="mono">{check.commit.slice(0, 10)}</span>{check.current ? '' : ': the hidden scenarios changed since, so it no longer counts'}.
+              </p>
+              <ul>
+                {#each check.outcomes as outcome, i (i)}
+                  <li>
+                    <span class="state" class:filled={outcome.result === 'fails' || outcome.result === 'passes'}>{outcome.scenario}</span>
+                    <span class="detail">{checkResultText(outcome, refactoring)}</span>
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
+            {/if}
+            <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
+              {checking ? 'Running the hidden scenarios…' : "Check against today's code"}
+            </button>
+          </section>
+        {/if}
 
-          {#if problem && approved}
-            <p class="field-problem" role="alert">{problem}</p>
-          {/if}
-        </div>
+        {#if decisions.length > 0}
+          <section class="panel decisions" aria-labelledby="decisions-heading" id="decisions">
+            <h3 id="decisions-heading">Decisions ({decisions.length})</h3>
+            <ul>
+              {#each decisions as d (d.index)}
+                <li>
+                  <p class="asked"><span class="round-title">{d.title}</span>{d.rule ? ` (${d.rule})` : ''}: {d.question}</p>
+                  <p>{d.answer}</p>
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
 
         <details class="panel scenarios">
           <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to {tracker} or an agent</summary>

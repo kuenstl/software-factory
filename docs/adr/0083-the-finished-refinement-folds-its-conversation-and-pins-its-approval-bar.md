@@ -25,6 +25,12 @@ the draft again.
   It says whether the draft is ready ("Ready to approve: 6 of 6 checks met", or the first check not
   met), how many sub-tasks approval creates, and holds Approve, Save draft and Send back, the
   approval's progress (AC27) and the reason a write was refused.
+- **The draft puts what needs the user first and repeats nothing.** Under the Definition of Ready come
+  a new feature's name, the open questions (the only thing that can still block approval), the rules
+  and scenarios (what approval writes), the check against today's code, the decisions (already
+  settled) and the hidden scenarios. The list of sub-tasks is gone: each sub-task is titled with its
+  rule's name and EARS sentence (REQ-002 AC26), so it said again what the rules panel says; the
+  approval bar counts them, one per rule.
 - **Opening a draft starts at the top.** The page no longer scrolls to the conversation's last turn
   when the agent is not asking; a draft that appears while the page is open is scrolled to.
 

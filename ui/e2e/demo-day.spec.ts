@@ -111,15 +111,15 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await expect(page.locator('#decisions li')).toHaveCount(1);
   await expect(page.locator('#decisions')).toContainText('Yes, 06:00 is day.');
   await expect(page.locator('#open-questions li')).toHaveCount(1);
+  // What still needs the developer comes first: open questions, rules, today's code, then the decisions (REQ-002 AC30).
+  const order = await page.locator('#ready, #open-questions, #rules, #scenario-check, #decisions, details.scenarios, #approval-bar').evaluateAll((panels) => panels.map((p) => p.id || p.className));
+  expect(order).toEqual(['ready', 'open-questions', 'rules', 'scenario-check', 'decisions', 'panel scenarios', 'approval-bar']);
   await page.locator('#open-questions').getByRole('button', { name: 'Accept recommendation' }).click();
   await expect(page.locator('#open-questions')).toHaveCount(0);
   await expect(page.locator('#decisions li')).toHaveCount(2);
-  // The spec is not repeated as text; the sub-tasks read as a plain list, not editable (REQ-002 AC9).
-  await expect(page.locator('#spec, #spec-text, #edit-spec')).toHaveCount(0);
-  await expect(page.locator('#subtasks > li').first()).toBeVisible();
-  await expect(page.locator('#subtasks input')).toHaveCount(0);
-  // A sub-task's title says what its rule requires, not only its name (REQ-002 AC26).
-  await expect(page.locator('#subtasks > li').first()).toContainText(': While ');
+  // Neither the spec nor the sub-tasks are repeated: each sub-task is its rule, and the approval bar counts them (REQ-002 AC9, AC30).
+  await expect(page.locator('#spec, #spec-text, #edit-spec, #subtasks')).toHaveCount(0);
+  await expect(page.locator('#approval-summary')).toContainText('Creates 2 sub-tasks in Jira, one per rule');
   // While the approval writes to the tracker, the draft says how far it got (REQ-002 AC27).
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));

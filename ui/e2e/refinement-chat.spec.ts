@@ -230,9 +230,9 @@ test('Draft_WhenTheAgentStopsAsking_ShouldFoldTheConversationAndKeepApproveInVie
   await expect(page.locator('#draft-heading')).toBeInViewport();
   // The approval bar says whether the draft is ready and what approval writes, and stays in the window.
   await expect(page.locator('#approval-summary')).toContainText(/\d+ of \d+ checks met/);
-  await expect(page.locator('#approval-summary')).toContainText(/Creates \d+ sub-tasks? in Jira/);
+  await expect(page.locator('#approval-summary')).toContainText(/Creates \d+ sub-tasks? in Jira, one per rule/);
   await expect(page.locator('#approve')).toBeInViewport();
-  await page.locator('#subtasks').scrollIntoViewIfNeeded();
+  await page.locator('#decisions, details.scenarios').last().scrollIntoViewIfNeeded();
   await expect(page.locator('#approve')).toBeInViewport();
   await page.locator('#ready').scrollIntoViewIfNeeded();
   await expect(page.locator('#approve')).toBeInViewport();
