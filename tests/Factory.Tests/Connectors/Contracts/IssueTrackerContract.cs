@@ -77,11 +77,54 @@ public abstract class IssueTrackerContract
   {
     var tracker = CreateTracker();
 
-    var created = await tracker.CreateIssueAsync("ACME", "Frost protection", "Keep pipes from freezing.");
+    var created = await tracker.CreateIssueAsync("ACME", new NewIssue("Frost protection", "Keep pipes from freezing."));
 
     var read = await tracker.GetIssueAsync(created.Key);
     Assert.Equal(("Frost protection", null), (read!.Summary, read.ParentKey));
     Assert.StartsWith("ACME-", created.Key);
     Assert.Contains(await tracker.ListIssuesAsync("ACME"), i => i.Key == created.Key);
+  }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenNoTypeIsChosen_ShouldCreateTheDefaultFeatureType()
+  {
+    var tracker = CreateTracker();
+
+    var created = await tracker.CreateIssueAsync("ACME", new NewIssue("Frost protection", ""));
+
+    Assert.Equal(tracker.FeatureIssueTypes[0], created.IssueType);
+  }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenTheTypeIsNotAFeatureType_ShouldRefuseIt()
+  {
+    await Assert.ThrowsAsync<ArgumentException>(() => CreateTracker().CreateIssueAsync("ACME", new NewIssue("x", "") { IssueType = "No such type" }));
+  }
+
+  [Fact]
+  public async Task CreateSubTaskAsync_WhenCreated_ShouldBeMarkedAsASubTask()
+  {
+    var tracker = CreateTracker();
+
+    var subTask = await tracker.CreateSubTaskAsync("ACME-101", "Add setback constant", "");
+
+    Assert.True((await tracker.GetIssueAsync(subTask.Key))!.IsSubTask);
+    Assert.DoesNotContain(await tracker.ListIssuesAsync("ACME"), i => i.IsSubTask && i.Key != subTask.Key);
+  }
+
+  [Fact]
+  public async Task TransitionAsync_WhenTheIssueDoesNotExist_ShouldThrowKeyNotFound()
+  {
+    await Assert.ThrowsAsync<KeyNotFoundException>(() => CreateTracker().TransitionAsync("ACME-999", "In Progress"));
+  }
+
+  [Fact]
+  public async Task TransitionAsync_WhenTheIssueExists_ShouldShowTheNewStatus()
+  {
+    var tracker = CreateTracker();
+
+    await tracker.TransitionAsync("ACME-101", "In Progress");
+
+    Assert.Equal("In Progress", (await tracker.GetIssueAsync("ACME-101"))!.Status);
   }
 }

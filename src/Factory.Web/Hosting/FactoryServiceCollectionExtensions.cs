@@ -51,6 +51,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<AttentionSource>();
     AddHealth(services);
     services.AddSingleton<OutboundWriter>();
+    services.AddSingleton<WorkflowTransitions>();
     // No outbound write may carry one of the factory's own tokens (ADR-0018); each mode adds the names it uses.
     services.AddSingleton<SecretLeakCheck>();
     services.AddSingleton<RefinementService>();

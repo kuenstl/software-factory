@@ -48,7 +48,8 @@ public sealed class RefinementService(
   IHostEnvironment environment,
   ILogger<RefinementService> logger,
   IGitHubIssues? github = null,
-  AgentActivities? activities = null)
+  AgentActivities? activities = null,
+  WorkflowTransitions? workflow = null)
 {
   /// <summary>The latest refinement of a ticket, or <c>null</c>.</summary>
   public async Task<Refinement?> FindAsync(string ticketKey, CancellationToken ct = default)
@@ -631,7 +632,8 @@ public sealed class RefinementService(
 
   /// <summary>Saves the user's edits to the draft (REQ-002 AC9), and a new feature's name (REQ-037 AC14).</summary>
   /// <param name="name">A new feature's name; <c>null</c> keeps it. Refused for a ticket.</param>
-  public async Task<Refinement> UpdateDraftAsync(int id, string spec, IReadOnlyList<SubTask> subTasks, bool? refactoring = null, CancellationToken ct = default, string? name = null)
+  /// <param name="issueType">A new feature's issue type, one of the tracker's <c>FeatureIssueTypes</c> (REQ-jby9 AC4); <c>null</c> keeps it.</param>
+  public async Task<Refinement> UpdateDraftAsync(int id, string spec, IReadOnlyList<SubTask> subTasks, bool? refactoring = null, CancellationToken ct = default, string? name = null, string? issueType = null)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
@@ -651,6 +653,11 @@ public sealed class RefinementService(
 
       refinement.FeatureSummary = FeatureName.Clean(name)
         ?? throw new RefinementRefusedException($"Give the feature a one-line name of at most {FeatureName.MaxLength} characters.");
+    }
+
+    if (issueType is not null)
+    {
+      refinement.FeatureIssueType = FeatureIssueType(refinement, issueType);
     }
 
     refinement.Spec = spec;
@@ -771,7 +778,31 @@ public sealed class RefinementService(
     refinement.ApprovedAt = time.GetUtcNow();
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "refinement.approve", refinement.TicketKey, $"refinement {refinement.Id}, sub-tasks {string.Join(", ", keys)}", ct);
+    if (workflow is not null)
+    {
+      await workflow.MoveAsync(user, refinement.TicketKey, WorkflowStep.SpecApproved, CancellationToken.None);
+    }
+
     return refinement;
+  }
+
+  // REQ-jby9 AC4: one of the tracker's types, as the tracker spells it; empty for its default.
+  private string FeatureIssueType(Refinement refinement, string issueType)
+  {
+    if (!refinement.NewFeature)
+    {
+      throw new RefinementRefusedException("Only a new feature has an issue type to choose; a ticket's type is changed in the issue tracker.");
+    }
+
+    if (issueType.Trim().Length == 0)
+    {
+      return "";
+    }
+
+    return jira.FeatureIssueTypes.FirstOrDefault(t => string.Equals(t, issueType.Trim(), StringComparison.OrdinalIgnoreCase))
+      ?? throw new RefinementRefusedException(jira.FeatureIssueTypes.Count == 0
+        ? "The issue tracker has no issue types to choose from."
+        : $"A new feature can be a {string.Join(", ", jira.FeatureIssueTypes)}, not a {issueType.Trim()}.");
   }
 
   // REQ-037 AC8: the issue first, saved at once, so a retried approval does not create it twice.
@@ -784,7 +815,13 @@ public sealed class RefinementService(
       refinement.FeatureSummary = FeatureName.From(refinement.Answers.Idea);
     }
 
-    var issue = await outbound.CreateJiraIssueAsync(user, options.Value.TrackerProject, refinement.FeatureSummary, description);
+    var issue = await outbound.CreateJiraIssueAsync(user, options.Value.TrackerProject, new NewIssue(refinement.FeatureSummary, description)
+    {
+      IssueType = refinement.FeatureIssueType.Length == 0 ? null : refinement.FeatureIssueType,
+      AcceptanceCriteria = refinement.Answers.Rules.Select(r => r.Display).ToList(),
+      // REQ-jby9 AC5: an epic among the Jira issues of the context becomes the new issue's epic.
+      RelatedIssues = refinement.Context.Where(c => c.Kind == ContextKind.JiraIssue).Select(c => c.Reference).ToList(),
+    });
     refinement.TicketKey = issue.Key;
     var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Key == issue.Key);
     if (ticket is null)
