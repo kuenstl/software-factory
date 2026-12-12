@@ -4,7 +4,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Verification;
 
-/// <summary>REQ-002 AC22: the draft's hidden scenarios on today's code, on a clean clone; unbound steps apart (ADR-0082).</summary>
+/// <summary>REQ-002 AC22: the draft's hidden scenarios on today's code, on a clean clone; unbound steps apart (ADR-0081).</summary>
 public sealed class GitScenarioBaselineTests : IAsyncLifetime
 {
   private readonly TempDirectory _work = new();

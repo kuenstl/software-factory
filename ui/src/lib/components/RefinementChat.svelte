@@ -4,8 +4,10 @@
 -->
 <script lang="ts">
   import { afterNavigate, invalidateAll } from '$app/navigation';
+  import { activityHeader, newActivityKey } from '#lib/activity.ts';
   import { attempt, send } from '#lib/api.ts';
   import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, fileSize, mentions, readContextFile } from '#lib/context.ts';
+  import AgentActivity from '#lib/components/AgentActivity.svelte';
   import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
@@ -63,6 +65,9 @@
   let busy = $state(false);
   /** The answer on its way to the agent, shown in the conversation until the reply is there (REQ-002 AC14). */
   let pending = $state<string | null>(null);
+  /** The key the agent reports under while it writes its turn or starts the refinement (REQ-002 AC29). */
+  let activityKey = $state('');
+  let starting = $state(false);
   let answerBox = $state<HTMLTextAreaElement>();
   let confirmRestart = $state<HTMLDialogElement>();
   /** Sending the draft back asks for a reason first (REQ-002 AC21). */
@@ -130,31 +135,40 @@
   /**
    * Brings the newest turn into view (REQ-002 AC13). While the agent asks, the chat column scrolls to
    * its very bottom, so the newest turn, its buttons, the round and the answer box all show; once it
-   * stops, the conversation is folded and the page starts at its top, where the draft is (AC29, ADR-0081).
+   * stops, the conversation is folded and the page starts at its top, where the draft is (AC30, ADR-0083).
    */
   function showNewest(smooth: boolean) {
     const behavior = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto';
-    const column = document.querySelector('.chat-page')?.closest('.main');
+    const column = chatColumn();
     if (column) {
-      // After the next frame, so the turn, the round or the proposal just rendered counts in the height.
-      requestAnimationFrame(() => column.scrollTo({ top: column.scrollHeight, behavior }));
+      // Pinned, the column follows its end while the content still grows: the composer that replaces a
+      // round, or a proposal laid out after this scroll (REQ-002 AC13). One scroll to the height of the
+      // moment fell short in WebKitGTK, the desktop app's engine on Ubuntu.
+      pinned = true;
+      column.scrollTo({ top: column.scrollHeight, behavior });
       return;
     }
 
     window.scrollTo({ top: 0, behavior });
   }
 
+  /** The column that scrolls while the agent asks; `null` on the draft, where the page scrolls. */
+  const chatColumn = () => document.querySelector('.chat-page')?.closest<HTMLElement>('.main') ?? null;
+
+  /** The column keeps to its end: set by reaching the end or by `showNewest`, cleared by scrolling up. */
+  let pinned = true;
+
   // Opening the page shows the newest turn: after the router has set the scroll position.
   afterNavigate(() => tick().then(() => showNewest(false)));
 
-  // A turn added, a round or a proposal shown while the page is open slides into view.
+  // A turn added, a round or a proposal shown while the page is open comes into view.
   let shownTurns = '';
   $effect(() => {
     const now = [refinement?.messages.length ?? 0, pending ?? '', refinement?.round.length ?? 0, refinement?.suggestion ?? '', refinement?.state ?? ''].join('|');
     const changed = shownTurns !== '' && now !== shownTurns;
     shownTurns = now;
     if (changed) {
-      tick().then(() => showNewest(true));
+      tick().then(() => showNewest(false));
     }
   });
 
@@ -349,7 +363,13 @@
     busy = false;
   }
 
-  const start = () => write(() => send('POST', `/refinements/${encodeURIComponent(ticket.key)}/start`));
+  /** Starts the refinement; the agent reads the code first, and the page says what it is doing (REQ-002 AC25, AC29). */
+  async function start() {
+    activityKey = newActivityKey();
+    starting = true;
+    await write(() => send('POST', `/refinements/${encodeURIComponent(ticket.key)}/start`, undefined, fetch, activityHeader(activityKey)));
+    starting = false;
+  }
 
   // A triage is a report run with one button (REQ-003 AC10, REQ-028): it reads the ticket and the code, changes nothing.
   let triaged = $state<string | null>(null);
@@ -574,13 +594,13 @@
       });
   }
 
-  /** The turns the folded conversation holds: an accepted proposal's thumbs-up is no turn of its own (REQ-002 AC29). */
+  /** The turns the folded conversation holds: an accepted proposal's thumbs-up is no turn of its own (REQ-002 AC30). */
   function turnCount(r: Refinement): string {
     const turns = r.messages.filter((_, i) => !acceptsProposal(i)).length;
     return turns === 1 ? '1 turn' : `${turns} turns`;
   }
 
-  /** What the approval bar says about the Definition of Ready (REQ-002 AC29). */
+  /** What the approval bar says about the Definition of Ready (REQ-002 AC30). */
   const readiness = $derived.by(() => {
     const checks = refinement?.definitionOfReady ?? [];
     const met = checks.filter((c) => c.met).length;
@@ -588,7 +608,7 @@
     return missing ? `${met} of ${checks.length} checks met. Not yet: ${missing.label}` : `Ready to approve: ${met} of ${checks.length} checks met`;
   });
 
-  /** What approval writes, as the approval bar says it (REQ-002 AC29). */
+  /** What approval writes, as the approval bar says it (REQ-002 AC30). */
   const approvalWrites = $derived.by(() => {
     const count = refinement?.subTasks.length ?? 0;
     const tasks = `${count} ${subTaskWord(tracker)}${count === 1 ? '' : 's'}`;
@@ -603,19 +623,42 @@
       return;
     }
 
-    const column = document.querySelector('.chat-page')?.closest('.main');
-    if (!column) {
+    const column = chatColumn();
+    const content = column?.querySelector('.chat-page');
+    if (!column || !content) {
       return;
     }
 
-    const measure = () => (awayFromEnd = column.scrollHeight - column.clientHeight - column.scrollTop > 48);
-    measure();
-    column.addEventListener('scroll', measure, { passive: true });
-    const resized = new ResizeObserver(measure);
-    resized.observe(column);
+    const gap = () => column.scrollHeight - column.clientHeight - column.scrollTop;
+    // A smooth scroll to the end (the button) passes through gaps on its way: only a scroll up unpins.
+    let last = column.scrollTop;
+    const scrolled = () => {
+      if (column.scrollTop < last - 1 && gap() > 48) {
+        pinned = false;
+      } else if (gap() <= 48) {
+        pinned = true;
+      }
+
+      last = column.scrollTop;
+      awayFromEnd = !pinned && gap() > 48;
+    };
+    // The window or the content changed size: a pinned column goes on showing the end.
+    const resized = () => {
+      if (pinned && gap() > 0) {
+        column.scrollTop = column.scrollHeight;
+      }
+
+      last = column.scrollTop;
+      awayFromEnd = !pinned && gap() > 48;
+    };
+    resized();
+    column.addEventListener('scroll', scrolled, { passive: true });
+    const observer = new ResizeObserver(resized);
+    observer.observe(column);
+    observer.observe(content);
     return () => {
-      column.removeEventListener('scroll', measure);
-      resized.disconnect();
+      column.removeEventListener('scroll', scrolled);
+      observer.disconnect();
     };
   });
 
@@ -633,9 +676,10 @@
     busy = true;
     problem = null;
     pending = typed;
+    activityKey = newActivityKey();
     const files = attachments.map((a) => (a.data !== undefined ? { name: a.name, data: a.data } : { name: a.name, content: a.content }));
     let response: ReplyResponse | undefined;
-    const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer: typed, files })));
+    const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer: typed, files }, fetch, activityHeader(activityKey))));
     if (refused !== null || !response) {
       pending = null;
       busy = false;
@@ -769,10 +813,7 @@
                 {#if pendingPicks}{@render roundPicksList(pendingPicks)}{:else}<p><Sentence text={pending} /></p>{/if}
               </div>
             {/if}
-            <div class="message agent thinking" role="status">
-              <span class="avatar" aria-hidden="true"><FactoryMark /></span>
-              <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
-            </div>
+            <AgentActivity key={activityKey} />
           </div>
         {/if}
       </div>
@@ -837,6 +878,9 @@
           <button class="button quiet" id="triage" disabled={busy} onclick={triage} title="A report run: the kind of work, the run type that fits and the questions to the reporter (REQ-028)">Triage</button>
         {/if}
       </div>
+      {#if starting}
+        <AgentActivity key={activityKey} />
+      {/if}
       {#if triaged}
         <p class="hint" id="triaged" role="status">{triaged}</p>
       {/if}
@@ -846,7 +890,7 @@
     <div class="refine-main">
     <section class="chat" aria-labelledby="conversation-heading">
       <h2 id="conversation-heading" class="sr-only">Conversation</h2>
-      <!-- Once the agent stops asking, the conversation folds and the draft comes first (REQ-002 AC29, ADR-0081). -->
+      <!-- Once the agent stops asking, the conversation folds and the draft comes first (REQ-002 AC30, ADR-0083). -->
       {#if refinement.state === 'Grilling'}
         {@render conversation(refinement)}
       {:else}
@@ -1149,7 +1193,7 @@
         </details>
 
         {#if !approved}
-          <!-- Stays at the bottom of the window while the draft scrolls, where the answer box was (REQ-002 AC29, ADR-0081). -->
+          <!-- Stays at the bottom of the window while the draft scrolls, where the answer box was (REQ-002 AC30, ADR-0083). -->
           <div class="approval-bar" id="approval-bar">
             <p class="approval-summary" id="approval-summary">
               <span class="approval-ready" class:met={ready}>{readiness}</span>

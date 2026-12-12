@@ -209,7 +209,7 @@ test('Draft_WhenAnExampleIsHidden_ShouldMoveItToTheHiddenFeatureFile', async ({ 
   }
 
   // The agent wrote the examples; its turn shows them with the clause words marked (REQ-002 AC23).
-  // The finished conversation is folded above the draft (AC29): open it to read the turn.
+  // The finished conversation is folded above the draft (AC30): open it to read the turn.
   await page.locator('#conversation > summary').click();
   await expect(page.locator(`${messages}.agent .proposal`).last().locator('.tok-keyword').first()).toHaveText('Given');
   await expect(page.locator('#hide-0-1')).toBeChecked();
@@ -222,7 +222,7 @@ test('Draft_WhenAnExampleIsHidden_ShouldMoveItToTheHiddenFeatureFile', async ({ 
 test('Draft_WhenTheAgentStopsAsking_ShouldFoldTheConversationAndKeepApproveInView', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/refinement/ACME-107');
-  // The conversation is one folded row with its number of turns; the draft comes first (REQ-002 AC29, ADR-0081).
+  // The conversation is one folded row with its number of turns; the draft comes first (REQ-002 AC30, ADR-0083).
   const fold = page.locator('#conversation');
   await expect(fold).not.toHaveAttribute('open');
   await expect(fold.locator('summary')).toContainText(/Conversation\s*\d+ turns/);

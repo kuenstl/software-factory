@@ -1,8 +1,8 @@
-# ADR-0081: The finished refinement folds its conversation and pins its approval bar
+# ADR-0083: The finished refinement folds its conversation and pins its approval bar
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
-- **Requirements:** REQ-002 (AC13, AC29)
+- **Requirements:** REQ-002 (AC13, AC30)
 
 ## Context
 

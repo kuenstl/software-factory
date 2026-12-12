@@ -1,4 +1,4 @@
-# ADR-0082: A hidden scenario with an unbound step blocks approval once checked
+# ADR-0081: A hidden scenario with an unbound step blocks approval once checked
 
 - **Status:** Proposed
 - **Date:** 2026-12-12

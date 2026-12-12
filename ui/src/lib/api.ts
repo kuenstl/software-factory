@@ -56,9 +56,15 @@ export async function get<T>(path: string, fetcher: Fetch = fetch): Promise<T> {
   return read<T>(response);
 }
 
-/** Writes to the API: always with the request header, the body as JSON. */
-export async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, fetcher: Fetch = fetch): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', [REQUEST_HEADER]: '1', ...authorization() };
+/** Writes to the API: always with the request header, the body as JSON; `extra` adds headers such as the activity key (ADR-0082). */
+export async function send<T>(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+  fetcher: Fetch = fetch,
+  extra: Record<string, string> = {}
+): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json', ...extra, [REQUEST_HEADER]: '1', ...authorization() };
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }

@@ -12,7 +12,7 @@
   import PlanText from '#lib/components/PlanText.svelte';
   import TaskCheck from '#lib/components/TaskCheck.svelte';
   import { lines } from '#lib/format.ts';
-  import { WRITING_STEPS, elapsedText, fileName, highestRisk, stepText, writingStepDone } from '#lib/plan.ts';
+  import { FOLD_TASKS_ABOVE, WRITING_STEPS, checkSummary, elapsedText, fileName, highestRisk, stepText, taskNeedsLook, writingStepDone } from '#lib/plan.ts';
   import { base } from '#lib/paths.ts';
   import { runStateClass } from '#lib/format.ts';
   import type { Plan, PlanStart, PlanWriting, RiskTier, TaskSize } from '#lib/types.ts';
@@ -62,6 +62,9 @@
   // The one task open for editing, and whether the four texts are; everything else reads as text (REQ-034 AC5).
   let editing = $state<number | null>(null);
   let editingNotes = $state(false);
+  // Which tasks show their facts: a long plan starts folded, except the tasks that fail a check (REQ-034 AC5).
+  let unfolded = $state<boolean[]>([]);
+  const allUnfolded = $derived(unfolded.every((o) => o));
 
   const sizes: TaskSize[] = ['S', 'M', 'L'];
   const sizeText: Record<TaskSize, string> = { S: 'a few lines', M: 'one context window, one commit', L: 'too big, split it' };
@@ -122,6 +125,12 @@
     rollback = next?.rollback ?? '';
     outOfScope = next?.outOfScope ?? '';
     openQuestions = next?.openQuestions.join('\n') ?? '';
+    const ruleCount = untrack(() => view.rules.length);
+    unfolded = (next?.tasks ?? []).map((t) => (next?.tasks.length ?? 0) <= FOLD_TASKS_ABOVE || taskNeedsLook(t, ruleCount));
+  }
+
+  function foldAll(fold: boolean) {
+    unfolded = tasks.map(() => !fold);
   }
 
   function draftOf(p: Plan) {
@@ -241,12 +250,14 @@
 
   function addTask() {
     tasks.push({ title: '', files: '', rules: [], check: '', size: 'S' });
+    unfolded.push(true);
     void openTask(tasks.length - 1);
   }
 
   /** Opens one task as a form and puts the keyboard in its title. */
   async function openTask(index: number) {
     editing = index;
+    unfolded[index] = true;
     await tick();
     document.getElementById(`task-title-${index}`)?.focus();
   }
@@ -272,6 +283,7 @@
 
   function removeTask(index: number) {
     tasks.splice(index, 1);
+    unfolded.splice(index, 1);
     editing = null;
   }
 </script>
@@ -377,6 +389,9 @@
         <div class="section-head">
           <h2 id="tasks-heading">Tasks</h2>
           <span class="tally">{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}</span>
+          {#if tasks.length > 1}
+            <button class="button quiet fold-all" id="fold-all" onclick={() => foldAll(allUnfolded)}>{allUnfolded ? 'Fold all' : 'Open all'}</button>
+          {/if}
         </div>
         <ol class="plan-tasks panel" id="tasks">
           {#each tasks as task, i (i)}
@@ -395,7 +410,10 @@
                     {/each}
                   </select>
                 {:else}
-                  <span class="task-title" class:missing={task.title.trim() === ''}>{task.title.trim() || 'No title'}</span>
+                  <button class="task-toggle" id="task-toggle-{i}" aria-expanded={unfolded[i] ?? true} aria-controls="task-body-{i}" onclick={() => (unfolded[i] = !(unfolded[i] ?? true))}>
+                    <span class="chevron" aria-hidden="true"><Icon name="chevron-right" /></span>
+                    <span class="task-title" class:missing={task.title.trim() === ''}>{task.title.trim() || 'No title'}</span>
+                  </button>
                   <span class="task-meta">
                     <span class="size-label" class:bad={task.size === 'L'} title="{task.size}: {sizeText[task.size]}">{task.size}</span>
                     {#if risk}
@@ -410,7 +428,8 @@
               {#if editing === i}
                 <div class="task-edit">
                   <label for="task-check-{i}">Test or check</label>
-                  <input id="task-check-{i}" bind:value={task.check} />
+                  <textarea id="task-check-{i}" rows={Math.max(2, task.check.split('\n').length)} bind:value={task.check}></textarea>
+                  <p class="hint">Name the test, or the command and its result. Markdown: lists, <code>`code`</code>.</p>
 
                   <label for="task-files-{i}">Files, one per line</label>
                   <textarea id="task-files-{i}" rows={Math.max(2, task.files.split('\n').length)} class="mono" bind:value={task.files}></textarea>
@@ -429,8 +448,13 @@
                     <button class="button quiet" onclick={() => closeTask(i)}>Done</button>
                   </div>
                 </div>
+              {:else if !(unfolded[i] ?? true)}
+                <p class="task-summary" id="task-body-{i}">
+                  <span class="task-summary-check">{checkSummary(task.check)}</span>
+                  <span class="detail">· {files.length} {files.length === 1 ? 'file' : 'files'}</span>
+                </p>
               {:else}
-                <dl class="task-facts">
+                <dl class="task-facts" id="task-body-{i}">
                   <dt>Check</dt>
                   <dd class:missing={task.check.trim() === ''}>
                     {#if task.check.trim() === ''}No test or check{:else}<TaskCheck text={task.check} />{/if}
