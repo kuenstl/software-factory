@@ -44,6 +44,7 @@ public static partial class FactoryServiceCollectionExtensions
   {
     var repo = new RepositoryRef(issues.Owner, issues.Name);
     services.AddTransient<IIssueTracker>(sp => new GitHubIssueTracker(GitHubHttp(sp), github, repo));
+    services.Replace(ServiceDescriptor.Singleton(sp => new IssueLinks(new GitHubIssueTracker(GitHubHttp(sp), github, repo).WebUrl)));
     AddConnectionCheck(services, "GitHub Issues", (sp, ct) => new GitHubConnection(GitHubHttp(sp), github).CheckRepositoryAsync(repo, ct));
   }
 

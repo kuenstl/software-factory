@@ -247,7 +247,7 @@ describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
 });
 
 describe('check against today\'s code (REQ-002 AC22)', () => {
-  const outcome = (result: 'fails' | 'unbound' | 'passes') => ({ feature: 'f', scenario: 's', result, message: '' });
+  const outcome = (result: 'fails' | 'unbound' | 'not-run' | 'passes') => ({ feature: 'f', scenario: 's', result, message: '' });
 
   it('checkResultText_WhenNotARefactoring_ShouldCallAPassingScenarioAGuard', () => {
     expect(checkResultText(outcome('passes'), false)).toBe('already passes today: guards existing behaviour');
@@ -261,6 +261,10 @@ describe('check against today\'s code (REQ-002 AC22)', () => {
 
   it('checkResultText_WhenAStepIsUnbound_ShouldSayItChecksNothing', () => {
     expect(checkResultText(outcome('unbound'), false)).toBe('checks nothing yet: a step has no binding');
+  });
+
+  it('checkResultText_WhenTheScenariosDidNotRun_ShouldNotBlameABinding', () => {
+    expect(checkResultText(outcome('not-run'), false)).toBe('checks nothing yet: did not run on today’s code');
   });
 
   // REQ-002 AC25, ADR-0073: when the agent read the code.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCurrent, pageHref, stagePage } from './routes';
+import { isCurrent, pageHref, sectionName, stagePage } from './routes';
 
 describe('pageHref', () => {
   it('pageHref_WhenServedAtTheRoot_ShouldLinkThePageAtItsRoute', () => {
@@ -39,5 +39,17 @@ describe('stagePage', () => {
 
   it('stagePage_WhenTheStageIsUnknown_ShouldBeTheOverview', () => {
     expect(stagePage(9)).toBe('');
+  });
+});
+
+describe('sectionName', () => {
+  it('sectionName_WhenTheNavigationHasTheStages_ShouldUseTheirNames', () => {
+    const stages = [{ stage: 2, name: 'Planning' }, { stage: 3, name: 'Build' }];
+    expect(sectionName('plan', stages)).toBe('Planning');
+    expect(sectionName('implementation', stages)).toBe('Build');
+  });
+
+  it('sectionName_WhenTheStagesAreMissing_ShouldUseTheListPagesTitle', () => {
+    expect(['refinement', 'plan', 'implementation', 'review'].map((s) => sectionName(s))).toEqual(['Refine', 'Plan', 'Implementation', 'Review']);
   });
 });

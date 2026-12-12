@@ -326,6 +326,8 @@ export interface Ticket {
   jiraStatus: string;
   /** The Jira issue type (Story, Bug, …); it picks the run type (ADR-0051). */
   issueType: string;
+  /** The issue's page in Jira or on GitHub (REQ-002 AC28); null in demo mode and before the issue exists. */
+  url?: string | null;
 }
 
 /** The refinement page: the ticket and its latest refinement, null until one is started. */
@@ -399,7 +401,8 @@ export interface ScenarioCheck {
 export interface ScenarioCheckOutcome {
   feature: string;
   scenario: string;
-  result: 'fails' | 'unbound' | 'passes';
+  /** unbound: a step has no binding (blocks approval, ADR-0080); not-run: the scenarios did not build or gave no result. */
+  result: 'fails' | 'unbound' | 'not-run' | 'passes';
   message: string;
 }
 

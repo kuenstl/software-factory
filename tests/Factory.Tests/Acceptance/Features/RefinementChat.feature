@@ -72,6 +72,16 @@ Feature: Refinement chat
     When I mark the draft as a refactoring
     Then the Definition of Ready holds
 
+  Scenario: A checked draft whose hidden scenario has a step without a binding is not approved
+    Given the factory runs in demo mode
+    When I start refining ACME-104
+    And I accept every proposal until the examples of the first rule
+    And I answer "Given firmware 2.5.1 is installed, when the status screen opens, then it shows \"2.5.1\"\nGiven firmware 3.0.0 is installed, when the status screen opens, then it shows \"3.0.0\""
+    And I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    Then the check lists every hidden scenario as unbound
+    And approving is refused because "Every hidden scenario step has a binding" is missing
+
   Scenario: A draft is not sent back without a reason
     Given the factory runs in demo mode
     When I start refining ACME-101

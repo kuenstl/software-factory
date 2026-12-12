@@ -11,6 +11,7 @@ pub mod backend;
 pub mod closing;
 pub mod frame;
 pub mod http;
+pub mod links;
 pub mod paths;
 pub mod settings;
 pub mod setup;
@@ -22,6 +23,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
+use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 const WINDOW: &str = "main";
@@ -186,6 +188,28 @@ fn factory_window(app: &AppHandle) -> WebviewWindowBuilder<'_, tauri::Wry, AppHa
         .inner_size(1280.0, 860.0)
         .min_inner_size(720.0, 480.0)
         .decorations(false);
+    // A link to another site, such as the issue in Jira or GitHub, opens in the system's browser
+    // (ADR-0080). A local backend's window replaces this navigation handler below with one that
+    // does the same and also opens the wizard.
+    let server = match target(app) {
+        Ok(Target::Server(url)) => Url::parse(&url).ok(),
+        _ => None,
+    };
+    let outside = server.clone();
+    let builder = builder
+        .on_new_window(move |url, _features| {
+            if links::opens_outside(&url, outside.as_ref()) {
+                links::open_in_browser(&url);
+            }
+            NewWindowResponse::Deny
+        })
+        .on_navigation(move |url| {
+            if links::opens_outside(url, server.as_ref()) {
+                links::open_in_browser(url);
+                return false;
+            }
+            true
+        });
     let Ok(Target::Local(_)) = target(app) else {
         return builder.initialization_script(frame::window_script(None));
     };
@@ -193,6 +217,10 @@ fn factory_window(app: &AppHandle) -> WebviewWindowBuilder<'_, tauri::Wry, AppHa
     builder
         .initialization_script(frame::window_script(Some(setup::OPEN_SETUP)))
         .on_navigation(move |url| {
+            if links::opens_outside(url, None) {
+                links::open_in_browser(url);
+                return false;
+            }
             if !setup::asks_for_setup(url.scheme(), url.path()) {
                 return true;
             }

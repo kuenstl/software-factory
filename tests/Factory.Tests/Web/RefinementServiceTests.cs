@@ -110,7 +110,7 @@ public sealed class RefinementServiceTests : IDisposable
   }
 
   [Fact]
-  public void ScenarioCheckDto_WhenOutcomesAreMapped_ShouldNameFailsUnboundAndPasses()
+  public void ScenarioCheckDto_WhenOutcomesAreMapped_ShouldNameFailsUnboundNotRunAndPasses()
   {
     var refinement = new Refinement
     {
@@ -118,14 +118,14 @@ public sealed class RefinementServiceTests : IDisposable
       {
         Commit = "abc",
         ScenariosHash = ScenarioChecks.Hash([]),
-        Outcomes = [new() { Ran = true, Passed = false }, new() { Ran = false }, new() { Ran = true, Passed = true }],
+        Outcomes = [new() { Ran = true, Passed = false }, new() { Ran = false, Unbound = true }, new() { Ran = false }, new() { Ran = true, Passed = true }],
       },
     };
 
     var dto = ScenarioCheckDto.From(refinement)!;
 
     Assert.True(dto.Current);
-    Assert.Equal(["fails", "unbound", "passes"], dto.Outcomes.Select(o => o.Result));
+    Assert.Equal(["fails", "unbound", "not-run", "passes"], dto.Outcomes.Select(o => o.Result));
     Assert.Null(ScenarioCheckDto.From(new Refinement()));
   }
 
