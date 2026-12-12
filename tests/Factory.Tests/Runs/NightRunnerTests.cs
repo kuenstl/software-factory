@@ -60,7 +60,7 @@ public sealed class NightRunnerTests
 
     public IReadOnlyList<string> FeatureIssueTypes => inner.FeatureIssueTypes;
 
-    public string? StatusFor(WorkflowStep step) => inner.StatusFor(step);
+    public string? StatusFor(WorkflowStep workflowStep) => inner.StatusFor(workflowStep);
 
     public Task TransitionAsync(string issueKey, string status, CancellationToken ct = default) => inner.TransitionAsync(issueKey, status, ct);
   }

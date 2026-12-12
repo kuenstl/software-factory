@@ -27,7 +27,7 @@ public sealed class InMemoryJira : IIssueTracker
 
   public IReadOnlyList<string> FeatureIssueTypes { get; }
 
-  public string? StatusFor(WorkflowStep step) => _statuses.TryGetValue(step, out var status) ? status : null;
+  public string? StatusFor(WorkflowStep workflowStep) => _statuses.TryGetValue(workflowStep, out var status) ? status : null;
 
   public Task TransitionAsync(string issueKey, string status, CancellationToken ct = default)
   {
