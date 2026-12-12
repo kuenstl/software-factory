@@ -50,11 +50,53 @@ public sealed class GitVerifierTests : IAsyncLifetime
   internal static FeatureFile Feature(string key, string rule, params string[] examples) =>
     new() { FileName = $"{key.ToLowerInvariant()}-{GherkinExamples.Slugify(rule)}.feature", Content = GherkinExamples.Feature(key, "Summary", "", rule, examples) };
 
-  private Task<VerificationResult> VerifyAsync(string patch, string ticket, bool failToPass = false) => VerifyAsync(patch, Hidden(ticket), failToPass);
+  private Task<VerificationResult> VerifyAsync(string patch, string ticket, bool failToPass = false, bool passToPass = false) => VerifyAsync(patch, Hidden(ticket), failToPass, passToPass);
 
-  private Task<VerificationResult> VerifyAsync(string patch, IReadOnlyList<FeatureFile> hidden, bool failToPass) =>
+  private Task<VerificationResult> VerifyAsync(string patch, IReadOnlyList<FeatureFile> hidden, bool failToPass, bool passToPass = false) =>
     new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(5))
-      .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "dotnet test", hidden, Path.Combine(_work.Path, "verify"), failToPass));
+      .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "dotnet test", hidden, Path.Combine(_work.Path, "verify"), failToPass, passToPass));
+
+  [Fact]
+  public async Task VerifyAsync_WhenPassToPassIsAskedForARefactoring_ShouldRunItsTestsAndTheScenariosOnTheBaseCommitToo()
+  {
+    // REQ-022 AC9, AC10: the characterisation tests of ACME-105 hold on the old HeatingSchedule (5 demo tests + 18 cases).
+    var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-105")!, "ACME-105", passToPass: true);
+
+    Assert.Equal((23, 0), (result.BaseTests!.Passed, result.BaseTests.Failed));
+    Assert.Equal(6, result.BaseScenarios!.Count(s => s.Passed));
+    Assert.Equal((23, 0), (result.Tests.Passed, result.Tests.Failed));
+    Assert.Empty(result.NotPassingOnBase);
+    Assert.Empty(result.Broken);
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenPassToPassIsAskedAndTheNewTestsNeedTheChange_ShouldFailThemOnTheBaseCommit()
+  {
+    // The tests of ACME-107 reproduce a bug: on the old code they fail, with the fix they pass.
+    var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-107")!, "ACME-107", passToPass: true);
+
+    Assert.True(result.BaseTests!.Failed > 0);
+    Assert.Equal(0, result.Tests.Failed);
+    Assert.Equal(2, result.NotPassingOnBase.Count);
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenPassToPassIsAskedAndThePatchChangesNoTestFile_ShouldNotRunTheTestsOnTheBaseCommit()
+  {
+    const string notes = "diff --git a/docs/notes.md b/docs/notes.md\nnew file mode 100644\n--- /dev/null\n+++ b/docs/notes.md\n@@ -0,0 +1 @@\n+Notes\n";
+    var result = await VerifyAsync(notes, "ACME-105", passToPass: true);
+
+    Assert.Null(result.BaseTests);
+    Assert.Equal(6, result.BaseScenarios!.Count);
+  }
+
+  [Theory]
+  [InlineData("tests/ScheduleTests.cs", "tests/ScheduleTests.cs")]
+  [InlineData("tests/[Odd]*?Tests.cs", "tests/\\[Odd\\]\\*\\?Tests.cs")]
+  public void Pattern_WhenAPathHasWildcards_ShouldEscapeThem(string path, string pattern)
+  {
+    Assert.Equal(pattern, GitVerifier.Pattern(path));
+  }
 
   [Fact]
   public async Task VerifyAsync_WhenAStepHasNoBinding_ShouldMarkItsScenarioAsNotRunOnTheBaseCommit()

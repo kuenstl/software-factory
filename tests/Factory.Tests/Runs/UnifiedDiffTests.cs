@@ -26,6 +26,19 @@ public class UnifiedDiffTests
   }
 
   [Fact]
+  public void TestFiles_WhenAPatchChangesCodeAndTests_ShouldNameOnlyTheTestFilesItKeeps()
+  {
+    var patch = string.Join("", [
+      "diff --git a/src/Schedule.cs b/src/Schedule.cs\n--- a/src/Schedule.cs\n+++ b/src/Schedule.cs\n@@ -1 +1 @@\n-a\n+b\n",
+      "diff --git a/tests/ScheduleTests.cs b/tests/ScheduleTests.cs\nnew file mode 100644\n--- /dev/null\n+++ b/tests/ScheduleTests.cs\n@@ -0,0 +1 @@\n+t\n",
+      "diff --git a/tests/Old.cs b/tests/New.cs\nsimilarity index 90%\nrename from tests/Old.cs\nrename to tests/New.cs\n",
+      "diff --git a/tests/GoneTests.cs b/tests/GoneTests.cs\ndeleted file mode 100644\n--- a/tests/GoneTests.cs\n+++ /dev/null\n@@ -1 +0,0 @@\n-t\n",
+    ]);
+
+    Assert.Equal(["tests/ScheduleTests.cs", "tests/Old.cs", "tests/New.cs"], UnifiedDiff.TestFiles(patch));
+  }
+
+  [Fact]
   public void Read_WhenAHunkContainsALineOfNoKnownKind_ShouldReportItAndLeaveTheHunk()
   {
     var diff = UnifiedDiff.Read("diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n context\n*odd\n");

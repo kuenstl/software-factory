@@ -24,6 +24,7 @@ internal sealed class RunTypeEntry
   public int? MaxPatchLines { get; set; }
   public string? Autonomy { get; set; }
   public bool? VerifyFailToPass { get; set; }
+  public bool? VerifyPassToPass { get; set; }
   public string? Model { get; set; }
   public List<string>? IssueTypes { get; set; }
   public List<string>? Skills { get; set; }
