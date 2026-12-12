@@ -1,4 +1,4 @@
-# ADR-0072: The refinement agent reads the code before its first question and again for the rules
+# ADR-0073: The refinement agent reads the code before its first question and again for the rules
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

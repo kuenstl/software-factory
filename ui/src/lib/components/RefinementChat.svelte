@@ -5,20 +5,22 @@
 <script lang="ts">
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
-  import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, mentions, readContextFile } from '#lib/context.ts';
+  import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, fileSize, mentions, readContextFile } from '#lib/context.ts';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
   import TicketText from '#lib/components/TicketText.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { checkResultText, refinementLabel, researchNote, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
+  import { type Choice, nextUnanswered, questionState, roundAnswer as numberedAnswer, tabFor } from '#lib/round.ts';
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
   import { page } from '$app/state';
   import { subTaskWord, trackerName } from '#lib/tracker.ts';
-
-  type Choice = 'yes' | 'other' | 'open';
   import { tick, untrack } from 'svelte';
+
+  /** A file in the answer box, read by the browser, that goes with the answer (REQ-037 AC1, ADR-0072). */
+  type Attachment = { name: string; size: number; content?: string; data?: string };
 
   let { view }: { view: RefinementView } = $props();
   const ticket = $derived(view.ticket);
@@ -37,8 +39,6 @@
   /** A new feature's name, editable in the draft (REQ-037 AC14). */
   let featureName = $state('');
   let subTasks = $state<string[]>([]);
-  // Whether the spec and sub-tasks are open as a form; otherwise they read as text (REQ-002 AC9).
-  let editingSpec = $state(false);
   /** Behaviour must not change (REQ-002 AC22). */
   let refactoring = $state(false);
   /** The hidden scenarios are running on today's code (ADR-0050). */
@@ -47,6 +47,12 @@
   let choices = $state<Record<number, Choice>>({});
   /** The text of each "Other" answer in the open round, by its position. */
   let others = $state<Record<number, string>>({});
+  /** The question of the open round that is shown; the others wait behind their tabs (REQ-002 AC16). */
+  let activeTab = $state(0);
+  /** Files in the answer box; they join the context when the answer is sent (REQ-037 AC1). */
+  let attachments = $state<Attachment[]>([]);
+  /** Why a file could not go into the answer box. */
+  let attachProblem = $state<string | null>(null);
   /** What the developer types for each open question in the draft, by its index (REQ-002 AC20). */
   let resolutions = $state<Record<number, string>>({});
   let problem = $state<string | null>(null);
@@ -85,14 +91,21 @@
   /** The issues the answer names; the API adds them to the context when it is sent (REQ-037 AC12). */
   const named = $derived(refinement === null ? [] : newMentions(answer, refinement));
   const canAddContext = $derived(refinement !== null && refinement.state !== 'Approved');
-  /** No free-text answer is asked for (a draft, an open round): issues are named in the context column instead. */
-  const nameInContext = $derived(canAddContext && !(refinement!.state === 'Grilling' && refinement!.round.length === 0));
-  /** What is typed into the context column's field (REQ-037 AC12). */
-  let naming = $state('');
-  const namedHere = $derived(refinement === null ? [] : newMentions(naming, refinement));
   const canSend = $derived(!busy && answer.trim() !== '');
   const grilling = $derived((refinement?.round.length ?? 0) > 0);
-  /** The agent's proposed answer, offered in the side column; the answer box stays the developer's own (REQ-002 AC7). */
+  /** The answer box is shown: files go into it instead of straight into the context (ADR-0072). */
+  const answering = $derived(refinement?.state === 'Grilling' && !grilling);
+  /** What the developer has agreed to so far, listed as links in the side column (REQ-002 AC7). */
+  const agreed = $derived(
+    refinement === null
+      ? []
+      : [
+          { id: 'idea', label: 'Idea', text: stepDone(refinement.step, 'Idea') ? refinement.idea : '' },
+          { id: 'why', label: 'Why', text: stepDone(refinement.step, 'Why') ? refinement.why : '' }
+        ].filter((a) => a.text.trim() !== '')
+  );
+  const agreedRules = $derived(refinement !== null && refinement.state === 'Grilling' && stepDone(refinement.step, 'Rules') ? refinement.rules : []);
+  /** The agent's proposed answer, offered in its turn; the answer box stays the developer's own (REQ-002 AC7). */
   const offering = $derived(refinement !== null && refinement.state === 'Grilling' && !grilling && !proposing && refinement.suggestion.trim() !== '');
   const decisions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() !== '') ?? []);
   /** Every question of the round has a choice, and every "Other" has text (REQ-002 AC16). */
@@ -103,9 +116,9 @@
   const canSendRound = $derived(!busy && grilling && roundComplete);
   const openQuestions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() === '') ?? []);
   const lastAgentText = $derived(refinement?.messages.findLast((m) => m.from === 'Agent')?.text ?? '');
-  /** The rules or examples the agent proposes now, shown in the side column (REQ-002 AC23). */
-  /** What the agent found in the code before its first question (REQ-002 AC25, ADR-0072). */
+  /** What the agent found in the code before its first question, and again for the rules (REQ-002 AC25, ADR-0073). */
   const research = $derived(refinement?.codeResearch ?? { existing: [], changes: [], failed: false, readAt: null });
+  /** The rules or examples the agent proposes now, shown in its turn with Accept (REQ-002 AC23). */
   const proposal = $derived(proposing ? parts(lastAgentText).proposal || refinement!.suggestion : '');
   // A refusal the agent explained in its last turn is not said twice (REQ-002 AC14).
   const explained = $derived(problem !== null && lastAgentText.includes(problem));
@@ -152,40 +165,9 @@
           .slice(0, room);
   }
 
-  /** Adds the issues named in the context column's field (REQ-037 AC12). */
-  async function addNamed(event: SubmitEvent) {
-    event.preventDefault();
-    if (busy || naming.trim() === '') {
-      return;
-    }
-
-    busy = true;
-    adding = namedHere.join(', ') || naming.trim();
-    contextProblem = await attempt(() => send('POST', `/refinements/${id()}/context/named`, { text: naming }));
-    if (contextProblem === null) {
-      naming = '';
-      await invalidateAll();
-    }
-
-    adding = null;
-    busy = false;
-  }
-
   /** Whether the agent waits for Accept or a change to its rules or examples (REQ-002 AC23). */
   function isProposal(r: Refinement): boolean {
     return r.state === 'Grilling' && (r.step === 'Rules' || r.step === 'Examples') && r.round.length === 0 && r.suggestion.trim() !== '';
-  }
-
-  async function openSpec() {
-    editingSpec = true;
-    await tick();
-    document.getElementById('spec')?.focus();
-  }
-
-  async function closeSpec() {
-    editingSpec = false;
-    await tick();
-    document.getElementById('edit-spec')?.focus();
   }
 
   function show(next: Refinement | null) {
@@ -203,6 +185,7 @@
       // A question with a recommendation starts with it chosen (REQ-002 AC16).
       choices = Object.fromEntries((next?.round ?? []).flatMap((q, i) => (q.recommendation ? [[i, 'yes' as Choice]] : [])));
       others = {};
+      activeTab = 0;
     }
 
     // Answers typed but not sent yet stay while their question is still open.
@@ -245,7 +228,36 @@
     const input = event.currentTarget as HTMLInputElement;
     const files = [...(input.files ?? [])];
     input.value = '';
-    await addFileList(files);
+    await (answering ? attach(files) : addFileList(files));
+  }
+
+  /** Puts files into the answer box; the browser reads them now and says at once what it cannot take (ADR-0072). */
+  async function attach(files: File[]) {
+    attachProblem = null;
+    for (const file of files) {
+      const room = MAX_CONTEXT_ITEMS - refinement!.context.length - attachments.filter((a) => a.name !== file.name).length;
+      if (room <= 0) {
+        attachProblem = `${file.name} was not attached: the context holds at most ${MAX_CONTEXT_ITEMS} items.`;
+        return;
+      }
+
+      const read = await readContextFile(file);
+      if ('problem' in read) {
+        attachProblem = read.problem;
+        return;
+      }
+
+      // The same name again replaces the file in the box.
+      attachments = [...attachments.filter((a) => a.name !== read.name), { ...read, size: file.size }];
+    }
+
+    answerBox?.focus();
+  }
+
+  function detach(name: string) {
+    attachments = attachments.filter((a) => a.name !== name);
+    attachProblem = null;
+    answerBox?.focus();
   }
 
   async function addFileList(files: File[]) {
@@ -302,7 +314,13 @@
       return;
     }
 
-    addFileList([...(event.dataTransfer?.files ?? [])]);
+    const files = [...(event.dataTransfer?.files ?? [])];
+    // With the answer box shown, a dropped file goes into it; elsewhere it is added at once (ADR-0072).
+    if (answering) {
+      attach(files);
+    } else {
+      addFileList(files);
+    }
   }
 
   async function removeContext(item: ContextItem) {
@@ -417,11 +435,52 @@
     });
 
   /** The round's choices as the numbered lines the API reads; questions left open are left out (REQ-002 AC17). */
-  function roundAnswer(): string {
-    return refinement!.round
-      .map((_, i) => (choices[i] === 'yes' ? `${i + 1}. yes` : choices[i] === 'other' ? `${i + 1}. ${others[i].trim()}` : ''))
-      .filter((line) => line !== '')
-      .join('\n');
+  const roundAnswer = () => numberedAnswer(refinement!.round.length, choices, others);
+
+  /** Shows a question of the round and moves the focus to its tab (ARIA tabs pattern). */
+  async function showQuestion(i: number, focus = true) {
+    activeTab = i;
+    if (focus) {
+      await tick();
+      document.getElementById(`round-tab-${i}`)?.focus();
+    }
+  }
+
+  function tabKeydown(event: KeyboardEvent) {
+    const next = tabFor(event.key, activeTab, refinement!.round.length);
+    if (next !== null) {
+      event.preventDefault();
+      showQuestion(next);
+    }
+  }
+
+  /** A choice was made: Something else opens its field, the others move on to the next question without one. */
+  async function chose(i: number, choice: Choice) {
+    choices[i] = choice;
+    await tick();
+    if (choice === 'other') {
+      document.getElementById(`other-${i}`)?.focus();
+      return;
+    }
+
+    const next = nextUnanswered(choices, refinement!.round.length, i);
+    if (next !== i) {
+      showQuestion(next, false);
+    }
+  }
+
+  /** The keys 1 to 3 pick an answer of the shown question, as in a terminal (REQ-002 AC16). */
+  function optionKeydown(event: KeyboardEvent, i: number, offered: Choice[]) {
+    const target = event.target as HTMLElement;
+    if (busy || target.matches('input:not([type=radio]), textarea') || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+
+    const picked = offered[Number(event.key) - 1];
+    if (picked) {
+      event.preventDefault();
+      chose(i, picked);
+    }
   }
 
   async function answerRound(event: SubmitEvent) {
@@ -475,8 +534,9 @@
     busy = true;
     problem = null;
     pending = typed;
+    const files = attachments.map((a) => (a.data !== undefined ? { name: a.name, data: a.data } : { name: a.name, content: a.content }));
     let response: ReplyResponse | undefined;
-    const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer: typed })));
+    const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer: typed, files })));
     if (refused !== null || !response) {
       pending = null;
       busy = false;
@@ -485,6 +545,9 @@
     }
 
     if (response.accepted) {
+      // The files went with the answer; the context column lists them now.
+      attachments = [];
+      attachProblem = null;
       await invalidateAll();
       pending = null;
       busy = false;
@@ -582,11 +645,38 @@
               <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
               {#if agent}
                 {@const turn = parts(text)}
-                <!-- The open proposal stands in the side column; earlier ones stay in the thread (REQ-002 AC23). -->
-                {@const current = proposing && i === refinement.messages.length - 1}
+                <!-- The open proposal stands in the newest turn with its buttons; earlier ones stay as they were (REQ-002 AC7, AC23, ADR-0072). -->
+                {@const newest = i === refinement.messages.length - 1 && pending === null}
                 <div class="turn">
                   <p><Sentence text={turn.say} /></p>
-                  {#if turn.proposal && !current}<p class="proposal"><Sentence text={turn.proposal} /></p>{/if}
+                  {#if newest && proposing}
+                    <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
+                      <h3 id="suggestion-heading">{refinement.step === 'Rules' ? 'Proposed rules' : 'Proposed examples'}</h3>
+                      <p class="proposal"><Sentence text={proposal} /></p>
+                      <div class="suggestion-actions">
+                        <button class="button primary" type="button" id="accept-proposal" disabled={busy} onclick={acceptProposal}>{refinement.step === 'Rules' ? 'Accept rules' : 'Accept examples'}</button>
+                        <span class="suggestion-hint">or say below what to change, in your own words</span>
+                      </div>
+                    </section>
+                  {:else if newest && offering}
+                    <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
+                      <h3 id="suggestion-heading">Suggested answer</h3>
+                      <p class="proposal"><Sentence text={refinement.suggestion} /></p>
+                      <div class="suggestion-actions">
+                        <button class="button primary" type="button" id="send-suggestion" disabled={busy} onclick={sendSuggestion}>Accept</button>
+                        <button
+                          class="button quiet"
+                          type="button"
+                          id="use-suggestion"
+                          disabled={busy || answer.trim() !== ''}
+                          title={answer.trim() !== '' ? 'Your answer box holds text; clear it first' : 'Put it into your answer box to edit it'}
+                          onclick={useSuggestion}>Edit in answer box</button
+                        >
+                      </div>
+                    </section>
+                  {:else if turn.proposal}
+                    <p class="proposal"><Sentence text={turn.proposal} /></p>
+                  {/if}
                 </div>
               {:else}
                 <p><Sentence {text} /></p>
@@ -606,37 +696,61 @@
       </div>
 
       {#if grilling}
+        <!-- A round is a row of tabs, one question at a time, as in the Copilot CLI (REQ-002 AC16, ADR-0072). -->
         <form class="composer round" onsubmit={answerRound} aria-labelledby="round-heading">
           <h3 id="round-heading" class="round-heading">Your answers</h3>
-          <ol class="round-questions" id="round">
+          <div class="round-tabs" role="tablist" aria-labelledby="round-heading" tabindex="-1" onkeydown={tabKeydown}>
             {#each refinement.round as q, i (i)}
-              <li>
+              {@const state = questionState(choices[i], others[i])}
+              <button
+                type="button"
+                role="tab"
+                class="round-tab {state}"
+                id="round-tab-{i}"
+                aria-selected={i === activeTab}
+                aria-controls="round-panel-{i}"
+                tabindex={i === activeTab ? 0 : -1}
+                onclick={() => showQuestion(i)}
+              >
+                <span class="round-mark" aria-hidden="true">{#if state === 'answered'}<Icon name="tick" />{:else if state === 'open'}<Icon name="minus" />{/if}</span>
+                <span class="round-tab-title">{q.title}</span>
+                <span class="sr-only">{state === 'answered' ? ', answered' : state === 'open' ? ', left open' : ', no answer yet'}</span>
+              </button>
+            {/each}
+          </div>
+          <div class="round-panels" id="round">
+            {#each refinement.round as q, i (i)}
+              {@const offered = (q.recommendation ? ['yes', 'other', 'open'] : ['other', 'open']) as Choice[]}
+              <div class="round-panel" role="tabpanel" tabindex="-1" id="round-panel-{i}" aria-labelledby="round-tab-{i}" hidden={i !== activeTab} onkeydown={(event) => optionKeydown(event, i, offered)}>
                 <fieldset>
-                  <legend><span class="round-title">{q.title}</span>: {q.question}</legend>
+                  <legend><span class="round-count">{i + 1} of {refinement.round.length}</span> <span class="round-title">{q.title}</span>: {q.question}</legend>
                   {#if q.recommendation}
                     <p class="hint">Recommended: {q.recommendation}</p>
                   {/if}
                   <div class="options">
-                    {#if q.recommendation}
-                      <label class="option"><input type="radio" name="round-{i}" value="yes" bind:group={choices[i]} disabled={busy} /><Icon name="tick" />Use the recommendation</label>
-                    {/if}
-                    <label class="option"><input type="radio" name="round-{i}" value="other" bind:group={choices[i]} disabled={busy} /><Icon name="tick" />Something else…</label>
-                    <label class="option quiet"><input type="radio" name="round-{i}" value="open" bind:group={choices[i]} disabled={busy} /><Icon name="tick" />Leave open</label>
+                    {#each offered as option, n (option)}
+                      <label class="option" class:quiet={option === 'open'}
+                        ><input type="radio" name="round-{i}" value={option} checked={choices[i] === option} disabled={busy} onchange={() => chose(i, option)} /><span
+                          class="option-key"
+                          aria-hidden="true">{n + 1}</span
+                        >{option === 'yes' ? 'Use the recommendation' : option === 'other' ? 'Something else…' : 'Leave open'}<Icon name="tick" /></label
+                      >
+                    {/each}
                   </div>
                   {#if choices[i] === 'other'}
                     <input class="other-answer" id="other-{i}" aria-label="Your answer to {q.title}" placeholder="Your answer" bind:value={others[i]} disabled={busy} />
                   {/if}
                 </fieldset>
-              </li>
+              </div>
             {/each}
-          </ol>
+          </div>
           {#if problem}
             <p class="field-problem" role="alert">{explained ? 'Not sent: see the agent’s reply above.' : problem}</p>
           {/if}
           <div class="round-actions">
             <button class="button primary" type="submit" id="send-round" disabled={!canSendRound}>Send answers</button>
             <button class="button quiet" type="button" id="move-on" disabled={busy} onclick={moveOn} aria-describedby="move-on-hint">Move on</button>
-            <p class="hint" id="move-on-hint">Moving on keeps the questions open; you answer them in the draft before approval.</p>
+            <p class="hint" id="move-on-hint">Moving on keeps the questions open; you answer them in the draft before approval. Keys 1 to 3 pick an answer.</p>
           </div>
         </form>
       {:else if refinement.state === 'Grilling'}
@@ -645,9 +759,22 @@
             <label for="answer">{proposing ? 'What should change?' : refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
           </div>
           <div class="composer-box">
-            <button class="attach-icon" type="button" id="attach" aria-label="Add a file to the context" title="Add a file to the context (or drop it here)" disabled={busy} onclick={() => fileInput?.click()}
+            {#if attachments.length > 0}
+              <ul class="attachments" id="attachments" aria-label="Attached files">
+                {#each attachments as file (file.name)}
+                  <li class="attachment">
+                    <Icon name="paperclip" />
+                    <span class="attachment-name mono">{file.name}</span>
+                    <span class="attachment-size">{fileSize(file.size)}</span>
+                    <button class="remove" type="button" disabled={busy} aria-label="Take {file.name} out" title="Take out" onclick={() => detach(file.name)}><Icon name="x" /></button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            <button class="attach-icon" type="button" id="attach" aria-label="Attach a file" title="Attach a file; it goes to the context with your answer (or drop it here)" disabled={busy} onclick={() => fileInput?.click()}
               ><Icon name="paperclip" /></button
             >
+            <input class="sr-only" type="file" id="context-file" multiple accept={CONTEXT_FILE_TYPES} bind:this={fileInput} onchange={addFiles} tabindex="-1" aria-hidden="true" />
             <textarea
               id="answer"
               rows="1"
@@ -659,10 +786,16 @@
             ></textarea>
             <button class="send" type="submit" id="send" aria-label="Send" title="Send" disabled={!canSend}><Icon name="arrow-up" /></button>
           </div>
+          {#if attachProblem}
+            <p class="field-problem" role="alert">{attachProblem}</p>
+          {/if}
           {#if problem}
             <p class="field-problem" role="alert">{explained ? 'Not sent: see the agent’s reply above.' : problem}</p>
           {/if}
           <p class="composer-hint" id="composer-hint">
+            {#if attachments.length > 0}
+              <span class="named" id="attached">{attachments.length === 1 ? 'The file joins' : 'The files join'} the context when sent.</span>
+            {/if}
             {#if named.length > 0}
               <span class="named" id="named">Looks up {named.join(', ')} when sent; what exists joins the context.</span>
             {/if}
@@ -824,33 +957,13 @@
             <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={approved} aria-describedby="feature-name-hint" />
             <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the {tracker} issue.</p>
           {/if}
-          <!-- The spec and sub-tasks read as text, the spec highlighted as Markdown; Edit opens both (REQ-002 AC9). -->
-          <div class="spec-head">
-            <span class="spec-label" id="spec-label">Spec</span>
-            {#if !approved && !editingSpec}
-              <button class="button quiet" id="edit-spec" disabled={busy} onclick={openSpec} aria-label="Edit spec and sub-tasks">Edit</button>
-            {/if}
-          </div>
-          {#if editingSpec && !approved}
-            <textarea id="spec" rows="16" class="mono" aria-labelledby="spec-label" bind:value={spec}></textarea>
-            <fieldset>
-              <legend>Sub-tasks, one per rule</legend>
-              {#each subTasks as _, i (i)}
-                <input id="subtask-{i}" aria-label="Sub-task {i + 1}" bind:value={subTasks[i]} />
-              {/each}
-            </fieldset>
-            <div class="actions">
-              <button class="button quiet" onclick={closeSpec}>Done</button>
-            </div>
-          {:else}
-            <div class="spec-text" id="spec-text" aria-labelledby="spec-label"><CodeBlock path="spec.md" text={spec} /></div>
-            <h3 class="spec-label" id="subtasks-heading">Sub-tasks, one per rule</h3>
-            <ol class="subtask-list" id="subtasks" aria-labelledby="subtasks-heading">
-              {#each subTasks as summary, i (i)}
-                <li>{summary}</li>
-              {/each}
-            </ol>
-          {/if}
+          <!-- The spec is not repeated: its rules, decisions and open questions stand above. The sub-tasks read as a plain list, not editable (REQ-002 AC9). -->
+          <h3 class="spec-label" id="subtasks-heading">Sub-tasks, one per rule</h3>
+          <ol class="subtask-list" id="subtasks" aria-labelledby="subtasks-heading">
+            {#each subTasks as summary, i (i)}
+              <li>{summary}</li>
+            {/each}
+          </ol>
 
           {#if problem}
             <p class="field-problem" role="alert">{problem}</p>
@@ -878,30 +991,42 @@
     {/if}
     </div>
     <aside class="context" aria-labelledby="context-heading">
-      {#if proposing}
-        <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
-          <h2 id="suggestion-heading">{refinement.step === 'Rules' ? 'Proposed rules' : 'Proposed examples'}</h2>
-          <p class="proposal"><Sentence text={proposal} /></p>
-          <div class="suggestion-actions">
-            <button class="button primary" type="button" id="accept-proposal" disabled={busy} onclick={acceptProposal}>{refinement.step === 'Rules' ? 'Accept rules' : 'Accept examples'}</button>
-          </div>
-          <p class="suggestion-hint">Or say in the answer box what to change, in your own words.</p>
-        </section>
-      {:else if offering}
-        <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
-          <h2 id="suggestion-heading">Suggested answer</h2>
-          <p class="proposal"><Sentence text={refinement.suggestion} /></p>
-          <div class="suggestion-actions">
-            <button class="button primary" type="button" id="send-suggestion" disabled={busy} onclick={sendSuggestion}>Accept</button>
-            <button
-              class="button quiet"
-              type="button"
-              id="use-suggestion"
-              disabled={busy || answer.trim() !== ''}
-              title={answer.trim() !== '' ? 'Your answer box holds text; clear it first' : 'Put it into your answer box to edit it'}
-              onclick={useSuggestion}>Edit in answer box</button
-            >
-          </div>
+      {#if agreed.length > 0 || agreedRules.length > 0}
+        <!-- What was accepted, as links that open; the proposals themselves stand in the chat (REQ-002 AC7, ADR-0072). -->
+        <section class="agreed" aria-labelledby="agreed-heading" id="agreed">
+          <h2 id="agreed-heading">Agreed</h2>
+          <ul class="panel agreed-list">
+            {#each agreed as item (item.id)}
+              <li>
+                <details id="agreed-{item.id}">
+                  <summary>{item.label}</summary>
+                  <p><Sentence text={item.text} /></p>
+                </details>
+              </li>
+            {/each}
+            {#if agreedRules.length > 0}
+              <li>
+                <details id="agreed-rules">
+                  <summary>Rules ({agreedRules.length})</summary>
+                  <ol class="agreed-rules">
+                    {#each agreedRules as rule, r (r)}
+                      <li>
+                        <strong>{rule.name}</strong>
+                        {#if rule.requirement}<p><Sentence text={rule.requirement} /></p>{/if}
+                        {#if rule.examples.length > 0}
+                          <ul>
+                            {#each rule.examples as example, e (e)}
+                              <li><Sentence text={example.text} /></li>
+                            {/each}
+                          </ul>
+                        {/if}
+                      </li>
+                    {/each}
+                  </ol>
+                </details>
+              </li>
+            {/if}
+          </ul>
         </section>
       {/if}
       {#if research.failed || research.existing.length > 0 || research.changes.length > 0}
@@ -943,16 +1068,11 @@
         </ul>
       {/if}
       {#if canAddContext}
-        <p class="context-hint">Drop notes or a design (text, PDF, Word) onto the chat. {onGitHub ? 'Ticket keys and GitHub issues (owner/repo#12 or an issue link) you name in the chat are added for you.' : 'Jira and GitHub issues you name in the chat are added for you.'}</p>
-        {#if nameInContext}
-          <form class="context-name" onsubmit={addNamed}>
-            <label class="sr-only" for="context-named">Name an issue</label>
-            <input id="context-named" bind:value={naming} placeholder="Name an issue: ACME-103 or a link" autocomplete="off" disabled={busy} />
-            <button class="button quiet" type="submit" id="add-named" disabled={busy || naming.trim() === ''}>Add</button>
-          </form>
-        {/if}
-        <input class="sr-only" type="file" id="context-file" multiple accept={CONTEXT_FILE_TYPES} bind:this={fileInput} onchange={addFiles} tabindex="-1" aria-hidden="true" />
-        <button class="button quiet attach" type="button" id="add-file" disabled={busy} onclick={() => fileInput?.click()}><Icon name="paperclip" /> Add file</button>
+        <!-- No button or field here: files are attached in the answer box, issues named in the chat (REQ-037 AC1, AC12, ADR-0072). -->
+        <p class="context-hint">
+          {answering ? 'Attach files with the paperclip in the answer box, or drop them on the chat.' : 'Drop notes or a design (text, PDF, Word) on the page to add them.'}
+          {onGitHub ? 'Issues you name in the chat (a ticket key, owner/repo#12 or an issue link) are added for you.' : 'Jira and GitHub issues you name in the chat are added for you.'}
+        </p>
         {#if adding}
           <p class="context-hint" role="status">Adding {adding}{refinement.state === 'Grilling' ? '; the agent asks again with it' : ''}…</p>
         {/if}
@@ -963,7 +1083,7 @@
     </aside>
 
     {#if dragDepth > 0}
-      <div class="drop-target" aria-hidden="true"><Icon name="paperclip" /> Drop to add to the context</div>
+      <div class="drop-target" aria-hidden="true"><Icon name="paperclip" /> {answering ? 'Drop to attach to your answer' : 'Drop to add to the context'}</div>
     {/if}
     </div>
 

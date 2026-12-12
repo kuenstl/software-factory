@@ -68,7 +68,7 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
     ],
   };
 
-  // ADR-0072: what the demo agent "finds" in samples/demo-repo before its first question; it matches the code there.
+  // ADR-0073: what the demo agent "finds" in samples/demo-repo before its first question; it matches the code there.
   private static readonly Dictionary<string, CodeResearch> Research = new(StringComparer.Ordinal)
   {
     ["ACME-101"] = new(
@@ -93,7 +93,7 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
 
   /// <summary>
   /// The curated findings for the demo tickets. Other tickets and new features get nothing before the first
-  /// question; at the rules the settled idea is what is to change (ADR-0072).
+  /// question; at the rules the settled idea is what is to change (ADR-0073).
   /// </summary>
   public Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default)
   {

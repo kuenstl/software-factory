@@ -20,6 +20,12 @@ Feature: Choosing the issue tracker
     Then the tickets are WEBSHOP-1 and WEBSHOP-2
     And the audit log says "2 tickets synced from GitHub Issues"
 
+  Scenario: A ticket the tracker does not list leaves the list
+    Given the factory database still holds the demo ticket ACME-101
+    And GitHub has issues 1 and 2, pull request 3 and issue 4 as a sub-issue of issue 1 in acme/webshop
+    When the factory syncs the tickets from GitHub Issues
+    Then the tickets are WEBSHOP-1 and WEBSHOP-2
+
   Scenario: The first-run check asks for the GitHub token, not the Jira token
     Given this machine's settings choose GitHub Issues, GitHub and GitHub Actions for acme/webshop
     And the GitHub token source is "Store"

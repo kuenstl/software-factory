@@ -100,3 +100,16 @@ export function characterCount(characters: number): string {
 
   return `${(characters / 1000).toFixed(1).replace(/\.0$/, '')}k characters`;
 }
+
+/** A file's size in the answer box, e.g. `820 B`, `12 KB`, `1.4 MB`. */
+export function fileSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+
+  if (bytes < 1024 * 1024) {
+    return `${Math.round(bytes / 1024)} KB`;
+  }
+
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
+}

@@ -18,6 +18,12 @@ namespace Factory.Web.Hosting;
 public sealed class RefinementRefusedException(string message) : Exception(message);
 
 /// <summary>
+/// A file attached to an answer (REQ-037 AC1, ADR-0072): a text file's <paramref name="Content"/>, or
+/// the bytes of a PDF or Word file as <paramref name="Data"/>.
+/// </summary>
+public sealed record AttachedFile(string Name, string? Content, byte[]? Data);
+
+/// <summary>
 /// Runs refinement conversations (REQ-002): asks the agent, records answers,
 /// builds the draft, and on approval writes sub-tasks and the spec comment to
 /// Jira through the one outbound write path. Hidden scenarios stay in the database. Takes extra
@@ -263,19 +269,72 @@ public sealed class RefinementService(
   /// taken, the issues it names join the context (REQ-037 AC12) before the agent asks the next question or
   /// the draft is built; a refused answer adds nothing, so the developer can send it again.
   /// </summary>
-  public async Task<(Refinement Refinement, ReplyOutcome Outcome)> ReplyAsync(int id, string answer, string? user, CancellationToken ct = default)
+  public Task<(Refinement Refinement, ReplyOutcome Outcome)> ReplyAsync(int id, string answer, string? user, CancellationToken ct = default) =>
+    ReplyAsync(id, answer, user, [], ct);
+
+  /// <summary>
+  /// Records an answer with the files attached to it (REQ-037 AC1, ADR-0072). The files are read
+  /// first: one that cannot be read refuses the whole answer, and nothing is saved. When the answer
+  /// is taken, the files join the context before the issues it names, and the agent's next turn
+  /// says which were added; a refused answer adds neither.
+  /// </summary>
+  public async Task<(Refinement Refinement, ReplyOutcome Outcome)> ReplyAsync(int id, string answer, string? user, IReadOnlyList<AttachedFile> files, CancellationToken ct = default)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
-    var ticket = await TicketOfAsync(db, refinement, ct);
     var by = user ?? refinement.CreatedBy;
+    var attached = files.Select(f => ReadAttachment(f, by)).ToList();
+    var ticket = await TicketOfAsync(db, refinement, ct);
     var before = refinement.Step;
     var outcome = RefinementConversation.Answer(refinement, answer, time.GetUtcNow());
+    var withFiles = outcome.Accepted ? AddAttachments(refinement, attached) : [];
     var added = outcome.Accepted ? await AddMentionsAsync(refinement, answer, by, ct) : [];
-    await ContinueAsync(refinement, ticket, outcome, before, ct, Added(added));
+    await ContinueAsync(refinement, ticket, outcome, before, ct, Added([.. withFiles, .. added]));
     await db.SaveChangesAsync(ct);
+    foreach (var item in withFiles)
+    {
+      await audit.RecordAsync(by, "refinement.context.add", Subject(refinement), $"refinement {refinement.Id}: {RefinementContext.Label(item)} (sent with an answer)", ct);
+    }
+
     await AuditMentionsAsync(refinement, added, by, ct);
     return (refinement, outcome);
+  }
+
+  // A file attached to an answer is read like one added by hand (REQ-037 AC1, AC5, AC11).
+  private ContextItem ReadAttachment(AttachedFile file, string user)
+  {
+    var now = time.GetUtcNow();
+    ContextItem? item;
+    string? problem;
+    if (file.Data is null)
+    {
+      (item, problem) = RefinementContext.File(file.Name, file.Content ?? "", user, now);
+    }
+    else
+    {
+      var read = DocumentText.Read(Path.GetFileName(file.Name.Replace('\\', '/')), file.Data, RefinementContext.MaxCharacters);
+      (item, problem) = read.Text is null ? (null, read.Problem) : RefinementContext.Document(file.Name, read.Text, user, now);
+    }
+
+    return item ?? throw new RefinementRefusedException($"Not sent: {problem}");
+  }
+
+  // The answer was taken; a file the context cannot take (a duplicate, the limit) refuses it all.
+  private static List<ContextItem> AddAttachments(Refinement refinement, IEnumerable<ContextItem> items)
+  {
+    var added = new List<ContextItem>();
+    foreach (var item in items)
+    {
+      var outcome = RefinementContext.Add(refinement, item);
+      if (!outcome.Accepted)
+      {
+        throw new RefinementRefusedException($"Not sent: {outcome.Problem}");
+      }
+
+      added.Add(item);
+    }
+
+    return added;
   }
 
   // The issues a text names join the context, as if added by hand (REQ-037 AC12). A name that is no
@@ -395,7 +454,7 @@ public sealed class RefinementService(
       }
       else
       {
-        // ADR-0072: the second read, once the idea, the why and their decisions are known.
+        // ADR-0073: the second read, once the idea, the why and their decisions are known.
         if (before != RefinementStep.Rules && refinement.Step == RefinementStep.Rules)
         {
           await ResearchAsync(refinement, TicketOf(refinement, ticket), ct);
@@ -428,7 +487,7 @@ public sealed class RefinementService(
 
     var ticket = await TicketOfAsync(db, refinement, ct);
     RefinementConversation.SendBack(refinement, reason, time.GetUtcNow());
-    // ADR-0072: back at the rules, the code is read again with the reason.
+    // ADR-0073: back at the rules, the code is read again with the reason.
     await ResearchAsync(refinement, ticket, ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     await db.SaveChangesAsync(ct);
@@ -683,7 +742,7 @@ public sealed class RefinementService(
   }
 
   /// <summary>
-  /// The agent reads the code and lists what is already there and what is to change (REQ-002 AC25, ADR-0072):
+  /// The agent reads the code and lists what is already there and what is to change (REQ-002 AC25, ADR-0073):
   /// before the first question, and again when the chat reaches the rules. A failure does not block the
   /// refinement; it goes on with the lists of the read before, if any.
   /// </summary>
@@ -708,7 +767,7 @@ public sealed class RefinementService(
     }
   }
 
-  /// <summary>At most this many lines per list of the code research (ADR-0072): a rough guide, not a plan.</summary>
+  /// <summary>At most this many lines per list of the code research (ADR-0073): a rough guide, not a plan.</summary>
   public const int MaxResearchLines = 8;
 
   private static List<string> Clean(IReadOnlyList<string> lines) =>

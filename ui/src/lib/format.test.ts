@@ -18,10 +18,12 @@ import {
   runProblems,
   runStateClass,
   scenarioScore,
+  sentenceCase,
   stepDone,
   stepName,
   tally,
   testResult,
+  trajectoryLine,
   ticketSyncText,
   tierText,
   utcMinute
@@ -188,6 +190,26 @@ describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
     expect(ratioText({ count: 4, of: 5 })).toBe('4 of 5');
   });
 
+  it('sentenceCase_WhenGivenAStopReason_ShouldCapitalizeIt', () => {
+    expect(sentenceCase('timed out')).toBe('Timed out');
+    expect(sentenceCase('')).toBe('');
+  });
+
+  it('trajectoryLine_WhenTheLineIsAnAgentEntry_ShouldShowKindAndText', () => {
+    expect(trajectoryLine('{"kind":"error","text":"not logged in"}')).toBe('error: not logged in');
+    expect(trajectoryLine('{"kind":"tool-start","text":""}')).toBe('tool-start');
+  });
+
+  it('trajectoryLine_WhenTheLineIsAnOrchestratorNote_ShouldShowTheStep', () => {
+    expect(trajectoryLine('{"seq":1,"run":7,"source":"orchestrator","step":"Queued build 12"}')).toBe('Queued build 12');
+  });
+
+  it('trajectoryLine_WhenTheLineIsSomethingElse_ShouldShowItAsItIs', () => {
+    expect(trajectoryLine('plain text')).toBe('plain text');
+    expect(trajectoryLine('{"type":"tool","name":"bash"}')).toBe('{"type":"tool","name":"bash"}');
+    expect(trajectoryLine('null')).toBe('null');
+  });
+
   it('runProblems_WhenChecksFailed_ShouldCountEachKind', () => {
     expect(runProblems(row('Succeeded', { scenarioFailures: ['a'] }))).toBe('1 hidden scenario failed');
     expect(runProblems(row('Succeeded', { scenarioFailures: ['a', 'b'], guardFindings: ['c'] }))).toBe('2 hidden scenarios failed · 1 patch guard finding');
@@ -224,7 +246,7 @@ describe('check against today\'s code (REQ-002 AC22)', () => {
     expect(checkResultText(outcome('unbound'), false)).toBe('checks nothing yet: a step has no binding');
   });
 
-  // REQ-002 AC25, ADR-0072: when the agent read the code.
+  // REQ-002 AC25, ADR-0073: when the agent read the code.
   const research = (readAt: 'Idea' | 'Rules' | null, failed = false, listed = true) => ({
     existing: listed ? ['Targets can be set'] : [],
     changes: [],

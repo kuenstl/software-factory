@@ -1,5 +1,6 @@
 <script lang="ts">
   import MilestoneNotice from '#lib/components/MilestoneNotice.svelte';
+  import { desktopApp, offersSetupAgain } from '#lib/desktop.ts';
   import { clock, tally, ticketSyncText } from '#lib/format.ts';
   import type { PageData } from './$types';
 
@@ -7,6 +8,9 @@
   const health = $derived(data.health);
   // Jira or GitHub Issues (REQ-039 AC10).
   const tracker = $derived(health.issueTracker === 'GitHubIssues' ? 'GitHub Issues' : 'Jira');
+  // Inside the desktop app the wiring is changed in the setup wizard (REQ-017 AC5.6).
+  const app = desktopApp();
+  const setupAgain = $derived(offersSetupAgain(health.mode, app));
 </script>
 
 <svelte:head><title>Health &amp; settings · Software Factory</title></svelte:head>
@@ -14,6 +18,9 @@
 <header class="page-head">
   <h1>Health &amp; settings</h1>
   <p class="lead">How the factory is wired, and whether its configuration in <code>factory/</code> is valid.</p>
+  {#if setupAgain}
+    <p><button type="button" class="button" id="health-setup-again" onclick={() => app?.openSetup()}>Run setup again</button></p>
+  {/if}
 </header>
 <MilestoneNotice feature="Connectivity checks and token expiry" milestone={9} requirement="REQ-008" />
 

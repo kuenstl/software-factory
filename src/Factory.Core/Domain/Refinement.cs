@@ -253,18 +253,18 @@ public class RefinementAnswers
   /// </summary>
   public List<string> Feedback { get; set; } = [];
 
-  /// <summary>What the code already does that the ticket touches, from the research before the first question (REQ-002 AC25, ADR-0072).</summary>
+  /// <summary>What the code already does that the ticket touches, from the research before the first question (REQ-002 AC25, ADR-0073).</summary>
   public List<string> Existing { get; set; } = [];
 
-  /// <summary>Roughly what the code still lacks for the ticket (REQ-002 AC25, ADR-0072).</summary>
+  /// <summary>Roughly what the code still lacks for the ticket (REQ-002 AC25, ADR-0073).</summary>
   public List<string> Changes { get; set; } = [];
 
-  /// <summary>Whether the latest code research failed; the refinement went on with the lists it had (ADR-0072).</summary>
+  /// <summary>Whether the latest code research failed; the refinement went on with the lists it had (ADR-0073).</summary>
   public bool ResearchFailed { get; set; }
 
   /// <summary>
   /// The step at which the lists were read: <see cref="RefinementStep.Idea"/> before the first question,
-  /// <see cref="RefinementStep.Rules"/> once the idea, the why and their decisions were known; <c>null</c> before any research (ADR-0072).
+  /// <see cref="RefinementStep.Rules"/> once the idea, the why and their decisions were known; <c>null</c> before any research (ADR-0073).
   /// </summary>
   public RefinementStep? ResearchedAt { get; set; }
 }

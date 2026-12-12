@@ -47,7 +47,7 @@
             <tr>
               <td>
                 <a class="key" href={pageHref(`refinement/${row.run.ticketKey}`, base())}>{row.run.ticketKey}</a>
-                <span class="detail">Run {row.run.id} · <span class="mono">{row.run.promptVersion}</span> · {row.run.runType}</span>
+                <span class="detail"><a href={pageHref(`implementation/${row.run.id}`, base())}>Run {row.run.id}</a> · <span class="mono">{row.run.promptVersion}</span> · {row.run.runType}</span>
                 {#if row.pullRequestId !== null}
                   <a class="detail pr-link" href="{pageHref('review', base())}?pr={row.pullRequestId}" title={row.branch ?? undefined}>Pull request #{row.pullRequestId}</a>
                 {:else if row.branch !== null}

@@ -39,6 +39,8 @@ public static partial class FactoryServiceCollectionExtensions
     Directory.CreateDirectory(dataDirectory);
     var workDirectory = WorkDirectory(dataDirectory, options.Mode);
     Directory.CreateDirectory(workDirectory);
+    // Real mode never opens a database the demo wrote before ADR-0064 (REQ-001 AC8, ADR-0072).
+    services.AddSingleton(new LegacyDemoMove(options.Mode == FactoryMode.Demo ? null : LegacyDemoDatabase.MoveAside(dataDirectory)));
     AddPersistence(services, configuration, options, dataDirectory, workDirectory);
 
     // Factory configuration and context bundles (REQ-010, REQ-011).
@@ -51,6 +53,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<SecretLeakCheck>();
     services.AddSingleton<RefinementService>();
     services.AddSingleton<PlanningService>();
+    services.AddSingleton<PlanWritings>();
     // The mirror is always <DataDirectory>/mirror (REQ-021). Demo mode fills it from
     // SourceRepository; otherwise it is fetched from Bitbucket or GitHub and the agents read it.
     var mirrorFolder = new SourceMirrorFolder(Path.Combine(dataDirectory, "mirror"));
@@ -58,6 +61,8 @@ public static partial class FactoryServiceCollectionExtensions
     var sourceRepository = options.Mode == FactoryMode.Demo ? Path.GetFullPath(options.SourceRepository, contentRoot) : mirrorFolder.Path;
     services.AddSingleton(new BundleStore(Path.Combine(workDirectory, "bundles")));
     services.AddSingleton<BundleLinks>();
+    // Beside the bundles, so demo mode never shows a real run's trajectory (REQ-006, ADR-0064).
+    services.AddSingleton(new TrajectoryStore(Path.Combine(workDirectory, "trajectories")));
 
     AddNight(services, sourceRepository, mirrorFolder);
     AddAgentExecutors(services, configuration, sourceRepository);

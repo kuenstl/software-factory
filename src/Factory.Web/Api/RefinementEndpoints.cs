@@ -49,7 +49,8 @@ internal static class RefinementEndpoints
         return Results.Problem("An answer is required.", statusCode: StatusCodes.Status400BadRequest);
       }
 
-      var (refinement, outcome) = await refinements.ReplyAsync(id, request.Answer, FactoryApi.UserOf(context), ct);
+      var files = (request.Files ?? []).Select(f => new AttachedFile(f.Name ?? "", f.Content, f.Data is { } data ? Base64(data) : null)).ToList();
+      var (refinement, outcome) = await refinements.ReplyAsync(id, request.Answer, FactoryApi.UserOf(context), files, ct);
       return Results.Ok(new ReplyResponse(RefinementDto.From(refinement), outcome.Accepted, outcome.Problem));
     });
 

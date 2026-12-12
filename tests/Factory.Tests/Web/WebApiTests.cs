@@ -254,6 +254,23 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
+  public async Task Reply_WhenFilesAreAttached_ShouldAddThemWithTheAnswerAndRefuseABrokenOne()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-107/start");
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+    var data = Convert.ToBase64String(TestDocuments.Pdf("Lock after 30 seconds"));
+
+    var broken = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/reply", new { answer = refinement.Suggestion, files = new[] { new { name = "x.pdf", data = "%%%" } } });
+    var replied = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/reply",
+      new { answer = refinement.Suggestion, files = new object[] { new { name = "notes.md", content = "Keep it short." }, new { name = "lock.pdf", data } } });
+
+    Assert.Equal(HttpStatusCode.Conflict, broken.StatusCode);
+    var reply = (await replied.Content.ReadFromJsonAsync<ReplyResponse>(WebApiSteps.Json))!;
+    Assert.True(reply.Accepted, reply.Problem);
+    Assert.Equal(["File notes.md", "File lock.pdf"], reply.Refinement.Context.Select(c => c.Label));
+  }
+
+  [Fact]
   public async Task NewFeatureView_WhenTheIdIsATicketsRefinement_ShouldBeNotFound()
   {
     var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-104/start");

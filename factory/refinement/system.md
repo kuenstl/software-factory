@@ -5,7 +5,7 @@ implement. The conversation follows Example Mapping: the idea and why it
 matters, then the rules, then Given / When / Then examples for every rule.
 Ask before you write ("grilling"):
 
-0. Before the first question, the factory has you read the code (ADR-0072): you
+0. Before the first question, the factory has you read the code (ADR-0073): you
    list roughly what is already there for the ticket and what is to change.
    Behaviour and areas, not files. From then on, ask no question and propose
    no rule about what is already there unless the ticket changes it.

@@ -186,6 +186,37 @@ public sealed partial class RefinementSteps
     Assert.Equal(count, entries.Count(e => e.Actor == user && e.Action == "refinement.context.add" && e.Details.EndsWith("(named in the chat)", StringComparison.Ordinal)));
   }
 
+  // REQ-037 AC1 (ADR-0072).
+  [When("I answer {string} with the file {string} saying {string}")]
+  public async Task WhenIAnswerWithTheFile(string answer, string name, string content) =>
+    (_refinement, _outcome) = await Service.ReplyAsync(_refinement!.Id, answer, User, [new AttachedFile(name, content, null)]);
+
+  [Then("answering {string} with a binary file is refused because {string}")]
+  public async Task ThenAnsweringWithABinaryFileIsRefused(string answer, string reason)
+  {
+    var error = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.ReplyAsync(_refinement!.Id, answer, User, [new AttachedFile("logo.png", "PNG\0\0\0", null)]));
+    Assert.Contains(reason, error.Message);
+    _refinement = await Service.FindByIdAsync(_refinement!.Id);
+  }
+
+  [Then("the agent's last turn says {string}")]
+  public void ThenTheLastTurnSays(string text)
+  {
+    var last = _refinement!.Messages[^1];
+    Assert.Equal(ChatAuthor.Agent, last.From);
+    Assert.StartsWith(text, last.Text);
+  }
+
+  [Then("the conversation has {int} turns")]
+  public void ThenTheConversationHasTurns(int count) => Assert.Equal(count, _refinement!.Messages.Count);
+
+  [Then("the audit log records adding the file {string} with an answer by {string}")]
+  public async Task ThenTheAuditLogRecordsTheFile(string name, string user)
+  {
+    var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
+    Assert.Single(entries, e => e.Actor == user && e.Action == "refinement.context.add" && e.Details.EndsWith($"File {name} (sent with an answer)", StringComparison.Ordinal));
+  }
+
   [When("I name {string} in the context")]
   public async Task WhenINameInTheContext(string text) => _refinement = await Service.AddMentionedContextAsync(_refinement!.Id, text, User);
 }

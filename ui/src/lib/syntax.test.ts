@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseHunk } from './diff';
-import { highlightLines, highlightSentence, highlightText, languageOf, mergePieces, tokenizeLine, type Token } from './syntax';
+import { highlightLines, highlightSentence, highlightText, languageOf, languageOfFence, mergePieces, tokenizeLine, type Token } from './syntax';
 
 const kinds = (tokens: Token[]) => tokens.filter((t) => t.kind !== 'plain').map((t) => [t.kind, t.text]);
 const cs = languageOf('src/Acme.Thermostat/Thermostat.cs');
@@ -12,6 +12,24 @@ describe('languageOf', () => {
 
   it('languageOf_WhenTheExtensionIsUnknown_ShouldBeNull', () => {
     expect([languageOf('README'), languageOf('notes.txt')]).toEqual([null, null]);
+  });
+});
+
+describe('languageOfFence', () => {
+  it('languageOfFence_WhenGivenExtensionsOrLanguageNames_ShouldNameTheLanguage', () => {
+    expect(['cs', 'csharp', 'C#', 'bash', 'typescript title="x"', 'yaml', 'gherkin'].map((i) => languageOfFence(i)?.name)).toEqual([
+      'C#',
+      'C#',
+      'C#',
+      'Shell',
+      'TypeScript',
+      'YAML',
+      'Gherkin'
+    ]);
+  });
+
+  it('languageOfFence_WhenTheInfoIsEmptyOrUnknown_ShouldBeNull', () => {
+    expect([languageOfFence(''), languageOfFence('text'), languageOfFence('  ')]).toEqual([null, null, null]);
   });
 });
 

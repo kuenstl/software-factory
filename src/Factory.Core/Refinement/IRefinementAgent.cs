@@ -39,7 +39,7 @@ public sealed record GrillQuestion(string Title, string Question, string Recomme
 public sealed record AgentTurn(string Question, string Suggestion, IReadOnlyList<GrillQuestion>? Round = null, string? Name = null);
 
 /// <summary>
-/// What the agent found in the code before its first question (REQ-002 AC25, ADR-0072): behaviour that is
+/// What the agent found in the code before its first question (REQ-002 AC25, ADR-0073): behaviour that is
 /// already there and, roughly, what is to change. Behaviour and areas, not files.
 /// </summary>
 public sealed record CodeResearch(IReadOnlyList<string> Existing, IReadOnlyList<string> Changes)
@@ -61,7 +61,7 @@ public interface IRefinementAgent
 
   /// <summary>
   /// Reads the repository (read-only) before the first question and lists what is already there and
-  /// what is to change (REQ-002 AC25, ADR-0072). The default finds nothing.
+  /// what is to change (REQ-002 AC25, ADR-0073). The default finds nothing.
   /// </summary>
   Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default) => Task.FromResult(CodeResearch.None);
 }

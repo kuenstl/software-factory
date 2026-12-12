@@ -14,7 +14,7 @@
 1. `NightScheduler` (a `BackgroundService`, 30-second timer) calls `NightRunner.TickAsync`; a tick starts at most `maxParallelRuns` due runs.
 2. Per run: `BundleStore` builds and validates the bundle → the executor returns a patch → `PatchGuard` checks it (a rejected patch is never built) → `GitVerifier` applies it to a clean clone, runs the tests and the hidden scenarios (for a run type with `verifyFailToPass`, the hidden scenarios first run on the unpatched clone and must fail there, REQ-027) → a failure category is assigned. A prompt that uses `{{runHistory}}` gets the last finished runs (REQ-029).
 3. Publishing (branch, pull request, Jira comment, review request) goes through `OutboundWriter` as actor `factory`.
-4. The Implementation page lists the latest runs with their status and failure cause; the metrics page rates all runs and compares A/B pairs (REQ-035, ADR-0043).
+4. The Implementation page lists the latest runs with their status and failure cause; each run's own page shows its summary (with the factory's reason when it failed), steps, test output, patch and trajectory (REQ-006 AC9, AC10). The metrics page rates all runs and compares A/B pairs (REQ-035, ADR-0043).
 
 ## Risk-based review (REQ-007, ADR-0014)
 
@@ -29,9 +29,16 @@ The BuildAgentExecutor starts a build with a one-time bundle link; the agent
 script reads everything it needs first, runs the Copilot CLI without network
 tools, drops the token, runs the tests and returns the patch as artifacts.
 
+## Writing a plan (REQ-034, ADR-0040, ADR-0072)
+
+1. "Write plan" sends `POST /api/plans/{key}/write`. The endpoint passes the backend's stopping token, not the request's: closing the page does not stop the write.
+2. `PlanningService.WriteAsync` begins a write in `PlanWritings` (waiting), takes the one-write-at-a-time lock, then reports each step (research, plan) before it starts that agent session. Every step announces the `plans` area on the `ChangeFeed`, so every open plan page reads `GET /api/plans/{key}` again, which carries the step and when it started.
+3. `POST /api/plans/{key}/write/cancel` cancels the write's token: the agent session stops, nothing is saved, the audit log records `plan.cancel`, and the write request ends with a 409 that says so.
+4. When the agent fails, `PlanWritings` keeps the reason for the plan page until the next write. A restart of the backend forgets the write; no plan was saved yet.
+
 ## Startup
 
-1. Apply EF Core migrations to `<DataDirectory>/factory.db` (demo mode: `<DataDirectory>/demo/factory.db`, ADR-0064).
+1. Apply EF Core migrations to `<DataDirectory>/factory.db` (demo mode: `<DataDirectory>/demo/factory.db`, ADR-0064). Real mode first moves a demo database from before ADR-0064 out of its way into `demo/` (ADR-0072).
 2. Sync the configured Jira project's issues into `Ticket` snapshots; audit `tickets.sync`.
 3. Serve the built UI at `/` and the JSON API under `/api` (REQ-019, ADR-0019, ADR-0028). Every endpoint requires an authenticated user (fallback policy); the UI's files and `/healthz` are anonymous, the UI's shell holds no data. API writes also need the `X-Factory-Request` header.
 

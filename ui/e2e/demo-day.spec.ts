@@ -49,13 +49,24 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   for (let step = 0; step < 12 && ((await send.isVisible()) || (await round.isVisible())); step++) {
     if (await round.isVisible()) {
       await expect(page.locator('#messages > li.agent').last().locator('p')).toHaveText('Before I propose the rules, 2 questions:');
-      await expect(round.locator('> li')).toHaveCount(2);
-      await expect(round.getByRole('radio', { name: 'Use the recommendation', checked: true })).toHaveCount(2);
+      // One tab per question, one question shown at a time, each answered with its recommendation (ADR-0072).
+      const tabs = page.getByRole('tab');
+      await expect(tabs).toHaveCount(2);
+      await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tabpanel')).toHaveCount(1);
+      await expect(page.getByRole('tabpanel').getByRole('radio', { name: 'Use the recommendation' })).toBeChecked();
       const sendRound = page.getByRole('button', { name: 'Send answers' });
       await expect(sendRound).toBeEnabled();
-      await round.getByRole('group', { name: /Weekends/ }).getByRole('radio', { name: 'Something else…' }).check();
+      await page.getByRole('tab', { name: /Weekends/ }).click();
+      const weekends = page.getByRole('tabpanel').getByRole('group', { name: /Weekends/ });
+      await weekends.getByRole('radio', { name: 'Something else…' }).check();
+      await expect(page.locator('.other-answer')).toBeFocused();
       await expect(sendRound).toBeDisabled();
-      await round.getByRole('group', { name: /Weekends/ }).getByRole('radio', { name: 'Leave open' }).check();
+      // The keys pick an answer as in the Copilot CLI: 3 is Leave open.
+      await weekends.getByRole('radio', { name: 'Something else…' }).focus();
+      await page.keyboard.press('3');
+      await expect(weekends.getByRole('radio', { name: 'Leave open' })).toBeChecked();
+      await expect(page.getByRole('tab', { name: /Weekends.*left open/ })).toBeVisible();
       await expect(sendRound).toBeEnabled();
       const before = await page.locator('#messages > li').count();
       await sendRound.click();
@@ -87,15 +98,10 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await page.locator('#open-questions').getByRole('button', { name: 'Accept recommendation' }).click();
   await expect(page.locator('#open-questions')).toHaveCount(0);
   await expect(page.locator('#decisions li')).toHaveCount(2);
-  // The spec reads as highlighted Markdown and the sub-tasks as a list; Edit opens both (REQ-002 AC9).
-  await expect(page.locator('#spec')).toHaveCount(0);
-  await expect(page.locator('#spec-text .tok-keyword').first()).toBeVisible();
+  // The spec is not repeated as text; the sub-tasks read as a plain list, not editable (REQ-002 AC9).
+  await expect(page.locator('#spec, #spec-text, #edit-spec')).toHaveCount(0);
   await expect(page.locator('#subtasks > li').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Edit spec and sub-tasks' }).click();
-  await expect(page.locator('#spec')).toBeFocused();
-  await expect(page.locator('#spec')).toHaveValue(/## Decisions\n\n- Boundaries: Yes, 06:00 is day\./);
-  await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('#edit-spec')).toBeFocused();
+  await expect(page.locator('#subtasks input')).toHaveCount(0);
   await approve.click();
   await expect(page.getByRole('heading', { level: 2, name: 'Approved spec' })).toBeVisible();
   await expect(page.getByText('Approved', { exact: true })).toBeVisible();
@@ -122,9 +128,29 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await page.goto('/plan');
   await page.getByRole('row').filter({ hasText: 'ACME-101' }).getByRole('link', { name: 'Write plan' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan ACME-101' })).toBeVisible();
+  // While the agent writes, the page shows the step and Cancel, with the keyboard on the panel (REQ-034 AC12).
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/plans/ACME-101/write', async (route) => {
+    await held;
+    await route.continue();
+  });
   await page.getByRole('button', { name: 'Write plan' }).click();
+  await expect(page.locator('#writing')).toBeFocused();
+  await expect(page.locator('#writing [role=status]')).toHaveText('Step 1 of 2: Researching the code…');
+  await expect(page.locator('#plan-state')).toHaveText('Writing plan…');
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  release();
+  await expect(page.locator('#writing')).toHaveCount(0);
 
   await expect(page.locator('#checks > li')).toHaveCount(5);
+  // The agent's Markdown reads as a list with code, a test check as a sentence, the risk with its reason (AC13).
+  await expect(page.locator('#research li').first().locator('code').first()).toHaveText('src/Acme.Thermostat/Thermostat.cs');
+  await expect(page.locator('#tasks > li').first().locator('.test-sentence')).toHaveText('Effective target when at night should be three degrees lower');
+  await expect(page.locator('#tasks > li').first().locator('.test-input')).toHaveText(['23:00', '05:59']);
+  await expect(page.locator('#tasks > li').first().locator('.risk-why')).toHaveText('Production code · Thermostat.cs');
+  await expect(page.locator('#risk .risk-notice-head .tier')).toHaveText('Medium risk');
+  await expect(page.locator('#save-state')).toHaveText('No unsaved changes');
   await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
   await expect(page.locator('#tasks > li')).toHaveCount(2);
   // A task reads as text; Edit opens it, Save draft keeps the change (REQ-034 AC5).
@@ -143,6 +169,7 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await page.getByRole('button', { name: 'Edit task 1' }).click();
   await page.locator('#task-size-0').selectOption('M');
   await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('#save-state')).toHaveText('Unsaved changes');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#tasks > li').first()).toContainText('Validate the setpoint range');
   await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
@@ -199,6 +226,22 @@ test('Implementation_WhenARunIsFollowed_ShouldOpenItsTicketAndPullRequest', asyn
   await expect(row.getByRole('link', { name: /^Pull request #\d+$/ })).toHaveAttribute('href', /^\/review\?pr=\d+$/);
   await expect(page.locator('#next-step')).toContainText('findings to decide on');
   await expect(page.locator('#next-step').getByRole('link', { name: 'Open the review board' })).toHaveAttribute('href', '/review');
+});
+
+test('Implementation_WhenARunIsOpened_ShouldShowWhatItDidAndWhyItStopped', async () => {
+  // REQ-006 AC9: the run's own page, from its row.
+  const v1 = page.locator('#report tbody tr').filter({ hasText: 'v1' });
+  await v1.getByRole('link', { name: /^Run \d+$/ }).click();
+  await expect(page).toHaveURL(/\/implementation\/\d+$/);
+  await expect(page.getByRole('heading', { level: 1, name: /^Run \d+$/ })).toBeVisible();
+  await expect(page.locator('#summary')).toContainText('ACME-101');
+  await expect(page.locator('#checks')).toContainText('Hidden scenario failed:');
+  await expect(page.locator('#steps li').first()).toBeVisible();
+  await expect(page.locator('#test-output')).not.toBeEmpty();
+  await expect(page.locator('#patch')).toContainText('diff --git');
+  await expect(page.locator('#trajectory')).not.toBeEmpty();
+  await page.getByRole('link', { name: 'All runs' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Implementation' })).toBeVisible();
 });
 
 test('Metrics_WhenTheRunsHaveFinished_ShouldRateThemAndCompareTheAbPair', async () => {

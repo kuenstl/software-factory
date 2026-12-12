@@ -78,6 +78,23 @@ Feature: Context for the refinement chat, and new features
     And the refinement has 2 items of context
     And the audit log records adding 2 named issues by "demo.developer"
 
+  # AC1 (ADR-0072): files attached in the answer box go with the answer, before the issues it names.
+  Scenario: Files sent with an answer join the context before the agent's next turn
+    Given the factory runs in demo mode
+    When I start a new feature with "Lock the buttons."
+    And I answer "Lock them as the notes say, like ACME-104" with the file "notes.md" saying "Lock after 30 seconds."
+    Then the refinement has the context "File notes.md"
+    And the refinement has the context "Jira ACME-104"
+    And the agent's last turn says "I added File notes.md, Jira ACME-104 to the context."
+    And the audit log records adding the file "notes.md" with an answer by "demo.developer"
+
+  Scenario: An answer with a file that cannot be read is refused whole
+    Given the factory runs in demo mode
+    When I start a new feature with "Lock the buttons, like ACME-102."
+    Then answering "Lock them, as in ACME-104" with a binary file is refused because "not a text file"
+    And the refinement has 1 item of context
+    And the conversation has 2 turns
+
   Scenario: An issue named in a draft joins the context
     Given the factory runs in demo mode
     When I start a new feature with "Keep pipes from freezing."

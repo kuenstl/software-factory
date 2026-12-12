@@ -4,7 +4,7 @@
 - **Milestone:** 10
 - **Rationale:** A team whose code lives on GitHub often keeps its tickets in GitHub Issues, not in Jira. Choosing the tracker should be configuration, like source control (REQ-032) and the build server (REQ-033), and the first-run wizard (REQ-017 AC5) should offer it (ADR-0055).
 - **Gherkin:** `Acceptance/Features/IssueTrackerChoice.feature`
-- **Tests:** `Connectors/GitHubIssueTrackerTests`, `Web/RealModeReadinessTests` (GitHub Issues), `Web/SetupCommandTests` (`issueTracker`), `Connectors/GhCliSecretProviderTests`, `Web/ConnectorWiringTests` (gh token), `Refinements/RefinementDraftTests` (Markdown); Vitest `ui/src/lib/onboarding.test.ts` (GitHub Issues sync), `ui/src/lib/tracker.test.ts`, `ui/src/lib/markdown.test.ts` (GitHub issue bodies)
+- **Tests:** `Connectors/GitHubIssueTrackerTests`, `Web/RealModeReadinessTests` (GitHub Issues), `Web/SetupCommandTests` (`issueTracker`), `Connectors/GhCliSecretProviderTests`, `Web/ConnectorWiringTests` (gh token), `Refinements/RefinementDraftTests` (Markdown), `Web/RealModeTests` (stale tickets); Vitest `ui/src/lib/onboarding.test.ts` (GitHub Issues sync), `ui/src/lib/tracker.test.ts`, `ui/src/lib/markdown.test.ts` (GitHub issue bodies)
 - **Implementation:** `Factory.Connectors/GitHub/GitHubIssueTracker.cs`, `Factory.Core/FactoryMode.cs` (`IssueTrackerSystem`, `TrackerProject`), `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`), `Factory.Web/Hosting/TicketSync.cs`, `Factory.Web/Hosting/RealModeReadiness.cs`, `Factory.Web/Hosting/SetupCommand.cs`, `desktop/dist/setup.html`, `Factory.Connectors/GitHub/GhCliSecretProvider.cs`, `Factory.Core/Refinement/RefinementDraft.cs` (`JiraComment`), `ui/src/lib/onboarding.ts`, `ui/src/lib/tracker.ts`, `ui/src/lib/components/TicketText.svelte`, `ui/src/lib/markdown.ts`, `ui/src/lib/components/markdown/`
 
 ### User story
@@ -24,6 +24,7 @@ As a team on GitHub, I want to say that our tickets are the issues of a GitHub r
 9. The spec comment written on approval to a GitHub issue shows the visible feature files as Markdown `gherkin` code blocks, not Jira's `{code}` blocks.
 10. The UI names the configured tracker where it said Jira (the refinement, plan, home and health pages): "GitHub" and "sub-issue" with GitHub Issues.
 11. With GitHub Issues, the refinement page renders the issue body as Markdown, the way GitHub shows it: headings, paragraphs with their line breaks, bulleted, numbered and task lists, tables, fenced code, quotes, rules, `code` spans, **bold**, *emphasis*, ~~strike~~, and links as their text. No Markdown marker (`|`, `**`, `##`, backticks) stays visible. The UI builds the elements from a parsed tree and never inserts the text as HTML, so HTML in an issue body shows as text (QUAL-004). A Jira description stays plain text.
+12. The ticket sync keeps only the tickets the tracker lists: after a sync that succeeds, a ticket whose key the configured project did not list (a demo ticket left in the database before ADR-0064, another tracker's ticket, a deleted issue) is no longer a ticket, so nothing is refined or written for it (ADR-0072). Its refinements, plans, runs and audit entries stay.
 
 ### Out of scope
 

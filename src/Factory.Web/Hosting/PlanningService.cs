@@ -38,6 +38,7 @@ public sealed class PlanningService(
   IPlanningAgent agent,
   IAuditLog audit,
   FactoryConfigSource config,
+  PlanWritings writings,
   TimeProvider time)
 {
   // One change at a time: a double click on "Write plan" or "Approve" waits, then finds it done.
@@ -80,10 +81,37 @@ public sealed class PlanningService(
 
   /// <summary>
   /// Writes the plan: research, then plan, each a fresh agent session (REQ-034 AC1). Returns the
-  /// draft already written unless <paramref name="again"/>, which replaces it (AC8).
+  /// draft already written unless <paramref name="again"/>, which replaces it (AC8). Each step is
+  /// reported to <see cref="PlanWritings"/>, which can cancel the write (AC12); a cancelled write
+  /// changes nothing and is refused.
   /// </summary>
   public async Task<ImplementationPlan> WriteAsync(string ticketKey, string user, bool again = false, CancellationToken ct = default)
   {
+    using var writing = writings.Begin(ticketKey, user, again, ct);
+    try
+    {
+      return await WriteStepsAsync(ticketKey, user, again, writing);
+    }
+    catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+    {
+      await audit.RecordAsync(user, "plan.cancel", ticketKey, again ? "rewrite cancelled; the draft is unchanged" : "write cancelled; no plan written", CancellationToken.None);
+      throw new PlanRefusedException(again ? "Writing the plan again was cancelled; the draft is unchanged." : "Writing the plan was cancelled; no plan was written.");
+    }
+    catch (PlanRefusedException e)
+    {
+      writing.Fail(e.Message);
+      throw;
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      writing.Fail("The planning agent stopped with an error; the backend log has the details. Write the plan again to retry.");
+      throw;
+    }
+  }
+
+  private async Task<ImplementationPlan> WriteStepsAsync(string ticketKey, string user, bool again, PlanWritings.Writing writing)
+  {
+    var ct = writing.Token;
     await _writing.WaitAsync(ct);
     try
     {
@@ -102,8 +130,11 @@ public sealed class PlanningService(
       }
 
       var ticket = await RequireTicketAsync(db, ticketKey, ct);
+      writing.Step(PlanWritingStep.Research);
       var research = await agent.ResearchAsync(await PromptAsync(ticket, refinement, "research.md", ct), ct);
+      writing.Step(PlanWritingStep.Plan);
       var proposal = await agent.PlanAsync(await PromptAsync(ticket, refinement, "plan.md", ct), research, ct);
+      ct.ThrowIfCancellationRequested();
       if (plan is null)
       {
         plan = new ImplementationPlan { TicketKey = ticketKey, RefinementId = refinement.Id, State = PlanState.Drafted };
@@ -124,8 +155,9 @@ public sealed class PlanningService(
       plan.OpenQuestions = Questions(proposal.OpenQuestions);
       plan.CreatedBy = user;
       plan.CreatedAt = time.GetUtcNow();
-      await db.SaveChangesAsync(ct);
-      await audit.RecordAsync(user, again ? "plan.rewrite" : "plan.write", ticketKey, $"plan {plan.Id} of refinement {refinement.Id}, {plan.Tasks.Count} tasks", ct);
+      // Saved and audited to the end: a cancel after the agent answered no longer stops it.
+      await db.SaveChangesAsync(CancellationToken.None);
+      await audit.RecordAsync(user, again ? "plan.rewrite" : "plan.write", ticketKey, $"plan {plan.Id} of refinement {refinement.Id}, {plan.Tasks.Count} tasks", CancellationToken.None);
       return plan;
     }
     finally

@@ -129,6 +129,28 @@ export interface ReportRow {
   changedLines: number | null;
 }
 
+/** One run: its row of the Implementation page and what it did and why it stopped (REQ-006 AC9). */
+export interface RunDetail {
+  row: ReportRow;
+  /** False while the run is planned or running: it has no result yet. */
+  ended: boolean;
+  /** The run report's summary, with the factory's reason when the run failed (REQ-006 AC10). */
+  summary: string;
+  stepsTaken: string[];
+  openQuestions: string[];
+  /** Empty when no test ran. */
+  testCommand: string;
+  /** The end of the test command's output; the verification's when it ran. */
+  testOutput: string;
+  patch: string;
+  model: string | null;
+  baseCommit: string;
+  /** The last lines of the agent's trajectory (JSON lines). */
+  trajectory: string[];
+  /** How many lines the stored trajectory holds. */
+  trajectoryLines: number;
+}
+
 /** The runs of one experiment group side by side (REQ-035 AC6). */
 export interface Experiment {
   group: string;
@@ -264,7 +286,7 @@ export interface Refinement {
   /** The rule the current question is about, if any. */
   currentRule: string | null;
   messages: ChatMessage[];
-  /** The agent's proposed answer, prefilled in the composer. */
+  /** The agent's proposed answer, shown in its turn with an Accept button (REQ-002 AC7). */
   suggestion: string;
   spec: string;
   subTasks: SubTask[];
@@ -291,11 +313,15 @@ export interface Refinement {
   scenarioCheck: ScenarioCheck | null;
   /** A new feature's name, empty until the agent names it from the idea (REQ-037 AC14); empty for a ticket. */
   featureName: string;
-  /** What the agent found in the code before its first question (REQ-002 AC25, ADR-0072). */
+  /** The accepted idea; empty until the developer accepts it (REQ-002 AC7). */
+  idea: string;
+  /** The accepted why; empty until the developer accepts it (REQ-002 AC7). */
+  why: string;
+  /** What the agent found in the code before its first question, and again for the rules (REQ-002 AC25, ADR-0073). */
   codeResearch: CodeResearch;
 }
 
-/** What the code already does for the ticket and, roughly, what is to change (REQ-002 AC25, ADR-0072). */
+/** What the code already does for the ticket and, roughly, what is to change (REQ-002 AC25, ADR-0073). */
 export interface CodeResearch {
   existing: string[];
   changes: string[];
@@ -440,6 +466,22 @@ export interface PlanView {
   requirements?: string[] | null;
   /** The run types a plan can start, in the order of run-types.yaml. */
   runTypes: RunTypeChoice[];
+  /** The write of the plan in progress (REQ-034 AC12); null when none is. */
+  writing?: PlanWriting | null;
+  /** Why the last write failed, until the next write starts. */
+  writeFailure?: string | null;
+}
+
+/** The step a plan write is on: waiting for another write, then research (1 of 2), then plan (2 of 2). */
+export type PlanWritingStep = 'Waiting' | 'Research' | 'Plan';
+
+/** A plan write in progress (REQ-034 AC12, ADR-0072). */
+export interface PlanWriting {
+  step: PlanWritingStep;
+  startedAt: string;
+  startedBy: string;
+  /** It replaces a draft ("Write plan again"). */
+  again: boolean;
 }
 
 /** A run type as the plan page offers it (REQ-034 AC11). */
@@ -485,6 +527,10 @@ export interface PlanTask {
   check: string;
   size: TaskSize;
   risk: RiskTier;
+  /** The file that sets the risk tier; null when no file is in a risk zone (REQ-034 AC13). */
+  riskFile?: string | null;
+  /** The reason of that file's zone in risk-zones.yaml. */
+  riskReason?: string | null;
 }
 
 export interface PlanCheck {

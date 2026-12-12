@@ -24,7 +24,7 @@ internal static class PlanEndpoints
       }).ToList();
     });
 
-    group.MapGet("/{key}", async (string key, TicketQueries tickets, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
+    group.MapGet("/{key}", async (string key, TicketQueries tickets, PlanningService planning, PlanWritings writings, FactoryConfigSource config, CancellationToken ct) =>
     {
       var ticket = await tickets.FindAsync(key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from Jira");
       var view = await planning.FindAsync(key, ct);
@@ -37,15 +37,21 @@ internal static class PlanEndpoints
 
       return new PlanViewDto(
         TicketDto.From(ticket), true, view.Rules, view.Refinement.Spec,
-        view.Plan is null ? null : await DtoAsync(view.Plan, planning, config, ct), choices, view.Requirements);
+        view.Plan is null ? null : await DtoAsync(view.Plan, planning, config, ct), choices, view.Requirements,
+        PlanWritingDto.From(writings.Of(key)), writings.FailureOf(key));
     });
 
     // ?again=true replaces a draft with a new research and plan (REQ-034 AC8).
-    group.MapPost("/{key}/write", async (string key, bool? again, HttpContext context, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
+    // The write runs to its end when the page closes (REQ-034 AC12, ADR-0072): only Cancel or the backend stopping ends it early.
+    group.MapPost("/{key}/write", async (string key, bool? again, HttpContext context, PlanningService planning, FactoryConfigSource config, IHostApplicationLifetime lifetime) =>
     {
-      var plan = await planning.WriteAsync(key, FactoryApi.UserOf(context), again ?? false, ct);
-      return await DtoAsync(plan, planning, config, ct);
+      var stopping = lifetime.ApplicationStopping;
+      var plan = await planning.WriteAsync(key, FactoryApi.UserOf(context), again ?? false, stopping);
+      return await DtoAsync(plan, planning, config, stopping);
     });
+
+    group.MapPost("/{key}/write/cancel", (string key, PlanWritings writings) =>
+      writings.Cancel(key) ? Results.NoContent() : Results.Problem($"No plan of {key} is being written.", statusCode: StatusCodes.Status409Conflict));
 
     group.MapPut("/{id:int}", async (int id, PlanEditRequest request, HttpContext context, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
     {

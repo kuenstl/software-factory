@@ -273,6 +273,28 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Contains($"- Files outside the plan: 1 (`{file}`)", description);
   }
 
+  [Then("the run's page shows its summary, its steps, its test output, its patch and its trajectory")]
+  public async Task ThenTheRunsPageShowsWhatItDid()
+  {
+    var run = await ShownRunAsync();
+    Assert.True(run.Ended);
+    Assert.Equal("finished", run.Row.StopReason);
+    Assert.Contains("ACME-101", run.Summary);
+    Assert.NotEmpty(run.StepsTaken);
+    Assert.False(string.IsNullOrWhiteSpace(run.TestCommand));
+    Assert.False(string.IsNullOrWhiteSpace(run.TestOutput));
+    Assert.StartsWith("diff --git", run.Patch);
+    Assert.NotEmpty(run.Trajectory);
+  }
+
+  [Then(@"^the run's page shows it was ""(.+)"" with (\d+) open questions?$")]
+  public async Task ThenTheRunsPageShowsItsQuestions(string stopReason, int questions)
+  {
+    var run = await ShownRunAsync();
+    Assert.Equal(stopReason, run.Row.StopReason);
+    Assert.Equal(questions, run.OpenQuestions.Count);
+  }
+
   [Then(@"^the Implementation page lists (\d+) runs, newest first$")]
   public async Task ThenTheImplementationPageLists(int count)
   {
@@ -450,6 +472,14 @@ public sealed class DemoNightSteps(DemoContext demo)
   }
 
   private async Task<RunListData> ReportAsync() => RunList.Build(await RunsAsync());
+
+  /// <summary>The only run as its own page reads it from the API (REQ-006 AC9).</summary>
+  private async Task<RunDetailDto> ShownRunAsync()
+  {
+    var id = Assert.Single(await RunsAsync()).Id;
+    using var client = demo.RequireApp().CreateClient();
+    return (await client.GetFromJsonAsync<RunDetailDto>($"/api/runs/{id}", WebApiSteps.Json))!;
+  }
 
   /// <summary>The latest runs as the Implementation page reads them from the API (REQ-019).</summary>
   private async Task<RunListDto> ShownReportAsync()
