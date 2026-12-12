@@ -325,7 +325,7 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   [InlineData("run-types.yaml", "testCommand: dotnet test", "testCommand: \"\"", "run type add-tests: testCommand is missing")]
   [InlineData("run-types.yaml", "maxPatchLines: 400", "maxPatchLines:", "run type add-tests: maxPatchLines is missing")]
   [InlineData("budgets.yaml", "  maxParallelRuns: 2\n", "", "night.maxParallelRuns is missing")]
-  [InlineData("risk-zones.yaml", "- paths: [\"tests/**\", \"docs/**\", \"**/*.md\"]", "- paths: []", "zone 4: paths must list at least one glob")]
+  [InlineData("risk-zones.yaml", "- paths: [\"tests/**\", \"docs/**\", \"**/*.md\"]", "- paths: []", "zone 5: paths must list at least one glob")]
   [InlineData("risk-zones.yaml", "autoPost: []", "autoPost: [urgent]", "autoPost: \"urgent\" must be high, medium or low")]
   public async Task LoadAsync_WhenAValueIsMissingOrWrong_ShouldReportIt(string file, string oldText, string newText, string message)
   {

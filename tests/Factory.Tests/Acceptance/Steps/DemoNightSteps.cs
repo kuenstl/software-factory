@@ -4,7 +4,9 @@ using Factory.Core.Domain;
 using Factory.Core.Outbound;
 using Factory.Core.Ports;
 using Factory.Core.Runs;
+using Factory.Core.Verification;
 using Factory.Executors.Fake;
+using Factory.Executors.Verification;
 using Factory.Persistence;
 using Factory.Tests.Support;
 using Factory.Web.Api;
@@ -146,6 +148,13 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.True(run.Result!.Verified);
     Assert.Equal(passed, run.Result.ScenariosPassed);
     Assert.Equal(total, run.Result.ScenariosTotal);
+  }
+
+  [Then(@"^the hidden scenarios ran through the Reqnroll step definitions in ([\w./-]+)$")]
+  public void ThenTheHiddenScenariosRanThroughReqnroll(string steps)
+  {
+    var runner = Assert.IsType<ReqnrollScenarioRunner>(demo.RequireApp().Services.GetRequiredService<IScenarioRunner>());
+    Assert.Equal(steps, runner.Repository.Steps);
   }
 
   [Then(@"^Bitbucket has a pull request ""(.+)"" from (factory/[\w-]+)$")]
