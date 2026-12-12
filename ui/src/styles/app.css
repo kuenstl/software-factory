@@ -1082,6 +1082,11 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .sentence .tok-keyword { color: var(--syntax-keyword); font-weight: 500; }
 .hint { margin: 0; color: var(--muted); }
 .plan-checks > li { padding: 0.75rem 1.125rem; }
+/* One marker per check: its number at the left, the state (dot and word) at the right edge, as in the setup checks. */
+.check-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.check-label { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); }
+.check-head .rule-number { margin-right: 0; }
+.plan-checks .check-problems { margin-left: 1.25rem; }
 .plan-checks > li + li, .plan-tasks > li + li { border-top: 1px solid var(--border); }
 .check-problems { margin: 0.25rem 0 0 1rem; padding-left: 1rem; color: var(--critical); }
 /* A task reads as text: number, title, size and risk on one line, then check, rules and files (REQ-034 AC3, AC5). */

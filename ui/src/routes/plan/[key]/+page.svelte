@@ -561,7 +561,10 @@
         <ol class="plan-checks panel" id="checks" aria-label="Five checks">
           {#each plan.checks as check (check.number)}
             <li>
-              <span class="state" class:filled={check.met} class:bad={!check.met}>{check.number}. {check.label}</span>
+              <div class="check-head">
+                <span class="check-label"><span class="rule-number">{check.number}</span>{check.label}</span>
+                <span class="state" class:filled={check.met} class:bad={!check.met}>{check.met ? 'Met' : 'Not met'}</span>
+              </div>
               {#if check.problems.length > 0}
                 <ul class="check-problems">
                   {#each check.problems as text, i (i)}
