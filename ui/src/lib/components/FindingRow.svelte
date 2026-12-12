@@ -1,5 +1,5 @@
 <!--
-  One kept finding with its decision (REQ-007 AC5, REQ-026 AC3, AC12, ADR-0083): a callout that stands apart from
+  One kept finding with its decision (REQ-007 AC5, REQ-026 AC3, AC12, ADR-0084): a callout that stands apart from
   the diff lines, its severity and its state each a dot and a word. The reason is reviewer output: text only.
 -->
 <script lang="ts">
