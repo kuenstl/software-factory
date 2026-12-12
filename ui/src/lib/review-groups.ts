@@ -105,3 +105,26 @@ export function folderTree<T extends { path: string }>(files: T[]): FolderGroup<
 
   return groups;
 }
+
+/**
+ * Whether a path is a test file (ADR-pr4m): under a `test`, `tests` or `__tests__` folder or a `.Tests`
+ * project, or named like a test (`.test.`, `.spec.`, `*Tests.cs`, `*Test.java`, `_test.go`, `test_*.py`),
+ * or a Gherkin `.feature` file.
+ */
+export function isTestPath(path: string): boolean {
+  const parts = path.split('/');
+  const name = parts.pop() ?? '';
+  if (parts.some((p) => /^(tests?|__tests__)$/i.test(p) || /\.tests?$/i.test(p))) return true;
+  return /\.(test|spec)\.[^.]+$/i.test(name) || /Tests?\.(cs|java|kt)$/.test(name) || /_test\.(go|py)$/.test(name) || /^test_.*\.py$/.test(name) || /\.feature$/i.test(name);
+}
+
+/**
+ * The file tree in review order (REQ-026 AC4, ADR-pr4m): files with findings first, then the other files,
+ * then test files. A finding counts open or decided, so a decision never moves a file. Each of these bands
+ * is grouped by folder on its own, so a folder can stand in two bands; within a band the order of
+ * `folderTree` holds.
+ */
+export function reviewTree<T extends { path: string }>(files: T[], withFindings: ReadonlySet<string>): FolderGroup<T>[] {
+  const band = (f: T) => (withFindings.has(f.path) ? 0 : isTestPath(f.path) ? 2 : 1);
+  return [0, 1, 2].flatMap((b) => folderTree(files.filter((f) => band(f) === b)));
+}
