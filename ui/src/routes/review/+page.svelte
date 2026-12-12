@@ -86,7 +86,7 @@
   /** Viewed files that are still in the review: marks of files gone from the diff do not count. */
   const viewedCount = (e: BoardEntry) => filesOf(e).filter((f) => isViewed(e.pullRequestId, f.path)).length;
 
-  /** The shown pull request's files by folder (REQ-026 AC4, ADR-0086): the tree on the left and the hunks follow this order. */
+  /** The shown pull request's files by folder (REQ-026 AC4, ADR-9zw9): the tree on the left and the hunks follow this order. */
   const tree = $derived(entry ? folderTree(filesOf(entry)) : []);
   const files = $derived(tree.flatMap((g) => g.files));
   const positionOf = $derived(new Map(files.map((f, i) => [f.path, i])));
@@ -291,7 +291,7 @@
 {#if board.length === 0}
   <p class="panel empty-line">No open factory pull request. Successful runs open them; see the <a href="{base()}/implementation">latest runs</a>.</p>
 {:else}
-  <!-- ADR-0086: the full width, a rail on the left with the pull requests and the shown one's file tree, the review beside it. -->
+  <!-- ADR-9zw9: the full width, a rail on the left with the pull requests and the shown one's file tree, the review beside it. -->
   <div class="review-page">
     <aside class="review-rail">
       <!-- REQ-026 AC14: every open pull request, the runs of one ticket together (AC10); one is shown beside. -->

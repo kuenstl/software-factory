@@ -1,6 +1,6 @@
 # ADR-0047: The review board shows one pull request at a time and marks files viewed
 
-- **Status:** Accepted; the list above the pull request superseded by ADR-0086
+- **Status:** Accepted; the list above the pull request superseded by ADR-9zw9
 - **Date:** 2026-12-10
 - **Requirements:** REQ-026, REQ-007
 - **Supersedes:** the "Reviewed" marks per hunk and the meaning of `j`/`k` and `r` in [ADR-0026](0026-review-first-diff-view.md)
