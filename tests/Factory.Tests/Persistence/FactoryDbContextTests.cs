@@ -92,6 +92,36 @@ public sealed class FactoryDbContextTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task Refinement_WhenAScenarioCheckWasStoredBeforeUnboundSteps_ShouldLoadItAsBound()
+  {
+    await using (var db = NewContext())
+    {
+      db.Refinements.Add(new Refinement { TicketKey = "ACME-104", ScenarioCheck = new ScenarioCheck { Commit = "abc", Outcomes = [new() { Feature = "f", Ran = false }] } });
+      await db.SaveChangesAsync();
+      await db.Database.ExecuteSqlRawAsync(
+        "UPDATE Refinements SET ScenarioCheck = {0}",
+        ["{\"At\":\"2026-12-11T00:00:00+00:00\",\"Commit\":\"abc\",\"ScenariosHash\":\"\",\"Outcomes\":[{\"Feature\":\"f\",\"Message\":\"\",\"Passed\":false,\"Ran\":false,\"Scenario\":\"s\"}]}"]);
+    }
+
+    await using var read = NewContext();
+    var outcome = (await read.Refinements.SingleAsync()).ScenarioCheck!.Outcomes.Single();
+    Assert.Equal(("f", false, false), (outcome.Feature, outcome.Ran, outcome.Unbound));
+  }
+
+  [Fact]
+  public async Task Refinement_WhenSavedWithAnUnboundScenario_ShouldLoadTheFlag()
+  {
+    await using (var db = NewContext())
+    {
+      db.Refinements.Add(new Refinement { TicketKey = "ACME-104", ScenarioCheck = new ScenarioCheck { Commit = "abc", Outcomes = [new() { Feature = "f", Unbound = true }] } });
+      await db.SaveChangesAsync();
+    }
+
+    await using var read = NewContext();
+    Assert.True((await read.Refinements.SingleAsync()).ScenarioCheck!.Outcomes.Single().Unbound);
+  }
+
+  [Fact]
   public async Task Run_WhenSavedWithAResult_ShouldLoadTheResultWithTokenUsage()
   {
     await using (var db = NewContext())

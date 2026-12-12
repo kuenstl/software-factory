@@ -534,7 +534,7 @@ public sealed class RefinementService(
       Commit = source.Commit,
       At = time.GetUtcNow(),
       ScenariosHash = ScenarioChecks.Hash(hidden),
-      Outcomes = outcomes.Select(o => new ScenarioCheckOutcome { Feature = o.Feature, Scenario = o.Scenario, Passed = o.Passed, Ran = o.Ran, Message = o.Message }).ToList(),
+      Outcomes = outcomes.Select(o => new ScenarioCheckOutcome { Feature = o.Feature, Scenario = o.Scenario, Passed = o.Passed, Ran = o.Ran, Unbound = o.Unbound, Message = o.Message }).ToList(),
     };
     await save.SaveChangesAsync(ct);
     var passing = outcomes.Count(o => o.Ran && o.Passed);

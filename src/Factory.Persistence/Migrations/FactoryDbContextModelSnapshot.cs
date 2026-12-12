@@ -866,6 +866,8 @@ namespace Factory.Persistence.Migrations
                                     b2.Property<string>("Scenario")
                                         .IsRequired();
 
+                                    b2.Property<bool>("Unbound");
+
                                     b2.HasKey("ScenarioCheckRefinementId", "__synthesizedOrdinal");
 
                                     b2.ToTable("Refinements");
