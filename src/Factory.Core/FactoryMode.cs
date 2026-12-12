@@ -132,6 +132,9 @@ public class FactoryOptions
   /// <summary>The repository the agents change (<c>Factory:Repository</c>).</summary>
   public RepositoryOptions Repository { get; set; } = new();
 
+  /// <summary>How that repository's hidden scenarios run (<c>Factory:Scenarios</c>, REQ-013 AC5, ADR-0083).</summary>
+  public ScenarioOptions Scenarios { get; set; } = new();
+
   /// <summary>
   /// What runs the AI builds of the build-agent executor (REQ-033): <see cref="BuildServerSystem.TeamCity"/>
   /// (default, <c>Factory:TeamCity</c>) or <see cref="BuildServerSystem.GitHubActions"/> (<c>Factory:GitHub</c>).
@@ -189,4 +192,26 @@ public sealed class RepositoryOptions
   public string Name { get; set; } = "thermostat";
 
   public override string ToString() => $"{Owner}/{Name}";
+}
+
+/// <summary>What runs the hidden scenarios (<c>Factory:Scenarios:Runner</c>, ADR-0083).</summary>
+public enum ScenarioRunnerKind
+{
+  /// <summary>The repository's own Reqnroll step definitions, as they are on the base commit.</summary>
+  Reqnroll,
+
+  /// <summary>The demo step bindings compiled into the factory (ADR-0013); to be removed.</summary>
+  StepBindings,
+}
+
+/// <summary>The <c>Factory:Scenarios</c> section: where the repository keeps its Reqnroll step definitions (ADR-0083).</summary>
+public sealed class ScenarioOptions
+{
+  public ScenarioRunnerKind Runner { get; set; } = ScenarioRunnerKind.Reqnroll;
+
+  /// <summary>Repository-relative folder of the test project that references <c>Reqnroll.xUnit</c>.</summary>
+  public string Project { get; set; } = "tests/Acme.Thermostat.Tests";
+
+  /// <summary>Repository-relative folder of its step definitions; verification uses them as the base commit has them.</summary>
+  public string Steps { get; set; } = "tests/Acme.Thermostat.Tests/Steps";
 }

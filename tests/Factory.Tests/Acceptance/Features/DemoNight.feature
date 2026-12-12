@@ -47,6 +47,7 @@ Feature: A night of the factory
     When I start ACME-101 with implement-ticket v2
     And the scheduler ticks
     Then the run succeeded with 2 of 2 hidden scenarios passed
+    And the hidden scenarios ran through the Reqnroll step definitions in tests/Acme.Thermostat.Tests/Steps
     And Bitbucket has a pull request "ACME-101: Night mode lowers the target temperature (run 1)" from factory/ACME-101-1
     And the pull request description holds the run report
     And Jira has a comment on ACME-101 linking the pull request

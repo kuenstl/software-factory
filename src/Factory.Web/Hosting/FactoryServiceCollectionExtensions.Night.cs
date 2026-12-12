@@ -1,10 +1,12 @@
 using Factory.Connectors.Fakes;
+using Factory.Core;
 using Factory.Core.Execution;
 using Factory.Core.Ports;
 using Factory.Core.Review;
 using Factory.Core.Verification;
 using Factory.Executors.Verification;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
 
@@ -20,13 +22,18 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<PlanApprovalService>();
     services.AddSingleton<NightRunner>();
     services.AddHostedService<NightScheduler>();
-    services.AddSingleton<IVerifier>(_ => new GitVerifier(
-      new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(10)));
+    services.AddSingleton<IScenarioRunner>(sp => ScenarioRunner(sp.GetRequiredService<IOptions<FactoryOptions>>().Value.Scenarios));
+    services.AddSingleton<IVerifier>(sp => new GitVerifier(sp.GetRequiredService<IScenarioRunner>(), new NoMutationTesting(), TimeSpan.FromMinutes(10)));
     // The draft's check against today's code runs the same scenarios without a patch (REQ-002 AC22, ADR-0050).
-    services.AddSingleton<IScenarioBaseline>(_ => new GitScenarioBaseline(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5))));
+    services.AddSingleton<IScenarioBaseline>(sp => new GitScenarioBaseline(sp.GetRequiredService<IScenarioRunner>()));
     // The risk-based review (REQ-007): the Copilot reviewer when enabled, else the demo reviewer.
     services.AddSingleton<ReviewService>();
     services.AddSingleton<IPatchedFiles, GitPatchedFiles>();
     services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, mirrorFolder.Path));
   }
+
+  /// <summary>The repository's Reqnroll step definitions by default, the demo step bindings on request (REQ-013 AC5, ADR-0083).</summary>
+  internal static IScenarioRunner ScenarioRunner(ScenarioOptions options) => options.Runner == ScenarioRunnerKind.StepBindings
+    ? new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5))
+    : new ReqnrollScenarioRunner(new ReqnrollScenarios(options.Project, options.Steps), TimeSpan.FromMinutes(5));
 }
