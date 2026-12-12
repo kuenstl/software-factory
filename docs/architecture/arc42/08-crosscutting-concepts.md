@@ -27,7 +27,7 @@ with ASP.NET Core Data Protection (DPAPI for the user on Windows; on a server DP
 with `dotnet run --project src/Factory.Web -- secrets set jira-token`, which takes
 the value on standard input. An optional last argument records the token's last valid day
 (`secrets set jira-token 2027-03-01`, or later `secrets expires jira-token 2027-03-01`) in a plain
-`<name>.expires` file beside it; the health page and Needs you warn 14 days before (REQ-008, ADR-0077).
+`<name>.expires` file beside it; the health page and Needs you warn 14 days before (REQ-008, ADR-0078).
 Tokens are never put in `appsettings.json`. The orchestrator needs `git` on its `PATH`.
 
 The health page's connectivity checks (REQ-008 AC1) are `ConnectionCheck`s, one registered where each

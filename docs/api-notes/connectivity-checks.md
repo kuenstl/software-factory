@@ -17,7 +17,7 @@ The agents are not called: neither the Copilot CLI nor the Anthropic API has a d
 costs nothing. The check reuses `AgentDetection` (REQ-017 AC5.3): the tool on the PATH or at the
 configured path, its `--version`, and for the Claude CLI `claude auth status`.
 
-Token expiry is not read from the systems (ADR-0077). For the record: Jira DC lists the user's
+Token expiry is not read from the systems (ADR-0078). For the record: Jira DC lists the user's
 personal access tokens at `/rest/pat/latest/tokens` and TeamCity the current user's tokens at
 `/app/rest/users/current/tokens`, but neither names the token of the request.
 

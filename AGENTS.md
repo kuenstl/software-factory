@@ -11,7 +11,7 @@ dotnet test SoftwareFactory.sln --filter Category=REQ-001     # acceptance scena
 dotnet test samples/demo-repo/Acme.Thermostat.sln             # the demo repository's own tests
 dotnet run --project src/Factory.Web                          # demo mode: http://localhost:5114 (build ui/ first)
 dotnet run --project src/Factory.Web -- --Factory:Hosting=Desktop   # desktop backend: free loopback port, address and token in backend.json (ADR-0030)
-dotnet run --project src/Factory.Web -- secrets set jira-token 2027-03-01  # store a token from stdin (Factory:Secrets=Protected), with its last valid day (ADR-0077)
+dotnet run --project src/Factory.Web -- secrets set jira-token 2027-03-01  # store a token from stdin (Factory:Secrets=Protected), with its last valid day (ADR-0078)
 dotnet run --project src/Factory.Web -- setup check                 # what real mode still needs on this machine (REQ-031 AC6)
 cd ui && npm ci && npm run check && npm test                  # the Svelte UI: types and Vitest
 cd ui && npm run e2e                                          # build the UI, Playwright against demo mode on :5199 (ADR-0027)

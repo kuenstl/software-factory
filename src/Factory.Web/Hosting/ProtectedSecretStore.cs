@@ -21,7 +21,7 @@ public sealed partial class ProtectedSecretStore(string directory, IDataProtecti
 
   private const string Extension = ".secret";
 
-  /// <summary>Beside a secret: the date its token expires, as plain text (ADR-0077). Not secret.</summary>
+  /// <summary>Beside a secret: the date its token expires, as plain text (ADR-0078). Not secret.</summary>
   private const string ExpiryExtension = ".expires";
 
   /// <summary>The date format of <c>secrets set</c> and the expiry files.</summary>

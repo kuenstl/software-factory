@@ -6,7 +6,7 @@ namespace Factory.Web.Hosting;
 
 /// <summary>
 /// The tokens of the configured systems with the expiry dates recorded beside them in the protected
-/// store (REQ-008 AC2, ADR-0077). Demo mode uses no token, so it lists none. Reads names and dates,
+/// store (REQ-008 AC2, ADR-0078). Demo mode uses no token, so it lists none. Reads names and dates,
 /// never a value.
 /// </summary>
 public sealed class TokenExpirySource(IOptions<FactoryOptions> options, IConfiguration configuration, SecretStoreProvider store, TimeProvider time)

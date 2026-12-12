@@ -88,7 +88,7 @@ public class FactoryOptions
   public TimeSpan ConnectionCheckTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
   /// <summary>
-  /// How often the tickets are synced again while the backend runs (REQ-031 AC7, ADR-0077), so an
+  /// How often the tickets are synced again while the backend runs (REQ-031 AC7, ADR-0079), so an
   /// issue created in the tracker shows up without a restart. Zero turns it off; tests sync by hand.
   /// </summary>
   public TimeSpan TicketSyncInterval { get; set; } = TimeSpan.FromMinutes(1);

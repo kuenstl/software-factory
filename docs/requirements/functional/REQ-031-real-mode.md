@@ -21,7 +21,7 @@ As a developer, I want to start the factory against our real Jira, Bitbucket and
 
 6. `Factory.Web setup check` names, without starting, everything real mode still needs on this machine: the issue tracker, source control, build server, agent and the tokens of those choices (stored or not, never their values), and the hosting problems of AC2–AC4. It reads what this machine sets (the data folder's `settings.json`, environment variables, arguments), not the bundled demo settings, and creates no file. It names the settings the wizard writes that an environment variable or argument overrides, and is not ready while one of them is `Factory:Mode`. With GitHub Issues as the tracker (REQ-039) it asks for the GitHub token, not the Jira token. `Factory.Web setup save` stores the non-secret settings in `settings.json` and refuses an address that is not `https://` and any field it does not know (REQ-017 AC5, ADR-0054).
 
-7. While the backend runs it syncs the tickets again every `Factory:TicketSyncInterval` (1 minute by default; zero turns it off, ADR-0077), so an issue created, changed or deleted in the tracker shows up without a restart. Each sync waits at most `Factory:StartupSyncTimeout` and fails as AC5 describes. A sync that changes no ticket saves nothing and records no audit entry.
+7. While the backend runs it syncs the tickets again every `Factory:TicketSyncInterval` (1 minute by default; zero turns it off, ADR-0079), so an issue created, changed or deleted in the tracker shows up without a restart. Each sync waits at most `Factory:StartupSyncTimeout` and fails as AC5 describes. A sync that changes no ticket saves nothing and records no audit entry.
 
 ### Business rules
 

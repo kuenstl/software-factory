@@ -34,7 +34,7 @@ Decisions and gaps:
 ## Jira PAT expiry
 
 Not read from Jira: `/rest/pat/latest/tokens` lists the user's tokens but does not say which one a
-request carries. The expiry date is recorded when the token is stored (ADR-0077,
+request carries. The expiry date is recorded when the token is stored (ADR-0078,
 `api-notes/connectivity-checks.md`).
 
 ## Sources

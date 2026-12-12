@@ -1,4 +1,4 @@
-# ADR-0077: Token expiry dates are recorded with the token
+# ADR-0078: Token expiry dates are recorded with the token
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

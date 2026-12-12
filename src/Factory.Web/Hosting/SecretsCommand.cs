@@ -7,7 +7,7 @@ namespace Factory.Web.Hosting;
 /// <see cref="ProtectedSecretStore"/> of the configured data folder (QUAL-005). <c>set</c> reads the
 /// value from the first line of standard input, so it never appears in the shell's history or the
 /// process list. The desktop app's first-run wizard (REQ-017 AC5, ADR-0054) stores tokens through it too.
-/// The optional date is the last day the token works; the health page warns 14 days before it (REQ-008 AC2, ADR-0077).
+/// The optional date is the last day the token works; the health page warns 14 days before it (REQ-008 AC2, ADR-0078).
 /// </summary>
 public static class SecretsCommand
 {

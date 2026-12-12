@@ -21,7 +21,7 @@ public enum TokenState
 
 /// <summary>
 /// A token the orchestrator uses and the date it expires, as recorded when it was stored
-/// (<c>secrets set &lt;name&gt; &lt;yyyy-MM-dd&gt;</c>, ADR-0077). Never the token itself.
+/// (<c>secrets set &lt;name&gt; &lt;yyyy-MM-dd&gt;</c>, ADR-0078). Never the token itself.
 /// </summary>
 /// <param name="Secret">The secret's name, e.g. <c>jira-token</c>.</param>
 /// <param name="For">The system that uses it, e.g. <c>Jira</c>.</param>
