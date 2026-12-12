@@ -133,7 +133,8 @@ public static class DemoData
       []),
   ];
 
-  public static InMemoryJira CreateJira(TimeProvider time) => new(time, Issues);
+  /// <summary>The demo Jira; a new feature can be a Story, a Bug or a Task (REQ-jby9 AC4).</summary>
+  public static InMemoryJira CreateJira(TimeProvider time) => new(time, Issues, ["Story", "Bug", "Task"]);
 
   public static InMemoryGitHubIssues CreateGitHubIssues() => new(GitHubIssues);
 

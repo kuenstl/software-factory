@@ -1,4 +1,5 @@
 using Factory.Core.Domain;
+using Factory.Core.Ports;
 using Factory.Web.Hosting;
 
 namespace Factory.Web.Api;
@@ -42,7 +43,7 @@ internal static class RefinementEndpoints
     group.MapPost("/new", async (NewFeatureRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.StartNewFeatureAsync(request.Idea ?? "", FactoryApi.UserOf(context), ct)));
 
-    group.MapGet("/new/{id:int}", async (int id, RefinementService refinements, IssueLinks links, CancellationToken ct) =>
+    group.MapGet("/new/{id:int}", async (int id, RefinementService refinements, IssueLinks links, IIssueTracker tracker, CancellationToken ct) =>
     {
       var refinement = await refinements.FindByIdAsync(id, ct);
       if (refinement is null || !refinement.NewFeature)
@@ -51,7 +52,7 @@ internal static class RefinementEndpoints
       }
 
       var ticket = new TicketDto(refinement.TicketKey, refinement.FeatureSummary, refinement.FeatureDescription, [], refinement.TicketKey.Length == 0 ? "Not in Jira yet" : "Created", Url: links.For(refinement.TicketKey)?.AbsoluteUri);
-      return new RefinementViewDto(ticket, RefinementDto.From(refinement));
+      return new RefinementViewDto(ticket, RefinementDto.From(refinement), tracker.FeatureIssueTypes);
     });
 
     group.MapGet("/{key}", async (string key, TicketQueries tickets, IssueLinks links, RefinementService refinements, CancellationToken ct) =>
@@ -97,7 +98,7 @@ internal static class RefinementEndpoints
     group.MapPut("/{id:int}/draft", async (int id, DraftRequest request, RefinementService refinements, CancellationToken ct) =>
     {
       var subTasks = request.SubTasks.Select(s => new SubTask { Summary = s.Summary, Description = s.Description }).ToList();
-      return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, subTasks, request.Refactoring, ct, request.Name));
+      return RefinementDto.From(await refinements.UpdateDraftAsync(id, request.Spec, subTasks, request.Refactoring, ct, request.Name, request.IssueType));
     });
 
     // Visible or hidden (REQ-038 AC4); rule and example count from 0.

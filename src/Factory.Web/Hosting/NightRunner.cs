@@ -39,7 +39,8 @@ public sealed class NightRunner(
   IOptions<FactoryOptions> options,
   TimeProvider time,
   IHostEnvironment environment,
-  ILogger<NightRunner> log)
+  ILogger<NightRunner> log,
+  WorkflowTransitions? workflow = null)
 {
   /// <summary>The actor of every write the scheduler makes.</summary>
   public const string Actor = "factory";
@@ -220,6 +221,12 @@ public sealed class NightRunner(
 
     await audit.RecordAsync(Actor, "run.start", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}", ct);
     var runType = factory.RunType(run.RunType);
+    if (workflow is not null && runType.Autonomy != Autonomy.Report)
+    {
+      // REQ-jby9 AC6: a run that may change code moves its ticket; a report run leaves it where it is.
+      await workflow.MoveAsync(Actor, run.TicketKey, WorkflowStep.RunStarted, ct);
+    }
+
     var history = await RunHistoryAsync(run, runType, ct);
     var planText = plan is null ? "" : PlanReview.Markdown(plan, refinement?.Answers.Rules.Select(r => r.Name).ToList() ?? [], factory.RiskZones);
     // The plan's files; a run without a plan keeps an older refinement's impact files (ADR-0048).
@@ -467,6 +474,11 @@ public sealed class NightRunner(
     var pullRequest = await outbound.OpenPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result), branch, options.Value.BaseBranch), ct);
     result.PullRequestId = pullRequest.Id;
     await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory opened pull request #{pullRequest.Id} in {repo} from {branch}: {title}", ct);
+    if (workflow is not null)
+    {
+      await workflow.MoveAsync(Actor, run.TicketKey, WorkflowStep.PullRequestOpened, ct);
+    }
+
     await audit.RecordAsync(Actor, "review.requested", $"{repo} #{pullRequest.Id}", "awaits the risk-based review (REQ-007)", ct);
   }
 

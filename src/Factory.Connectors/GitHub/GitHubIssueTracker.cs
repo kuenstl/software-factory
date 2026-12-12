@@ -82,15 +82,29 @@ public sealed partial class GitHubIssueTracker(HttpClient http, GitHubOptions op
     return await CreateAsync(new GitHubCreateIssue(summary, description, parent.Id), ct);
   }
 
-  public async Task<Issue> CreateIssueAsync(string projectKey, string summary, string description, CancellationToken ct = default)
+  public async Task<Issue> CreateIssueAsync(string projectKey, NewIssue issue, CancellationToken ct = default)
   {
     if (!IsProject(projectKey))
     {
       throw new ArgumentException($"'{projectKey}' is not the issue repository {Project}", nameof(projectKey));
     }
 
-    return await CreateAsync(new GitHubCreateIssue(summary, description, null), ct);
+    if (issue.IssueType is not null)
+    {
+      throw new ArgumentException("GitHub Issues has no issue types to choose from", nameof(issue));
+    }
+
+    return await CreateAsync(new GitHubCreateIssue(issue.Summary, issue.Description, null), ct);
   }
+
+  /// <summary>None: a new issue gets no type, and its run type is the default (REQ-jby9 AC4).</summary>
+  public IReadOnlyList<string> FeatureIssueTypes => [];
+
+  /// <summary>None: GitHub issues are open or closed, and the factory moves nothing (REQ-jby9, out of scope).</summary>
+  public string? StatusFor(WorkflowStep step) => null;
+
+  public Task TransitionAsync(string issueKey, string status, CancellationToken ct = default) =>
+    throw new NotSupportedException("GitHub Issues has no workflow the factory moves issues in");
 
   /// <summary>The issue number of <paramref name="key"/>, or null when the key is not one of this repository's.</summary>
   public int? NumberOf(string key) =>
@@ -152,7 +166,10 @@ public sealed partial class GitHubIssueTracker(HttpClient http, GitHubOptions op
       issue.State,
       parent is null ? null : $"{KeyPrefix}-{parent}",
       AcceptanceCriteria(issue.Body ?? "", options.AcceptanceCriteriaHeading),
-      comments);
+      comments)
+    {
+      IsSubTask = parent is not null,
+    };
   }
 
   private static string TypeOf(GitHubTrackedIssue issue)

@@ -91,6 +91,12 @@ public class Refinement
   public string FeatureDescription { get; set; } = "";
 
   /// <summary>
+  /// The issue type a new feature's approval creates its issue as, one of the tracker's
+  /// <c>FeatureIssueTypes</c>; empty for the tracker's default (REQ-jby9 AC4).
+  /// </summary>
+  public string FeatureIssueType { get; set; } = "";
+
+  /// <summary>
   /// What lists show for a new feature: its name, or the start of its first message until the agent names it
   /// (REQ-037 AC14). Not stored.
   /// </summary>

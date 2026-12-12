@@ -48,7 +48,7 @@ public sealed class RealModeSteps : IDisposable
 
   [When("the issue {string} is created in the tracker")]
   public Task WhenAnIssueIsCreated(string summary) =>
-    _app.Services.GetRequiredService<IIssueTracker>().CreateIssueAsync("ACME", summary, "Created while the factory runs.");
+    _app.Services.GetRequiredService<IIssueTracker>().CreateIssueAsync("ACME", new NewIssue(summary, "Created while the factory runs."));
 
   [When("the ticket sync comes round")]
   public Task WhenTheTicketSyncComesRound() => _app.Services.GetRequiredService<TicketSyncLoop>().TickAsync();
@@ -117,6 +117,12 @@ public sealed class RealModeSteps : IDisposable
 
     public Task<Issue> CreateSubTaskAsync(string parentKey, string summary, string description, CancellationToken ct = default) => throw new NotSupportedException();
 
-    public Task<Issue> CreateIssueAsync(string projectKey, string summary, string description, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task<Issue> CreateIssueAsync(string projectKey, NewIssue issue, CancellationToken ct = default) => throw new NotSupportedException();
+
+    public IReadOnlyList<string> FeatureIssueTypes => ["Story"];
+
+    public string? StatusFor(WorkflowStep step) => null;
+
+    public Task TransitionAsync(string issueKey, string status, CancellationToken ct = default) => throw new NotSupportedException();
   }
 }

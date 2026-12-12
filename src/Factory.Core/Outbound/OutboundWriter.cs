@@ -15,6 +15,7 @@ public sealed class OutboundWriter(IIssueTracker jira, ISourceControl sourceCont
   public const string JiraComment = "jira.comment";
   public const string JiraSubTask = "jira.subtask";
   public const string JiraIssue = "jira.issue";
+  public const string JiraTransition = "jira.transition";
   public const string BranchPush = "scm.push";
   public const string PullRequest = "scm.pull-request";
   public const string PullRequestComment = "scm.comment";
@@ -28,8 +29,27 @@ public sealed class OutboundWriter(IIssueTracker jira, ISourceControl sourceCont
     RecordAsync(actor, JiraSubTask, parentKey, [summary, description], () => jira.CreateSubTaskAsync(parentKey, summary, description, ct), i => $"created {i.Key}: {i.Summary}", ct);
 
   /// <summary>Creates the Jira issue of a new feature (REQ-037 AC8).</summary>
-  public Task<Issue> CreateJiraIssueAsync(string actor, string projectKey, string summary, string description, CancellationToken ct = default) =>
-    RecordAsync(actor, JiraIssue, projectKey, [summary, description], () => jira.CreateIssueAsync(projectKey, summary, description, ct), i => $"created {i.Key}: {i.Summary}", ct);
+  public Task<Issue> CreateJiraIssueAsync(string actor, string projectKey, NewIssue issue, CancellationToken ct = default) =>
+    RecordAsync(actor, JiraIssue, projectKey, [issue.Summary, issue.Description, .. issue.AcceptanceCriteria], () => jira.CreateIssueAsync(projectKey, issue, ct), i => $"created {i.Key} ({i.IssueType}): {i.Summary}", ct);
+
+  /// <summary>
+  /// Moves the ticket to the status the tracker names for <paramref name="step"/> (REQ-jby9 AC6). A step without
+  /// a status writes nothing and is not audited.
+  /// </summary>
+  /// <returns>The status moved to, or <c>null</c> when the step has none.</returns>
+  public async Task<string?> MoveJiraIssueAsync(string actor, string issueKey, WorkflowStep step, CancellationToken ct = default)
+  {
+    if (jira.StatusFor(step) is not { } status)
+    {
+      return null;
+    }
+
+    return await RecordAsync(actor, JiraTransition, issueKey, [status], async () =>
+    {
+      await jira.TransitionAsync(issueKey, status, ct);
+      return status;
+    }, s => $"{step}: moved to {s}", ct);
+  }
 
   /// <param name="baseCommit">The commit the patch was verified on; the pushed commit's parent (ADR-0018).</param>
   public Task<Branch> PushRepositoryBranchAsync(string actor, RepositoryRef repo, string branch, string baseBranch, string patch, string message, string? baseCommit = null, CancellationToken ct = default) =>

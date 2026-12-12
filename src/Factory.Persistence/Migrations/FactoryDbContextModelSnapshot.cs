@@ -181,6 +181,10 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FeatureIssueType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FeatureSummary")
                         .IsRequired()
                         .HasColumnType("TEXT");

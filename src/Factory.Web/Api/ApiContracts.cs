@@ -49,10 +49,12 @@ public sealed record TicketDto(string Key, string Summary, string Description, I
 }
 
 /// <summary>The refinement page: the ticket and its latest refinement, if one was started.</summary>
-public sealed record RefinementViewDto(TicketDto Ticket, RefinementDto? Refinement);
+/// <param name="FeatureIssueTypes">The issue types a new feature can be created as, the default first (REQ-jby9 AC4); empty for a ticket and for a tracker without types.</param>
+public sealed record RefinementViewDto(TicketDto Ticket, RefinementDto? Refinement, IReadOnlyList<string>? FeatureIssueTypes = null);
 
 /// <summary>A refinement with what the page needs to show and edit it (REQ-002).</summary>
 /// <param name="FeatureName">A new feature's name, empty until the agent names it (REQ-037 AC14); empty for a ticket.</param>
+/// <param name="FeatureIssueType">The issue type a new feature is created as; empty for the tracker's default (REQ-jby9 AC4).</param>
 public sealed record RefinementDto(
   int Id,
   string TicketKey,
@@ -78,7 +80,8 @@ public sealed record RefinementDto(
   string FeatureName,
   string Idea,
   string Why,
-  CodeResearchDto CodeResearch)
+  CodeResearchDto CodeResearch,
+  string FeatureIssueType)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
@@ -99,7 +102,8 @@ public sealed record RefinementDto(
     r.NewFeature ? r.FeatureSummary : "",
     r.Answers.Idea,
     r.Answers.Why,
-    new CodeResearchDto(r.Answers.Existing, r.Answers.Changes, r.Answers.ResearchFailed, r.Answers.ResearchedAt));
+    new CodeResearchDto(r.Answers.Existing, r.Answers.Changes, r.Answers.ResearchFailed, r.Answers.ResearchedAt),
+    r.NewFeature ? r.FeatureIssueType : "");
 }
 
 /// <summary>What the agent found in the code before its first question (REQ-002 AC25, ADR-0073).</summary>
@@ -210,7 +214,8 @@ public sealed record ReplyResponse(RefinementDto Refinement, bool Accepted, stri
 /// <summary>The edited draft. Sub-tasks stay one per rule (REQ-002).</summary>
 /// <param name="Refactoring">Behaviour must not change (REQ-002 AC22); <c>null</c> keeps it.</param>
 /// <param name="Name">A new feature's name (REQ-037 AC14); <c>null</c> keeps it.</param>
-public sealed record DraftRequest(string Spec, IReadOnlyList<SubTaskDraft> SubTasks, bool? Refactoring = null, string? Name = null);
+/// <param name="IssueType">A new feature's issue type (REQ-jby9 AC4); null keeps it, empty is the default.</param>
+public sealed record DraftRequest(string Spec, IReadOnlyList<SubTaskDraft> SubTasks, bool? Refactoring = null, string? Name = null, string? IssueType = null);
 
 public sealed record SubTaskDraft(string Summary, string Description);
 

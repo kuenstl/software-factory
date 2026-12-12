@@ -32,6 +32,6 @@ As a team, I want real Jira DC, Bitbucket DC and TeamCity clients behind the sam
 
 ### Open questions
 
-- How the customer stores acceptance criteria in Jira: the client supports one custom text field (`Factory:Jira:AcceptanceCriteriaField`); confirm with the team.
+- How the customer stores acceptance criteria in Jira: the client supports one custom text field (`Factory:Jira:AcceptanceCriteriaField`); confirm with the team. Issue types, required fields, epics and the workflow of a customised project: REQ-jby9.
 - Unverified against a live server (marked `UNVERIFIED` in code): the read shape of Jira's `parent` field, the unit of Bitbucket's `createdDate` (epoch milliseconds assumed), TeamCity's status code for an unknown build configuration.
 - AC2 is met for the fakes (contract tests) and for the clients (recorded-response tests). The clients do not run the contract tests, because that needs a stateful Jira/Bitbucket/TeamCity; replacing the documentation-built recordings with real ones is the next step.

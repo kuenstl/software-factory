@@ -53,6 +53,9 @@
   let spec = $state('');
   /** A new feature's name, editable in the draft (REQ-037 AC14). */
   let featureName = $state('');
+  /** The issue types a new feature can be created as, the default first (REQ-jby9 AC4); a choice only with more than one. */
+  const issueTypes = $derived(view.featureIssueTypes ?? []);
+  let featureIssueType = $state('');
   let subTasks = $state<string[]>([]);
   /** Behaviour must not change (REQ-002 AC22). */
   let refactoring = $state(false);
@@ -218,6 +221,7 @@
     answer = '';
     spec = next?.spec ?? '';
     featureName = next?.featureName ?? '';
+    featureIssueType = next?.featureIssueType || (view.featureIssueTypes?.[0] ?? '');
     subTasks = next?.subTasks.map((s) => s.summary) ?? [];
     refactoring = next?.refactoring ?? false;
     const round = JSON.stringify(next?.round ?? []);
@@ -443,7 +447,9 @@
       subTasks: subTasks.map((summary, i) => ({ summary, description: current.subTasks[i]?.description ?? '' })),
       refactoring,
       // Only a new feature has a name to edit; null keeps it.
-      name: current.newFeature ? featureName : null
+      name: current.newFeature ? featureName : null,
+      // Only a new feature with a choice of types sends one; null keeps it.
+      issueType: current.newFeature && issueTypes.length > 1 ? featureIssueType : null
     };
   }
 
@@ -1100,6 +1106,15 @@
             <label for="feature-name">Name</label>
             <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={approved} aria-describedby="feature-name-hint" />
             <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the {tracker} issue.</p>
+            {#if issueTypes.length > 1}
+              <label for="feature-issue-type">Issue type</label>
+              <select id="feature-issue-type" bind:value={featureIssueType} disabled={approved} aria-describedby="feature-issue-type-hint">
+                {#each issueTypes as type (type)}
+                  <option value={type}>{type}</option>
+                {/each}
+              </select>
+              <p class="hint" id="feature-issue-type-hint">The approval creates the {tracker} issue as this type; its run type follows from it.</p>
+            {/if}
           </div>
         {/if}
 

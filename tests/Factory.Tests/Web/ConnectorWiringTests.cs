@@ -80,6 +80,36 @@ public class ConnectorWiringTests
     Assert.Contains("Factory:Jira:BaseUrl must be an absolute https:// URL", error.Message);
   }
 
+  [Fact]
+  public void AddFactoryConnectors_WhenAJiraFieldValueIsNotJson_ShouldRefuseToStartNamingIt()
+  {
+    // REQ-jby9 AC3: a wrong value stops the start, not the first approval.
+    var settings = HttpsSettings();
+    settings["Factory:Jira:FeatureFields:customfield_10300"] = "Thermostat";
+
+    var error = Assert.Throws<InvalidOperationException>(() => Build(settings));
+
+    Assert.Contains("Factory:Jira:FeatureFields:customfield_10300 must be a JSON value", error.Message);
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenTheJiraProjectIsCustomised_ShouldBindItsSettings()
+  {
+    var settings = HttpsSettings();
+    settings["Factory:Jira:Jql"] = "statusCategory != Done";
+    settings["Factory:Jira:FeatureIssueTypes:0"] = "Story";
+    settings["Factory:Jira:FeatureIssueTypes:1"] = "Bug";
+    settings["Factory:Jira:FeatureFields:components"] = """[{"name":"Backend"}]""";
+    settings["Factory:Jira:Workflow:RunStarted"] = "In Progress";
+    using var services = Build(settings);
+
+    var jira = services.GetRequiredService<IIssueTracker>();
+    var options = services.GetRequiredService<JiraOptions>();
+    Assert.Equal(
+      ("Story, Bug", "In Progress", "statusCategory != Done", """[{"name":"Backend"}]"""),
+      (string.Join(", ", jira.FeatureIssueTypes), jira.StatusFor(WorkflowStep.RunStarted), options.Jql, options.FeatureFields["components"]));
+  }
+
   private static Dictionary<string, string?> GitHubSettings() => new()
   {
     ["Factory:SourceControl"] = "GitHub",

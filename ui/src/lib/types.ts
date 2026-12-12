@@ -346,6 +346,8 @@ export interface Ticket {
 export interface RefinementView {
   ticket: Ticket;
   refinement: Refinement | null;
+  /** The issue types a new feature can be created as, the default first (REQ-jby9 AC4); empty or missing for a ticket. */
+  featureIssueTypes?: string[] | null;
 }
 
 export interface Refinement {
@@ -389,6 +391,8 @@ export interface Refinement {
   why: string;
   /** What the agent found in the code before its first question, and again for the rules (REQ-002 AC25, ADR-0073). */
   codeResearch: CodeResearch;
+  /** The issue type a new feature is created as; empty for the tracker's default (REQ-jby9 AC4). */
+  featureIssueType: string;
 }
 
 /** What the code already does for the ticket and, roughly, what is to change (REQ-002 AC25, ADR-0073). */

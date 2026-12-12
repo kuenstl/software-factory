@@ -6,9 +6,14 @@
 | --- | --- |
 | `Factory:Jira:BaseUrl` | e.g. `https://jira.example.com` (HTTPS only, context path allowed) |
 | `Factory:Jira:TokenSecret` | secret name, default `jira-token` |
-| `Factory:Jira:SubTaskIssueType` | default `Sub-task` |
+| `Factory:Jira:SubTaskIssueType` | default `Sub-task`; the type of the sub-tasks the factory creates. The sync leaves out every sub-task type by Jira's `issuetype.subtask` flag (REQ-jby9) |
 | `Factory:Jira:FeatureIssueType` | the issue type a new feature is created as on approval, default `Story` (REQ-037) |
-| `Factory:Jira:AcceptanceCriteriaField` | custom field id holding acceptance criteria, e.g. `customfield_10200` (optional) |
+| `Factory:Jira:FeatureIssueTypes` | the types a new feature's draft offers, the default first; replaces `FeatureIssueType` when set (REQ-jby9) |
+| `Factory:Jira:AcceptanceCriteriaField` | custom field id holding acceptance criteria, e.g. `customfield_10200` (optional); read by the sync, written for a new feature |
+| `Factory:Jira:EpicIssueType` / `EpicNameField` / `EpicLinkField` | default `Epic`; the Epic Name field a new epic needs; the Epic Link field a new feature gets from an epic in its context (REQ-jby9) |
+| `Factory:Jira:Jql` | a JQL condition the ticket sync adds to `project = "KEY"`, e.g. `statusCategory != Done`; no `ORDER BY` (REQ-jby9) |
+| `Factory:Jira:FeatureFields` / `SubTaskFields` | field id → JSON value for further fields of the issues the factory creates, e.g. `"components": "[{\"name\":\"Backend\"}]"`; checked at start (REQ-jby9, ADR-gcr8) |
+| `Factory:Jira:Workflow:SpecApproved` / `RunStarted` / `PullRequestOpened` | the status a ticket moves to at that step, by the transition leading there; empty moves nothing (REQ-jby9) |
 | `Factory:SourceControl` | `Bitbucket` (default) or `GitHub` (REQ-032, ADR-0034); only that system's section is read |
 | `Factory:Repository:Owner` / `Name` | the repository: Bitbucket project key and slug, or GitHub owner and name (REQ-032 AC7: the old `Factory:BitbucketProjectKey` / `BitbucketRepositorySlug` stop the start) |
 | `Factory:BuildServer` | `TeamCity` (default) or `GitHubActions` (REQ-033, ADR-0035); only that system's settings are read |
@@ -32,7 +37,9 @@ Tokens are never put in `appsettings.json`. The orchestrator needs `git` on its 
 
 The health page's connectivity checks (REQ-008 AC1) are `ConnectionCheck`s, one registered where each
 system is wired: one read-only call with the orchestrator's token, run on request by `ConnectionChecks`,
-each with `Factory:ConnectionCheckTimeout`. They are not outbound writes and are not audited.
+each with `Factory:ConnectionCheckTimeout`. They are not outbound writes and are not audited. Jira's check also
+reads the project's create metadata and fails naming every issue type, required field and create
+screen that does not fit the settings above (REQ-jby9 AC7, ADR-gcr8).
 
 ## Factory configuration and bundles (REQ-010, REQ-011, ADR-0008)
 
