@@ -127,9 +127,14 @@ test('NewFeature_WhenRefinedAndApproved_ShouldBeCreatedInJira', async ({ page })
 
   // The name is the developer's to change; approving saves it with the draft (REQ-037 AC14).
   await page.locator('#feature-name').fill('Frost protection');
+  // The demo Jira offers Story, Bug and Task, Story first; approving creates the chosen type (REQ-jby9 AC4).
+  await expect(page.locator('#feature-issue-type')).toHaveValue('Story');
+  await page.locator('#feature-issue-type').selectOption('Bug');
   await expect(page.locator('#ready .state.bad')).toHaveCount(0);
   await page.getByRole('button', { name: 'Approve and create in Jira' }).click();
   await expect(page.locator('.notice')).toContainText('Written to Jira: the new issue ACME-');
+  await expect(page.locator('#feature-issue-type')).toHaveValue('Bug');
+  await expect(page.locator('#feature-issue-type')).toBeDisabled();
   // Demo mode's tracker has no web page, so the key is plain text; the next step is the plan (REQ-002 AC28).
   await expect(page.locator('#approved-notice a.issue-key')).toHaveCount(0);
   await page.getByRole('link', { name: 'Plan it' }).click();

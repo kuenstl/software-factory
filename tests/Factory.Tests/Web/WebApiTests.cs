@@ -224,6 +224,28 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
+  public async Task NewFeature_WhenTheDraftChoosesAnIssueType_ShouldOfferTheTypesAndKeepTheChoice()
+  {
+    // REQ-jby9 AC4: the demo Jira offers Story, Bug and Task.
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/new", new { idea = "Keep pipes from freezing." });
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+    while (refinement.Step != RefinementStep.Done)
+    {
+      var replied = await SendAsync(HttpMethod.Post, $"/api/refinements/{refinement.Id}/reply", new { answer = refinement.Suggestion });
+      refinement = (await replied.Content.ReadFromJsonAsync<ReplyResponse>(WebApiSteps.Json))!.Refinement;
+    }
+
+    var subTasks = refinement.SubTasks.Select(t => new { summary = t.Summary, description = t.Description });
+    var chosen = await SendAsync(HttpMethod.Put, $"/api/refinements/{refinement.Id}/draft", new { spec = refinement.Spec, subTasks, issueType = "Bug" });
+    var refused = await SendAsync(HttpMethod.Put, $"/api/refinements/{refinement.Id}/draft", new { spec = refinement.Spec, subTasks, issueType = "Epic" });
+    var view = await GetAsync<RefinementViewDto>($"/api/refinements/new/{refinement.Id}");
+
+    Assert.Equal("Bug", (await chosen.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!.FeatureIssueType);
+    Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+    Assert.Equal(("Story, Bug, Task", "Bug"), (string.Join(", ", view.FeatureIssueTypes!), view.Refinement!.FeatureIssueType));
+  }
+
+  [Fact]
   public async Task Context_WhenRefusedOrRemoved_ShouldAnswerConflictThenOk()
   {
     var started = await SendAsync(HttpMethod.Post, "/api/refinements/ACME-105/start");

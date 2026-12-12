@@ -214,6 +214,39 @@ environment secrets, neither the Copilot nor the Claude executor (`"Claude": { "
 and if not, why. While the backend runs it syncs them again every minute (`Factory:TicketSyncInterval`,
 ADR-0079), so a new issue shows up without a restart.
 
+### A customised Jira project (REQ-jby9, ADR-gcr8)
+
+Most Jira DC projects have their own issue types, required fields and workflow. Tell the factory
+under `Factory:Jira`, then open the health page: its Jira check reads the project's create metadata
+and names every issue type that is missing, every required field nothing fills and every configured
+field that is not on the create screen, before anyone approves a spec.
+
+```json
+"Jira": {
+  "BaseUrl": "https://jira.example.com",
+  "Jql": "statusCategory != Done AND issuetype not in (Epic)",
+  "FeatureIssueTypes": [ "Story", "Bug", "Task" ],
+  "SubTaskIssueType": "Unteraufgabe",
+  "AcceptanceCriteriaField": "customfield_10200",
+  "EpicLinkField": "customfield_10101",
+  "FeatureFields": { "components": "[{\"name\":\"Thermostat\"}]", "customfield_10300": "{\"value\":\"Heating\"}" },
+  "SubTaskFields": { "components": "[{\"name\":\"Thermostat\"}]" },
+  "Workflow": { "SpecApproved": "Selected for Development", "RunStarted": "In Progress", "PullRequestOpened": "In Review" }
+}
+```
+
+- `Jql` narrows the ticket sync to the issues the team works on (no `ORDER BY`); without it the
+  whole project is synced. Sub-tasks are left out by Jira's own flag, whatever the type is called.
+- `FeatureIssueTypes` are offered in a new feature's draft, the first by default; the chosen type
+  decides the run type (`factory/run-types.yaml`). `EpicIssueType` (default `Epic`) and
+  `EpicNameField` let a new feature be an epic; with `EpicLinkField` a new feature joins the first
+  epic named in its refinement context.
+- `FeatureFields` and `SubTaskFields` are field id → the value as the JSON Jira's REST API takes,
+  written into the issues the factory creates. A value that is not JSON stops the start.
+- `Workflow` names the status a ticket moves to when its spec is approved, a run that changes code
+  starts, and a run opens its pull request. A step without a status moves nothing; a move that fails
+  is audited as failed and never stops the work.
+
 ## Prerequisites on a dev PC, by role
 
 | Role | Needs |

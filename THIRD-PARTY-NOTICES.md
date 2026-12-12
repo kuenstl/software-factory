@@ -130,7 +130,7 @@ These are not checked in; NuGet and npm download them. Versions are pinned in
 | Reqnroll.xUnit | Acceptance tests; the demo repository's steps for hidden scenarios (ADR-0085) | BSD-3-Clause |
 | coverlet.collector | Coverage gate | MIT |
 | YamlDotNet | Factory configuration | MIT |
-| GitHub.Copilot.SDK | Copilot executor | MIT |
+| Microsoft.Copilot.SDK | Copilot executor | MIT |
 | Microsoft.AspNetCore.Authentication.Negotiate, Microsoft.Extensions.Hosting.WindowsServices | Server hosting (REQ-018) | MIT |
 | Anthropic | Claude executor (ADR-0039) | Apache-2.0 |
 | Svelte, SvelteKit, Vite, Vitest, svelte-check | UI build and tests (dev only) | MIT |

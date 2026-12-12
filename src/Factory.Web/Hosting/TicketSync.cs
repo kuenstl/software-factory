@@ -93,7 +93,8 @@ public sealed class TicketSync(
     await using var db = await contexts.CreateDbContextAsync(ct);
     var existing = await db.Tickets.ToDictionaryAsync(t => t.Key, ct);
     var now = time.GetUtcNow();
-    var tickets = issues.Where(i => i.IssueType != "Sub-task").ToList();
+    // Sub-tasks by the tracker's flag, whatever the type is called (REQ-jby9 AC1).
+    var tickets = issues.Where(i => !i.IsSubTask).ToList();
     var changed = 0;
     foreach (var issue in tickets)
     {
