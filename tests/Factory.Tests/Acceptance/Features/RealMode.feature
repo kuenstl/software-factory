@@ -28,6 +28,17 @@ Feature: Real mode
     Then the factory is running
     And the health page says the tickets could not be synced because "Jira did not answer within 0.05 s"
 
+  Scenario: An issue created while the factory runs becomes a ticket without a restart
+    Given the factory runs in real mode against a tracker that answers
+    When the issue "Show the humidity" is created in the tracker
+    And the ticket sync comes round
+    Then "Show the humidity" is a ticket
+
+  Scenario: A sync that finds nothing new writes nothing
+    Given the factory runs in real mode against a tracker that answers
+    When the ticket sync comes round
+    Then the audit log has 1 ticket sync
+
   Scenario Outline: Real mode refuses an unsafe or incomplete setup
     Given real mode is configured with <setting> set to "<value>"
     When the factory starts

@@ -73,6 +73,8 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     });
     // Tests tick the night runner by hand.
     builder.UseSetting("Factory:SchedulerEnabled", "false");
+    // Tests sync the tickets by hand (TicketSyncLoop.TickAsync).
+    builder.UseSetting("Factory:TicketSyncInterval", "00:00:00");
     // UseSetting, not ConfigureAppConfiguration: Program.cs reads these before Build().
     builder.UseSetting("Factory:Mode", "Demo");
     builder.UseSetting("Factory:DataDirectory", _data.Path);

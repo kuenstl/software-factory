@@ -4,8 +4,8 @@
 - **Milestone:** 9
 - **Rationale:** The factory has to work on the team's real Jira, Bitbucket and TeamCity, not only on the demo fakes (ADR-0033).
 - **Gherkin:** `Acceptance/Features/RealMode.feature`, `Acceptance/Features/FirstRunSetup.feature` (AC6)
-- **Tests:** `Web/RealModeTests` (setup checks, ticket sync errors and timeout), `Web/RealModeReadinessTests`, `Web/SetupCommandTests` (AC6), `Connectors/JiraClientTests` (a body that is not JSON), `Web/ProtectedSecretStoreTests` (unreadable secret); Vitest `ui/src/lib/format.test.ts` (`ticketSyncText`); Playwright `ui/e2e/pages.spec.ts` (health)
-- **Implementation:** `Factory.Web/Hosting/RealMode.cs`, `Factory.Web/Hosting/RealModeReadiness.cs`, `Factory.Web/Hosting/SetupCommand.cs`, `Factory.Web/Hosting/UserSettings.cs` (AC6), `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryProduction`), `Factory.Web/Hosting/TicketSync.cs` (`TrySyncAsync`), `Factory.Connectors/Http/RestCalls.cs` (`ReadAsync`), `Factory.Core/Secrets/ISecretProvider.cs` (`SecretUnreadableException`), `Factory.Web/Hosting/FactoryStartup.cs`, `Factory.Web/Api/FactoryEndpoints.cs`, `ui/src/routes/health/+page.svelte`
+- **Tests:** `Web/RealModeTests` (setup checks, ticket sync errors and timeout, AC7 sync loop), `Web/RealModeReadinessTests`, `Web/SetupCommandTests` (AC6), `Connectors/JiraClientTests` (a body that is not JSON), `Web/ProtectedSecretStoreTests` (unreadable secret); Vitest `ui/src/lib/format.test.ts` (`ticketSyncText`); Playwright `ui/e2e/pages.spec.ts` (health)
+- **Implementation:** `Factory.Web/Hosting/RealMode.cs`, `Factory.Web/Hosting/RealModeReadiness.cs`, `Factory.Web/Hosting/SetupCommand.cs`, `Factory.Web/Hosting/UserSettings.cs` (AC6), `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryProduction`), `Factory.Web/Hosting/TicketSync.cs` (`TrySyncAsync`, `TicketSyncLoop`, AC7), `Factory.Connectors/Http/RestCalls.cs` (`ReadAsync`), `Factory.Core/Secrets/ISecretProvider.cs` (`SecretUnreadableException`), `Factory.Web/Hosting/FactoryStartup.cs`, `Factory.Web/Api/FactoryEndpoints.cs`, `ui/src/routes/health/+page.svelte`
 
 ### User story
 
@@ -21,6 +21,8 @@ As a developer, I want to start the factory against our real Jira, Bitbucket and
 
 6. `Factory.Web setup check` names, without starting, everything real mode still needs on this machine: the issue tracker, source control, build server, agent and the tokens of those choices (stored or not, never their values), and the hosting problems of AC2–AC4. It reads what this machine sets (the data folder's `settings.json`, environment variables, arguments), not the bundled demo settings, and creates no file. It names the settings the wizard writes that an environment variable or argument overrides, and is not ready while one of them is `Factory:Mode`. With GitHub Issues as the tracker (REQ-039) it asks for the GitHub token, not the Jira token. `Factory.Web setup save` stores the non-secret settings in `settings.json` and refuses an address that is not `https://` and any field it does not know (REQ-017 AC5, ADR-0054).
 
+7. While the backend runs it syncs the tickets again every `Factory:TicketSyncInterval` (1 minute by default; zero turns it off, ADR-0077), so an issue created, changed or deleted in the tracker shows up without a restart. Each sync waits at most `Factory:StartupSyncTimeout` and fails as AC5 describes. A sync that changes no ticket saves nothing and records no audit entry.
+
 ### Business rules
 
 - Demo mode is unchanged (REQ-001).
@@ -28,7 +30,6 @@ As a developer, I want to start the factory against our real Jira, Bitbucket and
 
 ### Out of scope
 
-- Syncing tickets again while the backend runs; restart the backend for now.
 - Connectivity checks and token expiry on the health page (REQ-008).
 - Scenario bindings for a customer repository (REQ-013, open question there).
 

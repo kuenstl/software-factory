@@ -77,11 +77,11 @@ describe('setupChecks', () => {
     expect(text(sync.fix)).toContain('`gh auth login`');
   });
 
-  it('setupChecks_WhenNothingWasSyncedYet_ShouldShowNotYetAndARestart', () => {
+  it('setupChecks_WhenNothingWasSyncedYet_ShouldShowNotYetAndWhenItSyncs', () => {
     const [sync] = setupChecks(health({ ticketSync: null }));
     expect(sync.state).toBe('todo');
     expect(text(sync.detail)).toBe('Not synced yet');
-    expect(text(sync.fix)).toContain('restart');
+    expect(text(sync.fix)).toContain('every minute');
   });
 
   it('setupChecks_WhenTheConfigurationIsBroken_ShouldNameAFixForEachCheck', () => {

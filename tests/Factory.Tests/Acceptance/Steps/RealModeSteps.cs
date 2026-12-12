@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Net.Http.Json;
+using Factory.Connectors.Fakes;
 using Factory.Core.Domain;
 using Factory.Core.Ports;
+using Factory.Persistence;
 using Factory.Tests.Support;
 using Factory.Web.Api;
+using Factory.Web.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
 
@@ -31,6 +35,34 @@ public sealed class RealModeSteps : IDisposable
 
   [Given("Jira does not answer")]
   public void GivenJiraDoesNotAnswer() => _app.ExtraServices = s => s.AddSingleton<IIssueTracker, SilentJira>();
+
+  [Given("the factory runs in real mode against a tracker that answers")]
+  public void GivenATrackerThatAnswers()
+  {
+    _app.ExtraServices = s => s.AddSingleton<IIssueTracker>(_ => DemoData.CreateJira(TimeProvider.System));
+    _ = _app.Services;
+  }
+
+  [When("the issue {string} is created in the tracker")]
+  public Task WhenAnIssueIsCreated(string summary) =>
+    _app.Services.GetRequiredService<IIssueTracker>().CreateIssueAsync("ACME", summary, "Created while the factory runs.");
+
+  [When("the ticket sync comes round")]
+  public Task WhenTheTicketSyncComesRound() => _app.Services.GetRequiredService<TicketSyncLoop>().TickAsync();
+
+  [Then("{string} is a ticket")]
+  public async Task ThenItIsATicket(string summary)
+  {
+    await using var db = await _app.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    Assert.True(await db.Tickets.AnyAsync(t => t.Summary == summary), $"no ticket \"{summary}\"");
+  }
+
+  [Then("the audit log has {int} ticket sync")]
+  public async Task ThenTheAuditLogHasTicketSyncs(int count)
+  {
+    await using var db = await _app.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    Assert.Equal(count, await db.AuditEntries.CountAsync(e => e.Action == TicketSync.AuditAction));
+  }
 
   [Then("the factory is running")]
   public void ThenTheFactoryIsRunning() => Assert.Null(_start);

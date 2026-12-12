@@ -23,6 +23,9 @@ public sealed class TicketSync(
 {
   public const string AuditAction = "tickets.sync";
 
+  // The start, the loop (REQ-031 AC7) and a test may sync at once; one at a time keeps the snapshots whole.
+  private readonly SemaphoreSlim _gate = new(1, 1);
+
   /// <summary>How the last sync ended; <c>null</c> before the first (REQ-031 AC5).</summary>
   public TicketSyncStatus? Last { get; private set; }
 
@@ -33,7 +36,11 @@ public sealed class TicketSync(
   /// (REQ-031 AC5). Any other error is a bug and is thrown.
   /// </summary>
   /// <returns>Whether the sync succeeded.</returns>
-  public async Task<bool> TrySyncAsync(string actor, TimeSpan? timeout = null, CancellationToken ct = default)
+  /// <param name="auditUnchanged">
+  /// Whether a sync that changes no snapshot is recorded in the audit log too. The sync at start
+  /// records it; the sync while the backend runs records only what changed (REQ-031 AC7).
+  /// </param>
+  public async Task<bool> TrySyncAsync(string actor, TimeSpan? timeout = null, CancellationToken ct = default, bool auditUnchanged = true)
   {
     using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
     if (timeout is { } after)
@@ -43,7 +50,7 @@ public sealed class TicketSync(
 
     try
     {
-      await SyncAsync(actor, limit.Token);
+      await SyncOneAtATimeAsync(actor, auditUnchanged, limit.Token);
       return true;
     }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested && limit.IsCancellationRequested)
@@ -71,7 +78,22 @@ public sealed class TicketSync(
   }
 
   /// <returns>The number of tickets synced.</returns>
-  public async Task<int> SyncAsync(string actor, CancellationToken ct = default)
+  public Task<int> SyncAsync(string actor, CancellationToken ct = default) => SyncOneAtATimeAsync(actor, auditUnchanged: true, ct);
+
+  private async Task<int> SyncOneAtATimeAsync(string actor, bool auditUnchanged, CancellationToken ct)
+  {
+    await _gate.WaitAsync(ct);
+    try
+    {
+      return await SyncOnceAsync(actor, auditUnchanged, ct);
+    }
+    finally
+    {
+      _gate.Release();
+    }
+  }
+
+  private async Task<int> SyncOnceAsync(string actor, bool auditUnchanged, CancellationToken ct)
   {
     var projectKey = options.Value.TrackerProject;
     var issues = await jira.ListIssuesAsync(projectKey, ct);
@@ -79,12 +101,18 @@ public sealed class TicketSync(
     var existing = await db.Tickets.ToDictionaryAsync(t => t.Key, ct);
     var now = time.GetUtcNow();
     var tickets = issues.Where(i => i.IssueType != "Sub-task").ToList();
+    var changed = 0;
     foreach (var issue in tickets)
     {
       if (!existing.TryGetValue(issue.Key, out var ticket))
       {
         ticket = new Ticket { Key = issue.Key };
         db.Tickets.Add(ticket);
+      }
+      else if (IsUnchanged(ticket, issue))
+      {
+        // Written only when it changed, so a sync every minute does not reload the open pages (REQ-030).
+        continue;
       }
 
       ticket.Summary = issue.Summary;
@@ -93,16 +121,74 @@ public sealed class TicketSync(
       ticket.IssueType = issue.IssueType;
       ticket.Status = issue.Status;
       ticket.SyncedAt = now;
+      changed++;
     }
 
     // A demo ticket left in the database before ADR-0064, another tracker's or a deleted issue:
     // the tracker cannot take a comment or a sub-task for it, so it leaves the list (REQ-039 AC12).
     var listed = tickets.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
-    db.Tickets.RemoveRange(existing.Values.Where(t => !listed.Contains(t.Key)));
-    await db.SaveChangesAsync(ct);
-    await audit.RecordAsync(actor, AuditAction, projectKey, $"{tickets.Count} tickets synced from {(options.Value.IssueTracker == IssueTrackerSystem.GitHubIssues ? "GitHub Issues" : "Jira")}", ct);
+    var gone = existing.Values.Where(t => !listed.Contains(t.Key)).ToList();
+    db.Tickets.RemoveRange(gone);
+    changed += gone.Count;
+    if (changed > 0)
+    {
+      await db.SaveChangesAsync(ct);
+    }
+
+    if (changed > 0 || auditUnchanged)
+    {
+      await audit.RecordAsync(actor, AuditAction, projectKey, $"{tickets.Count} tickets synced from {(options.Value.IssueTracker == IssueTrackerSystem.GitHubIssues ? "GitHub Issues" : "Jira")}", ct);
+    }
+
     Last = new TicketSyncStatus(now, tickets.Count, null);
     return tickets.Count;
+  }
+
+  private static bool IsUnchanged(Ticket ticket, Issue issue) =>
+    ticket.Summary == issue.Summary
+    && ticket.Description == issue.Description
+    && ticket.AcceptanceCriteria.SequenceEqual(issue.AcceptanceCriteria)
+    && ticket.IssueType == issue.IssueType
+    && ticket.Status == issue.Status;
+}
+
+/// <summary>
+/// Syncs the tickets again every <see cref="FactoryOptions.TicketSyncInterval"/> while the backend
+/// runs (REQ-031 AC7, ADR-0077), so an issue created in the tracker shows up without a restart.
+/// A sync that fails keeps the snapshots and is shown on the health page, as at start (AC5).
+/// </summary>
+public sealed class TicketSyncLoop(TicketSync sync, IOptions<FactoryOptions> options, TimeProvider time, ILogger<TicketSyncLoop> log) : BackgroundService
+{
+  /// <summary>One sync, as the loop runs it; tests call it instead of waiting for the timer.</summary>
+  public async Task TickAsync(CancellationToken ct = default)
+  {
+    // The start's timeout: a tracker that hangs must not hold the next tick back for long.
+    if (!await sync.TrySyncAsync(FactoryStartup.SystemActor, options.Value.StartupSyncTimeout, ct, auditUnchanged: false))
+    {
+      log.LogWarning("Tickets could not be synced from the issue tracker: {Error}", sync.Last?.Error);
+    }
+  }
+
+  protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+  {
+    var interval = options.Value.TicketSyncInterval;
+    if (interval <= TimeSpan.Zero)
+    {
+      return;
+    }
+
+    using var timer = new PeriodicTimer(interval, time);
+    while (await timer.WaitForNextTickAsync(stoppingToken))
+    {
+      try
+      {
+        await TickAsync(stoppingToken);
+      }
+      catch (Exception e) when (e is not OperationCanceledException)
+      {
+        log.LogError(e, "The ticket sync failed");
+      }
+    }
   }
 }
 
