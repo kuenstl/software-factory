@@ -19,4 +19,12 @@ public interface IGitPusher
   /// <returns>The id of the pushed commit: the last one.</returns>
   /// <exception cref="InvalidOperationException">The base branch or commit cannot be fetched, the patch does not apply, or the branch exists.</exception>
   Task<string> PushAsync(string remoteUrl, string? token, string branch, string baseBranch, string? baseCommit, string patch, string commitMessage, CancellationToken ct, FilesCommit? files = null);
+
+  /// <summary>
+  /// Adds one commit with <paramref name="patch"/> on top of <paramref name="expectedHead"/> to the existing
+  /// <paramref name="branch"/> and pushes it without force (REQ-nj7d AC5, ADR-wkm7).
+  /// </summary>
+  /// <returns>The id of the pushed commit.</returns>
+  /// <exception cref="InvalidOperationException">The branch cannot be fetched, is no longer at <paramref name="expectedHead"/>, the patch does not apply, or the push is refused.</exception>
+  Task<string> PushCommitAsync(string remoteUrl, string? token, string branch, string expectedHead, string patch, string commitMessage, CancellationToken ct);
 }

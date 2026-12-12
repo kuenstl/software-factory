@@ -40,6 +40,7 @@ As a team, I want the factory to try fixing a failing CI on its own pull request
 
 - Merging. The framework never auto-merges.
 - Fixing pull requests the factory did not open, or CI on the base branch.
+- Fixing accepted review findings: a person starts those from the review board (REQ-nj7d).
 - Re-running a flaky check without a change.
 - Changing CI or build configuration to make a check pass.
 

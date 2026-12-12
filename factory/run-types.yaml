@@ -22,7 +22,11 @@
 #                    Approving a plan starts its run at once; nobody picks a run type by hand. An issue
 #                    type belongs to one run type; report run types start with a button instead.
 # defaultRunType:    the run type of a ticket whose issue type no run type lists.
+# reviewFixRunType:  the run type the review board's "Fix accepted findings" starts (REQ-nj7d): autonomy
+#                    pull-request, no issueTypes. It adds one commit to the pull request's branch (ADR-wkm7).
+#                    Without it the board offers no fix.
 defaultRunType: implement-ticket
+reviewFixRunType: fix-review
 runTypes:
   implement-ticket:
     issueTypes: [Story, Task, Feature, Improvement]
@@ -161,3 +165,21 @@ runTypes:
     budget:
       maxPremiumRequests: 5
       timeoutMinutes: 15
+  fix-review:
+    description: Address the review findings a person accepted on a factory pull request, as one more commit on its branch.
+    prompt: fix-review
+    defaultPromptVersion: v1
+    testCommand: dotnet test
+    definitionOfDone:
+      - Every finding in findings.md is addressed in the code, or the run report's open questions say why it is not.
+      - A finding about missing tests is addressed with a test that names the behaviour it checks.
+      - No existing test is deleted, skipped or weakened.
+      - Only files the findings are about, and their tests, are changed.
+    allowedTools: [read, write, "shell(dotnet build)", "shell(dotnet test)"]
+    deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
+    protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
+    maxPatchLines: 300
+    skills: [skills/csharp-conventions.md]
+    budget:
+      maxPremiumRequests: 15
+      timeoutMinutes: 30

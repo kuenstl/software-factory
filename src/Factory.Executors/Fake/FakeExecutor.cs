@@ -12,6 +12,8 @@ namespace Factory.Executors.Fake;
 /// succeeds with that patch; a ticket with a file <c>Fake/Reports/&lt;ticket key&gt;.md</c> (a run
 /// report, e.g. the tech-debt scan of ACME-106) succeeds with that report and no patch (REQ-025);
 /// a run type that denies <c>write</c> never gets a canned patch (REQ-028);
+/// a review fix run (REQ-nj7d) succeeds only with <c>Fake/Patches/&lt;ticket key&gt;.&lt;run type&gt;.diff</c>, which applies
+/// on top of the pull request; <c>Fake/Notes/&lt;ticket key&gt;[.&lt;run type&gt;].md</c> holds the agent's reasons per file (REQ-4gb8);
 /// any other ticket ends <see cref="ExecutionStatus.Blocked"/>
 /// with an open question, as a real agent should when it cannot proceed.
 /// </summary>
@@ -50,7 +52,9 @@ public sealed class FakeExecutor(TimeSpan stepDelay = default, TimeProvider? tim
     ct.ThrowIfCancellationRequested();
     var manifest = bundle.Manifest;
     // A run type that may not write (triage, tech-debt scan, retrospective) gets no canned patch: the guard would reject it (REQ-028 AC5).
-    var patch = manifest.DeniedTools.Contains("write") ? null : LoadPatch(manifest.TicketKey, manifest.PromptVersion);
+    var patch = manifest.DeniedTools.Contains("write") ? null
+      : manifest.FixesPullRequest is not null ? Resource($"{manifest.TicketKey}.{manifest.RunType}")
+      : LoadPatch(manifest.TicketKey, manifest.PromptVersion);
     var result = patch is not null ? Succeeded(manifest, patch)
       : LoadReport(manifest.TicketKey, manifest.RunType) is { } report ? Reported(manifest, report)
       : Blocked(manifest);
@@ -116,7 +120,13 @@ public sealed class FakeExecutor(TimeSpan stepDelay = default, TimeProvider? tim
       ExecutionStatus.Succeeded,
       patch,
       new TestResults(manifest.TestCommand, Passed: CountAddedTests(patch) + DemoRepositoryTests, Failed: 0, Skipped: 0, Output: "Passed! (canned)"),
-      new RunReport($"Implemented {manifest.TicketKey} as specified (canned demo result).", [], steps),
+      new RunReport(
+        manifest.FixesPullRequest is { } pullRequest
+          ? $"Addressed the accepted review findings of pull request #{pullRequest} for {manifest.TicketKey} (canned demo result)."
+          : $"Implemented {manifest.TicketKey} as specified (canned demo result).",
+        [],
+        steps,
+        Notes(manifest, files)),
       CannedTokens(),
       Trajectory(manifest, steps),
       CannedDuration);
@@ -124,14 +134,14 @@ public sealed class FakeExecutor(TimeSpan stepDelay = default, TimeProvider? tim
 
   private static ExecutionResult Reported(RunManifest manifest, string report)
   {
-    var (summary, findings, steps) = Copilot.RunReportFile.Parse(report);
+    var parsed = Copilot.RunReportFile.Parse(report);
     return new ExecutionResult(
       ExecutionStatus.Succeeded,
       "",
       new TestResults(manifest.TestCommand, DemoRepositoryTests, 0, 0, "Passed! (canned)"),
-      new RunReport(summary, findings, steps),
+      parsed,
       CannedTokens(),
-      Trajectory(manifest, steps),
+      Trajectory(manifest, parsed.StepsTaken),
       TimeSpan.FromMinutes(4));
   }
 
@@ -147,6 +157,21 @@ public sealed class FakeExecutor(TimeSpan stepDelay = default, TimeProvider? tim
       CannedTokens(),
       Trajectory(manifest, steps),
       TimeSpan.FromMinutes(2));
+  }
+
+  /// <summary>
+  /// The agent's reason per changed file (REQ-4gb8 AC7): <c>Fake/Notes/&lt;key&gt;.&lt;run type&gt;.md</c> or
+  /// <c>Fake/Notes/&lt;key&gt;.md</c> (a run report's <c>## Changes</c>), else one plain reason per file.
+  /// </summary>
+  private static IReadOnlyList<ChangeNote> Notes(RunManifest manifest, IReadOnlyList<string> files)
+  {
+    var prefix = typeof(FakeExecutor).Namespace + ".Notes.";
+    var canned = Resource($"{manifest.TicketKey}.{manifest.RunType}", prefix, ".md") ?? Resource(manifest.TicketKey, prefix, ".md");
+    return canned is not null
+      ? Copilot.RunReportFile.Parse(canned).ChangeNotes
+      : files.Select(f => new ChangeNote(f, f.StartsWith("tests/", StringComparison.Ordinal)
+          ? $"Tests for the rules of {manifest.TicketKey}'s spec."
+          : $"Changed to implement {manifest.TicketKey} as the plan's tasks describe.")).ToList();
   }
 
   /// <summary>The tests of samples/demo-repo before any patch (one per [Fact]).</summary>

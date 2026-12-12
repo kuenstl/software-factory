@@ -21,7 +21,8 @@ public static class AcceptanceSuites
 
   /// <summary>
   /// The second commit of a run's branch (REQ-qj87 AC10): the visible and the hidden feature files in
-  /// <see cref="FeatureFolder"/> (a hidden one named <c>*-hidden.feature</c>, as a rule can have both), and the stored
+  /// <see cref="FeatureFolder"/> (a hidden one named <c>*-hidden.feature</c> in the <c>Hidden</c> folder below it: a rule can have both, and both name
+  /// the same feature, so Reqnroll needs a namespace of its own for each), and the stored
   /// step definitions with the generated project; <c>null</c> when the refinement has no scenarios.
   /// </summary>
   public static FilesCommit? PullRequestFiles(Domain.Refinement refinement, ScenarioOptions options, string key)
@@ -34,7 +35,7 @@ public static class AcceptanceSuites
     var steps = Current(refinement);
     var folder = FeatureFolder(steps?.Project ?? options.Project, key);
     var files = refinement.VisibleScenarios.Select(f => new GeneratedFile { Path = $"{folder}/{Name(f.FileName)}", Content = f.Content })
-      .Concat(refinement.HiddenScenarios.Select(f => new GeneratedFile { Path = $"{folder}/{Stem(f.FileName)}-hidden.feature", Content = f.Content }))
+      .Concat(refinement.HiddenScenarios.Select(f => new GeneratedFile { Path = $"{folder}/Hidden/{Stem(f.FileName)}-hidden.feature", Content = f.Content }))
       .Concat(steps?.Files.Select(f => new GeneratedFile { Path = f.Path, Content = f.Content }) ?? [])
       .ToList();
     return new FilesCommit($"Acceptance scenarios for {key}", files);

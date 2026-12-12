@@ -32,6 +32,9 @@ public enum FindingStatus
 
   /// <summary>Posted to Bitbucket as a line comment.</summary>
   Posted,
+
+  /// <summary>An accepted finding a review fix run addressed and pushed (REQ-nj7d AC6); it is not posted.</summary>
+  Fixed,
 }
 
 /// <summary>A finding of the risk-based review on one line of a pull request (REQ-007).</summary>
@@ -72,6 +75,9 @@ public class ReviewFinding
   public long? PostedCommentId { get; set; }
 
   public string? DecidedBy { get; set; }
+
+  /// <summary>The latest review fix run that took the finding (REQ-nj7d); <c>null</c> before any.</summary>
+  public int? FixRunId { get; set; }
 
   public DateTimeOffset CreatedAt { get; set; }
 }

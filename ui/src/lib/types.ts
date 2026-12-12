@@ -151,6 +151,8 @@ export interface RunSummary {
   status: RunStatus;
   startsNow: boolean;
   abTest: boolean;
+  /** For a review fix run: the run whose pull request it fixes (REQ-nj7d AC7); null for every other run. */
+  fixOfRunId?: number | null;
 }
 
 export interface ReportRow {
@@ -667,7 +669,8 @@ export type FindingSeverity = 'Info' | 'Minor' | 'Major' | 'Critical';
 
 /** How sure the reviewer is of a finding (REQ-007 AC14). */
 export type FindingConfidence = 'Low' | 'Medium' | 'High';
-export type FindingStatus = 'Open' | 'Accepted' | 'Dismissed' | 'Posted';
+/** `Fixed`: a review fix run addressed the accepted finding and pushed (REQ-nj7d AC6). */
+export type FindingStatus = 'Open' | 'Accepted' | 'Dismissed' | 'Posted' | 'Fixed';
 
 /** An open factory pull request on the review board; `review` is null until it was reviewed. */
 export interface BoardEntry {
@@ -683,6 +686,29 @@ export interface BoardEntry {
   promptVersion: string | null;
   /** The night of that run (`yyyy-MM-dd`); null when the run is not known. */
   night: string | null;
+  /** The agent's reason per changed file (REQ-4gb8): its own account, untrusted text, shown as text only. */
+  changeNotes?: ChangeNote[] | null;
+  /** The review fix of the pull request (REQ-nj7d); null when the configuration offers none. */
+  fix?: ReviewFix | null;
+}
+
+/** Why the agent changed one file (REQ-4gb8 AC3). */
+export interface ChangeNote {
+  path: string;
+  why: string;
+  runId: number;
+  /** Whether a review fix run wrote it (REQ-nj7d). */
+  fixRun: boolean;
+}
+
+/** The review fix of one pull request (REQ-nj7d AC2, AC7). */
+export interface ReviewFix {
+  /** Accepted or posted findings no pushed review fix has taken. */
+  leftToFix: number;
+  /** Why a fix cannot start now; null when it can. */
+  refusal: string | null;
+  /** The latest review fix run, if any. */
+  latest: RunSummary | null;
 }
 
 export interface Review {
@@ -716,4 +742,6 @@ export interface Finding {
   status: FindingStatus;
   /** The lower of the two reviewer passes' confidences. */
   confidence: FindingConfidence;
+  /** The latest review fix run that took the finding (REQ-nj7d); null before any. */
+  fixRunId?: number | null;
 }

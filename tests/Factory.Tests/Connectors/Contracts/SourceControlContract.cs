@@ -15,6 +15,51 @@ public abstract class SourceControlContract
 
   protected abstract string Patch { get; }
 
+  /// <summary>A second patch that applies on top of <see cref="Patch"/>: a review fix (REQ-nj7d).</summary>
+  protected virtual string FollowUpPatch => """
+    diff --git a/REVIEW-FIX.md b/REVIEW-FIX.md
+    new file mode 100644
+    --- /dev/null
+    +++ b/REVIEW-FIX.md
+    @@ -0,0 +1 @@
+    +Addressed the accepted findings.
+
+    """;
+
+  [Fact]
+  public async Task PushCommitAsync_WhenTheBranchIsAtTheExpectedHead_ShouldMoveItAndShowBothChangesInThePullRequest()
+  {
+    var scm = CreateSourceControl();
+    var first = await scm.PushBranchAsync(Repository, "factory/ACME-101-1", "main", Patch, "ACME-101 night mode");
+    var pr = await scm.CreatePullRequestAsync(Repository, new NewPullRequest("ACME-101", "", "factory/ACME-101-1", "main"));
+
+    var second = await scm.PushCommitAsync(Repository, "factory/ACME-101-1", first.LatestCommit, FollowUpPatch, "ACME-101 review fix");
+
+    Assert.NotEqual(first.LatestCommit, second.LatestCommit);
+    Assert.Contains(await scm.ListBranchesAsync(Repository), b => b == second);
+    var diff = await scm.GetPullRequestDiffAsync(Repository, pr.Id);
+    Assert.Contains("REVIEW-FIX.md", diff);
+    Assert.Contains("Thermostat.cs", diff);
+  }
+
+  [Fact]
+  public async Task PushCommitAsync_WhenTheBranchMoved_ShouldThrowInvalidOperationAndKeepIt()
+  {
+    var scm = CreateSourceControl();
+    var first = await scm.PushBranchAsync(Repository, "factory/ACME-101-1", "main", Patch, "m");
+
+    var error = await Assert.ThrowsAsync<InvalidOperationException>(() => scm.PushCommitAsync(Repository, "factory/ACME-101-1", new string('0', 40), FollowUpPatch, "fix"));
+
+    Assert.Contains("The branch changed", error.Message);
+    Assert.Contains(await scm.ListBranchesAsync(Repository), b => b == first);
+  }
+
+  [Fact]
+  public async Task PushCommitAsync_WhenTheBranchDoesNotExist_ShouldThrowInvalidOperation()
+  {
+    await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSourceControl().PushCommitAsync(Repository, "factory/none", new string('0', 40), FollowUpPatch, "fix"));
+  }
+
   [Fact]
   public async Task PushBranchAsync_WhenBaseExists_ShouldListTheNewBranchWithItsCommit()
   {

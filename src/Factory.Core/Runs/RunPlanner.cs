@@ -58,6 +58,10 @@ public static class RunPlanner
     {
       problems.Add($"Run type {request.RunType} is not in run-types.yaml");
     }
+    else if (runType.Name == config.ReviewFixRunType)
+    {
+      problems.Add($"{request.RunType} starts only from the review board, for a pull request's accepted findings");
+    }
     else
     {
       problems.AddRange(request.PromptVersions.Where(v => !runType.PromptTemplates.ContainsKey(v))

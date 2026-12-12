@@ -60,9 +60,9 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
 
     progress.Phase(Phases.Collecting);
     var patch = await CollectPatchAsync(workspace, ct);
-    var (summary, questions, steps) = RunReportFile.Read(workspace.Path);
+    var report = RunReportFile.Read(workspace.Path);
     // The error stands in the summary too, so the run's page says why it failed (REQ-006 AC10).
-    summary = error is null ? summary : FailureReasons.Append(summary, $"The agent failed: {error}");
+    report = error is null ? report : report with { Summary = FailureReasons.Append(report.Summary, $"The agent failed: {error}") };
     var tests = new TestResults(manifest.TestCommand, 0, 0, 0, "Not run");
     if (status == ExecutionStatus.Succeeded)
     {
@@ -71,7 +71,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
       // A report-only run's result is its report: no patch is what it should produce, and its findings
       // are open questions, not a reason to block (REQ-024 AC2). The patch guard rejects any change.
       status = manifest.ReportOnly ? ExecutionStatus.Succeeded
-        : patch.Length == 0 && questions.Count > 0 ? ExecutionStatus.Blocked
+        : patch.Length == 0 && report.OpenQuestions.Count > 0 ? ExecutionStatus.Blocked
         : tests.Failed > 0 || patch.Length == 0 ? ExecutionStatus.Failed
         : ExecutionStatus.Succeeded;
     }
@@ -80,7 +80,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
       status,
       patch,
       tests,
-      new RunReport(summary, questions, steps),
+      report,
       [new TokenUsage { Source = "model", Tokens = host.Tokens }],
       host.Trajectory,
       time.GetUtcNow() - started,

@@ -23,6 +23,8 @@
 2. Each hunk gets a tier: risk zone first, then the reviewer's tier, then size.
 3. Two fresh reviewer passes (`IHunkReviewer`) see only the hunk, its context and the spec section; findings that agree are kept.
 4. Accepted findings are posted as Bitbucket line comments through `OutboundWriter` on request, or automatically for the tiers named in `autoPost`.
+5. "Fix N accepted findings" (`POST /api/review/pull-requests/{id}/fix`, REQ-nj7d, ADR-wkm7) plans a run of `reviewFixRunType` linked to the run that opened the pull request and records the branch's head. The night runner builds its bundle with the pull request's diff and the findings as untrusted data, starts from that head, guards the patch with both run types' protected paths, verifies it and pushes it as one commit on the pull request's branch (`ISourceControl.PushCommitAsync`, no force) only while the branch is still at that head. Then it reviews the pull request again; the findings the run took become Fixed.
+6. The board shows each file's notes from the agent's run report (`## Changes`, REQ-4gb8) as the agent's own account; the reviewer passes never get them.
 
 ## TeamCity agent run (REQ-014, ADR-0015, ADR-0016)
 

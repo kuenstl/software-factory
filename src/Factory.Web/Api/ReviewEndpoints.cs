@@ -21,6 +21,21 @@ internal static class ReviewEndpoints
     group.MapPost("/pull-requests/{id:int}/post", async (int id, HttpContext context, ReviewService reviews, CancellationToken ct) =>
       new PostedResponse(await reviews.PostAcceptedAsync(id, FactoryApi.UserOf(context), ct)));
 
+    // A review fix (REQ-nj7d AC2, AC8): one run that addresses the accepted findings on the pull request's branch.
+    group.MapPost("/pull-requests/{id:int}/fix", async (int id, HttpContext context, ReviewService reviews, RunPlanningService planning, CancellationToken ct) =>
+    {
+      var entry = await reviews.LoadEntryAsync(id, ct);
+      if (entry is null)
+      {
+        return Results.Problem($"Pull request #{id} is not an open factory pull request", statusCode: StatusCodes.Status404NotFound);
+      }
+
+      var outcome = await planning.StartReviewFixAsync(entry, FactoryApi.UserOf(context), ct);
+      return outcome.Accepted
+        ? Results.Accepted(value: new PlanRunsResponse(true, [], outcome.Runs.Select(RunDto.From).ToList()))
+        : Results.Problem(string.Join(" ", outcome.Problems), statusCode: StatusCodes.Status409Conflict, title: "The review fix cannot start");
+    });
+
     group.MapPost("/findings/{id:int}/decision", async (int id, DecisionRequest request, HttpContext context, ReviewService reviews, CancellationToken ct) =>
     {
       await reviews.DecideAsync(id, request.Accept, FactoryApi.UserOf(context), ct);

@@ -10,6 +10,7 @@ using Factory.Core.Outbound;
 using Factory.Core.Planning;
 using Factory.Core.Ports;
 using Factory.Core.Refinement;
+using Factory.Core.Review;
 using Factory.Core.Runs;
 using Factory.Core.Verification;
 using Factory.Persistence;
@@ -34,6 +35,7 @@ public sealed class NightRunner(
   ISourceMirror mirror,
   IEnumerable<IExecutor> executors,
   IVerifier verifier,
+  ISourceControl sourceControl,
   OutboundWriter outbound,
   ReviewService review,
   IAuditLog audit,
@@ -223,20 +225,24 @@ public sealed class NightRunner(
 
     await audit.RecordAsync(Actor, "run.start", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}", ct);
     var runType = factory.RunType(run.RunType);
+    // A review fix starts from the pull request's head and adds a commit to its branch (REQ-nj7d, ADR-wkm7).
+    var fix = run.FixOfRunId is { } openerId ? await FixTargetAsync(run, openerId, factory, ct) : null;
     var history = await RunHistoryAsync(run, runType, ct);
     var planText = plan is null ? "" : PlanReview.Markdown(plan, refinement?.Answers.Rules.Select(r => r.Name).ToList() ?? [], factory.RiskZones);
     // The plan's files; a run without a plan keeps an older refinement's impact files (ADR-0048).
     var impactFiles = plan is null ? refinement?.ImpactFiles ?? [] : PlanReview.Files(plan);
-    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", impactFiles, run.RunType, run.PromptVersion, history, planText, refinement?.VisibleScenarios ?? []), factory, hidden.Select(h => h.Content));
+    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", impactFiles, run.RunType, run.PromptVersion, history, planText, refinement?.VisibleScenarios ?? [], fix?.Input), factory, hidden.Select(h => h.Content));
     await UpdateAsync(run.Id, r => r.BundlePath = stored.ZipPath, ct);
 
     tracker.Phase(RunProgress.Phases.Source);
-    var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
+    var sourceBranch = fix?.Branch ?? options.Value.BaseBranch;
+    var source = await mirror.RefreshAsync(sourceBranch, ct);
     var executor = executors.Single(e => e.Name == run.Executor);
-    var workspace = new WorkspaceInfo(Fresh("workspaces", run.Id), options.Value.BaseBranch, source.Commit, source.Path);
+    var workspace = new WorkspaceInfo(Fresh("workspaces", run.Id), sourceBranch, source.Commit, source.Path);
     var execution = await ExecuteAsync(executor, stored.Bundle, workspace, tracker, ct);
     var result = ResultOf(execution, source.Commit);
     result.TrajectoryPath = trajectories.Write(run.Id, execution.Trajectory);
+    result.ChangeNotes = ChangeNotes.Of(execution.Patch, execution.Report.ChangeNotes);
 
     if (execution.Status != ExecutionStatus.Succeeded)
     {
@@ -247,7 +253,7 @@ public sealed class NightRunner(
 
     tracker.Phase(RunProgress.Phases.Guard);
     result.UnplannedFiles = UnplannedFiles.Of(execution.Patch, impactFiles);
-    var guard = PatchGuard.Check(execution.Patch, runType, refinement is null ? null : AcceptanceSuites.GuardedPaths(refinement, options.Value.Scenarios, run.TicketKey));
+    var guard = PatchGuard.Check(execution.Patch, fix is null ? runType : ReviewFix.GuardRules(runType, fix.OpenerRunType), refinement is null ? null : AcceptanceSuites.GuardedPaths(refinement, options.Value.Scenarios, run.TicketKey));
     result.GuardFindings = guard.Findings.Select(f => f.ToString()).ToList();
     if (guard.Rejected)
     {
@@ -319,7 +325,14 @@ public sealed class NightRunner(
     tracker.Phase(RunProgress.Phases.Publish);
     try
     {
-      await PublishAsync(run, ticket, result, runType.Autonomy, refinement is null ? null : AcceptanceSuites.PullRequestFiles(refinement, options.Value.Scenarios, run.TicketKey), ct);
+      if (fix is null)
+      {
+        await PublishAsync(run, ticket, result, runType.Autonomy, refinement is null ? null : AcceptanceSuites.PullRequestFiles(refinement, options.Value.Scenarios, run.TicketKey), ct);
+      }
+      else
+      {
+        await PublishFixAsync(run, fix, result, ct);
+      }
     }
     catch (Exception e) when (e is not OperationCanceledException)
     {
@@ -336,6 +349,68 @@ public sealed class NightRunner(
     {
       await ReviewAsync(pullRequestId, ct);
     }
+  }
+
+  /// <summary>What a review fix run changes (REQ-nj7d): the pull request, its branch and the head the fix starts from.</summary>
+  /// <param name="ExpectedHead">The branch's head when the fix was started, checked again when the run starts; the push must still find it (AC5).</param>
+  /// <param name="OpenerRunType">The run type of the run that opened the pull request; its protected paths apply too (AC4).</param>
+  private sealed record FixTarget(int PullRequestId, string Branch, string ExpectedHead, RunTypeConfig? OpenerRunType, ReviewFixInput Input);
+
+  private async Task<FixTarget> FixTargetAsync(Run run, int openerId, FactoryConfig factory, CancellationToken ct)
+  {
+    var repo = new RepositoryRef(options.Value.Repository.Owner, options.Value.Repository.Name);
+    Run opener;
+    List<ReviewFinding> findings;
+    await using (var db = await contexts.CreateDbContextAsync(ct))
+    {
+      opener = await db.Runs.AsNoTracking().Include(r => r.Result).SingleAsync(r => r.Id == openerId, ct);
+      var pullRequestId = opener.Result?.PullRequestId ?? throw new InvalidOperationException($"Run {openerId} opened no pull request");
+      findings = await db.ReviewFindings.AsNoTracking()
+        .Where(f => f.ProjectKey == repo.ProjectKey && f.RepositorySlug == repo.Slug && f.PullRequestId == pullRequestId && f.FixRunId == run.Id)
+        .ToListAsync(ct);
+    }
+
+    var id = opener.Result!.PullRequestId!.Value;
+    var pullRequest = await sourceControl.GetPullRequestAsync(repo, id, ct) ?? throw new InvalidOperationException($"Pull request #{id} does not exist");
+    if (pullRequest.State != PullRequestState.Open)
+    {
+      throw new InvalidOperationException($"Pull request #{id} is {pullRequest.State.ToString().ToLowerInvariant()}: a review fix changes only an open pull request");
+    }
+
+    var head = (await sourceControl.ListBranchesAsync(repo, ct)).FirstOrDefault(b => b.Name == pullRequest.FromBranch)
+      ?? throw new InvalidOperationException($"Branch {pullRequest.FromBranch} of pull request #{id} does not exist");
+    // The fix must land on the head the reviewer judged: a branch that moved since is not fixed blindly (AC5).
+    if (run.FixHeadCommit is { } judged && judged != head.LatestCommit)
+    {
+      throw new InvalidOperationException($"The branch changed: {pullRequest.FromBranch} is at {head.LatestCommit}, not at {judged} where the fix was started");
+    }
+
+    var diff = await sourceControl.GetPullRequestDiffAsync(repo, id, ct);
+    var openerType = factory.RunTypes.GetValueOrDefault(opener.RunType);
+    return new FixTarget(id, pullRequest.FromBranch, head.LatestCommit, openerType, new ReviewFixInput(id, diff, ReviewFix.Markdown(findings)));
+  }
+
+  /// <summary>
+  /// Adds the verified patch as one commit to the pull request's branch on top of the head the run started from
+  /// (REQ-nj7d AC5, ADR-wkm7), names it in Jira and marks the findings the run took as fixed (AC6).
+  /// </summary>
+  private async Task PublishFixAsync(Run run, FixTarget fix, RunResult result, CancellationToken ct)
+  {
+    var repo = new RepositoryRef(options.Value.Repository.Owner, options.Value.Repository.Name);
+    var message = $"{run.TicketKey}: address accepted review findings of pull request #{fix.PullRequestId} (run {run.Id})";
+    var pushed = await outbound.PushCommitAsync(Actor, repo, fix.Branch, fix.ExpectedHead, result.Patch, message, ct);
+    result.Branch = fix.Branch;
+    result.PullRequestId = fix.PullRequestId;
+    await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory pushed commit {pushed.LatestCommit} to pull request #{fix.PullRequestId} in {repo} ({fix.Branch}): it addresses the accepted review findings (run {run.Id}).", ct);
+
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var taken = await db.ReviewFindings.Where(f => f.ProjectKey == repo.ProjectKey && f.RepositorySlug == repo.Slug && f.PullRequestId == fix.PullRequestId && f.FixRunId == run.Id).ToListAsync(ct);
+    foreach (var finding in taken.Where(f => f.Status == FindingStatus.Accepted))
+    {
+      finding.Status = FindingStatus.Fixed;
+    }
+
+    await db.SaveChangesAsync(ct);
   }
 
   // Only a prompt that asks for the run history gets it (REQ-029): other runs need no extra query.
@@ -544,6 +619,16 @@ public sealed class NightRunner(
     if (result.UnplannedFiles.Count > 0)
     {
       text.AppendLine($"- Files outside the plan: {result.UnplannedFiles.Count} ({string.Join(", ", result.UnplannedFiles.Select(f => $"`{f}`"))})");
+    }
+
+    if (result.ChangeNotes.Count > 0)
+    {
+      // The agent's own reasons (REQ-4gb8 AC4): untrusted text, kept to the files the patch changes.
+      text.AppendLine().AppendLine("### Changes");
+      foreach (var note in result.ChangeNotes)
+      {
+        text.AppendLine($"- `{note.Path}`: {note.Why.ReplaceLineEndings(" ")}");
+      }
     }
 
     text.AppendLine().AppendLine("### Steps");

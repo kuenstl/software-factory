@@ -43,6 +43,13 @@ public sealed class BitbucketClient(HttpClient http, BitbucketOptions options, I
     return new Branch(branch, commit);
   }
 
+  public async Task<Branch> PushCommitAsync(RepositoryRef repo, string branch, string expectedHead, string patch, string commitMessage, CancellationToken ct = default)
+  {
+    var token = await secrets.GetSecretAsync(options.TokenSecret, ct);
+    var commit = await git.PushCommitAsync(CloneUrl(repo), token, branch, expectedHead, patch, commitMessage, ct);
+    return new Branch(branch, commit);
+  }
+
   public async Task<IReadOnlyList<PullRequest>> ListPullRequestsAsync(RepositoryRef repo, CancellationToken ct = default)
   {
     var pullRequests = await PagesAsync<BitbucketPullRequest>(repo, $"{RepoPath(repo)}/pull-requests?state=OPEN&order=NEWEST", ct);

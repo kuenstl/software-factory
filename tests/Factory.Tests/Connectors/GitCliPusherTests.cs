@@ -164,6 +164,54 @@ public sealed class GitCliPusherTests : IAsyncLifetime
     await Assert.ThrowsAsync<ArgumentException>(() => _pusher.PushAsync(_remote, Token, branch, "main", null, "", "m", CancellationToken.None));
   }
 
+  // ---- Review fixes (REQ-nj7d AC5, ADR-wkm7) ----
+
+  [Fact]
+  public async Task PushCommitAsync_WhenTheBranchIsAtTheExpectedHead_ShouldAddOneCommitOnTopOfIt()
+  {
+    var head = await _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", null, FakeExecutor.LoadPatch("ACME-101", "v1")!, "v1", CancellationToken.None);
+
+    var commit = await _pusher.PushCommitAsync(_remote, Token, "factory/ACME-101-1", head, FakeExecutor.LoadPatch("ACME-101", "fix-review")!, "review fix", CancellationToken.None);
+
+    var (_, branchHead) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/factory/ACME-101-1");
+    var (_, parent) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/factory/ACME-101-1~1");
+    var (_, file) = await Git.RunAsync(_remote, "show", "refs/heads/factory/ACME-101-1:src/Acme.Thermostat/Thermostat.cs");
+    Assert.Equal((commit, head), (branchHead.Trim(), parent.Trim()));
+    Assert.Contains("NightEnd = new(6, 0)", file);
+  }
+
+  [Fact]
+  public async Task PushCommitAsync_WhenTheBranchMovedSinceTheFixStarted_ShouldRefuseAndLeaveItUnchanged()
+  {
+    var head = await _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", null, FakeExecutor.LoadPatch("ACME-101", "v1")!, "v1", CancellationToken.None);
+    var (_, main) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/main");
+
+    var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+      _pusher.PushCommitAsync(_remote, Token, "factory/ACME-101-1", main.Trim(), FakeExecutor.LoadPatch("ACME-101", "fix-review")!, "review fix", CancellationToken.None));
+
+    var (_, after) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/factory/ACME-101-1");
+    Assert.StartsWith("The branch changed", error.Message);
+    Assert.Equal(head, after.Trim());
+  }
+
+  [Fact]
+  public async Task PushCommitAsync_WhenTheBranchDoesNotExist_ShouldThrow()
+  {
+    var (_, main) = await Git.RunAsync(_remote, "rev-parse", "refs/heads/main");
+
+    var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+      _pusher.PushCommitAsync(_remote, Token, "factory/none", main.Trim(), FakeExecutor.LoadPatch("ACME-101", "fix-review")!, "fix", CancellationToken.None));
+
+    Assert.StartsWith("Branch factory/none cannot be fetched", error.Message);
+  }
+
+  [Fact]
+  public async Task PushCommitAsync_WhenTheExpectedHeadIsNotACommitId_ShouldRefuseBeforeRunningGit()
+  {
+    await Assert.ThrowsAsync<ArgumentException>(() =>
+      _pusher.PushCommitAsync(_remote, Token, "factory/a", "--upload-pack=x", "p", "m", CancellationToken.None));
+  }
+
   [Fact]
   public async Task PushAsync_WhenFilesAreGiven_ShouldAddThemAsASecondCommit()
   {

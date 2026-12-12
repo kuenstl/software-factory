@@ -256,7 +256,7 @@ public sealed class FactoryConfigLoaderTests : IDisposable
     var problems = (await _copy.LoadAsync()).Problems;
 
     // One problem per run type that lists the skill: every run type but factory-retrospective.
-    Assert.Equal(7, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
+    Assert.Equal(8, problems.Count(p => p.Message.EndsWith("skill skills/csharp-conventions.md does not exist under skills/", StringComparison.Ordinal)));
   }
 
   [Theory]

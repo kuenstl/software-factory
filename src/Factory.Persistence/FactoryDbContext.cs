@@ -95,6 +95,7 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
     modelBuilder.Entity<RunResult>(result =>
     {
       result.OwnsMany(r => r.TokenUsage, b => b.ToJson());
+      result.OwnsMany(r => r.ChangeNotes, b => b.ToJson());
     });
 
     modelBuilder.Entity<ReviewFinding>(finding =>

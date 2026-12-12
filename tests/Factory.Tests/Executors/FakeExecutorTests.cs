@@ -130,4 +130,62 @@ public class FakeExecutorTests
 
     Assert.True(exitCode == 0, output);
   }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheTicketHasCannedNotes_ShouldGiveTheAgentsReasonPerFile()
+  {
+    var result = await _executor.ExecuteAsync(TestBundles.For("ACME-101"), Workspace, CancellationToken.None);
+
+    Assert.Equal(["src/Acme.Thermostat/Thermostat.cs", "tests/Acme.Thermostat.Tests/ThermostatTests.cs"], result.Report.ChangeNotes.Select(n => n.Path));
+    Assert.StartsWith("Night mode", result.Report.ChangeNotes[0].Why);
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenTheTicketHasNoCannedNotes_ShouldGiveAPlainReasonPerChangedFile()
+  {
+    var result = await _executor.ExecuteAsync(TestBundles.For("ACME-107"), Workspace, CancellationToken.None);
+
+    Assert.Equal(2, result.Report.ChangeNotes.Count);
+    Assert.Contains(result.Report.ChangeNotes, n => n.Path.StartsWith("tests/", StringComparison.Ordinal) && n.Why.StartsWith("Tests for", StringComparison.Ordinal));
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenAReviewFixHasACannedPatch_ShouldSucceedWithItAndItsNotes()
+  {
+    var bundle = TestBundles.For("ACME-101");
+    bundle = bundle with { Manifest = bundle.Manifest with { RunType = "fix-review", FixesPullRequest = 1 } };
+
+    var result = await _executor.ExecuteAsync(bundle, Workspace, CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Succeeded, FakeExecutor.LoadPatch("ACME-101", "fix-review")), (result.Status, result.Patch));
+    Assert.Contains("pull request #1", result.Report.Summary);
+    Assert.StartsWith("Addressed the accepted spec deviation", result.Report.ChangeNotes[0].Why);
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenAReviewFixHasNoCannedPatch_ShouldBlockInsteadOfReturningTheTicketsPatch()
+  {
+    var bundle = TestBundles.For("ACME-102");
+    bundle = bundle with { Manifest = bundle.Manifest with { RunType = "fix-review", FixesPullRequest = 2 } };
+
+    var result = await _executor.ExecuteAsync(bundle, Workspace, CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Blocked, ""), (result.Status, result.Patch));
+  }
+
+  [Fact]
+  public async Task LoadPatch_WhenTheReviewFixIsAppliedOnTopOfTheV1PullRequest_ShouldApplyCleanly()
+  {
+    using var temp = new TempDirectory();
+    Git.CopyDemoRepo(temp.Path);
+    var patchFile = Path.Combine(temp.Path, "change.diff");
+    await File.WriteAllTextAsync(patchFile, FakeExecutor.LoadPatch("ACME-101", "v1"));
+    var (applied, applyOutput) = await Git.RunAsync(temp.Path, "apply", patchFile);
+    Assert.True(applied == 0, applyOutput);
+    await File.WriteAllTextAsync(patchFile, FakeExecutor.LoadPatch("ACME-101", "fix-review"));
+
+    var (exitCode, output) = await Git.RunAsync(temp.Path, "apply", "--check", patchFile);
+
+    Assert.True(exitCode == 0, output);
+  }
 }

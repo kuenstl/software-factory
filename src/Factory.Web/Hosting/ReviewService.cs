@@ -13,7 +13,31 @@ namespace Factory.Web.Hosting;
 
 /// <summary>A factory pull request on the review board with its latest review and findings.</summary>
 /// <param name="Run">The night run that opened the pull request, if the factory still knows it (REQ-026 AC10).</param>
-public sealed record BoardEntry(PullRequest PullRequest, PullRequestReview? Review, IReadOnlyList<ReviewFinding> Findings, Run? Run = null);
+/// <param name="FixRuns">The review fix runs of the pull request, oldest first, with their results (REQ-nj7d AC7).</param>
+/// <param name="FixOffered">Whether the configuration names a review fix run type (REQ-nj7d AC1).</param>
+public sealed record BoardEntry(PullRequest PullRequest, PullRequestReview? Review, IReadOnlyList<ReviewFinding> Findings, Run? Run = null, IReadOnlyList<Run>? FixRuns = null, bool FixOffered = false)
+{
+  /// <summary><see cref="FixRuns"/>, never <c>null</c>.</summary>
+  public IReadOnlyList<Run> FixRunsOrNone => FixRuns ?? [];
+
+  /// <summary>The latest review fix run, if any.</summary>
+  public Run? LatestFix => FixRunsOrNone.LastOrDefault();
+
+  /// <summary>The findings a review fix can take now (REQ-nj7d business rules).</summary>
+  public IReadOnlyList<ReviewFinding> LeftToFix =>
+    ReviewFix.LeftToFix(Findings, FixRunsOrNone.Where(r => r.Status == RunStatus.Succeeded).Select(r => r.Id).ToHashSet());
+
+  /// <summary>
+  /// Why a review fix cannot start now, or <c>null</c> when it can (REQ-nj7d AC2). The board shows the button only
+  /// when the fix is offered at all.
+  /// </summary>
+  public string? FixRefusal =>
+    !FixOffered ? "run-types.yaml names no reviewFixRunType"
+    : Run is null ? $"The factory has no run of pull request #{PullRequest.Id}"
+    : LatestFix is { Status: RunStatus.Planned or RunStatus.Running } busy ? $"Review fix run {busy.Id} of pull request #{PullRequest.Id} is still {busy.Status.ToString().ToLowerInvariant()}"
+    : LeftToFix.Count == 0 ? $"Pull request #{PullRequest.Id} has no accepted finding left to fix"
+    : null;
+}
 
 /// <summary>
 /// The risk-based review (REQ-007): hunks with context, tiers, two reviewer
@@ -49,14 +73,29 @@ public sealed class ReviewService(
     var reviews = await db.PullRequestReviews.AsNoTracking().Where(r => r.ProjectKey == Repo.ProjectKey && r.RepositorySlug == Repo.Slug && ids.Contains(r.PullRequestId)).ToListAsync(ct);
     var findings = await db.ReviewFindings.AsNoTracking().Where(f => f.ProjectKey == Repo.ProjectKey && f.RepositorySlug == Repo.Slug && ids.Contains(f.PullRequestId)).ToListAsync(ct);
     var runs = await db.Runs.AsNoTracking().Include(r => r.Result).Where(r => r.Result!.PullRequestId != null && ids.Contains(r.Result.PullRequestId!.Value)).ToListAsync(ct);
+    var openers = runs.Where(r => r.FixOfRunId == null).ToList();
+    // A review fix run names its pull request only once it pushed; one still planned is found by the run it fixes.
+    var openerIds = openers.Select(r => r.Id).ToList();
+    var fixRuns = await db.Runs.AsNoTracking().Include(r => r.Result).Where(r => r.FixOfRunId != null && openerIds.Contains(r.FixOfRunId!.Value)).OrderBy(r => r.Id).ToListAsync(ct);
+    var offered = (await config.LoadAsync(ct)).Config?.ReviewFixRunType is not null;
     return pullRequests
-      .Select(p => new BoardEntry(
-        p,
-        reviews.FirstOrDefault(r => r.PullRequestId == p.Id),
-        findings.Where(f => f.PullRequestId == p.Id).OrderBy(f => f.HunkIndex).ThenBy(f => f.Line).ToList(),
-        runs.FirstOrDefault(r => r.Result!.PullRequestId == p.Id && r.Result.Branch == p.FromBranch)))
+      .Select(p =>
+      {
+        var opener = openers.FirstOrDefault(r => r.Result!.PullRequestId == p.Id && r.Result.Branch == p.FromBranch);
+        return new BoardEntry(
+          p,
+          reviews.FirstOrDefault(r => r.PullRequestId == p.Id),
+          findings.Where(f => f.PullRequestId == p.Id).OrderBy(f => f.HunkIndex).ThenBy(f => f.Line).ToList(),
+          opener,
+          opener is null ? [] : fixRuns.Where(r => r.FixOfRunId == opener.Id).ToList(),
+          offered);
+      })
       .ToList();
   }
+
+  /// <summary>One open factory pull request of the board, or <c>null</c> (REQ-nj7d AC2).</summary>
+  public async Task<BoardEntry?> LoadEntryAsync(int pullRequestId, CancellationToken ct = default) =>
+    (await LoadBoardAsync(ct)).FirstOrDefault(e => e.PullRequest.Id == pullRequestId);
 
   /// <summary>Reviews a pull request (REQ-007 AC1–AC4, AC11) and auto-posts per tier (AC13).</summary>
   public async Task<PullRequestReview> ReviewAsync(int pullRequestId, string actor, CancellationToken ct = default)
@@ -70,7 +109,8 @@ public sealed class ReviewService(
     Ticket? ticket;
     await using (var db = await contexts.CreateDbContextAsync(ct))
     {
-      run = await db.Runs.AsNoTracking().Include(r => r.Result).FirstOrDefaultAsync(r => r.Result!.PullRequestId == pullRequestId && r.Result.Branch == pullRequest.FromBranch, ct);
+      // The run that opened the pull request, not a review fix run of it (REQ-nj7d business rules).
+      run = await db.Runs.AsNoTracking().Include(r => r.Result).FirstOrDefaultAsync(r => r.FixOfRunId == null && r.Result!.PullRequestId == pullRequestId && r.Result.Branch == pullRequest.FromBranch, ct);
       refinement = run?.RefinementId is { } refinementId ? await db.Refinements.AsNoTracking().FirstOrDefaultAsync(r => r.Id == refinementId, ct) : null;
       ticket = run is null ? null : await db.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Key == run.TicketKey, ct);
     }
@@ -152,9 +192,9 @@ public sealed class ReviewService(
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var finding = await db.ReviewFindings.SingleAsync(f => f.Id == findingId, ct);
-    if (finding.Status == FindingStatus.Posted)
+    if (finding.Status is FindingStatus.Posted or FindingStatus.Fixed)
     {
-      throw new InvalidOperationException("The finding is already posted");
+      throw new InvalidOperationException(finding.Status == FindingStatus.Posted ? "The finding is already posted" : "A review fix of the finding is already pushed");
     }
 
     finding.Status = accept ? FindingStatus.Accepted : FindingStatus.Dismissed;
