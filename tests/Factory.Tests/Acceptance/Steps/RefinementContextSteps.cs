@@ -186,7 +186,7 @@ public sealed partial class RefinementSteps
     Assert.Equal(count, entries.Count(e => e.Actor == user && e.Action == "refinement.context.add" && e.Details.EndsWith("(named in the chat)", StringComparison.Ordinal)));
   }
 
-  // REQ-037 AC1 (ADR-0071).
+  // REQ-037 AC1 (ADR-0072).
   [When("I answer {string} with the file {string} saying {string}")]
   public async Task WhenIAnswerWithTheFile(string answer, string name, string content) =>
     (_refinement, _outcome) = await Service.ReplyAsync(_refinement!.Id, answer, User, [new AttachedFile(name, content, null)]);

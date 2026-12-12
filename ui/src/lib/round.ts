@@ -1,4 +1,4 @@
-// A grilling round as tabs (REQ-002 AC16, ADR-0071): what each question's tab shows, and where to go next.
+// A grilling round as tabs (REQ-002 AC16, ADR-0072): what each question's tab shows, and where to go next.
 
 /** What the developer picked for a question: the recommendation, an answer of their own, or leave it open. */
 export type Choice = 'yes' | 'other' | 'open';

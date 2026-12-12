@@ -17,7 +17,7 @@ namespace Factory.Web.Hosting;
 public sealed class RefinementRefusedException(string message) : Exception(message);
 
 /// <summary>
-/// A file attached to an answer (REQ-037 AC1, ADR-0071): a text file's <paramref name="Content"/>, or
+/// A file attached to an answer (REQ-037 AC1, ADR-0072): a text file's <paramref name="Content"/>, or
 /// the bytes of a PDF or Word file as <paramref name="Data"/>.
 /// </summary>
 public sealed record AttachedFile(string Name, string? Content, byte[]? Data);
@@ -269,7 +269,7 @@ public sealed class RefinementService(
     ReplyAsync(id, answer, user, [], ct);
 
   /// <summary>
-  /// Records an answer with the files attached to it (REQ-037 AC1, ADR-0071). The files are read
+  /// Records an answer with the files attached to it (REQ-037 AC1, ADR-0072). The files are read
   /// first: one that cannot be read refuses the whole answer, and nothing is saved. When the answer
   /// is taken, the files join the context before the issues it names, and the agent's next turn
   /// says which were added; a refused answer adds neither.

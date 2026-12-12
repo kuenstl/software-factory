@@ -78,7 +78,7 @@ Feature: Context for the refinement chat, and new features
     And the refinement has 2 items of context
     And the audit log records adding 2 named issues by "demo.developer"
 
-  # AC1 (ADR-0071): files attached in the answer box go with the answer, before the issues it names.
+  # AC1 (ADR-0072): files attached in the answer box go with the answer, before the issues it names.
   Scenario: Files sent with an answer join the context before the agent's next turn
     Given the factory runs in demo mode
     When I start a new feature with "Lock the buttons."
