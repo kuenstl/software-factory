@@ -1,9 +1,12 @@
 <!-- Blocks of a Markdown document (REQ-039 AC11), rendered as elements from the tree `parseMarkdown` builds;
-     never inserted as raw HTML (QUAL-004). Headings start at <h3>, below the page's own headings. -->
+     never inserted as raw HTML (QUAL-004). Headings start at <h3>, below the page's own headings.
+     Fenced code of a known language is highlighted as the review board highlights code (REQ-034 AC13). -->
 <script lang="ts">
   import type { Block } from '#lib/markdown.ts';
   import MarkdownBlocks from '#lib/components/markdown/MarkdownBlocks.svelte';
   import MarkdownInline from '#lib/components/markdown/MarkdownInline.svelte';
+  import CodeBlock from '#lib/components/CodeBlock.svelte';
+  import { languageOfFence } from '#lib/syntax.ts';
 
   let { blocks }: { blocks: Block[] } = $props();
 </script>
@@ -14,7 +17,8 @@
   {:else if block.kind === 'paragraph'}
     <p><MarkdownInline inlines={block.inlines} /></p>
   {:else if block.kind === 'code'}
-    <pre><code>{block.text}</code></pre>
+    {@const language = languageOfFence(block.language)}
+    {#if language}<CodeBlock {language} text={block.text} />{:else}<pre><code>{block.text}</code></pre>{/if}
   {:else if block.kind === 'rule'}
     <hr />
   {:else if block.kind === 'quote'}

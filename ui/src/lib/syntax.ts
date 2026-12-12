@@ -118,6 +118,18 @@ export function languageOf(path: string): Language | null {
   return LANGUAGES[EXTENSIONS[extension]] ?? null;
 }
 
+// Info strings of fenced code that are a language's name rather than a file extension.
+const FENCE_NAMES: Record<string, string> = {
+  csharp: 'cs', 'c#': 'cs', typescript: 'ts', javascript: 'ts', shell: 'sh', zsh: 'sh', console: 'sh', powershell: 'ps1', pwsh: 'ps1',
+  kotlin: 'kt', golang: 'go', python: 'py', html: 'xml', gherkin: 'feature'
+};
+
+/** The language of a fenced code block by its info string (`cs`, `csharp`, `bash`, …); `null` when it is not known. */
+export function languageOfFence(info: string): Language | null {
+  const name = info.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
+  return name === '' ? null : languageOf(`fence.${FENCE_NAMES[name] ?? name}`);
+}
+
 /** What carries over from one line to the next: an open block comment, or an open XML tag. */
 export interface LineState {
   inBlock: boolean;

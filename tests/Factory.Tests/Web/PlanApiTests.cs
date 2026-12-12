@@ -56,6 +56,18 @@ public sealed class PlanApiTests : IDisposable
   }
 
   [Fact]
+  public async Task Plan_WhenATasksFileIsInARiskZone_ShouldNameTheFileAndTheZonesReason()
+  {
+    await _demo.ApproveSpecAsync("ACME-101");
+
+    var written = await ReadAsync<PlanDto>(await SendAsync(HttpMethod.Post, "/api/plans/ACME-101/write"));
+
+    // REQ-034 AC13: Thermostat.cs is production code (medium); the test file is only low.
+    var task = written.Tasks[0];
+    Assert.Equal((RiskTier.Medium, "src/Acme.Thermostat/Thermostat.cs", "Production code."), (task.Risk, task.RiskFile, task.RiskReason));
+  }
+
+  [Fact]
   public async Task Edit_WhenSentThroughTheApi_ShouldSaveTheDraft()
   {
     await _demo.ApproveSpecAsync("ACME-101");
