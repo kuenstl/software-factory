@@ -384,6 +384,7 @@ public sealed record ReportRowDto(
 /// <param name="TestOutput">The end of the test command's output; the verification's when it ran.</param>
 /// <param name="Trajectory">The last lines of the agent's trajectory (JSON lines), as text.</param>
 /// <param name="TrajectoryLines">How many lines the stored trajectory holds.</param>
+/// <param name="Progress">While the run runs: what it is doing now (REQ-006 AC11); <c>null</c> once it ended, while it is planned, or when this backend does not follow it.</param>
 public sealed record RunDetailDto(
   ReportRowDto Row,
   bool Ended,
@@ -396,9 +397,10 @@ public sealed record RunDetailDto(
   string? Model,
   string BaseCommit,
   IReadOnlyList<string> Trajectory,
-  int TrajectoryLines)
+  int TrajectoryLines,
+  RunProgressDto? Progress)
 {
-  public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory)
+  public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory, RunProgressState? progress = null)
   {
     var result = row.Result;
     return new(
@@ -413,8 +415,17 @@ public sealed record RunDetailDto(
       result?.Model,
       result?.BaseCommit ?? "",
       trajectory.Lines,
-      trajectory.Total);
+      trajectory.Total,
+      result is null && progress is not null ? RunProgressDto.From(progress) : null);
   }
+}
+
+/// <summary>What a running run is doing (REQ-006 AC11); the trajectory is text, like a finished run's.</summary>
+/// <param name="Tokens">The tokens used so far; <c>null</c> while the executor reported none (a build agent reports them at the end).</param>
+public sealed record RunProgressDto(string Phase, DateTimeOffset PhaseStartedAt, DateTimeOffset StartedAt, long? Tokens, IReadOnlyList<string> Trajectory, int TrajectoryLines)
+{
+  public static RunProgressDto From(RunProgressState state) =>
+    new(state.Phase, state.PhaseStartedAt, state.StartedAt, state.Tokens, state.Trajectory, state.TrajectoryLines);
 }
 
 /// <summary>The runs of one experiment group side by side (REQ-035 AC6).</summary>

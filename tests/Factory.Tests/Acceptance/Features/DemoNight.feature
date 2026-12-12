@@ -93,6 +93,12 @@ Feature: A night of the factory
     Then the run's page shows its summary, its steps, its test output, its patch and its trajectory
 
   @REQ-006
+  Scenario: A running run's page shows what it is doing
+    When I start ACME-101 with implement-ticket v2
+    And the run is running with the agent working, 2 trajectory lines and 1500 tokens so far
+    Then the run's page shows it has not ended, "agent working", 2 trajectory lines and 1500 tokens
+
+  @REQ-006
   Scenario: A blocked run's page shows its open question
     When I start ACME-101 with triage v1
     And the scheduler ticks

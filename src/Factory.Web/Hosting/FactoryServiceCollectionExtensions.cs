@@ -17,6 +17,7 @@ using Factory.Executors.Fake;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
 
@@ -55,6 +56,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<RefinementService>();
     services.AddSingleton<PlanningService>();
     services.AddSingleton<PlanWritings>();
+    services.AddSingleton<RunProgress>();
     // The mirror is always <DataDirectory>/mirror (REQ-021). Demo mode fills it from
     // SourceRepository; otherwise it is fetched from Bitbucket or GitHub and the agents read it.
     var mirrorFolder = new SourceMirrorFolder(Path.Combine(dataDirectory, "mirror"));
@@ -122,7 +124,8 @@ public static partial class FactoryServiceCollectionExtensions
       };
       return teamCity;
     });
-    services.AddSingleton<IExecutor, FakeExecutor>();
+    // Paced in the demo, so a run's page shows its progress (REQ-006 AC11).
+    services.AddSingleton<IExecutor>(sp => new FakeExecutor(sp.GetRequiredService<IOptions<FactoryOptions>>().Value.DemoRunStepDelay, sp.GetRequiredService<TimeProvider>()));
     services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
     services.TryAddSingleton<IPlanningAgent, DemoPlanningAgent>();
     services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();

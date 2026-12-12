@@ -125,7 +125,7 @@ public sealed class NightRunnerTests
   }
 
   /// <summary>An executor whose behaviour each test chooses; registered next to the FakeExecutor.</summary>
-  private sealed class ScriptedExecutor(Func<CancellationToken, Task<ExecutionResult>> run) : IExecutor
+  private sealed class ScriptedExecutor(Func<CancellationToken, Task<ExecutionResult>> run, Action<IExecutionProgress>? started = null) : IExecutor
   {
     public const string ExecutorName = "scripted";
 
@@ -133,7 +133,11 @@ public sealed class NightRunnerTests
 
     public TimeSpan Overhead => TimeSpan.Zero;
 
-    public Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct) => run(ct);
+    public Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, IExecutionProgress progress, CancellationToken ct)
+    {
+      started?.Invoke(progress);
+      return run(ct);
+    }
   }
 
   private static ExecutionResult Result(ExecutionStatus status, string patch = "", int failed = 0) =>
@@ -229,6 +233,36 @@ public sealed class NightRunnerTests
       });
 
     Assert.Equal((RunStatus.Cancelled, NightRunner.Stopped), (run.Status, run.Result!.Summary));
+  }
+
+  [Fact]
+  public async Task TickAsync_WhileTheExecutorWorks_ShouldShowItsProgressUntilTheRunEnds()
+  {
+    var working = new TaskCompletionSource();
+    var finish = new TaskCompletionSource<ExecutionResult>();
+    var executor = new ScriptedExecutor(_ => finish.Task, progress =>
+    {
+      progress.Phase("agent working");
+      progress.Line("{\"kind\":\"tool\"}");
+      progress.Tokens(1_200);
+      working.SetResult();
+    });
+    using var demo = new DemoHarness(new DemoApp { ExtraServices = s => s.AddSingleton<IExecutor>(executor) });
+    await demo.ApproveAsync("ACME-101");
+    await demo.PlanNowAsync("ACME-101", ["v2"], ScriptedExecutor.ExecutorName);
+    var progress = demo.Service<RunProgress>();
+
+    var tick = demo.Service<NightRunner>().TickAsync();
+    await working.Task.WaitAsync(TimeSpan.FromSeconds(30));
+    await using var db = await demo.Service<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    var runId = (await db.Runs.SingleAsync()).Id;
+    var during = progress.Of(runId);
+    finish.SetResult(Result(ExecutionStatus.Failed));
+    await tick;
+
+    Assert.Equal(("agent working", 1_200L), (during!.Phase, during.Tokens!.Value));
+    Assert.Equal(["{\"kind\":\"tool\"}"], during.Trajectory);
+    Assert.Null(progress.Of(runId));
   }
 
   [Fact]

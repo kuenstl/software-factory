@@ -191,6 +191,23 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhileTheAgentWorks_ShouldReportEachPhaseTrajectoryLineAndTokenTotal()
+  {
+    var agent = new ScriptedAgent(async (r, h, _) =>
+    {
+      h.ReportUsage(100, 50, 0);
+      await ScriptedAgent.WriteAsync(r, h, "src/Acme.Thermostat/Notes.cs", "// note\n");
+    });
+    var progress = new RecordingProgress();
+
+    var result = await Executor(agent).ExecuteAsync(Bundle(), Workspace(), progress, CancellationToken.None);
+
+    Assert.Equal([CopilotSdkExecutor.Phases.Preparing, CopilotSdkExecutor.Phases.Agent, CopilotSdkExecutor.Phases.Collecting, CopilotSdkExecutor.Phases.Tests], progress.Phases);
+    Assert.Equal(result.Trajectory, progress.Lines);
+    Assert.Equal([150L], progress.TokenTotals);
+  }
+
+  [Fact]
   public async Task ExecuteAsync_WhenTheWorkspaceIsNotEmpty_ShouldRefuse()
   {
     Directory.CreateDirectory(_source.Workspace());

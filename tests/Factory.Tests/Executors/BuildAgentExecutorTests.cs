@@ -123,6 +123,20 @@ public sealed class BuildAgentExecutorTests : IDisposable
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhileTheBuildRuns_ShouldReportItsPhasesAndTheOrchestratorsNotes()
+  {
+    DemoAgent();
+    var progress = new RecordingProgress();
+
+    var result = await Executor().ExecuteAsync(Bundle(), Workspace, progress, CancellationToken.None);
+
+    Assert.Equal(BuildAgentExecutor.Phases.Queueing, progress.Phases[0]);
+    Assert.Equal(BuildAgentExecutor.Phases.Reading, progress.Phases[^1]);
+    Assert.Contains(progress.Lines, l => l.Contains("Queued build"));
+    Assert.All(progress.Lines, l => Assert.Contains(l, result.Trajectory));
+  }
+
+  [Fact]
   public async Task ExecuteAsync_WhenTriggering_ShouldSendTheLinkAndOnlyTheCopilotTokenAsAPassword()
   {
     DemoAgent();

@@ -75,6 +75,8 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     builder.UseSetting("Factory:SchedulerEnabled", "false");
     // Tests sync the tickets by hand (TicketSyncLoop.TickAsync).
     builder.UseSetting("Factory:TicketSyncInterval", "00:00:00");
+    // The FakeExecutor answers at once (REQ-006 AC11 paces it only in the demo).
+    builder.UseSetting("Factory:DemoRunStepDelay", "00:00:00");
     // UseSetting, not ConfigureAppConfiguration: Program.cs reads these before Build().
     builder.UseSetting("Factory:Mode", "Demo");
     builder.UseSetting("Factory:DataDirectory", _data.Path);

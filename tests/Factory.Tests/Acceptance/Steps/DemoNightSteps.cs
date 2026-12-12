@@ -287,6 +287,35 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.NotEmpty(run.Trajectory);
   }
 
+  // As the night runner does while the executor works (REQ-006 AC11); NightRunnerTests covers the runner itself.
+  [When(@"^the run is running with the agent working, (\d+) trajectory lines and (\d+) tokens so far$")]
+  public async Task WhenTheRunIsRunning(int lines, long tokens)
+  {
+    var contexts = Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>();
+    await using var db = await contexts.CreateDbContextAsync();
+    var run = await db.Runs.SingleAsync();
+    run.Status = RunStatus.Running;
+    await db.SaveChangesAsync();
+
+    var progress = Services.GetRequiredService<RunProgress>().Start(run.Id, RunProgress.Phases.Bundle);
+    progress.Phase(FakeExecutor.WorkingPhase);
+    for (var i = 1; i <= lines; i++)
+    {
+      progress.Line($"{{\"seq\":{i}}}");
+    }
+
+    progress.Tokens(tokens);
+  }
+
+  [Then(@"^the run's page shows it has not ended, ""(.+)"", (\d+) trajectory lines and (\d+) tokens$")]
+  public async Task ThenTheRunsPageShowsItsProgress(string phase, int lines, long tokens)
+  {
+    var run = await ShownRunAsync();
+    Assert.False(run.Ended);
+    Assert.NotNull(run.Progress);
+    Assert.Equal((phase, lines, lines, tokens), (run.Progress.Phase, run.Progress.Trajectory.Count, run.Progress.TrajectoryLines, run.Progress.Tokens!.Value));
+  }
+
   [Then(@"^the run's page shows it was ""(.+)"" with (\d+) open questions?$")]
   public async Task ThenTheRunsPageShowsItsQuestions(string stopReason, int questions)
   {
