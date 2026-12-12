@@ -7,7 +7,7 @@ namespace Factory.Core.Verification;
 /// <param name="Directory">An empty folder for the verification checkout.</param>
 /// <param name="FailToPass">Run the hidden scenarios on the base commit too, before the patch is applied (REQ-027).</param>
 /// <param name="PassToPass">Run the hidden scenarios on the base commit too, and the test command with only the
-/// patch's test files applied there (REQ-022 AC9, AC10, ADR-0087).</param>
+/// patch's test files applied there (REQ-022 AC9, AC10, ADR-jb5h).</param>
 public sealed record VerificationRequest(
   string SourceRepository,
   string BaseCommit,

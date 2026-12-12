@@ -1,4 +1,4 @@
-# ADR-0087: Refactorings are verified pass-to-pass by the factory, without a snapshot library
+# ADR-jb5h: Refactorings are verified pass-to-pass by the factory, without a snapshot library
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
