@@ -263,7 +263,7 @@ public static class RefinementDraft
             new ReadyCheck("Every rule is written in EARS", rules.Count > 0 && rules.All(r => EarsRequirement.Parse(r.Requirement) is not null)),
             new ReadyCheck("Every rule keeps a visible example", rules.Count > 0 && rules.All(r => r.Examples.Where((_, i) => !r.Hidden.Contains(i)).Any())),
         ];
-    // Only a check someone ran asks more (REQ-002 AC22, ADR-0050, ADR-0081).
+    // The check against today's code (REQ-002 AC22, ADR-0050, ADR-0081, ADR-k99k).
     checks.AddRange(ScenarioChecks.Ready(refinement));
 
     return checks;

@@ -1185,7 +1185,7 @@
             {#if refinement.scenarioCheck}
               {@const check = refinement.scenarioCheck}
               <p class="hint">
-                Checked on <span class="mono">{check.commit.slice(0, 10)}</span>{check.current ? '' : ': the hidden scenarios changed since, so it no longer counts'}.
+                Checked on <span class="mono">{check.commit.slice(0, 10)}</span>{check.current ? '' : ': the hidden scenarios changed since, so it no longer counts. Check again before approving'}.
               </p>
               <ul>
                 {#each check.outcomes as outcome, i (i)}
@@ -1196,7 +1196,7 @@
                 {/each}
               </ul>
             {:else}
-              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
+              <p class="hint">Approval needs this check. It runs the hidden scenarios on a clean copy of today's code and takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
             {/if}
             <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
               {checking ? 'Running the hidden scenarios…' : "Check against today's code"}

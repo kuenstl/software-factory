@@ -23,6 +23,7 @@ Feature: Refactoring runs
     # The second example, the hidden one, is wrong: at 09:00 today's schedule gives 18 °C.
     And I answer "Given a base target of 20 °C, when it is Monday 07:00, then the scheduled target is 20 °C\nGiven a base target of 20 °C, when it is Monday 09:00, then the scheduled target is 20 °C"
     And I accept every proposal until the draft is ready
+    And I check the draft against today's code
     And I approve the draft
     And I write and approve the plan of ACME-105
     And I start ACME-105 with refactor v1
@@ -36,6 +37,7 @@ Feature: Refactoring runs
     And I accept every proposal until the examples of the first rule
     And I answer "Given 4 hours are recorded on each of 3 days, when the energy screen opens, then the average of the last week is 4 hours\nGiven 2 hours are recorded on each of 7 days, when the energy screen opens, then the average of the last week is 2 hours"
     And I accept every proposal until the draft is ready
+    And I check the draft against today's code
     And I approve the draft
     And I write and approve the plan of ACME-107
     And I start ACME-107 with refactor v1

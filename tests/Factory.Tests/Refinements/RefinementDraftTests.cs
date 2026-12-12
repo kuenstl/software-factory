@@ -29,6 +29,13 @@ public class RefinementDraftTests
       ImpactFiles = ["src/Acme.Thermostat/Thermostat.cs"],
     };
     RefinementDraft.Build(r, DemoSpecs.TicketOf("ACME-101"));
+    // Checked against today's code, where every hidden scenario fails (ADR-k99k).
+    r.ScenarioCheck = new ScenarioCheck
+    {
+      Commit = "abc",
+      ScenariosHash = ScenarioChecks.Hash(r.HiddenScenarios),
+      Outcomes = r.HiddenScenarios.Select(h => new ScenarioCheckOutcome { Feature = h.FileName, Ran = true }).ToList(),
+    };
     return r;
   }
 

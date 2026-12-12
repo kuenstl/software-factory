@@ -3,7 +3,7 @@ using Factory.Core.Refinement;
 
 namespace Factory.Tests.Refinements;
 
-/// <summary>REQ-002 AC22, ADR-0050, ADR-0081: what a check against today's code adds to the Definition of Ready.</summary>
+/// <summary>REQ-002 AC22, ADR-0050, ADR-0081, ADR-k99k: what a check against today's code adds to the Definition of Ready.</summary>
 public class ScenarioChecksTests
 {
   private static readonly List<FeatureFile> Hidden = [new() { FileName = "a.feature", Content = "Feature: A" }, new() { FileName = "b.feature", Content = "Feature: B" }];
@@ -24,17 +24,25 @@ public class ScenarioChecksTests
   };
 
   [Fact]
-  public void Ready_WhenNothingWasChecked_ShouldAskNothingMore() =>
-    Assert.Empty(ScenarioChecks.Ready(new Core.Domain.Refinement { HiddenScenarios = Hidden }));
+  public void Ready_WhenNothingWasChecked_ShouldAskForTheCheck() =>
+    Assert.Equal([new ReadyCheck(ScenarioChecks.Checked, false)], ScenarioChecks.Ready(new Core.Domain.Refinement { HiddenScenarios = Hidden }));
 
   [Fact]
-  public void Ready_WhenTheScenariosChangedSinceTheCheck_ShouldIgnoreTheCheck()
+  public void Ready_WhenTheScenariosChangedSinceTheCheck_ShouldAskForANewCheck()
   {
     var refinement = Checked(false, (true, true), (true, true));
     refinement.HiddenScenarios = [new() { FileName = "a.feature", Content = "Feature: A changed" }];
 
-    Assert.Empty(ScenarioChecks.Ready(refinement));
+    Assert.Equal([new ReadyCheck(ScenarioChecks.Checked, false)], ScenarioChecks.Ready(refinement));
   }
+
+  [Fact]
+  public void Ready_WhenTheDraftHasNoHiddenScenarios_ShouldAskNothingMore() =>
+    Assert.Empty(ScenarioChecks.Ready(new Core.Domain.Refinement()));
+
+  [Fact]
+  public void DefinitionOfReady_WhenNothingWasChecked_ShouldNotBeMet() =>
+    Assert.Contains(new ReadyCheck(ScenarioChecks.Checked, false), RefinementDraft.DefinitionOfReady(new Core.Domain.Refinement { HiddenScenarios = Hidden }));
 
   [Theory]
   [InlineData(true, false, true)]

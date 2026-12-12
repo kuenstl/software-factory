@@ -51,7 +51,7 @@ public sealed class DemoNightSteps(DemoContext demo)
         Assert.True(outcome.Accepted, outcome.Problem);
       }
 
-      await refinements.ApproveAsync(refinement.Id, User);
+      await refinements.CheckAndApproveAsync(refinement.Id, User);
       if (plan)
       {
         await PlanSteps.ApprovePlanAsync(Services, key, User);
