@@ -39,6 +39,8 @@ public static partial class FactoryServiceCollectionExtensions
     Directory.CreateDirectory(dataDirectory);
     var workDirectory = WorkDirectory(dataDirectory, options.Mode);
     Directory.CreateDirectory(workDirectory);
+    // Real mode never opens a database the demo wrote before ADR-0064 (REQ-001 AC8, ADR-0072).
+    services.AddSingleton(new LegacyDemoMove(options.Mode == FactoryMode.Demo ? null : LegacyDemoDatabase.MoveAside(dataDirectory)));
     AddPersistence(services, configuration, options, dataDirectory, workDirectory);
 
     // Factory configuration and context bundles (REQ-010, REQ-011).

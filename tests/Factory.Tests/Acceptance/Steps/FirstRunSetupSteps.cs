@@ -125,6 +125,28 @@ public sealed class FirstRunSetupSteps : IDisposable
     Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
   }
 
+  [When("the demo's database is put where a backend from before ADR-0064 kept it")]
+  public void WhenTheDemosDatabaseIsWhereItUsedToBe()
+  {
+    // Before ADR-0064 the demo wrote <DataDirectory>/factory.db, the file real mode opens.
+    var demo = Path.Combine(_machine.DataDirectory, "demo");
+    File.Move(Path.Combine(demo, "factory.db"), Path.Combine(_machine.DataDirectory, "factory.db"));
+    foreach (var extra in new[] { "-wal", "-shm" })
+    {
+      var file = Path.Combine(demo, "factory.db" + extra);
+      if (File.Exists(file))
+      {
+        File.Move(file, Path.Combine(_machine.DataDirectory, "factory.db" + extra));
+      }
+    }
+
+    Directory.Delete(demo, recursive: true);
+  }
+
+  [Then("the audit log records {string}")]
+  public async Task ThenTheAuditLogRecords(string action) =>
+    Assert.Contains(action, (await _app!.Services.GetRequiredService<Factory.Core.Audit.IAuditLog>().ListAsync(50)).Select(e => e.Action));
+
   [Then("the overview lists the ticket {string}")]
   public async Task ThenTheOverviewListsTheTicket(string key) =>
     Assert.Contains(key, (await OverviewAsync()).Tickets.Select(t => t.Key));

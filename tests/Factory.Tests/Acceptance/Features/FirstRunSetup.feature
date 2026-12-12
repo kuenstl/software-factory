@@ -93,6 +93,31 @@ Feature: First-run setup
     And the desktop backend starts with that data folder
     Then the overview lists no ticket
 
+  @REQ-001
+  Scenario: Real mode moves the demo's data out of a data folder from before the demo had its own
+    Given a desktop backend's data folder where nothing is set up
+    When the desktop backend starts in demo mode with that data folder
+    Then the overview lists the ticket "ACME-101"
+    When the desktop backend stops
+    And the demo's database is put where a backend from before ADR-0064 kept it
+    And the wizard saves these settings:
+      | setting          | value                          |
+      | mode             | Production                     |
+      | jiraBaseUrl      | https://jira.example.test      |
+      | jiraProjectKey   | SHOP                           |
+      | bitbucketBaseUrl | https://bitbucket.example.test |
+      | repositoryOwner  | SHOP                           |
+      | repositoryName   | webshop                        |
+      | teamCityBaseUrl  | https://teamcity.example.test  |
+      | executor         | claude                         |
+    And the desktop backend starts with that data folder
+    Then the overview lists no ticket
+    And the audit log records "demo.data.moved"
+    When the desktop backend stops
+    And the wizard saves {"mode":"Demo"}
+    And the desktop backend starts in demo mode with that data folder
+    Then the overview lists the ticket "ACME-101"
+
   Scenario: The factory's window can open the wizard without the tray
     Then the app gives its factory window the function the UI's "Switch to real mode" calls
 

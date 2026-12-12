@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { desktopApp, desktopWindow, offersRealMode } from './desktop';
+import { desktopApp, desktopWindow, offersRealMode, offersSetupAgain } from './desktop';
 
 describe('desktopApp', () => {
   it('desktopApp_WhenTheAppGaveTheWindowOpenSetup_ShouldReturnIt', () => {
@@ -32,6 +32,24 @@ describe('offersRealMode', () => {
   it('offersRealMode_WhenAlreadyInRealMode_ShouldBeFalse', () => {
     expect(offersRealMode('Production', app)).toBe(false);
     expect(offersRealMode(undefined, app)).toBe(false);
+  });
+});
+
+describe('offersSetupAgain', () => {
+  const app = { openSetup: () => {} };
+
+  it('offersSetupAgain_WhenRealModeInsideTheApp_ShouldBeTrue', () => {
+    expect(offersSetupAgain('Production', app)).toBe(true);
+  });
+
+  it('offersSetupAgain_WhenRealModeInABrowser_ShouldBeFalse', () => {
+    expect(offersSetupAgain('Production', null)).toBe(false);
+  });
+
+  it('offersSetupAgain_WhenInDemoModeOrTheModeIsUnknown_ShouldBeFalse', () => {
+    // Demo mode offers "Switch to real mode" instead.
+    expect(offersSetupAgain('Demo', app)).toBe(false);
+    expect(offersSetupAgain(undefined, app)).toBe(false);
   });
 });
 

@@ -33,6 +33,14 @@ export function offersRealMode(mode: string | undefined, app: DesktopApp | null)
   return mode === 'Demo' && app !== null;
 }
 
+/**
+ * Whether to offer "Run setup again": in real mode, inside the desktop app, so the wizard can be
+ * reopened from the window when the desktop shows no tray (REQ-017 AC5.6).
+ */
+export function offersSetupAgain(mode: string | undefined, app: DesktopApp | null): app is DesktopApp {
+  return mode !== undefined && mode !== 'Demo' && app !== null;
+}
+
 /** The app's window controls for the UI's title bar, or null in a browser (AC10). */
 export function desktopWindow(scope: { factoryDesktop?: unknown } | undefined = typeof window === 'undefined' ? undefined : window): DesktopWindow | null {
   const controls = (scope?.factoryDesktop as { window?: Partial<DesktopWindow> } | undefined)?.window;
