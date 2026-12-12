@@ -47,6 +47,7 @@ Feature: A night of the factory
     When I start ACME-101 with implement-ticket v2
     And the scheduler ticks
     Then the run succeeded with 2 of 2 hidden scenarios passed
+    And the hidden scenarios ran through the Reqnroll step definitions in tests/Acme.Thermostat.Tests/Steps
     And Bitbucket has a pull request "ACME-101: Night mode lowers the target temperature (run 1)" from factory/ACME-101-1
     And the pull request description holds the run report
     And Jira has a comment on ACME-101 linking the pull request
@@ -91,6 +92,12 @@ Feature: A night of the factory
     When I start ACME-101 with implement-ticket v2
     And the scheduler ticks
     Then the run's page shows its summary, its steps, its test output, its patch and its trajectory
+
+  @REQ-006
+  Scenario: A running run's page shows what it is doing
+    When I start ACME-101 with implement-ticket v2
+    And the run is running with the agent working, 2 trajectory lines and 1500 tokens so far
+    Then the run's page shows it has not ended, "agent working", 2 trajectory lines and 1500 tokens
 
   @REQ-006
   Scenario: A blocked run's page shows its open question

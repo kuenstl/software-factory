@@ -127,7 +127,7 @@ These are not checked in; NuGet and npm download them. Versions are pinned in
 | xunit, xunit.runner.visualstudio | Tests | Apache-2.0 |
 | PdfPig | Text of PDF context files (REQ-037, ADR-0046) | Apache-2.0 |
 | DocumentFormat.OpenXml, DocumentFormat.OpenXml.Framework | Text of Word context files (REQ-037, ADR-0046) | MIT |
-| Reqnroll.xUnit | Acceptance tests | BSD-3-Clause |
+| Reqnroll.xUnit | Acceptance tests; the demo repository's steps for hidden scenarios (ADR-0083) | BSD-3-Clause |
 | coverlet.collector | Coverage gate | MIT |
 | YamlDotNet | Factory configuration | MIT |
 | GitHub.Copilot.SDK | Copilot executor | MIT |

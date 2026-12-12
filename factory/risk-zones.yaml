@@ -5,6 +5,9 @@ zones:
   - paths: ["**/*.csproj", "**/*.props", "**/*.targets", "**/*.runsettings", "**/nuget.config", "**/NuGet.config", "**/NuGet.Config", "**/global.json", "**/.config/dotnet-tools.json", ".teamcity/**", ".github/**"]
     tier: high
     reason: Build, package and CI settings run on every developer machine and build agent (ADR-0018).
+  - paths: ["tests/**/Steps/**"]
+    tier: high
+    reason: Reqnroll step definitions the hidden scenarios are checked with (ADR-0083); verification uses them as the base branch has them.
   - paths: ["src/**/Safety/**", "src/**/*Heating*.cs"]
     tier: high
     reason: Controls the boiler; a wrong decision heats or freezes a room.

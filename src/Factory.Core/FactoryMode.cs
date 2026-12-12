@@ -93,6 +93,12 @@ public class FactoryOptions
   /// </summary>
   public TimeSpan TicketSyncInterval { get; set; } = TimeSpan.FromMinutes(1);
 
+  /// <summary>
+  /// Demo mode only: how long the FakeExecutor waits between the lines of its canned trajectory, so a
+  /// demo run's page shows its progress (REQ-006 AC11). Zero answers at once; tests and the e2e run set it.
+  /// </summary>
+  public TimeSpan DemoRunStepDelay { get; set; } = TimeSpan.FromSeconds(1);
+
   /// <summary>Whether the night scheduler ticks on its own (REQ-004). Tests turn it off and tick by hand.</summary>
   public bool SchedulerEnabled { get; set; } = true;
 
@@ -131,6 +137,9 @@ public class FactoryOptions
 
   /// <summary>The repository the agents change (<c>Factory:Repository</c>).</summary>
   public RepositoryOptions Repository { get; set; } = new();
+
+  /// <summary>How that repository's hidden scenarios run (<c>Factory:Scenarios</c>, REQ-013 AC5, ADR-0083).</summary>
+  public ScenarioOptions Scenarios { get; set; } = new();
 
   /// <summary>
   /// What runs the AI builds of the build-agent executor (REQ-033): <see cref="BuildServerSystem.TeamCity"/>
@@ -189,4 +198,26 @@ public sealed class RepositoryOptions
   public string Name { get; set; } = "thermostat";
 
   public override string ToString() => $"{Owner}/{Name}";
+}
+
+/// <summary>What runs the hidden scenarios (<c>Factory:Scenarios:Runner</c>, ADR-0083).</summary>
+public enum ScenarioRunnerKind
+{
+  /// <summary>The repository's own Reqnroll step definitions, as they are on the base commit.</summary>
+  Reqnroll,
+
+  /// <summary>The demo step bindings compiled into the factory (ADR-0013); to be removed.</summary>
+  StepBindings,
+}
+
+/// <summary>The <c>Factory:Scenarios</c> section: where the repository keeps its Reqnroll step definitions (ADR-0083).</summary>
+public sealed class ScenarioOptions
+{
+  public ScenarioRunnerKind Runner { get; set; } = ScenarioRunnerKind.Reqnroll;
+
+  /// <summary>Repository-relative folder of the test project that references <c>Reqnroll.xUnit</c>.</summary>
+  public string Project { get; set; } = "tests/Acme.Thermostat.Tests";
+
+  /// <summary>Repository-relative folder of its step definitions; verification uses them as the base commit has them.</summary>
+  public string Steps { get; set; } = "tests/Acme.Thermostat.Tests/Steps";
 }

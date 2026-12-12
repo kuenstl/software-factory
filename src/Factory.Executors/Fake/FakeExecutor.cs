@@ -15,15 +15,23 @@ namespace Factory.Executors.Fake;
 /// any other ticket ends <see cref="ExecutionStatus.Blocked"/>
 /// with an open question, as a real agent should when it cannot proceed.
 /// </summary>
-public sealed class FakeExecutor : IExecutor
+/// <param name="stepDelay">
+/// How long each trajectory line waits before the next, so a demo run's page shows its progress
+/// (REQ-006 AC11). Zero, the default, answers at once, as tests need.
+/// </param>
+/// <param name="time">The clock the delay waits on.</param>
+public sealed class FakeExecutor(TimeSpan stepDelay = default, TimeProvider? time = null) : IExecutor
 {
+  /// <summary>The phase the fake reports while it "works".</summary>
+  public const string WorkingPhase = "agent working";
+
   public const string ExecutorName = "fake";
 
   private static readonly TimeSpan CannedDuration = TimeSpan.FromMinutes(7);
 
   public string Name => ExecutorName;
 
-  /// <summary>The fake answers at once.</summary>
+  /// <summary>The fake needs nothing on top of the run's timeout; its step delay is seconds.</summary>
   public TimeSpan Overhead => TimeSpan.Zero;
 
   /// <summary>The ticket keys that have a canned patch.</summary>
@@ -37,7 +45,7 @@ public sealed class FakeExecutor : IExecutor
 
   private static string ResourcePrefix => typeof(FakeExecutor).Namespace + ".Patches.";
 
-  public Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
+  public async Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, IExecutionProgress progress, CancellationToken ct)
   {
     ct.ThrowIfCancellationRequested();
     var manifest = bundle.Manifest;
@@ -46,8 +54,26 @@ public sealed class FakeExecutor : IExecutor
     var result = patch is not null ? Succeeded(manifest, patch)
       : LoadReport(manifest.TicketKey, manifest.RunType) is { } report ? Reported(manifest, report)
       : Blocked(manifest);
+    await ReplayAsync(result, progress, ct);
     // Asks for the run type's model like a real executor; with none, the "runtime" chooses (REQ-005 AC10).
-    return Task.FromResult(result with { Model = manifest.Model });
+    return result with { Model = manifest.Model };
+  }
+
+  // Reports the canned trajectory line by line, as a real agent would write it.
+  private async Task ReplayAsync(ExecutionResult result, IExecutionProgress progress, CancellationToken ct)
+  {
+    progress.Phase(WorkingPhase);
+    var total = result.TokenUsage.Sum(t => t.Tokens);
+    for (var i = 0; i < result.Trajectory.Count; i++)
+    {
+      if (stepDelay > TimeSpan.Zero)
+      {
+        await Task.Delay(stepDelay, time ?? TimeProvider.System, ct);
+      }
+
+      progress.Line(result.Trajectory[i]);
+      progress.Tokens(total * (i + 1) / result.Trajectory.Count);
+    }
   }
 
   /// <summary>
