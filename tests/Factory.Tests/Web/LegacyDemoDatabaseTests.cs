@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-001 AC8, ADR-0071: real mode moves the demo's database from before ADR-0064 aside.</summary>
+/// <summary>REQ-001 AC8, ADR-0072: real mode moves the demo's database from before ADR-0064 aside.</summary>
 public sealed class LegacyDemoDatabaseTests : IDisposable
 {
   private readonly TempDirectory _data = new();

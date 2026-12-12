@@ -20,7 +20,7 @@ As a workshop participant, I want to run the whole factory on my laptop with `do
 5. The UI shell links the pages of features 1–8: refinement, run planner, Implementation (the latest runs), review board, metrics, health and settings, audit log. The navigation's stages come from the overview's data (`/api/overview`); the links are tested in the browser (REQ-020 AC7).
 6. The ticket sync at startup is recorded in the audit log as `tickets.sync` by `factory`.
 7. Demo mode keeps its database and its context bundles in `<DataDirectory>/demo`, apart from real mode's `<DataDirectory>/factory.db` (ADR-0064). A backend that switches from demo to real mode (REQ-017 AC5.4) shows none of the demo tickets, runs or audit entries, and one that switches back shows the demo as it was. Tokens, settings and the source mirror stay shared.
-8. Real mode starts without the demo's data of a data folder from before AC7 (ADR-0071): when `<DataDirectory>/factory.db` holds every demo ticket with the demo's summary, it is moved with its context bundles into `<DataDirectory>/demo` before real mode opens it, and real mode's audit log records `demo.data.moved` with where it went. Nothing is deleted.
+8. Real mode starts without the demo's data of a data folder from before AC7 (ADR-0072): when `<DataDirectory>/factory.db` holds every demo ticket with the demo's summary, it is moved with its context bundles into `<DataDirectory>/demo` before real mode opens it, and real mode's audit log records `demo.data.moved` with where it went. Nothing is deleted.
 
 ### Out of scope
 

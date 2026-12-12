@@ -5,7 +5,7 @@ namespace Factory.Web.Hosting;
 
 /// <summary>
 /// A data folder that ran the demo before ADR-0064 holds the demo's tickets, runs and audit entries in
-/// <c>&lt;DataDirectory&gt;/factory.db</c>, real mode's file (REQ-001 AC8, ADR-0071). Before real mode
+/// <c>&lt;DataDirectory&gt;/factory.db</c>, real mode's file (REQ-001 AC8, ADR-0072). Before real mode
 /// opens that file, this moves it, with its context bundles, into <c>&lt;DataDirectory&gt;/demo</c>, so
 /// real mode starts clean and nothing is deleted.
 /// </summary>

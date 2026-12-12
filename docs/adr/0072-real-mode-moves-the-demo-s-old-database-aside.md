@@ -1,4 +1,4 @@
-# ADR-0071: Real mode moves the demo's old database aside
+# ADR-0072: Real mode moves the demo's old database aside
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

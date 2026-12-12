@@ -31,7 +31,7 @@ tools, drops the token, runs the tests and returns the patch as artifacts.
 
 ## Startup
 
-1. Apply EF Core migrations to `<DataDirectory>/factory.db` (demo mode: `<DataDirectory>/demo/factory.db`, ADR-0064). Real mode first moves a demo database from before ADR-0064 out of its way into `demo/` (ADR-0071).
+1. Apply EF Core migrations to `<DataDirectory>/factory.db` (demo mode: `<DataDirectory>/demo/factory.db`, ADR-0064). Real mode first moves a demo database from before ADR-0064 out of its way into `demo/` (ADR-0072).
 2. Sync the configured Jira project's issues into `Ticket` snapshots; audit `tickets.sync`.
 3. Serve the built UI at `/` and the JSON API under `/api` (REQ-019, ADR-0019, ADR-0028). Every endpoint requires an authenticated user (fallback policy); the UI's files and `/healthz` are anonymous, the UI's shell holds no data. API writes also need the `X-Factory-Request` header.
 
