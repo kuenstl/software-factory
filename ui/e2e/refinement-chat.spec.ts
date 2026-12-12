@@ -35,6 +35,11 @@ test('RefinementChat_WhenEnterIsPressed_ShouldSendTheAnswer', async ({ page }) =
   // The agent never fills the answer box; its proposal stands in the side column (REQ-002 AC7).
   await expect(page.locator('#answer')).toHaveValue('');
   await expect(page.locator('#suggestion')).toBeVisible();
+  // The agent read the code before its first question (REQ-002 AC25, ADR-0073).
+  const research = page.getByRole('region', { name: 'In the code today' });
+  await expect(research.getByRole('heading', { name: 'Already there' })).toBeVisible();
+  await expect(research).toContainText('NaN');
+  await expect(research.getByRole('heading', { name: 'To change' })).toBeVisible();
 
   await page.locator('#answer').fill('Residents see the heating hours per week.');
   await page.locator('#answer').press('Enter');

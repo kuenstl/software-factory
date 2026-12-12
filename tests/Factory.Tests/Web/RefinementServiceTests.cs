@@ -1,8 +1,10 @@
 using Factory.Core.Domain;
 using Factory.Core.Refinement;
+using Factory.Executors.Fake;
 using Factory.Tests.Support;
 using Factory.Web.Api;
 using Factory.Web.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Factory.Tests.Web;
 
@@ -212,5 +214,196 @@ public sealed class RefinementServiceTests : IDisposable
     var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.ResolveOpenQuestionAsync(refinement.Id, 0, "No"));
 
     Assert.StartsWith("Write an answer to an open question", refused.Message);
+  }
+
+  // REQ-002 AC25, ADR-0073: the agent reads the code before its first question.
+  [Fact]
+  public async Task StartAsync_WhenADemoTicketIsRefined_ShouldListWhatIsThereAndWhatIsToChange()
+  {
+    var refinement = await Service.StartAsync("ACME-107", DemoHarness.User);
+
+    Assert.Contains(refinement.Answers.Existing, l => l.Contains("NaN", StringComparison.Ordinal));
+    Assert.Contains(refinement.Answers.Changes, l => l.Contains("0 hours", StringComparison.Ordinal));
+    Assert.False(refinement.Answers.ResearchFailed);
+  }
+
+  [Fact]
+  public async Task StartAsync_WhenTheResearchFails_ShouldStartWithoutTheLists()
+  {
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(new ResearchingAgent(fail: true)) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+
+    var refinement = await service.StartAsync("ACME-101", "dev");
+
+    Assert.Equal((RefinementStep.Idea, true, 0, 0), (refinement.Step, refinement.Answers.ResearchFailed, refinement.Answers.Existing.Count, refinement.Answers.Changes.Count));
+    Assert.Single(refinement.Messages);
+  }
+
+  [Fact]
+  public async Task StartAsync_WhenTheAgentListsTooMuch_ShouldKeepEightCleanLines()
+  {
+    var lines = Enumerable.Range(1, 12).Select(i => $"- line {i}").Prepend(" ").ToList();
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(new ResearchingAgent(existing: lines)) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+
+    var refinement = await service.StartAsync("ACME-101", "dev");
+
+    Assert.Equal(Enumerable.Range(1, RefinementService.MaxResearchLines).Select(i => $"line {i}"), refinement.Answers.Existing);
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenTheCodeWasRead_ShouldGiveTheAgentTheListsWithEveryQuestion()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"]);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var started = await service.StartAsync("ACME-102", "dev");
+
+    await service.ReplyAsync(started.Id, started.Suggestion);
+
+    Assert.Equal(1, agent.Researched);
+    Assert.All(agent.Asked, p => Assert.Equal(["Targets can be set"], p.Answers.Existing));
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenTheChatReachesTheRules_ShouldReadTheCodeAgainWithTheIdeaAndTheWhy()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"]);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var refinement = await service.StartAsync("ACME-102", "dev");
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+
+    (refinement, _) = await service.ReplyAsync(refinement.Id, "Installers stop unsafe settings.");
+
+    Assert.Equal(RefinementStep.Rules, refinement.Step);
+    Assert.Equal([RefinementStep.Idea, RefinementStep.Rules], agent.Researches.Select(p => p.Step));
+    Assert.Equal("Installers stop unsafe settings.", agent.Researches[^1].Answers.Why);
+    Assert.Equal(RefinementStep.Rules, refinement.Answers.ResearchedAt);
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenFeedbackStaysOnTheRules_ShouldNotReadTheCodeAgain()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"]);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var refinement = await service.StartAsync("ACME-102", "dev");
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+
+    (refinement, _) = await service.ReplyAsync(refinement.Id, "also reject targets while the child lock is on");
+
+    Assert.Equal(RefinementStep.Rules, refinement.Step);
+    Assert.Equal(2, agent.Researched);
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenTheSecondReadFails_ShouldKeepTheListsOfTheFirst()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"], failAt: RefinementStep.Rules);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var refinement = await service.StartAsync("ACME-102", "dev");
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+
+    Assert.Equal((RefinementStep.Rules, true, RefinementStep.Idea), (refinement.Step, refinement.Answers.ResearchFailed, refinement.Answers.ResearchedAt));
+    Assert.Equal(["Targets can be set"], refinement.Answers.Existing);
+  }
+
+  [Fact]
+  public async Task SendBackAsync_WhenTheDraftIsSentBack_ShouldReadTheCodeAgainWithTheReason()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"]);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var draft = await DraftAsync(service, await service.StartAsync("ACME-102", "dev"));
+    var before = agent.Researched;
+
+    var sent = await service.SendBackAsync(draft.Id, "Too strict", "dev");
+
+    Assert.Equal(before + 1, agent.Researched);
+    Assert.Equal(["Too strict"], agent.Researches[^1].Answers.SentBack);
+    Assert.Equal(["Targets can be set"], sent.Answers.Existing);
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenANewFeatureReachesTheRules_ShouldListTheIdeaAsTheChangeInDemoMode()
+  {
+    var refinement = await Service.StartNewFeatureAsync("Keep pipes from freezing.", DemoHarness.User);
+    Assert.Empty(refinement.Answers.Changes);
+
+    while (refinement.Step != RefinementStep.Rules)
+    {
+      (refinement, _) = await Service.ReplyAsync(refinement.Id, refinement.Suggestion.Length > 0 ? refinement.Suggestion : "Residents keep their pipes safe.");
+    }
+
+    Assert.Equal(["Keep pipes from freezing."], refinement.Answers.Changes);
+  }
+
+  private static async Task<Refinement> DraftAsync(RefinementService service, Refinement refinement)
+  {
+    while (refinement.Step != RefinementStep.Done)
+    {
+      (refinement, _) = refinement.Answers.Round.Count > 0
+        ? await service.MoveOnAsync(refinement.Id)
+        : await service.ReplyAsync(refinement.Id, refinement.Suggestion.Length > 0 ? refinement.Suggestion : "Residents stay safe.");
+    }
+
+    return refinement;
+  }
+
+  [Fact]
+  public async Task RestartAsync_WhenStartedOver_ShouldReadTheCodeAgain()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"]);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var started = await service.StartAsync("ACME-102", "dev");
+
+    var restarted = await service.RestartAsync(started.Id, "dev");
+
+    Assert.Equal(2, agent.Researched);
+    Assert.Equal(["Targets can be set"], restarted.Answers.Existing);
+  }
+
+  [Fact]
+  public void RefinementDto_WhenMapped_ShouldCarryTheResearch()
+  {
+    var refinement = new Refinement { Answers = new RefinementAnswers { Existing = ["a"], Changes = ["b"], ResearchFailed = false } };
+
+    var dto = RefinementDto.From(refinement);
+
+    Assert.Equal(["a"], dto.CodeResearch.Existing);
+    Assert.Equal(["b"], dto.CodeResearch.Changes);
+    Assert.False(dto.CodeResearch.Failed);
+  }
+
+  private sealed class ResearchingAgent(bool fail = false, IReadOnlyList<string>? existing = null, RefinementStep? failAt = null) : IRefinementAgent
+  {
+    private readonly DemoRefinementAgent _demo = new();
+
+    public List<RefinementPrompt> Asked { get; } = [];
+
+    public int Researched { get; private set; }
+
+    public Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)
+    {
+      Asked.Add(prompt);
+      return _demo.NextAsync(prompt, ct);
+    }
+
+    public List<RefinementPrompt> Researches { get; } = [];
+
+    public Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default)
+    {
+      Researched++;
+      Researches.Add(prompt);
+      return fail || failAt == prompt.Step
+        ? throw new InvalidOperationException("The agent runtime is not signed in")
+        : Task.FromResult(new CodeResearch(existing ?? [], []));
+    }
   }
 }

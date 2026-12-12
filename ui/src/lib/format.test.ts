@@ -14,6 +14,7 @@ import {
   refinementAction,
   refinementLabel,
   refinementName,
+  researchNote,
   runProblems,
   runStateClass,
   scenarioScore,
@@ -243,5 +244,29 @@ describe('check against today\'s code (REQ-002 AC22)', () => {
 
   it('checkResultText_WhenAStepIsUnbound_ShouldSayItChecksNothing', () => {
     expect(checkResultText(outcome('unbound'), false)).toBe('checks nothing yet: a step has no binding');
+  });
+
+  // REQ-002 AC25, ADR-0073: when the agent read the code.
+  const research = (readAt: 'Idea' | 'Rules' | null, failed = false, listed = true) => ({
+    existing: listed ? ['Targets can be set'] : [],
+    changes: [],
+    failed,
+    readAt
+  });
+
+  it('researchNote_WhenReadBeforeTheFirstQuestion_ShouldSayItIsReadAgainForTheRules', () => {
+    expect(researchNote(research('Idea'))).toContain('read again once the idea and the why are clear');
+  });
+
+  it('researchNote_WhenReadAgainForTheRules_ShouldSaySo', () => {
+    expect(researchNote(research('Rules'))).toContain('Read again for the rules');
+  });
+
+  it('researchNote_WhenTheSecondReadFailed_ShouldSayTheListsAreOlder', () => {
+    expect(researchNote(research('Idea', true))).toContain('these lists are from before the first question');
+  });
+
+  it('researchNote_WhenNothingCouldBeRead_ShouldWarnAboutQuestions', () => {
+    expect(researchNote(research(null, true, false))).toContain('could not read the code, so it may ask');
   });
 });

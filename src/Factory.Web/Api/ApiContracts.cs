@@ -70,7 +70,8 @@ public sealed record RefinementDto(
   ScenarioCheckDto? ScenarioCheck,
   string FeatureName,
   string Idea,
-  string Why)
+  string Why,
+  CodeResearchDto CodeResearch)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
@@ -90,8 +91,14 @@ public sealed record RefinementDto(
     ScenarioCheckDto.From(r),
     r.NewFeature ? r.FeatureSummary : "",
     r.Answers.Idea,
-    r.Answers.Why);
+    r.Answers.Why,
+    new CodeResearchDto(r.Answers.Existing, r.Answers.Changes, r.Answers.ResearchFailed, r.Answers.ResearchedAt));
 }
+
+/// <summary>What the agent found in the code before its first question (REQ-002 AC25, ADR-0073).</summary>
+/// <param name="Failed">The latest read failed; the refinement went on with the lists of the read before, if any.</param>
+/// <param name="ReadAt">Idea: before the first question; Rules: once the idea and the why were known; null before any read.</param>
+public sealed record CodeResearchDto(IReadOnlyList<string> Existing, IReadOnlyList<string> Changes, bool Failed, RefinementStep? ReadAt);
 
 /// <summary>The draft's hidden scenarios on today's code (REQ-002 AC22, ADR-0050).</summary>
 /// <param name="Current">False when the hidden scenarios changed since the check: it no longer counts.</param>

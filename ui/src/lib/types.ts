@@ -317,6 +317,18 @@ export interface Refinement {
   idea: string;
   /** The accepted why; empty until the developer accepts it (REQ-002 AC7). */
   why: string;
+  /** What the agent found in the code before its first question, and again for the rules (REQ-002 AC25, ADR-0073). */
+  codeResearch: CodeResearch;
+}
+
+/** What the code already does for the ticket and, roughly, what is to change (REQ-002 AC25, ADR-0073). */
+export interface CodeResearch {
+  existing: string[];
+  changes: string[];
+  /** The latest read failed; the refinement went on with the lists of the read before, if any. */
+  failed: boolean;
+  /** Idea: read before the first question; Rules: read again once the idea and the why were known. */
+  readAt: RefinementStep | null;
 }
 
 /** The draft's hidden scenarios on today's code (REQ-002 AC22). */

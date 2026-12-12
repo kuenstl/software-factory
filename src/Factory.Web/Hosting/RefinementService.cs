@@ -9,6 +9,7 @@ using Factory.Core.Verification;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
@@ -42,6 +43,7 @@ public sealed class RefinementService(
   ISourceMirror mirror,
   IScenarioBaseline baseline,
   IHostEnvironment environment,
+  ILogger<RefinementService> logger,
   IGitHubIssues? github = null)
 {
   /// <summary>The latest refinement of a ticket, or <c>null</c>.</summary>
@@ -70,6 +72,7 @@ public sealed class RefinementService(
       CreatedBy = user,
       CreatedAt = time.GetUtcNow(),
     };
+    await ResearchAsync(refinement, ticket, ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     db.Refinements.Add(refinement);
     await db.SaveChangesAsync(ct);
@@ -122,6 +125,7 @@ public sealed class RefinementService(
     };
     refinement.Messages.Add(new ChatMessage { From = ChatAuthor.User, Text = text, At = time.GetUtcNow() });
     var added = await AddMentionsAsync(refinement, text, user, ct);
+    await ResearchAsync(refinement, TicketOf(refinement), ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, TicketOf(refinement), ct), time.GetUtcNow(), Added(added));
     db.Refinements.Add(refinement);
     await db.SaveChangesAsync(ct);
@@ -281,10 +285,11 @@ public sealed class RefinementService(
     var by = user ?? refinement.CreatedBy;
     var attached = files.Select(f => ReadAttachment(f, by)).ToList();
     var ticket = await TicketOfAsync(db, refinement, ct);
+    var before = refinement.Step;
     var outcome = RefinementConversation.Answer(refinement, answer, time.GetUtcNow());
     var withFiles = outcome.Accepted ? AddAttachments(refinement, attached) : [];
     var added = outcome.Accepted ? await AddMentionsAsync(refinement, answer, by, ct) : [];
-    await ContinueAsync(refinement, ticket, outcome, ct, Added([.. withFiles, .. added]));
+    await ContinueAsync(refinement, ticket, outcome, before, ct, Added([.. withFiles, .. added]));
     await db.SaveChangesAsync(ct);
     foreach (var item in withFiles)
     {
@@ -404,8 +409,9 @@ public sealed class RefinementService(
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
     var ticket = await TicketOfAsync(db, refinement, ct);
+    var before = refinement.Step;
     var outcome = RefinementConversation.MoveOn(refinement, time.GetUtcNow());
-    await ContinueAsync(refinement, ticket, outcome, ct);
+    await ContinueAsync(refinement, ticket, outcome, before, ct);
     await db.SaveChangesAsync(ct);
     return (refinement, outcome);
   }
@@ -436,7 +442,7 @@ public sealed class RefinementService(
   }
 
   // After an accepted answer: the next round or question, or the draft once every step is answered.
-  private async Task ContinueAsync(Refinement refinement, Ticket ticket, ReplyOutcome outcome, CancellationToken ct, string note = "")
+  private async Task ContinueAsync(Refinement refinement, Ticket ticket, ReplyOutcome outcome, RefinementStep before, CancellationToken ct, string note = "")
   {
     if (outcome.Accepted)
     {
@@ -448,6 +454,12 @@ public sealed class RefinementService(
       }
       else
       {
+        // ADR-0073: the second read, once the idea, the why and their decisions are known.
+        if (before != RefinementStep.Rules && refinement.Step == RefinementStep.Rules)
+        {
+          await ResearchAsync(refinement, TicketOf(refinement, ticket), ct);
+        }
+
         RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow(), note);
       }
     }
@@ -475,6 +487,8 @@ public sealed class RefinementService(
 
     var ticket = await TicketOfAsync(db, refinement, ct);
     RefinementConversation.SendBack(refinement, reason, time.GetUtcNow());
+    // ADR-0073: back at the rules, the code is read again with the reason.
+    await ResearchAsync(refinement, ticket, ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "refinement.send-back", Subject(refinement), $"refinement {refinement.Id}: {reason.Trim()}", ct);
@@ -543,6 +557,7 @@ public sealed class RefinementService(
       refinement.FeatureSummary = "";
     }
 
+    await ResearchAsync(refinement, ticket, ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "refinement.restart", Subject(refinement), $"refinement {refinement.Id}", ct);
@@ -726,6 +741,38 @@ public sealed class RefinementService(
     await db.SaveChangesAsync(CancellationToken.None);
   }
 
+  /// <summary>
+  /// The agent reads the code and lists what is already there and what is to change (REQ-002 AC25, ADR-0073):
+  /// before the first question, and again when the chat reaches the rules. A failure does not block the
+  /// refinement; it goes on with the lists of the read before, if any.
+  /// </summary>
+  private async Task ResearchAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
+  {
+    var answers = refinement.Answers;
+    try
+    {
+      var prompt = new RefinementPrompt(ticket, refinement.Step, answers, null, await ReadInstructionsAsync(ct), refinement.Context);
+      await mirror.RefreshAsync(options.Value.BaseBranch, ct);
+      var research = await agent.ResearchAsync(prompt, ct);
+      answers.Existing = Clean(research.Existing);
+      answers.Changes = Clean(research.Changes);
+      answers.ResearchFailed = false;
+      answers.ResearchedAt = refinement.Step;
+    }
+    catch (Exception e) when (!ct.IsCancellationRequested)
+    {
+      // The id, not the ticket key: text from the tracker or the developer never goes into the log.
+      logger.LogWarning(e, "The refinement agent could not read the code for refinement {Id}", refinement.Id);
+      answers.ResearchFailed = true;
+    }
+  }
+
+  /// <summary>At most this many lines per list of the code research (ADR-0073): a rough guide, not a plan.</summary>
+  public const int MaxResearchLines = 8;
+
+  private static List<string> Clean(IReadOnlyList<string> lines) =>
+    lines.Select(l => l.Trim().TrimStart('-', '*', ' ').Trim()).Where(l => l.Length > 0).Distinct().Take(MaxResearchLines).ToList();
+
   private async Task<AgentTurn> AskAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
   {
     var instructions = await ReadInstructionsAsync(ct);
@@ -747,6 +794,10 @@ public sealed class RefinementService(
   }
 
   /// <summary>The ticket being refined; for a new feature without an issue yet, one made of its summary and description.</summary>
+  /// <summary>A new feature's ticket with its current name (it is named once the idea is accepted); a ticket as it is.</summary>
+  private static Ticket TicketOf(Refinement refinement, Ticket ticket) =>
+    refinement.NewFeature && refinement.TicketKey.Length == 0 ? TicketOf(refinement) : ticket;
+
   private static Ticket TicketOf(Refinement refinement) =>
     new() { Key = "", Summary = refinement.FeatureSummary, Description = refinement.FeatureDescription };
 

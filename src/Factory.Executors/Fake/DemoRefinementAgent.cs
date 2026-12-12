@@ -68,6 +68,44 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
     ],
   };
 
+  // ADR-0073: what the demo agent "finds" in samples/demo-repo before its first question; it matches the code there.
+  private static readonly Dictionary<string, CodeResearch> Research = new(StringComparer.Ordinal)
+  {
+    ["ACME-101"] = new(
+      ["The thermostat has one set target and heats, holds or stops within 0.5 °C of it.", "The effective target already depends on the time of day in its signature, but it always returns the set target."],
+      ["The effective target is lowered at night; the set target itself stays as it is."]),
+    ["ACME-102"] = new(
+      ["Setting a target takes any value; nothing checks a range."],
+      ["Targets outside the safe range are rejected and the current target is kept."]),
+    ["ACME-103"] = new(
+      [],
+      ["The thermostat knows nothing about a battery yet: reading its level and the warning are new."]),
+    ["ACME-104"] = new(
+      [],
+      ["There is no status screen and no firmware version in the code yet; both are new."]),
+    ["ACME-105"] = new(
+      ["The heating schedule picks targets and period names with nested conditions per day and hour.", "Holiday mode overrides the schedule with 12 °C.", "The schedule has no tests."],
+      ["Tests that pin today's targets and period names come first.", "The conditions become a table of periods; what the schedule returns stays the same."]),
+    ["ACME-107"] = new(
+      ["The usage statistics average the recorded heating hours of the last week and the last month.", "With no recorded day both averages divide by zero and come out as NaN."],
+      ["An empty history averages to 0 hours; recorded days are averaged as before."]),
+  };
+
+  /// <summary>
+  /// The curated findings for the demo tickets. Other tickets and new features get nothing before the first
+  /// question; at the rules the settled idea is what is to change (ADR-0073).
+  /// </summary>
+  public Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default)
+  {
+    if (Research.TryGetValue(prompt.Ticket.Key, out var curated))
+    {
+      return Task.FromResult(curated);
+    }
+
+    var idea = prompt.Answers.Idea.Trim();
+    return Task.FromResult(prompt.Step == RefinementStep.Rules && idea.Length > 0 ? new CodeResearch([], [idea]) : CodeResearch.None);
+  }
+
   public Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)
   {
     var ticket = prompt.Ticket;

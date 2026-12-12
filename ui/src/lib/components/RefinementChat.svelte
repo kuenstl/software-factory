@@ -11,7 +11,7 @@
   import Sentence from '#lib/components/Sentence.svelte';
   import TicketText from '#lib/components/TicketText.svelte';
   import Icon from '#lib/components/Icon.svelte';
-  import { checkResultText, refinementLabel, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
+  import { checkResultText, refinementLabel, researchNote, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import { type Choice, nextUnanswered, questionState, roundAnswer as numberedAnswer, tabFor } from '#lib/round.ts';
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
@@ -116,6 +116,8 @@
   const canSendRound = $derived(!busy && grilling && roundComplete);
   const openQuestions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() === '') ?? []);
   const lastAgentText = $derived(refinement?.messages.findLast((m) => m.from === 'Agent')?.text ?? '');
+  /** What the agent found in the code before its first question, and again for the rules (REQ-002 AC25, ADR-0073). */
+  const research = $derived(refinement?.codeResearch ?? { existing: [], changes: [], failed: false, readAt: null });
   /** The rules or examples the agent proposes now, shown in its turn with Accept (REQ-002 AC23). */
   const proposal = $derived(proposing ? parts(lastAgentText).proposal || refinement!.suggestion : '');
   // A refusal the agent explained in its last turn is not said twice (REQ-002 AC14).
@@ -1025,6 +1027,24 @@
               </li>
             {/if}
           </ul>
+        </section>
+      {/if}
+      {#if research.failed || research.existing.length > 0 || research.changes.length > 0}
+        <section class="code-research" aria-labelledby="code-research-heading" id="code-research">
+          <h2 id="code-research-heading">In the code today</h2>
+          {#if research.existing.length > 0}
+            <h3>Already there</h3>
+            <ul>
+              {#each research.existing as line, i (i)}<li>{line}</li>{/each}
+            </ul>
+          {/if}
+          {#if research.changes.length > 0}
+            <h3>To change</h3>
+            <ul>
+              {#each research.changes as line, i (i)}<li>{line}</li>{/each}
+            </ul>
+          {/if}
+          <p class="context-hint">{researchNote(research)}</p>
         </section>
       {/if}
       <div class="section-head">

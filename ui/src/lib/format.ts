@@ -1,4 +1,4 @@
-import type { Hunk, PlanRow, Ratio, RefinementState, RefinementStep, ReportRow, RunStatus, ScenarioCheckOutcome, TicketSyncStatus } from './types';
+import type { CodeResearch, Hunk, PlanRow, Ratio, RefinementState, RefinementStep, ReportRow, RunStatus, ScenarioCheckOutcome, TicketSyncStatus } from './types';
 
 /** "1 open", "3 open"; "1 ticket", "4 tickets". */
 export function tally(count: number, one: string, many: string): string {
@@ -234,4 +234,18 @@ export function checkResultText(outcome: ScenarioCheckOutcome, refactoring: bool
     default:
       return refactoring ? 'passes today' : 'already passes today: guards existing behaviour';
   }
+}
+
+/** When the agent read the code and what it means for its questions, in words (REQ-002 AC25, ADR-0073). */
+export function researchNote(research: CodeResearch): string {
+  const listed = research.existing.length > 0 || research.changes.length > 0;
+  if (research.failed) {
+    return listed
+      ? 'The agent could not read the code again for the rules; these lists are from before the first question.'
+      : 'The agent could not read the code, so it may ask about what is already there.';
+  }
+
+  return research.readAt === 'Rules'
+    ? 'Read again for the rules, with the idea and the why. The agent asks only about what is to change.'
+    : 'Read before the first question; read again once the idea and the why are clear. The agent asks only about what is to change.';
 }
