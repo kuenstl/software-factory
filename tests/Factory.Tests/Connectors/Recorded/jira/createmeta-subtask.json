@@ -1,0 +1,13 @@
+{
+  "total": 5,
+  "last": true,
+  "size": 5,
+  "start": 0,
+  "values": [
+    { "required": true, "schema": { "type": "project", "system": "project" }, "name": "Project", "fieldId": "project", "hasDefaultValue": false, "operations": ["set"] },
+    { "required": true, "schema": { "type": "issuetype", "system": "issuetype" }, "name": "Issue Type", "fieldId": "issuetype", "hasDefaultValue": false, "operations": [] },
+    { "required": true, "schema": { "type": "issuelink", "system": "parent" }, "name": "Parent", "fieldId": "parent", "hasDefaultValue": false, "operations": ["set"] },
+    { "required": true, "schema": { "type": "string", "system": "summary" }, "name": "Summary", "fieldId": "summary", "hasDefaultValue": false, "operations": ["set"] },
+    { "required": false, "schema": { "type": "string", "system": "description" }, "name": "Description", "fieldId": "description", "hasDefaultValue": false, "operations": ["set"] }
+  ]
+}

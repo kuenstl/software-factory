@@ -1,0 +1,12 @@
+{
+  "total": 4,
+  "last": true,
+  "size": 4,
+  "start": 0,
+  "values": [
+    { "self": "https://jira.example.test/rest/api/2/issuetype/10001", "id": "10001", "description": "A user story.", "iconUrl": "https://jira.example.test/images/icons/issuetypes/story.svg", "name": "Story", "subtask": false },
+    { "self": "https://jira.example.test/rest/api/2/issuetype/1", "id": "1", "description": "A problem which impairs or prevents the functions of the product.", "iconUrl": "https://jira.example.test/images/icons/issuetypes/bug.svg", "name": "Bug", "subtask": false },
+    { "self": "https://jira.example.test/rest/api/2/issuetype/10000", "id": "10000", "description": "A big user story.", "iconUrl": "https://jira.example.test/images/icons/issuetypes/epic.svg", "name": "Epic", "subtask": false },
+    { "self": "https://jira.example.test/rest/api/2/issuetype/10003", "id": "10003", "description": "A small piece of work that is part of a larger task.", "iconUrl": "https://jira.example.test/images/icons/issuetypes/subtask.svg", "name": "Sub-task", "subtask": true }
+  ]
+}

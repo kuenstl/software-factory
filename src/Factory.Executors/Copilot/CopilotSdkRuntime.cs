@@ -1,13 +1,13 @@
 // GHCP001: the SDK marks PermissionDecision as experimental (documented in its README).
-#pragma warning disable GHCP001
+#pragma warning disable GHCP001, MCPSDK001
 using Factory.Core.Secrets;
-using GitHub.Copilot;
-using GitHub.Copilot.Rpc;
+using Microsoft.Copilot;
+using Microsoft.Copilot.Rpc;
 
 namespace Factory.Executors.Copilot;
 
 /// <summary>
-/// The only class that talks to the GitHub Copilot SDK (GitHub.Copilot.SDK 1.0.34,
+/// The only class that talks to the GitHub Copilot SDK (Microsoft.Copilot.SDK 2.0.12,
 /// verified from the package's README and XML docs; docs/api-notes/copilot-sdk.md). Every
 /// permission request goes through <see cref="IAgentHost.Decide"/>; nothing is
 /// approved without it.
@@ -23,28 +23,31 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
     var token = await TryGetTokenAsync(ct);
     await using var client = new CopilotClient(new CopilotClientOptions
     {
-      Connection = options.CliPath is null ? null : RuntimeConnection.ForStdio(options.CliPath),
-      GitHubToken = token,
-      UseLoggedInUser = token is null,
-      // Replaces the inherited environment of the runtime process and so of the agent's shell commands:
-      // the orchestrator's secrets stay behind (QUAL-001; CopilotClientOptions.Environment, SDK 1.0.34).
-      Environment = ChildEnvironment.Current(),
+      Mode = CopilotClientMode.CodingAgent,
+      // The environment replaces the inherited one of the runtime process and so of the agent's shell commands:
+      // the orchestrator's secrets stay behind (QUAL-001; RuntimeConnection.ForSpawnedStdio, SDK 2.0.12).
+      Runtime = RuntimeConnection.ForSpawnedStdio(path: options.CliPath, environment: ChildEnvironment.Current()),
+      GitHub = new ClientGitHubOptions { Token = token, UseLoggedInUser = token is null },
     });
     await client.StartAsync(ct);
 
-    await using var session = await client.CreateSessionAsync(new SessionConfig
+    await using var session = await client.CreateSessionAsync(new CreateSessionOptions
     {
       Model = request.Model,
       WorkingDirectory = request.WorkspacePath,
-      EnableSessionStore = false,
-      OnPermissionRequest = (permission, _) => Task.FromResult(Decide(permission, host)),
-      Hooks = new SessionHooks
+      // The successor of SDK 1.x EnableSessionStore = false: no write to or read from the shared session store.
+      State = new SessionStateOptions { EnableCrossSessionStore = false },
+      Permissions = new SessionPermissionOptions { OnRequest = (permission, _) => Task.FromResult(Decide(permission, host)) },
+      Hooks = new SessionHookOptions
       {
-        // Recorded for the trajectory; the decision itself is taken on the permission request.
-        OnPreToolUse = (input, _) =>
+        Handlers = new SessionHooks
         {
-          host.Record("tool-start", input.ToolName);
-          return Task.FromResult<PreToolUseHookOutput?>(new PreToolUseHookOutput { PermissionDecision = "ask" });
+          // Recorded for the trajectory; the decision itself is taken on the permission request.
+          OnPreToolUse = (input, _) =>
+          {
+            host.Record("tool-start", input.ToolName);
+            return Task.FromResult<PreToolUseHookOutput?>(new PreToolUseHookOutput { PermissionDecision = "ask" });
+          },
         },
       },
     }, ct);

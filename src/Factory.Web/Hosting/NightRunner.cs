@@ -43,7 +43,8 @@ public sealed class NightRunner(
   IOptions<FactoryOptions> options,
   TimeProvider time,
   IHostEnvironment environment,
-  ILogger<NightRunner> log)
+  ILogger<NightRunner> log,
+  WorkflowTransitions? workflow = null)
 {
   /// <summary>The actor of every write the scheduler makes.</summary>
   public const string Actor = "factory";
@@ -228,6 +229,12 @@ public sealed class NightRunner(
     var runType = factory.RunType(run.RunType);
     // A review fix starts from the pull request's head and adds a commit to its branch (REQ-nj7d, ADR-wkm7).
     var fix = run.FixOfRunId is { } openerId ? await FixTargetAsync(run, openerId, factory, ct) : null;
+    if (workflow is not null && runType.Autonomy != Autonomy.Report && fix is null)
+    {
+      // REQ-jby9 AC6: a run that may change code moves its ticket; a report run and a review fix leave it where it is.
+      await workflow.MoveAsync(Actor, run.TicketKey, WorkflowStep.RunStarted, ct);
+    }
+
     var history = await RunHistoryAsync(run, runType, ct);
     var planText = plan is null ? "" : PlanReview.Markdown(plan, refinement?.Answers.Rules.Select(r => r.Name).ToList() ?? [], factory.RiskZones);
     // The plan's files; a run without a plan keeps an older refinement's impact files (ADR-0048).
@@ -562,6 +569,11 @@ public sealed class NightRunner(
     var pullRequest = await outbound.OpenPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result, acceptance), branch, options.Value.BaseBranch), ct);
     result.PullRequestId = pullRequest.Id;
     await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory opened pull request #{pullRequest.Id} in {repo} from {branch}: {title}", ct);
+    if (workflow is not null)
+    {
+      await workflow.MoveAsync(Actor, run.TicketKey, WorkflowStep.PullRequestOpened, ct);
+    }
+
     await audit.RecordAsync(Actor, "review.requested", $"{repo} #{pullRequest.Id}", "awaits the risk-based review (REQ-007)", ct);
   }
 
@@ -628,7 +640,7 @@ public sealed class NightRunner(
       text.AppendLine().AppendLine("### Changes");
       foreach (var note in result.ChangeNotes)
       {
-        text.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"- `{note.Path}`: {note.Why.ReplaceLineEndings(" ")}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"- `{note.Path}`: {note.Why.ReplaceLineEndings(" ")}");
       }
     }
 

@@ -144,7 +144,7 @@ public class GitHubIssueTrackerTests
   {
     _http.Expect(HttpMethod.Post, $"{Repo}/issues", HttpStatusCode.Created, "github/tracker-issue-created.json");
 
-    var created = await _tracker.CreateIssueAsync("acme/webshop", "Frost protection", "Keep pipes from freezing.");
+    var created = await _tracker.CreateIssueAsync("acme/webshop", new NewIssue("Frost protection", "Keep pipes from freezing."));
 
     var body = JsonDocument.Parse(_http.Requests[0].Body!).RootElement;
     Assert.False(body.TryGetProperty("parent_issue_id", out _));
@@ -154,7 +154,7 @@ public class GitHubIssueTrackerTests
   [Fact]
   public async Task CreateIssueAsync_WhenTheProjectIsAnotherRepository_ShouldRefuse()
   {
-    await Assert.ThrowsAsync<ArgumentException>(() => _tracker.CreateIssueAsync("acme/thermostat", "x", ""));
+    await Assert.ThrowsAsync<ArgumentException>(() => _tracker.CreateIssueAsync("acme/thermostat", new NewIssue("x", "")));
   }
 
   [Theory]

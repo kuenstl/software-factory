@@ -1,0 +1,10 @@
+# HTTPS in front of the SDK's Jira: https://localhost:2991/jira -> http://localhost:2990/jira.
+# `tls internal` makes Caddy sign the certificate with its own local CA; trust it (docs/jira-sandbox.md).
+{
+	auto_https disable_redirects
+}
+
+https://localhost:2991 {
+	tls internal
+	reverse_proxy localhost:2990
+}

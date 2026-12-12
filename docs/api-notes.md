@@ -10,14 +10,14 @@ Add a new file for a new API instead of appending to an existing one: two branch
 do not edit the same lines.
 
 `node tools/docs/docs.mjs generate` lists the files with their headings in `docs/generated/api-notes.md`.
-| `new CopilotClient(new CopilotClientOptions { Connection, GitHubToken, UseLoggedInUser })`, `StartAsync()` | `Connection = RuntimeConnection.ForStdio(path)` spawns a given CLI; `null` uses the bundled runtime. `GitHubToken` takes priority; `UseLoggedInUser` uses stored OAuth or `gh` auth. |
-| `CreateSessionAsync(new SessionConfig { Model, WorkingDirectory, EnableSessionStore = false, OnPermissionRequest, Hooks })` | Members of `SessionConfigBase`. `OnPermissionRequest` is "called before each tool execution (file writes, shell commands, custom tools, etc.)". |
+| `new CopilotClient(new CopilotClientOptions { Mode, Runtime, GitHub })`, `StartAsync()` | `Mode = CopilotClientMode.CodingAgent` keeps the CLI-like behaviour (`Empty` would need an explicit tool list and stores logins outside the keychain, breaking `copilot /login`). `Runtime = RuntimeConnection.ForSpawnedStdio(path, environment)` spawns a given CLI; a `null` path uses the bundled runtime. `GitHub = new ClientGitHubOptions { Token, UseLoggedInUser }`: the token takes priority; `UseLoggedInUser` uses stored OAuth or `gh` auth. |
+| `CreateSessionAsync(new CreateSessionOptions { Model, WorkingDirectory, State, Permissions, Hooks })` | `Permissions.OnRequest` is "called before each tool execution (file writes, shell commands, custom tools, etc.)". `State = new SessionStateOptions { EnableCrossSessionStore = false }` replaces 1.x `EnableSessionStore = false` ("session content is not written to or read from the shared session store"). `Hooks = new SessionHookOptions { Handlers = new SessionHooks { … } }`. |
 | Permission request union | `PermissionRequestShell` (`FullCommandText`, `Commands`, `PossibleUrls[].Url`, `PossiblePaths`), `PermissionRequestWrite` (`FileName`, `Diff`), `PermissionRequestRead` (`Path`), `PermissionRequestUrl` (`Url`), `PermissionRequestMcp`, and more kinds (memory, custom tool, hook, workflow, extension …), all mapped to "other" and denied. |
-| `PermissionDecision.ApproveOnce()` / `.Reject(reason)` (`GitHub.Copilot.Rpc`, experimental `GHCP001`) | "Deny the request, optionally forwarding feedback to the LLM". |
+| `PermissionDecision.ApproveOnce()` / `.Reject(reason)` (`Microsoft.Copilot.Rpc`, experimental `GHCP001`) | "Deny the request, optionally forwarding feedback to the LLM". |
 | `SessionHooks.OnPreToolUse` → `PreToolUseHookOutput { PermissionDecision = "ask" }` | `"allow"`, `"deny"` or `"ask"` ("fall through to the normal permission" flow); used only to record tool starts. |
 | `session.On<SessionEvent>`: `AssistantUsageEvent` (`Data.InputTokens`, `Data.OutputTokens`, `Data.Cost`), `AssistantMessageEvent` (`Data.Content`), `SessionErrorEvent` (`Data.ErrorType`, `Data.Message`), `SessionIdleEvent` | Event types listed in the README; usage fields in the XML docs. |
 | `SendAsync(new MessageOptions { Prompt })`, `AbortAsync()` | "Abort the currently processing message in this session." |
-| `CopilotClientOptions.Environment` (set to `ChildEnvironment.Current()`, ADR-0017) | "Gets or sets runtime environment values, replacing the inherited environment for child processes." Unsupported with `RuntimeConnection.ForInProcess()`; cannot be combined with `ChildProcessRuntimeConnection.Environment` (both throw `ArgumentException`). The default connection is stdio, a child process. Compiles with a `Dictionary<string, string>`. |
+| `RuntimeConnection.ForSpawnedStdio(environment: ChildEnvironment.Current())` (ADR-0017) | The environment replaces the inherited environment of the spawned runtime process and so of the agent's shell commands: the orchestrator's secrets stay behind (QUAL-001). Compiles with a `Dictionary<string, string>`. |
 
 Build: the package's MSBuild targets download the CLI runtime from
 `github.com/github/copilot-cli/releases` and verify it against the release's
@@ -71,7 +71,7 @@ UNVERIFIED (need a run with an API key):
 
 ## Copilot CLI (milestone 8, BuildAgentExecutor)
 
-**`@github/copilot` 1.0.112** (npm; the same runtime version as the SDK uses),
+**`@github/copilot` 1.0.112** (npm; flags not yet re-verified on 1.0.125, which SDK 2.0.12 drives),
 verified from `copilot --help`, `copilot help permissions` and
 `copilot help environment`, run without a login:
 
@@ -129,9 +129,9 @@ git 2.32 (RISK-009). Pushes add `-c http.followRedirects=false`, `-c protocol.al
 
 ## Copilot SDK token (RISK-008)
 
-GitHub's Copilot SDK documentation says the explicit `GitHubToken` "is passed to the CLI server via
-environment variable" (Java client reference). **UNVERIFIED** for GitHub.Copilot.SDK 1.0.34: whether
-the CLI then hides it from the agent's shell commands, and whether `RuntimeConnection.ForStdio` takes
+GitHub's Copilot SDK documentation says the explicit `GitHub.Token` "is passed to the CLI server via
+environment variable" (Java client reference). **UNVERIFIED** for Microsoft.Copilot.SDK 2.0.12: whether
+the CLI then hides it from the agent's shell commands, and whether `RuntimeConnection.ForSpawnedStdio` takes
 extra CLI arguments such as `--secret-env-vars` (the GitHub docs README could not be fetched here).
 
 ## Server-Sent Events (REQ-030, ADR-0032)

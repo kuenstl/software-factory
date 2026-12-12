@@ -20,22 +20,26 @@ internal sealed record JiraCreatedIssue(string Id, string Key);
 
 internal sealed record JiraCommentRequest(string Body);
 
-internal sealed record JiraKeyRef(string Key);
+internal sealed record JiraStatusRef(string? Name);
 
-internal sealed record JiraNameRef(string Name);
+internal sealed record JiraTransition(string Id, string? Name, JiraStatusRef? To);
 
-internal sealed record JiraSubTaskFields(
-  JiraKeyRef Project,
-  JiraKeyRef Parent,
-  string Summary,
-  string Description,
-  [property: JsonPropertyName("issuetype")] JiraNameRef IssueType);
+/// <summary><c>GET /issue/{key}/transitions</c> (TransitionsMetaBean).</summary>
+internal sealed record JiraTransitions(List<JiraTransition> Transitions);
 
-/// <summary>The fields of a new issue that is not a sub-task (REQ-037).</summary>
-internal sealed record JiraIssueFields(
-  JiraKeyRef Project,
-  string Summary,
-  string Description,
-  [property: JsonPropertyName("issuetype")] JiraNameRef IssueType);
+internal sealed record JiraTransitionRef(string Id);
 
-internal sealed record JiraCreateIssueRequest<TFields>(TFields Fields);
+/// <summary>The body of <c>POST /issue/{key}/transitions</c> (IssueUpdateBean with only <c>transition.id</c>).</summary>
+internal sealed record JiraTransitionRequest(JiraTransitionRef Transition);
+
+/// <summary>
+/// A page of the createmeta resources: <c>{start, size, last, total, values}</c> (REST reference 9.12).
+/// UNVERIFIED: some versions are reported to send <c>isLast</c> instead of <c>last</c>; either ends the paging.
+/// </summary>
+internal sealed record JiraPage<T>(bool Last, bool? IsLast, int? Total, List<T> Values);
+
+/// <summary>An issue type of <c>GET /issue/createmeta/{project}/issuetypes</c> (CreateMetaIssueTypeBean).</summary>
+internal sealed record JiraCreateMetaIssueType(string Id, string? Name, bool Subtask);
+
+/// <summary>A field of <c>GET /issue/createmeta/{project}/issuetypes/{id}</c> (FieldMetaBean).</summary>
+internal sealed record JiraFieldMeta(string? FieldId, string? Name, bool Required, bool HasDefaultValue);

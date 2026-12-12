@@ -21,7 +21,7 @@ public sealed record BoardEntry(PullRequest PullRequest, PullRequestReview? Revi
   public IReadOnlyList<Run> FixRunsOrNone => FixRuns ?? [];
 
   /// <summary>The latest review fix run, if any.</summary>
-  public Run? LatestFix => FixRunsOrNone is { Count: > 0 } runs ? runs[^1] : null;
+  public Run? LatestFix => FixRunsOrNone.Count > 0 ? FixRunsOrNone[^1] : null;
 
   /// <summary>The findings a review fix can take now (REQ-nj7d business rules).</summary>
   public IReadOnlyList<ReviewFinding> LeftToFix =>

@@ -13,7 +13,7 @@
     <CopilotSkipCliDownload Condition="'$(CopilotSkipCliDownload)' == ''">true</CopilotSkipCliDownload>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="GitHub.Copilot.SDK" />
+    <PackageReference Include="Microsoft.Copilot.SDK" />
     <PackageReference Include="Anthropic" />
   </ItemGroup>
   <ItemGroup>

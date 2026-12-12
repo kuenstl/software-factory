@@ -1,0 +1,16 @@
+{
+  "total": 8,
+  "last": true,
+  "size": 8,
+  "start": 0,
+  "values": [
+    { "required": true, "schema": { "type": "project", "system": "project" }, "name": "Project", "fieldId": "project", "hasDefaultValue": false, "operations": ["set"] },
+    { "required": true, "schema": { "type": "issuetype", "system": "issuetype" }, "name": "Issue Type", "fieldId": "issuetype", "hasDefaultValue": false, "operations": [] },
+    { "required": true, "schema": { "type": "string", "system": "summary" }, "name": "Summary", "fieldId": "summary", "hasDefaultValue": false, "operations": ["set"] },
+    { "required": false, "schema": { "type": "string", "system": "description" }, "name": "Description", "fieldId": "description", "hasDefaultValue": false, "operations": ["set"] },
+    { "required": true, "schema": { "type": "user", "system": "reporter" }, "name": "Reporter", "fieldId": "reporter", "hasDefaultValue": false, "operations": ["set"] },
+    { "required": true, "schema": { "type": "priority", "system": "priority" }, "name": "Priority", "fieldId": "priority", "hasDefaultValue": true, "operations": ["set"] },
+    { "required": true, "schema": { "type": "array", "items": "component", "system": "components" }, "name": "Component/s", "fieldId": "components", "hasDefaultValue": false, "operations": ["add", "set", "remove"] },
+    { "required": false, "schema": { "type": "string", "custom": "com.atlassian.jira.plugin.system.customfieldtypes:textarea", "customId": 10200 }, "name": "Acceptance Criteria", "fieldId": "customfield_10200", "hasDefaultValue": false, "operations": ["set"] }
+  ]
+}

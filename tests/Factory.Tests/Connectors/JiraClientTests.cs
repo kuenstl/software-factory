@@ -147,7 +147,7 @@ public class JiraClientTests
        .Expect(HttpMethod.Get, $"/rest/api/2/issue/ACME-105?fields={Fields}", HttpStatusCode.OK, "jira/issue-ACME-105.json")
        .Expect(HttpMethod.Get, "/rest/api/2/issue/ACME-105/comment?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/comments-empty.json");
 
-    var issue = await _jira.CreateIssueAsync("ACME", "Frost protection", "Keep pipes from freezing.");
+    var issue = await _jira.CreateIssueAsync("ACME", new NewIssue("Frost protection", "Keep pipes from freezing."));
 
     using var sent = JsonDocument.Parse(_http.Requests[0].Body!);
     var fields = sent.RootElement.GetProperty("fields");
@@ -159,7 +159,7 @@ public class JiraClientTests
   [Fact]
   public async Task CreateIssueAsync_WhenTheProjectKeyIsNotAKey_ShouldThrowBeforeSending()
   {
-    await Assert.ThrowsAsync<ArgumentException>(() => _jira.CreateIssueAsync("acme\" OR", "x", ""));
+    await Assert.ThrowsAsync<ArgumentException>(() => _jira.CreateIssueAsync("acme\" OR", new NewIssue("x", "")));
 
     Assert.Empty(_http.Requests);
   }
@@ -219,5 +219,239 @@ public class JiraClientTests
     var uri = new JiraOptions { BaseUrl = "https://example.test/jira" }.BaseUri("Jira");
 
     Assert.Equal("https://example.test/jira/browse/ACME-16", JiraClient.BrowseUrl(uri, "ACME-16").AbsoluteUri);
+  }
+
+  // REQ-jby9: a customised Jira DC project.
+
+  private static JiraClient Client(RecordedHttp http, JiraOptions options) => new(http.Client("https://jira.example.test/"), options);
+
+  private static string SearchPath(string jql, int startAt = 0) =>
+    $"/rest/api/2/search?jql={Uri.EscapeDataString(jql)}&startAt={startAt}&maxResults=2&fields=summary,description,status,issuetype,parent";
+
+  private static JsonElement SentFields(RecordedHttp http, int index = 0) =>
+    JsonDocument.Parse(http.Requests[index].Body!).RootElement.GetProperty("fields").Clone();
+
+  private static RecordedHttp ExpectCreated(RecordedHttp http, string fields = "summary,description,status,issuetype,parent") =>
+    http.Expect(HttpMethod.Post, "/rest/api/2/issue", HttpStatusCode.Created, "jira/issue-created.json")
+      .Expect(HttpMethod.Get, $"/rest/api/2/issue/ACME-105?fields={fields}", HttpStatusCode.OK, "jira/issue-ACME-105.json")
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/ACME-105/comment?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/comments-empty.json");
+
+  [Fact]
+  public async Task ListIssuesAsync_WhenAJqlConditionIsSet_ShouldAddItToTheProjectClause()
+  {
+    var http = new RecordedHttp().Expect(HttpMethod.Get, SearchPath("project = \"ACME\" AND (statusCategory != Done) ORDER BY key ASC"), HttpStatusCode.OK, "jira/search-translated-subtask.json");
+
+    var issues = await Client(http, new JiraOptions { PageSize = 2, Jql = " statusCategory != Done " }).ListIssuesAsync("ACME");
+
+    Assert.Equal(2, issues.Count);
+    Assert.True(http.AllUsed);
+  }
+
+  [Fact]
+  public async Task ListIssuesAsync_WhenTheSubTaskTypeIsTranslated_ShouldMarkItAsASubTaskByJirasFlag()
+  {
+    var http = new RecordedHttp().Expect(HttpMethod.Get, SearchPath("project = \"ACME\" ORDER BY key ASC"), HttpStatusCode.OK, "jira/search-translated-subtask.json");
+
+    var issues = await Client(http, new JiraOptions { PageSize = 2 }).ListIssuesAsync("ACME");
+
+    Assert.Equal([("ACME-101", false), ("ACME-105", true)], issues.Select(i => (i.Key, i.IsSubTask)));
+    Assert.Equal("Unteraufgabe", issues[1].IssueType);
+  }
+
+  [Fact]
+  public async Task CreateSubTaskAsync_WhenSubTaskFieldsAreSet_ShouldSendTheirJsonValues()
+  {
+    var http = ExpectCreated(new RecordedHttp());
+    var options = new JiraOptions { PageSize = 2, SubTaskFields = { ["components"] = """[{"name":"Backend"}]""" } };
+
+    await Client(http, options).CreateSubTaskAsync("ACME-101", "Add the setback constant", "");
+
+    Assert.Equal("Backend", SentFields(http).GetProperty("components")[0].GetProperty("name").GetString());
+  }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenFeatureFieldsAreSet_ShouldSendThemBesideTheFactorysOwn()
+  {
+    var http = ExpectCreated(new RecordedHttp());
+    var options = new JiraOptions { PageSize = 2, FeatureFields = { ["components"] = """[{"name":"Backend"}]""", ["customfield_10106"] = "5", ["customfield_10300"] = """{"value":"Thermostat"}""" } };
+
+    await Client(http, options).CreateIssueAsync("ACME", new NewIssue("Frost protection", "Keep pipes from freezing."));
+
+    var fields = SentFields(http);
+    Assert.Equal(
+      ("Backend", 5, "Thermostat", "Frost protection", "Story"),
+      (fields.GetProperty("components")[0].GetProperty("name").GetString(), fields.GetProperty("customfield_10106").GetInt32(), fields.GetProperty("customfield_10300").GetProperty("value").GetString(),
+        fields.GetProperty("summary").GetString(), fields.GetProperty("issuetype").GetProperty("name").GetString()));
+  }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenAListedTypeIsChosen_ShouldCreateThatType()
+  {
+    var http = ExpectCreated(new RecordedHttp());
+
+    await Client(http, new JiraOptions { PageSize = 2, FeatureIssueTypes = ["Story", "Bug"] }).CreateIssueAsync("ACME", new NewIssue("Frost protection", "") { IssueType = "bug" });
+
+    Assert.Equal("Bug", SentFields(http).GetProperty("issuetype").GetProperty("name").GetString());
+  }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenTheTypeIsNotListed_ShouldThrowBeforeSending()
+  {
+    var http = new RecordedHttp();
+
+    await Assert.ThrowsAsync<ArgumentException>(() => Client(http, new JiraOptions { FeatureIssueTypes = ["Story", "Bug"] }).CreateIssueAsync("ACME", new NewIssue("x", "") { IssueType = "Task" }));
+
+    Assert.Empty(http.Requests);
+  }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenAnEpicIsCreatedAndEpicNameFieldIsSet_ShouldGiveItTheSummary()
+  {
+    var http = ExpectCreated(new RecordedHttp());
+    var options = new JiraOptions { PageSize = 2, FeatureIssueTypes = ["Story", "Epic"], EpicNameField = "customfield_10104", EpicLinkField = "customfield_10101" };
+
+    await Client(http, options).CreateIssueAsync("ACME", new NewIssue("Frost protection", "") { IssueType = "Epic", RelatedIssues = ["ACME-90"] });
+
+    var fields = SentFields(http);
+    Assert.Equal("Frost protection", fields.GetProperty("customfield_10104").GetString());
+    Assert.False(fields.TryGetProperty("customfield_10101", out _));
+  }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenTheContextHoldsAnEpic_ShouldLinkTheNewIssueToIt()
+  {
+    var http = new RecordedHttp()
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/ACME-101?fields=issuetype", HttpStatusCode.OK, "jira/issue-type-ACME-101.json")
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/ACME-90?fields=issuetype", HttpStatusCode.OK, "jira/issue-epic-ACME-90.json");
+    ExpectCreated(http);
+
+    await Client(http, new JiraOptions { PageSize = 2, EpicLinkField = "customfield_10101" })
+      .CreateIssueAsync("ACME", new NewIssue("Frost protection", "") { RelatedIssues = ["ACME-101", "acme/webshop#3", "ACME-90"] });
+
+    Assert.Equal("ACME-90", SentFields(http, 2).GetProperty("customfield_10101").GetString());
+  }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenTheContextHoldsNoEpic_ShouldLeaveTheEpicLinkOut()
+  {
+    var http = new RecordedHttp().Expect(HttpMethod.Get, "/rest/api/2/issue/ACME-101?fields=issuetype", HttpStatusCode.OK, "jira/issue-type-ACME-101.json");
+    ExpectCreated(http);
+
+    await Client(http, new JiraOptions { PageSize = 2, EpicLinkField = "customfield_10101" }).CreateIssueAsync("ACME", new NewIssue("Frost protection", "") { RelatedIssues = ["ACME-101"] });
+
+    Assert.False(SentFields(http, 1).TryGetProperty("customfield_10101", out _));
+  }
+
+  [Fact]
+  public async Task CreateIssueAsync_WhenTheAcceptanceCriteriaFieldIsSet_ShouldWriteTheRulesOnePerLine()
+  {
+    ExpectCreated(_http, Fields);
+
+    await _jira.CreateIssueAsync("ACME", new NewIssue("Frost protection", "") { AcceptanceCriteria = ["Frost: when below 5 °C, heat", "Off: never heat"] });
+
+    Assert.Equal("* Frost: when below 5 °C, heat\n* Off: never heat", SentFields(_http).GetProperty("customfield_10200").GetString());
+  }
+
+  [Fact]
+  public void StatusFor_WhenAStepHasAStatus_ShouldNameItAndOtherwiseNothing()
+  {
+    var jira = Client(new RecordedHttp(), new JiraOptions { Workflow = { RunStarted = " In Progress ", PullRequestOpened = " " } });
+
+    Assert.Equal(("In Progress", null, null), (jira.StatusFor(WorkflowStep.RunStarted), jira.StatusFor(WorkflowStep.PullRequestOpened), jira.StatusFor(WorkflowStep.SpecApproved)));
+  }
+
+  [Fact]
+  public async Task TransitionAsync_WhenATransitionLeadsToTheStatus_ShouldPostItsId()
+  {
+    _http.Expect(HttpMethod.Get, $"/rest/api/2/issue/ACME-101?fields={Fields}", HttpStatusCode.OK, "jira/issue-ACME-101.json")
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/ACME-101/transitions", HttpStatusCode.OK, "jira/transitions-ACME-101.json")
+      .Expect(HttpMethod.Post, "/rest/api/2/issue/ACME-101/transitions", HttpStatusCode.NoContent);
+
+    await _jira.TransitionAsync("ACME-101", "in progress");
+
+    Assert.Equal("""{"transition":{"id":"11"}}""", _http.Requests[2].Body);
+    Assert.True(_http.AllUsed);
+  }
+
+  [Fact]
+  public async Task TransitionAsync_WhenTheIssueIsInTheStatusAlready_ShouldPostNothing()
+  {
+    _http.Expect(HttpMethod.Get, $"/rest/api/2/issue/ACME-101?fields={Fields}", HttpStatusCode.OK, "jira/issue-ACME-101.json");
+
+    await _jira.TransitionAsync("ACME-101", "To Do");
+
+    Assert.Single(_http.Requests);
+  }
+
+  [Fact]
+  public async Task TransitionAsync_WhenNoTransitionLeadsToTheStatus_ShouldThrowNamingWhereItCanGo()
+  {
+    _http.Expect(HttpMethod.Get, $"/rest/api/2/issue/ACME-101?fields={Fields}", HttpStatusCode.OK, "jira/issue-ACME-101.json")
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/ACME-101/transitions", HttpStatusCode.OK, "jira/transitions-ACME-101.json");
+
+    var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _jira.TransitionAsync("ACME-101", "In Review"));
+
+    Assert.Equal("ACME-101 has no transition from 'To Do' to 'In Review' (it can go to 'In Progress', 'Done')", error.Message);
+  }
+
+  [Fact]
+  public async Task TransitionAsync_WhenTheIssueDoesNotExist_ShouldThrowKeyNotFound()
+  {
+    _http.Expect(HttpMethod.Get, $"/rest/api/2/issue/ACME-999?fields={Fields}", HttpStatusCode.NotFound, "jira/error-404.json");
+
+    await Assert.ThrowsAsync<KeyNotFoundException>(() => _jira.TransitionAsync("ACME-999", "In Progress"));
+  }
+
+  private static RecordedHttp ExpectCreateMeta(RecordedHttp http) =>
+    http.Expect(HttpMethod.Get, "/rest/api/2/myself", HttpStatusCode.OK, "jira/myself.json")
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/ACME/issuetypes?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/createmeta-issuetypes.json")
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/ACME/issuetypes/10001?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/createmeta-story.json")
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/ACME/issuetypes/10003?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/createmeta-subtask.json");
+
+  [Fact]
+  public async Task CheckProjectAsync_WhenTheProjectTakesTheFactorysIssues_ShouldNameTheUserAndTheTypes()
+  {
+    var http = ExpectCreateMeta(new RecordedHttp());
+    var options = new JiraOptions { PageSize = 2, AcceptanceCriteriaField = "customfield_10200", FeatureFields = { ["components"] = """[{"name":"Backend"}]""" } };
+
+    Assert.Equal("signed in as Factory Bot (factory-bot); ACME takes Story, Sub-task", await Client(http, options).CheckProjectAsync("ACME"));
+    Assert.True(http.AllUsed);
+  }
+
+  [Fact]
+  public async Task CheckProjectAsync_WhenARequiredFieldHasNoValue_ShouldNameTheFieldAndTheSetting()
+  {
+    var http = ExpectCreateMeta(new RecordedHttp());
+
+    var error = await Assert.ThrowsAsync<ConnectorException>(() => Client(http, new JiraOptions { PageSize = 2 }).CheckProjectAsync("ACME"));
+
+    Assert.Equal(
+      "Jira: signed in as Factory Bot (factory-bot), but project ACME does not fit the factory: 'Story': required field 'Component/s' (components) has no default; give it a value in Factory:Jira:FeatureFields:components",
+      error.Message);
+  }
+
+  [Fact]
+  public async Task CheckProjectAsync_WhenTheProjectDoesNotExist_ShouldSaySo()
+  {
+    var http = new RecordedHttp()
+      .Expect(HttpMethod.Get, "/rest/api/2/myself", HttpStatusCode.OK, "jira/myself.json")
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/NOPE/issuetypes?startAt=0&maxResults=2", HttpStatusCode.BadRequest, "jira/error-400-createmeta.json");
+
+    var error = await Assert.ThrowsAsync<ConnectorException>(() => Client(http, new JiraOptions { PageSize = 2 }).CheckProjectAsync("NOPE"));
+
+    Assert.Contains("project NOPE does not exist or the factory's user cannot create issues in it", error.Message);
+  }
+
+  [Fact]
+  public async Task CheckProjectAsync_WhenTheJqlConditionIsNotValid_ShouldSaySo()
+  {
+    var http = ExpectCreateMeta(new RecordedHttp())
+      .Expect(HttpMethod.Get, $"/rest/api/2/search?jql={Uri.EscapeDataString("project = \"ACME\" AND (statuscategory != Done)")}&maxResults=0&fields=summary", HttpStatusCode.BadRequest, "jira/error-400-jql.json");
+    var options = new JiraOptions { PageSize = 2, Jql = "statuscategory != Done", FeatureFields = { ["components"] = "[]" } };
+
+    var error = await Assert.ThrowsAsync<ConnectorException>(() => Client(http, options).CheckProjectAsync("ACME"));
+
+    Assert.Contains("Factory:Jira:Jql is not valid JQL", error.Message);
+    Assert.Contains("Field 'statuscategory' does not exist", error.Message);
   }
 }

@@ -24,7 +24,13 @@ public sealed class ApprovalRetryTests
 
     public Task<Issue> CreateSubTaskAsync(string parentKey, string summary, string description, CancellationToken ct = default) => inner.CreateSubTaskAsync(parentKey, summary, description, ct);
 
-    public Task<Issue> CreateIssueAsync(string projectKey, string summary, string description, CancellationToken ct = default) => inner.CreateIssueAsync(projectKey, summary, description, ct);
+    public Task<Issue> CreateIssueAsync(string projectKey, NewIssue issue, CancellationToken ct = default) => inner.CreateIssueAsync(projectKey, issue, ct);
+
+    public IReadOnlyList<string> FeatureIssueTypes => inner.FeatureIssueTypes;
+
+    public string? StatusFor(WorkflowStep step) => inner.StatusFor(step);
+
+    public Task TransitionAsync(string issueKey, string status, CancellationToken ct = default) => inner.TransitionAsync(issueKey, status, ct);
   }
 
   private static async Task<(DemoApp App, RefinementService Service, Refinement Draft)> DraftAsync()
