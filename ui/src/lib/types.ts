@@ -264,7 +264,7 @@ export interface Refinement {
   /** The rule the current question is about, if any. */
   currentRule: string | null;
   messages: ChatMessage[];
-  /** The agent's proposed answer, prefilled in the composer. */
+  /** The agent's proposed answer, shown in its turn with an Accept button (REQ-002 AC7). */
   suggestion: string;
   spec: string;
   subTasks: SubTask[];
@@ -291,6 +291,10 @@ export interface Refinement {
   scenarioCheck: ScenarioCheck | null;
   /** A new feature's name, empty until the agent names it from the idea (REQ-037 AC14); empty for a ticket. */
   featureName: string;
+  /** The accepted idea; empty until the developer accepts it (REQ-002 AC7). */
+  idea: string;
+  /** The accepted why; empty until the developer accepts it (REQ-002 AC7). */
+  why: string;
 }
 
 /** The draft's hidden scenarios on today's code (REQ-002 AC22). */

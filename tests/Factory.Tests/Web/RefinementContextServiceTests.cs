@@ -384,4 +384,45 @@ public sealed class RefinementContextServiceTests : IDisposable
     Assert.Contains("Name a Jira issue", error.Message);
     await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.AddMentionedContextAsync(draft.Id, "ACME-103 again", "dev"));
   }
+
+  [Fact]
+  public async Task ReplyAsync_WhenTheAnswerCarriesAPdf_ShouldAddItsTextBeforeTheAgentsTurn()
+  {
+    var refinement = await Service.StartAsync("ACME-102", DemoHarness.User);
+
+    (refinement, var outcome) = await Service.ReplyAsync(refinement.Id, refinement.Suggestion, "dev", [new AttachedFile("limits.pdf", null, TestDocuments.Pdf("Targets stay between 5 and 30 degrees"))]);
+
+    Assert.True(outcome.Accepted);
+    Assert.Equal("File limits.pdf", RefinementContext.Label(Assert.Single(refinement.Context)));
+    Assert.StartsWith("I added File limits.pdf to the context.", refinement.Messages[^1].Text);
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenAnAttachedFileIsInTheContextAlready_ShouldRefuseTheAnswerAndSaveNothing()
+  {
+    var refinement = await Service.AddFileContextAsync((await Service.StartAsync("ACME-102", DemoHarness.User)).Id, "notes.md", "Lock after 30 seconds.", DemoHarness.User);
+    var turns = refinement.Messages.Count;
+
+    var error = await Assert.ThrowsAsync<RefinementRefusedException>(() =>
+      Service.ReplyAsync(refinement.Id, refinement.Suggestion, "dev", [new AttachedFile("notes.md", "Lock after 30 seconds.", null)]));
+
+    var kept = (await Service.FindByIdAsync(refinement.Id))!;
+    Assert.StartsWith("Not sent:", error.Message);
+    Assert.Equal((turns, RefinementStep.Idea, 1), (kept.Messages.Count, kept.Step, kept.Context.Count));
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenTheAnswerWithAFileIsRefused_ShouldAddNoFile()
+  {
+    var refinement = await Service.StartAsync("ACME-102", DemoHarness.User);
+    while (refinement.Step != RefinementStep.Rules)
+    {
+      (refinement, _) = await Service.ReplyAsync(refinement.Id, refinement.Suggestion);
+    }
+
+    (refinement, var outcome) = await Service.ReplyAsync(refinement.Id, "the thermostat shall lock", "dev", [new AttachedFile("notes.md", "Lock after 30 seconds.", null)]);
+
+    Assert.False(outcome.Accepted);
+    Assert.Empty(refinement.Context);
+  }
 }

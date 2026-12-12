@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { characterCount, isDocument, mentions, readContextFile } from './context.ts';
+import { characterCount, fileSize, isDocument, mentions, readContextFile } from './context.ts';
 
 describe('mentions', () => {
   it.each([
@@ -66,5 +66,16 @@ describe('characterCount', () => {
     [1234, '1.2k characters']
   ])('writes %i as %s', (n, text) => {
     expect(characterCount(n)).toBe(text);
+  });
+});
+
+describe('fileSize', () => {
+  it.each([
+    [820, '820 B'],
+    [12_400, '12 KB'],
+    [1_468_006, '1.4 MB'],
+    [2 * 1024 * 1024, '2 MB']
+  ])('shows %i bytes as %s', (bytes, expected) => {
+    expect(fileSize(bytes)).toBe(expected);
   });
 });

@@ -1,6 +1,6 @@
 # ADR-0053: The agent writes the rules and examples; issues named in the chat become context
 
-- **Status:** Accepted
+- **Status:** Accepted; the one-line field for issues in the context column superseded by ADR-0072
 - **Date:** 2026-12-11
 - **Requirements:** REQ-002 (AC7, AC8, AC23), REQ-037 (AC1, AC12, AC13)
 

@@ -68,7 +68,9 @@ public sealed record RefinementDto(
   IReadOnlyList<ContextItemDto> Context,
   bool Refactoring,
   ScenarioCheckDto? ScenarioCheck,
-  string FeatureName)
+  string FeatureName,
+  string Idea,
+  string Why)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
@@ -86,7 +88,9 @@ public sealed record RefinementDto(
     r.Context.Select(ContextItemDto.From).ToList(),
     r.Refactoring,
     ScenarioCheckDto.From(r),
-    r.NewFeature ? r.FeatureSummary : "");
+    r.NewFeature ? r.FeatureSummary : "",
+    r.Answers.Idea,
+    r.Answers.Why);
 }
 
 /// <summary>The draft's hidden scenarios on today's code (REQ-002 AC22, ADR-0050).</summary>
@@ -163,8 +167,17 @@ public sealed record HideExampleRequest(bool Hidden);
 
 public sealed record ReadyCheckDto(string Label, bool Met);
 
-/// <summary>An answer in the refinement chat.</summary>
-public sealed record ReplyRequest(string Answer);
+/// <summary>
+/// An answer in the refinement chat, with the files attached to it in the answer box (REQ-037 AC1,
+/// ADR-0072); they join the context when the answer is taken.
+/// </summary>
+public sealed record ReplyRequest(string Answer, IReadOnlyList<ReplyFile>? Files = null);
+
+/// <summary>
+/// A file attached to an answer: its name with its text as <see cref="Content"/>, or a PDF or Word
+/// file's bytes in base64 as <see cref="Data"/> (REQ-037 AC11).
+/// </summary>
+public sealed record ReplyFile(string Name, string? Content, string? Data = null);
 
 /// <summary>Text that names Jira or GitHub issues to add as context (REQ-037 AC12).</summary>
 public sealed record NamedContextRequest(string? Text);

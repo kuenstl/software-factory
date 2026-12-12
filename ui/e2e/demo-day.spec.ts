@@ -49,13 +49,24 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   for (let step = 0; step < 12 && ((await send.isVisible()) || (await round.isVisible())); step++) {
     if (await round.isVisible()) {
       await expect(page.locator('#messages > li.agent').last().locator('p')).toHaveText('Before I propose the rules, 2 questions:');
-      await expect(round.locator('> li')).toHaveCount(2);
-      await expect(round.getByRole('radio', { name: 'Use the recommendation', checked: true })).toHaveCount(2);
+      // One tab per question, one question shown at a time, each answered with its recommendation (ADR-0072).
+      const tabs = page.getByRole('tab');
+      await expect(tabs).toHaveCount(2);
+      await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tabpanel')).toHaveCount(1);
+      await expect(page.getByRole('tabpanel').getByRole('radio', { name: 'Use the recommendation' })).toBeChecked();
       const sendRound = page.getByRole('button', { name: 'Send answers' });
       await expect(sendRound).toBeEnabled();
-      await round.getByRole('group', { name: /Weekends/ }).getByRole('radio', { name: 'Something else…' }).check();
+      await page.getByRole('tab', { name: /Weekends/ }).click();
+      const weekends = page.getByRole('tabpanel').getByRole('group', { name: /Weekends/ });
+      await weekends.getByRole('radio', { name: 'Something else…' }).check();
+      await expect(page.locator('.other-answer')).toBeFocused();
       await expect(sendRound).toBeDisabled();
-      await round.getByRole('group', { name: /Weekends/ }).getByRole('radio', { name: 'Leave open' }).check();
+      // The keys pick an answer as in the Copilot CLI: 3 is Leave open.
+      await weekends.getByRole('radio', { name: 'Something else…' }).focus();
+      await page.keyboard.press('3');
+      await expect(weekends.getByRole('radio', { name: 'Leave open' })).toBeChecked();
+      await expect(page.getByRole('tab', { name: /Weekends.*left open/ })).toBeVisible();
       await expect(sendRound).toBeEnabled();
       const before = await page.locator('#messages > li').count();
       await sendRound.click();
