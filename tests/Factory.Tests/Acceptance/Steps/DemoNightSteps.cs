@@ -416,6 +416,15 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Contains($"Fail-to-pass: {run.Result!.ScenariosReproducing} hidden scenarios failed on {run.Result.BaseCommit} and pass with the patch", description);
   }
 
+  [Then("the pull request description reports the pass-to-pass check")]
+  public async Task ThenTheDescriptionReportsPassToPass()
+  {
+    var description = Assert.Single(await Bitbucket.ListPullRequestsAsync(Repo)).Description;
+    var run = Assert.Single(await RunsAsync());
+    Assert.True(run.Result!.BaseTestsPassed > 0);
+    Assert.Contains($"Pass-to-pass: {run.Result.ScenariosKept} hidden scenarios and {run.Result.BaseTestsPassed} tests passed on {run.Result.BaseCommit} and pass with the patch", description);
+  }
+
   [Then("the run failed, categorised {string}, because {string}")]
   public async Task ThenTheRunFailedBecause(string category, string reason)
   {

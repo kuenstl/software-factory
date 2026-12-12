@@ -191,6 +191,36 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   }
 
   [Fact]
+  public async Task LoadAsync_WhenARunTypeNamesNoVerifyPassToPass_ShouldNotVerifyIt()
+  {
+    var config = (await _copy.LoadAsync()).RequireValid();
+
+    Assert.False(config.RunType("implement-ticket").VerifyPassToPass);
+    Assert.True(config.RunType("refactor").VerifyPassToPass);
+    Assert.Contains("skills/characterisation-tests.md", config.RunType("refactor").Skills);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenAReportRunTypeVerifiesPassToPass_ShouldReportIt()
+  {
+    _copy.Replace("run-types.yaml", "  triage:\n", "  triage:\n    verifyPassToPass: true\n");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal("run type triage: verifyPassToPass needs a verified run; autonomy report verifies nothing", problem.Message);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenARunTypeVerifiesPassToPassAndFailToPass_ShouldReportIt()
+  {
+    _copy.Replace("run-types.yaml", "    verifyPassToPass: true\n", "    verifyPassToPass: true\n    verifyFailToPass: true\n");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.StartsWith("run type refactor: verifyPassToPass and verifyFailToPass exclude each other", problem.Message);
+  }
+
+  [Fact]
   public async Task LoadAsync_WhenARunTypeNamesNoModel_ShouldLeaveItToTheExecutor()
   {
     var config = (await _copy.LoadAsync()).RequireValid();

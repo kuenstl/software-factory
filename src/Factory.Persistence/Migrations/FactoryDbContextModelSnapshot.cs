@@ -374,6 +374,9 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("BaseTestsPassed")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Branch")
                         .HasColumnType("TEXT");
 
@@ -413,6 +416,9 @@ namespace Factory.Persistence.Migrations
                     b.PrimitiveCollection<string>("ScenarioFailures")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("ScenariosKept")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int?>("ScenariosPassed")
                         .HasColumnType("INTEGER");

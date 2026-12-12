@@ -53,6 +53,8 @@ public enum Autonomy
 /// <param name="Autonomy"><c>autonomy</c>: <c>report</c>, <c>branch</c> or <c>pull-request</c> (default).</param>
 /// <param name="VerifyFailToPass"><c>verifyFailToPass</c>: verification runs the hidden scenarios on the base commit
 /// first, and at least one must fail there and pass with the patch (REQ-027).</param>
+/// <param name="VerifyPassToPass"><c>verifyPassToPass</c>: verification runs the hidden scenarios and the patch's test files
+/// on the base commit first; all must pass there, and the scenarios with the patch (REQ-022 AC8, ADR-0087).</param>
 /// <param name="Model"><c>model</c>: the model id the executor asks for; <c>null</c> keeps the executor's own setting (REQ-010 AC9).</param>
 /// <param name="IssueTypes"><c>issueTypes</c>: Jira issue types that pick this run type (REQ-010 AC10).</param>
 public sealed record RunTypeConfig(
@@ -72,7 +74,8 @@ public sealed record RunTypeConfig(
   Autonomy Autonomy = Autonomy.PullRequest,
   bool VerifyFailToPass = false,
   string? Model = null,
-  IReadOnlyList<string>? IssueTypes = null)
+  IReadOnlyList<string>? IssueTypes = null,
+  bool VerifyPassToPass = false)
 {
   /// <summary><c>issueTypes</c>: the Jira issue types whose approved plans start a run of this type (REQ-010 AC10).</summary>
   public IReadOnlyList<string> IssueTypeNames => IssueTypes ?? [];

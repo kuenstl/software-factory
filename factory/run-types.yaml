@@ -13,6 +13,9 @@
 #                    no pull request) or pull-request (default: pull request and review)
 # verifyFailToPass:  verification runs the hidden scenarios on the base commit first; at least one must
 #                    fail there and every one of those must pass with the patch (REQ-027). Default false.
+# verifyPassToPass:  verification runs the hidden scenarios and the patch's test files on the base commit first;
+#                    all must pass there, and the scenarios must still pass with the patch (REQ-022, ADR-0087).
+#                    Default false; excludes verifyFailToPass.
 # model:             the model id the executor asks for (REQ-010 AC9); without it the executor's own
 #                    setting applies. E.g. a cheaper model for report-only runs.
 # issueTypes:        the Jira issue types whose approved plan starts this run type (REQ-010 AC10, ADR-0051).
@@ -83,7 +86,8 @@ runTypes:
     deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
     protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/]
     maxPatchLines: 400
-    skills: [skills/csharp-conventions.md]
+    verifyPassToPass: true
+    skills: [skills/csharp-conventions.md, skills/characterisation-tests.md]
     budget:
       timeoutMinutes: 45
   tech-debt-scan:
