@@ -22,6 +22,13 @@
   <p class="lead">The latest runs, newest first: how each one stopped and what its checks found. A/B comparisons and what to improve are on the <a href={pageHref('metrics', base())}>metrics</a> page.</p>
 </header>
 
+{#if toReview > 0}
+  <p class="panel next-step" id="next-step">
+    <span>{toReview === 1 ? '1 pull request has' : `${toReview} pull requests have`} findings to decide on.</span>
+    <a class="button primary" href={pageHref('review', base())}>Open the review board</a>
+  </p>
+{/if}
+
 {#if rows.length === 0}
   <p class="empty"><Icon name="info" /><span>No runs yet. <a href={pageHref('plan', base())}>Approve a plan</a>: approving starts its run.</span></p>
 {:else}
@@ -105,11 +112,4 @@
       </table>
     </div>
   </section>
-
-  {#if toReview > 0}
-    <p class="panel next-step" id="next-step">
-      <span>{toReview === 1 ? '1 pull request has' : `${toReview} pull requests have`} findings to decide on.</span>
-      <a class="button primary" href={pageHref('review', base())}>Open the review board</a>
-    </p>
-  {/if}
 {/if}
