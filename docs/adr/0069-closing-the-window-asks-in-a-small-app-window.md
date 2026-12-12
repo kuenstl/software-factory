@@ -1,4 +1,4 @@
-# ADR-0068: Closing the window asks in a small app window
+# ADR-0069: Closing the window asks in a small app window
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

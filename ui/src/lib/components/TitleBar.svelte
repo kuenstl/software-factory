@@ -1,4 +1,4 @@
-<!-- The desktop app's title bar (REQ-017 AC10, ADR-0069): the window has no system bar, so this one
+<!-- The desktop app's title bar (REQ-017 AC10, ADR-0070): the window has no system bar, so this one
      carries Minimize, Maximize and Close and drags the window. No title: the sidebar's brand names the
      app, and the page's <title> names the window in the taskbar. -->
 <script lang="ts">

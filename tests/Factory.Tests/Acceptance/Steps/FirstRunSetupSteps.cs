@@ -42,7 +42,7 @@ public sealed class FirstRunSetupSteps : IDisposable
   [Then("the app gives its factory window the controls the UI's title bar calls")]
   public void ThenTheWindowAndTheUiAgreeOnTheWindowControls()
   {
-    // A contract between Rust and TypeScript (REQ-017 AC10, ADR-0069): the names the app's script
+    // A contract between Rust and TypeScript (REQ-017 AC10, ADR-0070): the names the app's script
     // defines are the ones the UI's title bar calls, and every window gets them, a team server's too.
     var frame = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "frame.rs"));
     var lib = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "lib.rs"));

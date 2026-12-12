@@ -2,7 +2,7 @@
 //! none runs, shows the UI in a window, and keeps a tray icon with "Open", "Set up…", "Stop backend"
 //! and "Quit". Closing the window asks "Hide" (the app stays in the tray and the backend runs on for
 //! the night) or "Quit" (the backend stops and the app exits, as the tray's "Quit" does; AC9,
-//! ADR-0065) in a small window of the app's own (ADR-0068); the wizard's window closes without
+//! ADR-0065) in a small window of the app's own (ADR-0069); the wizard's window closes without
 //! asking. On the first start, from "Set up…" and
 //! from the UI's "Switch to real mode", it shows the first-run wizard instead (REQ-017 AC5,
 //! ADR-0054, ADR-0057).
@@ -28,7 +28,7 @@ const WINDOW: &str = "main";
 /// The wizard's window. Its page is the app's own, so only it can call the wizard's commands: Tauri
 /// refuses app commands from remote pages such as the backend's UI (ADR-0054).
 const SETUP_WINDOW: &str = "setup";
-/// The window that asks "Hide" or "Quit" when the factory's window closes (AC9, ADR-0068). Its page
+/// The window that asks "Hide" or "Quit" when the factory's window closes (AC9, ADR-0069). Its page
 /// is the app's own too, and only it can call `close_choice`.
 const CLOSE_WINDOW: &str = "close";
 const TRAY: &str = "factory";
@@ -176,7 +176,7 @@ fn open(app: &AppHandle) {
     });
 }
 
-/// The factory's window, without the system's title bar: the UI draws its own (AC10, ADR-0069)
+/// The factory's window, without the system's title bar: the UI draws its own (AC10, ADR-0070)
 /// over `window.factoryDesktop.window`. With a local backend it also gets
 /// `window.factoryDesktop.openSetup()`, and a navigation to the setup address opens the wizard
 /// instead (AC5.6, ADR-0057); a team server is set up on the server, so its window gets neither.
@@ -300,7 +300,7 @@ fn stop(app: &AppHandle) {
 }
 
 /// Closing the factory's window asks "Hide" or "Quit" (AC9) in a small window over it
-/// (`close.html`, ADR-0068); a second close request only brings that window to the front.
+/// (`close.html`, ADR-0069); a second close request only brings that window to the front.
 fn ask_on_close(app: &AppHandle) {
     if let Some(asking) = app.get_webview_window(CLOSE_WINDOW) {
         let _ = asking.unminimize();

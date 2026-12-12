@@ -83,10 +83,10 @@ when they differ (QUAL-008).
 | [ADR-0062](../../adr/0062-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted; the CI change filter is superseded by ADR-0066 | 2026-12-11 |
 | [ADR-0063](../../adr/0063-ci-fix-runs-add-a-commit-to-the-factory-s-own-pull-request.md) | CI fix runs add a commit to the factory's own pull request | Proposed | 2026-12-11 |
 | [ADR-0064](../../adr/0064-demo-mode-keeps-its-own-database.md) | Demo mode keeps its own database | Accepted | 2026-12-11 |
-| [ADR-0065](../../adr/0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Superseded by ADR-0068 | 2026-12-11 |
+| [ADR-0065](../../adr/0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Superseded by ADR-0069 | 2026-12-11 |
 | [ADR-0066](../../adr/0066-ci-runs-each-job-only-for-the-changes-it-checks.md) | CI runs each job only for the changes it checks | Accepted; pushes to main are superseded by ADR-0067 | 2026-12-11 |
 | [ADR-0067](../../adr/0067-main-builds-every-job.md) | Main builds every job | Accepted | 2026-12-12 |
-| [ADR-0068](../../adr/0068-closing-the-window-asks-in-a-small-app-window.md) | Closing the window asks in a small app window | Accepted | 2026-12-12 |
-| [ADR-0069](../../adr/0069-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted | 2026-12-12 |
 | [ADR-0068](../../adr/0068-runs-on-main-are-never-cancelled.md) | Runs on main are never cancelled | Accepted | 2026-12-12 |
+| [ADR-0069](../../adr/0069-closing-the-window-asks-in-a-small-app-window.md) | Closing the window asks in a small app window | Accepted | 2026-12-12 |
+| [ADR-0070](../../adr/0070-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted | 2026-12-12 |
 <!-- END generated: adrLog -->

@@ -1,4 +1,4 @@
-//! Closing the factory's window asks "Hide" or "Quit" (REQ-017 AC9, ADR-0065, ADR-0068). The
+//! Closing the factory's window asks "Hide" or "Quit" (REQ-017 AC9, ADR-0065, ADR-0069). The
 //! question is the app's own page (`dist/close.html`) in a small window; only the choice and what
 //! the page is told live here. `lib.rs` opens the window and acts on the choice.
 

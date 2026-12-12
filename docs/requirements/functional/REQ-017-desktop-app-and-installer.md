@@ -27,8 +27,8 @@ As a developer, I want to install the factory with one installer and open it as 
 6. A tray icon shows whether the backend runs and offers "Open" and "Stop backend". "Stop backend" calls `POST /api/backend/stop` with the token of this start, which answers 202 and, once that answer is sent, stops the backend as on Ctrl+C; any other hosting answers 404.
 7. The app can connect to a team server (REQ-018) by URL instead of a local backend.
 8. Only one backend runs per user, however often the app or the logon task starts it.
-9. Closing the factory's window asks "Hide" or "Quit" (ADR-0065, ADR-0068). "Hide" hides the window: the app stays in the tray (Windows: the notification area) and a local backend keeps running; starting the app again opens the window. "Quit" stops a local backend and exits the app; with a team server (AC7) it only exits the app, as there is no backend to stop. "Cancel", or dismissing the dialog, keeps the window open. The tray's "Quit" does the same as the dialog's. The first-run wizard's window closes without asking.
-10. The factory's window has no system title bar; the UI draws its own (ADR-0069). It carries "Minimize", "Maximize" (or "Restore") and "Close" on every desktop, GNOME included, and no title, since the sidebar's brand names the app. Dragging the bar moves the window, a double click maximizes it, and "Close" asks as in AC9. The app's start page shows the same buttons until the UI loads. In a browser the UI shows no such bar. The backend's UI gets only the window permissions the bar needs, and no app command.
+9. Closing the factory's window asks "Hide" or "Quit" (ADR-0065, ADR-0069). "Hide" hides the window: the app stays in the tray (Windows: the notification area) and a local backend keeps running; starting the app again opens the window. "Quit" stops a local backend and exits the app; with a team server (AC7) it only exits the app, as there is no backend to stop. "Cancel", or dismissing the dialog, keeps the window open. The tray's "Quit" does the same as the dialog's. The first-run wizard's window closes without asking.
+10. The factory's window has no system title bar; the UI draws its own (ADR-0070). It carries "Minimize", "Maximize" (or "Restore") and "Close" on every desktop, GNOME included, and no title, since the sidebar's brand names the app. Dragging the bar moves the window, a double click maximizes it, and "Close" asks as in AC9. The app's start page shows the same buttons until the UI loads. In a browser the UI shows no such bar. The backend's UI gets only the window permissions the bar needs, and no app command.
 
 ### Progress
 
@@ -52,14 +52,14 @@ As a developer, I want to install the factory with one installer and open it as 
   backend" (`POST /api/backend/stop`, `DesktopHosting.feature`) and "Quit"; `desktop.json` with
   `serverUrl` shows a team server. Tried on Ubuntu 24.04 from the .deb under Xvfb; on Windows CI
   builds and tests it.
-- **AC9 is built** (ADR-0065, ADR-0068): closing the factory's window opens a small window of
+- **AC9 is built** (ADR-0065, ADR-0069): closing the factory's window opens a small window of
   the app's own (`desktop/dist/close.html`) with "Hide", "Quit" and "Cancel", each saying what it
   costs; "Quit" there and in the tray stops a local backend and exits. The choice is tested in
   the Rust tests (`closing.rs`); the window events are not
   reachable from Reqnroll, so AC9 has no Gherkin scenario. Tried on Ubuntu 24.04 under Xvfb
   with a stand-in backend (Hide, a second start, Cancel, Quit, a team server, the wizard's
   window); not yet on Windows.
-- **AC10 is built** (ADR-0069): the factory's window is frameless and the UI's `TitleBar`
+- **AC10 is built** (ADR-0070): the factory's window is frameless and the UI's `TitleBar`
   draws "Minimize", "Maximize" and "Close" over `window.factoryDesktop.window`. Tested in
   `FirstRunSetup.feature` (the names both sides use), Vitest (`desktopWindow`) and the Rust tests
   (`frame.rs`); the bar was checked in demo mode with the
