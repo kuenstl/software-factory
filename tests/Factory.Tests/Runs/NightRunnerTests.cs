@@ -329,6 +329,76 @@ public sealed class NightRunnerTests
   private static VerificationResult FailToPass(IReadOnlyList<ScenarioOutcome> before, IReadOnlyList<ScenarioOutcome> after, bool applied = true) =>
     new(applied, new TestResults("dotnet test", 7, 0, 0, ""), after, NoMutationTesting.NotRun, before);
 
+  private static VerificationResult PassToPass(IReadOnlyList<ScenarioOutcome> before, IReadOnlyList<ScenarioOutcome> after, int baseTestsFailed = 0, bool applied = true) =>
+    new(applied, new TestResults("dotnet test", 7, 0, 0, ""), after, NoMutationTesting.NotRun, before, new TestResults("dotnet test", 7, baseTestsFailed, 0, ""));
+
+  [Fact]
+  public void PassToPassProblem_WhenEverythingPassesBeforeAndAfter_ShouldFindNone()
+  {
+    Assert.Null(NightRunner.PassToPassProblem(PassToPass([Outcome("weekday", true), Outcome("weekend", true)], [Outcome("weekday", true), Outcome("weekend", true)])));
+  }
+
+  [Fact]
+  public void PassToPassProblem_WhenAScenarioFailsOnTheBaseCommit_ShouldBlameTheSpec()
+  {
+    var problem = NightRunner.PassToPassProblem(PassToPass([Outcome("weekday", false), Outcome("weekend", true)], [Outcome("weekday", true), Outcome("weekend", true)], baseTestsFailed: 1));
+
+    Assert.Equal(FailureCategory.Spec, problem!.Value.Category);
+    Assert.StartsWith("1 hidden scenarios do not pass on the base commit:", problem.Value.Reason);
+  }
+
+  [Fact]
+  public void PassToPassProblem_WhenAScenarioCannotRunOnTheBaseCommit_ShouldSayWhy()
+  {
+    var problem = NightRunner.PassToPassProblem(PassToPass([Outcome("weekday", false, ran: false)], [Outcome("weekday", false, ran: false)]));
+
+    Assert.Equal(FailureCategory.Spec, problem!.Value.Category);
+    Assert.Contains("(1 could not run there: No binding for the step", problem.Value.Reason);
+  }
+
+  [Fact]
+  public void PassToPassProblem_WhenThePatchsTestsFailOnTheBaseCommit_ShouldSayTheyDoNotPinTodaysBehaviour()
+  {
+    var problem = NightRunner.PassToPassProblem(PassToPass([Outcome("weekday", true)], [Outcome("weekday", true)], baseTestsFailed: 2));
+
+    Assert.Equal(FailureCategory.Prompt, problem!.Value.Category);
+    Assert.Contains("(2 failed): they do not pin today's behaviour", problem.Value.Reason);
+  }
+
+  [Fact]
+  public void PassToPassProblem_WhenAScenarioPassesBeforeAndFailsAfter_ShouldSayTheBehaviourChanged()
+  {
+    var problem = NightRunner.PassToPassProblem(PassToPass([Outcome("weekday", true), Outcome("weekday", true)], [Outcome("weekday", true), Outcome("weekday", false)]));
+
+    Assert.Equal(FailureCategory.Prompt, problem!.Value.Category);
+    Assert.StartsWith("1 hidden scenarios pass on the base commit and fail with the patch: the refactoring changed the behaviour", problem.Value.Reason);
+  }
+
+  [Fact]
+  public void PassToPassProblem_WhenTheOutcomesDoNotLineUp_ShouldCountEveryScenarioThatPassedAsBroken()
+  {
+    var verification = PassToPass([Outcome("weekday", true), Outcome("weekend", true)], [Outcome("weekday", true)]);
+
+    Assert.Equal(2, verification.Broken.Count);
+    Assert.Equal(FailureCategory.Prompt, NightRunner.PassToPassProblem(verification)!.Value.Category);
+  }
+
+  [Fact]
+  public void PassToPassProblem_WhenThePatchDidNotApply_ShouldLeaveItToTheUsualFailure()
+  {
+    Assert.Null(NightRunner.PassToPassProblem(PassToPass([Outcome("weekday", false)], [], applied: false)));
+  }
+
+  [Fact]
+  public void RunReportOf_WhenThePatchChangesNoTestFile_ShouldSaySoInThePassToPassLine()
+  {
+    var run = new Run { Id = 7, TicketKey = "ACME-105", RunType = "refactor", PromptVersion = "v1", Executor = "fake", FactoryConfigCommit = "abc" };
+
+    var report = NightRunner.RunReportOf(run, new RunResult { BaseCommit = "def", ScenariosKept = 3 });
+
+    Assert.Contains("- Pass-to-pass: 3 hidden scenarios passed on def and pass with the patch; the patch changes no test file", report);
+  }
+
   [Fact]
   public void FailToPassProblem_WhenThePatchTurnsEveryReproducingScenarioGreen_ShouldFindNone()
   {

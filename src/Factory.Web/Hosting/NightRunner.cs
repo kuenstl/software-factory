@@ -261,7 +261,7 @@ public sealed class NightRunner(
 
     tracker.Phase(RunProgress.Phases.Verify);
     var verification = await verifier.VerifyAsync(
-      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, hidden, Fresh("verify", run.Id), runType.VerifyFailToPass), ct);
+      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, hidden, Fresh("verify", run.Id), runType.VerifyFailToPass, runType.VerifyPassToPass), ct);
     result.Verified = verification.PatchApplied;
     result.TestsPassed = verification.Tests.Passed;
     result.TestsFailed = verification.Tests.Failed;
@@ -279,10 +279,25 @@ public sealed class NightRunner(
       result.ScenariosReproducing = verification.Reproducing.Count;
     }
 
-    if (runType.VerifyFailToPass && FailToPassProblem(verification) is { } problem)
+    if (runType.VerifyPassToPass)
     {
-      result.Summary += " " + problem.Reason;
-      result.FailureCategory = problem.Category;
+      result.ScenariosKept = (verification.BaseScenarios ?? []).Count(s => s.Passed);
+      result.BaseTestsPassed = verification.BaseTests?.Passed;
+    }
+
+    var problem = runType.VerifyFailToPass ? FailToPassProblem(verification)
+      : runType.VerifyPassToPass ? PassToPassProblem(verification)
+      : null;
+    if (problem is { } found)
+    {
+      result.Summary += " " + found.Reason;
+      result.FailureCategory = found.Category;
+      // When the tests failed on the base commit, their output there is the one that explains the failure.
+      if (verification.BaseTests is { Failed: > 0 } baseTests && verification.NotPassingOnBase.Count == 0)
+      {
+        result.TestOutput = RunResult.TailOf(baseTests.Output);
+      }
+
       await FinishAsync(run.Id, RunStatus.Failed, result, ct);
       return;
     }
@@ -359,6 +374,39 @@ public sealed class NightRunner(
     return still.Count == 0
       ? null
       : ($"{still.Count} of {verification.Reproducing.Count} reproducing hidden scenarios still fail with the patch: the bug is not fixed.", FailureCategory.Prompt);
+  }
+
+  /// <summary>
+  /// Why a refactoring is not proven to keep the behaviour (REQ-022 AC9–AC11, ADR-0087), in this order: a hidden
+  /// scenario does not pass on the base commit (it does not describe today's behaviour, a spec problem); the
+  /// patch's tests fail on the base commit (they do not pin today's behaviour); a scenario that passed on the
+  /// base commit does not pass with the patch (the behaviour changed). Pure.
+  /// </summary>
+  /// <returns><c>null</c> when everything passed before and after, or the patch did not apply (reported as usual).</returns>
+  internal static (string Reason, FailureCategory Category)? PassToPassProblem(VerificationResult verification)
+  {
+    if (!verification.PatchApplied)
+    {
+      return null;
+    }
+
+    var notPassing = verification.NotPassingOnBase;
+    if (notPassing.Count > 0)
+    {
+      var notRun = notPassing.Count(s => !s.Ran);
+      var why = notRun == 0 ? "" : $" ({notRun} could not run there: {string.Join("; ", notPassing.Where(s => !s.Ran).Select(s => s.Message).Distinct())})";
+      return ($"{notPassing.Count} hidden scenarios do not pass on the base commit{why}: a scenario that does not hold today does not describe today's behaviour, so a refactoring cannot keep it.", FailureCategory.Spec);
+    }
+
+    if (verification.BaseTests is { Failed: > 0 } baseTests)
+    {
+      return ($"The patch's tests fail on the base commit without the code change ({baseTests.Failed} failed): they do not pin today's behaviour, so they cannot show it was kept.", FailureCategory.Prompt);
+    }
+
+    var broken = verification.Broken;
+    return broken.Count == 0
+      ? null
+      : ($"{broken.Count} hidden scenarios pass on the base commit and fail with the patch: the refactoring changed the behaviour ({string.Join("; ", broken.Select(s => s.Scenario))}).", FailureCategory.Prompt);
   }
 
   private static async Task<ExecutionResult> ExecuteAsync(IExecutor executor, ContextBundle bundle, WorkspaceInfo workspace, IExecutionProgress tracker, CancellationToken ct)
@@ -451,6 +499,14 @@ public sealed class NightRunner(
     if (result.ScenariosReproducing is { } reproducing)
     {
       text.AppendLine($"- Fail-to-pass: {reproducing} hidden scenarios failed on {result.BaseCommit} and pass with the patch");
+    }
+
+    if (result.ScenariosKept is { } kept)
+    {
+      // The counts come from the test output the agent's code wrote, as above; the exit codes decided (ADR-0018).
+      text.AppendLine(result.BaseTestsPassed is { } passed
+        ? $"- Pass-to-pass: {kept} hidden scenarios and {passed} tests passed on {result.BaseCommit} and pass with the patch"
+        : $"- Pass-to-pass: {kept} hidden scenarios passed on {result.BaseCommit} and pass with the patch; the patch changes no test file");
     }
 
     text.AppendLine($"- Model: {result.Model ?? RuntimeDefaultModel}");
