@@ -16,7 +16,18 @@
   import Icon from '#lib/components/Icon.svelte';
   import IssueKey from '#lib/components/IssueKey.svelte';
   import { checkResultText, refinementLabel, researchNote, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
-  import { type Choice, type RoundPick, askedQuestions, nextUnanswered, questionState, roundAnswer as numberedAnswer, roundPicks, tabFor } from '#lib/round.ts';
+  import {
+    type Choice,
+    type RoundPick,
+    alternativeOf,
+    askedQuestions,
+    nextUnanswered,
+    offeredChoices,
+    questionState,
+    roundAnswer as numberedAnswer,
+    roundPicks,
+    tabFor
+  } from '#lib/round.ts';
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
   import { page } from '$app/state';
@@ -122,7 +133,7 @@
   /** Every question of the round has a choice, and every "Other" has text (REQ-002 AC16). */
   const roundComplete = $derived(
     refinement !== null &&
-      refinement.round.every((_, i) => choices[i] === 'yes' || choices[i] === 'open' || (choices[i] === 'other' && (others[i] ?? '').trim() !== ''))
+      refinement.round.every((_, i) => questionState(choices[i], others[i]) !== 'none')
   );
   const canSendRound = $derived(!busy && grilling && roundComplete);
   const openQuestions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() === '') ?? []);
@@ -477,7 +488,7 @@
   const approval = $derived(approving && refinement !== null ? approvalProgress(refinement, tracker) : null);
 
   /** The round's choices as the numbered lines the API reads; questions left open are left out (REQ-002 AC17). */
-  const roundAnswer = () => numberedAnswer(refinement!.round.length, choices, others);
+  const roundAnswer = () => numberedAnswer(refinement!.round, choices, others);
 
   /** Shows a question of the round and moves the focus to its tab (ARIA tabs pattern). */
   async function showQuestion(i: number, focus = true) {
@@ -511,7 +522,7 @@
     }
   }
 
-  /** The keys 1 to 3 pick an answer of the shown question, as in a terminal (REQ-002 AC16). */
+  /** The keys 1 to 5 pick an answer of the shown question, as in a terminal (REQ-002 AC16, ADR-k2d5). */
   function optionKeydown(event: KeyboardEvent, i: number, offered: Choice[]) {
     const target = event.target as HTMLElement;
     if (busy || target.matches('input:not([type=radio]), textarea') || event.ctrlKey || event.metaKey || event.altKey) {
@@ -730,7 +741,9 @@
     {#each picks as pick, n (n)}
       <li class={pick.picked}>
         <span class="round-pick-head"
-          ><span class="round-title">{pick.title}</span>{#if pick.picked === 'recommendation'}<span class="pick-tag">Recommended</span>{:else if pick.picked === 'own'}<span
+          ><span class="round-title">{pick.title}</span>{#if pick.picked === 'recommendation'}<span class="pick-tag">Recommended</span>{:else if pick.picked === 'alternative'}<span
+              class="pick-tag">Alternative</span
+            >{:else if pick.picked === 'own'}<span
               class="pick-tag">Your answer</span
             >{/if}</span
         >
@@ -933,21 +946,31 @@
           </div>
           <div class="round-panels" id="round">
             {#each refinement.round as q, i (i)}
-              {@const offered = (q.recommendation ? ['yes', 'other', 'open'] : ['other', 'open']) as Choice[]}
+              {@const offered = offeredChoices(q.recommendation !== '', q.alternatives.length)}
               <div class="round-panel" role="tabpanel" tabindex="-1" id="round-panel-{i}" aria-labelledby="round-tab-{i}" hidden={i !== activeTab} onkeydown={(event) => optionKeydown(event, i, offered)}>
                 <fieldset>
                   <!-- The tab names the question and the step counts it; the legend keeps both for screen readers. -->
                   <legend><span class="sr-only">{i + 1} of {refinement.round.length}, {q.title}: </span>{q.question}</legend>
                   <div class="options">
                     {#each offered as option, n (option)}
-                      <!-- The recommendation is the first option itself, not a line above it. -->
+                      {@const alternative = alternativeOf(option)}
+                      <!-- The recommendation is the first option itself, not a line above it; an alternative names its consequence below it (ADR-k2d5). -->
                       <label class="option" class:quiet={option === 'open'} class:recommended={option === 'yes'}
-                        ><input type="radio" name="round-{i}" value={option} checked={choices[i] === option} disabled={busy} onchange={() => chose(i, option)} /><span
-                          class="option-key"
-                          aria-hidden="true">{n + 1}</span
-                        >{#if option === 'yes'}<span class="option-text"><span class="option-tag">Recommended</span> {q.recommendation}</span>{:else}<span class="option-text"
-                            >{option === 'other' ? 'Something else…' : 'Leave open'}</span
-                          >{/if}<Icon name="tick" /></label
+                        ><input
+                          type="radio"
+                          name="round-{i}"
+                          value={option}
+                          checked={choices[i] === option}
+                          disabled={busy}
+                          aria-describedby={alternative === null ? undefined : `consequence-${i}-${alternative}`}
+                          onchange={() => chose(i, option)}
+                        /><span class="option-key" aria-hidden="true">{n + 1}</span
+                        >{#if option === 'yes'}<span class="option-text"><span class="option-tag">Recommended</span> {q.recommendation}</span>{:else if alternative !== null}<span
+                            class="option-text"
+                            >{q.alternatives[alternative].answer}{#if q.alternatives[alternative].consequence}<span class="option-consequence" id="consequence-{i}-{alternative}"
+                                >{q.alternatives[alternative].consequence}</span
+                              >{/if}</span
+                          >{:else}<span class="option-text">{option === 'other' ? 'Something else…' : 'Leave open'}</span>{/if}<Icon name="tick" /></label
                       >
                     {/each}
                   </div>
@@ -964,7 +987,7 @@
           <div class="round-actions">
             <button class="button primary" type="submit" id="send-round" disabled={!canSendRound}>Send answers</button>
             <button class="button quiet" type="button" id="move-on" disabled={busy} onclick={moveOn} aria-describedby="move-on-hint">Move on</button>
-            <p class="hint" id="move-on-hint">Move on leaves them open for the draft. Keys 1–3 pick.</p>
+            <p class="hint" id="move-on-hint">Move on leaves them open for the draft. Keys 1–{offeredChoices(refinement.round[activeTab]?.recommendation !== '', refinement.round[activeTab]?.alternatives.length ?? 0).length} pick.</p>
           </div>
         </form>
       {:else if refinement.state === 'Grilling'}
@@ -1079,6 +1102,7 @@
                 <li>
                   <p><span class="round-title">{q.title}</span>{q.rule ? ` (${q.rule})` : ''}: {q.question}</p>
                   {#if q.recommendation}<p class="hint">Recommended: {q.recommendation}</p>{/if}
+                  {#each q.alternatives as a, n (n)}<p class="hint">Or: {a.answer}{a.consequence ? ` — ${a.consequence}` : ''}</p>{/each}
                   <div class="open-answer">
                     <input id="open-{q.index}" aria-label="Answer to {q.title}" placeholder="Your answer" bind:value={resolutions[q.index]} disabled={busy} />
                     <button class="button quiet" type="button" disabled={busy || !(resolutions[q.index] ?? '').trim()} onclick={() => resolve(q.index, resolutions[q.index])}>
@@ -1089,6 +1113,11 @@
                         Accept recommendation
                       </button>
                     {/if}
+                    {#each q.alternatives as a, n (n)}
+                      <button class="button quiet" type="button" id="alternative-{q.index}-{n}" disabled={busy} onclick={() => resolve(q.index, a.answer)}>
+                        Take “{a.answer}”
+                      </button>
+                    {/each}
                   </div>
                 </li>
               {/each}

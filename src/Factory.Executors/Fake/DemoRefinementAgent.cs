@@ -64,7 +64,9 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
     [("ACME-101", RefinementStep.Rules)] =
     [
       new("Boundaries", "Is 06:00 itself already day, so night runs from 22:00 up to 05:59?", "Yes, 06:00 is day."),
-      new("Weekends", "Does night mode apply on weekends too?", "Yes, every day of the week."),
+      // ADR-k2d5: a real trade-off, so the demo shows an alternative with its consequence.
+      new("Weekends", "Does night mode apply on weekends too?", "Yes, every day of the week.",
+        [new("Only on weekdays", "Weekend nights stay at the day target, so the rules need the day of the week.")]),
     ],
   };
 

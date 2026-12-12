@@ -92,6 +92,43 @@ public sealed class FactoryDbContextTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task Migrate_WhenAClarificationWasStoredBeforeAlternatives_ShouldLoadItWithNone()
+  {
+    await using (var db = NewContext())
+    {
+      var migrator = db.GetService<IMigrator>();
+      await migrator.MigrateAsync("20261212141746_ScenarioOutcomeUnbound");
+      await db.Database.ExecuteSqlRawAsync(
+        "INSERT INTO Refinements (TicketKey, State, Spec, ImpactFiles, Step, Suggestion, CreatedBy, CreatedAt, Answers) " +
+        "VALUES ('ACME-101', 'Grilling', '', '[]', 'Rules', '', 'dev', '2026-12-01 00:00:00+00:00', {0})",
+        ["{\"Idea\":\"Night\",\"RuleIndex\":0,\"Why\":\"Save\",\"Rules\":[],\"Rounds\":1,\"SentBack\":[],\"Feedback\":[],\"Existing\":[],\"Changes\":[]," +
+         "\"Clarifications\":[{\"Step\":\"Rules\",\"Title\":\"A\",\"Question\":\"Q?\",\"Recommendation\":\"Yes\",\"Answer\":\"Yes\"}]," +
+         "\"Round\":[{\"Step\":\"Rules\",\"Title\":\"B\",\"Question\":\"R?\",\"Recommendation\":\"No\",\"Answer\":\"\"}]}"]);
+      await migrator.MigrateAsync();
+    }
+
+    await using var read = NewContext();
+    var answers = (await read.Refinements.SingleAsync()).Answers;
+    Assert.Equal(("A", 0, "B", 0), (answers.Clarifications.Single().Title, answers.Clarifications.Single().Alternatives.Count, answers.Round.Single().Title, answers.Round.Single().Alternatives.Count));
+  }
+
+  [Fact]
+  public async Task Refinement_WhenAQuestionHasAlternatives_ShouldStoreThem()
+  {
+    await using (var db = NewContext())
+    {
+      var refinement = new Refinement { TicketKey = "ACME-101" };
+      refinement.Answers.Round = [new Clarification { Title = "Weekends", Question = "?", Alternatives = [new() { Answer = "Only on weekdays", Consequence = "Weekends stay warm." }] }];
+      db.Refinements.Add(refinement);
+      await db.SaveChangesAsync();
+    }
+
+    await using var read = NewContext();
+    var alternative = (await read.Refinements.SingleAsync()).Answers.Round.Single().Alternatives.Single();
+    Assert.Equal(("Only on weekdays", "Weekends stay warm."), (alternative.Answer, alternative.Consequence));
+  }
+
+  [Fact]
   public async Task Refinement_WhenAScenarioCheckWasStoredBeforeUnboundSteps_ShouldLoadItAsBound()
   {
     await using (var db = NewContext())

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { askedQuestions, nextUnanswered, questionState, roundAnswer, roundPicks, tabFor } from './round.ts';
+import { alternativeOf, askedQuestions, nextUnanswered, offeredChoices, questionState, roundAnswer, roundPicks, sameAnswer, tabFor } from './round.ts';
 
 describe('questionState', () => {
   it.each([
     ['yes', undefined, 'answered'],
     ['other', 'only on weekdays', 'answered'],
     ['other', '  ', 'none'],
+    ['alt-1', undefined, 'answered'],
     ['open', undefined, 'open'],
     [undefined, undefined, 'none']
   ] as const)('reads %s with %s as %s', (choice, other, expected) => {
@@ -27,7 +28,28 @@ describe('nextUnanswered', () => {
 
 describe('roundAnswer', () => {
   it('numbers the answers and leaves open questions out', () => {
-    expect(roundAnswer(3, { 0: 'yes', 1: 'open', 2: 'other' }, { 2: ' only on weekdays ' })).toBe('1. yes\n3. only on weekdays');
+    const three = [{ alternatives: [] }, { alternatives: [] }, { alternatives: [] }];
+    expect(roundAnswer(three, { 0: 'yes', 1: 'open', 2: 'other' }, { 2: ' only on weekdays ' })).toBe('1. yes\n3. only on weekdays');
+  });
+
+  it('roundAnswer_WhenAnAlternativeIsPicked_ShouldSendItsAnswer', () => {
+    const questions = [{ alternatives: [] }, { alternatives: [{ answer: 'Clamp it' }, { answer: 'Only on weekdays' }] }];
+    expect(roundAnswer(questions, { 0: 'yes', 1: 'alt-1' }, {})).toBe('1. yes\n2. Only on weekdays');
+  });
+});
+
+describe('alternatives (ADR-k2d5)', () => {
+  it('offeredChoices_WhenAQuestionHasAlternatives_ShouldPutThemAfterTheRecommendation', () => {
+    expect(offeredChoices(true, 2)).toEqual(['yes', 'alt-0', 'alt-1', 'other', 'open']);
+    expect(offeredChoices(false, 0)).toEqual(['other', 'open']);
+  });
+
+  it('alternativeOf_WhenTheChoiceIsAnAlternative_ShouldGiveItsPosition', () => {
+    expect([alternativeOf('alt-1'), alternativeOf('yes'), alternativeOf(undefined)]).toEqual([1, null, null]);
+  });
+
+  it('sameAnswer_WhenOnlyCaseOrAFullStopDiffers_ShouldMatch', () => {
+    expect([sameAnswer('Only on weekdays', ' only on weekdays. '), sameAnswer('Clamp it', 'Clamp it to 30')]).toEqual([true, false]);
   });
 });
 
@@ -44,12 +66,13 @@ describe('tabFor', () => {
 });
 
 describe('askedQuestions', () => {
-  const turn = 'Before I propose the idea, 2 questions:\n\n1. Early end: Should it end early?\n   Recommended: Yes. It runs 30 minutes.\n2. Next day: Is it over?';
+  const turn =
+    'Before I propose the idea, 2 questions:\n\n1. Early end: Should it end early?\n   Recommended: Yes. It runs 30 minutes.\n   Or: No — It always runs 30 minutes.\n2. Next day: Is it over?';
 
-  it('askedQuestions_WhenTheTurnIsARound_ShouldReadTitlesAndRecommendations', () => {
+  it('askedQuestions_WhenTheTurnIsARound_ShouldReadTitlesRecommendationsAndAlternatives', () => {
     expect(askedQuestions(turn)).toEqual([
-      { title: 'Early end', recommendation: 'Yes. It runs 30 minutes.' },
-      { title: 'Next day', recommendation: '' }
+      { title: 'Early end', recommendation: 'Yes. It runs 30 minutes.', alternatives: ['No'] },
+      { title: 'Next day', recommendation: '', alternatives: [] }
     ]);
   });
 
@@ -60,10 +83,14 @@ describe('askedQuestions', () => {
 
 describe('roundPicks', () => {
   const questions = [
-    { title: 'Early end', recommendation: 'Yes. It runs 30 minutes.' },
-    { title: 'Above 30 °C', recommendation: 'Yes.' },
-    { title: 'Next day', recommendation: 'Yes.' }
+    { title: 'Early end', recommendation: 'Yes. It runs 30 minutes.', alternatives: [] },
+    { title: 'Above 30 °C', recommendation: 'Yes.', alternatives: [] },
+    { title: 'Next day', recommendation: 'Yes.', alternatives: ['Only on weekdays'] }
   ];
+
+  it('roundPicks_WhenAnAlternativeWasPicked_ShouldMarkItAsAnAlternative', () => {
+    expect(roundPicks('3. only on weekdays', questions)?.[2]).toEqual({ title: 'Next day', picked: 'alternative', text: 'Only on weekdays' });
+  });
 
   it('roundPicks_WhenTheAnswerIsNumbered_ShouldNameEachQuestionAndItsPick', () => {
     expect(roundPicks('1. yes\n2. Lower it to 30 °C', questions)).toEqual([

@@ -70,12 +70,16 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
       await expect(sendRound).toBeEnabled();
       await page.getByRole('tab', { name: /Weekends/ }).click();
       const weekends = page.getByRole('tabpanel').getByRole('group', { name: /Weekends/ });
+      // A real trade-off offers an alternative after the recommendation, its consequence below it (ADR-k2d5).
+      const alternative = weekends.getByRole('radio', { name: /^Only on weekdays/ });
+      await expect(alternative).toHaveAccessibleDescription(/Weekend nights stay at the day target/);
+      await expect(weekends.locator('.option-key')).toHaveText(['1', '2', '3', '4']);
       await weekends.getByRole('radio', { name: 'Something else…' }).check();
       await expect(page.locator('.other-answer')).toBeFocused();
       await expect(sendRound).toBeDisabled();
-      // The keys pick an answer as in the Copilot CLI: 3 is Leave open.
+      // The keys pick an answer as in the Copilot CLI: after the recommendation and the alternative, 4 is Leave open.
       await weekends.getByRole('radio', { name: 'Something else…' }).focus();
-      await page.keyboard.press('3');
+      await page.keyboard.press('4');
       await expect(weekends.getByRole('radio', { name: 'Leave open' })).toBeChecked();
       await expect(page.getByRole('tab', { name: /Weekends.*left open/ })).toBeVisible();
       await expect(sendRound).toBeEnabled();
