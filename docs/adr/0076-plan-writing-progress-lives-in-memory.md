@@ -1,4 +1,4 @@
-# ADR-0072: Plan writing progress lives in memory
+# ADR-0076: Plan writing progress lives in memory
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
