@@ -60,7 +60,7 @@ when they differ (QUAL-008).
 | [ADR-0039](../../adr/0039-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted | 2026-12-09 |
 | [ADR-0040](../../adr/0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted; the impact files from refinement superseded by ADR-0048; starting runs by hand superseded by ADR-0051 | 2026-12-09 |
 | [ADR-0041](../../adr/0041-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted | 2026-12-09 |
-| [ADR-0042](../../adr/0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted | 2026-12-09 |
+| [ADR-0042](../../adr/0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted; the concurrency rule is superseded by ADR-0068 | 2026-12-09 |
 | [ADR-0043](../../adr/0043-metrics-page-replaces-the-morning-report.md) | A metrics page and a list of the latest runs replace the morning report | Accepted | 2026-12-10 |
 | [ADR-0044](../../adr/0044-grilling-rounds-inside-the-refinement-steps.md) | Grilling in rounds inside the refinement steps, decisions and open questions in the spec | Accepted | 2026-12-10 |
 | [ADR-0045](../../adr/0045-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted; reading PDF and Word files added by ADR-0046; the start form of a new feature superseded by ADR-0058 | 2026-12-10 |
@@ -88,4 +88,5 @@ when they differ (QUAL-008).
 | [ADR-0067](../../adr/0067-main-builds-every-job.md) | Main builds every job | Accepted | 2026-12-12 |
 | [ADR-0068](../../adr/0068-closing-the-window-asks-in-a-small-app-window.md) | Closing the window asks in a small app window | Accepted | 2026-12-12 |
 | [ADR-0069](../../adr/0069-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted | 2026-12-12 |
+| [ADR-0068](../../adr/0068-runs-on-main-are-never-cancelled.md) | Runs on main are never cancelled | Accepted | 2026-12-12 |
 <!-- END generated: adrLog -->
