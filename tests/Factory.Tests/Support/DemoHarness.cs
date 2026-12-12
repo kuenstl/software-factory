@@ -48,7 +48,7 @@ public sealed class DemoHarness : IDisposable
         (refinement, _) = await refinements.ReplyAsync(refinement.Id, refinement.Suggestion);
       }
 
-      await refinements.ApproveAsync(refinement.Id, User);
+      await refinements.CheckAndApproveAsync(refinement.Id, User);
     }
   }
 

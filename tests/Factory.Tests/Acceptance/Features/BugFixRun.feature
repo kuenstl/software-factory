@@ -29,6 +29,7 @@ Feature: Bug-fix runs
     And I accept every proposal until the examples of the first rule
     And I answer "Given no heating hours are recorded, when the energy screen opens, then the average of the last week is 0 hours\nGiven the history is empty, when the energy screen opens, then the screen shows 0 h"
     And I accept every proposal until the draft is ready
+    And I check the draft against today's code
     And I approve the draft
     And I write and approve the plan of ACME-107
     And I start ACME-107 with fix-bug v1

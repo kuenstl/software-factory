@@ -109,8 +109,8 @@ So for a ticket that adds behaviour (say, a Boost button), commit this to the ba
    public void WhenBoostIsPressed() => _thermostat.Boost(_time);
    ```
 
-Then run **Check against today's code** on the draft. Each scenario should say "fails today". A
-step still listed as "a step has no binding" blocks approval (ADR-0081).
+Then run **Check against today's code** on the draft. Approval needs it (ADR-k99k). Each scenario
+should say "fails today". A step still listed as "a step has no binding" blocks approval (ADR-0081).
 
 ## 4. Tell the factory where they are
 

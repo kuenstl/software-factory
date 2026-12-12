@@ -304,7 +304,7 @@ public sealed class RefinementContextServiceTests : IDisposable
   {
     var draft = await DraftAsync(Service, await Service.StartAsync("ACME-101", DemoHarness.User));
     await Service.AddJiraContextAsync(draft.Id, "ACME-103", DemoHarness.User);
-    await Service.ApproveAsync(draft.Id, DemoHarness.User);
+    await Service.CheckAndApproveAsync(draft.Id, DemoHarness.User);
 
     await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.RemoveContextAsync(draft.Id, ContextKind.JiraIssue, "ACME-103", DemoHarness.User));
     await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.AddJiraContextAsync(draft.Id, "ACME-102", DemoHarness.User));

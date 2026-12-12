@@ -91,7 +91,7 @@ public sealed class NightRunnerTests
       (refinement, _) = await refinements.ReplyAsync(refinement.Id, refinement.Suggestion);
     }
 
-    await refinements.ApproveAsync(refinement.Id, "dev");
+    await refinements.CheckAndApproveAsync(refinement.Id, "dev");
     await PlanSteps.ApprovePlanAsync(app.Services, "ACME-101");
     var planning = app.Services.GetRequiredService<RunPlanningService>();
     await planning.PlanAsync(new PlanRequest(["ACME-101"], "implement-ticket", ["v2"], FakeExecutor.ExecutorName, await planning.TonightAsync(), "dev", app.Time.GetUtcNow()));
@@ -110,7 +110,7 @@ public sealed class NightRunnerTests
       (refinement, _) = await refinements.ReplyAsync(refinement.Id, refinement.Suggestion);
     }
 
-    await refinements.ApproveAsync(refinement.Id, "dev");
+    await refinements.CheckAndApproveAsync(refinement.Id, "dev");
     await PlanSteps.ApprovePlanAsync(app.Services, "ACME-101");
     var planning = app.Services.GetRequiredService<RunPlanningService>();
     await planning.PlanAsync(new PlanRequest(["ACME-101"], "implement-ticket", ["v2"], FakeExecutor.ExecutorName, await planning.TonightAsync(), "dev", app.Time.GetUtcNow()));

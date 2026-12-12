@@ -1,6 +1,6 @@
 # ADR-0081: A hidden scenario with an unbound step blocks approval once checked
 
-- **Status:** Proposed
+- **Status:** Proposed; "not running the check still blocks nothing" superseded by ADR-k99k
 - **Date:** 2026-12-12
 - **Requirements:** REQ-002, REQ-013
 

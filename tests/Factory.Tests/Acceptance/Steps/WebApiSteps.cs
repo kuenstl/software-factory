@@ -60,6 +60,10 @@ public sealed class WebApiSteps(DemoContext demo)
     }
   }
 
+  [When("the client checks the draft against today's code through the API")]
+  public async Task WhenTheClientChecksTheDraft() =>
+    _refinement = await WriteAsync<RefinementDto>(HttpMethod.Post, $"/api/refinements/{_refinement!.Id}/scenario-check", null);
+
   [When("the client approves the draft through the API")]
   public async Task WhenTheClientApproves() =>
     _refinement = await WriteAsync<RefinementDto>(HttpMethod.Post, $"/api/refinements/{_refinement!.Id}/approve", null);

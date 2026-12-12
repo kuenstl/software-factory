@@ -13,6 +13,7 @@ Feature: Web API
     Given the factory runs in demo mode
     When the client starts refining ACME-101 through the API
     And the client accepts every proposal through the API until the draft is ready
+    And the client checks the draft against today's code through the API
     And the client approves the draft through the API
     Then the refinement of ACME-101 is "Approved" by "demo.developer"
     And Jira has 2 sub-tasks under ACME-101

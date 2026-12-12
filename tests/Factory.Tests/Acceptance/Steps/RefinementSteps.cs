@@ -221,6 +221,10 @@ public sealed partial class RefinementSteps(DemoContext demo)
   [When("I check the draft against today's code")]
   public async Task WhenICheckAgainstTodaysCode() => _refinement = await Service.CheckScenariosAsync(_refinement!.Id, User);
 
+  [When("I show the hidden example of the first rule")]
+  public async Task WhenIShowTheHiddenExampleOfTheFirstRule() =>
+    _refinement = await Service.SetHiddenAsync(_refinement!.Id, 0, _refinement.Answers.Rules[0].Hidden[0], hidden: false);
+
   [When("I mark the draft as a refactoring")]
   public async Task WhenIMarkTheDraftAsARefactoring() =>
     _refinement = await Service.UpdateDraftAsync(_refinement!.Id, _refinement.Spec, _refinement.SubTasks, refactoring: true);

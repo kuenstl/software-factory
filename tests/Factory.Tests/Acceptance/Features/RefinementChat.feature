@@ -15,7 +15,9 @@ Feature: Refinement chat
     When I start refining ACME-101
     And I accept every proposal until the draft is ready
     Then the draft has a spec, 2 visible and 2 hidden feature files and 2 sub-tasks
-    And the Definition of Ready holds
+    And approving is refused because "The hidden scenarios are checked against today's code" is missing
+    When I check the draft against today's code
+    Then the Definition of Ready holds
     When I approve the draft
     Then Jira has a comment on ACME-101 with the spec and the sub-tasks
     And the comment contains no hidden scenario
@@ -55,7 +57,7 @@ Feature: Refinement chat
     And Jira has no new comment on ACME-101
 
   Scenario: The check against today's code lists what already holds and lets a real change through
-    Given the factory runs in demo mode
+    Given the factory runs in demo mode with the real check against today's code
     When I start refining ACME-101
     And I accept every proposal until the draft is ready
     And I check the draft against today's code
@@ -64,7 +66,7 @@ Feature: Refinement chat
     And the audit log records the scenario check by "demo.developer"
 
   Scenario: A draft whose scenarios all pass today is approved only as a refactoring
-    Given the factory runs in demo mode
+    Given the factory runs in demo mode with the real check against today's code
     When I start refining ACME-105
     And I accept every proposal until the draft is ready
     And I check the draft against today's code
@@ -73,7 +75,7 @@ Feature: Refinement chat
     Then the Definition of Ready holds
 
   Scenario: A checked draft whose hidden scenario has a step without a binding is not approved
-    Given the factory runs in demo mode
+    Given the factory runs in demo mode with the real check against today's code
     When I start refining ACME-104
     And I accept every proposal until the examples of the first rule
     And I answer "Given firmware 2.5.1 is installed, when the status screen opens, then it shows \"2.5.1\"\nGiven firmware 3.0.0 is installed, when the status screen opens, then it shows \"3.0.0\""
@@ -82,10 +84,23 @@ Feature: Refinement chat
     Then the check lists every hidden scenario as unbound
     And approving is refused because "Every hidden scenario step has a binding" is missing
 
+  # ADR-k99k: without a check the draft is not ready; a changed draft needs a new check.
+  Scenario: A draft is approved only after a check of its current hidden scenarios
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the draft is ready
+    Then approving is refused because "The hidden scenarios are checked against today's code" is missing
+    When I check the draft against today's code
+    Then the Definition of Ready holds
+    When I show the hidden example of the first rule
+    Then approving is refused because "The hidden scenarios are checked against today's code" is missing
+    And Jira has no new comment on ACME-101
+
   Scenario: A draft is not sent back without a reason
     Given the factory runs in demo mode
     When I start refining ACME-101
     And I accept every proposal until the draft is ready
+    And I check the draft against today's code
     Then sending the draft back without a reason is refused
     And the draft is still ready to approve
 
@@ -129,7 +144,8 @@ Feature: Refinement chat
     And approving is refused because "Every open question is answered" is missing
     When I accept the recommendation of every open question
     Then the spec lists the answers under "Decisions"
-    And the Definition of Ready holds
+    When I check the draft against today's code
+    Then the Definition of Ready holds
 
   # AC23 (ADR-0053): the agent writes the rules and examples; the developer gives input, not specs.
   Scenario: The agent writes the rules and takes changes said in plain words

@@ -96,7 +96,9 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   }
 
   expect(grilled).toBe(true);
-  await expect(page.locator('#ready li')).toHaveCount(6);
+  // Six checks, and the check against today's code that approval needs (ADR-k99k).
+  await expect(page.locator('#ready li')).toHaveCount(7);
+  await expect(page.locator('#ready')).toContainText("The hidden scenarios are checked against today's code");
   // REQ-038: the rules in EARS, the examples split, the feature files highlighted.
   await expect(page.locator('#rules > ol > li')).toHaveCount(2);
   await expect(page.locator('#rule-0 .rule-head')).toContainText('EARS, state-driven');
@@ -120,6 +122,11 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   // Neither the spec nor the sub-tasks are repeated: each sub-task is its rule, and the approval bar counts them (REQ-002 AC9, AC30).
   await expect(page.locator('#spec, #spec-text, #edit-spec, #subtasks')).toHaveCount(0);
   await expect(page.locator('#approval-summary')).toContainText('Creates 2 sub-tasks in Jira, one per rule');
+  // Approval needs a check of the hidden scenarios against today's code (ADR-k99k).
+  await expect(approve).toBeDisabled();
+  await page.locator('#check-scenarios').click();
+  await expect(page.locator('#scenario-check li')).not.toHaveCount(0, { timeout: 120_000 });
+  await expect(approve).toBeEnabled();
   // While the approval writes to the tracker, the draft says how far it got (REQ-002 AC27).
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));

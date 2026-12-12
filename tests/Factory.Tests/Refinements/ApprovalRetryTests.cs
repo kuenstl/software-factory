@@ -37,6 +37,8 @@ public sealed class ApprovalRetryTests
       (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
     }
 
+    // Approval needs a check against today's code (ADR-k99k).
+    refinement = await service.CheckScenariosAsync(refinement.Id, "dev");
     return (app, service, refinement);
   }
 

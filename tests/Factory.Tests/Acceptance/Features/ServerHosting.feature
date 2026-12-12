@@ -22,6 +22,7 @@ Feature: Server hosting
     And "CORP\alice" in "CORP\Factory-Users" is signed in with Windows
     When the client starts refining ACME-101 through the API
     And the client accepts every proposal through the API until the draft is ready
+    And the client checks the draft against today's code through the API
     And the client approves the draft through the API
     Then the refinement of ACME-101 is "Approved" by "CORP\alice"
     And every audit entry of ACME-101 names "CORP\alice"

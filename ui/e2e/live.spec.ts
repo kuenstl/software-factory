@@ -50,12 +50,18 @@ test('Navigation_WhenARefinementIsApprovedElsewhere_ShouldUpdateTheCounts', asyn
     id: number;
     step: string;
     suggestion: string;
+    spec: string;
+    subTasks: { summary: string; description: string }[];
   };
   let current = refinement;
   while (current.step !== 'Done') {
     const reply = await page.request.post(`/api/refinements/${current.id}/reply`, { headers: write, data: { answer: current.suggestion } });
     current = (await reply.json()).refinement;
   }
+  // ACME-105 keeps its behaviour: a refactoring, checked against today's code before approval (ADR-k99k).
+  const draft = { spec: current.spec, subTasks: current.subTasks.map((t) => ({ summary: t.summary, description: t.description })), refactoring: true };
+  expect((await page.request.put(`/api/refinements/${current.id}/draft`, { headers: write, data: draft })).ok()).toBe(true);
+  expect((await page.request.post(`/api/refinements/${current.id}/scenario-check`, { headers: write, timeout: 120_000 })).ok()).toBe(true);
   expect((await page.request.post(`/api/refinements/${current.id}/approve`, { headers: write })).ok()).toBe(true);
 
   await expect(plan).toHaveText(String(before + 1));

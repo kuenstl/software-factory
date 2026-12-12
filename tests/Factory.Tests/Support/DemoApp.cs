@@ -1,4 +1,5 @@
 using Factory.Core.Review;
+using Factory.Core.Verification;
 using Factory.Executors.Fake;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Negotiate;
@@ -48,6 +49,12 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   /// <summary>Every request a reviewer session got, to check what the reviewer saw (REQ-007 AC10).</summary>
   public System.Collections.Concurrent.ConcurrentQueue<HunkReviewRequest> ReviewerRequests { get; } = new();
 
+  /// <summary>
+  /// Runs the check against today's code for real, on the demo repository's Reqnroll tests. Otherwise every hidden
+  /// scenario fails at once (<see cref="FailingScenarioBaseline"/>).
+  /// </summary>
+  public bool RealScenarioCheck { get; init; }
+
   /// <summary>Last changes to the services, e.g. a connector that fails on purpose.</summary>
   public Action<IServiceCollection>? ExtraServices { get; init; }
 
@@ -63,6 +70,10 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     {
       services.AddSingleton<TimeProvider>(Time);
       services.AddSingleton<IHunkReviewer>(new RecordingHunkReviewer(new DemoHunkReviewer(), ReviewerRequests));
+      if (!RealScenarioCheck)
+      {
+        services.AddSingleton<IScenarioBaseline, FailingScenarioBaseline>();
+      }
       if (ServerGroup is not null)
       {
         services.AddAuthentication(TestWindowsSignIn.SchemeName)

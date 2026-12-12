@@ -7,6 +7,7 @@ Feature: Audit log
     Given the factory runs in demo mode
     When the client starts refining ACME-101 through the API
     And the client accepts every proposal through the API until the draft is ready
+    And the client checks the draft against today's code through the API
     And the client approves the draft through the API
     Then the audit log lists "refinement.approve" before "jira.comment" before "refinement.start" before "tickets.sync"
     And every audit entry names who, what, on what and when

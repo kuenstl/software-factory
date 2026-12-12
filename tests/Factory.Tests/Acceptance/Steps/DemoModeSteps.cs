@@ -28,6 +28,9 @@ public sealed class DemoModeSteps(DemoContext demo)
   [Given("the factory runs in demo mode")]
   public void GivenTheFactoryRunsInDemoMode() => demo.App = new DemoApp();
 
+  [Given("the factory runs in demo mode with the real check against today's code")]
+  public void GivenDemoModeWithTheRealCheck() => demo.App = new DemoApp { RealScenarioCheck = true };
+
   [Given("the factory runs in demo mode with a broken factory configuration")]
   public void GivenDemoModeWithABrokenConfiguration()
   {

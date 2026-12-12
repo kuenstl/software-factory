@@ -15,6 +15,7 @@ public static class ScenarioChecks
   public const string SomeScenarioFails = "A hidden scenario fails on today's code";
   public const string EveryScenarioPasses = "Every hidden scenario passes on today's code";
   public const string EveryStepBound = "Every hidden scenario step has a binding";
+  public const string Checked = "The hidden scenarios are checked against today's code";
 
   /// <summary>Identifies a set of hidden scenarios by their file names and contents.</summary>
   public static string Hash(IEnumerable<FeatureFile> scenarios)
@@ -27,12 +28,15 @@ public static class ScenarioChecks
   public static ScenarioCheck? Current(Domain.Refinement refinement) =>
     refinement.ScenarioCheck is { } check && check.ScenariosHash == Hash(refinement.HiddenScenarios) ? check : null;
 
-  /// <summary>The ready checks a current check adds to the Definition of Ready; none without one.</summary>
+  /// <summary>
+  /// The ready checks the check against today's code adds to the Definition of Ready. Without a current check, a
+  /// draft with hidden scenarios is not ready: "<see cref="Checked"/>" is not met (ADR-k99k).
+  /// </summary>
   public static IReadOnlyList<ReadyCheck> Ready(Domain.Refinement refinement)
   {
     if (Current(refinement) is not { } check)
     {
-      return [];
+      return refinement.HiddenScenarios.Count > 0 ? [new ReadyCheck(Checked, false)] : [];
     }
 
     return
