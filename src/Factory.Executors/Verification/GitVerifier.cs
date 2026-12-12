@@ -11,7 +11,7 @@ namespace Factory.Executors.Verification;
 /// With <see cref="VerificationRequest.FailToPass"/> the hidden scenarios run on the
 /// unpatched checkout first (REQ-027): a bug fix must turn at least one of them from red to green.
 /// With <see cref="VerificationRequest.PassToPass"/> they run there too, and so does the test command with only
-/// the patch's test files applied (REQ-022, ADR-0086): a refactoring's tests must hold on the old code.
+/// the patch's test files applied (REQ-022, ADR-0087): a refactoring's tests must hold on the old code.
 /// </summary>
 public sealed class GitVerifier(IScenarioRunner scenarios, IMutationTester mutation, TimeSpan testTimeout) : IVerifier
 {

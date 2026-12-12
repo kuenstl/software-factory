@@ -377,7 +377,7 @@ public sealed class NightRunner(
   }
 
   /// <summary>
-  /// Why a refactoring is not proven to keep the behaviour (REQ-022 AC9–AC11, ADR-0086), in this order: a hidden
+  /// Why a refactoring is not proven to keep the behaviour (REQ-022 AC9–AC11, ADR-0087), in this order: a hidden
   /// scenario does not pass on the base commit (it does not describe today's behaviour, a spec problem); the
   /// patch's tests fail on the base commit (they do not pin today's behaviour); a scenario that passed on the
   /// base commit does not pass with the patch (the behaviour changed). Pure.
