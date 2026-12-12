@@ -82,4 +82,5 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0068](0068-runs-on-main-are-never-cancelled.md) | Runs on main are never cancelled | Accepted |
 | [ADR-0069](0069-closing-the-window-asks-in-a-small-app-window.md) | Closing the window asks in a small app window | Accepted |
 | [ADR-0070](0070-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted |
+| [ADR-0071](0071-real-mode-moves-the-demo-s-old-database-aside.md) | Real mode moves the demo's old database aside | Accepted |
 <!-- END generated: adrIndex -->

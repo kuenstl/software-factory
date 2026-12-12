@@ -1,4 +1,5 @@
 using Factory.Core;
+using Factory.Core.Audit;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -21,6 +22,13 @@ public static class FactoryStartup
     await using (var db = await contexts.CreateDbContextAsync())
     {
       await db.Database.MigrateAsync();
+    }
+
+    if (app.Services.GetRequiredService<LegacyDemoMove>().MovedTo is { } movedTo)
+    {
+      app.Logger.LogWarning("The demo's data from before ADR-0064 was in the real-mode database; it was moved to {File}", movedTo);
+      await app.Services.GetRequiredService<IAuditLog>().RecordAsync(
+        SystemActor, LegacyDemoDatabase.AuditAction, "factory.db", $"The demo's tickets, runs and audit entries moved to {movedTo}; real mode starts with an empty database");
     }
 
     var sync = app.Services.GetRequiredService<TicketSync>();
