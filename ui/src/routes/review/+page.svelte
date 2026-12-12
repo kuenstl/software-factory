@@ -15,6 +15,8 @@
   import { compareRuns, folderTree, foldableRepeats, groupByTicket, repeats, splitPath, type TicketGroup } from '#lib/review-groups.ts';
   import { browserStore, loadLayout, loadMarks, saveLayout, saveMarks, type Layout } from '#lib/review-marks.ts';
   import { chosenPullRequest, pullRequestHref } from '#lib/review-select.ts';
+  import { fixOffer } from '#lib/review-fix.ts';
+  import { NO_NOTE, noteLabel, notesFor } from '#lib/review-notes.ts';
   import type { BoardEntry, Finding } from '#lib/types.ts';
   import type { PageData } from './$types';
 
@@ -49,6 +51,8 @@
   const decide = (finding: Finding, accept: boolean) => write(() => send('POST', `/review/findings/${finding.id}/decision`, { accept }));
   const post = (pullRequest: number) => write(() => send('POST', `/review/pull-requests/${pullRequest}/post`));
   const runReview = (pullRequest: number) => write(() => send('POST', `/review/pull-requests/${pullRequest}/review`));
+  /** A review fix run for the accepted findings (REQ-nj7d AC2). */
+  const fix = (pullRequest: number) => write(() => send('POST', `/review/pull-requests/${pullRequest}/fix`));
 
   // ---- Kept in the browser (REQ-026 AC2, AC6) ----
 
@@ -438,6 +442,17 @@
                 Viewed
               </label>
             </div>
+            <!-- REQ-4gb8 AC3: why the agent changed the file, in its own words: untrusted text, shown as text only. -->
+            {#if entry.changeNotes}
+              {@const notes = notesFor(entry, file.path)}
+              <div class="agent-notes">
+                {#each notes as note, i (i)}
+                  <p class="agent-note"><span class="agent-note-label">{noteLabel(note)}</span> {note.why}</p>
+                {:else}
+                  <p class="agent-note none">{NO_NOTE}</p>
+                {/each}
+              </div>
+            {/if}
             {#if !viewed}
               {#each file.hunks as index (index)}
                 {@const hunk = hunks[index]}
@@ -505,16 +520,35 @@
       {/if}
 
       <!-- REQ-026 AC12: posting comes after the decisions and stays in view once something is accepted. -->
-      <div class="post-bar" class:ready={accepted > 0}>
-        {#if accepted > 0}
-          <span>{plural(accepted, 'accepted finding')} ready{open > 0 ? `, ${open} still open` : ''}</span>
-          <button class="button primary" id="post-{id}" disabled={busy} onclick={() => post(id)}>Post {plural(accepted, 'accepted finding')} to the pull request</button>
-        {:else if open > 0}
-          <span>No finding accepted yet: {plural(open, 'open finding')} to decide. Accepted findings are posted from here.</span>
-        {:else if entry.findings.length > 0}
-          <span>Nothing to post: every finding is decided.</span>
-        {:else}
-          <span>Nothing to post: the reviewers agreed on no finding.</span>
+      <!-- REQ-nj7d AC2, AC7: the factory can fix the accepted findings on the same pull request instead. -->
+      {@const offer = fixOffer(entry)}
+      <div class="post-bar" class:ready={accepted > 0 || offer.button !== null}>
+        <span class="post-status">
+          {#if accepted > 0}
+            {plural(accepted, 'accepted finding')} ready{open > 0 ? `, ${open} still open` : ''}.
+          {:else if offer.button}
+            {plural(entry.fix?.leftToFix ?? 0, 'posted finding')} not fixed yet.
+          {:else if open > 0}
+            No finding accepted yet: {plural(open, 'open finding')} to decide. Accepted findings are posted or fixed from here.
+          {:else if entry.findings.length > 0}
+            Nothing to post: every finding is decided.
+          {:else}
+            Nothing to post: the reviewers agreed on no finding.
+          {/if}
+          {#if offer.latest}
+            <span class="fix-run">Review fix <a href={pageHref(`implementation/${offer.latest.runId}`, base())}>run {offer.latest.runId}</a>: {offer.latest.state}.</span>
+          {/if}
+          {#if offer.button && offer.refusal}<span class="muted">{offer.refusal}.</span>{/if}
+        </span>
+        {#if offer.button || accepted > 0}
+          <span class="post-actions">
+            {#if offer.button}
+              <button class="button" id="fix-{id}" disabled={busy || !offer.enabled} title="One run addresses the findings and adds a commit to this pull request" onclick={() => fix(id)}>{offer.button}</button>
+            {/if}
+            {#if accepted > 0}
+              <button class="button primary" id="post-{id}" disabled={busy} onclick={() => post(id)}>Post {plural(accepted, 'accepted finding')} to the pull request</button>
+            {/if}
+          </span>
         {/if}
       </div>
     {:else}

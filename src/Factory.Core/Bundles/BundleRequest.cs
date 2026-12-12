@@ -14,6 +14,7 @@ namespace Factory.Core.Bundles;
 /// <param name="Plan">The approved plan as Markdown (REQ-034 AC9); empty for a run without one.</param>
 /// <param name="RunHistory">The <c>{{runHistory}}</c> of a factory retrospective (REQ-029); empty for other runs.</param>
 /// <param name="Features">The visible feature files of the approved refinement (REQ-038), written to <c>features/</c>; never a hidden one.</param>
+/// <param name="Fix">What a review fix run gets on top (REQ-nj7d); <c>null</c> for every other run.</param>
 public sealed record BundleRequest(
   int RunId,
   Ticket Ticket,
@@ -23,4 +24,11 @@ public sealed record BundleRequest(
   string? PromptVersion = null,
   string RunHistory = "",
   string Plan = "",
-  IReadOnlyList<FeatureFile>? Features = null);
+  IReadOnlyList<FeatureFile>? Features = null,
+  ReviewFixInput? Fix = null);
+
+/// <summary>The pull request a review fix run changes and the accepted findings it addresses (REQ-nj7d AC3).</summary>
+/// <param name="PullRequestId">The pull request.</param>
+/// <param name="Diff">The pull request's diff against its base.</param>
+/// <param name="Findings">The findings as Markdown, one bullet each.</param>
+public sealed record ReviewFixInput(int PullRequestId, string Diff, string Findings);

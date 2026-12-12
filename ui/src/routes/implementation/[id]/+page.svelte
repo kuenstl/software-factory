@@ -80,6 +80,13 @@
     <a class="key" href={pageHref(`refinement/${run.ticketKey}`, base())}>{run.ticketKey}</a>
     · {run.runType} · <span class="mono">{run.promptVersion}</span> · {run.executor}.
   </p>
+  {#if run.fixOfRunId}
+    <!-- REQ-nj7d AC7: a review fix adds a commit to the pull request of the run it fixes. -->
+    <p class="lead" id="fix-of">
+      A review fix: it addresses the accepted findings on the pull request of
+      <a href={pageHref(`implementation/${run.fixOfRunId}`, base())}>run {run.fixOfRunId}</a> and adds one commit to its branch.
+    </p>
+  {/if}
 </header>
 
 {#if !detail.ended && progress}

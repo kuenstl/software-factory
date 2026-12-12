@@ -107,7 +107,7 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
 
     Assert.True(health.ConfigValid);
     Assert.Empty(health.ConfigProblems);
-    Assert.Equal(["implement-ticket", "add-tests", "fix-flaky-test", "refactor", "tech-debt-scan", "fix-bug", "triage", "factory-retrospective"], health.RunTypes);
+    Assert.Equal(["implement-ticket", "add-tests", "fix-flaky-test", "refactor", "tech-debt-scan", "fix-bug", "triage", "factory-retrospective", "fix-review"], health.RunTypes);
   }
 
   [Fact]

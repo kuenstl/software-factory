@@ -32,6 +32,13 @@ and "Bearer Auth example for HTTP Git operations: `git clone -c http.extraHeader
   `git apply --index`, `git commit`, `git push --force-with-lease=refs/heads/<branch>: <url> HEAD:refs/heads/<branch>`.
   An empty lease value means "the branch must not exist": an existing branch is refused (`stale info`), never overwritten.
 - Tried locally with git 2.43 against a bare repository; requires git on the orchestrator VM.
+- A review fix adds one commit to an existing branch (`PushCommitAsync`, REQ-nj7d, ADR-wkm7):
+  `git fetch --depth=1 <url> refs/heads/<branch>`, `git rev-parse FETCH_HEAD` must equal the head
+  the fix started from, then `git checkout FETCH_HEAD`, `git apply --index`, `git commit`, and a
+  plain `git push --porcelain --no-verify <url> HEAD:refs/heads/<branch>` without any force or lease:
+  git's documented default refuses a non-fast-forward update ("rejected … (non-fast-forward)" /
+  "fetch first"), so a branch that moved between the fetch and the push is never overwritten.
+  Tried locally with git 2.43 against a bare repository (`GitCliPusherTests`).
 - The project key is lower-cased in the clone URL, as in the documentation's example.
 
 ## Keeping the source mirror (git over HTTPS, `GitSourceMirror`, REQ-021)

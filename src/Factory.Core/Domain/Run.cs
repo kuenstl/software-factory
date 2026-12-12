@@ -50,6 +50,17 @@ public class Run
 
   public string? ExperimentGroup { get; set; }
 
+  /// <summary>
+  /// For a review fix run (REQ-nj7d): the run whose pull request it changes. <c>null</c> for every other run.
+  /// </summary>
+  public int? FixOfRunId { get; set; }
+
+  /// <summary>
+  /// For a review fix run: the head of the pull request's branch when a person started the fix, the commit the
+  /// reviewer judged. The run fails without pushing when the branch is no longer there (REQ-nj7d AC5).
+  /// </summary>
+  public string? FixHeadCommit { get; set; }
+
   /// <summary>The git commit of <c>factory/</c> used for this run, for reproducibility.</summary>
   public string? FactoryConfigCommit { get; set; }
 

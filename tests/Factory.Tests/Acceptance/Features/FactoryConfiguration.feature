@@ -8,7 +8,7 @@ Feature: Factory configuration
     Given the factory configuration of this repository
     When the orchestrator loads it
     Then there are no problems
-    And the run types implement-ticket, add-tests, fix-flaky-test, refactor, tech-debt-scan, fix-bug, triage and factory-retrospective are available
+    And the run types implement-ticket, add-tests, fix-flaky-test, refactor, tech-debt-scan, fix-bug, triage, factory-retrospective and fix-review are available
 
   Scenario: Every problem is reported at once with its file
     Given a copy of the factory configuration

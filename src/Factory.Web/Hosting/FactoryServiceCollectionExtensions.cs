@@ -114,7 +114,10 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<IIssueTracker>(sp => DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()));
     // GitHub issues as refinement context (REQ-037).
     services.AddSingleton<IGitHubIssues>(DemoData.CreateGitHubIssues());
-    services.AddSingleton<ISourceControl>(sp => DemoData.CreateBitbucket(sp.GetRequiredService<TimeProvider>()));
+    // A review fix adds a commit to a pull request's branch: the demo source mirror combines the branch's commits (ADR-wkm7).
+    services.AddSingleton<ISourceControl>(sp => DemoData.CreateBitbucket(
+      sp.GetRequiredService<TimeProvider>(),
+      sp.GetService<ISourceMirror>() is DemoSourceMirror mirror ? mirror.CombineAsync : null));
     // The demo TeamCity runs AI builds with a simulated agent that redeems the one-time bundle link (REQ-014).
     services.AddSingleton<IBuildServer>(sp =>
     {

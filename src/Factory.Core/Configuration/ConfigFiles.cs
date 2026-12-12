@@ -9,6 +9,8 @@ internal sealed class RunTypesFile
   public Dictionary<string, RunTypeEntry?>? RunTypes { get; set; }
 
   public string? DefaultRunType { get; set; }
+
+  public string? ReviewFixRunType { get; set; }
 }
 
 internal sealed class RunTypeEntry

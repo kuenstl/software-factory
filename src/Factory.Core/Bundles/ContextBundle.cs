@@ -25,6 +25,7 @@ public sealed record ContextBundle(
 /// <summary>The <c>run.json</c> of a bundle.</summary>
 /// <param name="FactoryConfigVersion">The commit of <c>factory/</c> the bundle was built from (REQ-010 AC2).</param>
 /// <param name="Model">The run type's model id; <c>null</c> leaves the choice to the executor's settings (REQ-014 AC15).</param>
+/// <param name="FixesPullRequest">The pull request a review fix run changes (REQ-nj7d); <c>null</c> for every other run.</param>
 public sealed record RunManifest(
   int RunId,
   string TicketKey,
@@ -36,7 +37,8 @@ public sealed record RunManifest(
   string TestCommand,
   RunBudget Budget,
   string FactoryConfigVersion,
-  string? Model = null);
+  string? Model = null,
+  int? FixesPullRequest = null);
 
 /// <summary>Limits for one run. <c>null</c> means "no limit of this kind".</summary>
 public sealed record RunBudget(int? MaxTokens, int? MaxPremiumRequests, TimeSpan Timeout);

@@ -25,7 +25,10 @@ public static class RunTypeChooser
     return planned.FirstOrDefault()?.Name;
   }
 
-  /// <summary>Run types a plan can start, in the order of <c>run-types.yaml</c>: every one but autonomy report.</summary>
+  /// <summary>
+  /// Run types a plan can start, in the order of <c>run-types.yaml</c>: every one but autonomy report and the
+  /// review fix run type, which only the review board starts (REQ-nj7d AC1).
+  /// </summary>
   public static IEnumerable<RunTypeConfig> Planned(FactoryConfig config) =>
-    config.RunTypes.Values.Where(t => t.Autonomy != Autonomy.Report);
+    config.RunTypes.Values.Where(t => t.Autonomy != Autonomy.Report && t.Name != config.ReviewFixRunType);
 }

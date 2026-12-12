@@ -29,7 +29,30 @@ public sealed record ExecutionResult(
 public sealed record TestResults(string Command, int Passed, int Failed, int Skipped, string Output);
 
 /// <summary>The run report the agent writes.</summary>
-public sealed record RunReport(string Summary, IReadOnlyList<string> OpenQuestions, IReadOnlyList<string> StepsTaken);
+/// <param name="Changes">The agent's reason for each file it changed (REQ-4gb8), as it wrote them; the factory filters them.</param>
+public sealed record RunReport(string Summary, IReadOnlyList<string> OpenQuestions, IReadOnlyList<string> StepsTaken, IReadOnlyList<ChangeNote>? Changes = null)
+{
+  /// <summary><see cref="Changes"/>, never <c>null</c>.</summary>
+  public IReadOnlyList<ChangeNote> ChangeNotes => Changes ?? [];
+}
+
+/// <summary>Why the agent changed one file (REQ-4gb8): its own account, untrusted text.</summary>
+public class ChangeNote
+{
+  public ChangeNote()
+  {
+  }
+
+  public ChangeNote(string path, string why)
+  {
+    Path = path;
+    Why = why;
+  }
+
+  public string Path { get; set; } = "";
+
+  public string Why { get; set; } = "";
+}
 
 /// <summary>Tokens spent on one context source, e.g. <c>spec</c>, <c>repository</c>, <c>prompt</c>.</summary>
 public class TokenUsage

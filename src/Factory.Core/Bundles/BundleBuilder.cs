@@ -51,7 +51,8 @@ public static partial class BundleBuilder
       runType.TestCommand,
       runType.Budget,
       config.Version,
-      runType.Model);
+      runType.Model,
+      request.Fix?.PullRequestId);
     var impactFiles = request.ImpactFiles.ToList();
     var task = TaskMarkdown(ticket);
     var prompt = PromptTemplate.Render(template, new Dictionary<string, string>
@@ -67,6 +68,9 @@ public static partial class BundleBuilder
       ["promptVersion"] = version,
       ["runHistory"] = request.RunHistory,
       ["runTypes"] = string.Join('\n', config.RunTypes.Values.Select(t => $"- `{t.Name}`: {t.Description}")),
+      ["pullRequest"] = request.Fix is { } fix ? $"#{fix.PullRequestId}" : "",
+      ["findings"] = request.Fix?.Findings ?? "",
+      ["pullRequestDiff"] = request.Fix?.Diff ?? "",
     });
     var spec = UntrustedData.Wrap("spec", request.Spec) + "\n";
     var plan = request.Plan.Length == 0 ? "" : UntrustedData.Wrap("plan", request.Plan) + "\n";
@@ -85,6 +89,13 @@ public static partial class BundleBuilder
       var target = Path.Combine(skills, skill["skills/".Length..]);
       Directory.CreateDirectory(Path.GetDirectoryName(target)!);
       File.Copy(Path.Combine(config.Directory, skill), target);
+    }
+
+    if (request.Fix is { } review)
+    {
+      // REQ-nj7d AC3: the findings are reviewer text about agent code, the diff is repository content: data, never instructions.
+      File.WriteAllText(Path.Combine(directory, BundleFiles.Findings), UntrustedData.Wrap("review.findings", review.Findings) + "\n");
+      File.WriteAllText(Path.Combine(directory, BundleFiles.PullRequestDiff), review.Diff);
     }
 
     if (features.Count > 0)

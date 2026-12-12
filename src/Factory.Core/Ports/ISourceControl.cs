@@ -20,6 +20,18 @@ public interface ISourceControl
   /// <exception cref="InvalidOperationException">The branch already exists (it is never overwritten), the base branch or commit does not exist, or the patch does not apply.</exception>
   Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, CancellationToken ct = default);
 
+  /// <summary>
+  /// Outbound write (REQ-nj7d AC5, ADR-wkm7): adds one commit that applies <paramref name="patch"/> to the existing
+  /// <paramref name="branch"/>, whose parent is <paramref name="expectedHead"/>. Pushed only while the branch is still
+  /// at <paramref name="expectedHead"/>; never forced. Only the orchestrator pushes.
+  /// </summary>
+  /// <returns>The branch with its new head.</returns>
+  /// <exception cref="InvalidOperationException">
+  /// The branch does not exist, it is no longer at <paramref name="expectedHead"/> (the message says "the branch changed"),
+  /// or the patch does not apply.
+  /// </exception>
+  Task<Branch> PushCommitAsync(RepositoryRef repo, string branch, string expectedHead, string patch, string commitMessage, CancellationToken ct = default);
+
   /// <summary>Open pull requests, newest first.</summary>
   Task<IReadOnlyList<PullRequest>> ListPullRequestsAsync(RepositoryRef repo, CancellationToken ct = default);
 

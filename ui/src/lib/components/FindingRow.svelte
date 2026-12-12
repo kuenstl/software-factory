@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { confidenceText } from '#lib/review-confidence.ts';
+  import { findingState } from '#lib/review-fix.ts';
   import type { Finding } from '#lib/types.ts';
 
   let {
@@ -24,9 +25,9 @@
 
   const serious = $derived(finding.severity === 'Critical' || finding.severity === 'Major');
   const confidence = $derived(confidenceText(finding));
-  const stateWord = $derived(
-    { Open: 'Open', Accepted: 'Will be posted', Posted: 'Posted', Dismissed: 'Dismissed' }[finding.status] ?? finding.status
-  );
+  const stateWord = $derived(findingState(finding));
+  /** Posted and fixed findings are done: no decision changes them (REQ-007 AC12, REQ-nj7d AC6). */
+  const done = $derived(finding.status === 'Posted' || finding.status === 'Fixed');
 </script>
 
 <li class="finding-row status-{finding.status.toLowerCase()}" class:serious class:current id="finding-{finding.id}">
@@ -40,8 +41,8 @@
     <p class="reason">{finding.reason}</p>
   </div>
   <div class="decision">
-    <span class="state" class:filled={finding.status === 'Accepted' || finding.status === 'Posted'}>{stateWord}</span>
-    {#if finding.status !== 'Posted'}
+    <span class="state" class:filled={finding.status === 'Accepted' || done}>{stateWord}</span>
+    {#if !done}
       <button class="button quiet" class:chosen={finding.status === 'Accepted'} aria-pressed={finding.status === 'Accepted'} disabled={busy} onclick={() => ondecide(finding, true)}>Accept</button>
       <button class="button quiet" class:chosen={finding.status === 'Dismissed'} aria-pressed={finding.status === 'Dismissed'} disabled={busy} onclick={() => ondecide(finding, false)}>Dismiss</button>
     {/if}

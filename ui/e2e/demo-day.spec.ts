@@ -381,6 +381,24 @@ test('ReviewBoard_WhenTheLayoutToggleIsPressed_ShouldShowTheDiffSideBySide', asy
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('ReviewBoard_WhenAcceptedFindingsAreFixed_ShouldAddACommitAndShowTheAgentsNotes', async () => {
+  // REQ-4gb8 AC3: each file head names why the agent changed the file, as the agent's own account.
+  const review = page.locator('section.review');
+  await expect(review.locator('.agent-note-label').first()).toHaveText(/^Agent's note, run \d+$/);
+
+  // REQ-nj7d AC2, AC7: the posted finding is still left to fix; one run adds a commit and the board re-reviews.
+  await review.getByRole('button', { name: 'Fix 1 accepted finding' }).click();
+  await expect(review.locator('.fix-run')).toContainText(/: (planned|running|pushed)\.$/);
+  const address = page.url();
+  await expect(async () => {
+    await page.goto(address);
+    await expect(page.locator('section.review .fix-run')).toContainText(': pushed.', { timeout: 1_000 });
+  }).toPass({ timeout: 75_000, intervals: [2_000] });
+  await expect(page.locator('section.review .agent-note-label').filter({ hasText: /^Agent's note, fix run \d+$/ }).first()).toBeVisible();
+  await expect(page.locator('section.review').getByRole('button', { name: /^Fix \d+ accepted findings?$/ })).toHaveCount(0);
+  await expect(page.locator('section.review .decision .state').filter({ hasText: /^Posted, fix run \d+$/ })).toHaveCount(1);
+});
+
 test('AuditLog_AfterTheDemoDay_ShouldListTheWritesOfTheDemoUser', async () => {
   await page.goto('/audit');
   await expect(page.locator('main')).toContainText('demo.developer');

@@ -1,8 +1,10 @@
+using Factory.Core.Execution;
+
 namespace Factory.Executors.Copilot;
 
 /// <summary>
 /// Reads the run report the agent writes to <c>.factory/run-report.md</c>:
-/// <c>## Summary</c> (text), <c>## Open questions</c> and <c>## Steps taken</c> (bullet lists).
+/// <c>## Summary</c> (text), <c>## Open questions</c>, <c>## Steps taken</c> and <c>## Changes</c> (bullet lists).
 /// </summary>
 internal static class RunReportFile
 {
@@ -16,7 +18,8 @@ internal static class RunReportFile
     Factory run protocol (from the orchestrator):
     - The bundle (task.md, spec.md, plan.md, impact-files.txt, run.json, skills/, features/) is in `.factory/bundle/`. It is read-only.
     - Write your run report to `.factory/run-report.md` with exactly these sections:
-     `## Summary` (one paragraph), `## Open questions` (bullets, or "- None"), `## Steps taken` (bullets).
+     `## Summary` (one paragraph), `## Open questions` (bullets, or "- None"), `## Steps taken` (bullets),
+     `## Changes` (one bullet per file you changed: "- `path/to/file`: why you changed it").
     - Do not commit; the orchestrator collects your changes.
     """;
 
@@ -28,7 +31,7 @@ internal static class RunReportFile
   /// read: the agent's code could point it at a file of the orchestrator, whose text would then be
   /// published in the pull request (ADR-0018).
   /// </summary>
-  public static (string Summary, IReadOnlyList<string> OpenQuestions, IReadOnlyList<string> Steps) Read(string workspace)
+  public static RunReport Read(string workspace)
   {
     var root = Path.GetFullPath(workspace).TrimEnd(Path.DirectorySeparatorChar);
     var path = Path.Combine(root, RelativePath);
@@ -39,7 +42,7 @@ internal static class RunReportFile
 
     if (ThroughLink(root, path))
     {
-      return ("The run report was a symbolic link and was not read.", [], []);
+      return new RunReport("The run report was a symbolic link and was not read.", [], []);
     }
 
     using var reader = new StreamReader(path);
@@ -63,11 +66,11 @@ internal static class RunReportFile
   }
 
   /// <summary>Reads a run report's text; <c>null</c> when the agent wrote none.</summary>
-  public static (string Summary, IReadOnlyList<string> OpenQuestions, IReadOnlyList<string> Steps) Parse(string? text)
+  public static RunReport Parse(string? text)
   {
     if (text is null)
     {
-      return ("The agent wrote no run report.", [], []);
+      return new RunReport("The agent wrote no run report.", [], []);
     }
 
     var sections = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -92,6 +95,41 @@ internal static class RunReportFile
       .ToList();
 
     var summary = string.Join(' ', sections.GetValueOrDefault("Summary") ?? []);
-    return (summary.Length == 0 ? "The run report has no summary." : summary, Bullets(sections.GetValueOrDefault("Open questions")), Bullets(sections.GetValueOrDefault("Steps taken")));
+    var changes = Bullets(sections.GetValueOrDefault("Changes")).Select(ChangeOf).OfType<ChangeNote>().ToList();
+    return new RunReport(summary.Length == 0 ? "The run report has no summary." : summary, Bullets(sections.GetValueOrDefault("Open questions")), Bullets(sections.GetValueOrDefault("Steps taken")), changes);
+  }
+
+  /// <summary>
+  /// One bullet of <c>## Changes</c> (REQ-4gb8 AC1): <c>`path`: why</c> or <c>path: why</c>; <c>null</c> without a
+  /// path or a reason. Which paths count is decided later, against the patch (<c>ChangeNotes.Of</c>).
+  /// </summary>
+  internal static ChangeNote? ChangeOf(string bullet)
+  {
+    string path, why;
+    if (bullet.StartsWith('`'))
+    {
+      var close = bullet.IndexOf('`', 1);
+      if (close < 0)
+      {
+        return null;
+      }
+
+      path = bullet[1..close];
+      why = bullet[(close + 1)..].TrimStart().TrimStart(':', '-', '—', '–').Trim();
+    }
+    else
+    {
+      var colon = bullet.IndexOf(": ", StringComparison.Ordinal);
+      if (colon < 0)
+      {
+        return null;
+      }
+
+      path = bullet[..colon];
+      why = bullet[(colon + 2)..].Trim();
+    }
+
+    path = path.Trim();
+    return path.Length == 0 || why.Length == 0 ? null : new ChangeNote(path, why);
   }
 }

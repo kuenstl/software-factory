@@ -3,9 +3,11 @@ using Factory.Core.Audit;
 using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Execution;
+using Factory.Core.Ports;
 using Factory.Core.Runs;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
 
@@ -13,6 +15,8 @@ namespace Factory.Web.Hosting;
 public sealed class RunPlanningService(
   IDbContextFactory<FactoryDbContext> contexts,
   FactoryConfigSource config,
+  ISourceControl sourceControl,
+  IOptions<FactoryOptions> options,
   IEnumerable<IExecutor> executors,
   IAuditLog audit,
   TimeProvider time)
@@ -162,6 +166,96 @@ public sealed class RunPlanningService(
     }
 
     return outcome;
+  }
+
+  /// <summary>
+  /// Starts a review fix run for a pull request on the review board (REQ-nj7d AC2): the review fix run type's
+  /// default prompt version on the first configured executor, the refinement and plan of the run that opened the
+  /// pull request. It takes the findings left to fix. Refused as <see cref="BoardEntry.FixRefusal"/> says, and
+  /// when the night's limit is reached.
+  /// </summary>
+  public async Task<PlanOutcome> StartReviewFixAsync(BoardEntry entry, string user, CancellationToken ct = default)
+  {
+    var night = await TonightAsync(ct);
+    // Under the planning lock: two presses at once must not both start a fix, nor pass the night's limit together.
+    await _planning.WaitAsync(ct);
+    try
+    {
+      return await StartReviewFixOnceAsync(entry, user, night, ct);
+    }
+    finally
+    {
+      _planning.Release();
+    }
+  }
+
+  private async Task<PlanOutcome> StartReviewFixOnceAsync(BoardEntry entry, string user, DateOnly night, CancellationToken ct)
+  {
+    var factory = (await config.LoadAsync(ct)).RequireValid();
+    if (entry.FixRefusal is { } refusal)
+    {
+      return new PlanOutcome([], [refusal]);
+    }
+
+    var opener = entry.Run!;
+    var runType = factory.RunType(factory.ReviewFixRunType!);
+    var executor = executors.Select(e => e.Name).FirstOrDefault();
+    if (executor is null)
+    {
+      return new PlanOutcome([], ["No executor is configured"]);
+    }
+
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    // Checked again here: the board was read before the lock.
+    if (await db.Runs.AsNoTracking().Where(r => r.FixOfRunId == opener.Id && (r.Status == RunStatus.Planned || r.Status == RunStatus.Running)).Select(r => (int?)r.Id).FirstOrDefaultAsync(ct) is { } waiting)
+    {
+      return new PlanOutcome([], [$"Review fix run {waiting} of pull request #{entry.PullRequest.Id} is still planned or running"]);
+    }
+
+    var planned = await db.Runs.CountAsync(r => r.Night == night, ct);
+    var max = factory.Budgets.Night.MaxRunsPerNight;
+    if (planned + 1 > max)
+    {
+      return new PlanOutcome([], [$"The night of {night:yyyy-MM-dd} would have {planned + 1} runs; the limit is {max}"]);
+    }
+
+    // The head the reviewer judged: the fix must land on it (REQ-nj7d AC5).
+    var repo = new RepositoryRef(options.Value.Repository.Owner, options.Value.Repository.Name);
+    if ((await sourceControl.ListBranchesAsync(repo, ct)).FirstOrDefault(b => b.Name == entry.PullRequest.FromBranch) is not { } head)
+    {
+      return new PlanOutcome([], [$"Branch {entry.PullRequest.FromBranch} of pull request #{entry.PullRequest.Id} does not exist"]);
+    }
+
+    var run = new Run
+    {
+      TicketKey = opener.TicketKey,
+      RefinementId = opener.RefinementId,
+      PlanId = opener.PlanId,
+      RunType = runType.Name,
+      PromptVersion = runType.DefaultPromptVersion,
+      Executor = executor,
+      Status = RunStatus.Planned,
+      Night = night,
+      FixOfRunId = opener.Id,
+      FixHeadCommit = head.LatestCommit,
+      FactoryConfigCommit = factory.Version,
+      PlannedBy = user,
+      CreatedAt = time.GetUtcNow(),
+    };
+    db.Runs.Add(run);
+    await db.SaveChangesAsync(ct);
+
+    var ids = entry.LeftToFix.Select(f => f.Id).ToList();
+    var findings = await db.ReviewFindings.Where(f => ids.Contains(f.Id)).ToListAsync(ct);
+    foreach (var finding in findings)
+    {
+      finding.FixRunId = run.Id;
+    }
+
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "review.fix", $"#{entry.PullRequest.Id}", $"run {run.Id} takes {findings.Count} findings: {string.Join("; ", findings.Select(f => $"{f.FilePath}:{f.Line}"))}", ct);
+    await audit.RecordAsync(user, "run.plan", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}, fixes pull request #{entry.PullRequest.Id} of run {opener.Id}, night of {run.Night:yyyy-MM-dd}", ct);
+    return new PlanOutcome([run], []);
   }
 
   /// <summary>

@@ -12,6 +12,12 @@ public static class BundleFiles
   /// <summary>The approved plan (REQ-034 AC9). Not in <see cref="RequiredFiles"/>: bundles built before plans have none.</summary>
   public const string Plan = "plan.md";
   public const string Prompt = "prompt.md";
+
+  /// <summary>The accepted review findings a review fix run addresses (REQ-nj7d AC3), as untrusted data.</summary>
+  public const string Findings = "findings.md";
+
+  /// <summary>The diff of the pull request a review fix run changes (REQ-nj7d AC3).</summary>
+  public const string PullRequestDiff = "pull-request.diff";
   public const string ImpactFiles = "impact-files.txt";
   public const string Manifest = "run.json";
   public const string Skills = "skills";

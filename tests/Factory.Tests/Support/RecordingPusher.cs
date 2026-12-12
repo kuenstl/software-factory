@@ -16,4 +16,13 @@ public sealed class RecordingPusher : IGitPusher
     (RemoteUrl, Token, Branch, BaseBranch, BaseCommit) = (remoteUrl, token, branch, baseBranch, baseCommit);
     return Task.FromResult("abc123");
   }
+
+  /// <summary>The head a review fix commit was asked to go on (REQ-nj7d).</summary>
+  public string? ExpectedHead { get; private set; }
+
+  public Task<string> PushCommitAsync(string remoteUrl, string? token, string branch, string expectedHead, string patch, string commitMessage, CancellationToken ct)
+  {
+    (RemoteUrl, Token, Branch, ExpectedHead) = (remoteUrl, token, branch, expectedHead);
+    return Task.FromResult("def456");
+  }
 }

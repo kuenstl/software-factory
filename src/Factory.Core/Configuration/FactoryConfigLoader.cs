@@ -51,6 +51,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var runTypesFile = Parse<Configuration.RunTypesFile>(directory, RunTypesFile, problems);
     var runTypes = ReadRunTypes(directory, runTypesFile, budgets?.DefaultRunBudget, problems);
     var defaultRunType = ReadIssueTypes(runTypesFile, runTypes, problems);
+    var reviewFixRunType = ReadReviewFixRunType(runTypesFile, runTypes, defaultRunType, problems);
     var zonesFile = Parse<Configuration.RiskZonesFile>(directory, RiskZonesFile, problems);
     var zones = ReadRiskZones(zonesFile, problems);
     var autoPost = ReadAutoPost(zonesFile, problems);
@@ -61,7 +62,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     }
 
     var version = await versions.GetVersionAsync(directory, ct);
-    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, defaultRunType), []);
+    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, defaultRunType, reviewFixRunType), []);
   }
 
   private static T? Parse<T>(string directory, string file, List<ConfigProblem> problems)
@@ -329,6 +330,46 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     }
 
     return fallback.Name;
+  }
+
+  /// <summary>
+  /// Checks <c>reviewFixRunType</c> (REQ-nj7d AC1): it names a run type at autonomy pull-request without
+  /// <c>issueTypes</c>, which is not the <c>defaultRunType</c>, so no plan ever starts it.
+  /// </summary>
+  private static string? ReadReviewFixRunType(RunTypesFile? file, IReadOnlyDictionary<string, RunTypeConfig>? runTypes, string? defaultRunType, List<ConfigProblem> problems)
+  {
+    if (file?.ReviewFixRunType is not { } name || runTypes is null)
+    {
+      return null;
+    }
+
+    if (!runTypes.TryGetValue(name, out var runType))
+    {
+      if (file.RunTypes?.ContainsKey(name) != true)
+      {
+        problems.Add(new ConfigProblem(RunTypesFile, null, $"reviewFixRunType '{name}' is not one of {string.Join(", ", runTypes.Keys)}"));
+      }
+
+      return null;
+    }
+
+    var before = problems.Count;
+    if (runType.Autonomy != Autonomy.PullRequest)
+    {
+      problems.Add(new ConfigProblem(RunTypesFile, null, $"reviewFixRunType '{name}' must have autonomy pull-request: a review fix adds a commit to a pull request"));
+    }
+
+    if (runType.IssueTypeNames.Count > 0)
+    {
+      problems.Add(new ConfigProblem(RunTypesFile, null, $"reviewFixRunType '{name}' must not list issueTypes: only the review board starts it"));
+    }
+
+    if (name == defaultRunType)
+    {
+      problems.Add(new ConfigProblem(RunTypesFile, null, $"reviewFixRunType '{name}' cannot be the defaultRunType: only the review board starts it"));
+    }
+
+    return problems.Count == before ? name : null;
   }
 
   private static IReadOnlyList<ZoneTier> ReadAutoPost(RiskZonesFile? file, List<ConfigProblem> problems)

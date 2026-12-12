@@ -19,6 +19,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Fake\Patches\*.diff" />
     <EmbeddedResource Include="Fake\Reports\*.md" />
+    <EmbeddedResource Include="Fake\Notes\*.md" />
     <!-- The agent script, shared by the TeamCity build configuration and the GitHub Actions workflow; it travels in every bundle zip. -->
     <EmbeddedResource Include="..\..\agent\factory-ai-run.sh" LogicalName="Factory.Executors.BuildAgent.factory-ai-run.sh" />
   </ItemGroup>
