@@ -89,12 +89,19 @@ public sealed class BuildAgentExecutor(
   /// <summary>The queue allowance and the test timeout (REQ-014 AC13), and a last poll and the artifact downloads.</summary>
   public TimeSpan Overhead => options.QueueAllowance + options.TestTimeout + options.PollInterval + TimeSpan.FromMinutes(5);
 
-  public async Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
+  public async Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, IExecutionProgress progress, CancellationToken ct)
   {
     var manifest = bundle.Manifest;
     var started = time.GetUtcNow();
     var trajectory = new List<string>();
-    void Note(string step) => trajectory.Add(JsonSerializer.Serialize(new { seq = trajectory.Count + 1, run = manifest.RunId, source = "orchestrator", step }));
+    void Note(string step)
+    {
+      var line = JsonSerializer.Serialize(new { seq = trajectory.Count + 1, run = manifest.RunId, source = "orchestrator", step });
+      trajectory.Add(line);
+      progress.Line(line);
+    }
+
+    progress.Phase(Phases.Queueing);
 
     var passwords = new Dictionary<string, string>();
     if (options.SendCopilotToken)
@@ -117,6 +124,7 @@ public sealed class BuildAgentExecutor(
     {
       while (build.State != BuildState.Finished)
       {
+        progress.Phase(build.State == BuildState.Running ? Phases.Running : Phases.Queued);
         if (time.GetUtcNow() >= deadline)
         {
           await StopAsync(build.Id, link, $"the run did not finish within {wait}", Note);
@@ -136,6 +144,7 @@ public sealed class BuildAgentExecutor(
 
     links.Revoke(link.Token);
 
+    progress.Phase(Phases.Reading);
     Note($"Build {build.Id} finished: {build.StatusText}");
     var artifacts = (await buildServer.ListArtifactsAsync(build.Id, ct)).Select(a => a.Path).ToHashSet(StringComparer.Ordinal);
     async Task<string?> Read(string path) =>
@@ -185,6 +194,18 @@ public sealed class BuildAgentExecutor(
       : tests.Failed > 0 || patch.Length == 0 ? ExecutionStatus.Failed
       : ExecutionStatus.Succeeded;
     return Result(manifest, status, patch, tests, report, usage, trajectory, started);
+  }
+
+  /// <summary>
+  /// The phases this executor reports (REQ-006 AC11). The agent's own trajectory arrives with the build's
+  /// artifacts, so while the build runs only the orchestrator's notes are shown.
+  /// </summary>
+  public static class Phases
+  {
+    public const string Queueing = "queueing the build";
+    public const string Queued = "waiting in the build queue";
+    public const string Running = "agent working on the build agent";
+    public const string Reading = "reading the build's artifacts";
   }
 
   // Cancels the build so it no longer holds an agent and the Copilot token, and ends its link (REQ-014 AC13).

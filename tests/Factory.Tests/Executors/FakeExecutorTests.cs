@@ -45,6 +45,18 @@ public class FakeExecutorTests
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhenRun_ShouldReportItsTrajectoryLineByLineAndTheTokensSoFar()
+  {
+    var progress = new RecordingProgress();
+
+    var result = await _executor.ExecuteAsync(TestBundles.For("ACME-101"), Workspace, progress, CancellationToken.None);
+
+    Assert.Equal([FakeExecutor.WorkingPhase], progress.Phases);
+    Assert.Equal(result.Trajectory, progress.Lines);
+    Assert.Equal(result.TokenUsage.Sum(t => t.Tokens), progress.TokenTotals[^1]);
+  }
+
+  [Fact]
   public void LoadReport_WhenTheRunTypeHasNoReportOfItsOwn_ShouldFallBackToTheTicketsReport()
   {
     Assert.Equal(FakeExecutor.LoadReport("ACME-106"), FakeExecutor.LoadReport("ACME-106", "tech-debt-scan"));

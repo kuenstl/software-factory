@@ -29,6 +29,7 @@ public sealed class NightRunner(
   FactoryConfigSource config,
   BundleStore bundles,
   TrajectoryStore trajectories,
+  RunProgress progress,
   ISourceMirror mirror,
   IEnumerable<IExecutor> executors,
   IVerifier verifier,
@@ -102,15 +103,30 @@ public sealed class NightRunner(
       await using var db = await contexts.CreateDbContextAsync(ct);
       var planned = await db.Runs.Where(r => r.Status == RunStatus.Planned).OrderBy(r => r.Id).ToListAsync(ct);
       var due = planned.Where(r => IsDue(r, now, window)).Take(free).ToList();
+      // Followed before the runs are saved as running, so a run's page never shows a running run without progress (REQ-006 AC11).
+      var trackers = due.ToDictionary(r => r.Id, r => progress.Start(r.Id, RunProgress.Phases.Bundle));
       foreach (var run in due)
       {
         run.Status = RunStatus.Running;
         run.StartedAt = time.GetUtcNow();
       }
 
-      await db.SaveChangesAsync(ct);
+      try
+      {
+        await db.SaveChangesAsync(ct);
+      }
+      catch
+      {
+        foreach (var id in trackers.Keys)
+        {
+          progress.End(id);
+        }
+
+        throw;
+      }
+
       ids = due.Select(r => r.Id).ToList();
-      started = ids.Select(id => RunSafelyAsync(id, ct)).ToList();
+      started = ids.Select(id => RunSafelyAsync(id, trackers[id], ct)).ToList();
       lock (_gate)
       {
         _running.AddRange(started);
@@ -145,11 +161,12 @@ public sealed class NightRunner(
   public static bool IsDue(Run run, DateTimeOffset localNow, NightWindow window) =>
     run.NotBefore is null || (localNow >= run.NotBefore && NightClock.IsInWindow(localNow, window, run.Night));
 
-  private async Task RunSafelyAsync(int runId, CancellationToken ct)
+  // The progress is followed until the run's end is stored (REQ-006 AC11).
+  private async Task RunSafelyAsync(int runId, IExecutionProgress tracker, CancellationToken ct)
   {
     try
     {
-      await RunAsync(runId, ct);
+      await RunAsync(runId, tracker, ct);
     }
     catch (OperationCanceledException) when (ct.IsCancellationRequested)
     {
@@ -161,13 +178,17 @@ public sealed class NightRunner(
       log.LogError(e, "Run {RunId} failed in the factory", runId);
       await FinishAsync(runId, RunStatus.Failed, new RunResult { Summary = $"The factory failed: {e.Message}", FailureCategory = FailureCategory.Infrastructure }, CancellationToken.None);
     }
+    finally
+    {
+      progress.End(runId);
+    }
   }
 
-  private async Task RunAsync(int runId, CancellationToken ct)
+  private async Task RunAsync(int runId, IExecutionProgress tracker, CancellationToken ct)
   {
     try
     {
-      await RunPipelineAsync(runId, ct);
+      await RunPipelineAsync(runId, tracker, ct);
     }
     finally
     {
@@ -179,7 +200,7 @@ public sealed class NightRunner(
     }
   }
 
-  private async Task RunPipelineAsync(int runId, CancellationToken ct)
+  private async Task RunPipelineAsync(int runId, IExecutionProgress tracker, CancellationToken ct)
   {
     var factory = (await config.LoadAsync(ct)).RequireValid();
     Run run;
@@ -206,10 +227,11 @@ public sealed class NightRunner(
     var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", impactFiles, run.RunType, run.PromptVersion, history, planText, refinement?.VisibleScenarios ?? []), factory, hidden.Select(h => h.Content));
     await UpdateAsync(run.Id, r => r.BundlePath = stored.ZipPath, ct);
 
+    tracker.Phase(RunProgress.Phases.Source);
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
     var executor = executors.Single(e => e.Name == run.Executor);
     var workspace = new WorkspaceInfo(Fresh("workspaces", run.Id), options.Value.BaseBranch, source.Commit, source.Path);
-    var execution = await ExecuteAsync(executor, stored.Bundle, workspace, ct);
+    var execution = await ExecuteAsync(executor, stored.Bundle, workspace, tracker, ct);
     var result = ResultOf(execution, source.Commit);
     result.TrajectoryPath = trajectories.Write(run.Id, execution.Trajectory);
 
@@ -220,6 +242,7 @@ public sealed class NightRunner(
       return;
     }
 
+    tracker.Phase(RunProgress.Phases.Guard);
     result.UnplannedFiles = UnplannedFiles.Of(execution.Patch, impactFiles);
     var guard = PatchGuard.Check(execution.Patch, runType);
     result.GuardFindings = guard.Findings.Select(f => f.ToString()).ToList();
@@ -236,6 +259,7 @@ public sealed class NightRunner(
       return;
     }
 
+    tracker.Phase(RunProgress.Phases.Verify);
     var verification = await verifier.VerifyAsync(
       new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, hidden, Fresh("verify", run.Id), runType.VerifyFailToPass), ct);
     result.Verified = verification.PatchApplied;
@@ -273,6 +297,7 @@ public sealed class NightRunner(
       return;
     }
 
+    tracker.Phase(RunProgress.Phases.Publish);
     try
     {
       await PublishAsync(run, ticket, result, runType.Autonomy, ct);
@@ -336,13 +361,13 @@ public sealed class NightRunner(
       : ($"{still.Count} of {verification.Reproducing.Count} reproducing hidden scenarios still fail with the patch: the bug is not fixed.", FailureCategory.Prompt);
   }
 
-  private static async Task<ExecutionResult> ExecuteAsync(IExecutor executor, ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
+  private static async Task<ExecutionResult> ExecuteAsync(IExecutor executor, ContextBundle bundle, WorkspaceInfo workspace, IExecutionProgress tracker, CancellationToken ct)
   {
     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
     timeout.CancelAfter(TimeLimit(bundle.Manifest.Budget, executor));
     try
     {
-      return await executor.ExecuteAsync(bundle, workspace, timeout.Token);
+      return await executor.ExecuteAsync(bundle, workspace, tracker, timeout.Token);
     }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
     {

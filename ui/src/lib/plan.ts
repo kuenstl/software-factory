@@ -1,4 +1,5 @@
 // The plan page's text helpers (REQ-034 AC12, AC13): test checks as sentences, writing steps, risk.
+import { inlineText, parseInline } from './markdown.ts';
 import type { PlanWritingStep, RiskTier } from './types.ts';
 
 /** A check that names a test: `TestClass: Method_WhenCondition_ShouldResult (inputs)`. */
@@ -53,6 +54,33 @@ export function testSentence(method: string): string {
 /** The parts of a test's full name, each ending at a `.` or `_`, so the name can wrap there. */
 export function nameParts(name: string): string[] {
   return name.match(/[^._]+[._]?|[._]/g) ?? [name];
+}
+
+/** A check on one line for a folded task (REQ-034 AC5): a test as its sentence, other text as its first line
+ *  without Markdown marks: `Run \`dotnet test\`` → `Run dotnet test`. */
+export function checkSummary(text: string): string {
+  const check = parseCheck(text);
+  if (check.kind === 'test') {
+    return check.sentence;
+  }
+
+  const first = check.text.split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? '';
+  return inlineText(parseInline(first.replace(/^(?:[-*+]|\d+[.)])\s+/, ''))).trim();
+}
+
+/** Plans longer than this show their tasks folded, each as its head and one line (REQ-034 AC5). */
+export const FOLD_TASKS_ABOVE = 3;
+
+/** Whether a task fails one of the five checks by itself, so it stays open in a folded plan. */
+export function taskNeedsLook(task: { title: string; files: string[]; rules: number[]; check: string; size: string }, ruleCount: number): boolean {
+  return (
+    task.title.trim() === '' ||
+    task.files.length === 0 ||
+    task.rules.length === 0 ||
+    task.rules.some((r) => r < 1 || r > ruleCount) ||
+    task.check.trim() === '' ||
+    task.size === 'L'
+  );
 }
 
 /** What the agent does in a step, as the progress panel says it. */

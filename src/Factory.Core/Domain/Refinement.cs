@@ -186,7 +186,7 @@ public class ScenarioCheckOutcome
   /// <summary>False when a step has no binding or nothing built: the scenario checked nothing.</summary>
   public bool Ran { get; set; }
 
-  /// <summary>True when a step has no binding: the scenario can never check anything (ADR-0080).</summary>
+  /// <summary>True when a step has no binding: the scenario can never check anything (ADR-0081).</summary>
   public bool Unbound { get; set; }
 
   public string Message { get; set; } = "";

@@ -6,9 +6,31 @@ namespace Factory.Web.Api;
 /// <summary>The refinement chat and its draft (REQ-002). Approval writes to Jira through the OutboundWriter.</summary>
 internal static class RefinementEndpoints
 {
+  /// <summary>
+  /// A write that names an activity key in <see cref="AgentActivities.Header"/> reports what its agent does
+  /// under that key while it runs (REQ-002 AC29, ADR-0082). A missing or malformed key follows nothing.
+  /// </summary>
+  private static async ValueTask<object?> FollowActivity(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+  {
+    var http = context.HttpContext;
+    var key = http.Request.Headers[AgentActivities.Header].ToString();
+    if (HttpMethods.IsGet(http.Request.Method) || !AgentActivities.IsKey(key))
+    {
+      return await next(context);
+    }
+
+    using var followed = http.RequestServices.GetRequiredService<AgentActivities>().Follow(key);
+    return await next(context);
+  }
+
   public static void MapRefinementEndpoints(this RouteGroupBuilder api)
   {
-    var group = api.MapGroup("/refinements");
+    var group = api.MapGroup("/refinements").AddEndpointFilter(FollowActivity);
+
+    // REQ-002 AC29 (ADR-0082): what the agent is doing for the write request that named this key.
+    // Before "/{key}" for readability; its two segments would not match it anyway.
+    group.MapGet("/activity/{key}", (string key, AgentActivities activities) =>
+      AgentActivities.IsKey(key) && activities.Of(key) is { } state ? Results.Ok(AgentActivityDto.From(state)) : Results.NoContent());
 
     group.MapGet("/", async (TicketQueries tickets, CancellationToken ct) =>
       (await tickets.ListAsync(ct)).Select(TicketRowDto.From).ToList());

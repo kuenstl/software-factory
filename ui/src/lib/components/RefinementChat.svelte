@@ -4,8 +4,10 @@
 -->
 <script lang="ts">
   import { afterNavigate, invalidateAll } from '$app/navigation';
+  import { activityHeader, newActivityKey } from '#lib/activity.ts';
   import { attempt, send } from '#lib/api.ts';
   import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, fileSize, mentions, readContextFile } from '#lib/context.ts';
+  import AgentActivity from '#lib/components/AgentActivity.svelte';
   import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
@@ -63,6 +65,9 @@
   let busy = $state(false);
   /** The answer on its way to the agent, shown in the conversation until the reply is there (REQ-002 AC14). */
   let pending = $state<string | null>(null);
+  /** The key the agent reports under while it writes its turn or starts the refinement (REQ-002 AC29). */
+  let activityKey = $state('');
+  let starting = $state(false);
   let answerBox = $state<HTMLTextAreaElement>();
   let confirmRestart = $state<HTMLDialogElement>();
   /** Sending the draft back asks for a reason first (REQ-002 AC21). */
@@ -129,33 +134,41 @@
 
   /**
    * Brings the newest turn into view (REQ-002 AC13). While the agent asks, the chat column scrolls to
-   * its very bottom, so the newest turn, its buttons, the round and the answer box all show; elsewhere
-   * the newest turn is brought into view.
+   * its very bottom, so the newest turn, its buttons, the round and the answer box all show; once it
+   * stops, the conversation is folded and the page starts at its top, where the draft is (AC30, ADR-0083).
    */
   function showNewest(smooth: boolean) {
     const behavior = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto';
-    const column = document.querySelector('.chat-page')?.closest('.main');
+    const column = chatColumn();
     if (column) {
-      // After the next frame, so the turn, the round or the proposal just rendered counts in the height.
-      requestAnimationFrame(() => column.scrollTo({ top: column.scrollHeight, behavior }));
+      // Pinned, the column follows its end while the content still grows: the composer that replaces a
+      // round, or a proposal laid out after this scroll (REQ-002 AC13). One scroll to the height of the
+      // moment fell short in WebKitGTK, the desktop app's engine on Ubuntu.
+      pinned = true;
+      column.scrollTo({ top: column.scrollHeight, behavior });
       return;
     }
 
-    const items = document.querySelectorAll('.thread .message');
-    items[items.length - 1]?.scrollIntoView({ block: 'nearest', behavior });
+    window.scrollTo({ top: 0, behavior });
   }
+
+  /** The column that scrolls while the agent asks; `null` on the draft, where the page scrolls. */
+  const chatColumn = () => document.querySelector('.chat-page')?.closest<HTMLElement>('.main') ?? null;
+
+  /** The column keeps to its end: set by reaching the end or by `showNewest`, cleared by scrolling up. */
+  let pinned = true;
 
   // Opening the page shows the newest turn: after the router has set the scroll position.
   afterNavigate(() => tick().then(() => showNewest(false)));
 
-  // A turn added, a round or a proposal shown while the page is open slides into view.
+  // A turn added, a round or a proposal shown while the page is open comes into view.
   let shownTurns = '';
   $effect(() => {
     const now = [refinement?.messages.length ?? 0, pending ?? '', refinement?.round.length ?? 0, refinement?.suggestion ?? '', refinement?.state ?? ''].join('|');
     const changed = shownTurns !== '' && now !== shownTurns;
     shownTurns = now;
     if (changed) {
-      tick().then(() => showNewest(true));
+      tick().then(() => showNewest(false));
     }
   });
 
@@ -350,7 +363,13 @@
     busy = false;
   }
 
-  const start = () => write(() => send('POST', `/refinements/${encodeURIComponent(ticket.key)}/start`));
+  /** Starts the refinement; the agent reads the code first, and the page says what it is doing (REQ-002 AC25, AC29). */
+  async function start() {
+    activityKey = newActivityKey();
+    starting = true;
+    await write(() => send('POST', `/refinements/${encodeURIComponent(ticket.key)}/start`, undefined, fetch, activityHeader(activityKey)));
+    starting = false;
+  }
 
   // A triage is a report run with one button (REQ-003 AC10, REQ-028): it reads the ticket and the code, changes nothing.
   let triaged = $state<string | null>(null);
@@ -575,6 +594,27 @@
       });
   }
 
+  /** The turns the folded conversation holds: an accepted proposal's thumbs-up is no turn of its own (REQ-002 AC30). */
+  function turnCount(r: Refinement): string {
+    const turns = r.messages.filter((_, i) => !acceptsProposal(i)).length;
+    return turns === 1 ? '1 turn' : `${turns} turns`;
+  }
+
+  /** What the approval bar says about the Definition of Ready (REQ-002 AC30). */
+  const readiness = $derived.by(() => {
+    const checks = refinement?.definitionOfReady ?? [];
+    const met = checks.filter((c) => c.met).length;
+    const missing = checks.find((c) => !c.met);
+    return missing ? `${met} of ${checks.length} checks met. Not yet: ${missing.label}` : `Ready to approve: ${met} of ${checks.length} checks met`;
+  });
+
+  /** What approval writes, as the approval bar says it (REQ-002 AC30). */
+  const approvalWrites = $derived.by(() => {
+    const count = refinement?.subTasks.length ?? 0;
+    const tasks = `${count} ${subTaskWord(tracker)}${count === 1 ? '' : 's'}`;
+    return newFeature ? `Creates the issue and ${tasks} in ${tracker}, one per rule` : `Creates ${tasks} in ${tracker}, one per rule`;
+  });
+
   /** The chat column is scrolled up from its end: a button offers to go back down (REQ-002 AC13, ADR-0077). */
   let awayFromEnd = $state(false);
   $effect(() => {
@@ -583,19 +623,42 @@
       return;
     }
 
-    const column = document.querySelector('.chat-page')?.closest('.main');
-    if (!column) {
+    const column = chatColumn();
+    const content = column?.querySelector('.chat-page');
+    if (!column || !content) {
       return;
     }
 
-    const measure = () => (awayFromEnd = column.scrollHeight - column.clientHeight - column.scrollTop > 48);
-    measure();
-    column.addEventListener('scroll', measure, { passive: true });
-    const resized = new ResizeObserver(measure);
-    resized.observe(column);
+    const gap = () => column.scrollHeight - column.clientHeight - column.scrollTop;
+    // A smooth scroll to the end (the button) passes through gaps on its way: only a scroll up unpins.
+    let last = column.scrollTop;
+    const scrolled = () => {
+      if (column.scrollTop < last - 1 && gap() > 48) {
+        pinned = false;
+      } else if (gap() <= 48) {
+        pinned = true;
+      }
+
+      last = column.scrollTop;
+      awayFromEnd = !pinned && gap() > 48;
+    };
+    // The window or the content changed size: a pinned column goes on showing the end.
+    const resized = () => {
+      if (pinned && gap() > 0) {
+        column.scrollTop = column.scrollHeight;
+      }
+
+      last = column.scrollTop;
+      awayFromEnd = !pinned && gap() > 48;
+    };
+    resized();
+    column.addEventListener('scroll', scrolled, { passive: true });
+    const observer = new ResizeObserver(resized);
+    observer.observe(column);
+    observer.observe(content);
     return () => {
-      column.removeEventListener('scroll', measure);
-      resized.disconnect();
+      column.removeEventListener('scroll', scrolled);
+      observer.disconnect();
     };
   });
 
@@ -613,9 +676,10 @@
     busy = true;
     problem = null;
     pending = typed;
+    activityKey = newActivityKey();
     const files = attachments.map((a) => (a.data !== undefined ? { name: a.name, data: a.data } : { name: a.name, content: a.content }));
     let response: ReplyResponse | undefined;
-    const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer: typed, files })));
+    const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer: typed, files }, fetch, activityHeader(activityKey))));
     if (refused !== null || !response) {
       pending = null;
       busy = false;
@@ -678,74 +742,7 @@
   </ul>
 {/snippet}
 
-<svelte:head><title>{ticket.key !== '' ? `Refine ${ticket.key}` : 'New feature'} · Software Factory</title></svelte:head>
-
-<svelte:window ondragenter={dragEnter} ondragleave={dragLeave} ondragover={dragOver} ondrop={drop} />
-
-<!-- While the agent asks, the page fills the window: the head stays on top, the answer box at the bottom (REQ-002 AC13). -->
-<div class="refine" class:chat-page={refinement?.state === 'Grilling'}>
-  <div class="chat-head">
-    <header class="page-head">
-      <Breadcrumb section="refinement" current={ticket.key !== '' ? ticket.key : 'New feature'} />
-      <div class="page-title">
-        {#if ticket.key !== ''}
-          <h1>Refine <IssueKey key={ticket.key} url={ticket.url} {tracker} /></h1>
-        {:else}
-          <h1>New feature</h1>
-        {/if}
-        <span class="tally">{refinementLabel(refinement?.state ?? null)}</span>
-      </div>
-      {#if newFeature && (refinement?.featureName ?? '') === ''}
-        <p class="lead" id="feature-name-lead">Named once the idea is agreed</p>
-      {:else}
-        <p class="lead" id="feature-name-lead">{newFeature ? refinement?.featureName : ticket.summary}</p>
-      {/if}
-    </header>
-
-    {#if refinement !== null}
-      <div class="chat-bar">
-        <ol class="steps" aria-label="Steps">
-          {#each REFINEMENT_STEPS as step (step)}
-            {@const current = refinement.step === step}
-            <li class="state" class:filled={stepDone(refinement.step, step)} class:current aria-current={current ? 'step' : undefined}>{stepName(step)}</li>
-          {/each}
-        </ol>
-        {#if !approved}
-          <button class="button quiet" type="button" disabled={busy} onclick={askRestart}>Start over</button>
-        {/if}
-      </div>
-    {/if}
-  </div>
-
-  {#if refinement === null}
-    <section class="panel ticket" aria-labelledby="ticket-heading">
-      <h2 id="ticket-heading" class="sr-only">Ticket</h2>
-      <TicketText text={ticket.description} markdown={onGitHub} />
-      {#if ticket.acceptanceCriteria.length > 0}
-        <ul class="criteria">
-          {#each ticket.acceptanceCriteria as criterion, i (i)}
-            <li>{criterion}</li>
-          {/each}
-        </ul>
-      {/if}
-      {#if problem}
-        <p class="field-problem" role="alert">{problem}</p>
-      {/if}
-      <div class="actions">
-        <button class="button primary" id="start" disabled={busy} onclick={start}>Start refinement</button>
-        {#if !newFeature}
-          <button class="button quiet" id="triage" disabled={busy} onclick={triage} title="A report run: the kind of work, the run type that fits and the questions to the reporter (REQ-028)">Triage</button>
-        {/if}
-      </div>
-      {#if triaged}
-        <p class="hint" id="triaged" role="status">{triaged}</p>
-      {/if}
-    </section>
-  {:else}
-    <div class="refine-body">
-    <div class="refine-main">
-    <section class="chat" aria-labelledby="conversation-heading">
-      <h2 id="conversation-heading" class="sr-only">Conversation</h2>
+{#snippet conversation(refinement: Refinement)}
       <div class="thread" role="log" aria-label="Conversation">
         <ol class="messages" id="messages">
           {#each refinement.messages as message, i (i)}
@@ -816,13 +813,92 @@
                 {#if pendingPicks}{@render roundPicksList(pendingPicks)}{:else}<p><Sentence text={pending} /></p>{/if}
               </div>
             {/if}
-            <div class="message agent thinking" role="status">
-              <span class="avatar" aria-hidden="true"><FactoryMark /></span>
-              <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
-            </div>
+            <AgentActivity key={activityKey} />
           </div>
         {/if}
       </div>
+{/snippet}
+
+<svelte:head><title>{ticket.key !== '' ? `Refine ${ticket.key}` : 'New feature'} · Software Factory</title></svelte:head>
+
+<svelte:window ondragenter={dragEnter} ondragleave={dragLeave} ondragover={dragOver} ondrop={drop} />
+
+<!-- While the agent asks, the page fills the window: the head stays on top, the answer box at the bottom (REQ-002 AC13). -->
+<div class="refine" class:chat-page={refinement?.state === 'Grilling'}>
+  <div class="chat-head">
+    <header class="page-head">
+      <Breadcrumb section="refinement" current={ticket.key !== '' ? ticket.key : 'New feature'} />
+      <div class="page-title">
+        {#if ticket.key !== ''}
+          <h1>Refine <IssueKey key={ticket.key} url={ticket.url} {tracker} /></h1>
+        {:else}
+          <h1>New feature</h1>
+        {/if}
+        <span class="tally">{refinementLabel(refinement?.state ?? null)}</span>
+      </div>
+      {#if newFeature && (refinement?.featureName ?? '') === ''}
+        <p class="lead" id="feature-name-lead">Named once the idea is agreed</p>
+      {:else}
+        <p class="lead" id="feature-name-lead">{newFeature ? refinement?.featureName : ticket.summary}</p>
+      {/if}
+    </header>
+
+    {#if refinement !== null}
+      <div class="chat-bar">
+        <ol class="steps" aria-label="Steps">
+          {#each REFINEMENT_STEPS as step (step)}
+            {@const current = refinement.step === step}
+            <li class="state" class:filled={stepDone(refinement.step, step)} class:current aria-current={current ? 'step' : undefined}>{stepName(step)}</li>
+          {/each}
+        </ol>
+        {#if !approved}
+          <button class="button quiet" type="button" disabled={busy} onclick={askRestart}>Start over</button>
+        {/if}
+      </div>
+    {/if}
+  </div>
+
+  {#if refinement === null}
+    <section class="panel ticket" aria-labelledby="ticket-heading">
+      <h2 id="ticket-heading" class="sr-only">Ticket</h2>
+      <TicketText text={ticket.description} markdown={onGitHub} />
+      {#if ticket.acceptanceCriteria.length > 0}
+        <ul class="criteria">
+          {#each ticket.acceptanceCriteria as criterion, i (i)}
+            <li>{criterion}</li>
+          {/each}
+        </ul>
+      {/if}
+      {#if problem}
+        <p class="field-problem" role="alert">{problem}</p>
+      {/if}
+      <div class="actions">
+        <button class="button primary" id="start" disabled={busy} onclick={start}>Start refinement</button>
+        {#if !newFeature}
+          <button class="button quiet" id="triage" disabled={busy} onclick={triage} title="A report run: the kind of work, the run type that fits and the questions to the reporter (REQ-028)">Triage</button>
+        {/if}
+      </div>
+      {#if starting}
+        <AgentActivity key={activityKey} />
+      {/if}
+      {#if triaged}
+        <p class="hint" id="triaged" role="status">{triaged}</p>
+      {/if}
+    </section>
+  {:else}
+    <div class="refine-body">
+    <div class="refine-main">
+    <section class="chat" aria-labelledby="conversation-heading">
+      <h2 id="conversation-heading" class="sr-only">Conversation</h2>
+      <!-- Once the agent stops asking, the conversation folds and the draft comes first (REQ-002 AC30, ADR-0083). -->
+      {#if refinement.state === 'Grilling'}
+        {@render conversation(refinement)}
+      {:else}
+        <details class="panel conversation-fold" id="conversation">
+          <summary>Conversation <span class="tally">{turnCount(refinement)}</span></summary>
+          {@render conversation(refinement)}
+        </details>
+      {/if}
 
       {#if grilling}
         <!-- A round is a row of tabs, one question at a time, as in the Copilot CLI (REQ-002 AC16, ADR-0074). -->
@@ -970,47 +1046,20 @@
               <li class="state" class:filled={check.met} class:bad={!check.met}>{check.label}</li>
             {/each}
           </ul>
-
-          <section class="panel scenario-check" aria-labelledby="scenario-check-heading" id="scenario-check">
-            <h3 id="scenario-check-heading">Today's code</h3>
-            <label class="refactoring">
-              <input type="checkbox" bind:checked={refactoring} disabled={busy} onchange={save} />
-              Behaviour must not change (refactoring)
-            </label>
-            {#if refinement.scenarioCheck}
-              {@const check = refinement.scenarioCheck}
-              <p class="hint">
-                Checked on <span class="mono">{check.commit.slice(0, 10)}</span>{check.current ? '' : ': the hidden scenarios changed since, so it no longer counts'}.
-              </p>
-              <ul>
-                {#each check.outcomes as outcome, i (i)}
-                  <li>
-                    <span class="state" class:filled={outcome.result === 'fails' || outcome.result === 'passes'}>{outcome.scenario}</span>
-                    <span class="detail">{checkResultText(outcome, refactoring)}</span>
-                  </li>
-                {/each}
-              </ul>
-            {:else}
-              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
-            {/if}
-            <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
-              {checking ? 'Running the hidden scenarios…' : "Check against today's code"}
-            </button>
-          </section>
         {/if}
 
-        {#if decisions.length > 0}
-          <section class="panel decisions" aria-labelledby="decisions-heading" id="decisions">
-            <h3 id="decisions-heading">Decisions ({decisions.length})</h3>
-            <ul>
-              {#each decisions as d (d.index)}
-                <li>
-                  <p class="asked"><span class="round-title">{d.title}</span>{d.rule ? ` (${d.rule})` : ''}: {d.question}</p>
-                  <p>{d.answer}</p>
-                </li>
-              {/each}
-            </ul>
-          </section>
+        {#if problem && approved}
+          <p class="field-problem" role="alert">{problem}</p>
+        {/if}
+
+        <!-- What still needs the user comes first, then what approval writes, then what was settled (REQ-002 AC30, ADR-0083).
+             The spec and the sub-tasks are not repeated: one sub-task per rule, so the rules stand for both and the approval bar counts them (AC9). -->
+        {#if refinement.newFeature}
+          <div class="panel form">
+            <label for="feature-name">Name</label>
+            <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={approved} aria-describedby="feature-name-hint" />
+            <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the {tracker} issue.</p>
+          </div>
         {/if}
 
         {#if !approved && openQuestions.length > 0}
@@ -1089,44 +1138,48 @@
           </section>
         {/if}
 
-        <div class="panel form">
-          {#if refinement.newFeature}
-            <label for="feature-name">Name</label>
-            <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={approved} aria-describedby="feature-name-hint" />
-            <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the {tracker} issue.</p>
-          {/if}
-          <!-- The spec is not repeated: its rules, decisions and open questions stand above. The sub-tasks read as a plain list, not editable (REQ-002 AC9). -->
-          <h3 class="spec-label" id="subtasks-heading">Sub-tasks, one per rule</h3>
-          <ol class="subtask-list" id="subtasks" aria-labelledby="subtasks-heading">
-            {#each subTasks as summary, i (i)}
-              <li>{summary}</li>
-            {/each}
-          </ol>
-
-          {#if problem}
-            <p class="field-problem" role="alert">{problem}</p>
-          {/if}
-
-          <div class="approval-progress" id="approval-progress" role="status" aria-live="polite" hidden={approval === null}>
-            {#if approval}
-              <span class="spinner" aria-hidden="true"></span>
-              <span class="approval-text">{approval.text}…</span>
-              {#if approval.total > 0}
-                <progress max={approval.total} value={approval.done} aria-label="{subTaskWord(tracker)}s created">{approval.done} of {approval.total}</progress>
-              {/if}
+        {#if !approved}
+          <section class="panel scenario-check" aria-labelledby="scenario-check-heading" id="scenario-check">
+            <h3 id="scenario-check-heading">Today's code</h3>
+            <label class="refactoring">
+              <input type="checkbox" bind:checked={refactoring} disabled={busy} onchange={save} />
+              Behaviour must not change (refactoring)
+            </label>
+            {#if refinement.scenarioCheck}
+              {@const check = refinement.scenarioCheck}
+              <p class="hint">
+                Checked on <span class="mono">{check.commit.slice(0, 10)}</span>{check.current ? '' : ': the hidden scenarios changed since, so it no longer counts'}.
+              </p>
+              <ul>
+                {#each check.outcomes as outcome, i (i)}
+                  <li>
+                    <span class="state" class:filled={outcome.result === 'fails' || outcome.result === 'passes'}>{outcome.scenario}</span>
+                    <span class="detail">{checkResultText(outcome, refactoring)}</span>
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
             {/if}
-          </div>
+            <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
+              {checking ? 'Running the hidden scenarios…' : "Check against today's code"}
+            </button>
+          </section>
+        {/if}
 
-          {#if !approved}
-            <div class="actions">
-              <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve}
-                >{approving ? 'Approving…' : newFeature ? `Approve and create in ${tracker}` : `Approve and write to ${tracker}`}</button
-              >
-              <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
-              <button class="button quiet" id="send-back" disabled={busy} onclick={askSendBack}>Send back</button>
-            </div>
-          {/if}
-        </div>
+        {#if decisions.length > 0}
+          <section class="panel decisions" aria-labelledby="decisions-heading" id="decisions">
+            <h3 id="decisions-heading">Decisions ({decisions.length})</h3>
+            <ul>
+              {#each decisions as d (d.index)}
+                <li>
+                  <p class="asked"><span class="round-title">{d.title}</span>{d.rule ? ` (${d.rule})` : ''}: {d.question}</p>
+                  <p>{d.answer}</p>
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
 
         <details class="panel scenarios">
           <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to {tracker} or an agent</summary>
@@ -1135,6 +1188,35 @@
             <CodeBlock path={scenario.fileName} text={scenario.content} />
           {/each}
         </details>
+
+        {#if !approved}
+          <!-- Stays at the bottom of the window while the draft scrolls, where the answer box was (REQ-002 AC30, ADR-0083). -->
+          <div class="approval-bar" id="approval-bar">
+            <p class="approval-summary" id="approval-summary">
+              <span class="approval-ready" class:met={ready}>{readiness}</span>
+              <span class="approval-writes">{approvalWrites}</span>
+            </p>
+            {#if problem}
+              <p class="field-problem" role="alert">{problem}</p>
+            {/if}
+            <div class="approval-progress" id="approval-progress" role="status" aria-live="polite" hidden={approval === null}>
+              {#if approval}
+                <span class="spinner" aria-hidden="true"></span>
+                <span class="approval-text">{approval.text}…</span>
+                {#if approval.total > 0}
+                  <progress max={approval.total} value={approval.done} aria-label="{subTaskWord(tracker)}s created">{approval.done} of {approval.total}</progress>
+                {/if}
+              {/if}
+            </div>
+            <div class="actions">
+              <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve} aria-describedby="approval-summary"
+                >{approving ? 'Approving…' : newFeature ? `Approve and create in ${tracker}` : `Approve and write to ${tracker}`}</button
+              >
+              <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
+              <button class="button quiet" id="send-back" disabled={busy} onclick={askSendBack}>Send back</button>
+            </div>
+          </div>
+        {/if}
       </section>
     {/if}
     </div>

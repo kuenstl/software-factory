@@ -717,6 +717,11 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .thinking .dots span:nth-child(3) { animation-delay: 0.4s; }
 @keyframes thinking { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .thinking .dots span { animation: none; } }
+/* What the agent is doing while it writes its turn (REQ-002 AC28): the latest tool use, steps so far, time. */
+.thinking .activity { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.thinking .activity-detail { display: flex; flex-wrap: wrap; gap: 0 0.5rem; font-size: var(--text-xs); color: var(--muted); }
+.thinking .activity-detail span + span::before { content: '·'; margin-right: 0.5rem; }
+.thinking .activity-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The answer box: one rounded field with the send button inside, pinned to the bottom of the window. */
 .composer {
@@ -1075,8 +1080,6 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 /* REQ-038: a feature file in the draft wraps, so a long EARS line stays readable without scrolling. */
 .scenarios .code-block, .rules .code-block { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* REQ-002 AC9: the sub-tasks read as a plain list, not editable. */
-.spec-label { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin: 0; }
-.subtask-list { margin: 0; padding-left: 1.5rem; display: flex; flex-direction: column; gap: 0.125rem; }
 
 /* ---------- Plan review (REQ-034) ---------- */
 .plan-section { display: flex; flex-direction: column; gap: 0.875rem; }
@@ -1116,6 +1119,17 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .task-head { display: flex; flex-wrap: wrap; gap: 0.375rem 0.75rem; align-items: center; }
 .task-number { min-width: 1.25rem; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 .task-title { flex: 1 1 16rem; font-weight: 600; overflow-wrap: anywhere; }
+.task-toggle { flex: 1 1 16rem; display: flex; align-items: baseline; gap: 0.25rem; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.task-toggle .chevron { flex: none; align-self: flex-start; margin-top: 0.2em; display: inline-flex; color: var(--muted); transition: transform 120ms ease; }
+.task-toggle .chevron .icon { width: 1rem; height: 1rem; }
+.task-toggle[aria-expanded='true'] .chevron { transform: rotate(90deg); }
+.task-toggle:hover .task-title { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 2px; }
+.task-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.task-summary { display: flex; gap: 0.375rem; margin: 0.25rem 0 0 2rem; font-size: var(--text-sm); color: var(--muted); min-width: 0; }
+.task-summary-check { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.task-summary .detail { flex: none; }
+.fold-all { margin-left: auto; min-height: 2rem; padding-inline: 0.5rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .task-toggle .chevron { transition: none; } }
 .task-title-input { flex: 1 1 16rem; }
 .task-size-input { flex: 0 1 auto; width: auto; }
 .task-meta { display: inline-flex; align-items: center; gap: 0.75rem; margin-left: auto; }
@@ -1161,8 +1175,21 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .writing-head .tally { margin-left: auto; font-variant-numeric: tabular-nums; }
 .writing-step { font-weight: 500; }
 .writing .actions { margin-top: 0.25rem; }
-.approval-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; margin-top: 0.75rem; font-weight: 500; }
+.approval-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; font-weight: 500; }
 .approval-progress[hidden] { display: none; }
+/* A finished refinement (REQ-002 AC30, ADR-0083): the conversation folds into one row above the draft,
+   and the approval bar stays at the bottom of the window, as the review page's post bar does. */
+.conversation-fold { padding: 0; }
+.conversation-fold > summary { display: flex; align-items: center; gap: 0.625rem; padding: 0.75rem 1.125rem; font-weight: 500; cursor: pointer; }
+.conversation-fold[open] > summary { border-bottom: 1px solid var(--border); }
+.conversation-fold > .thread { padding: 1.25rem 1.125rem; }
+.approval-bar { position: sticky; bottom: 0.75rem; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1rem; padding: 0.75rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--surface); box-shadow: var(--shadow); }
+.approval-bar .field-problem, .approval-bar .approval-progress { flex: 1 0 100%; margin: 0; }
+.approval-bar .approval-progress[hidden] { display: none; }
+.approval-summary { display: flex; flex-direction: column; gap: 0.125rem; margin: 0; min-width: 0; }
+.approval-ready { color: var(--muted); font-weight: 500; }
+.approval-ready.met { color: var(--accent-text); }
+.approval-writes { color: var(--muted); font-size: var(--text-sm); }
 .approval-progress progress { flex: 1 1 8rem; max-width: 14rem; height: 0.5rem; accent-color: var(--accent); }
 .spinner { flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

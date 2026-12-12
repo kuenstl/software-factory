@@ -11,6 +11,10 @@ namespace Factory.Core.Refinement;
 /// <param name="NameFeature">
 /// Whether the agent names the new feature from the accepted idea in <see cref="AgentTurn.Name"/> (REQ-037 AC14, ADR-0058).
 /// </param>
+/// <param name="Activity">
+/// Where the agent reports each tool use in a few words ("Reading src/Thermostat.cs"), for the chat to show while it
+/// waits (REQ-002 AC29, ADR-0082); <c>null</c> when nobody follows the turn.
+/// </param>
 public sealed record RefinementPrompt(
     Ticket Ticket,
     RefinementStep Step,
@@ -19,7 +23,8 @@ public sealed record RefinementPrompt(
     string Instructions,
     IReadOnlyList<ContextItem>? Context = null,
     bool MayGrill = false,
-    bool NameFeature = false)
+    bool NameFeature = false,
+    IProgress<string>? Activity = null)
 {
   /// <summary>The context, empty when there is none.</summary>
   public IReadOnlyList<ContextItem> ContextItems => Context ?? [];

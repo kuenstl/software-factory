@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elapsedText, fileName, highestRisk, nameParts, parseCheck, stepText, testSentence, writingStepDone } from './plan.ts';
+import { checkSummary, elapsedText, fileName, highestRisk, nameParts, parseCheck, stepText, taskNeedsLook, testSentence, writingStepDone } from './plan.ts';
 
 describe('parseCheck', () => {
   it('parseCheck_WhenTheCheckNamesATestWithInputs_ShouldSplitClassNameSentenceAndInputs', () => {
@@ -89,5 +89,38 @@ describe('risk', () => {
   it('fileName_WhenGivenAPath_ShouldBeItsLastPart', () => {
     expect(fileName('src/Acme.Thermostat/Thermostat.cs')).toBe('Thermostat.cs');
     expect(fileName('README')).toBe('README');
+  });
+});
+
+describe('checkSummary', () => {
+  it('checkSummary_WhenTheCheckNamesATest_ShouldBeItsSentence', () => {
+    expect(checkSummary('ThermostatTests: EffectiveTarget_WhenAtNight_ShouldBeThreeDegreesLower (23:00)')).toBe('Effective target when at night should be three degrees lower');
+  });
+
+  it('checkSummary_WhenTheCheckIsMarkdown_ShouldBeItsFirstLineWithoutMarks', () => {
+    expect(checkSummary('\n- Run `dotnet test` and see **both** fail\n- Then fix `EffectiveTarget`')).toBe('Run dotnet test and see both fail');
+  });
+
+  it('checkSummary_WhenTheCheckIsEmpty_ShouldBeEmpty', () => {
+    expect(checkSummary('  ')).toBe('');
+  });
+});
+
+describe('taskNeedsLook', () => {
+  const task = { title: 'Reject a setpoint outside 5–30 °C', files: ['src/Acme.Thermostat/Thermostat.cs'], rules: [1], check: 'dotnet test', size: 'M' };
+
+  it('taskNeedsLook_WhenTheTaskPassesItsChecks_ShouldBeFalse', () => {
+    expect(taskNeedsLook(task, 2)).toBe(false);
+  });
+
+  it.each([
+    ['no title', { ...task, title: ' ' }],
+    ['no file', { ...task, files: [] }],
+    ['no rule', { ...task, rules: [] }],
+    ['an unknown rule', { ...task, rules: [3] }],
+    ['no check', { ...task, check: '' }],
+    ['size L', { ...task, size: 'L' }]
+  ])('taskNeedsLook_WhenTheTaskFailsACheck_ShouldBeTrue (%s)', (_, t) => {
+    expect(taskNeedsLook(t, 2)).toBe(true);
   });
 });

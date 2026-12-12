@@ -39,6 +39,8 @@ export default defineConfig({
     env: {
       ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
       Factory__Mode: 'Demo',
+      // Runs end at once, as the tests expect; the live progress has its own unit tests (REQ-006 AC11).
+      Factory__DemoRunStepDelay: '00:00:00',
       Factory__DataDirectory: process.env.FACTORY_E2E_DATA
     }
   }

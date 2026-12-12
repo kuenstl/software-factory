@@ -23,16 +23,16 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
   private static readonly RunManifest Research = ReadOnly with { Budget = new RunBudget(120_000, 2, TimeSpan.FromMinutes(5)) };
 
   public async Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default) =>
-    Parse(await RunAsync(ReadOnly, Prompt(prompt), ct), prompt);
+    Parse(await RunAsync(ReadOnly, Prompt(prompt), prompt.Activity, ct), prompt);
 
   /// <summary>One read-only session that reads the code before the first question (REQ-002 AC25, ADR-0073).</summary>
   public async Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default) =>
-    ParseResearch(await RunAsync(Research, ResearchPrompt(prompt), ct));
+    ParseResearch(await RunAsync(Research, ResearchPrompt(prompt), prompt.Activity, ct));
 
-  private async Task<string?> RunAsync(RunManifest manifest, string text, CancellationToken ct)
+  private async Task<string?> RunAsync(RunManifest manifest, string text, IProgress<string>? activity, CancellationToken ct)
   {
     var policy = new ToolPolicy(sourceRepository, manifest);
-    var host = new CollectingHost(policy);
+    var host = new CollectingHost(policy, activity, sourceRepository);
     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
     timeout.CancelAfter(manifest.Budget.Timeout);
     await runtime.RunAsync(new AgentRequest(sourceRepository, text, options.Model, policy.Kinds), host, timeout.Token);
