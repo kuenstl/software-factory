@@ -77,6 +77,18 @@ public class RunResult
   /// </summary>
   public int? ScenariosReproducing { get; set; }
 
+  /// <summary>
+  /// Hidden scenarios that passed on the base commit, before the patch (REQ-022 AC9): the behaviour a
+  /// refactoring keeps. <c>null</c> when the run type does not verify pass-to-pass.
+  /// </summary>
+  public int? ScenariosKept { get; set; }
+
+  /// <summary>
+  /// Tests that passed on the base commit with only the patch's test files applied (REQ-022 AC10).
+  /// <c>null</c> when the run type does not verify pass-to-pass or the patch changes no test file.
+  /// </summary>
+  public int? BaseTestsPassed { get; set; }
+
   public FailureCategory? FailureCategory { get; set; }
 
   /// <summary>Reasons the patch guard rejected or flagged the patch.</summary>

@@ -6,6 +6,8 @@ namespace Factory.Core.Verification;
 /// <summary>What to verify: a patch on a base commit of the source repository (REQ-013).</summary>
 /// <param name="Directory">An empty folder for the verification checkout.</param>
 /// <param name="FailToPass">Run the hidden scenarios on the base commit too, before the patch is applied (REQ-027).</param>
+/// <param name="PassToPass">Run the hidden scenarios on the base commit too, and the test command with only the
+/// patch's test files applied there (REQ-022 AC9, AC10, ADR-0086).</param>
 public sealed record VerificationRequest(
   string SourceRepository,
   string BaseCommit,
@@ -13,7 +15,8 @@ public sealed record VerificationRequest(
   string TestCommand,
   IReadOnlyList<FeatureFile> HiddenScenarios,
   string Directory,
-  bool FailToPass = false);
+  bool FailToPass = false,
+  bool PassToPass = false);
 
 /// <summary>One hidden scenario's outcome.</summary>
 /// <param name="Ran">False when the scenario could not check anything: a step without a binding, scenarios that
@@ -24,13 +27,16 @@ public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passe
 
 /// <param name="PatchApplied">False when <c>git apply</c> refused the patch; nothing else ran.</param>
 /// <param name="BaseScenarios">The hidden scenarios' outcomes on the unpatched base commit; empty unless
-/// <see cref="VerificationRequest.FailToPass"/> was asked for (REQ-027).</param>
+/// <see cref="VerificationRequest.FailToPass"/> or <see cref="VerificationRequest.PassToPass"/> was asked for (REQ-027, REQ-022).</param>
+/// <param name="BaseTests">The test command on the base commit with only the patch's test files applied; <c>null</c>
+/// unless <see cref="VerificationRequest.PassToPass"/> was asked for and the patch changes a test file (REQ-022 AC10).</param>
 public sealed record VerificationResult(
   bool PatchApplied,
   TestResults Tests,
   IReadOnlyList<ScenarioOutcome> Scenarios,
   string Mutation,
-  IReadOnlyList<ScenarioOutcome>? BaseScenarios = null)
+  IReadOnlyList<ScenarioOutcome>? BaseScenarios = null,
+  TestResults? BaseTests = null)
 {
   public int ScenariosPassed => Scenarios.Count(s => s.Passed);
 
@@ -58,6 +64,30 @@ public sealed record VerificationResult(
       return before.Select((b, i) => (Base: b, After: Scenarios[i]))
         .Where(p => p.Base.Ran && !p.Base.Passed && !(p.After.Ran && p.After.Passed))
         .Select(p => p.Base)
+        .ToList();
+    }
+  }
+
+  /// <summary>Scenarios that did not pass on the base commit, whether they ran or not: they do not describe today's behaviour (REQ-022 AC9).</summary>
+  public IReadOnlyList<ScenarioOutcome> NotPassingOnBase => (BaseScenarios ?? []).Where(s => !s.Passed).ToList();
+
+  /// <summary>
+  /// Scenarios that passed on the base commit and do not pass with the patch: the behaviour changed (REQ-022 AC11).
+  /// Paired by position as in <see cref="StillFailing"/>; if the counts differ, every scenario that passed counts as broken.
+  /// </summary>
+  public IReadOnlyList<ScenarioOutcome> Broken
+  {
+    get
+    {
+      var before = BaseScenarios ?? [];
+      if (before.Count != Scenarios.Count)
+      {
+        return before.Where(s => s.Passed).ToList();
+      }
+
+      return before.Select((b, i) => (Base: b, After: Scenarios[i]))
+        .Where(p => p.Base.Passed && !p.After.Passed)
+        .Select(p => p.After)
         .ToList();
     }
   }
