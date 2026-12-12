@@ -139,6 +139,9 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await expect(page.getByRole('heading', { level: 2, name: 'Approved spec' })).toBeVisible();
   await expect(page.locator('#approval-progress')).toBeHidden();
   await expect(page.getByText('Approved', { exact: true })).toBeVisible();
+  // Every step is done, Approve included (REQ-002 AC31).
+  await expect(page.locator('#approve-step')).toHaveClass(/filled/);
+  await expect(page.locator('.steps [aria-current=step]')).toHaveCount(0);
 });
 
 test('Example_WhenItLacksGivenWhenThen_ShouldShowTheRefusalInThePage', async () => {

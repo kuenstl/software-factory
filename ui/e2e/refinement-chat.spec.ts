@@ -239,6 +239,13 @@ test('Draft_WhenTheAgentStopsAsking_ShouldFoldTheConversationAndKeepApproveInVie
   // Opening the fold shows every turn.
   await fold.locator('summary').click();
   await expect(page.locator(messages).first()).toBeVisible();
+  // The step row ends with Approve, current while the draft waits; the agent's last turn links to the draft (REQ-002 AC31).
+  await expect(page.locator('#approve-step')).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('.steps [aria-current=step]')).toHaveCount(1);
+  await expect(page.locator(`${messages}.agent`).last().locator('#go-to-draft')).toHaveText('Go to draft');
+  await expect(page.locator('#go-to-draft')).toHaveCount(1);
+  await page.locator('#go-to-draft').click();
+  await expect(page.locator('#draft-heading')).toBeInViewport();
 });
 
 test('SendBack_WhenTheDraftGoesBackWithAReason_ShouldAskForTheRulesAgainAndNameTheReason', async ({ page }) => {

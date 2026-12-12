@@ -1,4 +1,4 @@
-# ADR-0083: Run progress lives in memory
+# ADR-0084: Run progress lives in memory
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
