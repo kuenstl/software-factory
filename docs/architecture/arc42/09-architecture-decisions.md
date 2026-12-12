@@ -1,8 +1,10 @@
 # 9. Architecture decisions
 
 Significant decisions are recorded as ADRs in [docs/adr/](../../adr/)
-(ADR-0001). Their number, title, status and date are in the files themselves; the
-log below is generated from them (ADR-0061, ADR-0071).
+(ADR-0001). Their ID, title, status and date are in the files themselves; the
+log below is generated from them (ADR-0061, ADR-0071). New ADRs get a random ID such as
+ADR-k7q2 from `docs.mjs new`, so two branches never take the same one; ADR-0001 to ADR-0085
+keep their numbers (ADR-4gnq).
 
 ## When to write an ADR
 

@@ -8,7 +8,7 @@
 - **Implementation:** —
 
 <!-- Status: Proposed | Accepted | Implemented | Obsolete | Superseded by REQ-NNN.
-     Create with `node tools/docs/docs.mjs new req "Title"` (next free number; never reuse one).
+     Create with `node tools/docs/docs.mjs new req "Title"` (a random ID, ADR-4gnq; never pick or reuse one).
      Gherkin, Tests and Implementation are the requirement's traceability row. The index
      and the traceability table are generated from this file into docs/generated/, not committed:
      `node tools/docs/docs.mjs generate` (ADR-0071). -->
