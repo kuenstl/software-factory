@@ -7,6 +7,8 @@ internal sealed record TeamCityBuild(long Id, string? BuildTypeId, string? Branc
 
 internal sealed record TeamCityBuildTypeRef(string Id);
 
+internal sealed record TeamCityBuildType(string Id, string? Name, bool? Paused);
+
 internal sealed record TeamCityProperty(string Name, string Value, TeamCityPropertyType? Type = null);
 
 /// <summary><c>{"rawValue": "password"}</c> marks a password parameter (typed-parameters, start-and-cancel-builds).</summary>

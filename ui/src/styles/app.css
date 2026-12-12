@@ -488,6 +488,9 @@ section { display: flex; flex-direction: column; gap: 0.875rem; min-width: 0; }
 
 .empty .icon { color: var(--accent-text); }
 
+/* A Slate line under a panel: when it was checked, how to fix what it shows (health page, REQ-008). */
+.note { margin: 0.5rem 0 0; color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
 /* ---------- Controls ---------- */
 
 .button {

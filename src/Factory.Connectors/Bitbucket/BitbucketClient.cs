@@ -25,6 +25,17 @@ public sealed class BitbucketClient(HttpClient http, BitbucketOptions options, I
       .ToList();
   }
 
+  /// <summary>
+  /// The connectivity check of the health page (REQ-008 AC1): <c>GET …/projects/{p}/repos/{r}</c>
+  /// (<c>getRepository</c>), so it also proves the token may read the repository.
+  /// </summary>
+  public async Task<string> CheckRepositoryAsync(RepositoryRef repo, CancellationToken ct = default)
+  {
+    var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Get, RepoPath(repo)), SystemName, $"Repository {repo}", ct);
+    var found = await RestCalls.ReadAsync<BitbucketRepository>(response, SystemName, ct);
+    return $"repository {found.Project?.Key ?? repo.ProjectKey}/{found.Slug ?? repo.Slug} can be read";
+  }
+
   public async Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, CancellationToken ct = default)
   {
     var token = await secrets.GetSecretAsync(options.TokenSecret, ct);

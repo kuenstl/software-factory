@@ -40,13 +40,18 @@ public static partial class FactoryServiceCollectionExtensions
   }
 
   /// <summary>GitHub Issues (REQ-039, ADR-0055): the issues of <c>Factory:IssueRepository</c>, or of the repository the agents change.</summary>
-  private static void AddGitHubIssueTracker(IServiceCollection services, GitHubOptions github, RepositoryOptions issues) =>
-    services.AddTransient<IIssueTracker>(sp => new GitHubIssueTracker(GitHubHttp(sp), github, new RepositoryRef(issues.Owner, issues.Name)));
+  private static void AddGitHubIssueTracker(IServiceCollection services, GitHubOptions github, RepositoryOptions issues)
+  {
+    var repo = new RepositoryRef(issues.Owner, issues.Name);
+    services.AddTransient<IIssueTracker>(sp => new GitHubIssueTracker(GitHubHttp(sp), github, repo));
+    AddConnectionCheck(services, "GitHub Issues", (sp, ct) => new GitHubConnection(GitHubHttp(sp), github).CheckRepositoryAsync(repo, ct));
+  }
 
   /// <summary>GitHub Actions as the build server (REQ-033).</summary>
   private static void AddGitHubActions(IServiceCollection services, GitHubOptions github, RepositoryRef repo, BuildAgentExecutorOptions executor)
   {
     services.AddTransient<IBuildServer>(sp => new GitHubActionsClient(GitHubHttp(sp), github, repo));
+    AddConnectionCheck(services, "GitHub Actions", (sp, ct) => new GitHubConnection(GitHubHttp(sp), github).CheckWorkflowAsync(repo, executor.BuildTypeId, ct));
     // Dispatch inputs are not secret: the workflow reads the Copilot token from a repository secret.
     executor.SendCopilotToken = false;
     if (executor.BuildTypeId == new BuildAgentExecutorOptions().BuildTypeId)
@@ -61,6 +66,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<IGitPusher>(new GitCliPusher(github));
     services.AddTransient(sp => new GitHubClient(GitHubHttp(sp), github, sp.GetRequiredService<IGitPusher>(), sp.GetRequiredService<ISecretProvider>()));
     services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<GitHubClient>());
+    AddConnectionCheck(services, GitHubClient.SystemName, (sp, ct) => new GitHubConnection(GitHubHttp(sp), github).CheckRepositoryAsync(repo, ct));
     services.Replace(ServiceDescriptor.Singleton<ISourceMirror>(sp => new GitSourceMirror(
       sp.GetRequiredService<GitHubClient>().CloneUrl(repo), sp.GetRequiredService<SourceMirrorFolder>().Path,
       sp.GetRequiredService<ISecretProvider>(), github, GitHubClient.SystemName)));

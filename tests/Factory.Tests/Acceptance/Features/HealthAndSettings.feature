@@ -1,0 +1,45 @@
+@REQ-008
+Feature: Health and settings
+  The health page tells the operator during the day whether the factory can work tonight:
+  whether it reaches every system it is wired to, when its tokens expire, and which
+  configuration and budgets it runs with.
+
+  Scenario: Demo mode reaches every fake system
+    Given the factory runs in demo mode
+    When the connectivity checks run
+    Then every check reaches its system: Jira, Bitbucket, TeamCity, Agent
+
+  Scenario: A check that fails says why and does not stop the others
+    Given the factory starts in real mode as a desktop backend
+    When the connectivity checks run
+    Then the "Jira" check fails because "Secret 'jira-token' is not configured"
+    And the "Bitbucket" check fails because "Secret 'bitbucket-token' is not configured"
+    And the "TeamCity" check fails because "Secret 'teamcity-token' is not configured"
+    And there is a "Copilot" check
+
+  @REQ-016
+  Scenario: A token that expires within 14 days is a warning on the health page and in Needs you
+    Given today is 2027-02-15
+    And real mode has "teamcity-token" stored, expiring on 2027-02-25
+    When the factory starts
+    Then the health page shows "teamcity-token" as ExpiresSoon with 10 days left
+    And Needs you lists "Renew token" for "teamcity-token" before every stage
+
+  Scenario: A token with more than 14 days left is valid
+    Given today is 2027-02-15
+    And real mode has "teamcity-token" stored, expiring on 2027-03-15
+    When the factory starts
+    Then the health page shows "teamcity-token" as Valid with 28 days left
+    And Needs you lists no "Renew token"
+
+  Scenario: A required token that is not stored is named, never shown
+    Given the factory starts in real mode as a desktop backend
+    Then the health page shows "jira-token" as Missing
+    And the health page shows no token value
+
+  Scenario: The health page shows the configuration commit and the budgets
+    Given the factory runs in demo mode
+    When I open the health page
+    Then it names the commit of factory/
+    And the "default" run budget is 400000 tokens, 20 premium requests and 40 minutes
+    And every run type has a run budget

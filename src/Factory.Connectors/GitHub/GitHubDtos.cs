@@ -11,6 +11,10 @@ internal sealed record GitHubBranch(string Name, GitHubCommitRef Commit);
 
 internal sealed record GitHubUser(string? Login);
 
+internal sealed record GitHubRepository([property: JsonPropertyName("full_name")] string? FullName);
+
+internal sealed record GitHubWorkflow(string? Name, string? Path, string? State);
+
 internal sealed record GitHubPullRequestRef(string Ref, string Sha);
 
 internal sealed record GitHubPullRequest(

@@ -17,5 +17,6 @@ public static partial class FactoryServiceCollectionExtensions
       .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), jira.TokenSecret))
       .RedactLoggedHeaders(_ => true);
     services.AddTransient<IIssueTracker>(sp => sp.GetRequiredService<JiraClient>());
+    AddConnectionCheck(services, JiraClient.SystemName, (sp, ct) => sp.GetRequiredService<JiraClient>().CheckConnectionAsync(ct));
   }
 }

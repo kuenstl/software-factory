@@ -59,7 +59,7 @@ public static partial class FactoryServiceCollectionExtensions
     }
     else
     {
-      AddTeamCity(services, Bind<TeamCityOptions>(configuration, TeamCityOptions.Section));
+      AddTeamCity(services, Bind<TeamCityOptions>(configuration, TeamCityOptions.Section), executor);
     }
 
     services.AddBuildAgentExecutor(executor);

@@ -1,0 +1,19 @@
+{
+  "slug": "thermostat",
+  "id": 1,
+  "name": "Thermostat",
+  "hierarchyId": "e3c939f9ef4a7fae272e",
+  "scmId": "git",
+  "state": "AVAILABLE",
+  "statusMessage": "Available",
+  "forkable": true,
+  "project": {
+    "key": "ACME",
+    "id": 1,
+    "name": "Acme",
+    "public": false,
+    "type": "NORMAL"
+  },
+  "public": false,
+  "archived": false
+}

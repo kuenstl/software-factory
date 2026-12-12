@@ -68,4 +68,11 @@ test('Health_WhenOpened_ShouldShowTheDemoWiring', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'Factory configuration' })).toBeVisible();
   // The demo Jira answers at start, so the last sync names its tickets (REQ-031 AC5).
   await expect(page.locator('#ticket-sync')).toContainText(/\d+ tickets at /);
+  // The connectivity checks run after the page opens and reach every demo fake (REQ-008 AC1).
+  await expect(page.locator('#connections tr[data-system]')).toHaveCount(4);
+  await expect(page.locator('#connections .state.bad')).toHaveCount(0);
+  await expect(page.locator('#connections-checked')).toContainText('Checked at');
+  await expect(page.locator('#no-tokens')).toHaveText('Demo mode uses no tokens.');
+  await expect(page.locator('#budgets tr[data-run-type="default"]')).toContainText('400,000');
+  await expect(page.getByText('Not built yet')).toHaveCount(0);
 });

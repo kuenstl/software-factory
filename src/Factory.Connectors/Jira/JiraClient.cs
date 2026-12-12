@@ -43,6 +43,17 @@ public sealed partial class JiraClient(HttpClient http, JiraOptions options) : I
     }
   }
 
+  /// <summary>
+  /// The connectivity check of the health page (REQ-008 AC1): <c>GET /rest/api/2/myself</c>, the user
+  /// the token signs in as. Throws when Jira cannot be reached or refuses the token.
+  /// </summary>
+  public async Task<string> CheckConnectionAsync(CancellationToken ct = default)
+  {
+    var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Get, "rest/api/2/myself"), SystemName, "The signed-in user", ct);
+    var user = await RestCalls.ReadAsync<JiraUser>(response, SystemName, ct);
+    return $"signed in as {user.DisplayName ?? user.Name ?? "an unnamed user"}" + (user.Name is { } name && user.DisplayName is not null ? $" ({name})" : "");
+  }
+
   public async Task<Issue?> GetIssueAsync(string key, CancellationToken ct = default)
   {
     var path = $"rest/api/2/issue/{RestCalls.Segment(key)}?fields={Fields}";

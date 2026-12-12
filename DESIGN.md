@@ -194,7 +194,7 @@ A grey-green neutral family with a single deep green accent and a single red for
 - **Faint Slate** (faint): nav group labels, nav icons, zero counts, hollow state dots.
 
 ### Critical
-- **Problem Red** (critical), **Problem Wash** (critical-soft), **Problem Edge** (critical-border): configuration errors only: the problems list, a configuration row in the inbox, the bad state dot and a refusal the UI shows.
+- **Problem Red** (critical), **Problem Wash** (critical-soft), **Problem Edge** (critical-border): configuration errors and what stops the night only: the problems list, a configuration or token row in the inbox, the bad state dot (a failed connectivity check, a token that expires within 14 days, has expired or is not stored, REQ-008) and a refusal the UI shows.
 
 ### Named Rules
 **The Three Greens Rule.** Green means exactly one of: something you can act on, where you are, or something that is done. A count, a heading, a chart or a decoration is never green. Counts stay neutral and turn green only on the active nav item.

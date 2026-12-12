@@ -193,4 +193,22 @@ public class JiraClientTests
   {
     Assert.Equal(TimeSpan.FromHours(offsetHours), JiraClient.ParseTime(value).Offset);
   }
+
+  [Fact]
+  public async Task CheckConnectionAsync_WhenTheTokenSignsIn_ShouldNameTheUser()
+  {
+    _http.Expect(HttpMethod.Get, "/rest/api/2/myself", HttpStatusCode.OK, "jira/myself.json");
+
+    Assert.Equal("signed in as Factory Bot (factory-bot)", await _jira.CheckConnectionAsync());
+  }
+
+  [Fact]
+  public async Task CheckConnectionAsync_WhenJiraRefusesTheToken_ShouldThrowAConnectorErrorWithTheStatus()
+  {
+    _http.Expect(HttpMethod.Get, "/rest/api/2/myself", HttpStatusCode.Unauthorized);
+
+    var error = await Assert.ThrowsAsync<ConnectorException>(() => _jira.CheckConnectionAsync());
+
+    Assert.Equal(HttpStatusCode.Unauthorized, error.Status);
+  }
 }

@@ -27,6 +27,18 @@ public sealed class TeamCityClient(HttpClient http) : IBuildServer
     return ToBuild(await RestCalls.ReadAsync<TeamCityBuild>(response, SystemName, ct));
   }
 
+  /// <summary>
+  /// The connectivity check of the health page (REQ-008 AC1): <c>GET /app/rest/buildTypes/id:{id}</c>
+  /// (<c>getBuildType</c>), so it also proves the AI build configuration exists and the token may see it.
+  /// </summary>
+  public async Task<string> CheckBuildTypeAsync(string buildTypeId, CancellationToken ct = default)
+  {
+    var path = $"app/rest/buildTypes/id:{RestCalls.Segment(buildTypeId)}?fields=id,name,paused";
+    var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Get, path), SystemName, $"Build configuration {buildTypeId}", ct);
+    var buildType = await RestCalls.ReadAsync<TeamCityBuildType>(response, SystemName, ct);
+    return $"build configuration {buildType.Name ?? buildType.Id} ({buildType.Id})" + (buildType.Paused == true ? " is paused" : " can be read");
+  }
+
   public async Task CancelBuildAsync(long id, string comment, CancellationToken ct = default)
   {
     // A queued build is cancelled through the build queue, a running one through builds (start-and-cancel-builds).

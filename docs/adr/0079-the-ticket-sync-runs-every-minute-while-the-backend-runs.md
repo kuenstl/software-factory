@@ -1,4 +1,4 @@
-# ADR-0077: The ticket sync runs every minute while the backend runs
+# ADR-0079: The ticket sync runs every minute while the backend runs
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
