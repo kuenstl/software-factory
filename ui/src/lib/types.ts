@@ -386,7 +386,7 @@ export interface ScenarioCheck {
 export interface ScenarioCheckOutcome {
   feature: string;
   scenario: string;
-  /** unbound: a step has no binding (blocks approval, ADR-0080); not-run: the scenarios did not build or gave no result. */
+  /** unbound: a step has no binding (blocks approval, ADR-0081); not-run: the scenarios did not build or gave no result. */
   result: 'fails' | 'unbound' | 'not-run' | 'passes';
   message: string;
 }

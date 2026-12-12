@@ -8,7 +8,7 @@ namespace Factory.Core.Refinement;
 /// The ready check against today's code (REQ-002 AC22, ADR-0050): only a stored check of the draft's
 /// current hidden scenarios counts, and it blocks a draft that would change nothing, or, for a
 /// refactoring, one whose scenarios do not describe today's behaviour. A scenario with a step without a
-/// binding blocks either way: verification would fail it whatever the change (ADR-0080).
+/// binding blocks either way: verification would fail it whatever the change (ADR-0081).
 /// </summary>
 public static class ScenarioChecks
 {

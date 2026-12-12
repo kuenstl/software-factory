@@ -19,7 +19,7 @@ public sealed record VerificationRequest(
 /// <param name="Ran">False when the scenario could not check anything: a step without a binding, scenarios that
 /// did not build, or no result. Such a failure says nothing about the code (REQ-027 AC4).</param>
 /// <param name="Unbound">True when a step of the scenario has no binding, whether the scenarios built or not:
-/// the scenario can never check anything, before or after a change (ADR-0080).</param>
+/// the scenario can never check anything, before or after a change (ADR-0081).</param>
 public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passed, string Message, bool Ran = true, bool Unbound = false);
 
 /// <param name="PatchApplied">False when <c>git apply</c> refused the patch; nothing else ran.</param>
