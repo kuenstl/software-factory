@@ -22,13 +22,16 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
   }
 
   // A quick test command keeps these tests fast; the acceptance scenario runs the real "dotnet test".
-  private ContextBundle Bundle(string testCommand = "git --version", RunBudget? budget = null)
+  private ContextBundle Bundle(string testCommand = "git --version", RunBudget? budget = null, bool reportOnly = false)
   {
     var directory = Path.Combine(_bundles.Path, "bundle");
     Directory.CreateDirectory(directory);
     File.WriteAllText(Path.Combine(directory, "prompt.md"), "Implement ACME-101.");
     var bundle = TestBundles.For("ACME-101") with { Directory = directory, Prompt = "Implement ACME-101." };
-    return bundle with { Manifest = bundle.Manifest with { TestCommand = testCommand, Budget = budget ?? bundle.Manifest.Budget } };
+    var manifest = bundle.Manifest with { TestCommand = testCommand, Budget = budget ?? bundle.Manifest.Budget };
+    // A report-only run type denies write, as tech-debt-scan does (REQ-024 AC2).
+    manifest = reportOnly ? manifest with { AllowedTools = ["read", "shell(git --version)"], DeniedTools = ["write", "url"], ReportOnly = true } : manifest;
+    return bundle with { Manifest = manifest };
   }
 
   private WorkspaceInfo Workspace() => new(_source.Workspace(), "main", _source.BaseCommit, _source.Path);
@@ -100,6 +103,30 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
 
     Assert.Equal((ExecutionStatus.Blocked, "Which battery level counts as low?"), (result.Status, result.Report.OpenQuestions.Single()));
     Assert.Equal(["Read spec.md", "Stopped"], result.Report.StepsTaken);
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenAReportOnlyRunWritesFindingsAndNoPatch_ShouldSucceedWithTheReport()
+  {
+    var agent = new ScriptedAgent((r, h, _) => ScriptedAgent.WriteAsync(r, h, ".factory/run-report.md",
+      "## Summary\nFound 1 item.\n\n## Open questions\n- src/A.cs: swallows errors\n\n## Steps taken\n- Read the code\n"));
+
+    var result = await Executor(agent).ExecuteAsync(Bundle(reportOnly: true), Workspace(), CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Succeeded, "", "Found 1 item."), (result.Status, result.Patch, result.Report.Summary));
+    Assert.Equal(["src/A.cs: swallows errors"], result.Report.OpenQuestions);
+    Assert.Contains(ToolKind.Write, agent.Request!.Kinds!);
+  }
+
+  [Fact]
+  public async Task ExecuteAsync_WhenAReportOnlyRunTriesToChangeCode_ShouldDenyTheWrite()
+  {
+    var agent = new ScriptedAgent((r, h, _) => ScriptedAgent.WriteAsync(r, h, "src/Acme.Thermostat/Notes.cs", "// note\n"));
+
+    var result = await Executor(agent).ExecuteAsync(Bundle(reportOnly: true), Workspace(), CancellationToken.None);
+
+    Assert.Equal("", result.Patch);
+    Assert.Contains(result.Trajectory, line => line.Contains("Notes.cs") && line.Contains("\"allowed\":false"));
   }
 
   [Fact]

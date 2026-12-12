@@ -45,6 +45,15 @@ Feature: Copilot SDK executor
     When the Copilot SDK executor runs the bundle
     Then the run ends "Blocked" with the open question in the report
 
+  @REQ-024
+  Scenario: A report-only run writes its run report and succeeds without a patch
+    Given a tech-debt-scan bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that writes findings to its run report and tries to change src/Acme.Thermostat/Thermostat.cs
+    When the Copilot SDK executor runs the bundle
+    Then the run ends "Succeeded" with no patch
+    And the findings are the report's open questions
+    And the write to src/Acme.Thermostat/Thermostat.cs was denied
+
   @QUAL-001
   Scenario: The agent's code cannot make git run a command while the patch is collected
     Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository

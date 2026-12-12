@@ -25,6 +25,10 @@ public sealed record ContextBundle(
 /// <summary>The <c>run.json</c> of a bundle.</summary>
 /// <param name="FactoryConfigVersion">The commit of <c>factory/</c> the bundle was built from (REQ-010 AC2).</param>
 /// <param name="Model">The run type's model id; <c>null</c> leaves the choice to the executor's settings (REQ-014 AC15).</param>
+/// <param name="ReportOnly">
+/// The run type runs at autonomy <c>report</c> (REQ-024 AC2): the run report is the result, so the agent may
+/// write it even where the run type denies <c>write</c>, and a run without a patch succeeds.
+/// </param>
 public sealed record RunManifest(
   int RunId,
   string TicketKey,
@@ -36,7 +40,8 @@ public sealed record RunManifest(
   string TestCommand,
   RunBudget Budget,
   string FactoryConfigVersion,
-  string? Model = null);
+  string? Model = null,
+  bool ReportOnly = false);
 
 /// <summary>Limits for one run. <c>null</c> means "no limit of this kind".</summary>
 public sealed record RunBudget(int? MaxTokens, int? MaxPremiumRequests, TimeSpan Timeout);

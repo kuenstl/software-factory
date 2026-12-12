@@ -47,6 +47,7 @@ public sealed partial class ToolPolicy
   private readonly IReadOnlyList<string> _allowed;
   private readonly IReadOnlyList<string> _denied;
   private readonly IReadOnlyList<string> _protectedPaths;
+  private readonly bool _reportOnly;
 
   public ToolPolicy(string workspace, RunManifest manifest)
   {
@@ -54,11 +55,13 @@ public sealed partial class ToolPolicy
     _allowed = manifest.AllowedTools;
     _denied = manifest.DeniedTools;
     _protectedPaths = manifest.ProtectedPaths.Select(p => p.Replace('\\', '/')).ToList();
+    _reportOnly = manifest.ReportOnly;
   }
 
   /// <summary>
   /// The kinds of request this policy can allow at all: read, write and shell, each when the run type
   /// allows it and does not deny it outright. A runtime offers the agent no tool of the other kinds.
+  /// A report-only run always gets write, for its run report and nothing else (REQ-024 AC2).
   /// </summary>
   public IReadOnlySet<ToolKind> Kinds
   {
@@ -70,7 +73,7 @@ public sealed partial class ToolPolicy
         kinds.Add(ToolKind.Read);
       }
 
-      if (Matches(_allowed, "write") && !Matches(_denied, "write"))
+      if (_reportOnly || (Matches(_allowed, "write") && !Matches(_denied, "write")))
       {
         kinds.Add(ToolKind.Write);
       }
@@ -97,6 +100,14 @@ public sealed partial class ToolPolicy
 
   private ToolDecision DecideWrite(ToolRequest request)
   {
+    // A report-only run writes its run report and nothing else, whatever the run type says about write.
+    if (_reportOnly)
+    {
+      return !string.IsNullOrWhiteSpace(request.Path) && IsInsideWorkspace(request.Path) && IsRunReport(request.Path)
+        ? ToolDecision.Allow("the run report")
+        : ToolDecision.Deny("a report-only run writes only its run report");
+    }
+
     var inside = DecidePath(request, "write");
     if (!inside.Allowed)
     {
@@ -104,7 +115,7 @@ public sealed partial class ToolPolicy
     }
 
     var relative = Relative(request.Path!);
-    if (relative == $"{FactoryFolder}/run-report.md")
+    if (IsRunReport(request.Path!))
     {
       return ToolDecision.Allow("the run report");
     }
@@ -238,6 +249,8 @@ public sealed partial class ToolPolicy
 
     return true;
   }
+
+  private bool IsRunReport(string path) => Relative(path) == RunReportFile.RelativePath;
 
   private string Relative(string path) =>
     System.IO.Path.GetRelativePath(_workspace, System.IO.Path.GetFullPath(path, _workspace)).Replace('\\', '/');

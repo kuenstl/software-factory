@@ -260,6 +260,20 @@ public sealed class BuildAgentExecutorTests : IDisposable
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhenAReportOnlyRunPublishesFindingsAndNoPatch_ShouldSucceed()
+  {
+    AgentPublishes((AgentFiles.AgentExitCode, "0"), (AgentFiles.Patch, ""), (AgentFiles.RunReport, "## Summary\n\nFound 1 item.\n\n## Open questions\n\n- src/A.cs: swallows errors\n"),
+      (AgentFiles.TestOutput, "Passed!  - Failed:     0, Passed:     9, Skipped:     0, Total:     9"), (AgentFiles.TestExitCode, "0"));
+    var bundle = Bundle();
+    bundle = bundle with { Manifest = bundle.Manifest with { ReportOnly = true } };
+
+    var result = await Executor().ExecuteAsync(bundle, Workspace, CancellationToken.None);
+
+    Assert.Equal(ExecutionStatus.Succeeded, result.Status);
+    Assert.Equal(["src/A.cs: swallows errors"], result.Report.OpenQuestions);
+  }
+
+  [Fact]
   public async Task ExecuteAsync_WhenTheBuildDidNotRunTheAgent_ShouldFailWithTheBuildStatus()
   {
     AgentPublishes(("build.log", "curl: (22) 404"));
@@ -298,6 +312,20 @@ public sealed class BuildAgentExecutorTests : IDisposable
     Assert.Contains("--allow-tool=shell(dotnet test)", Read(AgentFiles.CopilotArguments).Split('\n'));
     Assert.Contains(".factory/run-report.md", Read(AgentFiles.Prompt));
     Assert.All(zip.Entries, e => Assert.DoesNotContain(Token, Read(e.FullName)));
+  }
+
+  [Fact]
+  public void Arguments_WhenTheRunIsReportOnlyAndWriteIsDenied_ShouldAllowWritingOnlyTheRunReport()
+  {
+    var manifest = TestBundles.For("ACME-101").Manifest with { AllowedTools = ["read", "shell(dotnet test)"], DeniedTools = ["write", "url"], ReportOnly = true };
+
+    var args = CopilotCli.Arguments(manifest, null);
+
+    // Deny rules win over every allow: a blanket write deny would block the run report too.
+    Assert.DoesNotContain("--deny-tool=write", args);
+    Assert.DoesNotContain("--allow-tool=write", args);
+    Assert.Contains("--allow-tool=write(.factory/run-report.md)", args);
+    Assert.Contains("--deny-tool=url", args);
   }
 
   [Fact]
