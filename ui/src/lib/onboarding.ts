@@ -67,7 +67,7 @@ export function setupChecks(health: Health): SetupCheck[] {
             : ['Failed at ', { code: `${utcMinute(sync.at)} UTC` }, `: ${sync.error}`],
       fix:
         sync === null
-          ? ['Tickets are synced when the backend starts: restart it once the setup is done.']
+          ? ['Tickets are synced when the backend starts and every minute after (REQ-031 AC7).']
           : sync.error === null
             ? null
             : github

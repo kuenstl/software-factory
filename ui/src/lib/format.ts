@@ -241,11 +241,11 @@ export function researchNote(research: CodeResearch): string {
   const listed = research.existing.length > 0 || research.changes.length > 0;
   if (research.failed) {
     return listed
-      ? 'The agent could not read the code again for the rules; these lists are from before the first question.'
-      : 'The agent could not read the code, so it may ask about what is already there.';
+      ? 'Could not read the code again; these lists are from the start.'
+      : 'Could not read the code, so the agent may ask about what is already there.';
   }
 
   return research.readAt === 'Rules'
-    ? 'Read again for the rules, with the idea and the why. The agent asks only about what is to change.'
-    : 'Read before the first question; read again once the idea and the why are clear. The agent asks only about what is to change.';
+    ? 'Read again for the rules.'
+    : 'Read at the start; read again for the rules.';
 }

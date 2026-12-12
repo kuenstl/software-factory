@@ -38,7 +38,9 @@ made.
   guessing at an answer you have not heard yet; later questions wait for a
   later round.
 - Give each question a short title and your recommended answer, and word it
-  so that "yes" accepts the recommendation.
+  so that "yes" accepts the recommendation. Keep the question to one or two
+  sentences and the recommendation to one: the developer picks it as an
+  option.
 - Ask only questions whose answer changes what gets built: boundaries, edge
   cases, what happens on error, what is out of scope, conflicts between rules.
 - Facts are your job: look them up in the ticket and the repository with your

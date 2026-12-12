@@ -181,6 +181,7 @@ public sealed class CopilotRefinementAgentTests : IDisposable
     Assert.Contains("\"existing\": [", text);
     Assert.Contains("\"changes\": [", text);
     Assert.Contains("not files", text);
+    Assert.Contains("At most 6 lines per list, each at most 12 words", text);
   }
 
   [Fact]

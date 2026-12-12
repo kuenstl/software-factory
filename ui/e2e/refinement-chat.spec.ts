@@ -37,9 +37,12 @@ test('RefinementChat_WhenEnterIsPressed_ShouldSendTheAnswer', async ({ page }) =
   await expect(page.locator('#suggestion')).toBeVisible();
   // The agent read the code before its first question (REQ-002 AC25, ADR-0073).
   const research = page.getByRole('region', { name: 'In the code today' });
-  await expect(research.getByRole('heading', { name: 'Already there' })).toBeVisible();
+  // To change is open, Already there folded with its count (ADR-0077).
+  await expect(research.locator('#research-changes')).toHaveAttribute('open', '');
+  await expect(research.locator('#research-existing')).not.toHaveAttribute('open');
+  await expect(research.locator('#research-existing summary')).toHaveText(/Already there\s*\d+/);
+  await research.locator('#research-existing summary').click();
   await expect(research).toContainText('NaN');
-  await expect(research.getByRole('heading', { name: 'To change' })).toBeVisible();
 
   await page.locator('#answer').fill('Residents see the heating hours per week.');
   await page.locator('#answer').press('Enter');
@@ -117,6 +120,33 @@ test('RefinementChat_WhenTheConversationIsLongerThanTheWindow_ShouldKeepTheHeadA
   await expect(page.getByRole('list', { name: 'Steps' })).toBeInViewport();
   await expect(page.locator('#answer')).toBeInViewport();
   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight)).toBe(0);
+});
+
+test('RefinementChat_WhenTheAgentReplies_ShouldScrollToTheBottom', async ({ page }) => {
+  // ACME-102 from the start, as the Start over tests leave it; ACME-107 stays as the other tests need it.
+  const started = await (await page.request.post('/api/refinements/ACME-102/start', { headers: write })).json();
+  expect((await page.request.post(`/api/refinements/${started.id}/restart`, { headers: write })).ok()).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/refinement/ACME-102');
+  const column = page.locator('.main');
+  const atBottom = () => column.evaluate((e) => Math.abs(e.scrollHeight - e.clientHeight - e.scrollTop) <= 2);
+  // Opening the page shows the bottom: the newest turn, its buttons and the answer box (REQ-002 AC13).
+  await expect.poll(atBottom).toBe(true);
+  for (let turn = 0; turn < 3; turn++) {
+    await column.evaluate((e) => (e.scrollTop = 0));
+    await page.locator('#send-suggestion, #accept-proposal').first().click();
+    await expect(page.locator('#pending')).toHaveCount(0);
+    await expect.poll(atBottom).toBe(true);
+    await expect(page.locator('#to-end')).toHaveCount(0);
+  }
+
+  // Scrolled up, a small button goes back to the end (ADR-0077).
+  await column.evaluate((e) => (e.scrollTop = 0));
+  await page.locator('#to-end').click();
+  await expect.poll(atBottom).toBe(true);
+  await expect(page.locator('#to-end')).toHaveCount(0);
+
+  await expect(page.locator('#answer')).toBeInViewport();
 });
 
 test('StartOver_WhenCancelled_ShouldKeepTheConversation', async ({ page }) => {
@@ -232,6 +262,8 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', a
   // The proposal stands in the agent's newest turn, with Accept below it (ADR-0074).
   await expect(page.locator(`${messages}.agent`).last().locator('#suggestion')).toBeVisible();
   await expect(proposal.locator('.tok-keyword').filter({ hasText: /^shall$/ }).first()).toBeVisible();
+  // One row per rule, its name apart from its EARS sentence (ADR-0077).
+  await expect(proposal.locator('li').first().locator('.proposal-name')).not.toBeEmpty();
   await expect(page.locator('#answer')).toHaveValue('');
   await expect(page.getByLabel('What should change?')).toBeVisible();
 
@@ -240,9 +272,13 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', a
   await expect(page.locator(`${messages}.agent`).last()).toContainText('I changed the rules as you asked.');
   await expect(proposal).toContainText('The thermostat shall warn when the window is open');
 
+  const youBefore = await page.locator(`${messages}.you`).count();
   await page.getByRole('button', { name: 'Accept rules' }).click();
-  await expect(page.locator(`${messages}.you`).last()).toContainText('Looks right.');
   await expect(page.locator(`${messages}.agent`).last()).toContainText('These are the examples I propose');
+  // Accepted as they were: a thumbs-up on the rules, no "Looks right." turn (ADR-0077).
+  await expect(page.locator(`${messages}.you`)).toHaveCount(youBefore);
+  await expect(page.locator(messages).getByText('Looks right.')).toHaveCount(0);
+  await expect(page.locator(`${messages}.agent`).nth(-2).locator('.accepted-mark')).toBeVisible();
   // Accepted, the rules are a link in the side column that opens (REQ-002 AC7).
   await page.locator('#agreed-rules summary').click();
   await expect(page.locator('#agreed-rules')).toContainText('The thermostat shall warn when the window is open');

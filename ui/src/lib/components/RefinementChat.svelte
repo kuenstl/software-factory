@@ -12,7 +12,7 @@
   import TicketText from '#lib/components/TicketText.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { checkResultText, refinementLabel, researchNote, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
-  import { type Choice, nextUnanswered, questionState, roundAnswer as numberedAnswer, tabFor } from '#lib/round.ts';
+  import { type Choice, type RoundPick, askedQuestions, nextUnanswered, questionState, roundAnswer as numberedAnswer, roundPicks, tabFor } from '#lib/round.ts';
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
   import { page } from '$app/state';
@@ -123,23 +123,34 @@
   // A refusal the agent explained in its last turn is not said twice (REQ-002 AC14).
   const explained = $derived(problem !== null && lastAgentText.includes(problem));
 
-  /** Brings the newest turn into view (REQ-002 AC13). */
+  /**
+   * Brings the newest turn into view (REQ-002 AC13). While the agent asks, the chat column scrolls to
+   * its very bottom, so the newest turn, its buttons, the round and the answer box all show; elsewhere
+   * the newest turn is brought into view.
+   */
   function showNewest(smooth: boolean) {
+    const behavior = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto';
+    const column = document.querySelector('.chat-page')?.closest('.main');
+    if (column) {
+      // After the next frame, so the turn, the round or the proposal just rendered counts in the height.
+      requestAnimationFrame(() => column.scrollTo({ top: column.scrollHeight, behavior }));
+      return;
+    }
+
     const items = document.querySelectorAll('.thread .message');
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    items[items.length - 1]?.scrollIntoView({ block: 'nearest', behavior: smooth && !reduce ? 'smooth' : 'auto' });
+    items[items.length - 1]?.scrollIntoView({ block: 'nearest', behavior });
   }
 
   // Opening the page shows the newest turn: after the router has set the scroll position.
-  afterNavigate(() => showNewest(false));
+  afterNavigate(() => tick().then(() => showNewest(false)));
 
-  // A turn added while the page is open slides into view.
-  let turns = -1;
+  // A turn added, a round or a proposal shown while the page is open slides into view.
+  let shownTurns = '';
   $effect(() => {
-    const count = (refinement?.messages.length ?? 0) + (pending === null ? 0 : 1);
-    const grew = turns !== -1 && count > turns;
-    turns = count;
-    if (grew) {
+    const now = [refinement?.messages.length ?? 0, pending ?? '', refinement?.round.length ?? 0, refinement?.suggestion ?? '', refinement?.state ?? ''].join('|');
+    const changed = shownTurns !== '' && now !== shownTurns;
+    shownTurns = now;
+    if (changed) {
       tick().then(() => showNewest(true));
     }
   });
@@ -503,8 +514,24 @@
     return sendAnswer(answer);
   }
 
+  /** What Accept sends for the agent's rules or examples; the thread shows a thumbs-up instead (ADR-0077). */
+  const ACCEPTED = 'Looks right.';
+
   /** Takes the agent's rules or examples as they are (REQ-002 AC23). */
-  const acceptProposal = () => sendAnswer('Looks right.');
+  const acceptProposal = () => sendAnswer(ACCEPTED);
+
+  /** The turn at `i` only accepts the proposal of the turn before it: it shows as a thumbs-up there, not as a turn of its own. */
+  function acceptsProposal(i: number): boolean {
+    const message = refinement!.messages[i];
+    const before = refinement!.messages[i - 1];
+    return message.from !== 'Agent' && message.text.trim() === ACCEPTED && before?.from === 'Agent' && parts(before.text).proposal !== '';
+  }
+
+  /** The proposal in the agent's turn at `i` was accepted, or is being accepted right now. */
+  function proposalAccepted(i: number): boolean {
+    const last = refinement!.messages.length - 1;
+    return i < last ? acceptsProposal(i + 1) : pending === ACCEPTED;
+  }
 
   /** Sends the agent's proposed answer as it is (REQ-002 AC7). */
   const sendSuggestion = () => sendAnswer(refinement!.suggestion);
@@ -519,6 +546,48 @@
     await tick();
     answerBox?.focus();
   }
+
+  /** A sent round answer read against the round before it, so the thread names each question (ADR-0077). */
+  function picksFor(text: string, before: string | undefined): RoundPick[] | null {
+    const asked = before === undefined ? null : askedQuestions(before);
+    return asked === null ? null : roundPicks(text, asked);
+  }
+
+  /** The lines of a proposal, each a row of its card; a rule ("Name: EARS sentence") gives its name apart. */
+  function proposalLines(text: string): { name: string; text: string }[] {
+    return text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '')
+      .map((line) => {
+        const rule = /^([^:]{1,80}): (.+)$/.exec(line);
+        return rule && !/^given\b/i.test(line) ? { name: rule[1], text: rule[2] } : { name: '', text: line };
+      });
+  }
+
+  /** The chat column is scrolled up from its end: a button offers to go back down (REQ-002 AC13, ADR-0077). */
+  let awayFromEnd = $state(false);
+  $effect(() => {
+    if (refinement?.state !== 'Grilling') {
+      awayFromEnd = false;
+      return;
+    }
+
+    const column = document.querySelector('.chat-page')?.closest('.main');
+    if (!column) {
+      return;
+    }
+
+    const measure = () => (awayFromEnd = column.scrollHeight - column.clientHeight - column.scrollTop > 48);
+    measure();
+    column.addEventListener('scroll', measure, { passive: true });
+    const resized = new ResizeObserver(measure);
+    resized.observe(column);
+    return () => {
+      column.removeEventListener('scroll', measure);
+      resized.disconnect();
+    };
+  });
 
   /** The agent's turn: its words, and below a blank line the rules or examples it proposes. */
   function parts(text: string): { say: string; proposal: string } {
@@ -566,6 +635,38 @@
     answer = kept;
   }
 </script>
+
+{#snippet proposalCard(text: string)}
+  <!-- One row per line, a hairline between them; a rule's name before its EARS sentence in 600 (ADR-0077). -->
+  <ul class="proposal">
+    {#each proposalLines(text) as line, n (n)}
+      <li>
+        {#if line.name}<strong class="proposal-name">{line.name}</strong>{/if}
+        <Sentence text={line.text} />
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+{#snippet roundPicksList(picks: RoundPick[])}
+  <!-- A sent round: each question's title and the decision itself, so a later proposal can be checked against it; never "1. yes" (ADR-0077). -->
+  <ul class="round-picks">
+    {#each picks as pick, n (n)}
+      <li class={pick.picked}>
+        <span class="round-pick-head"
+          ><span class="round-title">{pick.title}</span>{#if pick.picked === 'recommendation'}<span class="pick-tag">Recommended</span>{:else if pick.picked === 'own'}<span
+              class="pick-tag">Your answer</span
+            >{/if}</span
+        >
+        {#if pick.picked === 'open'}
+          <span class="pick">Left open</span>
+        {:else}
+          <span class="pick"><Sentence text={pick.text} /></span>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 <svelte:head><title>{ticket.key !== '' ? `Refine ${ticket.key}` : 'New feature'} · Software Factory</title></svelte:head>
 
@@ -637,9 +738,11 @@
       <div class="thread" role="log" aria-label="Conversation">
         <ol class="messages" id="messages">
           {#each refinement.messages as message, i (i)}
+            {#if !acceptsProposal(i)}
             {@const agent = message.from === 'Agent'}
-            <!-- The open round's questions are listed below with their choices; here only its first line. -->
-            {@const text = grilling && i === refinement.messages.length - 1 ? message.text.split('\n')[0] : message.text}
+            <!-- A round's questions stand in the tabs while it is open, and in the answer below it once sent: here only its first line (ADR-0077). -->
+            {@const text = agent && askedQuestions(message.text) !== null ? message.text.split('\n')[0] : message.text}
+            {@const picks = agent ? null : picksFor(message.text, refinement.messages[i - 1]?.text)}
             <li class="message {agent ? 'agent' : 'you'}">
               {#if agent}<span class="avatar" aria-hidden="true"><FactoryMark /></span>{/if}
               <span class="sr-only">{agent ? 'Agent' : 'You'}:</span>
@@ -652,7 +755,7 @@
                   {#if newest && proposing}
                     <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
                       <h3 id="suggestion-heading">{refinement.step === 'Rules' ? 'Proposed rules' : 'Proposed examples'}</h3>
-                      <p class="proposal"><Sentence text={proposal} /></p>
+                      {@render proposalCard(proposal)}
                       <div class="suggestion-actions">
                         <button class="button primary" type="button" id="accept-proposal" disabled={busy} onclick={acceptProposal}>{refinement.step === 'Rules' ? 'Accept rules' : 'Accept examples'}</button>
                         <span class="suggestion-hint">or say below what to change, in your own words</span>
@@ -661,7 +764,7 @@
                   {:else if newest && offering}
                     <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
                       <h3 id="suggestion-heading">Suggested answer</h3>
-                      <p class="proposal"><Sentence text={refinement.suggestion} /></p>
+                      {@render proposalCard(refinement.suggestion)}
                       <div class="suggestion-actions">
                         <button class="button primary" type="button" id="send-suggestion" disabled={busy} onclick={sendSuggestion}>Accept</button>
                         <button
@@ -675,18 +778,33 @@
                       </div>
                     </section>
                   {:else if turn.proposal}
-                    <p class="proposal"><Sentence text={turn.proposal} /></p>
+                    <div class="proposal-block">
+                      {@render proposalCard(turn.proposal)}
+                      {#if proposalAccepted(i)}
+                        <!-- Accepted as it was: a thumbs-up on the proposal instead of a "Looks right." turn (ADR-0077). -->
+                        <span class="accepted-mark" title="You accepted this"><Icon name="thumbs-up" /><span class="sr-only">You accepted this.</span></span>
+                      {/if}
+                    </div>
                   {/if}
                 </div>
+              {:else if picks}
+                {@render roundPicksList(picks)}
               {:else}
                 <p><Sentence {text} /></p>
               {/if}
             </li>
+            {/if}
           {/each}
         </ol>
         {#if pending !== null}
+          {@const pendingPicks = picksFor(pending, refinement.messages.at(-1)?.text)}
           <div class="pending" id="pending">
-            <div class="message you"><span class="sr-only">You:</span><p><Sentence text={pending} /></p></div>
+            {#if pending !== ACCEPTED || !proposalAccepted(refinement.messages.length - 1)}
+              <div class="message you">
+                <span class="sr-only">You:</span>
+                {#if pendingPicks}{@render roundPicksList(pendingPicks)}{:else}<p><Sentence text={pending} /></p>{/if}
+              </div>
+            {/if}
             <div class="message agent thinking" role="status">
               <span class="avatar" aria-hidden="true"><FactoryMark /></span>
               <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
@@ -723,17 +841,18 @@
               {@const offered = (q.recommendation ? ['yes', 'other', 'open'] : ['other', 'open']) as Choice[]}
               <div class="round-panel" role="tabpanel" tabindex="-1" id="round-panel-{i}" aria-labelledby="round-tab-{i}" hidden={i !== activeTab} onkeydown={(event) => optionKeydown(event, i, offered)}>
                 <fieldset>
-                  <legend><span class="round-count">{i + 1} of {refinement.round.length}</span> <span class="round-title">{q.title}</span>: {q.question}</legend>
-                  {#if q.recommendation}
-                    <p class="hint">Recommended: {q.recommendation}</p>
-                  {/if}
+                  <!-- The tab names the question and the step counts it; the legend keeps both for screen readers. -->
+                  <legend><span class="sr-only">{i + 1} of {refinement.round.length}, {q.title}: </span>{q.question}</legend>
                   <div class="options">
                     {#each offered as option, n (option)}
-                      <label class="option" class:quiet={option === 'open'}
+                      <!-- The recommendation is the first option itself, not a line above it. -->
+                      <label class="option" class:quiet={option === 'open'} class:recommended={option === 'yes'}
                         ><input type="radio" name="round-{i}" value={option} checked={choices[i] === option} disabled={busy} onchange={() => chose(i, option)} /><span
                           class="option-key"
                           aria-hidden="true">{n + 1}</span
-                        >{option === 'yes' ? 'Use the recommendation' : option === 'other' ? 'Something else…' : 'Leave open'}<Icon name="tick" /></label
+                        >{#if option === 'yes'}<span class="option-text"><span class="option-tag">Recommended</span> {q.recommendation}</span>{:else}<span class="option-text"
+                            >{option === 'other' ? 'Something else…' : 'Leave open'}</span
+                          >{/if}<Icon name="tick" /></label
                       >
                     {/each}
                   </div>
@@ -750,14 +869,18 @@
           <div class="round-actions">
             <button class="button primary" type="submit" id="send-round" disabled={!canSendRound}>Send answers</button>
             <button class="button quiet" type="button" id="move-on" disabled={busy} onclick={moveOn} aria-describedby="move-on-hint">Move on</button>
-            <p class="hint" id="move-on-hint">Moving on keeps the questions open; you answer them in the draft before approval. Keys 1 to 3 pick an answer.</p>
+            <p class="hint" id="move-on-hint">Move on leaves them open for the draft. Keys 1–3 pick.</p>
           </div>
         </form>
       {:else if refinement.state === 'Grilling'}
         <form class="composer" onsubmit={reply}>
-          <div class="composer-head">
+          <!-- The label is for screen readers only; the placeholder and the turn above say what to write (ADR-0077). -->
+          <div class="composer-head sr-only">
             <label for="answer">{proposing ? 'What should change?' : refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
           </div>
+          {#if awayFromEnd}
+            <button class="to-end" type="button" id="to-end" aria-label="Scroll to the end" title="Scroll to the end" onclick={() => showNewest(true)}><Icon name="arrow-down" /></button>
+          {/if}
           <div class="composer-box">
             {#if attachments.length > 0}
               <ul class="attachments" id="attachments" aria-label="Attached files">
@@ -1030,18 +1153,31 @@
         </section>
       {/if}
       {#if research.failed || research.existing.length > 0 || research.changes.length > 0}
+        <!-- Two folding lists, what is to change open first; the agent's lines stay short (ADR-0077). -->
         <section class="code-research" aria-labelledby="code-research-heading" id="code-research">
           <h2 id="code-research-heading">In the code today</h2>
-          {#if research.existing.length > 0}
-            <h3>Already there</h3>
-            <ul>
-              {#each research.existing as line, i (i)}<li>{line}</li>{/each}
-            </ul>
-          {/if}
-          {#if research.changes.length > 0}
-            <h3>To change</h3>
-            <ul>
-              {#each research.changes as line, i (i)}<li>{line}</li>{/each}
+          {#if research.existing.length > 0 || research.changes.length > 0}
+            <ul class="panel research-list">
+              {#if research.changes.length > 0}
+                <li>
+                  <details id="research-changes" open>
+                    <summary>To change <span class="tally">{research.changes.length}</span></summary>
+                    <ul>
+                      {#each research.changes as line, i (i)}<li>{line}</li>{/each}
+                    </ul>
+                  </details>
+                </li>
+              {/if}
+              {#if research.existing.length > 0}
+                <li>
+                  <details id="research-existing">
+                    <summary>Already there <span class="tally">{research.existing.length}</span></summary>
+                    <ul>
+                      {#each research.existing as line, i (i)}<li>{line}</li>{/each}
+                    </ul>
+                  </details>
+                </li>
+              {/if}
             </ul>
           {/if}
           <p class="context-hint">{researchNote(research)}</p>

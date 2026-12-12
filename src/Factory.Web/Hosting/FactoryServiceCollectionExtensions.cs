@@ -93,6 +93,8 @@ public static partial class FactoryServiceCollectionExtensions
       ? ProtectedSecretStore.Open(dataDirectory, Server.ServerOptions.KeyProtectionDescriptorOf(configuration))
       : new EnvironmentSecretProvider()));
     services.AddSingleton<TicketSync>();
+    services.AddSingleton<TicketSyncLoop>();
+    services.AddHostedService(sp => sp.GetRequiredService<TicketSyncLoop>());
   }
 
   /// <summary>

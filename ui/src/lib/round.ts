@@ -54,3 +54,55 @@ export function tabFor(key: string, current: number, count: number): number | nu
       return null;
   }
 }
+
+/** A question of an earlier round, read back from the agent's turn. */
+export type AskedQuestion = { title: string; recommendation: string };
+
+/** One line of a sent round as the thread shows it: the question's title and what was picked. */
+export type RoundPick = { title: string; picked: 'recommendation' | 'own' | 'open'; text: string };
+
+/**
+ * The questions of a round turn ("1. Title: question", "   Recommended: …" under a first line),
+ * or null when the turn is no round (REQ-002 AC16, ADR-0077).
+ */
+export function askedQuestions(text: string): AskedQuestion[] | null {
+  const questions: AskedQuestion[] = [];
+  for (const line of text.split('\n').slice(1)) {
+    const asked = /^(\d+)\. ([^:]+): /.exec(line);
+    const recommended = /^\s+Recommended: (.*)$/.exec(line);
+    if (asked && Number(asked[1]) === questions.length + 1) {
+      questions.push({ title: asked[2].trim(), recommendation: '' });
+    } else if (recommended && questions.length > 0) {
+      questions[questions.length - 1].recommendation = recommended[1].trim();
+    }
+  }
+
+  return questions.length > 0 ? questions : null;
+}
+
+/**
+ * A sent round answer ("1. yes", "2. my words") read against its questions, one pick per question;
+ * a question without a line was left open. Null when the answer has no numbered line (ADR-0077).
+ */
+export function roundPicks(answer: string, questions: AskedQuestion[]): RoundPick[] | null {
+  const lines = new Map<number, string>();
+  for (const line of answer.split('\n')) {
+    const numbered = /^\s*(\d+)\.\s*(.*)$/.exec(line);
+    if (numbered) {
+      lines.set(Number(numbered[1]), numbered[2].trim());
+    }
+  }
+
+  if (lines.size === 0) {
+    return null;
+  }
+
+  return questions.map((q, i) => {
+    const text = lines.get(i + 1);
+    if (text === undefined || text === '') {
+      return { title: q.title, picked: 'open', text: '' };
+    }
+
+    return /^yes\.?$/i.test(text) ? { title: q.title, picked: 'recommendation', text: q.recommendation } : { title: q.title, picked: 'own', text };
+  });
+}

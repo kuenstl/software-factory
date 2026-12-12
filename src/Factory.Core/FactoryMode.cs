@@ -87,6 +87,12 @@ public class FactoryOptions
   /// <summary>How long one connectivity check of the health page may take before it counts as failed (REQ-008 AC1).</summary>
   public TimeSpan ConnectionCheckTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
+  /// <summary>
+  /// How often the tickets are synced again while the backend runs (REQ-031 AC7, ADR-0077), so an
+  /// issue created in the tracker shows up without a restart. Zero turns it off; tests sync by hand.
+  /// </summary>
+  public TimeSpan TicketSyncInterval { get; set; } = TimeSpan.FromMinutes(1);
+
   /// <summary>Whether the night scheduler ticks on its own (REQ-004). Tests turn it off and tick by hand.</summary>
   public bool SchedulerEnabled { get; set; } = true;
 
