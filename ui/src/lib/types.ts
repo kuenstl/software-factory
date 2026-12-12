@@ -125,11 +125,21 @@ export interface TicketSyncStatus {
 }
 
 export interface AuditEntry {
+  id: number;
   at: string;
   actor: string;
   action: string;
   target: string;
   details: string;
+}
+
+/** The audit log page (REQ-009 AC2): entries newest first. */
+export interface AuditLog {
+  entries: AuditEntry[];
+  /** How many entries one page holds. */
+  limit: number;
+  /** The `from` that adds the next page of older entries; null when there are none. */
+  older: number | null;
 }
 
 export interface RunSummary {
@@ -230,8 +240,10 @@ export interface Suggestion {
 /** The latest runs, newest first: the Implementation page (REQ-006). */
 export interface RunList {
   rows: ReportRow[];
-  /** How many runs the list holds at most. */
+  /** How many runs one page of the list holds. */
   limit: number;
+  /** The `from` that adds the next page of older runs (REQ-006 AC1); null when there are none. */
+  older: number | null;
 }
 
 /** A rate as a count and its base (REQ-035 AC7); a base of 0 means there is nothing to rate. */

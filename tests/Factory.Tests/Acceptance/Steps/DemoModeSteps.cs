@@ -20,7 +20,7 @@ public sealed class DemoModeSteps(DemoContext demo)
 {
   private OverviewDto? _overview;
   private MeDto? _me;
-  private List<AuditEntryDto>? _audit;
+  private IReadOnlyList<AuditEntryDto>? _audit;
   private int _status;
   private ContextBundle? _bundle;
   private ExecutionResult? _result;
@@ -103,7 +103,7 @@ public sealed class DemoModeSteps(DemoContext demo)
   public void ThenItIsNotSignedIn() => Assert.Equal((int)HttpStatusCode.Unauthorized, _status);
 
   [When("I open the audit log page")]
-  public async Task WhenIOpenTheAuditLogPage() => _audit = await GetAsync<List<AuditEntryDto>>("/api/audit");
+  public async Task WhenIOpenTheAuditLogPage() => _audit = (await GetAsync<AuditLogDto>("/api/audit")).Entries;
 
   [Then(@"^I see the tickets (.+)$")]
   public void ThenISeeTheTickets(string keys) =>

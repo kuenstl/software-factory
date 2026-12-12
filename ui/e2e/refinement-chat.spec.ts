@@ -277,6 +277,45 @@ test('ScenarioCheck_WhenTheDraftIsCheckedAgainstTodaysCode_ShouldListEachScenari
   await expect(page.locator('#ready')).toContainText("A hidden scenario fails on today's code");
 });
 
+test('ApprovalBar_WhenTheCheckAgainstTodaysCodeIsDue_ShouldOfferItBesideApprove', async ({ page }) => {
+  // REQ-002 AC30, ADR-k99k: the check approval needs is where the eye already is, not only far up in the draft.
+  // Started over, so no check of an earlier test counts.
+  const started = await (await page.request.post('/api/refinements/ACME-107/start', { headers: write })).json();
+  expect((await page.request.post(`/api/refinements/${started.id}/restart`, { headers: write })).ok()).toBe(true);
+  await draftThroughTheApi(page);
+  await page.goto('/refinement/ACME-107');
+  const bar = page.locator('#approval-bar');
+  await expect(bar.locator('#check-scenarios-bar')).toHaveText("Check against today's code");
+  await expect(bar.locator('#approve')).toBeDisabled();
+  await bar.locator('#check-scenarios-bar').click();
+  await expect(page.locator('#scenario-check li')).not.toHaveCount(0, { timeout: 120_000 });
+  await expect(bar.locator('#check-scenarios-bar')).toHaveCount(0);
+  await expect(page.locator('#ready')).not.toContainText("The hidden scenarios are checked against today's code");
+});
+
+test('ScenarioCheck_WhenAStepHasNoBinding_ShouldNameTheStepAndSayWhatToDo', async ({ page }) => {
+  // REQ-002 AC22, ADR-0081: the demo's bindings know every step, so the stored check is changed on its way to the page.
+  await draftThroughTheApi(page);
+  await page.goto('/refinement/ACME-107');
+  await page.locator('#check-scenarios').click();
+  await expect(page.locator('#scenario-check li')).not.toHaveCount(0, { timeout: 120_000 });
+  await page.route('**/api/refinements/ACME-107', async (route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    view.refinement.scenarioCheck.outcomes[0] = { ...view.refinement.scenarioCheck.outcomes[0], result: 'unbound', message: 'No binding for the step: Boost is pressed at 18:00' };
+    view.refinement.definitionOfReady = view.refinement.definitionOfReady.map((c: { label: string }) => ({ ...c, met: c.label !== 'Every hidden scenario step has a binding' }));
+    await route.fulfill({ response, json: view });
+  });
+  await page.reload();
+  const check = page.locator('#scenario-check');
+  await expect(check).toContainText('checks nothing yet: a step has no binding');
+  await expect(check).toContainText('No binding for the step: Boost is pressed at 18:00');
+  await expect(page.locator('#unbound-help')).toContainText('Add the step definition');
+  await expect(page.locator('#unbound-help')).toContainText('Show the example');
+  await expect(page.locator('#approval-summary')).toContainText('Not yet: Every hidden scenario step has a binding');
+  await expect(page.locator('#approval-goto')).toHaveAttribute('href', '#scenario-check');
+});
+
 // REQ-002 AC23 (ADR-0053): the agent writes the rules; the developer takes them or says what to change.
 test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', async ({ page }) => {
   // ACME-102 from the demo day starts over, so the chat begins at the idea.

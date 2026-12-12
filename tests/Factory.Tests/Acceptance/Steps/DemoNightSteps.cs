@@ -26,6 +26,7 @@ public sealed class DemoNightSteps(DemoContext demo)
 
   private PlanOutcome? _outcome;
   private readonly List<int> _planned = [];
+  private int? _from;
 
   private IServiceProvider Services => demo.RequireApp().Services;
 
@@ -333,6 +334,29 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Equal(questions, run.OpenQuestions.Count);
   }
 
+  [Given(@"^(\d+) runs have finished$")]
+  public async Task GivenRunsHaveFinished(int count)
+  {
+    await using var db = await Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    var night = await Services.GetRequiredService<RunPlanningService>().TonightAsync();
+    for (var i = 0; i < count; i++)
+    {
+      db.Runs.Add(new Run { TicketKey = "ACME-101", RunType = "implement-ticket", PromptVersion = "v2", Executor = FakeExecutor.ExecutorName, Status = RunStatus.Succeeded, Night = night, PlannedBy = User });
+    }
+
+    await db.SaveChangesAsync();
+  }
+
+  [Then(@"^the Implementation page lists (\d+) runs, newest first, and offers (older|no older) runs$")]
+  public async Task ThenTheImplementationPageListsAndOffers(int count, string older)
+  {
+    await ThenTheImplementationPageLists(count);
+    Assert.Equal(older == "older", (await ShownReportAsync()).Older is not null);
+  }
+
+  [When("I load older runs")]
+  public async Task WhenILoadOlderRuns() => _from = (await ShownReportAsync()).Older;
+
   [Then(@"^the Implementation page lists (\d+) runs, newest first$")]
   public async Task ThenTheImplementationPageLists(int count)
   {
@@ -532,6 +556,6 @@ public sealed class DemoNightSteps(DemoContext demo)
   private async Task<RunListDto> ShownReportAsync()
   {
     using var client = demo.RequireApp().CreateClient();
-    return (await client.GetFromJsonAsync<RunListDto>("/api/runs", WebApiSteps.Json))!;
+    return (await client.GetFromJsonAsync<RunListDto>(_from is { } from ? $"/api/runs?from={from}" : "/api/runs", WebApiSteps.Json))!;
   }
 }

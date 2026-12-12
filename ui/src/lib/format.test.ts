@@ -10,7 +10,9 @@ import {
   planLabel,
   plural,
   ratioText,
+  readyCheckTarget,
   REFINEMENT_STEPS,
+  SCENARIOS_CHECKED,
   refinementAction,
   refinementLabel,
   refinementName,
@@ -289,5 +291,22 @@ describe('check against today\'s code (REQ-002 AC22)', () => {
 
   it('researchNote_WhenNothingCouldBeRead_ShouldWarnAboutQuestions', () => {
     expect(researchNote(research(null, true, false))).toContain('Could not read the code, so the agent may ask');
+  });
+});
+
+describe('readyCheckTarget', () => {
+  it('readyCheckTarget_WhenTheCheckAgainstTodaysCodeIsMissingOrFails_ShouldPointAtTodaysCode', () => {
+    expect(readyCheckTarget(SCENARIOS_CHECKED)).toBe('scenario-check');
+    expect(readyCheckTarget('Every hidden scenario step has a binding')).toBe('scenario-check');
+    expect(readyCheckTarget("A hidden scenario fails on today's code")).toBe('scenario-check');
+  });
+
+  it('readyCheckTarget_WhenAQuestionOrARuleIsMissing_ShouldPointAtItsSection', () => {
+    expect(readyCheckTarget('Every open question is answered')).toBe('open-questions');
+    expect(readyCheckTarget('Every rule is written in EARS')).toBe('rules');
+  });
+
+  it('readyCheckTarget_WhenTheDraftHasNoSectionForTheCheck_ShouldBeNull', () => {
+    expect(readyCheckTarget('Why it matters is written')).toBeNull();
   });
 });

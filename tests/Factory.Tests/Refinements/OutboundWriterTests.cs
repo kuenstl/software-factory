@@ -21,6 +21,8 @@ public class OutboundWriterTests
     }
 
     public Task<IReadOnlyList<AuditEntry>> ListAsync(int max, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<AuditEntry>>(Entries);
+
+    public Task<AuditPage> PageAsync(long? from, int pageSize, CancellationToken ct = default) => Task.FromResult(new AuditPage(Entries, null));
   }
 
   private readonly ListAudit _audit = new();

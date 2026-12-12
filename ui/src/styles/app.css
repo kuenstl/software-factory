@@ -233,16 +233,16 @@ code {
 .shell {
   /* The desktop app's title bar (REQ-017 AC10) sits above the shell; elsewhere it is 0. */
   --titlebar: 0px;
+  /* The space above the page's head, and above the brand in the sidebar: kept small, the head starts near the top. */
+  --page-top: 1.25rem;
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
 }
 
-.shell.framed { --titlebar: 2.25rem; padding-top: var(--titlebar); }
+.shell.framed { --titlebar: 2.25rem; --page-top: 0.5rem; padding-top: var(--titlebar); }
+/* The bar above already leaves room: the brand and the breadcrumb start just under it, level with each other. */
 .shell.framed .sidebar { padding-top: 0.25rem; }
-/* Beside the column, the brand starts 24px under the bar, level with the page's headline. */
-@media (min-width: 861px) { .shell.framed .sidebar { padding-top: 1.125rem; } }
-.shell.framed .content { padding-top: 1.5rem; }
 
 /* The title bar continues the sidebar and the canvas to the window's top edge: no title, only the
    window's three buttons at the right; dragging it moves the window. */
@@ -285,7 +285,7 @@ code {
   top: var(--titlebar);
   height: calc(100vh - var(--titlebar));
   overflow-y: auto;
-  padding: 1rem 0.75rem;
+  padding: calc(var(--page-top) - 0.5rem) 0.75rem 1rem;
 }
 
 .brand {
@@ -423,7 +423,7 @@ code {
 
 .content {
   max-width: 72rem;
-  padding: 2.5rem clamp(1rem, 4vw, 3rem) 4rem;
+  padding: var(--page-top) clamp(1rem, 4vw, 3rem) 4rem;
   display: flex;
   flex-direction: column;
   gap: 2rem;
@@ -796,11 +796,6 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .round-tab:hover { background: var(--surface-hover); color: var(--text); }
 .round-tab[aria-selected='true'] { border-bottom-color: var(--accent-text); color: var(--text); font-weight: 600; }
 .round-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-/* The mark before a title: a hollow ring with no answer yet, a check when answered, a dash when left open. */
-.round-mark { display: inline-flex; align-items: center; justify-content: center; width: 1rem; height: 1rem; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--faint); }
-.round-mark .icon { width: 0.75rem; height: 0.75rem; }
-.round-tab.answered .round-mark { background: var(--accent); box-shadow: none; color: var(--on-accent); }
-.round-tab.open .round-mark { box-shadow: inset 0 0 0 1px var(--muted); color: var(--muted); }
 .round-panel { min-width: 0; }
 .round-panel:focus-visible { outline: none; }
 .round-panel fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
@@ -841,11 +836,13 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 /* The text beside the key: one line for Something else and Leave open, the recommendation may wrap. */
 .option-text { flex: 1; min-width: 0; padding-top: 0.0625rem; line-height: 1.375rem; overflow-wrap: anywhere; }
 .option-tag { display: block; color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
-.option:has(input:checked) .option-tag { color: var(--accent-text); }
 .option-consequence { display: block; color: var(--muted); font-size: var(--text-sm); line-height: 1.25rem; }
 .option .icon { display: none; flex-shrink: 0; width: 1rem; height: 1rem; margin: 0.25rem 0 0 auto; }
 .option.quiet { color: var(--muted); }
 .option:hover { border-color: var(--faint); }
+/* The recommendation stands out before it is picked: a Künstl Green border and an Accent Text label (ADR-t6ss). */
+.option.recommended { border-color: var(--accent); }
+.option.recommended .option-tag { color: var(--accent-text); }
 .option:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
 .option:has(input:checked) .option-key { background: var(--accent); color: var(--on-accent); }
 .option:has(input:checked) .icon { display: block; }
@@ -861,8 +858,8 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .refine, .chat-head { display: flex; flex-direction: column; gap: inherit; }
 
 /* While the agent asks (REQ-002 AC13) the chat fills the window: the column scrolls on its own
-   beside the sidebar, the head (title, lead, steps) sticks to its top over a canvas fade, and the
-   answer box sits at its bottom however short the conversation is. */
+   beside the sidebar, the head (title, lead, steps) sticks to its top over a canvas fade without
+   moving when the chat scrolls, and the answer box sits at its bottom however short the conversation is. */
 .shell:has(.chat-page) { height: 100vh; height: 100dvh; min-height: 0; }
 .shell:has(.chat-page) .main { position: relative; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .content:has(> .chat-page) { flex: 1 0 auto; padding-top: 0; padding-bottom: 0; }
@@ -873,9 +870,9 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .chat-page .context { max-height: calc(100dvh - var(--titlebar) - var(--chat-head-height, 12rem) - 1.5rem); overflow-y: auto; overscroll-behavior: contain; }
 .chat-page .chat-head {
   position: sticky;
-  top: -1.5rem;
+  top: 0;
   z-index: 2;
-  padding: 2.5rem 0 1.5rem;
+  padding: var(--page-top) 0 1.5rem;
   margin-bottom: -1.5rem;
   background: linear-gradient(to top, transparent, var(--canvas) 1.5rem);
 }
@@ -1207,6 +1204,7 @@ details.checks-fold[open] > summary { border-bottom: 1px solid var(--border); }
 .approval-ready { color: var(--muted); font-weight: 500; }
 .approval-ready.met { color: var(--accent-text); }
 .approval-writes { color: var(--muted); font-size: var(--text-sm); }
+.approval-goto { margin-left: 0.25rem; font-weight: 500; white-space: nowrap; }
 /* A field the keyboard moves to never hides behind the approval bar (ADR-b25v). */
 html:has(.approval-bar) { scroll-padding-bottom: 7rem; }
 .approval-progress progress { flex: 1 1 8rem; max-width: 14rem; height: 0.5rem; accent-color: var(--accent); }
@@ -1327,7 +1325,8 @@ input, textarea { caret-color: var(--accent-text); }
   .nav-group { display: none; }
   .nav a { flex-shrink: 0; white-space: nowrap; min-height: 2.5rem; }
   .nav a > span:not(.count, .stage) { flex: none; }
-  .content { padding: 1.5rem max(16px, env(safe-area-inset-left, 0px)) 3rem; gap: 1.5rem; }
+  .shell { --page-top: 1rem; }
+  .content { padding: var(--page-top) max(16px, env(safe-area-inset-left, 0px)) 3rem; gap: 1.5rem; }
 
   .inbox li { grid-template-columns: 1.75rem minmax(0, 1fr); align-items: start; padding: 0.875rem 1rem; }
   .inbox .what { flex-direction: column; gap: 0.125rem; }
@@ -1501,20 +1500,20 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 
 .diff { border-top: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; overflow-x: auto; }
 .diff-header { padding: 0.25rem 1.125rem; color: var(--muted); background: var(--surface-hover); }
-.diff-line { display: grid; grid-template-columns: 3.25rem 3.25rem 1.25rem minmax(0, 1fr); min-width: max-content; }
+/* No line numbers (ADR-pr4m): a line is its marker and its code, one line high even when empty. */
+.diff-line { display: flex; align-items: flex-start; min-height: 1.5em; min-width: max-content; padding-left: 0.75rem; }
 .diff-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.diff-half { display: grid; grid-template-columns: 3.25rem 1.25rem minmax(0, 1fr); min-width: 0; }
+.diff-half { display: flex; align-items: flex-start; min-height: 1.5em; min-width: 0; padding-left: 0.75rem; }
 .diff.split .code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .diff-half + .diff-half { border-left: 1px solid var(--border); }
-.diff .ln { padding-right: 0.5rem; text-align: right; color: var(--faint); user-select: none; font-variant-numeric: tabular-nums; }
-.diff .mark { color: var(--muted); user-select: none; text-align: center; }
-.diff .code { font-family: inherit; font-size: inherit; white-space: pre; padding-right: 1rem; }
-.diff .added { background: var(--diff-added); }
-.diff .removed { background: var(--diff-removed); }
-.diff .blank { background: var(--surface-hover); }
+.diff .mark { flex: 0 0 1.5rem; color: var(--muted); user-select: none; }
+.diff .code { flex: 1 1 auto; min-width: 0; font-family: inherit; font-size: inherit; white-space: pre; padding-right: 1rem; }
+.diff .line-added { background: var(--diff-added); }
+.diff .line-removed { background: var(--diff-removed); }
+.diff .line-blank { background: var(--surface-hover); }
 .diff mark { color: inherit; border-radius: 2px; }
-.diff .added mark { background: var(--diff-added-word); }
-.diff .removed mark { background: var(--diff-removed-word); }
+.diff .line-added mark { background: var(--diff-added-word); }
+.diff .line-removed mark { background: var(--diff-removed-word); }
 :is(.diff, .code-block) .tok-keyword { color: var(--syntax-keyword); }
 :is(.diff, .code-block) .tok-type, :is(.diff, .code-block) .tok-tag { color: var(--syntax-type); }
 :is(.diff, .code-block) .tok-string { color: var(--syntax-string); }
@@ -1536,7 +1535,8 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
   .decision { justify-content: flex-start; }
   .file-head, .hunk-head, .hunk-why, .hunk-code, .agent-notes { padding-inline: 1rem; }
   /* On a phone unified lines wrap like side-by-side ones, so nothing is cut off at the edge. */
-  .diff.unified .diff-line { grid-template-columns: 2.5rem 2.5rem 1rem minmax(0, 1fr); min-width: 0; }
+  .diff.unified .diff-line { min-width: 0; padding-left: 0.5rem; }
+  .diff .mark { flex-basis: 1rem; }
   .diff.unified .code { white-space: pre-wrap; overflow-wrap: anywhere; }
   .pr-row, .pr-group .pr-row { padding-inline: 1rem; }
 }
@@ -1580,6 +1580,7 @@ ol.run-list li::before { content: counter(step) ". "; color: var(--muted); font-
 .ab .variants li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
 .ab .variants .mono { min-width: 2.5rem; font-weight: 500; }
 .ab .variants li.winner .mono { color: var(--accent-text); }
+.load-older { display: flex; justify-content: center; margin: 0.75rem 0 0; }
 .next-step { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding: 0.875rem 1.125rem; }
 
 /* The draft's check against today's code (REQ-002 AC22, ADR-0050). */
@@ -1587,4 +1588,11 @@ ol.run-list li::before { content: counter(step) ". "; color: var(--muted); font-
 .scenario-check h3 { margin: 0; }
 .scenario-check ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.375rem; }
 .scenario-check li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: baseline; }
+.scenario-check .check-message { flex: 1 0 100%; color: var(--muted); font-family: var(--font-mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+/* What to do about a step without a binding (ADR-0081): a quiet block under the list, before the button that checks again. */
+.unbound-help { align-self: stretch; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); color: var(--muted); }
+.unbound-help p { margin: 0 0 0.375rem; }
+.unbound-help strong { color: var(--text); font-weight: 600; }
+.scenario-check .unbound-help ul { list-style: disc; padding-left: 1.25rem; gap: 0.25rem; }
+.scenario-check .unbound-help li { display: list-item; }
 .scenario-check .refactoring { display: inline-flex; align-items: center; gap: 0.375rem; cursor: pointer; }

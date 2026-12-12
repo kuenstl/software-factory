@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareRuns, folderTree, foldableRepeats, groupByTicket, repeats, splitPath } from './review-groups';
+import { compareRuns, folderTree, foldableRepeats, groupByTicket, isTestPath, repeats, reviewTree, splitPath } from './review-groups';
 import type { BoardEntry, Finding, FindingStatus, Hunk } from './types';
 
 const hunk = (filePath: string, diff: string): Hunk => ({
@@ -128,5 +128,58 @@ describe('folderTree', () => {
 
   it('folderTree_WhenThereAreNoFiles_ShouldBeEmpty', () => {
     expect(folderTree([])).toEqual([]);
+  });
+});
+
+describe('isTestPath', () => {
+  it('isTestPath_WhenThePathIsATestFolderProjectOrName_ShouldBeTrue', () => {
+    const paths = [
+      'tests/Acme.Thermostat.Tests/Steps/HeatingDemandSteps.cs',
+      'src/Acme.Thermostat.Tests/SetbackTests.cs',
+      'ui/src/lib/diff.test.ts',
+      'ui/e2e/review.spec.ts',
+      'pkg/setback_test.go',
+      'app/test_setback.py',
+      'src/main/java/SetbackTest.java',
+      'Features/NightSetback.feature'
+    ];
+
+    expect(paths.filter(isTestPath)).toEqual(paths);
+  });
+
+  it('isTestPath_WhenThePathIsProductionCode_ShouldBeFalse', () => {
+    const paths = ['src/Acme.Thermostat/Setback.cs', 'src/Testing/Latest.cs', 'docs/testing.md', 'src/Contest.cs'];
+
+    expect(paths.filter(isTestPath)).toEqual([]);
+  });
+});
+
+describe('reviewTree', () => {
+  const file = (path: string) => ({ path });
+  const shape = (paths: string[], withFindings: string[]) =>
+    reviewTree(paths.map(file), new Set(withFindings)).map((g) => [g.folder, g.files.map((f) => f.path)]);
+
+  it('reviewTree_WhenFilesHaveFindingsOrAreTests_ShouldPutFindingsFirstAndTestsLast', () => {
+    expect(shape(['tests/ASteps.cs', 'src/A.cs', 'src/B.cs', 'src/C.cs'], ['src/B.cs'])).toEqual([
+      ['src/', ['src/B.cs']],
+      ['src/', ['src/A.cs', 'src/C.cs']],
+      ['tests/', ['tests/ASteps.cs']]
+    ]);
+  });
+
+  it('reviewTree_WhenATestFileHasAFinding_ShouldLeaveTheOtherTestsBelow', () => {
+    expect(shape(['tests/ASteps.cs', 'tests/BTests.cs', 'src/A.cs'], ['tests/BTests.cs'])).toEqual([
+      ['tests/', ['tests/BTests.cs']],
+      ['src/', ['src/A.cs']],
+      ['tests/', ['tests/ASteps.cs']]
+    ]);
+  });
+
+  it('reviewTree_WhenNoFileHasAFinding_ShouldKeepTheRiskOrderWithTestsLast', () => {
+    expect(shape(['src/A.feature', 'src/High.cs', 'lib/Low.cs'], [])).toEqual([
+      ['src/', ['src/High.cs']],
+      ['lib/', ['lib/Low.cs']],
+      ['src/', ['src/A.feature']]
+    ]);
   });
 });

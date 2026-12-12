@@ -38,11 +38,62 @@ public sealed class EfAuditLogTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task PageAsync_WhenThereAreMoreEntriesThanOnePage_ShouldReturnTheLatestAndWhereTheNextPageStarts()
+  {
+    await RecordAsync(5);
+
+    var page = await _audit.PageAsync(from: null, pageSize: 2);
+
+    Assert.Equal(["run 5", "run 4"], page.Entries.Select(e => e.Target));
+    Assert.Equal(2, page.Older);
+  }
+
+  [Fact]
+  public async Task PageAsync_WhenGivenFrom_ShouldReturnEveryEntryFromThatOneOn()
+  {
+    await RecordAsync(5);
+
+    var page = await _audit.PageAsync(from: 2, pageSize: 2);
+
+    Assert.Equal(["run 5", "run 4", "run 3", "run 2"], page.Entries.Select(e => e.Target));
+    Assert.Equal(1, page.Older);
+  }
+
+  [Fact]
+  public async Task PageAsync_WhenTheOldestEntryIsShown_ShouldOfferNoOlderPage()
+  {
+    await RecordAsync(3);
+
+    var page = await _audit.PageAsync(from: 1, pageSize: 2);
+
+    Assert.Equal(3, page.Entries.Count);
+    Assert.Null(page.Older);
+  }
+
+  [Fact]
+  public async Task PageAsync_WhenTheLogIsEmpty_ShouldReturnNoEntriesAndNoOlderPage()
+  {
+    var page = await _audit.PageAsync(from: null, pageSize: 2);
+
+    Assert.Empty(page.Entries);
+    Assert.Null(page.Older);
+  }
+
+  [Fact]
   public async Task RecordAsync_WhenCalled_ShouldStampTheCurrentTime()
   {
     await _audit.RecordAsync("alice", "run.start", "run 1", "");
 
     Assert.Equal(FixedTimeProvider.DefaultNow, (await _audit.ListAsync(1)).Single().At);
+  }
+
+  // Entries "run 1" … "run <count>", ids 1 … count.
+  private async Task RecordAsync(int count)
+  {
+    for (var i = 1; i <= count; i++)
+    {
+      await _audit.RecordAsync("alice", "run.start", $"run {i}", "");
+    }
   }
 
   private sealed class Contexts(DbContextOptions<FactoryDbContext> options) : IDbContextFactory<FactoryDbContext>

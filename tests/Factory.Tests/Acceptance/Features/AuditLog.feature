@@ -1,7 +1,8 @@
 @REQ-009
 Feature: Audit log
   Every action with an effect outside the factory is accountable: who did it, what,
-  on what, and when. The audit log page lists the entries, newest first.
+  on what, and when. The audit log page lists the entries, newest first, and loads
+  older ones on request.
 
   Scenario: Starting and approving a refinement are recorded, newest first
     Given the factory runs in demo mode
@@ -16,3 +17,10 @@ Feature: Audit log
     Given the factory runs in demo mode
     When another machine reads /api/audit
     Then the response status is 401
+
+  Scenario: Older entries load below the latest 200
+    Given the factory runs in demo mode
+    And the audit log holds 250 more entries
+    Then the audit log page lists 200 entries, newest first, and offers older ones
+    When I load older audit entries
+    Then the audit log page lists every entry, newest first, and offers no older ones

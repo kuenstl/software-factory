@@ -88,6 +88,13 @@ Feature: A night of the factory
     And the rejected run of ACME-102 shows it was rejected by the patch guard
 
   @REQ-006
+  Scenario: Older runs load below the latest 50
+    Given 60 runs have finished
+    Then the Implementation page lists 50 runs, newest first, and offers older runs
+    When I load older runs
+    Then the Implementation page lists 60 runs, newest first, and offers no older runs
+
+  @REQ-006
   Scenario: A run's own page shows what the run did and why it stopped
     When I start ACME-101 with implement-ticket v2
     And the scheduler ticks

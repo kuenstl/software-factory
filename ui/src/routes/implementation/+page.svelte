@@ -17,10 +17,17 @@
 <header class="page-head">
   <div class="page-title">
     <h1>Implementation</h1>
-    <span class="tally" id="latest">{rows.length < data.list.limit ? plural(rows.length, 'run') : `Latest ${data.list.limit} runs`}</span>
+    <span class="tally" id="latest">{data.list.older === null ? plural(rows.length, 'run') : `Latest ${rows.length} runs`}</span>
   </div>
   <p class="lead">The latest runs, newest first: how each one stopped and what its checks found. A/B comparisons and what to improve are on the <a href={pageHref('metrics', base())}>metrics</a> page.</p>
 </header>
+
+{#if toReview > 0}
+  <p class="panel next-step" id="next-step">
+    <span>{toReview === 1 ? '1 pull request has' : `${toReview} pull requests have`} findings to decide on.</span>
+    <a class="button primary" href={pageHref('review', base())}>Open the review board</a>
+  </p>
+{/if}
 
 {#if rows.length === 0}
   <p class="empty"><Icon name="info" /><span>No runs yet. <a href={pageHref('plan', base())}>Approve a plan</a>: approving starts its run.</span></p>
@@ -104,12 +111,10 @@
         </tbody>
       </table>
     </div>
+    {#if data.list.older !== null}
+      <p class="load-older">
+        <a class="button" id="load-older" href="{pageHref('implementation', base())}?from={data.list.older}" data-sveltekit-noscroll data-sveltekit-keepfocus>Load older runs</a>
+      </p>
+    {/if}
   </section>
-
-  {#if toReview > 0}
-    <p class="panel next-step" id="next-step">
-      <span>{toReview === 1 ? '1 pull request has' : `${toReview} pull requests have`} findings to decide on.</span>
-      <a class="button primary" href={pageHref('review', base())}>Open the review board</a>
-    </p>
-  {/if}
 {/if}

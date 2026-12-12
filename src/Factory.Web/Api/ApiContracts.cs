@@ -1,3 +1,4 @@
+using Factory.Core.Audit;
 using Factory.Core.Bundles;
 using Factory.Core.Configuration;
 using Factory.Core.Domain;
@@ -248,10 +249,11 @@ public sealed record PlanRunsRequest(IReadOnlyList<string> TicketKeys, string Ru
 public sealed record PlanRunsResponse(bool Accepted, IReadOnlyList<string> Problems, IReadOnlyList<RunDto> Runs);
 
 /// <summary>The latest runs, newest first: the Implementation page (REQ-006).</summary>
-/// <param name="Limit">How many runs the list holds at most.</param>
-public sealed record RunListDto(IReadOnlyList<ReportRowDto> Rows, int Limit)
+/// <param name="Limit">How many runs one page of the list holds.</param>
+/// <param name="Older">The <c>from</c> that adds the next page of older runs (REQ-006 AC1); <c>null</c> when there are none.</param>
+public sealed record RunListDto(IReadOnlyList<ReportRowDto> Rows, int Limit, int? Older)
 {
-  public static RunListDto From(RunListData report) => new(report.Rows.Select(ReportRowDto.From).ToList(), RunList.Latest);
+  public static RunListDto From(RunListData report) => new(report.Rows.Select(ReportRowDto.From).ToList(), RunList.Latest, report.Older);
 }
 
 /// <summary>
@@ -550,9 +552,17 @@ public sealed record RunBudgetDto(string RunType, int? MaxTokens, int? MaxPremiu
 /// <summary>The connectivity checks of the health page (REQ-008 AC1), run when asked.</summary>
 public sealed record ConnectionsDto(DateTimeOffset CheckedAt, IReadOnlyList<ConnectionResult> Checks);
 
-public sealed record AuditEntryDto(DateTimeOffset At, string Actor, string Action, string Target, string Details)
+public sealed record AuditEntryDto(long Id, DateTimeOffset At, string Actor, string Action, string Target, string Details)
 {
-  public static AuditEntryDto From(AuditEntry e) => new(e.At, e.Actor, e.Action, e.Target, e.Details);
+  public static AuditEntryDto From(AuditEntry e) => new(e.Id, e.At, e.Actor, e.Action, e.Target, e.Details);
+}
+
+/// <summary>The audit log page (REQ-009 AC2): entries newest first, and where one page more would reach.</summary>
+/// <param name="Limit">How many entries one page holds.</param>
+/// <param name="Older">The <c>from</c> that adds the next page of older entries; <c>null</c> when there are none.</param>
+public sealed record AuditLogDto(IReadOnlyList<AuditEntryDto> Entries, int Limit, long? Older)
+{
+  public static AuditLogDto From(AuditPage page, int limit) => new(page.Entries.Select(AuditEntryDto.From).ToList(), limit, page.Older);
 }
 
 /// <summary>A ticket with an approved spec on the Plan page (REQ-034): the state of its plan and how many checks pass.</summary>
