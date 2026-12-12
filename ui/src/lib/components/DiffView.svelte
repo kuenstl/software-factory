@@ -1,10 +1,10 @@
 <!--
-  One hunk as a diff (REQ-026 AC1-AC3, ADR-0026): line numbers, +/- markers, word highlights,
+  One hunk as a diff (REQ-026 AC1-AC3, ADR-0026, ADR-pr4m): +/- markers without line numbers, word highlights,
   unified or side by side, kept findings below the line they name. Every piece of the diff is
   repository content and rendered as text only (QUAL-004).
 -->
 <script lang="ts">
-  import { lineNumber, marker, parseHunk, placeFindings, replacements, splitRows, wordDiff } from '#lib/diff.ts';
+  import { marker, parseHunk, placeFindings, replacements, splitRows, wordDiff } from '#lib/diff.ts';
   import type { Layout } from '#lib/review-marks.ts';
   import { highlightLines, languageOf, mergePieces } from '#lib/syntax.ts';
   import type { Finding } from '#lib/types.ts';
@@ -87,11 +87,10 @@
   {/if}
   {#if layout === 'unified'}
     {#each lines as line, i (i)}
-      <div class="diff-line {line.kind}">
-        <span class="ln">{lineNumber(line.oldLine)}</span>
-        <span class="ln">{lineNumber(line.newLine)}</span>
+      <!-- The kind is prefixed: a bare `context` class would take the refinement page's sticky `.context` rule. -->
+      <div class="diff-line line-{line.kind}">
         <span class="mark">{marker(line.kind)}</span>
-        <span>{@render code(i, line.kind === 'removed' ? 'old' : 'new')}</span>
+        {@render code(i, line.kind === 'removed' ? 'old' : 'new')}
       </div>
       {@render findingsBelow(i)}
     {/each}
@@ -100,8 +99,7 @@
       <div class="diff-row">
         {#each [row.left, row.right] as index, side (side)}
           {@const line = index === null ? null : lines[index]}
-          <div class="diff-half {line?.kind ?? 'blank'}">
-            <span class="ln">{line === null ? '' : lineNumber(side === 0 ? line.oldLine : line.newLine)}</span>
+          <div class="diff-half line-{line?.kind ?? 'blank'}">
             <span class="mark">{line === null ? '' : marker(line.kind)}</span>
             {#if index !== null}{@render code(index, side === 0 ? 'old' : 'new')}{/if}
           </div>

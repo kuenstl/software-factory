@@ -244,11 +244,6 @@ export function step(current: number | null, count: number, by: 1 | -1): number 
   return Math.min(count - 1, Math.max(0, current + by));
 }
 
-/** The text of a line number cell: empty where the line does not exist on that side. */
-export function lineNumber(n: number | null): string {
-  return n === null ? '' : String(n);
-}
-
 /** The marker in front of a line: `+`, `-` or a space, so colour is never the only signal. */
 export function marker(kind: LineKind): string {
   return kind === 'added' ? '+' : kind === 'removed' ? '-' : ' ';

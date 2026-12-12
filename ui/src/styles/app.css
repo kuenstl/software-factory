@@ -1491,20 +1491,20 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 
 .diff { border-top: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; overflow-x: auto; }
 .diff-header { padding: 0.25rem 1.125rem; color: var(--muted); background: var(--surface-hover); }
-.diff-line { display: grid; grid-template-columns: 3.25rem 3.25rem 1.25rem minmax(0, 1fr); min-width: max-content; }
+/* No line numbers (ADR-pr4m): a line is its marker and its code, one line high even when empty. */
+.diff-line { display: flex; align-items: flex-start; min-height: 1.5em; min-width: max-content; padding-left: 0.75rem; }
 .diff-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.diff-half { display: grid; grid-template-columns: 3.25rem 1.25rem minmax(0, 1fr); min-width: 0; }
+.diff-half { display: flex; align-items: flex-start; min-height: 1.5em; min-width: 0; padding-left: 0.75rem; }
 .diff.split .code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .diff-half + .diff-half { border-left: 1px solid var(--border); }
-.diff .ln { padding-right: 0.5rem; text-align: right; color: var(--faint); user-select: none; font-variant-numeric: tabular-nums; }
-.diff .mark { color: var(--muted); user-select: none; text-align: center; }
-.diff .code { font-family: inherit; font-size: inherit; white-space: pre; padding-right: 1rem; }
-.diff .added { background: var(--diff-added); }
-.diff .removed { background: var(--diff-removed); }
-.diff .blank { background: var(--surface-hover); }
+.diff .mark { flex: 0 0 1.5rem; color: var(--muted); user-select: none; }
+.diff .code { flex: 1 1 auto; min-width: 0; font-family: inherit; font-size: inherit; white-space: pre; padding-right: 1rem; }
+.diff .line-added { background: var(--diff-added); }
+.diff .line-removed { background: var(--diff-removed); }
+.diff .line-blank { background: var(--surface-hover); }
 .diff mark { color: inherit; border-radius: 2px; }
-.diff .added mark { background: var(--diff-added-word); }
-.diff .removed mark { background: var(--diff-removed-word); }
+.diff .line-added mark { background: var(--diff-added-word); }
+.diff .line-removed mark { background: var(--diff-removed-word); }
 :is(.diff, .code-block) .tok-keyword { color: var(--syntax-keyword); }
 :is(.diff, .code-block) .tok-type, :is(.diff, .code-block) .tok-tag { color: var(--syntax-type); }
 :is(.diff, .code-block) .tok-string { color: var(--syntax-string); }
@@ -1526,7 +1526,8 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
   .decision { justify-content: flex-start; }
   .file-head, .hunk-head, .hunk-why, .hunk-code { padding-inline: 1rem; }
   /* On a phone unified lines wrap like side-by-side ones, so nothing is cut off at the edge. */
-  .diff.unified .diff-line { grid-template-columns: 2.5rem 2.5rem 1rem minmax(0, 1fr); min-width: 0; }
+  .diff.unified .diff-line { min-width: 0; padding-left: 0.5rem; }
+  .diff .mark { flex-basis: 1rem; }
   .diff.unified .code { white-space: pre-wrap; overflow-wrap: anywhere; }
   .pr-row, .pr-group .pr-row { padding-inline: 1rem; }
 }

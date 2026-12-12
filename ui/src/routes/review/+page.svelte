@@ -12,7 +12,7 @@
   import { pageHref } from '#lib/routes.ts';
   import { hunkTop, nextOpen, UNPLACED, type Cursor, type Spot } from '#lib/review-nav.ts';
   import { byConfidence } from '#lib/review-confidence.ts';
-  import { compareRuns, folderTree, foldableRepeats, groupByTicket, repeats, splitPath, type TicketGroup } from '#lib/review-groups.ts';
+  import { compareRuns, foldableRepeats, groupByTicket, repeats, reviewTree, splitPath, type TicketGroup } from '#lib/review-groups.ts';
   import { browserStore, loadLayout, loadMarks, saveLayout, saveMarks, type Layout } from '#lib/review-marks.ts';
   import { chosenPullRequest, pullRequestHref } from '#lib/review-select.ts';
   import type { BoardEntry, Finding } from '#lib/types.ts';
@@ -86,8 +86,10 @@
   /** Viewed files that are still in the review: marks of files gone from the diff do not count. */
   const viewedCount = (e: BoardEntry) => filesOf(e).filter((f) => isViewed(e.pullRequestId, f.path)).length;
 
-  /** The shown pull request's files by folder (REQ-026 AC4, ADR-28zk): the tree on the left and the hunks follow this order. */
-  const tree = $derived(entry ? folderTree(filesOf(entry)) : []);
+  /** The shown pull request's files by folder, files with findings first and tests last (REQ-026 AC4, ADR-28zk, ADR-pr4m): the tree on the left and the hunks follow this order. */
+  /** Files with a finding, open or decided: a decision never moves a file (ADR-pr4m). */
+  const withFindings = $derived(new Set(entry?.findings.map((f) => entry.review?.hunks[f.hunkIndex]?.filePath ?? '') ?? []));
+  const tree = $derived(entry ? reviewTree(filesOf(entry), withFindings) : []);
   const files = $derived(tree.flatMap((g) => g.files));
   const positionOf = $derived(new Map(files.map((f, i) => [f.path, i])));
 
@@ -324,7 +326,8 @@
         <!-- REQ-026 AC4: the files by folder, each with a viewed dot, its tier and its open findings. -->
         <nav class="panel files" aria-labelledby="files-title">
           <h2 class="rail-head" id="files-title">Files <span class="muted">{viewedCount(entry)} of {files.length} viewed</span></h2>
-          {#each tree as g (g.folder)}
+          <!-- A folder can stand in two bands (ADR-pr4m), so its first file names the group. -->
+          {#each tree as g (g.files[0].path)}
             {#snippet fileRows()}
               <ul>
                 {#each g.files as file (file.path)}

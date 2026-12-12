@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fileList, lineNumber, marker, parseHunk, placeFindings, replacements, splitRows, step, wordDiff } from './diff';
+import { fileList, marker, parseHunk, placeFindings, replacements, splitRows, step, wordDiff } from './diff';
 import type { Finding, Hunk } from './types';
 
 const HUNK = [
@@ -142,11 +142,7 @@ describe('step', () => {
   });
 });
 
-describe('lineNumber and marker', () => {
-  it('lineNumber_WhenTheLineIsMissingOnASide_ShouldBeEmpty', () => {
-    expect([lineNumber(null), lineNumber(7)]).toEqual(['', '7']);
-  });
-
+describe('marker', () => {
   it('marker_WhenGivenAKind_ShouldBePlusMinusOrSpace', () => {
     expect([marker('added'), marker('removed'), marker('context')]).toEqual(['+', '-', ' ']);
   });

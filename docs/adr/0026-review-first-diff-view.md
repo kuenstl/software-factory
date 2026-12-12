@@ -1,6 +1,6 @@
 # ADR-0026: A review-first diff view with findings at their lines
 
-- **Status:** Accepted; per-hunk marks and `j`/`k`, `r` superseded by ADR-0047
+- **Status:** Accepted; per-hunk marks and `j`/`k`, `r` superseded by ADR-0047; line numbers superseded by ADR-pr4m
 - **Date:** 2026-12-07
 - **Requirements:** REQ-026, REQ-007, REQ-020, QUAL-004
 

@@ -340,6 +340,9 @@ test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToThePullRequest', async ()
   const review = page.locator('section.review');
   await expect(review.locator('.finding-row').first()).toBeVisible();
   await expect(review.getByRole('button', { name: 'Run AI review again' })).toBeVisible();
+  // ADR-pr4m: diff lines carry no line numbers and never take another page's rules (a sticky `.context` drew them over each other).
+  await expect(review.locator('.diff .ln')).toHaveCount(0);
+  await expect(review.locator('.diff-line.line-context').first()).toHaveCSS('position', 'static');
 
   const [first, second] = [review.locator('.finding-row').nth(0), review.locator('.finding-row').nth(1)];
   // REQ-026 AC3: a finding names its state as a dot and a word.
