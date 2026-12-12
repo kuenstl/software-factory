@@ -40,5 +40,8 @@ Feature: Web UI
   Scenario: Every page of the UI has an end-to-end test
     Then every page under ui/src/routes is opened by a spec under ui/e2e
 
+  Scenario: Every page below a list page leads back to it
+    Then every page under ui/src/routes below a list page shows a breadcrumb to it
+
   Scenario: The UI shows untrusted text as text only
     Then no file under ui/src renders HTML from data

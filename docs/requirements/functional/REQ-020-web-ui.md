@@ -4,8 +4,8 @@
 - **Milestone:** 10
 - **Rationale:** The desktop app and a team server need a UI that is built and shipped apart from the backend and talks to it only through the JSON API (ADR-0019, ADR-0027, ADR-0028, REQ-019).
 - **Gherkin:** `Acceptance/Features/WebUi.feature`
-- **Tests:** `Web/WebUiTests`, `Web/LateDirectoryFileProviderTests`; Vitest in `ui/src/lib/*.test.ts`; Playwright in `ui/e2e/*.spec.ts` (AC7)
-- **Implementation:** `ui/` (the only UI, ADR-0028), `Factory.Web/Hosting/WebUi.cs`, `Factory.Web/Hosting/LateDirectoryFileProvider.cs`, `Factory.Web.csproj` (`PublishWebUi`)
+- **Tests:** `Web/WebUiTests`, `Web/LateDirectoryFileProviderTests`; Vitest in `ui/src/lib/*.test.ts` (AC8: `routes.test.ts`); Playwright in `ui/e2e/*.spec.ts` (AC7)
+- **Implementation:** `ui/` (the only UI, ADR-0028), `Factory.Web/Hosting/WebUi.cs`, `Factory.Web/Hosting/LateDirectoryFileProvider.cs`, `Factory.Web.csproj` (`PublishWebUi`), `ui/src/lib/components/Breadcrumb.svelte` (AC8)
 
 ### User story
 
@@ -20,6 +20,7 @@ As a developer, I want the factory's pages as a web UI over the API, so that the
 5. Every link of the UI stays inside the UI.
 6. The UI uses the design system of `DESIGN.md`: `ui/src/styles/app.css`, its tokens and fonts, bundled into the build.
 7. Every page works in a browser against the backend in demo mode, tested with Playwright (`npm run e2e`, ADR-0027): each page opens from the navigation without an error in the browser, every page under `ui/src/routes` is also opened directly by a spec (`page.goto('/…')`), and a demo day goes through refinement, the run planner, the Implementation page, the metrics and the review board. The backend serves the UI's files from its folder with their content type, also to a browser that accepts gzip.
+8. Every page below a list page (a ticket's refinement, a new feature, a ticket's plan, a run) shows a breadcrumb above its title: a link back to its list, named as the navigation names it ("Refine", "Plan", "Implementation"), then the page itself ("ACME-101", "New feature", "Run 12"). The way back never needs the navigation.
 
 ### Out of scope
 

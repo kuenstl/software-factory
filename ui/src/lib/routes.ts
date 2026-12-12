@@ -20,3 +20,14 @@ export function isCurrent(page: string, pathname: string, base: string): boolean
   const current = pathname.startsWith(base) ? pathname.slice(base.length).replace(/^\/+|\/+$/g, '') : pathname;
   return page === '' ? current === '' : current === page || current.startsWith(page + '/');
 }
+
+/** The list pages' names when the navigation's counts are missing; the same names the API gives the stages. */
+const SECTION_NAMES: Readonly<Record<string, string>> = { refinement: 'Refine', plan: 'Plan', implementation: 'Implementation', review: 'Review' };
+
+/**
+ * The name of a list page such as `plan`, as the navigation shows it: the API's name of the stage
+ * whose page it is, else the UI's own (REQ-020 AC8).
+ */
+export function sectionName(section: string, stages: readonly { stage: number; name: string }[] = []): string {
+  return stages.find((s) => stagePage(s.stage) === section)?.name ?? SECTION_NAMES[section] ?? section;
+}
