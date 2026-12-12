@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareRuns, foldableRepeats, groupByTicket, repeats, splitPath } from './review-groups';
+import { compareRuns, folderTree, foldableRepeats, groupByTicket, repeats, splitPath } from './review-groups';
 import type { BoardEntry, Finding, FindingStatus, Hunk } from './types';
 
 const hunk = (filePath: string, diff: string): Hunk => ({
@@ -108,5 +108,25 @@ describe('splitPath', () => {
 
   it('splitPath_WhenThePathIsAFileName_ShouldHaveNoFolder', () => {
     expect(splitPath('README.md')).toEqual({ name: 'README.md', folder: '' });
+  });
+});
+
+describe('folderTree', () => {
+  const file = (path: string) => ({ path });
+
+  it('folderTree_WhenFilesShareAFolder_ShouldGroupThemWhereTheFirstStood', () => {
+    const tree = folderTree([file('src/A.cs'), file('tests/ATests.cs'), file('src/B.cs')]);
+
+    expect(tree.map((g) => g.folder)).toEqual(['src/', 'tests/']);
+    expect(tree[0].files.map((f) => f.path)).toEqual(['src/A.cs', 'src/B.cs']);
+    expect(tree[1].files.map((f) => f.path)).toEqual(['tests/ATests.cs']);
+  });
+
+  it('folderTree_WhenAFileIsAtTheRoot_ShouldPutItInAFolderWithoutName', () => {
+    expect(folderTree([file('README.md')])).toEqual([{ folder: '', files: [file('README.md')] }]);
+  });
+
+  it('folderTree_WhenThereAreNoFiles_ShouldBeEmpty', () => {
+    expect(folderTree([])).toEqual([]);
   });
 });

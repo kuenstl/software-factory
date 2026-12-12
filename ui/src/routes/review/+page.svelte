@@ -5,13 +5,14 @@
   import { attempt, send } from '#lib/api.ts';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import DiffView from '#lib/components/DiffView.svelte';
+  import Icon from '#lib/components/Icon.svelte';
   import { fileList, parseHunk, step, type FileEntry } from '#lib/diff.ts';
   import { plural, tierText } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
   import { pageHref } from '#lib/routes.ts';
   import { hunkTop, nextOpen, UNPLACED, type Cursor, type Spot } from '#lib/review-nav.ts';
   import { byConfidence } from '#lib/review-confidence.ts';
-  import { compareRuns, foldableRepeats, groupByTicket, repeats, splitPath, type TicketGroup } from '#lib/review-groups.ts';
+  import { compareRuns, folderTree, foldableRepeats, groupByTicket, repeats, splitPath, type TicketGroup } from '#lib/review-groups.ts';
   import { browserStore, loadLayout, loadMarks, saveLayout, saveMarks, type Layout } from '#lib/review-marks.ts';
   import { chosenPullRequest, pullRequestHref } from '#lib/review-select.ts';
   import type { BoardEntry, Finding } from '#lib/types.ts';
@@ -85,7 +86,10 @@
   /** Viewed files that are still in the review: marks of files gone from the diff do not count. */
   const viewedCount = (e: BoardEntry) => filesOf(e).filter((f) => isViewed(e.pullRequestId, f.path)).length;
 
-  const files = $derived(entry ? filesOf(entry) : []);
+  /** The shown pull request's files by folder (REQ-026 AC4, ADR-0083): the tree on the left and the hunks follow this order. */
+  const tree = $derived(entry ? folderTree(filesOf(entry)) : []);
+  const files = $derived(tree.flatMap((g) => g.files));
+  const positionOf = $derived(new Map(files.map((f, i) => [f.path, i])));
 
   // ---- Runs of one ticket (REQ-026 AC10, AC11) ----
 
@@ -256,59 +260,9 @@
   <p class="lead review-how">Findings come from two independent AI reviewer passes; only what both find is kept. Accept or dismiss each one, then post the accepted ones as line comments.</p>
 </header>
 
+
 {#if problem}
   <p class="field-problem" role="alert">{problem}</p>
-{/if}
-
-{#if board.length === 0}
-  <p class="panel empty-line">No open factory pull request. Successful runs open them; see the <a href="{base()}/implementation">latest runs</a>.</p>
-{:else}
-  <!-- REQ-026 AC14: every open pull request, the runs of one ticket together (AC10); one is shown below. -->
-  <nav class="panel pr-list" aria-label="Open pull requests">
-    <ol>
-      {#each groups as g (g.ticketKey ?? `pr-${g.entries[0].pullRequestId}`)}
-        {@const runs = runsOf(g)}
-        {#if runs}
-          <li class="pr-group">
-            <div class="pr-group-head">
-              <span class="mono">{g.ticketKey}</span>
-              <span class="muted">{plural(g.entries.length, 'run')} of one ticket · <a href={pageHref('metrics', base())}>compare in the A/B comparisons</a></span>
-            </div>
-            <ol>
-              {#each g.entries as e, i (e.pullRequestId)}
-                {@render pullRequestRow(e, runs[i].promptVersion ?? 'unknown prompt', i === 0 ? null : runs[i].same)}
-              {/each}
-            </ol>
-          </li>
-        {:else}
-          {@render pullRequestRow(g.entries[0], null, null)}
-        {/if}
-      {/each}
-    </ol>
-  </nav>
-
-  <div class="review-tools">
-    <div class="segmented" role="group" aria-label="Diff layout">
-      <button class="button quiet" class:chosen={layout === 'unified'} aria-pressed={layout === 'unified'} onclick={() => setLayout('unified')}>Unified</button>
-      <button class="button quiet" class:chosen={layout === 'split'} aria-pressed={layout === 'split'} onclick={() => setLayout('split')}>Side by side</button>
-    </div>
-    {#if shown.hidden > 0}
-      <label class="low-confidence">
-        <input type="checkbox" bind:checked={showLow} />
-        Show {plural(shown.hidden, 'low-confidence finding')}
-      </label>
-    {/if}
-    <details class="shortcuts">
-      <summary>Keyboard shortcuts</summary>
-      <dl>
-        <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next and previous file</dd>
-        <dt><kbd>n</kbd></dt><dd>Next open finding</dd>
-        <dt><kbd>a</kbd> <kbd>d</kbd></dt><dd>Accept or dismiss the current finding and go to the next</dd>
-        <dt><kbd>r</kbd></dt><dd>Mark the current file viewed</dd>
-        <dt><kbd>u</kbd></dt><dd>Unified or side by side</dd>
-      </dl>
-    </details>
-  </div>
 {/if}
 
 {#snippet pullRequestRow(e: BoardEntry, promptVersion: string | null, same: number | null)}
@@ -334,7 +288,87 @@
   </li>
 {/snippet}
 
-{#if entry}
+{#if board.length === 0}
+  <p class="panel empty-line">No open factory pull request. Successful runs open them; see the <a href="{base()}/implementation">latest runs</a>.</p>
+{:else}
+  <!-- ADR-0083: the full width, a rail on the left with the pull requests and the shown one's file tree, the review beside it. -->
+  <div class="review-page">
+    <aside class="review-rail">
+      <!-- REQ-026 AC14: every open pull request, the runs of one ticket together (AC10); one is shown beside. -->
+      <nav class="panel pr-list" aria-labelledby="pr-list-title">
+        <h2 class="rail-head" id="pr-list-title">Pull requests</h2>
+        <ol>
+          {#each groups as g (g.ticketKey ?? `pr-${g.entries[0].pullRequestId}`)}
+            {@const runs = runsOf(g)}
+            {#if runs}
+              <li class="pr-group">
+                <div class="pr-group-head">
+                  <span class="mono">{g.ticketKey}</span>
+                  <span class="muted">{plural(g.entries.length, 'run')} of one ticket · <a href={pageHref('metrics', base())}>compare in the A/B comparisons</a></span>
+                </div>
+                <ol>
+                  {#each g.entries as e, i (e.pullRequestId)}
+                    {@render pullRequestRow(e, runs[i].promptVersion ?? 'unknown prompt', i === 0 ? null : runs[i].same)}
+                  {/each}
+                </ol>
+              </li>
+            {:else}
+              {@render pullRequestRow(g.entries[0], null, null)}
+            {/if}
+          {/each}
+        </ol>
+      </nav>
+
+      {#if entry?.review}
+        {@const id = entry.pullRequestId}
+        <!-- REQ-026 AC4: the files by folder, each with a viewed dot, its tier and its open findings. -->
+        <nav class="panel files" aria-labelledby="files-title">
+          <h2 class="rail-head" id="files-title">Files <span class="muted">{viewedCount(entry)} of {files.length} viewed</span></h2>
+          {#each tree as g (g.folder)}
+            {#snippet fileRows()}
+              <ul>
+                {#each g.files as file (file.path)}
+                  {@const position = positionOf.get(file.path) ?? 0}
+                  {@const viewed = isViewed(id, file.path)}
+                  <li>
+                    <a
+                      href="#{fileId(id, position)}"
+                      class="file-row tier-{file.tier.toLowerCase()}"
+                      class:viewed
+                      class:current={currentFile === position}
+                      aria-current={currentFile === position ? 'true' : undefined}
+                      title={file.path}
+                      onclick={(ev) => { ev.preventDefault(); void goToFile(position); }}
+                    >
+                      <span class="file-dot" class:filled={viewed} aria-hidden="true"></span>
+                      <span class="mono file-name">{splitPath(file.path).name}<span class="sr-only">{viewed ? ', viewed' : ', not viewed'}</span></span>
+                      <span class="tier">{file.tier}</span>
+                      <span class="count" class:zero={file.openFindings === 0} title="Open findings"><span class="sr-only">Open findings: </span>{file.openFindings}</span>
+                    </a>
+                  </li>
+                {/each}
+              </ul>
+            {/snippet}
+            {#if g.folder}
+              <details class="folder" open>
+                <summary class="mono" title={g.folder}>{g.folder}</summary>
+                {@render fileRows()}
+              </details>
+            {:else}
+              {@render fileRows()}
+            {/if}
+          {/each}
+        </nav>
+      {/if}
+    </aside>
+
+    {#if entry}
+      {@render review(entry)}
+    {/if}
+  </div>
+{/if}
+
+{#snippet review(entry: BoardEntry)}
   {@const id = entry.pullRequestId}
   {@const accepted = entry.findings.filter((f) => f.status === 'Accepted').length}
   {@const open = openFindings(entry)}
@@ -356,92 +390,96 @@
         {/if}
       {/if}
     </p>
-    <div class="actions">
-      <button class="button quiet" disabled={busy} onclick={() => runReview(id)}>{entry.review ? 'Run AI review again' : 'Run AI review'}</button>
-      {#if entry.review}<span class="muted">Replaces the open findings; decided ones stay.</span>{/if}
+
+    <div class="review-tools">
+      <div class="actions">
+        <button class="button quiet" disabled={busy} onclick={() => runReview(id)}>{entry.review ? 'Run AI review again' : 'Run AI review'}</button>
+        {#if entry.review}<span class="muted">Replaces the open findings; decided ones stay.</span>{/if}
+      </div>
+      {#if entry.review}
+        <div class="actions">
+          {#if shown.hidden > 0}
+            <label class="low-confidence">
+              <input type="checkbox" bind:checked={showLow} />
+              Show {plural(shown.hidden, 'low-confidence finding')}
+            </label>
+          {/if}
+          <!-- REQ-026 AC2: one toggle for one on/off choice. -->
+          <button class="button quiet layout-toggle" class:chosen={layout === 'split'} aria-pressed={layout === 'split'} title="Switch with u" onclick={() => setLayout(layout === 'split' ? 'unified' : 'split')}>
+            <Icon name="columns" />Side by side
+          </button>
+          <details class="shortcuts">
+            <summary>Keyboard shortcuts</summary>
+            <dl>
+              <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next and previous file</dd>
+              <dt><kbd>n</kbd></dt><dd>Next open finding</dd>
+              <dt><kbd>a</kbd> <kbd>d</kbd></dt><dd>Accept or dismiss the current finding and go to the next</dd>
+              <dt><kbd>r</kbd></dt><dd>Mark the current file viewed</dd>
+              <dt><kbd>u</kbd></dt><dd>Unified or side by side</dd>
+            </dl>
+          </details>
+        </div>
+      {/if}
     </div>
 
     {#if entry.review}
       {@const hunks = entry.review.hunks}
-      <div class="review-body">
-        <nav class="panel files" aria-label="Files of pull request #{id}">
-          <ul>
-            {#each files as file, position (file.path)}
-              {@const parts = splitPath(file.path)}
-              {@const viewed = isViewed(id, file.path)}
-              <li>
-                <a href="#{fileId(id, position)}" class="tier-{file.tier.toLowerCase()}" class:viewed title={file.path} onclick={(ev) => { ev.preventDefault(); void goToFile(position); }}>
-                  <span class="mono file-name">{parts.name}</span>
-                  {#if viewed}
-                    <span class="viewed-word">Viewed</span>
-                  {:else}
-                    <span class="count" class:zero={file.openFindings === 0} title="Open findings">{file.openFindings}</span>
+      <ol class="review-files">
+        {#each files as file, position (file.path)}
+          {@const viewed = isViewed(id, file.path)}
+          <li class="panel review-file tier-{file.tier.toLowerCase()}" class:current={currentFile === position} class:viewed id={fileId(id, position)} tabindex="-1">
+            <div class="file-head">
+              <span class="tier">{file.tier}</span>
+              <span class="mono path">{file.path}</span>
+              {#if file.openFindings > 0}<span class="muted">{plural(file.openFindings, 'open finding')}</span>{/if}
+              <!-- REQ-026 AC6: viewed is a state, so a checkbox. -->
+              <label class="viewed-check">
+                <input type="checkbox" checked={viewed} onchange={() => toggleViewed(id, file.path)} />
+                Viewed
+              </label>
+            </div>
+            {#if !viewed}
+              {#each file.hunks as index (index)}
+                {@const hunk = hunks[index]}
+                {@const findings = entry.findings.filter((f) => f.hunkIndex === index)}
+                {@const repeated = repeatedFrom(index)}
+                {@const repeatFolded = isRepeatFolded(entry, index)}
+                <div class="hunk" class:reviewed={repeatFolded} id={hunkId(id, index)}>
+                  {#if hunk.contextName.length > 0 || (repeated !== null && isFoldableRepeat(index))}
+                    <div class="hunk-head">
+                      {#if hunk.contextName.length > 0}<span class="mono member">{hunk.contextName}</span>{/if}
+                      {#if repeated !== null && isFoldableRepeat(index)}
+                        <span class="hunk-buttons">
+                          <span class="repeat">Same as in <a href={href(repeated)} class="mono">#{repeated}</a></span>
+                          <button class="button quiet" aria-expanded={!repeatFolded} onclick={() => toggleRepeat(entry, index)}>{repeatFolded ? 'Show' : 'Fold'}</button>
+                        </span>
+                      {/if}
+                    </div>
                   {/if}
-                  <span class="file-meta">
-                    <span class="tier">{file.tier}</span>
-                    {#if parts.folder}<span class="mono folder">{parts.folder}</span>{/if}
-                  </span>
-                </a>
-              </li>
-            {/each}
-          </ul>
-        </nav>
+                  {#if !repeatFolded}
+                    <p class="hunk-why">
+                      {tierText(hunk)}
+                      {#each [...hunk.signals, ...hunk.categories] as signal, i (i)}
+                        <span class="signal">{signal}</span>
+                      {/each}
+                    </p>
 
-        <ol class="review-files">
-          {#each files as file, position (file.path)}
-            {@const viewed = isViewed(id, file.path)}
-            <li class="panel review-file tier-{file.tier.toLowerCase()}" class:current={currentFile === position} class:viewed id={fileId(id, position)} tabindex="-1">
-              <div class="file-head">
-                <span class="tier">{file.tier}</span>
-                <span class="mono path">{file.path}</span>
-                {#if file.openFindings > 0}<span class="muted">{plural(file.openFindings, 'open finding')}</span>{/if}
-                <span class="hunk-buttons">
-                  <button class="button quiet" class:chosen={viewed} aria-pressed={viewed} onclick={() => toggleViewed(id, file.path)}>Viewed</button>
-                </span>
-              </div>
-              {#if !viewed}
-                {#each file.hunks as index (index)}
-                  {@const hunk = hunks[index]}
-                  {@const findings = entry.findings.filter((f) => f.hunkIndex === index)}
-                  {@const repeated = repeatedFrom(index)}
-                  {@const repeatFolded = isRepeatFolded(entry, index)}
-                  <div class="hunk" class:reviewed={repeatFolded} id={hunkId(id, index)}>
-                    {#if hunk.contextName.length > 0 || (repeated !== null && isFoldableRepeat(index))}
-                      <div class="hunk-head">
-                        {#if hunk.contextName.length > 0}<span class="mono member">{hunk.contextName}</span>{/if}
-                        {#if repeated !== null && isFoldableRepeat(index)}
-                          <span class="hunk-buttons">
-                            <span class="repeat">Same as in <a href={href(repeated)} class="mono">#{repeated}</a></span>
-                            <button class="button quiet" aria-expanded={!repeatFolded} onclick={() => toggleRepeat(entry, index)}>{repeatFolded ? 'Show' : 'Fold'}</button>
-                          </span>
-                        {/if}
-                      </div>
-                    {/if}
-                    {#if !repeatFolded}
-                      <p class="hunk-why">
-                        {tierText(hunk)}
-                        {#each [...hunk.signals, ...hunk.categories] as signal, i (i)}
-                          <span class="signal">{signal}</span>
-                        {/each}
-                      </p>
+                    <DiffView path={hunk.filePath} diff={hunk.diff} {findings} {layout} {busy} {currentFinding} ondecide={decide} />
 
-                      <DiffView path={hunk.filePath} diff={hunk.diff} {findings} {layout} {busy} {currentFinding} ondecide={decide} />
-
-                      <details class="hunk-code" open={specStartsOpen(entry, index)}>
-                        <summary>Context and spec section</summary>
-                        <h3 class="code-title">{hunk.contextName.length > 0 ? `Context: ${hunk.contextName}` : 'Context'}</h3>
-                        <CodeBlock path={hunk.filePath} text={hunk.context} numbered />
-                        <h3 class="code-title">Spec section given to the reviewer</h3>
-                        <CodeBlock path="spec.md" text={hunk.specSection} />
-                      </details>
-                    {/if}
-                  </div>
-                {/each}
-              {/if}
-            </li>
-          {/each}
-        </ol>
-      </div>
+                    <details class="hunk-code" open={specStartsOpen(entry, index)}>
+                      <summary>Context and spec section</summary>
+                      <h3 class="code-title">{hunk.contextName.length > 0 ? `Context: ${hunk.contextName}` : 'Context'}</h3>
+                      <CodeBlock path={hunk.filePath} text={hunk.context} numbered />
+                      <h3 class="code-title">Spec section given to the reviewer</h3>
+                      <CodeBlock path="spec.md" text={hunk.specSection} />
+                    </details>
+                  {/if}
+                </div>
+              {/each}
+            {/if}
+          </li>
+        {/each}
+      </ol>
 
       {@const orphans = entry.findings.filter((f) => f.hunkIndex < 0 || f.hunkIndex >= hunks.length)}
       {#if orphans.length > 0}
@@ -450,10 +488,16 @@
           <p class="hunk-why">Decided before the last review; their file is no longer in the diff.</p>
           <ul class="findings">
             {#each orphans as finding (finding.id)}
-              <li class="finding-row">
-                <span class="severity sev-{finding.severity.toLowerCase()}">{finding.severity}</span>
-                <span class="reason"><span class="mono">{finding.filePath} line {finding.line}</span> {finding.reason}</span>
-                <span class="decision"><span class="state" class:filled={finding.status !== 'Dismissed'}>{finding.status}</span></span>
+              {@const serious = finding.severity === 'Critical' || finding.severity === 'Major'}
+              <li class="finding-row status-{finding.status.toLowerCase()}">
+                <div class="finding-body">
+                  <p class="finding-head">
+                    <span class="state severity" class:bad={serious}>{finding.severity}</span>
+                    <span class="finding-category">{finding.category} · <span class="mono">{finding.filePath} line {finding.line}</span></span>
+                  </p>
+                  <p class="reason">{finding.reason}</p>
+                </div>
+                <div class="decision"><span class="state" class:filled={finding.status !== 'Dismissed'}>{finding.status}</span></div>
               </li>
             {/each}
           </ul>
@@ -477,4 +521,4 @@
       <p class="panel empty-line">No AI review yet. "Run AI review" reviews each hunk twice and keeps the findings both passes agree on.</p>
     {/if}
   </section>
-{/if}
+{/snippet}
