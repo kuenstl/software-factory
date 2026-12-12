@@ -150,10 +150,14 @@ fn detach(command: &mut Command) {
     command.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
 }
 
-/// Copies `from` into `to` unless `to` exists: the user's copy of `factory/` is never overwritten.
+/// Copies the files of `from` that `to` lacks: the user's copy of `factory/` is never overwritten,
+/// but a file a newer release added (such as `refinement/steps.md`) reaches an existing copy.
 pub fn copy_missing(from: &Path, to: &Path) -> std::io::Result<()> {
-    if to.exists() || !from.exists() {
+    if !from.exists() {
         return Ok(());
+    }
+    if to.exists() {
+        return copy_tree(from, to);
     }
     let staging = to.with_extension("copying");
     let _ = fs::remove_dir_all(&staging);
@@ -168,7 +172,7 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
         let target = to.join(entry.file_name());
         if entry.file_type()?.is_dir() {
             copy_tree(&entry.path(), &target)?;
-        } else {
+        } else if !target.exists() {
             fs::copy(entry.path(), target)?;
         }
     }
@@ -247,5 +251,22 @@ mod tests {
         copy_missing(from.path(), &to).unwrap();
 
         assert_eq!(fs::read_to_string(to.join("prompts").join("run.md")).unwrap(), "edited");
+    }
+
+    #[test]
+    fn copy_missing_when_a_release_added_a_file_should_add_it_and_keep_the_edited_ones() {
+        let from = tempfile::tempdir().unwrap();
+        fs::create_dir_all(from.path().join("refinement")).unwrap();
+        fs::write(from.path().join("refinement").join("system.md"), "v2").unwrap();
+        fs::write(from.path().join("refinement").join("steps.md"), "new").unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let to = data.path().join("factory");
+        fs::create_dir_all(to.join("refinement")).unwrap();
+        fs::write(to.join("refinement").join("system.md"), "edited").unwrap();
+
+        copy_missing(from.path(), &to).unwrap();
+
+        assert_eq!(fs::read_to_string(to.join("refinement").join("steps.md")).unwrap(), "new");
+        assert_eq!(fs::read_to_string(to.join("refinement").join("system.md")).unwrap(), "edited");
     }
 }
