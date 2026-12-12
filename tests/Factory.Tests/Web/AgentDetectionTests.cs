@@ -66,8 +66,7 @@ public sealed class AgentDetectionTests
 
     using var folder = new TempDirectory();
     var script = Path.Combine(folder.Path, "claude");
-    File.WriteAllText(script, "#!/bin/sh\nif [ \"$1\" = auth ]; then echo '{\"loggedIn\": true}'; else echo '9.9.9 (test)'; fi\n");
-    File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    ExecutableScript.Write(script, "#!/bin/sh\nif [ \"$1\" = auth ]; then echo '{\"loggedIn\": true}'; else echo '9.9.9 (test)'; fi\n");
     var path = Environment.GetEnvironmentVariable("PATH");
     Environment.SetEnvironmentVariable("PATH", folder.Path + Path.PathSeparator + path);
     try
@@ -92,8 +91,7 @@ public sealed class AgentDetectionTests
 
     using var folder = new TempDirectory();
     var script = Path.Combine(folder.Path, "copilot");
-    File.WriteAllText(script, "#!/bin/sh\nexit 3\n");
-    File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    ExecutableScript.Write(script, "#!/bin/sh\nexit 3\n");
 
     var copilot = AgentDetection.ThisMachine().Detect(copilotPath: script).First();
 
