@@ -138,7 +138,7 @@ public class FactoryOptions
   /// <summary>The repository the agents change (<c>Factory:Repository</c>).</summary>
   public RepositoryOptions Repository { get; set; } = new();
 
-  /// <summary>How that repository's hidden scenarios run (<c>Factory:Scenarios</c>, REQ-013 AC5, ADR-0083).</summary>
+  /// <summary>How that repository's hidden scenarios run (<c>Factory:Scenarios</c>, REQ-013 AC5, ADR-0085).</summary>
   public ScenarioOptions Scenarios { get; set; } = new();
 
   /// <summary>
@@ -200,7 +200,7 @@ public sealed class RepositoryOptions
   public override string ToString() => $"{Owner}/{Name}";
 }
 
-/// <summary>What runs the hidden scenarios (<c>Factory:Scenarios:Runner</c>, ADR-0083).</summary>
+/// <summary>What runs the hidden scenarios (<c>Factory:Scenarios:Runner</c>, ADR-0085).</summary>
 public enum ScenarioRunnerKind
 {
   /// <summary>The repository's own Reqnroll step definitions, as they are on the base commit.</summary>
@@ -210,7 +210,7 @@ public enum ScenarioRunnerKind
   StepBindings,
 }
 
-/// <summary>The <c>Factory:Scenarios</c> section: where the repository keeps its Reqnroll step definitions (ADR-0083).</summary>
+/// <summary>The <c>Factory:Scenarios</c> section: where the repository keeps its Reqnroll step definitions (ADR-0085).</summary>
 public sealed class ScenarioOptions
 {
   public ScenarioRunnerKind Runner { get; set; } = ScenarioRunnerKind.Reqnroll;
