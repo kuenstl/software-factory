@@ -560,6 +560,9 @@ section { display: flex; flex-direction: column; gap: 0.875rem; min-width: 0; }
 .table .key { font-family: var(--font-mono); font-size: var(--text-md); font-weight: 500; white-space: nowrap; }
 .table .when { font-family: var(--font-mono); font-size: var(--text-md); color: var(--muted); white-space: nowrap; }
 .table .num { text-align: right; }
+/* A row's button is taller (36px) than a line of text (24px): it overhangs the cell padding by half the difference, so it */
+/* does not stretch the row and its centre lines up with the first line of the other cells, which stay top-aligned. */
+.table td > .button { margin-block: calc((1.5rem - 2.25rem) / 2); }
 
 /* A state: a dot plus its name, never colour alone. Hollow = not yet, filled = done, red = problem. */
 /* The dot is a fixed 10px border-box circle: a crisp 1.5px border ring (an inset shadow blurs at this size), the same diameter
