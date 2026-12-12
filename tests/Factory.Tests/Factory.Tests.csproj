@@ -7,7 +7,7 @@
   </PropertyGroup>
   <!--
     Coverage gate (QUAL-011, ADR-0024, ADR-0029). Off by default so a plain `dotnet test` stays fast;
-    `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` measures src/ with coverlet's VSTest
+    `dotnet test SoftwareFactory.slnx -p:CollectCoverage=true` measures src/ with coverlet's VSTest
     collector (coverage.runsettings) and fails below the thresholds. The collector writes its hits
     when the run ends, inside the test host; coverlet.msbuild wrote them at process exit, which VSTest
     may cut short, and then lost a whole module (ADR-0029).

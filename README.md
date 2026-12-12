@@ -12,7 +12,7 @@ Requires the .NET 10 SDK and git.
 
 ```bash
 dotnet run --project src/Factory.Web       # http://localhost:5114
-dotnet test SoftwareFactory.sln
+dotnet test SoftwareFactory.slnx
 ```
 
 Demo mode wires in-memory fakes for Jira, Bitbucket and TeamCity, a

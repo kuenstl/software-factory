@@ -66,7 +66,7 @@ string? Arg(string name) => args.SkipWhile(a => a != name).Skip(1).FirstOrDefaul
 static string FindRepositoryRoot()
 {
   var dir = new DirectoryInfo(AppContext.BaseDirectory);
-  while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SoftwareFactory.sln"))) dir = dir.Parent;
+  while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SoftwareFactory.slnx"))) dir = dir.Parent;
   return dir?.FullName ?? throw new InvalidOperationException("Run this from inside the software-factory repository");
 }
 

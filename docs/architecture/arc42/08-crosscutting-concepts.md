@@ -64,7 +64,7 @@ write, failures included. The audit log is `EfAuditLog` (REQ-009).
 One xUnit project, `tests/Factory.Tests`: unit tests per folder, Reqnroll
 features under `Acceptance/Features` tagged `@REQ-###`, `ArchitectureTests`,
 `DocumentationTests` (QUAL-008), `WebApplicationFactory` tests in demo
-mode; the acceptance steps read the API as the UI does (ADR-0028). `dotnet test SoftwareFactory.sln -p:CollectCoverage=true` adds the
+mode; the acceptance steps read the API as the UI does (ADR-0028). `dotnet test SoftwareFactory.slnx -p:CollectCoverage=true` adds the
 coverage gate (QUAL-011), measured with coverlet's VSTest collector (ADR-0029).
 
 The Svelte UI has Vitest tests of its modules (`ui/src/lib/*.test.ts`) and
