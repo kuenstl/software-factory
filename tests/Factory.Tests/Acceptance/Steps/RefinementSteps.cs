@@ -33,6 +33,22 @@ public sealed partial class RefinementSteps(DemoContext demo)
   public void ThenTheSourceMirrorExists() =>
     Assert.True(Directory.Exists(Path.Combine(demo.RequireApp().DataDirectory, "mirror", ".git")));
 
+  private AgentActivityState? _activity;
+
+  // AC29: the step holds the entry open while it reads it, as the request does while the page asks.
+  [When(@"^I start refining (ACME-\d+) while the chat follows the agent$")]
+  public async Task WhenIStartRefiningWhileTheChatFollows(string key)
+  {
+    var activities = demo.RequireApp().Services.GetRequiredService<AgentActivities>();
+    using var followed = activities.Follow("acceptance-turn");
+    _refinement = await Service.StartAsync(key, User);
+    _activity = activities.Of("acceptance-turn");
+  }
+
+  [Then(@"^the chat says ""(.*)"" after (\d+) tool uses$")]
+  public void ThenTheChatSays(string step, int actions) =>
+    Assert.Equal((step, actions), (_activity!.Step, _activity.Actions));
+
   [When(@"^I start refining (ACME-\d+)$")]
   public async Task WhenIStartRefining(string key)
   {
