@@ -38,7 +38,10 @@ public sealed class BackendFile(IServer server, IHostApplicationLifetime lifetim
       }
 
       Write(Path, new BackendInfo(url, session.Token, Environment.ProcessId));
-      log.LogInformation("Desktop backend on {Url}; address and token in {File}", url, Path);
+      if (log.IsEnabled(LogLevel.Information))
+      {
+        log.LogInformation("Desktop backend on {Url}; address and token in {File}", url, Path);
+      }
     });
     return Task.CompletedTask;
   }

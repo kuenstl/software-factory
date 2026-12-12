@@ -5,6 +5,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Stricter analysis (ADR-zqk9): latest analyzers, the Recommended rule set, and .editorconfig code-style rules enforced in the build. -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- XML doc comments are required on extension points, not on every member or record parameter. -->
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>

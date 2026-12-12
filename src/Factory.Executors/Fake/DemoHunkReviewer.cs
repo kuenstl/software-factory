@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Factory.Core.Domain;
 using Factory.Core.Review;
@@ -23,7 +24,7 @@ public sealed partial class DemoHunkReviewer : IHunkReviewer
     {
       if (NightEnd().Match(text) is { Success: true } end)
       {
-        var ends = new TimeOnly(int.Parse(end.Groups[1].Value), int.Parse(end.Groups[2].Value));
+        var ends = new TimeOnly(int.Parse(end.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(end.Groups[2].Value, CultureInfo.InvariantCulture));
         var late = morning.Where(t => t >= ends).Order().LastOrDefault();
         if (late != default)
         {
@@ -41,7 +42,7 @@ public sealed partial class DemoHunkReviewer : IHunkReviewer
     if (nightTest.Text is not null)
     {
       var tested = added.Select(a => InlineTime().Match(a.Text)).Where(m => m.Success)
-        .Select(m => new TimeOnly(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value))).ToHashSet();
+        .Select(m => new TimeOnly(int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture))).ToHashSet();
       foreach (var time in morning.Where(t => !tested.Contains(t)))
       {
         var theory = added.LastOrDefault(a => a.Line < nightTest.Line && a.Text.Contains("[Theory]", StringComparison.Ordinal));
@@ -62,7 +63,7 @@ public sealed partial class DemoHunkReviewer : IHunkReviewer
     var result = new List<(int, string)>();
     var lines = hunk.Replace("\r", "").Split('\n');
     var header = Header().Match(lines[0]);
-    var number = header.Success ? int.Parse(header.Groups[1].Value) : 1;
+    var number = header.Success ? int.Parse(header.Groups[1].Value, CultureInfo.InvariantCulture) : 1;
     foreach (var line in lines.Skip(1))
     {
       if (line.StartsWith('+'))
@@ -80,7 +81,7 @@ public sealed partial class DemoHunkReviewer : IHunkReviewer
 
   // Times before noon in the spec section, e.g. "05:59": the end of the night.
   private static List<TimeOnly> MorningTimes(string spec) => SpecTime().Matches(spec)
-    .Select(m => new TimeOnly(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)))
+    .Select(m => new TimeOnly(int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture)))
     .Where(t => t.Hour < 12)
     .Distinct()
     .ToList();

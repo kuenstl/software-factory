@@ -1,3 +1,4 @@
+using System.Globalization;
 using Factory.Core.Ports;
 
 namespace Factory.Connectors.Fakes;
@@ -45,7 +46,7 @@ public sealed class InMemoryJira : IIssueTracker
     lock (_gate)
     {
       var issue = Require(issueKey);
-      var comment = new IssueComment((_nextCommentId++).ToString(), FakeIdentity.ServiceAccount, body, _time.GetUtcNow());
+      var comment = new IssueComment((_nextCommentId++).ToString(CultureInfo.InvariantCulture), FakeIdentity.ServiceAccount, body, _time.GetUtcNow());
       Replace(issue, issue with { Comments = [.. issue.Comments, comment] });
       return Task.FromResult(comment);
     }
@@ -82,5 +83,5 @@ public sealed class InMemoryJira : IIssueTracker
 
   private static string ProjectOf(string key) => key[..key.LastIndexOf('-')];
 
-  private static int NumberOf(string key) => int.Parse(key[(key.LastIndexOf('-') + 1)..]);
+  private static int NumberOf(string key) => int.Parse(key[(key.LastIndexOf('-') + 1)..], CultureInfo.InvariantCulture);
 }

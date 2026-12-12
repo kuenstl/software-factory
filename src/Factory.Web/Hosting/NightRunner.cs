@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Factory.Core;
 using Factory.Core.Audit;
@@ -585,14 +586,14 @@ public sealed class NightRunner(
   public static string RunReportOf(Run run, RunResult result, FilesCommit? acceptance = null)
   {
     var text = new StringBuilder();
-    text.AppendLine($"## Run {run.Id}: {run.TicketKey}, {run.RunType} {run.PromptVersion} on {run.Executor}").AppendLine();
+    text.AppendLine(CultureInfo.InvariantCulture, $"## Run {run.Id}: {run.TicketKey}, {run.RunType} {run.PromptVersion} on {run.Executor}").AppendLine();
     text.AppendLine(result.Summary).AppendLine();
     // The pass/fail decision is the test command's exit code; the counts are read from output the agent's code wrote (ADR-0018).
-    text.AppendLine($"- Tests: {(result.TestsFailed == 0 ? "passed" : "failed")} on a clean checkout of {result.BaseCommit} (the test output reports {result.TestsPassed} passed, {result.TestsFailed} failed)");
-    text.AppendLine($"- Hidden scenarios: {result.ScenariosPassed ?? 0} of {result.ScenariosTotal ?? 0} passed");
+    text.AppendLine(CultureInfo.InvariantCulture, $"- Tests: {(result.TestsFailed == 0 ? "passed" : "failed")} on a clean checkout of {result.BaseCommit} (the test output reports {result.TestsPassed} passed, {result.TestsFailed} failed)");
+    text.AppendLine(CultureInfo.InvariantCulture, $"- Hidden scenarios: {result.ScenariosPassed ?? 0} of {result.ScenariosTotal ?? 0} passed");
     if (result.ScenariosReproducing is { } reproducing)
     {
-      text.AppendLine($"- Fail-to-pass: {reproducing} hidden scenarios failed on {result.BaseCommit} and pass with the patch");
+      text.AppendLine(CultureInfo.InvariantCulture, $"- Fail-to-pass: {reproducing} hidden scenarios failed on {result.BaseCommit} and pass with the patch");
     }
 
     if (result.ScenariosKept is { } kept)
@@ -605,20 +606,20 @@ public sealed class NightRunner(
 
     if (acceptance is { Files.Count: > 0 })
     {
-      text.AppendLine($"- Acceptance scenarios: {AcceptanceSuites.Describe(acceptance)}");
+      text.AppendLine(CultureInfo.InvariantCulture, $"- Acceptance scenarios: {AcceptanceSuites.Describe(acceptance)}");
     }
 
-    text.AppendLine($"- Model: {result.Model ?? RuntimeDefaultModel}");
-    text.AppendLine($"- Tokens: {result.TokenUsage.Sum(t => t.Tokens)}");
-    text.AppendLine($"- Factory configuration: {run.FactoryConfigCommit}");
+    text.AppendLine(CultureInfo.InvariantCulture, $"- Model: {result.Model ?? RuntimeDefaultModel}");
+    text.AppendLine(CultureInfo.InvariantCulture, $"- Tokens: {result.TokenUsage.Sum(t => t.Tokens)}");
+    text.AppendLine(CultureInfo.InvariantCulture, $"- Factory configuration: {run.FactoryConfigCommit}");
     foreach (var finding in result.GuardFindings)
     {
-      text.AppendLine($"- Patch guard: {finding}");
+      text.AppendLine(CultureInfo.InvariantCulture, $"- Patch guard: {finding}");
     }
 
     if (result.UnplannedFiles.Count > 0)
     {
-      text.AppendLine($"- Files outside the plan: {result.UnplannedFiles.Count} ({string.Join(", ", result.UnplannedFiles.Select(f => $"`{f}`"))})");
+      text.AppendLine(CultureInfo.InvariantCulture, $"- Files outside the plan: {result.UnplannedFiles.Count} ({string.Join(", ", result.UnplannedFiles.Select(f => $"`{f}`"))})");
     }
 
     if (result.ChangeNotes.Count > 0)
@@ -634,14 +635,14 @@ public sealed class NightRunner(
     text.AppendLine().AppendLine("### Steps");
     foreach (var step in result.StepsTaken)
     {
-      text.AppendLine($"- {step}");
+      text.AppendLine(CultureInfo.InvariantCulture, $"- {step}");
     }
 
     text.AppendLine().AppendLine("### Open questions");
     text.AppendLine(result.OpenQuestions.Count == 0 ? "- None" : string.Join(Environment.NewLine, result.OpenQuestions.Select(q => $"- {q}")));
     foreach (var failure in result.ScenarioFailures)
     {
-      text.AppendLine($"- Hidden scenario failed: {failure}");
+      text.AppendLine(CultureInfo.InvariantCulture, $"- Hidden scenario failed: {failure}");
     }
 
     return text.ToString();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Factory.Core.Domain;
 
@@ -32,7 +33,7 @@ public sealed record FilesCommit(string Message, IReadOnlyList<GeneratedFile> Fi
     foreach (var file in Files)
     {
       var lines = file.Content.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
-      patch.Append($"diff --git a/{file.Path} b/{file.Path}\nnew file mode 100644\n--- /dev/null\n+++ b/{file.Path}\n@@ -0,0 +1,{lines.Length} @@\n");
+      patch.Append(CultureInfo.InvariantCulture, $"diff --git a/{file.Path} b/{file.Path}\nnew file mode 100644\n--- /dev/null\n+++ b/{file.Path}\n@@ -0,0 +1,{lines.Length} @@\n");
       foreach (var line in lines)
       {
         patch.Append('+').Append(line).Append('\n');

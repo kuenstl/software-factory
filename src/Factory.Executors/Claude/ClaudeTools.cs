@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Factory.Executors.Copilot;
 
@@ -126,7 +127,7 @@ internal static class ClaudeTools
 
     if (line <= lines.Length)
     {
-      text.Append($"\n[lines {startLine} to {line - 1} of {lines.Length}; read on with start_line {line}]");
+      text.Append(CultureInfo.InvariantCulture, $"\n[lines {startLine} to {line - 1} of {lines.Length}; read on with start_line {line}]");
     }
 
     return new ToolOutcome(text.ToString(), false);

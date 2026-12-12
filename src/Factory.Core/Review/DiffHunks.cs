@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Factory.Core.Ports;
 
@@ -89,8 +90,8 @@ public static partial class DiffHunks
       else if (HunkHeader().Match(line) is { Success: true } m)
       {
         Flush();
-        oldStart = oldLine = int.Parse(m.Groups[1].Value);
-        newStart = newLine = int.Parse(m.Groups[2].Value);
+        oldStart = oldLine = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+        newStart = newLine = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
         header = m.Groups[3].Value.Trim();
         lines = [];
       }
