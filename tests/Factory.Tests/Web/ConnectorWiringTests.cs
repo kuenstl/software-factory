@@ -1,6 +1,7 @@
 using Factory.Connectors.Bitbucket;
 using Factory.Connectors.Git;
 using Factory.Connectors.GitHub;
+using Factory.Connectors.Http;
 using Factory.Connectors.Jira;
 using Factory.Connectors.TeamCity;
 using Factory.Core.Ports;
@@ -9,6 +10,8 @@ using Factory.Tests.Support;
 using Factory.Web.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 
 namespace Factory.Tests.Web;
 
@@ -39,6 +42,22 @@ public class ConnectorWiringTests
     Assert.Equal(
       (typeof(JiraClient), typeof(BitbucketClient), typeof(TeamCityClient)),
       (services.GetRequiredService<IIssueTracker>().GetType(), services.GetRequiredService<ISourceControl>().GetType(), services.GetRequiredService<IBuildServer>().GetType()));
+  }
+
+  [Fact]
+  public void AddFactoryConnectors_WhenConfigured_ShouldSendBitbucketRequestsAgainAfterARateLimit()
+  {
+    // REQ-015 AC7: Bitbucket's HTTP client gets the 429 retry handler.
+    using var services = Build(HttpsSettings());
+    var options = services.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>().Get(nameof(BitbucketClient));
+    var builder = services.GetRequiredService<HttpMessageHandlerBuilder>();
+
+    foreach (var configure in options.HttpMessageHandlerBuilderActions)
+    {
+      configure(builder);
+    }
+
+    Assert.Contains(builder.AdditionalHandlers, h => h is RateLimitRetryHandler);
   }
 
   [Fact]

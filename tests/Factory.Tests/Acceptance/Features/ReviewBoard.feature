@@ -52,6 +52,14 @@ Feature: Risk-based review of factory pull requests
     And the findings of the v1 pull request are posted
 
   @REQ-007
+  Scenario: A finding on a line the diff does not show becomes a general comment naming the line
+    Given the first finding of the v1 pull request points at line 9999 of its file
+    When I accept every finding of the v1 pull request
+    And I post the accepted findings
+    Then the v1 pull request has one general comment, which names the file and line 9999
+    And the findings of the v1 pull request are posted
+
+  @REQ-007
   Scenario: A dismissed finding is not posted
     When I dismiss the first finding of the v1 pull request
     And I accept the other findings of the v1 pull request

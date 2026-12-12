@@ -17,6 +17,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton(new GuardedSecret(bitbucket.TokenSecret));
     services.AddSingleton<IGitPusher>(new GitCliPusher(bitbucket));
     services.AddHttpClient<BitbucketClient>(http => http.BaseAddress = baseUri)
+      .AddHttpMessageHandler(() => new RateLimitRetryHandler())
       .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), bitbucket.TokenSecret))
       .RedactLoggedHeaders(_ => true);
     services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<BitbucketClient>());

@@ -78,6 +78,32 @@ public class BitbucketClientTests
   }
 
   [Fact]
+  public async Task CreatePullRequestAsync_WhenTheDescriptionIsTooLong_ShouldCutItAndSaySo()
+  {
+    var bitbucket = new BitbucketClient(_http.Client("https://bitbucket.example.test/"), new BitbucketOptions { BaseUrl = "https://bitbucket.example.test", MaxDescriptionLength = 200 }, _git, new StaticSecrets(RecordedHttp.Token));
+    _http.Expect(HttpMethod.Post, $"{Repo}/pull-requests", HttpStatusCode.Created, "bitbucket/pull-request-created.json");
+
+    await bitbucket.CreatePullRequestAsync(Acme, new NewPullRequest("ACME-101 night mode", new string('r', 500), "factory/ACME-101-3", "main"));
+
+    using var sent = JsonDocument.Parse(_http.Requests.Single().Body!);
+    var description = sent.RootElement.GetProperty("description").GetString()!;
+    Assert.Equal(200, description.Length);
+    Assert.StartsWith("rrr", description);
+    Assert.EndsWith("the full run report is on the run's page in the factory.", description);
+  }
+
+  [Fact]
+  public async Task CreatePullRequestAsync_WhenTheDescriptionFits_ShouldSendItUnchanged()
+  {
+    _http.Expect(HttpMethod.Post, $"{Repo}/pull-requests", HttpStatusCode.Created, "bitbucket/pull-request-created.json");
+
+    await _bitbucket.CreatePullRequestAsync(Acme, new NewPullRequest("t", "short report", "factory/ACME-101-3", "main"));
+
+    using var sent = JsonDocument.Parse(_http.Requests.Single().Body!);
+    Assert.Equal("short report", sent.RootElement.GetProperty("description").GetString());
+  }
+
+  [Fact]
   public async Task CreatePullRequestAsync_WhenOneIsAlreadyOpen_ShouldThrowWithBitbucketsMessage()
   {
     _http.Expect(HttpMethod.Post, $"{Repo}/pull-requests", HttpStatusCode.Conflict, "bitbucket/error-409.json");
@@ -116,6 +142,18 @@ public class BitbucketClientTests
       """{"text":"Major: night window is not tested at 06:00","anchor":{"path":"src/Acme.Thermostat/Thermostat.cs","line":10,"lineType":"ADDED","fileType":"TO"}}""",
       _http.Requests.Single().Body);
     Assert.Equal((42L, new CommentAnchor("src/Acme.Thermostat/Thermostat.cs", 10)), (comment.Id, comment.Anchor));
+  }
+
+  [Fact]
+  public async Task AddPullRequestCommentAsync_WhenAnchoredOnAContextLine_ShouldPostAContextLineOfTheNewFile()
+  {
+    _http.Expect(HttpMethod.Post, $"{Repo}/pull-requests/7/comments", HttpStatusCode.Created, "bitbucket/comment-created.json");
+
+    await _bitbucket.AddPullRequestCommentAsync(Acme, 7, "Minor: unchanged guard", new CommentAnchor("src/Acme.Thermostat/Thermostat.cs", 8, CommentLineKind.Context));
+
+    Assert.Equal(
+      """{"text":"Minor: unchanged guard","anchor":{"path":"src/Acme.Thermostat/Thermostat.cs","line":8,"lineType":"CONTEXT","fileType":"TO"}}""",
+      _http.Requests.Single().Body);
   }
 
   [Fact]
