@@ -111,9 +111,9 @@ public sealed class RunPlanningService(
   }
 
   /// <summary>
-  /// Runs a failed run again (REQ-003 AC11): a new run of the same ticket, run type, prompt version and
+  /// Runs a failed or cancelled run again (REQ-003 AC11): a new run of the same ticket, run type, prompt version and
   /// executor, started like any other (the approved plan as it is now, the night's limit, a new bundle).
-  /// Refused when the run did not fail, or while a run of its ticket and run type is planned or running.
+  /// Refused when the run did not fail and was not cancelled, or while a run of its ticket and run type is planned or running.
   /// </summary>
   /// <exception cref="KeyNotFoundException">No run has <paramref name="runId"/>.</exception>
   public async Task<PlanOutcome> RunAgainAsync(int runId, string user, CancellationToken ct = default)
@@ -135,30 +135,30 @@ public sealed class RunPlanningService(
 
   private async Task<PlanOutcome> RunAgainOnceAsync(int runId, string user, DateOnly night, DateTimeOffset now, CancellationToken ct)
   {
-    Run failed;
+    Run earlier;
     await using (var db = await contexts.CreateDbContextAsync(ct))
     {
-      failed = await db.Runs.AsNoTracking().SingleOrDefaultAsync(r => r.Id == runId, ct)
+      earlier = await db.Runs.AsNoTracking().SingleOrDefaultAsync(r => r.Id == runId, ct)
         ?? throw new KeyNotFoundException($"Run {runId} does not exist");
-      if (failed.Status != RunStatus.Failed)
+      if (earlier.Status is not (RunStatus.Failed or RunStatus.Cancelled))
       {
-        return new PlanOutcome([], [$"Run {runId} did not fail: it is {failed.Status}"]);
+        return new PlanOutcome([], [$"Run {runId} did not fail and was not cancelled: it is {earlier.Status}"]);
       }
 
       var waiting = await db.Runs.AsNoTracking()
-        .Where(r => r.TicketKey == failed.TicketKey && r.RunType == failed.RunType && (r.Status == RunStatus.Planned || r.Status == RunStatus.Running))
+        .Where(r => r.TicketKey == earlier.TicketKey && r.RunType == earlier.RunType && (r.Status == RunStatus.Planned || r.Status == RunStatus.Running))
         .Select(r => (int?)r.Id)
         .FirstOrDefaultAsync(ct);
       if (waiting is not null)
       {
-        return new PlanOutcome([], [$"Run {waiting} of {failed.TicketKey} ({failed.RunType}) is still planned or running"]);
+        return new PlanOutcome([], [$"Run {waiting} of {earlier.TicketKey} ({earlier.RunType}) is still planned or running"]);
       }
     }
 
-    var outcome = await PlanOnceAsync(new PlanRequest([failed.TicketKey], failed.RunType, [failed.PromptVersion], failed.Executor, night, user, now), ct);
+    var outcome = await PlanOnceAsync(new PlanRequest([earlier.TicketKey], earlier.RunType, [earlier.PromptVersion], earlier.Executor, night, user, now), ct);
     foreach (var run in outcome.Runs)
     {
-      await audit.RecordAsync(user, "run.again", $"run {run.Id}", $"runs failed run {failed.Id} again", ct);
+      await audit.RecordAsync(user, "run.again", $"run {run.Id}", $"runs {earlier.Status.ToString().ToLowerInvariant()} run {earlier.Id} again", ct);
     }
 
     return outcome;

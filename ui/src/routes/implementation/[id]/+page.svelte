@@ -15,7 +15,7 @@
   const run = $derived(row.run);
   const trajectory = $derived(detail.trajectory.map(trajectoryLine).join('\n'));
 
-  // A failed run starts again with one button (REQ-003 AC11): same ticket, run type, prompt version and executor.
+  // A failed or cancelled run starts again with one button (REQ-003 AC11): same ticket, run type, prompt version and executor.
   let again = $state(false);
   let againProblems = $state<string[]>([]);
 
@@ -88,7 +88,7 @@
         </tbody>
       </table>
     </div>
-    {#if run.status === 'Failed'}
+    {#if run.status === 'Failed' || run.status === 'Cancelled'}
       <div class="run-again" id="run-again">
         {#if againProblems.length > 0}
           <ul class="problems" role="alert">

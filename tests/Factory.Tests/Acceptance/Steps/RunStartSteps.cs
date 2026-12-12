@@ -109,18 +109,19 @@ public sealed class RunStartSteps(DemoContext demo)
   public async Task ThenTheAuditLogRecords(string action, string key) =>
     Assert.Contains(await Services.GetRequiredService<IAuditLog>().ListAsync(100), e => e.Action == action && e.Target == key && e.Actor == User);
 
-  [When("the plan's run ends Failed")]
-  public async Task WhenThePlansRunEndsFailed()
+  [When(@"^the plan's run ends (Failed|Cancelled)$")]
+  public async Task WhenThePlansRunEnds(RunStatus status)
   {
     await using var db = await Contexts.CreateDbContextAsync();
     var run = await db.Runs.SingleAsync();
-    run.Status = RunStatus.Failed;
+    run.Status = status;
     await db.SaveChangesAsync();
   }
 
-  [When("I run the failed run again")]
-  public async Task WhenIRunTheFailedRunAgain() =>
-    _outcome = await Services.GetRequiredService<RunPlanningService>().RunAgainAsync((await RunsAsync()).First(r => r.Status == RunStatus.Failed).Id, User);
+  [When(@"^I run the (failed|cancelled) run again$")]
+  public async Task WhenIRunTheEndedRunAgain(string status) =>
+    _outcome = await Services.GetRequiredService<RunPlanningService>().RunAgainAsync(
+      (await RunsAsync()).First(r => r.Status.ToString().Equals(status, StringComparison.OrdinalIgnoreCase)).Id, User);
 
   [When("I run the plan's run again")]
   public async Task WhenIRunThePlansRunAgain() =>
@@ -147,7 +148,7 @@ public sealed class RunStartSteps(DemoContext demo)
     var runs = await RunsAsync();
     Assert.Contains(
       await Services.GetRequiredService<IAuditLog>().ListAsync(100),
-      e => e.Action == action && e.Target == $"run {runs[^1].Id}" && e.Actor == User && e.Details.Contains($"failed run {runs[0].Id}", StringComparison.Ordinal));
+      e => e.Action == action && e.Target == $"run {runs[^1].Id}" && e.Actor == User && e.Details.Contains($"run {runs[0].Id} again", StringComparison.Ordinal));
   }
 
   [Then("running it again is refused because {string}")]

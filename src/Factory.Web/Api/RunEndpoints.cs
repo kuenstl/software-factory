@@ -38,7 +38,7 @@ internal static class RunEndpoints
       return new PlanRunsResponse(outcome.Accepted, outcome.Problems, outcome.Runs.Select(RunDto.From).ToList());
     });
 
-    // A failed run, again (REQ-003 AC11): the same ticket, run type, prompt version and executor.
+    // A failed or cancelled run, again (REQ-003 AC11): the same ticket, run type, prompt version and executor.
     api.MapPost("/runs/{id:int}/again", async (int id, HttpContext context, RunPlanningService planning, CancellationToken ct) =>
     {
       var outcome = await planning.RunAgainAsync(id, FactoryApi.UserOf(context), ct);

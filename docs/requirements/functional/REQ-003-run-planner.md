@@ -23,12 +23,12 @@ As a developer, I want approving a plan to start its run, with the run type that
 8. Each run records the commit of `factory/` it was started with; the bundle is built when the run starts (REQ-011).
 9. Starting a run is recorded in the audit log.
 10. A report run (autonomy `report`, REQ-024) starts with one button where its task lives: "Triage" on a ticket's refinement page (REQ-028), "Scan tech debt" and "Run retrospective" on the metrics page (REQ-025, REQ-029). The button uses the run type's default prompt version and the first configured executor. A run type that is not at autonomy `report` cannot be started this way.
-11. A run that ended `Failed` can be run again with one button, "Run again", on its own page (REQ-006 AC9): a new run of the same ticket, run type, prompt version and executor, with the ticket's approved plan as it is now and a new bundle (REQ-011). It is started like any run (AC4, AC6, AC8, AC9) and the audit log records which run it repeats (`run.again`). It is refused, with the reason, when the run did not end `Failed`, or when a run of the same ticket and run type is still planned or running. The failed run stays as it was; once started, the page opens the new run.
+11. A run that ended `Failed` or `Cancelled` (stopped by a person, or cut off when the factory shut down or crashed, REQ-004) can be run again with one button, "Run again", on its own page (REQ-006 AC9): a new run of the same ticket, run type, prompt version and executor, with the ticket's approved plan as it is now and a new bundle (REQ-011). It is started like any run (AC4, AC6, AC8, AC9) and the audit log records which run it repeats (`run.again`). It is refused, with the reason, when the run did not end `Failed` or `Cancelled`, or when a run of the same ticket and run type is still planned or running. The earlier run stays as it was; once started, the page opens the new run.
 
 ### Business rules
 
 - Two or more prompt versions for one ticket form one experiment group (`ab-<ticket>-<first run id>`). A version started in the Prompt lab joins the ticket's earlier runs of the same run type and night that are in no group yet, such as the run its plan's approval started.
-- "Run again" does not resume the failed run: a run's bundle is built once (REQ-004 business rule), so the new run starts from the beginning. A branch or pull request the failed run already published stays recorded on that run.
+- "Run again" does not resume the earlier run: a run's bundle is built once (REQ-004 business rule), so the new run starts from the beginning. A branch or pull request the earlier run already published stays recorded on that run.
 - A night is identified by the date its window starts; a run at 02:00 belongs to the previous date's night. For a window that does not cross midnight (e.g. 01:00–05:00), "tonight" after the window's end is the next date's window.
 
 ### Out of scope
