@@ -229,7 +229,7 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', a
 
   const proposal = page.locator('#suggestion .proposal');
   await expect(page.locator('#suggestion-heading')).toHaveText('Proposed rules');
-  // The proposal stands in the agent's newest turn, with Accept below it (ADR-0072).
+  // The proposal stands in the agent's newest turn, with Accept below it (ADR-0074).
   await expect(page.locator(`${messages}.agent`).last().locator('#suggestion')).toBeVisible();
   await expect(proposal.locator('.tok-keyword').filter({ hasText: /^shall$/ }).first()).toBeVisible();
   await expect(page.locator('#answer')).toHaveValue('');

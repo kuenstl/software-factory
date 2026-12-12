@@ -42,7 +42,7 @@ internal static class PlanEndpoints
     });
 
     // ?again=true replaces a draft with a new research and plan (REQ-034 AC8).
-    // The write runs to its end when the page closes (REQ-034 AC12, ADR-0072): only Cancel or the backend stopping ends it early.
+    // The write runs to its end when the page closes (REQ-034 AC12, ADR-0076): only Cancel or the backend stopping ends it early.
     group.MapPost("/{key}/write", async (string key, bool? again, HttpContext context, PlanningService planning, FactoryConfigSource config, IHostApplicationLifetime lifetime) =>
     {
       var stopping = lifetime.ApplicationStopping;

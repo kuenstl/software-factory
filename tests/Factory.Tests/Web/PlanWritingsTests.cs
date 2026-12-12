@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-034 AC12, ADR-0072: a plan write shows its step, can be cancelled, and outlives the page that started it.</summary>
+/// <summary>REQ-034 AC12, ADR-0076: a plan write shows its step, can be cancelled, and outlives the page that started it.</summary>
 public sealed class PlanWritingsTests : IDisposable
 {
   private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);

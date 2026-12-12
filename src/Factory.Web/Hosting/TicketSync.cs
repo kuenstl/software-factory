@@ -12,7 +12,7 @@ namespace Factory.Web.Hosting;
 /// <summary>
 /// Copies the configured tracker project's issues into the local
 /// <see cref="Ticket"/> snapshots (REQ-001 AC2). Reads only; the tracker stays the
-/// source of truth, so a snapshot the tracker no longer lists is removed (REQ-039 AC12, ADR-0072).
+/// source of truth, so a snapshot the tracker no longer lists is removed (REQ-039 AC12, ADR-0075).
 /// </summary>
 public sealed class TicketSync(
   IIssueTracker jira,
