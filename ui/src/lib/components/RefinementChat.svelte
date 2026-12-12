@@ -137,10 +137,13 @@
    */
   function showNewest(smooth: boolean) {
     const behavior = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto';
-    const column = document.querySelector('.chat-page')?.closest('.main');
+    const column = chatColumn();
     if (column) {
-      // After the next frame, so the turn, the round or the proposal just rendered counts in the height.
-      requestAnimationFrame(() => column.scrollTo({ top: column.scrollHeight, behavior }));
+      // Pinned, the column follows its end while the content still grows: the composer that replaces a
+      // round, or a proposal laid out after this scroll (REQ-002 AC13). One scroll to the height of the
+      // moment fell short in WebKitGTK, the desktop app's engine on Ubuntu.
+      pinned = true;
+      column.scrollTo({ top: column.scrollHeight, behavior });
       return;
     }
 
@@ -148,17 +151,23 @@
     items[items.length - 1]?.scrollIntoView({ block: 'nearest', behavior });
   }
 
+  /** The column that scrolls while the agent asks; `null` on the draft, where the page scrolls. */
+  const chatColumn = () => document.querySelector('.chat-page')?.closest<HTMLElement>('.main') ?? null;
+
+  /** The column keeps to its end: set by reaching the end or by `showNewest`, cleared by scrolling up. */
+  let pinned = true;
+
   // Opening the page shows the newest turn: after the router has set the scroll position.
   afterNavigate(() => tick().then(() => showNewest(false)));
 
-  // A turn added, a round or a proposal shown while the page is open slides into view.
+  // A turn added, a round or a proposal shown while the page is open comes into view.
   let shownTurns = '';
   $effect(() => {
     const now = [refinement?.messages.length ?? 0, pending ?? '', refinement?.round.length ?? 0, refinement?.suggestion ?? '', refinement?.state ?? ''].join('|');
     const changed = shownTurns !== '' && now !== shownTurns;
     shownTurns = now;
     if (changed) {
-      tick().then(() => showNewest(true));
+      tick().then(() => showNewest(false));
     }
   });
 
@@ -592,19 +601,42 @@
       return;
     }
 
-    const column = document.querySelector('.chat-page')?.closest('.main');
-    if (!column) {
+    const column = chatColumn();
+    const content = column?.querySelector('.chat-page');
+    if (!column || !content) {
       return;
     }
 
-    const measure = () => (awayFromEnd = column.scrollHeight - column.clientHeight - column.scrollTop > 48);
-    measure();
-    column.addEventListener('scroll', measure, { passive: true });
-    const resized = new ResizeObserver(measure);
-    resized.observe(column);
+    const gap = () => column.scrollHeight - column.clientHeight - column.scrollTop;
+    // A smooth scroll to the end (the button) passes through gaps on its way: only a scroll up unpins.
+    let last = column.scrollTop;
+    const scrolled = () => {
+      if (column.scrollTop < last - 1 && gap() > 48) {
+        pinned = false;
+      } else if (gap() <= 48) {
+        pinned = true;
+      }
+
+      last = column.scrollTop;
+      awayFromEnd = !pinned && gap() > 48;
+    };
+    // The window or the content changed size: a pinned column goes on showing the end.
+    const resized = () => {
+      if (pinned && gap() > 0) {
+        column.scrollTop = column.scrollHeight;
+      }
+
+      last = column.scrollTop;
+      awayFromEnd = !pinned && gap() > 48;
+    };
+    resized();
+    column.addEventListener('scroll', scrolled, { passive: true });
+    const observer = new ResizeObserver(resized);
+    observer.observe(column);
+    observer.observe(content);
     return () => {
-      column.removeEventListener('scroll', measure);
-      resized.disconnect();
+      column.removeEventListener('scroll', scrolled);
+      observer.disconnect();
     };
   });
 
