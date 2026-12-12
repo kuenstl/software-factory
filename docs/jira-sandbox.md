@@ -46,6 +46,16 @@ adds the issue type to that scheme and the field to the project's screens as wel
 defaults; without that the health page's project check reports the type missing and creating an
 issue fails with "Field … cannot be set". Each run creates a new personal access token.
 
+## Recording the test responses
+
+`node tools/jira-sandbox/record.mjs` (after `seed.mjs`) rebuilds project ACME and records the
+responses the Jira connector tests replay (`tests/Factory.Tests/Connectors/Recorded/jira`). It
+creates three sandbox users (`factory-bot`, `fred`, `svc-software-factory`, password = name) with
+Jira Software access: in the SDK's Jira, Jira Core grants no access, and a user who cannot sign in
+soon gets a CAPTCHA that the REST API cannot pass. Making `Component/s` required has no REST
+resource, so the script does it in the admin UI with Playwright and sets it back afterwards. Then run
+the tests: values Jira assigns (ids, times) can change their expectations.
+
 ## When it does not start
 
 - **Every URL answers 404** although the log says "jira started successfully": Jira itself failed;

@@ -79,6 +79,26 @@ Run against Jira 9.12.42 (SDK sandbox, 2026-12-12):
   just after a failed run may create a second field of the same name.
 - `JiraClient` itself, through every `IIssueTracker` call and `CheckProjectAsync`, behaved as this table says.
 
+## Recorded responses (`tools/jira-sandbox/record.mjs`, Jira 9.12.42)
+
+The test files in `tests/Factory.Tests/Connectors/Recorded/jira` are real answers. What they showed
+against the earlier files written from the documentation:
+
+- `GET …/createmeta/{project}/issuetypes` for an unknown project: **400 with an empty body**
+  (`Content-Type: application/json`, `Content-Length: 0`), not an `errorMessages` object.
+- createmeta pages carry `isLast`, not `last`; the client reads either.
+- A required field (field configuration) holds for every issue type the configuration covers, sub-tasks
+  included, and createmeta lists a field only when it is on the type's create screen.
+- JQL field names ignore case: `statuscategory != Done` is valid. An unknown field gives 400
+  `Field '…' does not exist or you do not have permission to view it.`
+- For a user with German as language, the system sub-task type reads **`Sub-Task`** and the status
+  "To Do" **`Zu erledigen`**; types an admin created keep their name.
+- A sub-task created with `"description": ""` reads back with `"description": null`.
+- A sub-task whose type is not in the project's issue type scheme: 400
+  `{"errors":{"issuetype":"The issue type selected is invalid."}}`; a type name that does not exist at all
+  gives `issue type is required`, and a non-sub-task type with a parent `Issue type … is not a sub-task but a parent is specified.`
+- Timestamps carry the server's offset (`+0000` in the sandbox).
+
 ## Jira PAT expiry
 
 Not read from Jira: `/rest/pat/latest/tokens` lists the user's tokens but does not say which one a

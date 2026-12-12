@@ -6,7 +6,7 @@ Feature: Fitting a customised Jira Data Center project
   before anyone approves a spec.
 
   Scenario: Sub-tasks are recognised by Jira's flag, not by their name
-    Given Jira lists ACME-101 as a Story and ACME-105 as an "Unteraufgabe" of a sub-task type
+    Given Jira lists ACME-101 as a Story and ACME-105 as a "Sub-Task" of a sub-task type, as a German Jira does
     When the factory reads the issues of project ACME from Jira
     Then only ACME-105 is read as a sub-task
 

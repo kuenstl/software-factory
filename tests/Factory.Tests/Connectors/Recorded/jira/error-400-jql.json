@@ -1,1 +1,6 @@
-{ "errorMessages": ["Field 'statuscategory' does not exist or you do not have permission to view it."], "errors": {} }
+{
+  "errorMessages": [
+    "Field 'statusKategorie' does not exist or you do not have permission to view it."
+  ],
+  "errors": {}
+}

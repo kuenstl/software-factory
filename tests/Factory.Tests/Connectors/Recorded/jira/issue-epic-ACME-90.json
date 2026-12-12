@@ -1,8 +1,17 @@
 {
-  "id": "10090",
-  "self": "https://jira.example.test/rest/api/2/issue/10090",
+  "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+  "id": "10489",
+  "self": "https://jira.example.test/rest/api/2/issue/10489",
   "key": "ACME-90",
   "fields": {
-    "issuetype": { "id": "10000", "name": "Epic", "subtask": false }
+    "issuetype": {
+      "self": "https://jira.example.test/rest/api/2/issuetype/10102",
+      "id": "10102",
+      "description": "",
+      "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10300&avatarType=issuetype",
+      "name": "Epic",
+      "subtask": false,
+      "avatarId": 10300
+    }
   }
 }

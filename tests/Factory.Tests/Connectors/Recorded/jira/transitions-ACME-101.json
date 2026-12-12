@@ -3,28 +3,42 @@
   "transitions": [
     {
       "id": "11",
-      "name": "Start",
-      "opsbarSequence": 10,
+      "name": "Start Progress",
+      "description": "",
+      "opsbarSequence": 2147483647,
       "to": {
         "self": "https://jira.example.test/rest/api/2/status/3",
         "description": "This issue is being actively worked on at the moment by the assignee.",
         "iconUrl": "https://jira.example.test/images/icons/statuses/inprogress.png",
         "name": "In Progress",
         "id": "3",
-        "statusCategory": { "self": "https://jira.example.test/rest/api/2/statuscategory/4", "id": 4, "key": "indeterminate", "colorName": "yellow", "name": "In Progress" }
+        "statusCategory": {
+          "self": "https://jira.example.test/rest/api/2/statuscategory/4",
+          "id": 4,
+          "key": "indeterminate",
+          "colorName": "inprogress",
+          "name": "In Progress"
+        }
       }
     },
     {
-      "id": "31",
+      "id": "21",
       "name": "Done",
-      "opsbarSequence": 20,
+      "description": "",
+      "opsbarSequence": 2147483647,
       "to": {
         "self": "https://jira.example.test/rest/api/2/status/10001",
         "description": "",
-        "iconUrl": "https://jira.example.test/images/icons/statuses/closed.png",
+        "iconUrl": "https://jira.example.test/images/icons/status_generic.gif",
         "name": "Done",
         "id": "10001",
-        "statusCategory": { "self": "https://jira.example.test/rest/api/2/statuscategory/3", "id": 3, "key": "done", "colorName": "green", "name": "Done" }
+        "statusCategory": {
+          "self": "https://jira.example.test/rest/api/2/statuscategory/3",
+          "id": 3,
+          "key": "done",
+          "colorName": "success",
+          "name": "Done"
+        }
       }
     }
   ]

@@ -85,7 +85,7 @@ public class JiraClientTests
     var issue = await _jira.GetIssueAsync("ACME-101");
 
     var comment = Assert.Single(issue!.Comments);
-    Assert.Equal(("fred", "What happens exactly at 22:00?", new DateTimeOffset(2026, 11, 18, 18, 30, 0, TimeSpan.FromHours(1))), (comment.Author, comment.Body, comment.Created));
+    Assert.Equal(("fred", "What happens exactly at 22:00?", new DateTimeOffset(2026, 12, 12, 23, 22, 33, 965, TimeSpan.Zero)), (comment.Author, comment.Body, comment.Created));
   }
 
   [Fact]
@@ -104,7 +104,7 @@ public class JiraClientTests
     var comment = await _jira.AddCommentAsync("ACME-101", "Spec approved");
 
     Assert.Equal("""{"body":"Spec approved"}""", _http.Requests.Single().Body);
-    Assert.Equal(("10001", "svc-software-factory"), (comment.Id, comment.Author));
+    Assert.Equal(("10105", "svc-software-factory"), (comment.Id, comment.Author));
   }
 
   [Fact]
@@ -255,7 +255,7 @@ public class JiraClientTests
     var issues = await Client(http, new JiraOptions { PageSize = 2 }).ListIssuesAsync("ACME");
 
     Assert.Equal([("ACME-101", false), ("ACME-105", true)], issues.Select(i => (i.Key, i.IsSubTask)));
-    Assert.Equal("Unteraufgabe", issues[1].IssueType);
+    Assert.Equal("Sub-Task", issues[1].IssueType); // Jira 9.12's German name of the sub-task type
   }
 
   [Fact]
@@ -402,17 +402,28 @@ public class JiraClientTests
     await Assert.ThrowsAsync<KeyNotFoundException>(() => _jira.TransitionAsync("ACME-999", "In Progress"));
   }
 
+  // Recorded with pages of 50 (tools/jira-sandbox/record.mjs): each list fits on one page. Jira lists
+  // Sub-task (10002) before Story (10100), and the client reads their fields in that order.
+  private const int MetaPageSize = 50;
+
   private static RecordedHttp ExpectCreateMeta(RecordedHttp http) =>
     http.Expect(HttpMethod.Get, "/rest/api/2/myself", HttpStatusCode.OK, "jira/myself.json")
-      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/ACME/issuetypes?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/createmeta-issuetypes.json")
-      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/ACME/issuetypes/10001?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/createmeta-story.json")
-      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/ACME/issuetypes/10003?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/createmeta-subtask.json");
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/ACME/issuetypes?startAt=0&maxResults=50", HttpStatusCode.OK, "jira/createmeta-issuetypes.json")
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/ACME/issuetypes/10002?startAt=0&maxResults=50", HttpStatusCode.OK, "jira/createmeta-subtask.json")
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/ACME/issuetypes/10100?startAt=0&maxResults=50", HttpStatusCode.OK, "jira/createmeta-story.json");
 
   [Fact]
   public async Task CheckProjectAsync_WhenTheProjectTakesTheFactorysIssues_ShouldNameTheUserAndTheTypes()
   {
     var http = ExpectCreateMeta(new RecordedHttp());
-    var options = new JiraOptions { PageSize = 2, AcceptanceCriteriaField = "customfield_10200", FeatureFields = { ["components"] = """[{"name":"Backend"}]""" } };
+    // The required Component/s of the recording holds for every issue type, sub-tasks too.
+    var options = new JiraOptions
+    {
+      PageSize = MetaPageSize,
+      AcceptanceCriteriaField = "customfield_10200",
+      FeatureFields = { ["components"] = """[{"name":"Backend"}]""" },
+      SubTaskFields = { ["components"] = """[{"name":"Backend"}]""" },
+    };
 
     Assert.Equal("signed in as Factory Bot (factory-bot); ACME takes Story, Sub-task", await Client(http, options).CheckProjectAsync("ACME"));
     Assert.True(http.AllUsed);
@@ -423,10 +434,11 @@ public class JiraClientTests
   {
     var http = ExpectCreateMeta(new RecordedHttp());
 
-    var error = await Assert.ThrowsAsync<ConnectorException>(() => Client(http, new JiraOptions { PageSize = 2 }).CheckProjectAsync("ACME"));
+    var error = await Assert.ThrowsAsync<ConnectorException>(() => Client(http, new JiraOptions { PageSize = MetaPageSize }).CheckProjectAsync("ACME"));
 
     Assert.Equal(
-      "Jira: signed in as Factory Bot (factory-bot), but project ACME does not fit the factory: 'Story': required field 'Component/s' (components) has no default; give it a value in Factory:Jira:FeatureFields:components",
+      "Jira: signed in as Factory Bot (factory-bot), but project ACME does not fit the factory: 'Story': required field 'Component/s' (components) has no default; give it a value in Factory:Jira:FeatureFields:components; "
+        + "'Sub-task': required field 'Component/s' (components) has no default; give it a value in Factory:Jira:SubTaskFields:components",
       error.Message);
   }
 
@@ -435,9 +447,9 @@ public class JiraClientTests
   {
     var http = new RecordedHttp()
       .Expect(HttpMethod.Get, "/rest/api/2/myself", HttpStatusCode.OK, "jira/myself.json")
-      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/NOPE/issuetypes?startAt=0&maxResults=2", HttpStatusCode.BadRequest, "jira/error-400-createmeta.json");
+      .Expect(HttpMethod.Get, "/rest/api/2/issue/createmeta/NOPE/issuetypes?startAt=0&maxResults=50", HttpStatusCode.BadRequest, "jira/error-400-createmeta.json"); // Jira 9.12: no body
 
-    var error = await Assert.ThrowsAsync<ConnectorException>(() => Client(http, new JiraOptions { PageSize = 2 }).CheckProjectAsync("NOPE"));
+    var error = await Assert.ThrowsAsync<ConnectorException>(() => Client(http, new JiraOptions { PageSize = MetaPageSize }).CheckProjectAsync("NOPE"));
 
     Assert.Contains("project NOPE does not exist or the factory's user cannot create issues in it", error.Message);
   }
@@ -446,12 +458,13 @@ public class JiraClientTests
   public async Task CheckProjectAsync_WhenTheJqlConditionIsNotValid_ShouldSaySo()
   {
     var http = ExpectCreateMeta(new RecordedHttp())
-      .Expect(HttpMethod.Get, $"/rest/api/2/search?jql={Uri.EscapeDataString("project = \"ACME\" AND (statuscategory != Done)")}&maxResults=0&fields=summary", HttpStatusCode.BadRequest, "jira/error-400-jql.json");
-    var options = new JiraOptions { PageSize = 2, Jql = "statuscategory != Done", FeatureFields = { ["components"] = "[]" } };
+      .Expect(HttpMethod.Get, $"/rest/api/2/search?jql={Uri.EscapeDataString("project = \"ACME\" AND (statusKategorie != Done)")}&maxResults=0&fields=summary", HttpStatusCode.BadRequest, "jira/error-400-jql.json");
+    // Jira's field names ignore case (statuscategory is valid); a field name in German is not.
+    var options = new JiraOptions { PageSize = MetaPageSize, Jql = "statusKategorie != Done", FeatureFields = { ["components"] = "[]" } };
 
     var error = await Assert.ThrowsAsync<ConnectorException>(() => Client(http, options).CheckProjectAsync("ACME"));
 
     Assert.Contains("Factory:Jira:Jql is not valid JQL", error.Message);
-    Assert.Contains("Field 'statuscategory' does not exist", error.Message);
+    Assert.Contains("Field 'statusKategorie' does not exist", error.Message);
   }
 }
