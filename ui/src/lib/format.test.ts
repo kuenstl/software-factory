@@ -207,6 +207,16 @@ describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
     expect(trajectoryLine('{"kind":"tool-start","text":""}')).toBe('tool-start');
   });
 
+  it('trajectoryLine_WhenTheLineIsAToolRequest_ShouldShowTheToolAndWhatItTouched', () => {
+    expect(trajectoryLine('{"seq":3,"kind":"tool","tool":"bash","request":"shell","command":"dotnet test","path":null,"allowed":true,"reason":null}')).toBe('tool bash: dotnet test');
+    expect(trajectoryLine('{"kind":"tool","tool":"edit","command":null,"path":"src/A.cs","allowed":true}')).toBe('tool edit: src/A.cs');
+    expect(trajectoryLine('{"kind":"tool","tool":"web","command":null,"path":null,"allowed":false,"reason":"no network"}')).toBe('tool web (denied: no network)');
+  });
+
+  it('trajectoryLine_WhenTheLineIsAUsageEntry_ShouldShowTheTotal', () => {
+    expect(trajectoryLine('{"kind":"usage","inputTokens":100,"outputTokens":50,"premiumRequests":0,"total":12345}')).toBe('usage: 12,345 tokens so far');
+  });
+
   it('trajectoryLine_WhenTheLineIsAnOrchestratorNote_ShouldShowTheStep', () => {
     expect(trajectoryLine('{"seq":1,"run":7,"source":"orchestrator","step":"Queued build 12"}')).toBe('Queued build 12');
   });

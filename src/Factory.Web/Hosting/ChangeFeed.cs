@@ -10,7 +10,7 @@ namespace Factory.Web.Hosting;
 public sealed class ChangeFeed
 {
   /// <summary>The areas, as the UI's load functions depend on them (<c>factory:&lt;area&gt;</c>).</summary>
-  public static readonly IReadOnlyList<string> Areas = ["tickets", "refinements", "plans", "runs", "reviews", "audit"];
+  public static readonly IReadOnlyList<string> Areas = ["tickets", "refinements", "plans", "runs", "reviews", "audit", RunProgress.Area];
 
   private readonly Lock _gate = new();
   private readonly List<Subscription> _subscribers = [];

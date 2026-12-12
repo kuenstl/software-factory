@@ -4,8 +4,8 @@
 - **Milestone:** 6
 - **Rationale:** The team must see in one place how the unattended runs went and which of them need a person. The per-night morning report is replaced by this list of the latest runs and by the metrics page (REQ-035, ADR-0043).
 - **Gherkin:** `Acceptance/Features/DemoNight.feature`
-- **Tests:** `Runs/RunListTests`, `Runs/UnplannedFilesTests`, `Runs/FailureReasonsTests`, `Runs/NightRunnerTests`, `Web/TrajectoryStoreTests`, `Web/WebApiNightTests`, `ui/src/lib/format.test.ts`, `ui/e2e/demo-day.spec.ts` (Implementation)
-- **Implementation:** `Factory.Core/Runs/RunList.cs`, `Factory.Core/Runs/UnplannedFiles.cs`, `Factory.Core/Runs/FailureCategories.cs`, `Factory.Core/Runs/FailureReasons.cs`, `Factory.Executors/Copilot/CopilotSdkExecutor.cs`, `Factory.Web/Hosting/RunQueries.cs`, `Factory.Web/Hosting/TrajectoryStore.cs`, `Factory.Web/Api/RunEndpoints.cs`, `ui/src/routes/implementation/*`
+- **Tests:** `Runs/RunListTests`, `Runs/UnplannedFilesTests`, `Runs/FailureReasonsTests`, `Runs/NightRunnerTests`, `Web/TrajectoryStoreTests`, `Web/RunProgressTests`, `Web/WebApiNightTests`, `Executors/FakeExecutorTests`, `Executors/CopilotSdkExecutorTests`, `Executors/BuildAgentExecutorTests`, `ui/src/lib/format.test.ts`, `ui/e2e/demo-day.spec.ts` (Implementation)
+- **Implementation:** `Factory.Core/Runs/RunList.cs`, `Factory.Core/Runs/UnplannedFiles.cs`, `Factory.Core/Runs/FailureCategories.cs`, `Factory.Core/Runs/FailureReasons.cs`, `Factory.Executors/Copilot/CopilotSdkExecutor.cs`, `Factory.Web/Hosting/RunQueries.cs`, `Factory.Web/Hosting/TrajectoryStore.cs`, `Factory.Web/Hosting/RunProgress.cs`, `Factory.Core/Execution/IExecutionProgress.cs`, `Factory.Web/Api/RunEndpoints.cs`, `ui/src/routes/implementation/*`
 
 ### User story
 
@@ -21,8 +21,9 @@ As a team, I want one page that lists the latest runs with how each one stopped 
 6. From a run, the ticket opens its refinement and the pull request opens the review board; when pull requests wait for review, the page ends with a link to the review board. The page links to the metrics page (REQ-035) for A/B comparisons, findings and suggested improvements.
 7. Without runs the page says so and links to the run planner.
 8. Per run, the page and the pull request description name the files the patch changed that the approved plan does not list ("files outside the plan"): their number with the list. A run whose patch stays inside its plan shows none, and a run without plan files has nothing to compare against and shows none either.
-9. Every run has its own page at `/implementation/<run id>`, opened from its row. Once the run has ended, the page shows what it did and why it stopped: the summary, the steps taken and the open questions of its run report, the test command and the end of its output, the patch, the patch guard findings, the failed hidden scenarios, and the end of the agent's trajectory. Before it has ended the page says so. A failed or cancelled run's page offers "Run again" (REQ-003 AC11).
+9. Every run has its own page at `/implementation/<run id>`, opened from its row. Once the run has ended, the page shows what it did and why it stopped: the summary, the steps taken and the open questions of its run report, the test command and the end of its output, the patch, the patch guard findings, the failed hidden scenarios, and the end of the agent's trajectory. Before it has ended the page says so (and, while it runs, what it is doing: AC11). A failed or cancelled run's page offers "Run again" (REQ-003 AC11).
 10. A failed run says why in its summary, in words: an error of the executor or the factory with its message, a test command that failed with its counts, an agent that changed no file, a patch that did not apply, or a publishing step that failed. No failed run stands with only a category.
+11. While a run is running its page shows what it is doing and follows it live (REQ-030, ADR-0083): the phase it is in (building the context bundle, updating the source mirror, the executor's own phases such as preparing the workspace, agent working, running the tests, waiting in the build queue, then checking the patch, verifying on a clean checkout, publishing), how long the run and the phase have run, the tokens so far out of the budget when the executor reports them, and the last 200 lines of the trajectory so far, as text. A build-agent run shows the orchestrator's notes; its agent's trajectory arrives when the build ends. A planned run's page says it waits for a free slot. The progress is held in memory: after a restart of the backend the page says it is lost.
 
 ### Business rules
 
@@ -35,6 +36,7 @@ As a team, I want one page that lists the latest runs with how each one stopped 
 
 ### Out of scope
 
+- Stopping a running run from its page.
 - Browsing runs by night; the night still limits how many runs start (REQ-003, REQ-004), but no page is organised by it.
 - A/B comparisons, findings of report-level runs and suggested improvements: they are on the metrics page (REQ-035).
 

@@ -15,6 +15,7 @@
 2. Per run: `BundleStore` builds and validates the bundle → the executor returns a patch → `PatchGuard` checks it (a rejected patch is never built) → `GitVerifier` applies it to a clean clone, runs the tests and the hidden scenarios (for a run type with `verifyFailToPass`, the hidden scenarios first run on the unpatched clone and must fail there, REQ-027) → a failure category is assigned. A prompt that uses `{{runHistory}}` gets the last finished runs (REQ-029).
 3. Publishing (branch, pull request, Jira comment, review request) goes through `OutboundWriter` as actor `factory`.
 4. The Implementation page lists the latest runs with their status and failure cause; each run's own page shows its summary (with the factory's reason when it failed), steps, test output, patch and trajectory (REQ-006 AC9, AC10). The metrics page rates all runs and compares A/B pairs (REQ-035, ADR-0043).
+5. While a run runs, `NightRunner` reports its phases to `RunProgress` and passes it to the executor as `IExecutionProgress`, which reports its own phases, each trajectory line as written and the tokens so far. `RunProgress` keeps them in memory and announces the `progress` area on the `ChangeFeed` (a phase at once, lines at most once a second); the run's page reads `GET /api/runs/{id}` again, which carries them until the run's end is stored (REQ-006 AC11, ADR-0083).
 
 ## Risk-based review (REQ-007, ADR-0014)
 

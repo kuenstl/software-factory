@@ -24,5 +24,7 @@ public interface IExecutor
   /// </summary>
   TimeSpan Overhead { get; }
 
-  Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct);
+  /// <summary>Runs the agent and returns what it did.</summary>
+  /// <param name="progress">Where the executor reports its phase, trajectory lines and tokens while it works (REQ-006 AC11); display only.</param>
+  Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, IExecutionProgress progress, CancellationToken ct);
 }

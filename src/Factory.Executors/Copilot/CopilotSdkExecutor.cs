@@ -25,14 +25,15 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
   /// <summary>The test command, and the clone and the patch collection (git, five minutes each).</summary>
   public TimeSpan Overhead => options.TestTimeout + TimeSpan.FromMinutes(10);
 
-  public async Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
+  public async Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, IExecutionProgress progress, CancellationToken ct)
   {
     var started = time.GetUtcNow();
     var manifest = bundle.Manifest;
+    progress.Phase(Phases.Preparing);
     await PrepareWorkspaceAsync(bundle, workspace, ct);
 
     var policy = new ToolPolicy(workspace.Path, manifest);
-    var host = new Host(policy, manifest.Budget, time);
+    var host = new Host(policy, manifest.Budget, time, progress);
     using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
     stop.CancelAfter(manifest.Budget.Timeout);
     host.OverBudget += stop.Cancel;
@@ -40,6 +41,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     var model = manifest.Model ?? options.Model;
     var status = ExecutionStatus.Succeeded;
     string? error = null;
+    progress.Phase(Phases.Agent);
     try
     {
       await runtime.RunAsync(new AgentRequest(workspace.Path, bundle.Prompt + RunReportFile.Protocol, model, policy.Kinds), host, stop.Token);
@@ -56,6 +58,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
       host.Record("error", e.Message);
     }
 
+    progress.Phase(Phases.Collecting);
     var patch = await CollectPatchAsync(workspace, ct);
     var (summary, questions, steps) = RunReportFile.Read(workspace.Path);
     // The error stands in the summary too, so the run's page says why it failed (REQ-006 AC10).
@@ -63,6 +66,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     var tests = new TestResults(manifest.TestCommand, 0, 0, 0, "Not run");
     if (status == ExecutionStatus.Succeeded)
     {
+      progress.Phase(Phases.Tests);
       tests = await TestCommand.RunAsync(workspace.Path, manifest.TestCommand, options.TestTimeout, ct);
       status = patch.Length == 0 && questions.Count > 0 ? ExecutionStatus.Blocked
         : tests.Failed > 0 || patch.Length == 0 ? ExecutionStatus.Failed
@@ -78,6 +82,15 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
       host.Trajectory,
       time.GetUtcNow() - started,
       model ?? options.RuntimeDefaultModel);
+  }
+
+  /// <summary>The phases this executor reports (REQ-006 AC11).</summary>
+  public static class Phases
+  {
+    public const string Preparing = "preparing the workspace";
+    public const string Agent = "agent working";
+    public const string Collecting = "collecting the patch";
+    public const string Tests = "running the tests";
   }
 
   private static async Task PrepareWorkspaceAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct)
@@ -139,7 +152,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
   }
 
   /// <summary>The executor's side of one session: policy, budget, trajectory.</summary>
-  private sealed class Host(ToolPolicy policy, RunBudget budget, TimeProvider time) : IAgentHost
+  private sealed class Host(ToolPolicy policy, RunBudget budget, TimeProvider time, IExecutionProgress progress) : IAgentHost
   {
     private readonly object _gate = new();
     private readonly List<string> _trajectory = [];
@@ -181,16 +194,19 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     public void ReportUsage(long inputTokens, long outputTokens, double premiumRequests)
     {
       bool over;
+      long total;
       lock (_gate)
       {
         Tokens += inputTokens + outputTokens;
+        total = Tokens;
         _premiumRequests += premiumRequests;
         over = budget.MaxTokens is { } maxTokens && Tokens > maxTokens
           || budget.MaxPremiumRequests is { } maxRequests && _premiumRequests > maxRequests;
         BudgetExceeded |= over;
       }
 
-      Append(new { kind = "usage", inputTokens, outputTokens, premiumRequests, total = Tokens });
+      Append(new { kind = "usage", inputTokens, outputTokens, premiumRequests, total });
+      progress.Tokens(total);
       if (over)
       {
         OverBudget?.Invoke();
@@ -201,13 +217,17 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
 
     private void Append(object entry)
     {
+      string text;
       lock (_gate)
       {
         var line = JsonSerializer.SerializeToNode(entry)!.AsObject();
         line.Insert(0, "seq", _trajectory.Count + 1);
         line.Insert(1, "at", time.GetUtcNow().ToString("O"));
-        _trajectory.Add(line.ToJsonString());
+        text = line.ToJsonString();
+        _trajectory.Add(text);
       }
+
+      progress.Line(text);
     }
   }
 }

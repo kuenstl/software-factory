@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOKEN_KEY } from './api';
-import { areaKey, follow, parseEvents, retryDelay, sleep, type Area, type LiveState } from './live';
+import { areaKey, follow, isArea, parseEvents, retryDelay, sleep, type Area, type LiveState } from './live';
 
 describe('parseEvents', () => {
   it('parseEvents_WhenWholeEventsArrive_ShouldReadTheirTypeAndData', () => {
@@ -39,6 +39,12 @@ describe('retryDelay', () => {
 describe('areaKey', () => {
   it('areaKey_WhenGivenAnArea_ShouldNameTheDependencyOfTheLoads', () => {
     expect(areaKey('runs')).toBe('factory:runs');
+  });
+
+  it('isArea_WhenARunsProgressChanged_ShouldKnowTheArea', () => {
+    // A running run's page reads again on "progress" (REQ-006 AC11).
+    expect(isArea('progress')).toBe(true);
+    expect(isArea('nothing')).toBe(false);
   });
 });
 

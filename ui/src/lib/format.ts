@@ -74,15 +74,24 @@ export function sentenceCase(text: string): string {
 
 /**
  * One line of a run's trajectory (JSON lines, REQ-006 AC9) as text: `kind: text` for the agent's
- * entries, the step for the orchestrator's notes, and the line itself for anything else.
+ * entries, the tool and its command or path for a tool request (with the reason when it was denied),
+ * the total for a usage entry, the step for the orchestrator's notes, and the line itself for anything else.
  */
 export function trajectoryLine(line: string): string {
   try {
     const entry: unknown = JSON.parse(line);
     if (entry !== null && typeof entry === 'object') {
-      const { kind, text, step } = entry as Record<string, unknown>;
+      const { kind, text, step, tool, command, path, allowed, reason, total } = entry as Record<string, unknown>;
       if (typeof kind === 'string' && typeof text === 'string') {
         return text.length === 0 ? kind : `${kind}: ${text}`;
+      }
+      if (kind === 'tool' && typeof tool === 'string') {
+        const target = typeof command === 'string' && command ? command : typeof path === 'string' && path ? path : '';
+        const denied = allowed === false ? ` (denied${typeof reason === 'string' && reason ? `: ${reason}` : ''})` : '';
+        return `tool ${tool}${target ? `: ${target}` : ''}${denied}`;
+      }
+      if (kind === 'usage' && typeof total === 'number') {
+        return `usage: ${thousands(total)} tokens so far`;
       }
       if (typeof step === 'string') {
         return step;
