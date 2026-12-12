@@ -3,7 +3,8 @@
 # Pushes build only on main; a branch with a pull request builds once, for
 # the pull request (ADR-0042). Each job runs only for changes it checks: documentation-only
 # changes skip the build, UI and desktop jobs, the desktop app builds only when `desktop/`
-# changed (ADR-0062, ADR-0066); a manual run builds everything.
+# changed (ADR-0062, ADR-0066). A push to main and a manual run build everything, so main's
+# run always carries the installers (ADR-0067).
 name: Build
 
 on:
@@ -22,7 +23,8 @@ permissions:
 
 jobs:
   # Which jobs a change needs (ADR-0062, ADR-0066). The documentation check below runs for
-  # every change. Without a known base (new branch, manual run) everything runs.
+  # every change. The filter applies to pull requests only: a push to main and a manual run
+  # build everything, so main's run always has the installers (ADR-0067).
   # - code (.NET build and tests): any change except prose, that is Markdown at the root and
   #   files under docs/. Requirements, arc42 (but the generated decision log) and
   #   THIRD-PARTY-NOTICES.md still count: the .NET documentation tests read them.
@@ -41,7 +43,7 @@ jobs:
           fetch-depth: 0
       - id: filter
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           code=true
           ui=true
@@ -156,7 +158,8 @@ jobs:
 
   # The desktop app (REQ-017, ADR-0038): the backend as Tauri's sidecar, the app's own
   # checks and tests, and the installers: NSIS on Windows, .deb and AppImage on Ubuntu.
-  # Only when `desktop/` or this workflow changed, or on a manual run (ADR-0066).
+  # On pull requests only when `desktop/` or this workflow changed (ADR-0066); always on main
+  # and on a manual run (ADR-0067).
   desktop:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'

@@ -1,6 +1,6 @@
 # ADR-0066: CI runs each job only for the changes it checks
 
-- **Status:** Accepted
+- **Status:** Accepted; pushes to main are superseded by ADR-0067
 - **Date:** 2026-12-11
 - **Requirements:** REQ-017, REQ-020, QUAL-011
 

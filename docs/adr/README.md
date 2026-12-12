@@ -80,4 +80,7 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0066](0066-ci-runs-each-job-only-for-the-changes-it-checks.md) | CI runs each job only for the changes it checks | Accepted |
 | [ADR-0067](0067-closing-the-window-asks-in-a-small-app-window.md) | Closing the window asks in a small app window | Accepted |
 | [ADR-0068](0068-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted |
+| [ADR-0065](0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Accepted |
+| [ADR-0066](0066-ci-runs-each-job-only-for-the-changes-it-checks.md) | CI runs each job only for the changes it checks | Accepted; pushes to main are superseded by ADR-0067 |
+| [ADR-0067](0067-main-builds-every-job.md) | Main builds every job | Accepted |
 <!-- END generated: adrIndex -->

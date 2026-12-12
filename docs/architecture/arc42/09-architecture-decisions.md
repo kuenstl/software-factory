@@ -87,4 +87,7 @@ when they differ (QUAL-008).
 | [ADR-0066](../../adr/0066-ci-runs-each-job-only-for-the-changes-it-checks.md) | CI runs each job only for the changes it checks | Accepted | 2026-12-11 |
 | [ADR-0067](../../adr/0067-closing-the-window-asks-in-a-small-app-window.md) | Closing the window asks in a small app window | Accepted | 2026-12-12 |
 | [ADR-0068](../../adr/0068-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted | 2026-12-12 |
+| [ADR-0065](../../adr/0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Accepted | 2026-12-11 |
+| [ADR-0066](../../adr/0066-ci-runs-each-job-only-for-the-changes-it-checks.md) | CI runs each job only for the changes it checks | Accepted; pushes to main are superseded by ADR-0067 | 2026-12-11 |
+| [ADR-0067](../../adr/0067-main-builds-every-job.md) | Main builds every job | Accepted | 2026-12-12 |
 <!-- END generated: adrLog -->
