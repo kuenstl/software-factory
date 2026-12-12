@@ -10,9 +10,9 @@ using Microsoft.Extensions.Options;
 namespace Factory.Web.Hosting;
 
 /// <summary>
-/// Copies the configured Jira project's issues into the local
-/// <see cref="Ticket"/> snapshots (REQ-001 AC2). Reads only; Jira stays the
-/// source of truth.
+/// Copies the configured tracker project's issues into the local
+/// <see cref="Ticket"/> snapshots (REQ-001 AC2). Reads only; the tracker stays the
+/// source of truth, so a snapshot the tracker no longer lists is removed (REQ-039 AC12, ADR-0072).
 /// </summary>
 public sealed class TicketSync(
   IIssueTracker jira,
@@ -95,6 +95,10 @@ public sealed class TicketSync(
       ticket.SyncedAt = now;
     }
 
+    // A demo ticket left in the database before ADR-0064, another tracker's or a deleted issue:
+    // the tracker cannot take a comment or a sub-task for it, so it leaves the list (REQ-039 AC12).
+    var listed = tickets.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
+    db.Tickets.RemoveRange(existing.Values.Where(t => !listed.Contains(t.Key)));
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(actor, AuditAction, projectKey, $"{tickets.Count} tickets synced from {(options.Value.IssueTracker == IssueTrackerSystem.GitHubIssues ? "GitHub Issues" : "Jira")}", ct);
     Last = new TicketSyncStatus(now, tickets.Count, null);

@@ -140,6 +140,26 @@ public sealed class RealModeTests
   }
 
   [Fact]
+  public async Task SyncAsync_WhenTheTrackerNoLongerListsATicket_ShouldRemoveItAndKeepItsRefinement()
+  {
+    using var app = new DemoApp();
+    var contexts = app.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>();
+    await using (var db = await contexts.CreateDbContextAsync())
+    {
+      db.Tickets.Add(new Ticket { Key = "OLD-7", Summary = "From another tracker" });
+      db.Refinements.Add(new Refinement { TicketKey = "OLD-7" });
+      await db.SaveChangesAsync();
+    }
+
+    await app.Services.GetRequiredService<TicketSync>().SyncAsync("test");
+
+    await using var check = await contexts.CreateDbContextAsync();
+    Assert.Equal(
+      (false, true, true),
+      (await check.Tickets.AnyAsync(t => t.Key == "OLD-7"), await check.Tickets.AnyAsync(t => t.Key == "ACME-101"), await check.Refinements.AnyAsync(r => r.TicketKey == "OLD-7")));
+  }
+
+  [Fact]
   public async Task TrySyncAsync_WhenTheFailureIsABug_ShouldThrowIt()
   {
     var jira = new SwitchableJira();

@@ -2,6 +2,7 @@ using System.Net;
 using Factory.Connectors.GitHub;
 using Factory.Connectors.Jira;
 using Factory.Core;
+using Factory.Core.Domain;
 using Factory.Core.Ports;
 using Factory.Core.Secrets;
 using Factory.Persistence;
@@ -71,6 +72,11 @@ public sealed class IssueTrackerChoiceSteps : IDisposable
     }
   }
 
+  private string? _staleTicket;
+
+  [Given("the factory database still holds the demo ticket {word}")]
+  public void GivenTheDatabaseHoldsAStaleTicket(string key) => _staleTicket = key;
+
   [When("the factory syncs the tickets from GitHub Issues")]
   public async Task WhenTheFactorySyncs()
   {
@@ -89,6 +95,14 @@ public sealed class IssueTrackerChoiceSteps : IDisposable
     };
 
     // Starting the app syncs once (FactoryStartup); the step syncs again, as the night run does.
+    if (_staleTicket is not null)
+    {
+      // As a data folder that ran the demo before ADR-0064 holds it.
+      await using var db = await _app.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+      db.Tickets.Add(new Ticket { Key = _staleTicket, Summary = "Show the target temperature", Status = "To Do" });
+      await db.SaveChangesAsync();
+    }
+
     await _app.Services.GetRequiredService<TicketSync>().SyncAsync("test");
     Assert.True(_http.AllUsed);
   }
