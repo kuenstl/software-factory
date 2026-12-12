@@ -222,10 +222,10 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', a
     await expect(page.locator('#pending')).toHaveCount(0);
   }
 
-  // The open proposal stands in the side column, not in the thread (REQ-002 AC23).
   const proposal = page.locator('#suggestion .proposal');
   await expect(page.locator('#suggestion-heading')).toHaveText('Proposed rules');
-  await expect(page.locator(`${messages}.agent`).last().locator('.proposal')).toHaveCount(0);
+  // The proposal stands in the agent's newest turn, with Accept below it (ADR-0071).
+  await expect(page.locator(`${messages}.agent`).last().locator('#suggestion')).toBeVisible();
   await expect(proposal.locator('.tok-keyword').filter({ hasText: /^shall$/ }).first()).toBeVisible();
   await expect(page.locator('#answer')).toHaveValue('');
   await expect(page.getByLabel('What should change?')).toBeVisible();
@@ -238,4 +238,7 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', a
   await page.getByRole('button', { name: 'Accept rules' }).click();
   await expect(page.locator(`${messages}.you`).last()).toContainText('Looks right.');
   await expect(page.locator(`${messages}.agent`).last()).toContainText('These are the examples I propose');
+  // Accepted, the rules are a link in the side column that opens (REQ-002 AC7).
+  await page.locator('#agreed-rules summary').click();
+  await expect(page.locator('#agreed-rules')).toContainText('The thermostat shall warn when the window is open');
 });

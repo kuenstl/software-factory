@@ -64,7 +64,7 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0050](0050-scenario-check-against-todays-code.md) | The check against today's code is a button; it blocks only a draft that would change nothing | Accepted |
 | [ADR-0051](0051-runs-start-on-plan-approval.md) | Approving a plan starts its run; the Jira issue type picks the run type | Accepted |
 | [ADR-0052](0052-ears-rules-and-visible-and-hidden-feature-files.md) | EARS rules, and visible and hidden feature files | Accepted |
-| [ADR-0053](0053-the-agent-writes-the-rules-and-examples.md) | The agent writes the rules and examples; issues named in the chat become context | Accepted |
+| [ADR-0053](0053-the-agent-writes-the-rules-and-examples.md) | The agent writes the rules and examples; issues named in the chat become context | Accepted; the one-line field for issues in the context column superseded by ADR-0071 |
 | [ADR-0054](0054-first-run-wizard-writes-settings-through-the-backend.md) | The first-run wizard writes a settings file through the backend's `setup` command | Accepted |
 | [ADR-0055](0055-github-issues-as-the-issue-tracker.md) | GitHub Issues as the issue tracker, with Jira-shaped keys | Accepted |
 | [ADR-0056](0056-github-token-from-the-github-cli.md) | The GitHub token from the GitHub CLI's sign-in | Accepted |
@@ -82,4 +82,5 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0068](0068-runs-on-main-are-never-cancelled.md) | Runs on main are never cancelled | Accepted |
 | [ADR-0069](0069-closing-the-window-asks-in-a-small-app-window.md) | Closing the window asks in a small app window | Accepted |
 | [ADR-0070](0070-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted |
+| [ADR-0071](0071-the-grilling-round-as-tabs-proposals-in-the-chat-and-files-attached-in-the-answer-box.md) | The grilling round as tabs, proposals in the chat, and files attached in the answer box | Accepted |
 <!-- END generated: adrIndex -->

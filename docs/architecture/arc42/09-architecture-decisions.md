@@ -71,7 +71,7 @@ when they differ (QUAL-008).
 | [ADR-0050](../../adr/0050-scenario-check-against-todays-code.md) | The check against today's code is a button; it blocks only a draft that would change nothing | Accepted | 2026-12-11 |
 | [ADR-0051](../../adr/0051-runs-start-on-plan-approval.md) | Approving a plan starts its run; the Jira issue type picks the run type | Accepted | 2026-12-11 |
 | [ADR-0052](../../adr/0052-ears-rules-and-visible-and-hidden-feature-files.md) | EARS rules, and visible and hidden feature files | Accepted | 2026-12-11 |
-| [ADR-0053](../../adr/0053-the-agent-writes-the-rules-and-examples.md) | The agent writes the rules and examples; issues named in the chat become context | Accepted | 2026-12-11 |
+| [ADR-0053](../../adr/0053-the-agent-writes-the-rules-and-examples.md) | The agent writes the rules and examples; issues named in the chat become context | Accepted; the one-line field for issues in the context column superseded by ADR-0071 | 2026-12-11 |
 | [ADR-0054](../../adr/0054-first-run-wizard-writes-settings-through-the-backend.md) | The first-run wizard writes a settings file through the backend's `setup` command | Accepted | 2026-12-11 |
 | [ADR-0055](../../adr/0055-github-issues-as-the-issue-tracker.md) | GitHub Issues as the issue tracker, with Jira-shaped keys | Accepted | 2026-12-11 |
 | [ADR-0056](../../adr/0056-github-token-from-the-github-cli.md) | The GitHub token from the GitHub CLI's sign-in | Accepted | 2026-12-11 |
@@ -89,4 +89,5 @@ when they differ (QUAL-008).
 | [ADR-0068](../../adr/0068-runs-on-main-are-never-cancelled.md) | Runs on main are never cancelled | Accepted | 2026-12-12 |
 | [ADR-0069](../../adr/0069-closing-the-window-asks-in-a-small-app-window.md) | Closing the window asks in a small app window | Accepted | 2026-12-12 |
 | [ADR-0070](../../adr/0070-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted | 2026-12-12 |
+| [ADR-0071](../../adr/0071-the-grilling-round-as-tabs-proposals-in-the-chat-and-files-attached-in-the-answer-box.md) | The grilling round as tabs, proposals in the chat, and files attached in the answer box | Accepted | 2026-12-12 |
 <!-- END generated: adrLog -->
