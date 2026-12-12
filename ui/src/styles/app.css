@@ -1080,8 +1080,6 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 /* REQ-038: a feature file in the draft wraps, so a long EARS line stays readable without scrolling. */
 .scenarios .code-block, .rules .code-block { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* REQ-002 AC9: the sub-tasks read as a plain list, not editable. */
-.spec-label { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin: 0; }
-.subtask-list { margin: 0; padding-left: 1.5rem; display: flex; flex-direction: column; gap: 0.125rem; }
 
 /* ---------- Plan review (REQ-034) ---------- */
 .plan-section { display: flex; flex-direction: column; gap: 0.875rem; }
@@ -1184,11 +1182,6 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .conversation-fold { padding: 0; }
 .conversation-fold > summary { display: flex; align-items: center; gap: 0.625rem; padding: 0.75rem 1.125rem; font-weight: 500; cursor: pointer; }
 .conversation-fold[open] > summary { border-bottom: 1px solid var(--border); }
-.conversation-fold > summary::-webkit-details-marker { display: none; }
-.conversation-fold > summary { list-style: none; }
-.conversation-fold > summary svg { flex: none; color: var(--muted); transition: transform 0.15s ease; }
-.conversation-fold[open] > summary svg { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) { .conversation-fold > summary svg { transition: none; } }
 .conversation-fold > .thread { padding: 1.25rem 1.125rem; }
 .approval-bar { position: sticky; bottom: 0.75rem; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1rem; padding: 0.75rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--surface); box-shadow: var(--shadow); }
 .approval-bar .field-problem, .approval-bar .approval-progress { flex: 1 0 100%; margin: 0; }
