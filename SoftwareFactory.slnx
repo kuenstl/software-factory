@@ -1,0 +1,20 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/Factory.Connectors/Factory.Connectors.csproj" />
+    <Project Path="src/Factory.Core/Factory.Core.csproj" />
+    <Project Path="src/Factory.Executors/Factory.Executors.csproj" />
+    <Project Path="src/Factory.Persistence/Factory.Persistence.csproj" />
+    <Project Path="src/Factory.Web/Factory.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Factory.Tests/Factory.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Factory.CopilotCheck/Factory.CopilotCheck.csproj" />
+  </Folder>
+</Solution>

@@ -45,7 +45,7 @@ In milestone 1, write `docs/reuse-from-agent-pipeline.md` listing what you porte
 - The web UI listens on `https://localhost` only (.NET development certificate) and is never reachable from the network. The user is the developer signed in to the laptop; there is no login page, user allowlist or admin account. The audit log records the Windows user name (`Environment.UserName`). In demo mode, a fixed dev user.
 - Package sources: NuGet and npm packages come from the customer's **Artifactory**, not from public registries. Keep the feed URLs configurable (`nuget.config`, `.npmrc`) and never hard-code nuget.org or registry.npmjs.org; for local development, the public feeds are the default.
 
-Repository: `software-factory`, solution file `SoftwareFactory.sln`. Suggested solution layout (adjust if you have a good reason, and say why):
+Repository: `software-factory`, solution file `SoftwareFactory.slnx`. Suggested solution layout (adjust if you have a good reason, and say why):
 
 ```
 src/
