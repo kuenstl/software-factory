@@ -37,6 +37,31 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
     _bundle = new BundleStore(Path.Combine(_data.Path, "bundles")).Create(request, config, DemoSpecs.Acme101HiddenScenarios).Bundle;
   }
 
+  [Given(@"^a tech-debt-scan bundle for demo ticket (ACME-\d+) and a clean workspace of the demo repository$")]
+  public async Task GivenATechDebtScanBundle(string ticket)
+  {
+    _source = await DemoSourceRepository.CreateAsync();
+    var config = (await _config.LoadAsync()).RequireValid();
+    var request = DemoSpecs.Acme101Request(1, promptVersion: null) with { Ticket = DemoSpecs.TicketOf(ticket), RunType = "tech-debt-scan" };
+    _bundle = new BundleStore(Path.Combine(_data.Path, "bundles")).Create(request, config, []).Bundle;
+    _quickTests = true;
+  }
+
+  [Given(@"^an agent that writes findings to its run report and tries to change (\S+)$")]
+  public void GivenAnAgentThatReportsFindings(string file) => _agent = new ScriptedAgent(async (r, h, _) =>
+  {
+    await ScriptedAgent.WriteAsync(r, h, file, "// changed\n");
+    await ScriptedAgent.WriteAsync(r, h, ".factory/run-report.md",
+      "## Summary\nFound 2 items.\n\n## Open questions\n- src/A.cs: swallows errors\n- src/B.cs: has no tests\n\n## Steps taken\n- Read the code\n");
+  });
+
+  [Then("the run ends {string} with no patch")]
+  public void ThenTheRunEndsWithNoPatch(string status) => Assert.Equal((status, ""), (_result!.Status.ToString(), _result.Patch));
+
+  [Then("the findings are the report's open questions")]
+  public void ThenTheFindingsAreTheOpenQuestions() =>
+    Assert.Equal(["src/A.cs: swallows errors", "src/B.cs: has no tests"], _result!.Report.OpenQuestions);
+
   [Given("an agent that applies the ACME-101 change and writes a run report")]
   public void GivenAnAgentThatAppliesTheChange() => _agent = new ScriptedAgent(async (r, h, ct) =>
   {

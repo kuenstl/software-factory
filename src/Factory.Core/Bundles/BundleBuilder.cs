@@ -51,7 +51,8 @@ public static partial class BundleBuilder
       runType.TestCommand,
       runType.Budget,
       config.Version,
-      runType.Model);
+      runType.Model,
+      runType.Autonomy == Autonomy.Report);
     var impactFiles = request.ImpactFiles.ToList();
     var task = TaskMarkdown(ticket);
     var prompt = PromptTemplate.Render(template, new Dictionary<string, string>

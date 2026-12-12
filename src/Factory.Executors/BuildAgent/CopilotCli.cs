@@ -60,8 +60,15 @@ public static class CopilotCli
     }
 
     var args = new List<string>(Fixed);
-    args.AddRange(manifest.AllowedTools.Where(t => t != "mcp").Select(t => "--allow-tool=" + Checked(t)));
-    args.AddRange(manifest.DeniedTools.Where(t => t != "mcp").Select(t => "--deny-tool=" + Checked(t)));
+    args.AddRange(manifest.AllowedTools.Where(t => t != "mcp" && !(manifest.ReportOnly && t == "write")).Select(t => "--allow-tool=" + Checked(t)));
+    // Deny rules win over every allow, so a report-only run's "write" deny would also block its run report.
+    // It is left out; the CLI denies every write no rule allows, and the run report is the one allowed (REQ-024 AC2).
+    args.AddRange(manifest.DeniedTools.Where(t => t != "mcp" && !(manifest.ReportOnly && t == "write")).Select(t => "--deny-tool=" + Checked(t)));
+    if (manifest.ReportOnly)
+    {
+      args.Add("--allow-tool=write(" + Copilot.RunReportFile.RelativePath + ")");
+    }
+
     if (!string.IsNullOrWhiteSpace(model))
     {
       args.Add("--model=" + Checked(model));
