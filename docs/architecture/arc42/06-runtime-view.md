@@ -29,7 +29,7 @@ The BuildAgentExecutor starts a build with a one-time bundle link; the agent
 script reads everything it needs first, runs the Copilot CLI without network
 tools, drops the token, runs the tests and returns the patch as artifacts.
 
-## Writing a plan (REQ-034, ADR-0040, ADR-0072)
+## Writing a plan (REQ-034, ADR-0040, ADR-0076)
 
 1. "Write plan" sends `POST /api/plans/{key}/write`. The endpoint passes the backend's stopping token, not the request's: closing the page does not stop the write.
 2. `PlanningService.WriteAsync` begins a write in `PlanWritings` (waiting), takes the one-write-at-a-time lock, then reports each step (research, plan) before it starts that agent session. Every step announces the `plans` area on the `ChangeFeed`, so every open plan page reads `GET /api/plans/{key}` again, which carries the step and when it started.

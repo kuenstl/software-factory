@@ -20,7 +20,7 @@ test('RefinementContext_WhenAnIssueIsNamedAndAFileDropped_ShouldListThemAndAskAg
   await expect(page.locator(contextItems).first()).toContainText('Warn when the battery is low');
   await expect(page.getByRole('log', { name: 'Conversation' })).toContainText('I added Jira ACME-103 to the context.');
 
-  // A file dropped on the chat goes into the answer box and joins the context with the answer (REQ-037 AC1, ADR-0072).
+  // A file dropped on the chat goes into the answer box and joins the context with the answer (REQ-037 AC1, ADR-0074).
   const files = await page.evaluateHandle(() => {
     const data = new DataTransfer();
     data.items.add(new File(['# Retro\nKeep it short.'], 'notes.md', { type: 'text/markdown' }));
@@ -117,11 +117,11 @@ test('NewFeature_WhenRefinedAndApproved_ShouldBeCreatedInJira', async ({ page })
 
   await expect(page.locator('#feature-name-lead')).toHaveText('Keep pipes from freezing while the residents');
 
-  // The accepted idea, why and rules sit in the side column only as links that open (REQ-002 AC7, ADR-0072).
+  // The accepted idea, why and rules sit in the side column only as links that open (REQ-002 AC7, ADR-0074).
   await expect(page.locator('#agreed summary')).toHaveText(['Idea', 'Why']);
   await page.locator('#agreed summary', { hasText: 'Idea' }).click();
   await expect(page.locator('#agreed-idea')).toContainText('Keep pipes from freezing');
-  // Nothing to add context from in the side column (ADR-0072).
+  // Nothing to add context from in the side column (ADR-0074).
   await expect(page.locator('.context').getByRole('textbox')).toHaveCount(0);
   await expect(page.locator('.context').getByRole('button', { name: /Add/ })).toHaveCount(0);
 

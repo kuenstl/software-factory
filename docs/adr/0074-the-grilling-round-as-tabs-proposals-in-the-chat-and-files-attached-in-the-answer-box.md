@@ -1,4 +1,4 @@
-# ADR-0072: The grilling round as tabs, proposals in the chat, and files attached in the answer box
+# ADR-0074: The grilling round as tabs, proposals in the chat, and files attached in the answer box
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
