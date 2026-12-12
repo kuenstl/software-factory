@@ -288,9 +288,10 @@ public sealed class NightRunner(
       result.BaseTestsPassed = verification.BaseTests?.Passed;
     }
 
-    var problem = NothingRanProblem(hidden.Count, verification) ?? (runType.VerifyFailToPass ? FailToPassProblem(verification)
+    // A fail-to-pass or pass-to-pass reason is the more specific one; nothing ran is the last resort (REQ-qj87 AC11).
+    var problem = (runType.VerifyFailToPass ? FailToPassProblem(verification)
       : runType.VerifyPassToPass ? PassToPassProblem(verification)
-      : null);
+      : null) ?? NothingRanProblem(hidden.Count, verification);
     if (problem is { } found)
     {
       result.Summary += " " + found.Reason;

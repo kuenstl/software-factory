@@ -62,11 +62,16 @@ public sealed record VerificationResult(
 {
   public int ScenariosPassed => Scenarios.Count(s => s.Passed);
 
-  /// <summary>Scenarios that ran on the base commit and failed: the ones that reproduce the bug.</summary>
-  public IReadOnlyList<ScenarioOutcome> Reproducing => (BaseScenarios ?? []).Where(s => s.Ran && !s.Passed).ToList();
+  /// <summary>
+  /// Scenarios that fail on the base commit: the ones that reproduce the bug. One that does not build there only for
+  /// want of the code seam fails there too, as at the check against today's code (REQ-qj87 AC6).
+  /// </summary>
+  public IReadOnlyList<ScenarioOutcome> Reproducing => (BaseScenarios ?? []).Where(FailsOnBase).ToList();
 
-  /// <summary>Scenarios that could not run on the base commit (<see cref="ScenarioOutcome.Ran"/> false); they reproduce nothing.</summary>
-  public IReadOnlyList<ScenarioOutcome> NotRunOnBase => (BaseScenarios ?? []).Where(s => !s.Ran).ToList();
+  /// <summary>Scenarios that could not run on the base commit for another reason than the seam; they reproduce nothing.</summary>
+  public IReadOnlyList<ScenarioOutcome> NotRunOnBase => (BaseScenarios ?? []).Where(s => !s.Ran && !s.NeedsSeam).ToList();
+
+  private static bool FailsOnBase(ScenarioOutcome s) => (s.Ran && !s.Passed) || s.NeedsSeam;
 
   /// <summary>
   /// Reproducing scenarios that do not pass with the patch: the bug is not fixed. The base and the patched outcomes
@@ -84,7 +89,7 @@ public sealed record VerificationResult(
       }
 
       return before.Select((b, i) => (Base: b, After: Scenarios[i]))
-        .Where(p => p.Base.Ran && !p.Base.Passed && !(p.After.Ran && p.After.Passed))
+        .Where(p => FailsOnBase(p.Base) && !(p.After.Ran && p.After.Passed))
         .Select(p => p.Base)
         .ToList();
     }

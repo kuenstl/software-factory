@@ -489,4 +489,15 @@ public sealed class NightRunnerTests
   [Fact]
   public void NothingRanProblem_WhenTheRunHasNoHiddenScenarios_ShouldFindNone() =>
     Assert.Null(NightRunner.NothingRanProblem(0, FailToPass([], [])));
+
+  [Fact]
+  public void FailToPassProblem_WhenAScenarioNeedsTheSeamOnTheBaseAndPassesAfter_ShouldCountItAsReproduced()
+  {
+    // REQ-qj87 AC6: missing seam code on the base commit is the bug's failing state, as at the check.
+    var seam = new ScenarioOutcome("acme-107.feature", "weekday", false, "needs the code seam: TheHistoryIsEmpty", Ran: false, NeedsSeam: true);
+    var verification = FailToPass([seam], [Outcome("weekday", true)]);
+
+    Assert.Equal((1, 0), (verification.Reproducing.Count, verification.NotRunOnBase.Count));
+    Assert.Null(NightRunner.FailToPassProblem(verification));
+  }
 }

@@ -75,7 +75,7 @@ Feature: Refinement chat
     Then the Definition of Ready holds
 
   Scenario: A checked draft whose hidden scenario has a step without a binding is not approved
-    Given the factory runs in demo mode with the real check against today's code
+    Given the factory runs in demo mode with the real check against today's code and a step writer that writes nothing
     When I start refining ACME-104
     And I accept every proposal until the examples of the first rule
     And I answer "Given firmware 2.5.1 is installed, when the status screen opens, then it shows \"2.5.1\"\nGiven firmware 3.0.0 is installed, when the status screen opens, then it shows \"3.0.0\""

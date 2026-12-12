@@ -20,9 +20,8 @@ namespace Factory.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "AcceptanceSteps",
-                table: "Refinements");
+            // SQLite drops the column in place (3.35+); EF's table rebuild would lose the defaults of older columns.
+            migrationBuilder.Sql("ALTER TABLE \"Refinements\" DROP COLUMN \"AcceptanceSteps\";");
         }
     }
 }

@@ -40,6 +40,20 @@ public sealed class DemoModeSteps(DemoContext demo)
     Settings = { ["Factory:Scenarios:Project"] = "tests/NoSuchProject", ["Factory:Scenarios:Steps"] = "tests/NoSuchProject/Steps" },
   };
 
+  [Given("the factory runs in demo mode with the real check against today's code and a step writer that writes nothing")]
+  public void GivenDemoModeWithAStepWriterThatWritesNothing() => demo.App = new DemoApp
+  {
+    RealScenarioCheck = true,
+    // ADR-0081 still holds for a step the writer could not write (REQ-qj87 AC5).
+    ExtraServices = services => services.AddSingleton<Core.Refinement.IStepWriter>(new NoStepWriter()),
+  };
+
+  private sealed class NoStepWriter : Core.Refinement.IStepWriter
+  {
+    public Task<Core.Refinement.StepProposal> WriteAsync(Core.Refinement.StepPrompt prompt, CancellationToken ct = default) =>
+      Task.FromResult(Core.Refinement.StepProposal.None);
+  }
+
   [Given("the factory runs in demo mode where no hidden scenario runs on today's code")]
   public void GivenDemoModeWhereNothingRuns() => demo.App = new DemoApp
   {

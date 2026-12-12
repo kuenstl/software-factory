@@ -480,7 +480,7 @@ public sealed class DemoNightSteps(DemoContext demo)
     var run = Assert.Single(await RunsAsync());
     Assert.Equal(RunStatus.Failed, run.Status);
     Assert.Equal(category, FailureCategories.Name(run.Result!.FailureCategory!.Value));
-    Assert.Contains(reason, run.Result.Summary);
+    Assert.True(run.Result.Summary.Contains(reason, StringComparison.Ordinal), run.Result.Summary);
     Assert.Null(run.Result.Branch);
   }
 
