@@ -104,7 +104,7 @@
   const openQuestions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() === '') ?? []);
   const lastAgentText = $derived(refinement?.messages.findLast((m) => m.from === 'Agent')?.text ?? '');
   /** The rules or examples the agent proposes now, shown in the side column (REQ-002 AC23). */
-  /** What the agent found in the code before its first question (REQ-002 AC25, ADR-0071). */
+  /** What the agent found in the code before its first question (REQ-002 AC25, ADR-0072). */
   const research = $derived(refinement?.codeResearch ?? { existing: [], changes: [], failed: false });
   const proposal = $derived(proposing ? parts(lastAgentText).proposal || refinement!.suggestion : '');
   // A refusal the agent explained in its last turn is not said twice (REQ-002 AC14).

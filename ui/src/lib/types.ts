@@ -291,11 +291,11 @@ export interface Refinement {
   scenarioCheck: ScenarioCheck | null;
   /** A new feature's name, empty until the agent names it from the idea (REQ-037 AC14); empty for a ticket. */
   featureName: string;
-  /** What the agent found in the code before its first question (REQ-002 AC25, ADR-0071). */
+  /** What the agent found in the code before its first question (REQ-002 AC25, ADR-0072). */
   codeResearch: CodeResearch;
 }
 
-/** What the code already does for the ticket and, roughly, what is to change (REQ-002 AC25, ADR-0071). */
+/** What the code already does for the ticket and, roughly, what is to change (REQ-002 AC25, ADR-0072). */
 export interface CodeResearch {
   existing: string[];
   changes: string[];

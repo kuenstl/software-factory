@@ -68,7 +68,7 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
     ],
   };
 
-  // ADR-0071: what the demo agent "finds" in samples/demo-repo before its first question; it matches the code there.
+  // ADR-0072: what the demo agent "finds" in samples/demo-repo before its first question; it matches the code there.
   private static readonly Dictionary<string, CodeResearch> Research = new(StringComparer.Ordinal)
   {
     ["ACME-101"] = new(
@@ -91,7 +91,7 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
       ["An empty history averages to 0 hours; recorded days are averaged as before."]),
   };
 
-  /// <summary>The curated findings for the demo tickets; nothing for other tickets and new features (ADR-0071).</summary>
+  /// <summary>The curated findings for the demo tickets; nothing for other tickets and new features (ADR-0072).</summary>
   public Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default) =>
     Task.FromResult(Research.GetValueOrDefault(prompt.Ticket.Key, CodeResearch.None));
 

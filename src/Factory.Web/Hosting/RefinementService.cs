@@ -674,7 +674,7 @@ public sealed class RefinementService(
 
   /// <summary>
   /// The agent reads the code before its first question and lists what is already there and what is to
-  /// change (REQ-002 AC25, ADR-0071). A failure does not block the refinement; it starts without the lists.
+  /// change (REQ-002 AC25, ADR-0072). A failure does not block the refinement; it starts without the lists.
   /// </summary>
   private async Task ResearchAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
   {
@@ -697,7 +697,7 @@ public sealed class RefinementService(
     }
   }
 
-  /// <summary>At most this many lines per list of the code research (ADR-0071): a rough guide, not a plan.</summary>
+  /// <summary>At most this many lines per list of the code research (ADR-0072): a rough guide, not a plan.</summary>
   public const int MaxResearchLines = 8;
 
   private static List<string> Clean(IReadOnlyList<string> lines) =>

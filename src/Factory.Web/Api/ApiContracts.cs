@@ -91,7 +91,7 @@ public sealed record RefinementDto(
     new CodeResearchDto(r.Answers.Existing, r.Answers.Changes, r.Answers.ResearchFailed));
 }
 
-/// <summary>What the agent found in the code before its first question (REQ-002 AC25, ADR-0071).</summary>
+/// <summary>What the agent found in the code before its first question (REQ-002 AC25, ADR-0072).</summary>
 /// <param name="Failed">The code could not be read; the refinement went on without the lists.</param>
 public sealed record CodeResearchDto(IReadOnlyList<string> Existing, IReadOnlyList<string> Changes, bool Failed);
 

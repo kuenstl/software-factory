@@ -1,4 +1,4 @@
-# ADR-0071: The refinement agent reads the code before its first question
+# ADR-0072: The refinement agent reads the code before its first question
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

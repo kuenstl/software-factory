@@ -19,13 +19,13 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
     0, "", "refinement", "", AllowedTools: ["read"], DeniedTools: [], ProtectedPaths: [], TestCommand: "",
     Budget: new RunBudget(60_000, 2, TimeSpan.FromMinutes(3)), FactoryConfigVersion: "");
 
-  // ADR-0071: reading the code for a whole ticket takes longer than one question.
+  // ADR-0072: reading the code for a whole ticket takes longer than one question.
   private static readonly RunManifest Research = ReadOnly with { Budget = new RunBudget(120_000, 2, TimeSpan.FromMinutes(5)) };
 
   public async Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default) =>
     Parse(await RunAsync(ReadOnly, Prompt(prompt), ct), prompt);
 
-  /// <summary>One read-only session that reads the code before the first question (REQ-002 AC25, ADR-0071).</summary>
+  /// <summary>One read-only session that reads the code before the first question (REQ-002 AC25, ADR-0072).</summary>
   public async Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default) =>
     ParseResearch(await RunAsync(Research, ResearchPrompt(prompt), ct));
 
@@ -130,7 +130,7 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
     var feedback = prompt.Answers.Feedback.Count == 0
       ? ""
       : "The developer asked for changes to your last proposal of this step; \"feedback\" in the answers says what, oldest first. Propose the step again with every change applied.";
-    // ADR-0071: what the code already does is no question for the developer.
+    // ADR-0072: what the code already does is no question for the developer.
     var code = prompt.Answers.Existing.Count == 0 && prompt.Answers.Changes.Count == 0
       ? ""
       : "You read the code before the first question: \"existing\" in the answers is what the code already does, \"changes\" roughly what is to change. Ask no question and propose no rule about what already exists unless the ticket changes it; ask about what is to change.";

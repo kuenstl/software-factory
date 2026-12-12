@@ -170,7 +170,7 @@ public sealed class CopilotRefinementAgentTests : IDisposable
   public void Prompt_WhenGrillingIsAllowedOrNot_ShouldSaySo(bool mayGrill, string expected) =>
     Assert.Contains(expected, CopilotRefinementAgent.Prompt(Prompt() with { MayGrill = mayGrill }));
 
-  // REQ-002 AC25, ADR-0071: the research before the first question.
+  // REQ-002 AC25, ADR-0072: the research before the first question.
   [Fact]
   public void ResearchPrompt_WhenBuilt_ShouldAskForBothListsAndDelimitTheTicket()
   {

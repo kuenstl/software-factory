@@ -216,7 +216,7 @@ public sealed class RefinementServiceTests : IDisposable
     Assert.StartsWith("Write an answer to an open question", refused.Message);
   }
 
-  // REQ-002 AC25, ADR-0071: the agent reads the code before its first question.
+  // REQ-002 AC25, ADR-0072: the agent reads the code before its first question.
   [Fact]
   public async Task StartAsync_WhenADemoTicketIsRefined_ShouldListWhatIsThereAndWhatIsToChange()
   {
