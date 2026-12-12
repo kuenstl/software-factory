@@ -80,8 +80,9 @@ when they differ (QUAL-008).
 | [ADR-0059](../../adr/0059-first-run-wizard-asks-for-repository-urls-and-local-agent-logins.md) | The first-run wizard asks for repository addresses and uses the local agents' logins | Accepted | 2026-12-11 |
 | [ADR-0060](../../adr/0060-claude-on-the-installed-cli.md) | Claude on the installed CLI, with the login it holds | Accepted | 2026-12-11 |
 | [ADR-0061](../../adr/0061-generated-indexes-and-numbered-by-a-tool.md) | The ADR and requirement indexes are generated, and a tool takes the next number | Accepted | 2026-12-11 |
-| [ADR-0062](../../adr/0062-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted | 2026-12-11 |
+| [ADR-0062](../../adr/0062-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted; the CI change filter is superseded by ADR-0066 | 2026-12-11 |
 | [ADR-0063](../../adr/0063-ci-fix-runs-add-a-commit-to-the-factory-s-own-pull-request.md) | CI fix runs add a commit to the factory's own pull request | Proposed | 2026-12-11 |
 | [ADR-0064](../../adr/0064-demo-mode-keeps-its-own-database.md) | Demo mode keeps its own database | Accepted | 2026-12-11 |
 | [ADR-0065](../../adr/0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Accepted | 2026-12-11 |
+| [ADR-0066](../../adr/0066-ci-runs-each-job-only-for-the-changes-it-checks.md) | CI runs each job only for the changes it checks | Accepted | 2026-12-11 |
 <!-- END generated: adrLog -->
