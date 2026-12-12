@@ -54,7 +54,7 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
       await expect(tabs).toHaveCount(2);
       await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByRole('tabpanel')).toHaveCount(1);
-      await expect(page.getByRole('tabpanel').getByRole('radio', { name: 'Use the recommendation' })).toBeChecked();
+      await expect(page.getByRole('tabpanel').getByRole('radio', { name: /^Recommended / })).toBeChecked();
       const sendRound = page.getByRole('button', { name: 'Send answers' });
       await expect(sendRound).toBeEnabled();
       await page.getByRole('tab', { name: /Weekends/ }).click();
@@ -71,7 +71,12 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
       const before = await page.locator('#messages > li').count();
       await sendRound.click();
       await expect(page.locator('#messages > li')).toHaveCount(before + 2);
-      await expect(page.locator('#messages > li.you').last()).toHaveText(/1\. yes/);
+      // The sent round names each question and its pick, not "1. yes" (ADR-0074); the round turn keeps its first line.
+      const sent = page.locator('#messages > li.you').last();
+      await expect(sent.locator('.round-picks li')).toHaveCount(2);
+      await expect(sent.locator('.round-picks li').first()).toContainText('Recommended');
+      await expect(sent.locator('.round-picks li').last()).toHaveText(/Weekends\s*Left open/);
+      await expect(page.locator('#messages > li.agent .proposal')).not.toContainText('Recommended:');
       grilled = true;
       continue;
     }

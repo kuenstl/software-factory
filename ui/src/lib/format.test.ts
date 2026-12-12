@@ -255,18 +255,18 @@ describe('check against today\'s code (REQ-002 AC22)', () => {
   });
 
   it('researchNote_WhenReadBeforeTheFirstQuestion_ShouldSayItIsReadAgainForTheRules', () => {
-    expect(researchNote(research('Idea'))).toContain('read again once the idea and the why are clear');
+    expect(researchNote(research('Idea'))).toBe('Read at the start; read again for the rules.');
   });
 
   it('researchNote_WhenReadAgainForTheRules_ShouldSaySo', () => {
-    expect(researchNote(research('Rules'))).toContain('Read again for the rules');
+    expect(researchNote(research('Rules'))).toBe('Read again for the rules.');
   });
 
   it('researchNote_WhenTheSecondReadFailed_ShouldSayTheListsAreOlder', () => {
-    expect(researchNote(research('Idea', true))).toContain('these lists are from before the first question');
+    expect(researchNote(research('Idea', true))).toContain('these lists are from the start');
   });
 
   it('researchNote_WhenNothingCouldBeRead_ShouldWarnAboutQuestions', () => {
-    expect(researchNote(research(null, true, false))).toContain('could not read the code, so it may ask');
+    expect(researchNote(research(null, true, false))).toContain('Could not read the code, so the agent may ask');
   });
 });

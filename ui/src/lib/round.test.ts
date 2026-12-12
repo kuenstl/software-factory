@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextUnanswered, questionState, roundAnswer, tabFor } from './round.ts';
+import { askedQuestions, nextUnanswered, questionState, roundAnswer, roundPicks, tabFor } from './round.ts';
 
 describe('questionState', () => {
   it.each([
@@ -40,5 +40,40 @@ describe('tabFor', () => {
     ['Enter', 1, null]
   ] as const)('moves %s from %i to %s of four', (key, current, expected) => {
     expect(tabFor(key, current, 4)).toBe(expected);
+  });
+});
+
+describe('askedQuestions', () => {
+  const turn = 'Before I propose the idea, 2 questions:\n\n1. Early end: Should it end early?\n   Recommended: Yes. It runs 30 minutes.\n2. Next day: Is it over?';
+
+  it('askedQuestions_WhenTheTurnIsARound_ShouldReadTitlesAndRecommendations', () => {
+    expect(askedQuestions(turn)).toEqual([
+      { title: 'Early end', recommendation: 'Yes. It runs 30 minutes.' },
+      { title: 'Next day', recommendation: '' }
+    ]);
+  });
+
+  it('askedQuestions_WhenTheTurnIsNoRound_ShouldBeNull', () => {
+    expect(askedQuestions('What does this ticket change?\n\nA boost for 30 minutes.')).toBeNull();
+  });
+});
+
+describe('roundPicks', () => {
+  const questions = [
+    { title: 'Early end', recommendation: 'Yes. It runs 30 minutes.' },
+    { title: 'Above 30 °C', recommendation: 'Yes.' },
+    { title: 'Next day', recommendation: 'Yes.' }
+  ];
+
+  it('roundPicks_WhenTheAnswerIsNumbered_ShouldNameEachQuestionAndItsPick', () => {
+    expect(roundPicks('1. yes\n2. Lower it to 30 °C', questions)).toEqual([
+      { title: 'Early end', picked: 'recommendation', text: 'Yes. It runs 30 minutes.' },
+      { title: 'Above 30 °C', picked: 'own', text: 'Lower it to 30 °C' },
+      { title: 'Next day', picked: 'open', text: '' }
+    ]);
+  });
+
+  it('roundPicks_WhenTheAnswerIsNotNumbered_ShouldBeNull', () => {
+    expect(roundPicks('Looks right.', questions)).toBeNull();
   });
 });

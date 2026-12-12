@@ -742,14 +742,20 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .round-count { display: block; margin-bottom: 0.125rem; color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
 .round-title { font-weight: 500; }
 /* Each answer is a numbered row over a real, visually hidden radio: no dot, since dots are state dots only (DESIGN.md, Shapes). */
-.options { display: flex; flex-direction: column; gap: 0.375rem; max-width: 30rem; }
+/* A sent round in the thread: one line per question, its title and the pick (ADR-0074). */
+.round-picks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.625rem; }
+.round-picks li { display: flex; flex-direction: column; gap: 0.125rem; overflow-wrap: anywhere; }
+.round-pick-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
+.pick-tag { color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
+.round-picks .open .pick { color: var(--muted); }
+.options { display: flex; flex-direction: column; gap: 0.375rem; max-width: 40rem; }
 .option {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.625rem;
   min-height: 2.5rem;
-  padding: 0 0.75rem 0 0.5rem;
+  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
@@ -765,7 +771,11 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
   width: 1.5rem; height: 1.5rem; border-radius: var(--radius-sm);
   background: var(--surface-hover); color: var(--muted); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums;
 }
-.option .icon { display: none; width: 1rem; height: 1rem; margin-left: auto; }
+/* The text beside the key: one line for Something else and Leave open, the recommendation may wrap. */
+.option-text { flex: 1; min-width: 0; padding-top: 0.0625rem; line-height: 1.375rem; overflow-wrap: anywhere; }
+.option-tag { display: block; color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
+.option:has(input:checked) .option-tag { color: var(--accent-text); }
+.option .icon { display: none; flex-shrink: 0; width: 1rem; height: 1rem; margin: 0.25rem 0 0 auto; }
 .option.quiet { color: var(--muted); }
 .option:hover { border-color: var(--faint); }
 .option:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
@@ -774,7 +784,7 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .option:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .option:has(input:disabled) { cursor: default; opacity: 0.6; }
 .option:has(input:disabled):hover { border-color: var(--border-strong); }
-.other-answer { max-width: 30rem; }
+.other-answer { max-width: 40rem; }
 .round-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .round-actions .hint { flex: 1 1 16rem; }
 @media (pointer: coarse) { .composer-hint { display: none; } .send { width: 2.5rem; height: 2.5rem; } }
@@ -822,7 +832,10 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 
 /* The refinement beside its context (REQ-037): the conversation and the draft in the wide column,
    the context in a narrow one on the right that stays in view; stacked above the chat on narrow screens. */
-.refine-body { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 2.5rem; align-items: start; }
+/* Wide windows give the page more room: the chat column up to 56rem, the side column up to 22rem. */
+.content:has(> .refine) { max-width: 84rem; }
+.refine .chat, .refine .chat-bar { max-width: 56rem; }
+.refine-body { display: grid; grid-template-columns: minmax(0, 56rem) minmax(17rem, 22rem); gap: 2.5rem; align-items: start; }
 .refine-main { display: flex; flex-direction: column; gap: inherit; min-width: 0; }
 
 /* Context of a refinement: one hairline row per item, the kind in Slate before the reference in mono,
@@ -837,12 +850,16 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .context-title { color: var(--text); }
 .context-size, .context-hint { color: var(--muted); font-size: var(--text-sm); }
 .context-hint { margin: 0; }
-/* What the agent found in the code before its first question (ADR-0073): two short lists under small labels. */
+/* What the agent found in the code (ADR-0073, ADR-0074): one panel, two rows that fold, the count beside each label. */
+.code-research { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
 .code-research h2 { font-size: var(--text-md); }
-.code-research h3 { margin: 0.75rem 0 0.25rem; color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
-.code-research ul { margin: 0; padding-left: 1.125rem; font-size: var(--text-sm); }
-.code-research li + li { margin-top: 0.25rem; }
-.code-research .context-hint { margin-top: 0.75rem; }
+.research-list { list-style: none; margin: 0; padding: 0; font-size: var(--text-sm); }
+.research-list > li + li { border-top: 1px solid var(--border); }
+.research-list summary { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.875rem; font-weight: 500; cursor: pointer; }
+.research-list summary:hover { background: var(--surface-hover); }
+.research-list .tally { margin-left: auto; padding: 0 0.5rem; font-size: var(--text-xs); }
+.research-list details ul { margin: 0; padding: 0 0.875rem 0.625rem 1.875rem; line-height: 1.35; }
+.research-list details li + li { margin-top: 0.1875rem; }
 .context .remove, .attachment .remove {
   display: inline-flex; align-items: center; justify-content: center;
   width: 2rem; height: 2rem; border: 0; border-radius: var(--radius-sm);

@@ -37,9 +37,12 @@ test('RefinementChat_WhenEnterIsPressed_ShouldSendTheAnswer', async ({ page }) =
   await expect(page.locator('#suggestion')).toBeVisible();
   // The agent read the code before its first question (REQ-002 AC25, ADR-0073).
   const research = page.getByRole('region', { name: 'In the code today' });
-  await expect(research.getByRole('heading', { name: 'Already there' })).toBeVisible();
+  // To change is open, Already there folded with its count (ADR-0074).
+  await expect(research.locator('#research-changes')).toHaveAttribute('open', '');
+  await expect(research.locator('#research-existing')).not.toHaveAttribute('open');
+  await expect(research.locator('#research-existing summary')).toHaveText(/Already there\s*\d+/);
+  await research.locator('#research-existing summary').click();
   await expect(research).toContainText('NaN');
-  await expect(research.getByRole('heading', { name: 'To change' })).toBeVisible();
 
   await page.locator('#answer').fill('Residents see the heating hours per week.');
   await page.locator('#answer').press('Enter');
