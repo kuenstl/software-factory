@@ -19,7 +19,7 @@ cd ui && npm run dev                                          # Svelte UI on htt
 cd ui && npm run build                                        # into src/Factory.Web/wwwroot/ui, served at /
 cd desktop && npm ci && npm run build                         # desktop app: backend as sidecar, then the installers (ADR-0038)
 cd desktop/src-tauri && cargo test                            # the desktop app's Rust tests (after the backend step)
-node tools/docs/docs.mjs generate                             # ADR and requirement indexes into docs/generated/, not committed (ADR-0071); `new adr "Title"`, `new req "Title"` take the next number; `renumber` after main took yours
+node tools/docs/docs.mjs generate                             # ADR and requirement indexes into docs/generated/, not committed (ADR-0071); `new adr "Title"`, `new req "Title"` give a random ID such as ADR-k7q2 (ADR-4gnq), never number one by hand; `renumber` if `check` complains
 dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Persistence   # after model changes
 ```
 

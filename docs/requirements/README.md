@@ -21,9 +21,11 @@ a requirement may not add behaviour that is not in it without a recorded decisio
 - A requirement's status, milestone and traceability (`Gherkin`, `Tests`,
   `Implementation`) are written in its file only. The index and the functional
   traceability table are generated into `docs/generated/` and not committed:
-  `node tools/docs/docs.mjs generate` (`new req "Title"` creates a requirement under the next
-  free number; ADR-0061, ADR-0071). `DocumentationTests` and `docs.mjs check` fail when a
-  number is used twice; `docs.mjs renumber` moves your new ones after main's.
+  `node tools/docs/docs.mjs generate` (ADR-0061, ADR-0071).
+- New requirements get a random ID from `node tools/docs/docs.mjs new req "Title"`, such as
+  `REQ-m4x9`, so parallel branches never clash; REQ-001 to REQ-040 keep their numbers
+  (ADR-4gnq). `DocumentationTests` and `docs.mjs check` fail on an ID used twice or a new
+  number; `docs.mjs renumber` gives such files fresh IDs.
 - Gherkin features under `tests/Factory.Tests/Acceptance/Features/` carry the
   tag `@REQ-###` of the requirement they verify.
 - Open questions are written into the requirement, never guessed away.
