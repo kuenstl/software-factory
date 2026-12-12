@@ -690,7 +690,8 @@ public sealed class RefinementService(
     }
     catch (Exception e) when (!ct.IsCancellationRequested)
     {
-      logger.LogWarning(e, "The refinement agent could not read the code for {Subject}", Subject(refinement));
+      // The id, not the ticket key: text from the tracker or the developer never goes into the log.
+      logger.LogWarning(e, "The refinement agent could not read the code for refinement {Id}", refinement.Id);
       answers.Existing = [];
       answers.Changes = [];
       answers.ResearchFailed = true;
