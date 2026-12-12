@@ -12,7 +12,8 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const base = (process.env.JIRA_URL ?? "http://localhost:2990/jira").replace(/\/+$/, "");
+let base = process.env.JIRA_URL ?? "http://localhost:2990/jira";
+while (base.endsWith("/")) base = base.slice(0, -1);
 const admin = { name: process.env.JIRA_USER ?? "admin", password: process.env.JIRA_PASSWORD ?? "admin" };
 const out = join(dirname(fileURLToPath(import.meta.url)), "../../tests/Factory.Tests/Connectors/Recorded/jira");
 const project = "ACME";
@@ -73,10 +74,11 @@ const remove = async (key) => expect(await call(admin, "DELETE", `/rest/api/2/is
 // Fillers bring the key counter to the keys the tests use.
 async function fillTo(nextKey) {
   const keys = [];
-  while (lastKey + 1 < nextKey) {
-    const updates = Array.from({ length: Math.min(50, nextKey - lastKey - 1) }, () => ({ fields: { project: { key: project }, summary: "filler", issuetype: { name: "Task" } } }));
+  for (let missing = nextKey - lastKey - 1; missing > 0; missing -= 50) {
+    const updates = Array.from({ length: Math.min(50, missing) }, () => ({ fields: { project: { key: project }, summary: "filler", issuetype: { name: "Task" } } }));
     keys.push(...expect(await call(admin, "POST", "/rest/api/2/issue/bulk", { issueUpdates: updates }), "create fillers", 201).issues.map((i) => counted(i.key)));
   }
+  if (lastKey + 1 !== nextKey) throw new Error(`the next key is ${project}-${lastKey + 1}, not ${project}-${nextKey}`);
   return keys;
 }
 
