@@ -127,7 +127,7 @@ public sealed partial class JiraClient(HttpClient http, JiraOptions options) : I
 
   public IReadOnlyList<string> FeatureIssueTypes => options.FeatureTypes();
 
-  public string? StatusFor(WorkflowStep step) => (step switch
+  public string? StatusFor(WorkflowStep workflowStep) => (workflowStep switch
   {
     WorkflowStep.SpecApproved => options.Workflow.SpecApproved,
     WorkflowStep.RunStarted => options.Workflow.RunStarted,

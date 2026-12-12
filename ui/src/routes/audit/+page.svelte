@@ -19,16 +19,16 @@
   <p class="empty">No entries yet.</p>
 {:else}
   <div class="table-wrap">
-    <table class="table stack" id="audit">
-      <thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+    <table class="table stack audit" id="audit">
+      <colgroup><col class="when-col" /><col class="actor-col" /><col class="action-col" /><col /></colgroup>
+      <thead><tr><th>When (UTC)</th><th>Who</th><th>Action and target</th><th>Details</th></tr></thead>
       <tbody>
         {#each entries as entry (entry.id)}
           <tr>
             <td class="when">{utcMinute(entry.at)}</td>
-            <td data-label="Who">{entry.actor}</td>
-            <td><code>{entry.action}</code></td>
-            <td data-label="On">{entry.target}</td>
-            <td>{entry.details}</td>
+            <td class="actor" data-label="Who">{entry.actor}</td>
+            <td class="action"><code>{entry.action}</code> <span class="target">{entry.target}</span></td>
+            <td class="details">{entry.details}</td>
           </tr>
         {/each}
       </tbody>

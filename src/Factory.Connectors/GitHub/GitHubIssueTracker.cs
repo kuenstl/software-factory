@@ -101,7 +101,7 @@ public sealed partial class GitHubIssueTracker(HttpClient http, GitHubOptions op
   public IReadOnlyList<string> FeatureIssueTypes => [];
 
   /// <summary>None: GitHub issues are open or closed, and the factory moves nothing (REQ-jby9, out of scope).</summary>
-  public string? StatusFor(WorkflowStep step) => null;
+  public string? StatusFor(WorkflowStep workflowStep) => null;
 
   public Task TransitionAsync(string issueKey, string status, CancellationToken ct = default) =>
     throw new NotSupportedException("GitHub Issues has no workflow the factory moves issues in");

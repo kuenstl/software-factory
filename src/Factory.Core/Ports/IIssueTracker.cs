@@ -34,10 +34,10 @@ public interface IIssueTracker
   IReadOnlyList<string> FeatureIssueTypes { get; }
 
   /// <summary>
-  /// The status the team's workflow moves an issue to at <paramref name="step"/> (REQ-jby9 AC6), or
+  /// The status the team's workflow moves an issue to at <paramref name="workflowStep"/> (REQ-jby9 AC6), or
   /// <c>null</c> when the factory moves nothing then.
   /// </summary>
-  string? StatusFor(WorkflowStep step);
+  string? StatusFor(WorkflowStep workflowStep);
 
   /// <summary>
   /// Outbound write: moves the issue to <paramref name="status"/> by the workflow transition that leads
