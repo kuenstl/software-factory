@@ -79,7 +79,7 @@ spacing:
   md: "12px"
   lg: "16px"
   section: "32px"
-  page-top: "40px"
+  page-top: "20px"
 components:
   button:
     backgroundColor: "{colors.surface}"
@@ -226,13 +226,13 @@ A grey-green neutral family with a single deep green accent and a single red for
 
 ## Layout
 
-A two-column shell: a sticky 15rem sidebar (brand, Needs you, a "Workflow" group with the four stages, a "Factory" group with Metrics, Health & settings, Audit log and Getting started, then a foot with the Demo mode card and one line with the signed-in user and the live state) beside one working column capped at 72rem (the review board takes the full width, ADR-28zk). The column pads 40px at the top, clamp(16px, 4vw, 48px) at the sides and 64px at the bottom, and stacks its blocks 32px apart; within a section, heading and panel sit 14px apart. Every page opens with the same head: headline (plus tally) and a one-line lead.
+A two-column shell: a sticky 15rem sidebar (brand, Needs you, a "Workflow" group with the four stages, a "Factory" group with Metrics, Health & settings, Audit log and Getting started, then a foot with the Demo mode card and one line with the signed-in user and the live state) beside one working column capped at 72rem (the review board takes the full width, ADR-28zk). The column pads 20px at the top (`--page-top`, ADR-64v9), clamp(16px, 4vw, 48px) at the sides and 64px at the bottom, and stacks its blocks 32px apart; within a section, heading and panel sit 14px apart. Every page opens with the same head: headline (plus tally) and a one-line lead.
 
 Spacing runs on a 4px base, mostly 8 / 12 / 16 with 32 between sections. Rows in panels pad 14px vertically and 16-18px horizontally; table cells pad 12px by 16px with 18px at the outer edges so content lines up with the inbox. Cells are top-aligned so wrapped text reads from the first line; a button in a cell overhangs the cell padding by 6px above and below, so it centres on that first line and does not make the row taller.
 
-In the desktop app the window has no system title bar (REQ-017 AC10): a 36px bar above the shell continues the sidebar's tint and the canvas to the window's top edge, with no title and three 46px-wide icon buttons at the right (Lucide minus, square or copy for Restore, x; 16px, stroke 1.5, Slate, Row Hover on hover). Close turns #c42b1c with a white x on hover, as Windows does. The bar drags the window. Under it the sidebar pads 18px at the top, so the brand starts 24px under the bar, level with the column's headline (24px); at 860px and below the top bar pads 4px. In a browser there is no bar.
+In the desktop app the window has no system title bar (REQ-017 AC10): a 36px bar above the shell continues the sidebar's tint and the canvas to the window's top edge, with no title and three 46px-wide icon buttons at the right (Lucide minus, square or copy for Restore, x; 16px, stroke 1.5, Slate, Row Hover on hover). Close turns #c42b1c with a white x on hover, as Windows does. The bar drags the window. Under it the column pads 8px at the top and the sidebar 4px, so the brand starts just under the bar, level with the breadcrumb (ADR-64v9); at 860px and below the top bar pads 4px. In a browser there is no bar.
 
-At 860px and below the sidebar becomes a sticky top bar: brand and the Demo card, folded into a pill ("Demo mode" and, in the desktop app, "Switch to real mode →"), on one line, the nav as a horizontally scrolling row of 40px pills that fades out at the right edge, group labels, the card's note, user name and live state hidden. The column pads 24px top and 16px sides (respecting safe-area insets) and stacks 24px apart. Inbox rows put the action under the text; tables marked as stacking become one block per row, key on the left and labelled values beneath.
+At 860px and below the sidebar becomes a sticky top bar: brand and the Demo card, folded into a pill ("Demo mode" and, in the desktop app, "Switch to real mode →"), on one line, the nav as a horizontally scrolling row of 40px pills that fades out at the right edge, group labels, the card's note, user name and live state hidden. The column pads 16px top and 16px sides (respecting safe-area insets) and stacks 24px apart. Inbox rows put the action under the text; tables marked as stacking become one block per row, key on the left and labelled values beneath.
 
 ## Elevation & Depth
 
@@ -286,7 +286,7 @@ Every part that folds is a native `<details>`; its summary starts with a 16px Lu
 - **Mobile:** a horizontally scrolling row of 40px items under the brand, group labels hidden.
 
 ### Breadcrumb
-A page below a list page (a ticket's refinement, a new feature, a plan, a run) opens with a breadcrumb above its title (REQ-020 AC8): the list's name as the navigation names it, as a link in Accent Text without an underline until hover, a Faint Slate "›", then the page itself in Slate ("Plan › ACME-101"), all 14px/500. It is the way back; the sidebar's active item still marks the section. In the refinement chat it sits in the sticky head.
+A page below a list page (a ticket's refinement, a new feature, a plan, a run) opens with a breadcrumb above its title (REQ-020 AC8): the list's name as the navigation names it, as a link in Accent Text without an underline until hover, a Faint Slate "›", then the page itself in Slate ("Plan › ACME-101"), all 14px/500. It is the way back; the sidebar's active item still marks the section. In the refinement chat it sits in the sticky head, which never moves while the chat scrolls.
 
 ### Tables
 Plain data in a panel. Header band in Row Hover at 14px/500 Slate; cells 16px with 1px hairline row dividers; tabular figures; numbers right-aligned. Keys and times in mono. Rows tint on hover except in key-value tables, whose row headers are 12rem Slate labels.
