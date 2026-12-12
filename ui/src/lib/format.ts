@@ -256,6 +256,33 @@ export function checkResultText(outcome: ScenarioCheckOutcome, refactoring: bool
   }
 }
 
+/** The ready check met by running the check against today's code (REQ-002 AC22, ADR-k99k); the approval bar offers the check for it. */
+export const SCENARIOS_CHECKED = "The hidden scenarios are checked against today's code";
+
+/** The ready checks the check against today's code decides (ScenarioChecks in Core). */
+const SCENARIO_CHECK_LABELS = [
+  SCENARIOS_CHECKED,
+  'Every hidden scenario step has a binding',
+  "A hidden scenario fails on today's code",
+  "Every hidden scenario passes on today's code"
+];
+
+/**
+ * Where in the draft a ready check that is not met is put right, as the id of its section; null where the
+ * draft has no section for it (REQ-002 AC30): the approval bar links there.
+ */
+export function readyCheckTarget(label: string): string | null {
+  if (SCENARIO_CHECK_LABELS.includes(label)) {
+    return 'scenario-check';
+  }
+
+  if (label === 'Every open question is answered') {
+    return 'open-questions';
+  }
+
+  return label.startsWith('Every rule ') ? 'rules' : null;
+}
+
 /** When the agent read the code and what it means for its questions, in words (REQ-002 AC25, ADR-0073). */
 export function researchNote(research: CodeResearch): string {
   const listed = research.existing.length > 0 || research.changes.length > 0;

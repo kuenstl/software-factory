@@ -15,7 +15,7 @@
   import TicketText from '#lib/components/TicketText.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import IssueKey from '#lib/components/IssueKey.svelte';
-  import { checkResultText, refinementLabel, researchNote, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
+  import { checkResultText, readyCheckTarget, refinementLabel, SCENARIOS_CHECKED, researchNote, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import {
     type Choice,
     type RoundPick,
@@ -616,11 +616,19 @@
     return turns === 1 ? '1 turn' : `${turns} turns`;
   }
 
+  /** The first ready check not met; the approval bar names it and leads to where it is put right (REQ-002 AC30). */
+  const missing = $derived(refinement?.definitionOfReady.find((c) => !c.met) ?? null);
+  /** Approval needs a check against today's code that is not there yet: the approval bar runs it (REQ-002 AC22, ADR-k99k). */
+  const checkDue = $derived(refinement?.definitionOfReady.some((c) => !c.met && c.label === SCENARIOS_CHECKED) ?? false);
+  /** The section of the draft that puts the missing check right; the approval bar links there, unless its own button does it. */
+  const missingTarget = $derived(missing === null || missing.label === SCENARIOS_CHECKED ? null : readyCheckTarget(missing.label));
+  /** A checked hidden scenario has a step without a binding: the draft says what to do about it (ADR-0081). */
+  const unbound = $derived(refinement?.scenarioCheck?.outcomes.filter((o) => o.result === 'unbound') ?? []);
+
   /** What the approval bar says about the Definition of Ready (REQ-002 AC30). */
   const readiness = $derived.by(() => {
     const checks = refinement?.definitionOfReady ?? [];
     const met = checks.filter((c) => c.met).length;
-    const missing = checks.find((c) => !c.met);
     return missing ? `${met} of ${checks.length} checks met. Not yet: ${missing.label}` : `Ready to approve: ${met} of ${checks.length} checks met`;
   });
 
@@ -1192,11 +1200,31 @@
               <ul>
                 {#each check.outcomes as outcome, i (i)}
                   <li>
-                    <span class="state" class:filled={outcome.result === 'fails' || outcome.result === 'passes'}>{outcome.scenario}</span>
+                    <span class="state" class:filled={outcome.result === 'fails' || outcome.result === 'passes'} class:bad={outcome.result === 'unbound'}>{outcome.scenario}</span>
                     <span class="detail">{checkResultText(outcome, refactoring)}</span>
+                    {#if outcome.result === 'unbound' && outcome.message}
+                      <span class="check-message">{outcome.message}</span>
+                    {/if}
                   </li>
                 {/each}
               </ul>
+              {#if check.current && unbound.length > 0}
+                <!-- What to do about a step without a binding, so the draft does not end in a check that is just red (ADR-0081). -->
+                <div class="unbound-help" id="unbound-help">
+                  <p>
+                    <strong>A step without a binding checks nothing:</strong> after the run its scenario fails whatever the agent changed, so the draft cannot be approved yet. Do one of these,
+                    then check again:
+                  </p>
+                  <ul>
+                    <li>
+                      <strong>Add the step definition</strong> to the repository's Reqnroll steps on the base branch. When it calls code this change adds, add that code as a
+                      stub that builds: the scenario then fails today, as it should.
+                    </li>
+                    <li><strong>Show the example</strong> instead: clear its Hidden box under Rules and scenarios. The agent sees it, and it is no longer checked after the run.</li>
+                    <li><strong>Send the draft back</strong> and ask for the examples in the words the step definitions already know.</li>
+                  </ul>
+                </div>
+              {/if}
             {:else}
               <p class="hint">Approval needs this check. It runs the hidden scenarios on a clean copy of today's code and takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
             {/if}
@@ -1232,7 +1260,9 @@
           <!-- Stays at the bottom of the window while the draft scrolls, where the answer box was (REQ-002 AC30, ADR-0083). -->
           <div class="approval-bar" id="approval-bar">
             <p class="approval-summary" id="approval-summary">
-              <span class="approval-ready" class:met={ready}>{readiness}</span>
+              <span class="approval-ready" class:met={ready}
+                >{readiness}{#if missingTarget}{' '}<a class="approval-goto" id="approval-goto" href="#{missingTarget}">Show me</a>{/if}</span
+              >
               <span class="approval-writes">{approvalWrites}</span>
             </p>
             {#if problem}
@@ -1248,7 +1278,19 @@
               {/if}
             </div>
             <div class="actions">
-              <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve} aria-describedby="approval-summary"
+              {#if checkDue}
+                <!-- The step in front of approval, where the eye already is (REQ-002 AC22, ADR-k99k). -->
+                <button
+                  class="button primary"
+                  id="check-scenarios-bar"
+                  type="button"
+                  title="Runs the hidden scenarios on a clean copy of today's code; it takes as long as the tests"
+                  disabled={busy}
+                  onclick={checkScenarios}
+                  >{checking ? 'Running the hidden scenarios…' : "Check against today's code"}</button
+                >
+              {/if}
+              <button class="button {checkDue ? 'quiet' : 'primary'}" id="approve" disabled={!ready || busy} onclick={approve} aria-describedby="approval-summary"
                 >{approving ? 'Approving…' : newFeature ? `Approve and create in ${tracker}` : `Approve and write to ${tracker}`}</button
               >
               <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>

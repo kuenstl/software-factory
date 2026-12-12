@@ -233,16 +233,16 @@ code {
 .shell {
   /* The desktop app's title bar (REQ-017 AC10) sits above the shell; elsewhere it is 0. */
   --titlebar: 0px;
+  /* The space above the page's head, and above the brand in the sidebar: kept small, the head starts near the top. */
+  --page-top: 1.25rem;
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
 }
 
-.shell.framed { --titlebar: 2.25rem; padding-top: var(--titlebar); }
+.shell.framed { --titlebar: 2.25rem; --page-top: 0.5rem; padding-top: var(--titlebar); }
+/* The bar above already leaves room: the brand and the breadcrumb start just under it, level with each other. */
 .shell.framed .sidebar { padding-top: 0.25rem; }
-/* Beside the column, the brand starts 24px under the bar, level with the page's headline. */
-@media (min-width: 861px) { .shell.framed .sidebar { padding-top: 1.125rem; } }
-.shell.framed .content { padding-top: 1.5rem; }
 
 /* The title bar continues the sidebar and the canvas to the window's top edge: no title, only the
    window's three buttons at the right; dragging it moves the window. */
@@ -285,7 +285,7 @@ code {
   top: var(--titlebar);
   height: calc(100vh - var(--titlebar));
   overflow-y: auto;
-  padding: 1rem 0.75rem;
+  padding: calc(var(--page-top) - 0.5rem) 0.75rem 1rem;
 }
 
 .brand {
@@ -423,7 +423,7 @@ code {
 
 .content {
   max-width: 72rem;
-  padding: 2.5rem clamp(1rem, 4vw, 3rem) 4rem;
+  padding: var(--page-top) clamp(1rem, 4vw, 3rem) 4rem;
   display: flex;
   flex-direction: column;
   gap: 2rem;
@@ -858,8 +858,8 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .refine, .chat-head { display: flex; flex-direction: column; gap: inherit; }
 
 /* While the agent asks (REQ-002 AC13) the chat fills the window: the column scrolls on its own
-   beside the sidebar, the head (title, lead, steps) sticks to its top over a canvas fade, and the
-   answer box sits at its bottom however short the conversation is. */
+   beside the sidebar, the head (title, lead, steps) sticks to its top over a canvas fade without
+   moving when the chat scrolls, and the answer box sits at its bottom however short the conversation is. */
 .shell:has(.chat-page) { height: 100vh; height: 100dvh; min-height: 0; }
 .shell:has(.chat-page) .main { position: relative; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .content:has(> .chat-page) { flex: 1 0 auto; padding-top: 0; padding-bottom: 0; }
@@ -870,9 +870,9 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .chat-page .context { max-height: calc(100dvh - var(--titlebar) - var(--chat-head-height, 12rem) - 1.5rem); overflow-y: auto; overscroll-behavior: contain; }
 .chat-page .chat-head {
   position: sticky;
-  top: -1.5rem;
+  top: 0;
   z-index: 2;
-  padding: 2.5rem 0 1.5rem;
+  padding: var(--page-top) 0 1.5rem;
   margin-bottom: -1.5rem;
   background: linear-gradient(to top, transparent, var(--canvas) 1.5rem);
 }
@@ -1204,6 +1204,7 @@ details.checks-fold[open] > summary { border-bottom: 1px solid var(--border); }
 .approval-ready { color: var(--muted); font-weight: 500; }
 .approval-ready.met { color: var(--accent-text); }
 .approval-writes { color: var(--muted); font-size: var(--text-sm); }
+.approval-goto { margin-left: 0.25rem; font-weight: 500; white-space: nowrap; }
 /* A field the keyboard moves to never hides behind the approval bar (ADR-b25v). */
 html:has(.approval-bar) { scroll-padding-bottom: 7rem; }
 .approval-progress progress { flex: 1 1 8rem; max-width: 14rem; height: 0.5rem; accent-color: var(--accent); }
@@ -1324,7 +1325,8 @@ input, textarea { caret-color: var(--accent-text); }
   .nav-group { display: none; }
   .nav a { flex-shrink: 0; white-space: nowrap; min-height: 2.5rem; }
   .nav a > span:not(.count, .stage) { flex: none; }
-  .content { padding: 1.5rem max(16px, env(safe-area-inset-left, 0px)) 3rem; gap: 1.5rem; }
+  .shell { --page-top: 1rem; }
+  .content { padding: var(--page-top) max(16px, env(safe-area-inset-left, 0px)) 3rem; gap: 1.5rem; }
 
   .inbox li { grid-template-columns: 1.75rem minmax(0, 1fr); align-items: start; padding: 0.875rem 1rem; }
   .inbox .what { flex-direction: column; gap: 0.125rem; }
@@ -1579,4 +1581,11 @@ ol.run-list li::before { content: counter(step) ". "; color: var(--muted); font-
 .scenario-check h3 { margin: 0; }
 .scenario-check ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.375rem; }
 .scenario-check li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: baseline; }
+.scenario-check .check-message { flex: 1 0 100%; color: var(--muted); font-family: var(--font-mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+/* What to do about a step without a binding (ADR-0081): a quiet block under the list, before the button that checks again. */
+.unbound-help { align-self: stretch; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); color: var(--muted); }
+.unbound-help p { margin: 0 0 0.375rem; }
+.unbound-help strong { color: var(--text); font-weight: 600; }
+.scenario-check .unbound-help ul { list-style: disc; padding-left: 1.25rem; gap: 0.25rem; }
+.scenario-check .unbound-help li { display: list-item; }
 .scenario-check .refactoring { display: inline-flex; align-items: center; gap: 0.375rem; cursor: pointer; }
