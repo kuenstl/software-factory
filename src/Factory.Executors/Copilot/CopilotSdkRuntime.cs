@@ -30,7 +30,7 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
       // the orchestrator's secrets stay behind (QUAL-001; CopilotClientOptions.Environment, SDK 1.0.34).
       Environment = ChildEnvironment.Current(),
     });
-    await client.StartAsync();
+    await client.StartAsync(ct);
 
     await using var session = await client.CreateSessionAsync(new SessionConfig
     {
@@ -47,7 +47,7 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
           return Task.FromResult<PreToolUseHookOutput?>(new PreToolUseHookOutput { PermissionDecision = "ask" });
         },
       },
-    });
+    }, ct);
 
     var idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     using var subscription = session.On<SessionEvent>(evt =>
@@ -71,14 +71,14 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
       }
     });
 
-    await session.SendAsync(new MessageOptions { Prompt = request.Prompt });
+    await session.SendAsync(new MessageOptions { Prompt = request.Prompt }, ct);
     try
     {
       await idle.Task.WaitAsync(ct);
     }
     catch (OperationCanceledException)
     {
-      await session.AbortAsync();
+      await session.AbortAsync(CancellationToken.None);
       throw;
     }
   }

@@ -245,7 +245,7 @@ public static partial class RefinementContext
     text.Append("\nComments:\n");
     foreach (var comment in comments)
     {
-      text.Append("\n").Append(comment.Author).Append(", ").Append(comment.Created.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(":\n");
+      text.Append('\n').Append(comment.Author).Append(", ").Append(comment.Created.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(":\n");
       text.Append(comment.Body.Trim()).Append('\n');
     }
   }

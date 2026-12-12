@@ -47,7 +47,7 @@ public sealed partial class DemoStepWriter : IStepWriter
     for (var i = 0; i < wanted.Count; i++)
     {
       var step = wanted[i];
-      methods.Append($"""
+      methods.Append(CultureInfo.InvariantCulture, $"""
 
             [StepDefinition(@"^{Regex.Escape(step.Text).Replace("\"", "\"\"", StringComparison.Ordinal)}$")]
             public void Step{i + 1}()

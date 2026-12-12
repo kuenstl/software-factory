@@ -65,7 +65,7 @@ public static partial class EarsRequirement
 
     // A condition needs words between its keyword and the system ("When X, the system"); a ubiquitous rule needs a system.
     var minimum = pattern == EarsPattern.Ubiquitous ? 1 : 4;
-    return pattern is { } found && Words().Matches(before).Count >= minimum ? new EarsRule(found, text) : null;
+    return pattern is { } found && Words().Count(before) >= minimum ? new EarsRule(found, text) : null;
   }
 
   /// <summary>Parses "&lt;name&gt;: &lt;EARS sentence&gt;"; <c>null</c> when the name or the sentence is missing or not EARS.</summary>

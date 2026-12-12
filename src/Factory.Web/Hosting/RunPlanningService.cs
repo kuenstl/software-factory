@@ -1,3 +1,4 @@
+using System.Globalization;
 using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Configuration;
@@ -58,7 +59,7 @@ public sealed class RunPlanningService(
     await db.SaveChangesAsync(ct);
     foreach (var run in outcome.Runs)
     {
-      await audit.RecordAsync(request.PlannedBy, "run.plan", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}, plan {run.PlanId?.ToString() ?? "none"}, night of {run.Night:yyyy-MM-dd}", ct);
+      await audit.RecordAsync(request.PlannedBy, "run.plan", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}, plan {run.PlanId?.ToString(CultureInfo.InvariantCulture) ?? "none"}, night of {run.Night:yyyy-MM-dd}", ct);
     }
 
     return outcome;
