@@ -628,7 +628,7 @@ public sealed class NightRunner(
       text.AppendLine().AppendLine("### Changes");
       foreach (var note in result.ChangeNotes)
       {
-        text.AppendLine($"- `{note.Path}`: {note.Why.ReplaceLineEndings(" ")}");
+        text.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"- `{note.Path}`: {note.Why.ReplaceLineEndings(" ")}");
       }
     }
 
