@@ -35,6 +35,16 @@ Decisions and gaps:
 - The search is `project = "KEY" ORDER BY key ASC`; the key must match
   `^[A-Z][A-Z0-9_]*$`, so nothing can be injected into the JQL.
 
+## Sandbox seeding (`tools/jira-sandbox/seed.mjs`, ADR-jch7)
+
+Verified in the 11.2.1 spec: `POST /rest/api/2/issuetype` (`name`, `description`, `type`; adds the type to
+the default scheme), `POST /rest/api/2/field` (createCustomField: `name`, `description`, `type`,
+`searcherKey`; 201), `POST /rest/api/2/screens/addToDefault/{fieldId}` (204), `POST /rest/api/2/project`
+(`key`, `name`, `projectTypeKey`, `projectTemplateKey`, `lead`; 201). **UNVERIFIED:** the custom field type
+key `…customfieldtypes:textarea` with searcher `…:textsearcher` (not in the spec), `POST /rest/pat/latest/tokens`
+(`name`, `expirationDuration` in days; response `rawToken`). No REST resource creates a workflow or a field
+configuration, so the script leaves those to the admin UI.
+
 ## Jira PAT expiry
 
 Not read from Jira: `/rest/pat/latest/tokens` lists the user's tokens but does not say which one a
