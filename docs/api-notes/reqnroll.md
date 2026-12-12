@@ -38,3 +38,14 @@ by running it in a copy of the demo repository on 2026-12-12.
 - `ReqnrollScenarioRunner` relies on these. A result it cannot map counts as "no result", never as
   passed; a repository that sets `missingOrPendingStepsOutcome` to `Ignore` gets skipped tests, which
   do not pass either.
+
+## The factory's generated test project (ADR-phw6)
+
+When `Factory:Scenarios:Project` does not reference Reqnroll, `AcceptanceSuiteWriter` generates
+`<FactoryProject>/<Name>.csproj` with the same packages and versions as the demo repository
+(`samples/demo-repo/Directory.Packages.props`, built and run there): `Microsoft.NET.Test.Sdk`
+18.12.0, `xunit` 2.9.3, `xunit.runner.visualstudio` 3.1.5, `Reqnroll.xUnit` 3.3.4. It sets
+`ManagePackageVersionsCentrally` to `false` for itself, so the `Version` attributes build in a
+repository with `Directory.Packages.props` (NuGet's documented per-project opt-out of central
+package management; checked by building the generated project inside a copy of the demo
+repository, which uses central package management, on 2026-12-12).

@@ -28,7 +28,7 @@ public sealed class ReviewBoardSteps(DemoContext demo)
   public async Task ThenTheReviewListsHunks(string version, int count, string tiers)
   {
     var review = (await EntryAsync(version)).Review!;
-    Assert.Equal(count, review.Hunks.Count);
+    Assert.True(count == review.Hunks.Count, string.Join("; ", review.Hunks.Select(h => $"{h.FilePath} {h.Tier} {h.TierSource}")));
     Assert.Equal(tiers.Replace(" and ", ", ").Split(", "), review.Hunks.Select(h => h.Tier.ToString().ToLowerInvariant()));
   }
 

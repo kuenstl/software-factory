@@ -34,7 +34,7 @@ public sealed class ReqnrollScenarioRunnerTests : IAsyncLifetime
   [Fact]
   public async Task RunAsync_WhenOneRuleIsAlreadyTrueToday_ShouldPassItAndFailTheOthers()
   {
-    var outcomes = await new GitScenarioBaseline(Runner()).RunAsync(_source.Path, _source.BaseCommit, GitVerifierTests.Hidden("ACME-101"), Path.Combine(_work.Path, "check"));
+    var outcomes = await new GitScenarioBaseline(Runner()).RunAsync(_source.Path, _source.BaseCommit, AcceptanceSuite.Of(GitVerifierTests.Hidden("ACME-101")), Path.Combine(_work.Path, "check"));
 
     Assert.Equal(3, outcomes.Count);
     Assert.Contains("by-day", Assert.Single(outcomes, o => o.Ran && o.Passed).Feature);
@@ -148,5 +148,95 @@ public sealed class ReqnrollScenarioRunnerTests : IAsyncLifetime
 
     Assert.Equal(("no result", false), (outcomes[0].Message, outcomes[0].Ran));
     Assert.Equal(("Assert.Equal() Failure", true, false), (outcomes[1].Message, outcomes[1].Ran, outcomes[1].Passed));
+  }
+
+  // REQ-qj87 AC2, AC3, AC6 (ADR-phw6): the factory's generated steps and project.
+  private const string BoostSteps = """
+    using Reqnroll;
+
+    namespace Acme.Thermostat.Tests.Steps.Generated;
+
+    [Binding]
+    public sealed class ACME1Steps
+    {
+        [StepDefinition(@"^Boost is pressed$")]
+        public void BoostIsPressed() { }
+    }
+    """;
+
+  private static FeatureFile[] BoostFeature() =>
+    [GitVerifierTests.Feature("ACME-1", "Boost", "Given a target of 20 °C, when Boost is pressed, then the effective target is 20 °C")];
+
+  [Fact]
+  public async Task RunAsync_WhenTheSuiteHasGeneratedSteps_ShouldBindItsStepsWithThem()
+  {
+    var suite = new AcceptanceSuite(BoostFeature(), [new GeneratedFile { Path = $"{Steps}/Generated/ACME1Steps.cs", Content = BoostSteps }]);
+
+    var outcome = Assert.Single(await Runner().RunAsync(await CheckoutAsync(), suite));
+
+    Assert.True(outcome.Ran && outcome.Passed, outcome.Message);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenThePatchPutAFileWhereAGeneratedStepGoes_ShouldUseTheStoredSteps()
+  {
+    var checkout = await CheckoutAsync();
+    var path = Path.Combine(checkout, Steps, "Generated", "ACME1Steps.cs");
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    await File.WriteAllTextAsync(path, BoostSteps.Replace("public void BoostIsPressed() { }", "public void BoostIsPressed() { }\n    [StepDefinition(@\"^the effective target is 99 °C$\")]\n    public void Anything() { }", StringComparison.Ordinal));
+    FeatureFile[] hidden = [GitVerifierTests.Feature("ACME-1", "Boost", "Given a target of 20 °C, when Boost is pressed, then the effective target is 99 °C")];
+
+    var outcome = Assert.Single(await Runner().RunAsync(checkout, new AcceptanceSuite(hidden, [new GeneratedFile { Path = $"{Steps}/Generated/ACME1Steps.cs", Content = BoostSteps }])));
+
+    Assert.True(outcome.Ran && !outcome.Passed, outcome.Message);
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenTheBuildFailsOnlyForTheCodeSeam_ShouldMarkEveryScenarioAsNeedingIt()
+  {
+    var steps = BoostSteps.Replace("public void BoostIsPressed() { }", "public void BoostIsPressed() => new Thermostat(20.0).PressBoost();", StringComparison.Ordinal);
+    var suite = new AcceptanceSuite(BoostFeature(), [new GeneratedFile { Path = $"{Steps}/Generated/ACME1Steps.cs", Content = steps }], SeamMembers: ["PressBoost"]);
+
+    var outcome = Assert.Single(await Runner().RunAsync(await CheckoutAsync(), suite));
+
+    Assert.Equal((false, false, true, "needs the code seam: PressBoost"), (outcome.Ran, outcome.Unbound, outcome.NeedsSeam, outcome.Message));
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenTheRepositoryHasNoReqnrollProject_ShouldRunInTheGeneratedProject()
+  {
+    const string Project = "tests/Acceptance";
+    var csproj = AcceptanceSuiteWriter.ProjectFile(AcceptanceSuiteWriter.Relative(Project, "src/Acme.Thermostat/Acme.Thermostat.csproj"), "net10.0");
+    var steps = """
+      using Acme.Thermostat;
+      using Reqnroll;
+
+      namespace Acceptance.Steps.Generated;
+
+      [Binding]
+      public sealed class ACME1Steps
+      {
+          private Thermostat _thermostat = new(20.0);
+          private TimeOnly _time = new(12, 0);
+
+          [StepDefinition(@"^a target of 20 °C$")]
+          public void ATarget() => _thermostat = new Thermostat(20.0);
+
+          [StepDefinition(@"^it is 23:00$")]
+          public void Night() => _time = new TimeOnly(23, 0);
+
+          [StepDefinition(@"^the effective target is 17 °C$")]
+          public void Lowered() => Assert.Equal(17.0, _thermostat.EffectiveTarget(_time));
+      }
+      """;
+    var suite = new AcceptanceSuite(
+      [GitVerifierTests.Feature("ACME-1", "Night", "Given a target of 20 °C, when it is 23:00, then the effective target is 17 °C")],
+      [new GeneratedFile { Path = $"{Project}/Acceptance.csproj", Content = csproj }, new GeneratedFile { Path = $"{Project}/Steps/Generated/ACME1Steps.cs", Content = steps }],
+      Project);
+
+    var outcome = Assert.Single(await Runner("tests/Missing/Steps").RunAsync(await CheckoutAsync(), suite));
+
+    // The demo thermostat has no night mode yet: the scenario ran in the factory's project and fails today.
+    Assert.True(outcome.Ran && !outcome.Passed && !outcome.Unbound, outcome.Message);
   }
 }

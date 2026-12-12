@@ -24,7 +24,8 @@ Feature: Bug-fix runs
     Then the run failed, categorised "spec", because "the bug is not reproduced"
     And Bitbucket has no pull request
 
-  Scenario: A scenario with an unbound step does not reproduce the bug
+  # REQ-qj87 AC6: the factory writes the new steps; they need the code seam, which the canned fix does not add.
+  Scenario: A scenario that needs the code seam reproduces the bug, and a fix without the seam does not fix it
     When I start refining ACME-107
     And I accept every proposal until the examples of the first rule
     And I answer "Given no heating hours are recorded, when the energy screen opens, then the average of the last week is 0 hours\nGiven the history is empty, when the energy screen opens, then the screen shows 0 h"
@@ -34,5 +35,5 @@ Feature: Bug-fix runs
     And I write and approve the plan of ACME-107
     And I start ACME-107 with fix-bug v1
     And the scheduler ticks
-    Then the run failed, categorised "spec", because "1 could not run there"
+    Then the run failed, categorised "prompt", because "2 of 2 reproducing hidden scenarios still fail with the patch"
     And Bitbucket has no pull request

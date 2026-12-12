@@ -130,6 +130,7 @@ public static partial class FactoryServiceCollectionExtensions
     // Paced in the demo, so a run's page shows its progress (REQ-006 AC11).
     services.AddSingleton<IExecutor>(sp => new FakeExecutor(sp.GetRequiredService<IOptions<FactoryOptions>>().Value.DemoRunStepDelay, sp.GetRequiredService<TimeProvider>()));
     services.TryAddSingleton<IRefinementAgent, DemoRefinementAgent>();
+    services.TryAddSingleton<IStepWriter, DemoStepWriter>();
     services.TryAddSingleton<IPlanningAgent, DemoPlanningAgent>();
     services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();
     services.AddSingleton<ISecretProvider>(sp => new DemoSecretProvider(sp.GetRequiredService<SecretStoreProvider>().Store));

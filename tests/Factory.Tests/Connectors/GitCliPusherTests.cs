@@ -163,4 +163,33 @@ public sealed class GitCliPusherTests : IAsyncLifetime
   {
     await Assert.ThrowsAsync<ArgumentException>(() => _pusher.PushAsync(_remote, Token, branch, "main", null, "", "m", CancellationToken.None));
   }
+
+  [Fact]
+  public async Task PushAsync_WhenFilesAreGiven_ShouldAddThemAsASecondCommit()
+  {
+    // REQ-qj87 AC10: the acceptance scenarios follow the agent's commit.
+    var files = new Factory.Core.Ports.FilesCommit("Acceptance scenarios for ACME-101",
+      [new() { Path = "tests/Acceptance/Features/ACME-101/night.feature", Content = "Feature: Night\n" }]);
+
+    var commit = await _pusher.PushAsync(_remote, Token, "factory/ACME-101-1", "main", null, FakeExecutor.LoadPatch("ACME-101")!, "ACME-101 night mode", CancellationToken.None, files);
+
+    var (_, log) = await Git.RunAsync(_remote, "log", "--format=%s", "main..refs/heads/factory/ACME-101-1");
+    var (_, feature) = await Git.RunAsync(_remote, "show", $"{commit}:tests/Acceptance/Features/ACME-101/night.feature");
+    Assert.Equal(["Acceptance scenarios for ACME-101", "ACME-101 night mode"], log.Trim().Split('\n'));
+    Assert.Equal("Feature: Night\n", feature);
+  }
+
+  [Theory]
+  [InlineData("../outside.txt")]
+  [InlineData(".git/hooks/post-commit")]
+  public async Task PushAsync_WhenAFilePathLeavesTheRepository_ShouldPushNothing(string path)
+  {
+    var files = new Factory.Core.Ports.FilesCommit("m", [new() { Path = path, Content = "x" }]);
+
+    await Assert.ThrowsAsync<InvalidOperationException>(() =>
+      _pusher.PushAsync(_remote, Token, "factory/bad", "main", null, FakeExecutor.LoadPatch("ACME-101")!, "m", CancellationToken.None, files));
+
+    var (exitCode, _) = await Git.RunAsync(_remote, "rev-parse", "--verify", "--quiet", "refs/heads/factory/bad");
+    Assert.Equal(1, exitCode);
+  }
 }

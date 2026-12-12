@@ -222,4 +222,24 @@ public class PatchGuardTests
   [Fact]
   public void Check_WhenAFileOnlyContainsAProtectedExtensionInItsName_ShouldNotReject() =>
     Assert.False(PatchGuard.Check(Diff("docs/runsettings.md", ["x"]), RunType(200, "*.runsettings")).Rejected);
+
+  [Fact]
+  public void Check_WhenThePatchChangesAGeneratedStepFile_ShouldReject()
+  {
+    // REQ-qj87 AC9: the agent must not grade itself.
+    var steps = "tests/Acme.Thermostat.Tests/Steps/Generated/ACME101Steps.cs";
+
+    var result = PatchGuard.Check(Diff(steps, ["x"]), RunType(), [steps, "tests/Acceptance/"]);
+
+    Assert.True(result.Rejected);
+    Assert.Contains(result.Findings, f => f.Reason.StartsWith($"changes {steps}, which grades the run", StringComparison.Ordinal));
+  }
+
+  [Fact]
+  public void Check_WhenThePatchChangesAFileInTheGeneratedProject_ShouldReject() =>
+    Assert.True(PatchGuard.Check(Diff("tests/Acceptance/Acceptance.csproj", ["x"]), RunType(), ["tests/Acceptance/"]).Rejected);
+
+  [Fact]
+  public void Check_WhenThePatchKeepsOutOfTheAcceptancePaths_ShouldFindNothing() =>
+    Assert.Empty(PatchGuard.Check(FakeExecutor.LoadPatch("ACME-101")!, RunType(), ["tests/Acceptance/", "tests/Acme.Thermostat.Tests/Features/ACME-101/"]).Findings);
 }

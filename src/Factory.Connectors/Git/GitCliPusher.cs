@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Factory.Core.Ports;
 using Factory.Core.Secrets;
 
 namespace Factory.Connectors.Git;
@@ -6,7 +7,7 @@ namespace Factory.Connectors.Git;
 /// <summary>
 /// Pushes with the <c>git</c> command line in a throw-away folder: fetch the
 /// base branch, check out the verified base commit, apply the patch, commit,
-/// push to a new branch. The token reaches git through <c>GIT_CONFIG_*</c>
+/// and, when asked, write the acceptance files as a second commit (REQ-qj87 AC8), then push to a new branch. The token reaches git through <c>GIT_CONFIG_*</c>
 /// environment variables as <c>http.&lt;remote&gt;.extraHeader</c>, in the form the system
 /// documents (<see cref="GitConnectorOptions.GitAuthorization"/>), so it never appears in a process argument
 /// list and is sent to the remote only. Git runs isolated (<see cref="GitIsolation"/>,
@@ -17,7 +18,7 @@ namespace Factory.Connectors.Git;
 /// </summary>
 public sealed partial class GitCliPusher(GitConnectorOptions options) : IGitPusher
 {
-  public async Task<string> PushAsync(string remoteUrl, string? token, string branch, string baseBranch, string? baseCommit, string patch, string commitMessage, CancellationToken ct)
+  public async Task<string> PushAsync(string remoteUrl, string? token, string branch, string baseBranch, string? baseCommit, string patch, string commitMessage, CancellationToken ct, FilesCommit? files = null)
   {
     RequireBranchName(branch);
     RequireBranchName(baseBranch);
@@ -50,7 +51,20 @@ public sealed partial class GitCliPusher(GitConnectorOptions options) : IGitPush
         throw new InvalidOperationException($"The patch does not apply to {baseBranch}: {applyError}");
       }
 
-      await git.RunAsync(ct, "-c", $"user.name={options.CommitterName}", "-c", $"user.email={options.CommitterEmail}", "commit", "--quiet", "--no-verify", "-m", commitMessage);
+      await CommitAsync(git, commitMessage, ct);
+      if (files is { Files.Count: > 0 })
+      {
+        foreach (var file in files.Files)
+        {
+          var path = FilesCommit.PathIn(folder, file.Path);
+          Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+          await File.WriteAllTextAsync(path, file.Content, ct);
+          await git.RunAsync(ct, "add", "--", file.Path.Replace('\\', '/'));
+        }
+
+        await CommitAsync(git, files.Message, ct);
+      }
+
       var commit = (await git.RunAsync(ct, "rev-parse", "HEAD")).Trim();
       if (await git.TryAsync(ct, "push", "--quiet", "--porcelain", "--no-verify", $"--force-with-lease=refs/heads/{branch}:", remoteUrl, $"HEAD:refs/heads/{branch}") is { } pushError)
       {
@@ -67,6 +81,9 @@ public sealed partial class GitCliPusher(GitConnectorOptions options) : IGitPush
       DeleteFolder(folder);
     }
   }
+
+  private Task CommitAsync(GitRunner git, string message, CancellationToken ct) =>
+    git.RunAsync(ct, "-c", $"user.name={options.CommitterName}", "-c", $"user.email={options.CommitterEmail}", "commit", "--quiet", "--no-verify", "-m", message);
 
   /// <summary>Refuses option-like names and anything git would not accept as a branch.</summary>
   internal static void RequireBranchName(string name)

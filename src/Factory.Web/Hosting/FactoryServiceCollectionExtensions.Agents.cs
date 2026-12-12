@@ -60,6 +60,8 @@ public static partial class FactoryServiceCollectionExtensions
       AgentOptions chat = copilot.Enabled ? copilot : claude;
       IAgentRuntime Runtime(IServiceProvider sp) => copilot.Enabled ? sp.GetRequiredService<CopilotSdkRuntime>() : ClaudeAgent(sp);
       services.AddSingleton<IRefinementAgent>(sp => new CopilotRefinementAgent(Runtime(sp), chat, sourceRepository));
+      // The step writer reads the mirror the check runs on, which it is given per call (REQ-qj87).
+      services.AddSingleton<IStepWriter>(sp => new CopilotStepWriter(Runtime(sp), chat));
       services.AddSingleton<IPlanningAgent>(sp => new CopilotPlanningAgent(Runtime(sp), chat, sourceRepository));
       services.AddSingleton<IHunkReviewer>(sp => new CopilotHunkReviewer(Runtime(sp), chat, sourceRepository));
     }

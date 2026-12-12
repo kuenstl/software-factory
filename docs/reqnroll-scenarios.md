@@ -87,30 +87,29 @@ public sealed class ThermostatSteps
 - Reqnroll creates a new instance of the class for each scenario, so fields are per-scenario state.
   Share state between several classes with context injection.
 
-## 3. New behaviour: steps and a stub first, on the base branch
+## 3. New behaviour: the factory writes the steps (ADR-phw6)
 
-Verification uses the step definitions **as the base commit has them**. It puts the `Steps` folder
-back before the hidden scenarios run, and a patch that changes the folder is a high-risk zone
-(`factory/risk-zones.yaml`). The agent cannot change what it is checked against.
+You no longer write steps for new behaviour before approval. **Check against today's code** first
+asks a step writer for step definitions of every hidden step your repository cannot bind yet. It
+reuses your steps where they match, calls existing code where it can, and otherwise names the
+smallest new code it needs: the **code seam**, for example `Thermostat.Boost(TimeOnly at)`. The
+draft shows the generated steps and the seam; the spec gets a "Code seam" section, so the agent
+adds exactly those methods.
 
-So for a ticket that adds behaviour (say, a Boost button), commit this to the base branch
-**before approving the spec**:
+- With a Reqnroll project (`Factory:Scenarios:Project`), the steps go to
+  `<Steps>/Generated/<Key>Steps.cs`.
+- Without one, the factory uses `Factory:Scenarios:FactoryProject` (`tests/Acceptance` by default)
+  and generates that project (xUnit v2, Reqnroll.xUnit 3.3.4, central package management off for
+  the project), referencing your product project. Sections 1 and 2 are then optional.
 
-1. The smallest API the steps need, as a stub:
-   ```csharp
-   public void Boost(TimeOnly at) => throw new NotImplementedException("THERMOSTAT-16");
-   ```
-2. The step definitions that call it:
-   ```csharp
-   [StepDefinition(@"^Boost is pressed at (\d{1,2}):(\d{2})$")]
-   public void WhenBoostIsPressedAt(int hour, int minute) => _thermostat.Boost(new TimeOnly(hour, minute));
+Verification writes the stored steps into the checkout over anything the patch put there, so the
+agent still cannot change what grades it. After verification the pull request gets a second
+commit, "Acceptance scenarios for <key>", with the visible and hidden feature files under
+`<project>/Features/<key>/`, the steps and, the first time, the generated project. Once merged
+they are your repository's own; add the project to your solution if your test command should run it.
 
-   [StepDefinition(@"^Boost is pressed$")]
-   public void WhenBoostIsPressed() => _thermostat.Boost(_time);
-   ```
-
-Then run **Check against today's code** on the draft. Approval needs it (ADR-k99k). Each scenario
-should say "fails today". A step still listed as "a step has no binding" blocks approval (ADR-0081).
+Writing steps yourself still works, and the draft lists what to do for a step the writer could not
+write: commit the step and a stub of the API it calls to the base branch, then check again.
 
 ## 4. Tell the factory where they are
 
@@ -119,12 +118,13 @@ should say "fails today". A step still listed as "a step has no binding" blocks 
   "Scenarios": {
     "Runner": "Reqnroll",
     "Project": "tests/YourProduct.Tests",
-    "Steps": "tests/YourProduct.Tests/Steps"
+    "Steps": "tests/YourProduct.Tests/Steps",
+    "FactoryProject": "tests/Acceptance"
   }
 }
 ```
 
-Both paths are relative to the repository root. `Runner` is `Reqnroll` by default.
+The paths are relative to the repository root; `FactoryProject` is used only while `Project` does not reference Reqnroll. `Runner` is `Reqnroll` by default.
 `StepBindings` keeps the old runner, which only knows the demo thermostat.
 
 ## 5. Tell the agents

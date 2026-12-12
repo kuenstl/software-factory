@@ -32,8 +32,11 @@ public sealed class OutboundWriter(IIssueTracker jira, ISourceControl sourceCont
     RecordAsync(actor, JiraIssue, projectKey, [summary, description], () => jira.CreateIssueAsync(projectKey, summary, description, ct), i => $"created {i.Key}: {i.Summary}", ct);
 
   /// <param name="baseCommit">The commit the patch was verified on; the pushed commit's parent (ADR-0018).</param>
-  public Task<Branch> PushRepositoryBranchAsync(string actor, RepositoryRef repo, string branch, string baseBranch, string patch, string message, string? baseCommit = null, CancellationToken ct = default) =>
-    RecordAsync(actor, BranchPush, $"{repo} {branch}", [patch, message], () => sourceControl.PushBranchAsync(repo, branch, baseBranch, patch, message, baseCommit, ct), b => $"commit {b.LatestCommit}" + (baseCommit is null ? "" : $" on {baseCommit}"), ct);
+  /// <param name="files">The acceptance scenarios and step definitions as a second commit (REQ-qj87 AC8); checked for secrets like the patch.</param>
+  public Task<Branch> PushRepositoryBranchAsync(string actor, RepositoryRef repo, string branch, string baseBranch, string patch, string message, string? baseCommit = null, FilesCommit? files = null, CancellationToken ct = default) =>
+    RecordAsync(actor, BranchPush, $"{repo} {branch}", [patch, message, .. files is null ? [] : files.Files.Select(f => f.Content).Prepend(files.Message)],
+      () => sourceControl.PushBranchAsync(repo, branch, baseBranch, patch, message, baseCommit, files, ct),
+      b => $"commit {b.LatestCommit}" + (baseCommit is null ? "" : $" on {baseCommit}") + (files is { Files.Count: > 0 } ? $", with {files.Files.Count} acceptance files" : ""), ct);
 
   public Task<PullRequest> OpenPullRequestAsync(string actor, RepositoryRef repo, NewPullRequest pullRequest, CancellationToken ct = default) =>
     RecordAsync(actor, PullRequest, $"{repo} {pullRequest.FromBranch}", [pullRequest.Title, pullRequest.Description], () => sourceControl.CreatePullRequestAsync(repo, pullRequest, ct), p => $"pull request #{p.Id}", ct);
