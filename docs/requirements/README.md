@@ -19,10 +19,11 @@ a requirement may not add behaviour that is not in it without a recorded decisio
 - Lifecycle: `Proposed → Accepted → Implemented`. `Implemented` means its
   acceptance scenarios pass.
 - A requirement's status, milestone and traceability (`Gherkin`, `Tests`,
-  `Implementation`) are written in its file only. The index and the functional part of
-  `traceability.md` are generated: `node tools/docs/docs.mjs generate`
-  (`new req "Title"` creates a requirement under the next free number; ADR-0061).
-  `DocumentationTests` fails the build when a table is stale or a number is used twice.
+  `Implementation`) are written in its file only. The index and the functional
+  traceability table are generated into `docs/generated/` and not committed:
+  `node tools/docs/docs.mjs generate` (`new req "Title"` creates a requirement under the next
+  free number; ADR-0061, ADR-0071). `DocumentationTests` and `docs.mjs check` fail when a
+  number is used twice; `docs.mjs renumber` moves your new ones after main's.
 - Gherkin features under `tests/Factory.Tests/Acceptance/Features/` carry the
   tag `@REQ-###` of the requirement they verify.
 - Open questions are written into the requirement, never guessed away.
