@@ -268,7 +268,7 @@ public class GrillingTests
     Assert.EndsWith("- Decided: Boundaries: Yes", r.SubTasks[0].Description);
   }
 
-  // ADR-0087: up to two alternatives, each with its consequence, only where the decision is a trade-off.
+  // ADR-k2d5: up to two alternatives, each with its consequence, only where the decision is a trade-off.
   private static readonly GrillQuestion WeekendsWithAlternatives = new(
     "Weekends", "Does night mode apply on weekends?", "Yes, every day.",
     [new GrillAlternative("Only on weekdays", "Weekend nights stay warm.")]);

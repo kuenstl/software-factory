@@ -238,7 +238,7 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
       .ToList();
   }
 
-  // ADR-0087: the conversation keeps at most two and drops repeats; here only what has an answer.
+  // ADR-k2d5: the conversation keeps at most two and drops repeats; here only what has an answer.
   private static List<GrillAlternative> Alternatives(JsonElement question) =>
     question.TryGetProperty("alternatives", out var list) && list.ValueKind == JsonValueKind.Array
       ? list.EnumerateArray()

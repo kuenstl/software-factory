@@ -1,8 +1,8 @@
-// A grilling round as tabs (REQ-002 AC16, ADR-0074, ADR-0087): what each question's tab shows, and where to go next.
+// A grilling round as tabs (REQ-002 AC16, ADR-0074, ADR-k2d5): what each question's tab shows, and where to go next.
 
 /**
  * What the developer picked for a question: the recommendation, one of its alternatives by position
- * (ADR-0087), an answer of their own, or leave it open.
+ * (ADR-k2d5), an answer of their own, or leave it open.
  */
 export type Choice = 'yes' | `alt-${number}` | 'other' | 'open';
 
@@ -21,7 +21,7 @@ export function offeredChoices(hasRecommendation: boolean, alternatives: number)
   ];
 }
 
-/** Two answers are the same apart from case, spaces and a final full stop, as the orchestrator reads them (ADR-0087). */
+/** Two answers are the same apart from case, spaces and a final full stop, as the orchestrator reads them (ADR-k2d5). */
 export function sameAnswer(a: string, b: string): boolean {
   const plain = (text: string) => text.trim().replace(/\.$/, '').trim().toLowerCase();
   return plain(a) === plain(b);
@@ -56,7 +56,7 @@ export function nextUnanswered(choices: Record<number, Choice>, count: number, f
 
 /**
  * The round's choices as the numbered lines the API reads; questions left open are left out (REQ-002 AC17).
- * An alternative is sent as its own answer, which the orchestrator recognises (ADR-0087).
+ * An alternative is sent as its own answer, which the orchestrator recognises (ADR-k2d5).
  */
 export function roundAnswer(
   questions: { alternatives: { answer: string }[] }[],
@@ -92,7 +92,7 @@ export function tabFor(key: string, current: number, count: number): number | nu
   }
 }
 
-/** A question of an earlier round, read back from the agent's turn; the answers of its alternatives (ADR-0087). */
+/** A question of an earlier round, read back from the agent's turn; the answers of its alternatives (ADR-k2d5). */
 export type AskedQuestion = { title: string; recommendation: string; alternatives: string[] };
 
 /** One line of a sent round as the thread shows it: the question's title and what was picked. */

@@ -1,4 +1,4 @@
-# ADR-0087: Alternatives with consequences in a grilling question
+# ADR-k2d5: Alternatives with consequences in a grilling question
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

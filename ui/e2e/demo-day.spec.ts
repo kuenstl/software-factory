@@ -70,7 +70,7 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
       await expect(sendRound).toBeEnabled();
       await page.getByRole('tab', { name: /Weekends/ }).click();
       const weekends = page.getByRole('tabpanel').getByRole('group', { name: /Weekends/ });
-      // A real trade-off offers an alternative after the recommendation, its consequence below it (ADR-0087).
+      // A real trade-off offers an alternative after the recommendation, its consequence below it (ADR-k2d5).
       const alternative = weekends.getByRole('radio', { name: /^Only on weekdays/ });
       await expect(alternative).toHaveAccessibleDescription(/Weekend nights stay at the day target/);
       await expect(weekends.locator('.option-key')).toHaveText(['1', '2', '3', '4']);

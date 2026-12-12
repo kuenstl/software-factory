@@ -35,11 +35,11 @@ public sealed record RefinementPrompt(
 
 /// <summary>
 /// One grilling question: a short title, the question, the answer the agent recommends and, only where the
-/// decision is a real trade-off, up to two other answers with what each leads to (REQ-002 AC16, ADR-0087).
+/// decision is a real trade-off, up to two other answers with what each leads to (REQ-002 AC16, ADR-k2d5).
 /// </summary>
 public sealed record GrillQuestion(string Title, string Question, string Recommendation, IReadOnlyList<GrillAlternative>? Alternatives = null);
 
-/// <summary>An answer to a grilling question other than the recommendation, and its consequence in one line (ADR-0087).</summary>
+/// <summary>An answer to a grilling question other than the recommendation, and its consequence in one line (ADR-k2d5).</summary>
 public sealed record GrillAlternative(string Answer, string Consequence);
 
 /// <summary>

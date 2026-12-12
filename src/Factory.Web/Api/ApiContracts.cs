@@ -144,14 +144,14 @@ public sealed record NewFeatureRowDto(int Id, string Summary, RefinementState St
 /// A grilling question (REQ-002 AC16-AC20). <see cref="Index"/> addresses it when an open
 /// question is answered in the draft; an empty <see cref="Answer"/> marks it open.
 /// </summary>
-/// <param name="Alternatives">Up to two other answers, each with its consequence; mostly none (ADR-0087).</param>
+/// <param name="Alternatives">Up to two other answers, each with its consequence; mostly none (ADR-k2d5).</param>
 public sealed record ClarificationDto(int Index, RefinementStep Step, string? Rule, string Title, string Question, string Recommendation, string Answer, IReadOnlyList<AlternativeDto> Alternatives)
 {
   public static ClarificationDto From(Clarification c, int index) =>
     new(index, c.Step, c.Rule, c.Title, c.Question, c.Recommendation, c.Answer, c.Alternatives.Select(a => new AlternativeDto(a.Answer, a.Consequence)).ToList());
 }
 
-/// <summary>An answer to a grilling question other than the recommendation, and what it leads to (ADR-0087).</summary>
+/// <summary>An answer to a grilling question other than the recommendation, and what it leads to (ADR-k2d5).</summary>
 public sealed record AlternativeDto(string Answer, string Consequence);
 
 /// <summary>The answer to an open question in the draft.</summary>

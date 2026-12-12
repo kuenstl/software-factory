@@ -185,7 +185,7 @@ public static class RefinementDraft
     return string.Join('\n', lines) + "\n";
   }
 
-  // ADR-0087: a decision on a question with alternatives says what it was chosen over.
+  // ADR-k2d5: a decision on a question with alternatives says what it was chosen over.
   private static string TurnedDown(Clarification c)
   {
     if (c.Alternatives.Count == 0)

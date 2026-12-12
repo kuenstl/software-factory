@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Factory.Persistence.Migrations
 {
     /// <summary>
-    /// The alternatives of a grilling question (ADR-0087) live in the Answers JSON column: no schema change,
+    /// The alternatives of a grilling question (ADR-k2d5) live in the Answers JSON column: no schema change,
     /// but clarifications saved before get an empty list, which EF Core would otherwise load as null.
     /// </summary>
     public partial class GrillingAlternatives : Migration

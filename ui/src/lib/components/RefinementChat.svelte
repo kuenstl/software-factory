@@ -522,7 +522,7 @@
     }
   }
 
-  /** The keys 1 to 5 pick an answer of the shown question, as in a terminal (REQ-002 AC16, ADR-0087). */
+  /** The keys 1 to 5 pick an answer of the shown question, as in a terminal (REQ-002 AC16, ADR-k2d5). */
   function optionKeydown(event: KeyboardEvent, i: number, offered: Choice[]) {
     const target = event.target as HTMLElement;
     if (busy || target.matches('input:not([type=radio]), textarea') || event.ctrlKey || event.metaKey || event.altKey) {
@@ -954,7 +954,7 @@
                   <div class="options">
                     {#each offered as option, n (option)}
                       {@const alternative = alternativeOf(option)}
-                      <!-- The recommendation is the first option itself, not a line above it; an alternative names its consequence below it (ADR-0087). -->
+                      <!-- The recommendation is the first option itself, not a line above it; an alternative names its consequence below it (ADR-k2d5). -->
                       <label class="option" class:quiet={option === 'open'} class:recommended={option === 'yes'}
                         ><input
                           type="radio"

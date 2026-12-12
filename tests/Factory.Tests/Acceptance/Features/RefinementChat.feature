@@ -111,7 +111,7 @@ Feature: Refinement chat
     Then the decisions of the rules step are recorded
     And the agent proposes the rules
 
-  # ADR-0087: an alternative with its consequence where the decision is a real trade-off.
+  # ADR-k2d5: an alternative with its consequence where the decision is a real trade-off.
   Scenario: A question with a real trade-off offers an alternative, and the spec says what it was chosen over
     Given the factory runs in demo mode
     When I start refining ACME-101

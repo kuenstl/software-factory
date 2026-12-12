@@ -38,7 +38,7 @@ describe('roundAnswer', () => {
   });
 });
 
-describe('alternatives (ADR-0087)', () => {
+describe('alternatives (ADR-k2d5)', () => {
   it('offeredChoices_WhenAQuestionHasAlternatives_ShouldPutThemAfterTheRecommendation', () => {
     expect(offeredChoices(true, 2)).toEqual(['yes', 'alt-0', 'alt-1', 'other', 'open']);
     expect(offeredChoices(false, 0)).toEqual(['other', 'open']);

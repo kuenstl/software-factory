@@ -347,7 +347,7 @@ public static partial class RefinementConversation
 
   private static bool IsYes(string reply) => IsAcceptance(reply);
 
-  /// <summary>At most <see cref="MaxAlternatives"/> alternatives with an answer, none the same as the recommendation or another (ADR-0087).</summary>
+  /// <summary>At most <see cref="MaxAlternatives"/> alternatives with an answer, none the same as the recommendation or another (ADR-k2d5).</summary>
   private static List<ClarificationAlternative> Alternatives(GrillQuestion q)
   {
     var kept = new List<ClarificationAlternative>();
@@ -369,7 +369,7 @@ public static partial class RefinementConversation
     return kept;
   }
 
-  /// <summary>The most alternatives a grilling question offers besides its recommendation (ADR-0087).</summary>
+  /// <summary>The most alternatives a grilling question offers besides its recommendation (ADR-k2d5).</summary>
   public const int MaxAlternatives = 2;
 
   private static string OneLine(string text) => string.Join(' ', text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));

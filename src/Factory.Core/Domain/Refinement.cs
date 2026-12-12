@@ -291,7 +291,7 @@ public class Clarification
   /// <summary>The agent's recommended answer; "yes" accepts it.</summary>
   public string Recommendation { get; set; } = "";
 
-  /// <summary>Up to two other answers the agent offered, each with its consequence (ADR-0087); mostly none.</summary>
+  /// <summary>Up to two other answers the agent offered, each with its consequence (ADR-k2d5); mostly none.</summary>
   public List<ClarificationAlternative> Alternatives { get; set; } = [];
 
   /// <summary>The developer's answer; empty while the question is open.</summary>
@@ -300,7 +300,7 @@ public class Clarification
   public bool IsOpen => Answer.Trim().Length == 0;
 }
 
-/// <summary>An answer to a grilling question other than the recommendation, and what it leads to (ADR-0087).</summary>
+/// <summary>An answer to a grilling question other than the recommendation, and what it leads to (ADR-k2d5).</summary>
 public class ClarificationAlternative
 {
   public string Answer { get; set; } = "";
