@@ -77,7 +77,7 @@ export function splitPath(path: string): { name: string; folder: string } {
   return cut < 0 ? { name: path, folder: '' } : { name: path.slice(cut + 1), folder: path.slice(0, cut + 1) };
 }
 
-/** One folder of the file tree with its files, in the order they are shown (REQ-026 AC4, ADR-0084). */
+/** One folder of the file tree with its files, in the order they are shown (REQ-026 AC4, ADR-0086). */
 export interface FolderGroup<T extends { path: string }> {
   /** The folder with its trailing slash, or `''` for files at the repository's root. */
   folder: string;

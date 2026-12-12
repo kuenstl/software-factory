@@ -1,4 +1,4 @@
-# ADR-0084: The review board puts the pull requests and a file tree in a rail beside the diff
+# ADR-0086: The review board puts the pull requests and a file tree in a rail beside the diff
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
