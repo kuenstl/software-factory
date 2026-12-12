@@ -1,6 +1,6 @@
 # Copilot CLI (milestone 8, BuildAgentExecutor)
 
-**`@github/copilot` 1.0.112** (npm; the same runtime version as the SDK uses),
+**`@github/copilot` 1.0.112** (npm; flags not yet re-verified on 1.0.125, which SDK 2.0.12 drives),
 verified from `copilot --help`, `copilot help permissions` and
 `copilot help environment`, run without a login:
 

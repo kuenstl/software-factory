@@ -12,7 +12,7 @@ runtime; a real Copilot session needs a login and is checked by hand.
   token as the secret `copilot-token` (development: environment variable
   `FACTORY_SECRET_COPILOT_TOKEN`). This is the only token an executor holds.
 - The Copilot CLI runtime: either build with `-p:CopilotSkipCliDownload=false`
-  (downloads runtime 1.0.112 from GitHub releases and checks its SHA-256), or
+  (downloads runtime 1.0.125 from GitHub releases and checks its SHA-256), or
   install the CLI and set `Factory:Executors:CopilotSdk:CliPath`.
 
 ## Manual check (milestone 4 "done")
