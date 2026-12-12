@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  import { attempt, send } from '#lib/api.ts';
   import Icon from '#lib/components/Icon.svelte';
   import { outsidePlan, plural, runStateClass, scenarioScore, sentenceCase, testResult, thousands, trajectoryLine } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
   import { pageHref } from '#lib/routes.ts';
+  import type { PlanRunsResponse } from '#lib/types.ts';
   import type { PageData } from './$types';
 
   // One run: what it did and why it stopped (REQ-006 AC9). Everything the agent wrote is text only (QUAL-004).
@@ -11,6 +14,26 @@
   const row = $derived(detail.row);
   const run = $derived(row.run);
   const trajectory = $derived(detail.trajectory.map(trajectoryLine).join('\n'));
+
+  // A failed or cancelled run starts again with one button (REQ-003 AC11): same ticket, run type, prompt version and executor.
+  let again = $state(false);
+  let againProblems = $state<string[]>([]);
+
+  async function runAgain() {
+    again = true;
+    againProblems = [];
+    let response: PlanRunsResponse | undefined;
+    const refused = await attempt(async () => (response = await send<PlanRunsResponse>('POST', `/runs/${run.id}/again`)));
+    if (refused !== null || !response) {
+      againProblems = [refused ?? 'The factory gave no answer.'];
+    } else if (!response.accepted) {
+      againProblems = response.problems;
+    } else {
+      await goto(pageHref(`implementation/${response.runs[0].id}`, base()));
+    }
+
+    again = false;
+  }
 </script>
 
 <svelte:head><title>Run {run.id} · Software Factory</title></svelte:head>
@@ -65,6 +88,21 @@
         </tbody>
       </table>
     </div>
+    {#if run.status === 'Failed' || run.status === 'Cancelled'}
+      <div class="run-again" id="run-again">
+        {#if againProblems.length > 0}
+          <ul class="problems" role="alert">
+            {#each againProblems as text, i (i)}
+              <li>{text}</li>
+            {/each}
+          </ul>
+        {/if}
+        <div class="actions">
+          <button class="button primary" id="run-again-button" disabled={again} onclick={runAgain}>{again ? 'Starting…' : 'Run again'}</button>
+          <span class="hint">A new run of {run.ticketKey} with {run.runType} <span class="mono">{run.promptVersion}</span> on {run.executor}, from the start.</span>
+        </div>
+      </div>
+    {/if}
   </section>
 
   {#if row.guardFindings.length > 0 || row.scenarioFailures.length > 0 || row.unplannedFiles.length > 0}

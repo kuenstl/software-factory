@@ -1448,6 +1448,7 @@ ol.run-list li { counter-increment: step; }
 ol.run-list li::before { content: counter(step) ". "; color: var(--muted); font-variant-numeric: tabular-nums; }
 .run-text .detail { margin: 0 0 0.5rem; color: var(--muted); font-size: var(--text-sm); }
 .run-text pre { margin: 0; padding: 0.75rem; max-height: min(32rem, 60vh); overflow: auto; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; white-space: pre; }
+.run-again { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
 #outcome th { width: 12rem; }
 .ab h4 { margin: 0; font-size: var(--text-md); font-weight: 500; }
 /* Metrics (REQ-035): one column grid across the tables, the quality partner named under its metric. */
