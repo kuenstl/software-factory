@@ -316,8 +316,35 @@ describe('EARS rules and examples in prose (REQ-038 AC8)', () => {
   });
 
   it('highlightSentence_WhenAClauseWordIsMidSentence_ShouldNotMarkIt', () => {
-    expect(kinds(highlightSentence('It is night between 22:00 and 05:59, when residents sleep'))).toEqual([['keyword', 'when']]);
     expect(kinds(highlightSentence('Marshall asks if the boiler stops at 12:00 then'))).toEqual([]);
+  });
+
+  it('highlightSentence_WhenProseIsNeitherARuleNorAnExample_ShouldMarkNothing', () => {
+    expect(kinds(highlightSentence('It is night between 22:00 and 05:59, when residents sleep'))).toEqual([]);
+    expect(kinds(highlightSentence('Each period has an offset from the base target, and both `TargetFor` and `Describe` read that table.'))).toEqual([]);
+    expect(kinds(highlightSentence('Who benefits from this refactoring, and what do they gain?'))).toEqual([]);
+    expect(kinds(highlightSentence('If you approve, then I write the spec. When it is late, we stop.'))).toEqual([]);
+  });
+
+  it('highlightSentence_WhenGivenAMultiLineExample_ShouldMarkEachStepLineUntilABlankLine', () => {
+    expect(kinds(highlightSentence('Given a target of 20 °C\nWhen it is 23:00\nThen the target is 17 °C\nAnd the display says Night'))).toEqual([
+      ['keyword', 'Given'],
+      ['keyword', 'When'],
+      ['keyword', 'Then'],
+      ['keyword', 'And']
+    ]);
+    expect(kinds(highlightSentence('Given a target of 20 °C\nThen it is warm\n\nAnd now something else, and more'))).toEqual([
+      ['keyword', 'Given'],
+      ['keyword', 'Then']
+    ]);
+  });
+
+  it('highlightSentence_WhenAnExampleIsAListItem_ShouldMarkIt', () => {
+    expect(kinds(highlightSentence('- Given it is Friday, when it is 15:00, then the target is base'))).toEqual([
+      ['keyword', 'Given'],
+      ['keyword', 'when'],
+      ['keyword', 'then']
+    ]);
   });
 
   it('highlightSentence_WhenTextLooksLikeMarkup_ShouldKeepItAsText', () => {

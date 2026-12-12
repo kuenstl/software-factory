@@ -10,16 +10,16 @@ namespace Factory.Executors.Claude;
 /// The agent runtime backed by the installed Claude CLI (ADR-0060): <c>claude -p</c> in the run's
 /// workspace, with the login the CLI already holds, so the factory stores no Anthropic API key. The
 /// CLI runs its own tools, but the factory decides every one of them: the CLI asks over its
-/// stream-json channel before it uses a tool (<c>--permission-prompt-tool stdio</c>), the runtime maps
+/// stream-json channel before it uses a tool (<c>--permission-prompt-tool stdio</c>, with an ask rule
+/// for every tool), the runtime maps
 /// the request onto a <see cref="ToolRequest"/> and answers with <see cref="IAgentHost.Decide"/>'s
 /// verdict. A tool use the CLI did not ask about is decided after the fact, and a denied one stops the
 /// session (fail closed).
 /// </summary>
 /// <remarks>
-/// UNVERIFIED: the stream-json events, the permission prompt protocol (<c>control_request</c> of subtype
-/// <c>can_use_tool</c> and its <c>control_response</c>) and <c>--permission-mode manual</c> follow the
-/// documented Claude Code SDK protocol and <c>claude --help</c> of 2.1.345, but need a signed-in CLI to be
-/// tried; the tests drive the loop over recorded lines (docs/api-notes.md).
+/// The stream-json events, the permission prompt protocol (<c>control_request</c> of subtype
+/// <c>can_use_tool</c> and its <c>control_response</c>) and the ask rules were tried with a signed-in
+/// Claude Code 2.1.346 (docs/api-notes/claude-cli.md); the tests drive the loop over recorded lines.
 /// The CLI runs with the orchestrator's secrets removed (<see cref="ChildEnvironment"/>), also
 /// <c>ANTHROPIC_API_KEY</c> and <c>CLAUDE_CODE_OAUTH_TOKEN</c>: only the login of <c>claude auth login</c> counts.
 /// </remarks>
@@ -34,6 +34,16 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
     (ToolKind.Write, ["Write", "Edit", "MultiEdit"]),
     (ToolKind.Shell, ["Bash"]),
   ];
+
+  /// <summary>
+  /// Settings with an <c>ask</c> rule for every tool. Without them the CLI runs commands it counts as
+  /// read-only (<c>cat</c>, <c>ls</c>) and reads in the workspace without asking; an ask rule outranks
+  /// those and any allow rule in the user's own settings, so the factory decides every tool (REQ-014 AC18).
+  /// </summary>
+  internal static readonly string AskEveryTool = new JsonObject
+  {
+    ["permissions"] = new JsonObject { ["ask"] = new JsonArray([.. Tools.Split(',').Select(t => (JsonNode)t)]) },
+  }.ToJsonString();
 
   private readonly ClaudeOptions _options;
 
@@ -74,8 +84,8 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
 
   /// <summary>
   /// The CLI's arguments: headless, streaming, asking the factory about every tool, without project settings or MCP servers.
-  /// Only the tools of <paramref name="kinds"/> are offered: the CLI runs some Bash commands it considers read-only without
-  /// asking, so a session whose policy allows no shell must not have Bash at all.
+  /// Only the tools of <paramref name="kinds"/> are offered, so a session whose policy allows no shell has no Bash at all,
+  /// on top of the ask rules of <see cref="AskEveryTool"/>.
   /// </summary>
   internal static IReadOnlyList<string> Arguments(ClaudeOptions options, string? model, IReadOnlySet<ToolKind>? kinds = null)
   {
@@ -84,7 +94,7 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
       "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
       "--permission-mode", "manual", "--permission-prompt-tool", "stdio",
       // The workspace is a repository: its .claude folder is untrusted and never read; the user's own settings and login are.
-      "--setting-sources", "user", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+      "--setting-sources", "user", "--settings", AskEveryTool, "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
       "--tools", ToolsFor(kinds),
     ];
     if ((model ?? options.Model) is { Length: > 0 } chosen)

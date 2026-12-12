@@ -41,8 +41,8 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await expect(page.locator('#messages')).toContainText('what does this ticket change?');
 
   // The demo agent proposes every answer; Send accepts it, until the draft is there. Before the
-  // rules it grills in a round of two questions, with nothing chosen (REQ-002 AC16): the first
-  // takes its recommendation, the second stays open and must be answered in the draft (AC20).
+  // rules it grills in a round of two questions, each starting on its recommendation (REQ-002 AC16):
+  // the first keeps it, the second is left open and must be answered in the draft (AC20).
   const approve = page.getByRole('button', { name: 'Approve and write to Jira' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const round = page.locator('#round');
@@ -51,11 +51,13 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
     if (await round.isVisible()) {
       await expect(page.locator('#messages > li.agent').last().locator('p')).toHaveText('Before I propose the rules, 2 questions:');
       await expect(round.locator('> li')).toHaveCount(2);
-      await expect(round.getByRole('radio', { checked: true })).toHaveCount(0);
+      await expect(round.getByRole('radio', { name: 'Use the recommendation', checked: true })).toHaveCount(2);
       const sendRound = page.getByRole('button', { name: 'Send answers' });
+      await expect(sendRound).toBeEnabled();
+      await round.getByRole('group', { name: /Weekends/ }).getByRole('radio', { name: 'Something else…' }).check();
       await expect(sendRound).toBeDisabled();
-      await round.getByRole('group', { name: /Boundaries/ }).getByRole('radio', { name: 'Yes' }).check();
       await round.getByRole('group', { name: /Weekends/ }).getByRole('radio', { name: 'Leave open' }).check();
+      await expect(sendRound).toBeEnabled();
       const before = await page.locator('#messages > li').count();
       await sendRound.click();
       await expect(page.locator('#messages > li')).toHaveCount(before + 2);

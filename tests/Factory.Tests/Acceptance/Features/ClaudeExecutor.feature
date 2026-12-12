@@ -12,3 +12,7 @@ Feature: Claude executor
     And the patch does not change AGENTS.md
     And Claude was told why 2 calls were denied
     And the 2 denials are in the trajectory
+
+  Scenario: The Claude CLI asks the factory before every tool, read-only commands too
+    Given the Claude executor runs on the Claude CLI
+    Then the CLI is told to ask about every tool it offers, "Bash" included

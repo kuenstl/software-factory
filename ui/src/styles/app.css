@@ -566,6 +566,29 @@ textarea:disabled, input:disabled { background: var(--surface-hover); color: var
 
 fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 
+/* One checkbox everywhere: a 16px box, a ring at 3:1 or more, Künstl Green with a white Lucide check when ticked. */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1px solid var(--faint);
+  border-radius: 4px;
+  background: var(--surface) center / 0.75rem no-repeat;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+input[type="checkbox"]:hover { border-color: var(--accent); }
+input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-color: var(--accent); }
+input[type="checkbox"]:disabled { cursor: default; opacity: 0.5; }
+input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
+
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 
 /* A secondary action that leaves the page as it is: no chevron. */
@@ -653,7 +676,7 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .send:active { transform: translateY(1px); }
 .send:disabled { opacity: 0.4; cursor: not-allowed; }
 .composer-hint { font-size: 0.8125rem; color: var(--faint); }
-/* A grilling round in place of the answer box (REQ-002 AC16): a choice per question, nothing preselected. */
+/* A grilling round in place of the answer box (REQ-002 AC16): a choice per question, the recommendation chosen first. */
 .composer.round { position: static; gap: 0.75rem; margin-bottom: 0; background: none; }
 .round-heading { font-size: var(--text-md); }
 .round-questions { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
@@ -661,9 +684,34 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 .round-questions legend { float: left; width: 100%; padding: 0; font-size: var(--text-md); font-weight: 400; color: var(--text); overflow-wrap: anywhere; }
 .round-questions legend + * { clear: both; }
 .round-title { font-weight: 500; }
-.choices { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
-.choice { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.25rem; cursor: pointer; font-size: var(--text-md); font-weight: 400; color: var(--text); }
-.choice input { accent-color: var(--accent); }
+/* Each answer is an option button over a real, visually hidden radio: no dot, since dots are state dots only (DESIGN.md, Shapes). */
+.options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  /* The check takes 1.375rem when chosen: the padding gives it back, so the button keeps its width. */
+  padding: 0 1.5625rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 400;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+.option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.option .icon { display: none; width: 1rem; height: 1rem; }
+.option.quiet { color: var(--muted); }
+.option:hover { border-color: var(--faint); }
+.option:has(input:checked) { padding: 0 0.875rem; background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.option:has(input:checked) .icon { display: block; }
+.option:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.option:has(input:disabled) { cursor: default; opacity: 0.6; }
+.option:has(input:disabled):hover { border-color: var(--border-strong); }
 .round-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .round-actions .hint { flex: 1 1 16rem; }
 @media (pointer: coarse) { .composer-hint { display: none; } .send { width: 2.5rem; height: 2.5rem; } }
@@ -785,11 +833,23 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 
 .ticket { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.125rem; }
 .ticket-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.ticket-text.markdown .tok-key { color: var(--syntax-key); font-weight: 600; }
-.ticket-text.markdown .tok-tag { color: var(--syntax-type); }
-.ticket-text.markdown .tok-string { color: var(--syntax-string); font-family: var(--font-mono); font-size: 0.9em; }
-.ticket-text.markdown .tok-comment { color: var(--faint); }
-.ticket-text.markdown .tok-keyword { color: var(--syntax-keyword); font-weight: 500; }
+/* A GitHub issue body rendered from Markdown (REQ-039 AC11). */
+.ticket-text.markdown-body { white-space: normal; display: flex; flex-direction: column; gap: 0.625rem; }
+.markdown-body :is(h3, h4, h5, h6) { margin: 0.5rem 0 0; font-size: var(--text-md); }
+.markdown-body :is(h5, h6) { font-size: 1em; color: var(--muted); }
+.markdown-body :is(ul, ol) { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.markdown-body li > :is(ul, ol, p) { margin-top: 0.25rem; }
+.markdown-body li.task { list-style: none; margin-left: -1.25rem; }
+.markdown-body li.task > input { margin: 0 0.375rem 0 0; vertical-align: -0.125em; }
+.markdown-body :not(pre) > code { padding: 0.0625rem 0.3125rem; border-radius: var(--radius-sm); background: var(--surface-hover); border: 1px solid var(--border); }
+.markdown-body pre { margin: 0; padding: 0.625rem 0.75rem; border-radius: var(--radius); background: var(--surface-hover); border: 1px solid var(--border); overflow-x: auto; white-space: pre; }
+.markdown-body blockquote { margin: 0; padding-left: 0.75rem; border-left: 3px solid var(--border-strong); color: var(--muted); display: flex; flex-direction: column; gap: 0.5rem; }
+.markdown-body hr { width: 100%; border: 0; border-top: 1px solid var(--border); margin: 0.25rem 0; }
+.markdown-body .md-table { overflow-x: auto; }
+.markdown-body table { border-collapse: collapse; font-size: var(--text-sm, 0.875rem); }
+.markdown-body :is(th, td) { padding: 0.3125rem 0.75rem; border: 1px solid var(--border); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.markdown-body th { background: var(--surface-hover); font-weight: 600; }
+.markdown-body .md-link { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 2px; }
 .criteria { margin: 0; padding-left: 1.25rem; color: var(--muted); }
 
 .draft { display: flex; flex-direction: column; gap: 0.875rem; }
@@ -1014,8 +1074,7 @@ select {
   font: inherit;
 }
 select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
-.choice { display: flex; gap: 0.5rem; align-items: baseline; color: var(--text); font-size: var(--text-md); font-weight: 400; }
-.choice input { accent-color: var(--accent-text); }
+.check-row { display: flex; gap: 0.5rem; align-items: center; color: var(--text); font-size: var(--text-md); font-weight: 400; cursor: pointer; }
 .empty-line { padding: 0.875rem 1.125rem; color: var(--muted); }
 .table .detail { display: block; color: var(--muted); font-size: var(--text-sm); }
 .finding { display: flex; flex-direction: column; gap: 0.5rem; }
