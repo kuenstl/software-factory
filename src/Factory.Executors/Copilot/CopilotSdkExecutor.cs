@@ -68,7 +68,10 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     {
       progress.Phase(Phases.Tests);
       tests = await TestCommand.RunAsync(workspace.Path, manifest.TestCommand, options.TestTimeout, ct);
-      status = patch.Length == 0 && report.OpenQuestions.Count > 0 ? ExecutionStatus.Blocked
+      // A report-only run's result is its report: no patch is what it should produce, and its findings
+      // are open questions, not a reason to block (REQ-024 AC2). The patch guard rejects any change.
+      status = manifest.ReportOnly ? ExecutionStatus.Succeeded
+        : patch.Length == 0 && report.OpenQuestions.Count > 0 ? ExecutionStatus.Blocked
         : tests.Failed > 0 || patch.Length == 0 ? ExecutionStatus.Failed
         : ExecutionStatus.Succeeded;
     }

@@ -1568,6 +1568,65 @@ ol.run-list li::before { content: counter(step) ". "; color: var(--muted); font-
 .run-text pre { margin: 0; padding: 0.75rem; max-height: min(32rem, 60vh); overflow: auto; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; white-space: pre; }
 .run-again { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
 #outcome th { width: 12rem; }
+/* A run's report for reading (REQ-006 AC12): the summary as Markdown, folding sections, the patch by file,
+   test lines marked passed or failed, and the trajectory as a list with tool runs folded. */
+.run-summary { display: flex; flex-direction: column; gap: 0.5rem; }
+.run-summary p { margin: 0; }
+.run-list li.markdown-body :not(pre) > code { white-space: normal; }
+details.section-fold > summary { gap: 0.75rem; margin-bottom: 0.75rem; }
+details.section-fold > summary h2 { margin: 0; }
+details.section-fold > summary .detail { color: var(--muted); font-size: var(--text-sm); }
+.test-output .out-failed { color: var(--critical); font-weight: 600; }
+.test-output .out-passed { color: var(--accent-text); }
+.trajectory-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+.trajectory-tools .detail { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.trajectory-tools .actions { gap: 0.375rem; }
+.trajectory-tools .denied { color: var(--critical); font-weight: 500; }
+.trajectory { margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.trajectory.live { max-height: min(36rem, 65vh); overflow-y: auto; }
+.trajectory > li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.75rem; padding: 0.625rem 1.125rem; overflow-wrap: anywhere; }
+.trajectory > li + li { border-top: 1px solid var(--border); }
+.trajectory .t-label { color: var(--muted); font-size: var(--text-xs); font-weight: 600; line-height: 1.5rem; text-transform: capitalize; }
+.trajectory .t-body { min-width: 0; line-height: 1.5; }
+.trajectory .t-message .t-label { color: var(--accent-text); }
+.trajectory .t-message .markdown-body { display: flex; flex-direction: column; gap: 0.5rem; }
+.trajectory .t-message .markdown-body p { margin: 0; }
+.trajectory .t-alert { background: var(--critical-soft); }
+.trajectory .t-alert .t-label { color: var(--critical); }
+.trajectory .t-note .t-body { color: var(--muted); font-size: var(--text-sm); }
+.trajectory .t-end .t-body { color: var(--text); font-size: var(--text-md); }
+.trajectory .t-tools { display: block; padding: 0; }
+.trajectory .t-tools.has-denied { background: var(--critical-soft); }
+.trajectory .t-tools summary { display: grid; grid-template-columns: 1rem 5.5rem minmax(0, 1fr); gap: 0 0.5rem; min-height: 2.5rem; padding: 0.5rem 1.125rem 0.5rem 0.625rem; color: var(--muted); font-size: var(--text-sm); }
+.trajectory .t-tools summary:hover { background: var(--surface-hover); }
+.trajectory .t-tools summary .t-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trajectory .t-tools.has-denied summary .t-title { color: var(--critical); }
+.trajectory .t-tools details[open] summary .t-title { white-space: normal; }
+.trajectory .t-usage { margin: 0; padding: 0.5rem 1.125rem 0.5rem 7.375rem; color: var(--faint); font-size: var(--text-xs); }
+.t-calls { margin: 0; padding: 0 1.125rem 0.625rem 7.375rem; list-style: none; display: flex; flex-direction: column; gap: 0.25rem; }
+.t-calls li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.625rem; font-size: var(--text-sm); }
+.t-calls .t-tool { flex: none; min-width: 4rem; font-weight: 500; }
+.t-calls .code-block { flex: 1 1 18rem; min-width: 0; margin: 0; padding: 0.125rem 0.5rem; border-radius: var(--radius-sm); background: var(--surface-hover); border: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.t-calls .t-path { color: var(--text); }
+.t-calls .denied-call .t-tool { color: var(--critical); }
+.raw-fold { margin-top: 0.5rem; }
+.raw-fold > .run-text { margin-top: 0.5rem; }
+.patch-view .added { color: var(--accent-text); font-weight: 500; }
+.patch-view .removed { color: var(--critical); font-weight: 500; }
+details.patch-file { padding: 0; overflow: hidden; }
+details.patch-file + details.patch-file { margin-top: 0.5rem; }
+details.patch-file > summary { min-height: 2.75rem; padding: 0.5rem 1.125rem; }
+details.patch-file > summary:hover { background: var(--surface-hover); }
+.patch-file .patch-path { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.patch-file .patch-change { color: var(--muted); font-size: var(--text-sm); }
+.patch-file .patch-counts { margin-left: auto; flex: none; font-family: var(--font-mono); font-size: var(--text-sm); }
+.patch-file .patch-note { margin: 0; padding: 0.75rem 1.125rem; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--text-sm); }
+@media (max-width: 640px) {
+  .trajectory > li { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+  .trajectory .t-tools summary { grid-template-columns: 1rem minmax(0, 1fr); }
+  .trajectory .t-tools summary .t-label { display: none; }
+  .t-calls, .trajectory .t-usage { padding-left: 1.125rem; }
+}
 .ab h4 { margin: 0; font-size: var(--text-md); font-weight: 500; }
 /* Metrics (REQ-035): one column grid across the tables, the quality partner named under its metric. */
 .metrics .metric { font-weight: 500; }

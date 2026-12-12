@@ -189,7 +189,9 @@ public sealed class BuildAgentExecutor(
     var tests = testOutput is null || !int.TryParse((await Read(AgentFiles.TestExitCode))?.Trim(), out var testExit)
       ? NotRun(manifest) with { Failed = agentExit == 0 ? 1 : 0, Output = "The build published no test result." }
       : TestCommand.Read(manifest.TestCommand, testOutput, testExit);
+    // A report-only run's result is its report; the patch guard rejects any change (REQ-024 AC2).
     var status = agentExit != 0 ? ExecutionStatus.Failed
+      : manifest.ReportOnly ? ExecutionStatus.Succeeded
       : patch.Length == 0 && report.OpenQuestions.Count > 0 ? ExecutionStatus.Blocked
       : tests.Failed > 0 || patch.Length == 0 ? ExecutionStatus.Failed
       : ExecutionStatus.Succeeded;

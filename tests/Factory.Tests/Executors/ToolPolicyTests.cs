@@ -40,6 +40,29 @@ public sealed class ToolPolicyTests : IDisposable
     Assert.Equal(expected, policy.Kinds.Order());
   }
 
+  // The tech-debt-scan run type: report-only, write denied (REQ-024 AC2).
+  private ToolPolicy ReportOnly() => new(_workspace.Path, TestBundles.For("ACME-101").Manifest with
+  {
+    AllowedTools = ["read", "shell(dotnet build)", "shell(dotnet test)"],
+    DeniedTools = ["write", "shell(git push)", "url"],
+    ProtectedPaths = [".teamcity/", "AGENTS.md", "factory/"],
+    ReportOnly = true,
+  });
+
+  [Fact]
+  public void Kinds_WhenTheRunIsReportOnlyAndWriteIsDenied_ShouldStillOfferWriteForTheRunReport() =>
+    Assert.Equal([ToolKind.Read, ToolKind.Write, ToolKind.Shell], ReportOnly().Kinds.Order());
+
+  [Theory]
+  [InlineData(".factory/run-report.md", true)]
+  [InlineData("src/A.cs", false)]
+  [InlineData(".factory/bundle/prompt.md", false)]
+  [InlineData(".factory/other.md", false)]
+  [InlineData("../outside/.factory/run-report.md", false)]
+  [InlineData(".git/config", false)]
+  public void Decide_WhenTheRunIsReportOnly_ShouldAllowWritingTheRunReportAndNothingElse(string path, bool allowed) =>
+    Assert.Equal(allowed, ReportOnly().Decide(new ToolRequest(ToolKind.Write, "write", Path: path)).Allowed);
+
   [Theory]
   [InlineData("dotnet test")]
   [InlineData("dotnet test tests/Acme.Thermostat.Tests")]

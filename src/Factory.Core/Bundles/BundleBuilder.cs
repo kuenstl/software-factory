@@ -52,6 +52,7 @@ public static partial class BundleBuilder
       runType.Budget,
       config.Version,
       runType.Model,
+      runType.Autonomy == Autonomy.Report,
       request.Fix?.PullRequestId);
     var impactFiles = request.ImpactFiles.ToList();
     var task = TaskMarkdown(ticket);
