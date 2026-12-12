@@ -119,7 +119,7 @@
   .setup-summary summary {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 0.25rem 1rem;
     padding: 0.875rem 1.125rem;
     cursor: pointer;
