@@ -60,7 +60,7 @@ public sealed class BitbucketClient(HttpClient http, BitbucketOptions options, I
     var target = new BitbucketRepositoryRef(repo.Slug, new BitbucketProjectRef(repo.ProjectKey));
     var body = new BitbucketNewPullRequest(
       pullRequest.Title,
-      pullRequest.Description,
+      Shorten(pullRequest.Description, options.MaxDescriptionLength),
       new BitbucketRef("refs/heads/" + pullRequest.FromBranch, Repository: target),
       new BitbucketRef("refs/heads/" + pullRequest.ToBranch, Repository: target));
     var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Post, $"{RepoPath(repo)}/pull-requests", body), SystemName, $"Repository {repo}", ct);
@@ -76,13 +76,37 @@ public sealed class BitbucketClient(HttpClient http, BitbucketOptions options, I
 
   public async Task<PullRequestComment> AddPullRequestCommentAsync(RepositoryRef repo, int id, string text, CommentAnchor? anchor, CancellationToken ct = default)
   {
-    // A line comment on an added line of the new file. Without diffType and hashes
-    // Bitbucket resolves the diff type to EFFECTIVE (documented on this endpoint).
-    var body = new BitbucketNewComment(text, anchor is null ? null : new BitbucketAnchor(anchor.Path, anchor.Line, "ADDED", "TO"));
+    // A line comment on an added or context line of the new file (lineType ADDED or CONTEXT, fileType TO).
+    // Without diffType and hashes Bitbucket resolves the diff type to EFFECTIVE (documented on this endpoint).
+    var body = new BitbucketNewComment(text, anchor is null ? null : new BitbucketAnchor(anchor.Path, anchor.Line, LineType(anchor.Kind), "TO"));
     var response = await RestCalls.SendAsync(http, RestCalls.Request(HttpMethod.Post, $"{RepoPath(repo)}/pull-requests/{id}/comments", body), SystemName, $"Pull request {id}", ct);
     var comment = await RestCalls.ReadAsync<BitbucketComment>(response, SystemName, ct);
     return new PullRequestComment(comment.Id, comment.Text, comment.Author?.Name ?? "", anchor, FromEpoch(comment.CreatedDate));
   }
+
+  /// <summary>
+  /// <paramref name="description"/> cut to <paramref name="max"/> characters with a note saying so (REQ-015 AC8),
+  /// so a long run report does not make Bitbucket refuse the pull request.
+  /// </summary>
+  private static string Shorten(string description, int max)
+  {
+    if (description.Length <= max)
+    {
+      return description;
+    }
+
+    var note = $"\n\n… cut to {max} characters for Bitbucket; the full run report is on the run's page in the factory.";
+    var keep = Math.Max(0, max - note.Length);
+    // Never cut a surrogate pair in half.
+    if (keep > 0 && char.IsHighSurrogate(description[keep - 1]))
+    {
+      keep--;
+    }
+
+    return description[..keep] + note;
+  }
+
+  private static string LineType(CommentLineKind kind) => kind == CommentLineKind.Context ? "CONTEXT" : "ADDED";
 
   /// <summary>The git clone URL of <paramref name="repo"/>, as documented for HTTP access tokens: <c>{base}/scm/{project}/{slug}.git</c>.</summary>
   public string CloneUrl(RepositoryRef repo) =>

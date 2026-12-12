@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Factory.Core.Ports;
 
 namespace Factory.Core.Review;
 
@@ -34,6 +35,22 @@ public sealed record DiffHunk(string FilePath, string Header, int OldStart, int 
 /// <summary>Splits <c>git diff</c> output into hunks. Pure.</summary>
 public static partial class DiffHunks
 {
+  /// <summary>
+  /// The anchor of a line comment on <paramref name="line"/> of the new version of <paramref name="path"/>:
+  /// an added or a context line the diff shows, or <c>null</c> when the diff does not show that line
+  /// (REQ-007 AC12), e.g. a line between two hunks.
+  /// </summary>
+  public static CommentAnchor? AnchorOf(IReadOnlyList<DiffHunk> hunks, string path, int line)
+  {
+    var shown = hunks.Where(h => h.FilePath == path).SelectMany(h => h.Lines).FirstOrDefault(l => l.NewLine == line);
+    return shown?.Kind switch
+    {
+      '+' => new CommentAnchor(path, line, CommentLineKind.Added),
+      ' ' => new CommentAnchor(path, line, CommentLineKind.Context),
+      _ => null,
+    };
+  }
+
   public static IReadOnlyList<DiffHunk> Parse(string diff)
   {
     var hunks = new List<DiffHunk>();

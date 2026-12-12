@@ -4,7 +4,7 @@
 - **Milestone:** 7
 - **Rationale:** Reviewers must spend their attention where the risk is.
 - **Gherkin:** `Acceptance/Features/ReviewBoard.feature`
-- **Tests:** `Review/ReviewRulesTests` (zone floor, diff paths, confidence), `Review/CodeContextTests`, `Review/ReviewersTests` (confidence), `Review/AutoPostTests`, `Review/ReviewServiceTests`, `Verification/GitPatchedFilesTests`, `Web/WebApiNightTests`, Vitest `ui/src/lib/review-confidence.test.ts`
+- **Tests:** `Review/ReviewRulesTests` (zone floor, diff paths, confidence), `Review/DiffHunksTests` (comment anchors), `Review/CodeContextTests`, `Review/ReviewersTests` (confidence), `Review/AutoPostTests`, `Review/ReviewServiceTests`, `Verification/GitPatchedFilesTests`, `Web/WebApiNightTests`, Vitest `ui/src/lib/review-confidence.test.ts`
 - **Implementation:** `Factory.Core/Review/*`, `Factory.Core/Domain/PullRequestReview.cs`, `Factory.Core/Domain/ReviewFinding.cs`, `factory/review/skills/*.md`, `Factory.Executors/Fake/DemoHunkReviewer.cs`, `Factory.Executors/Copilot/CopilotHunkReviewer.cs`, `Factory.Executors/Verification/GitPatchedFiles.cs`, `Factory.Web/Hosting/ReviewService.cs`, `ui/src/routes/review/*`
 
 ### User story
@@ -24,7 +24,7 @@ As a reviewer, I want factory pull requests split into hunks sorted by risk with
 9. The matching spec section is the rule section of the approved spec that shares the most words with the hunk and its context; when no rule shares a word, the whole Rules section.
 10. Each pass is a new reviewer session that gets only the hunk, its context, the spec section, the acceptance criteria and the reviewer instructions (`factory/review/reviewer.md` and `factory/review/skills/*.md`); never the run report, the trajectory or the pull request description. The second pass gets the same data in a different order and, when configured, a different model.
 11. The review runs after the pull request is opened (REQ-005 AC4) and again on "Run AI review again" (REQ-026 AC15). A new review replaces the open findings of the pull request; accepted, dismissed and posted findings stay.
-12. "Post accepted findings" posts every accepted finding not yet posted as one line comment `<Severity>: <reason>` with the tier and category, through the audited outbound write path on behalf of the user, and marks it posted.
+12. "Post accepted findings" posts every accepted finding not yet posted as one line comment `<Severity>: <reason>` with the tier and category, through the audited outbound write path on behalf of the user, and marks it posted. The comment is anchored on the line as the pull request's current diff shows it: an added line, or an unchanged context line (Bitbucket `lineType` `ADDED` or `CONTEXT`). A finding on a line the diff does not show, which source control would refuse as an anchor, is posted as a general comment that starts with the file and the line.
 13. `autoPost` in `risk-zones.yaml` lists tiers whose kept findings are posted right after the review, by `factory`. It is empty by default.
 14. Each finding carries the reviewer's confidence (high, medium or low). The review board hides open low-confidence findings by default and says how many it hides; one switch shows them. The review skills include security (`factory/review/skills/security.md`) and performance (`performance.md`) next to C#.
 
