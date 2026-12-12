@@ -76,3 +76,32 @@ export function splitPath(path: string): { name: string; folder: string } {
   const cut = path.lastIndexOf('/');
   return cut < 0 ? { name: path, folder: '' } : { name: path.slice(cut + 1), folder: path.slice(0, cut + 1) };
 }
+
+/** One folder of the file tree with its files, in the order they are shown (REQ-026 AC4, ADR-0086). */
+export interface FolderGroup<T extends { path: string }> {
+  /** The folder with its trailing slash, or `''` for files at the repository's root. */
+  folder: string;
+  files: T[];
+}
+
+/**
+ * Groups files by folder: each folder stands where its first file stood, so with files in risk order the
+ * folders come in the order of their riskiest file, and the files of a folder keep their order.
+ */
+export function folderTree<T extends { path: string }>(files: T[]): FolderGroup<T>[] {
+  const groups: FolderGroup<T>[] = [];
+  const byFolder = new Map<string, FolderGroup<T>>();
+  for (const file of files) {
+    const { folder } = splitPath(file.path);
+    let group = byFolder.get(folder);
+    if (!group) {
+      group = { folder, files: [] };
+      byFolder.set(folder, group);
+      groups.push(group);
+    }
+
+    group.files.push(file);
+  }
+
+  return groups;
+}

@@ -305,7 +305,10 @@ test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToThePullRequest', async ()
   await expect(review.getByRole('button', { name: 'Run AI review again' })).toBeVisible();
 
   const [first, second] = [review.locator('.finding-row').nth(0), review.locator('.finding-row').nth(1)];
+  // REQ-026 AC3: a finding names its state as a dot and a word.
+  await expect(first.locator('.decision .state')).toHaveText('Open');
   await first.getByRole('button', { name: 'Accept' }).click();
+  await expect(first.locator('.decision .state')).toHaveText('Will be posted');
   await expect(first.getByRole('button', { name: 'Accept' })).toHaveAttribute('aria-pressed', 'true');
   await second.getByRole('button', { name: 'Dismiss' }).click();
   await expect(second.getByRole('button', { name: 'Dismiss' })).toHaveAttribute('aria-pressed', 'true');
@@ -322,12 +325,29 @@ test('ReviewBoard_WhenAFileIsMarkedViewed_ShouldFoldItAndCountIt', async () => {
   await expect(review.locator('.tally')).toHaveText(/^0 of \d+ files? viewed$/);
   await expect(file.locator('.hunk').first()).toBeVisible();
 
-  await file.getByRole('button', { name: 'Viewed' }).click();
+  await file.getByRole('checkbox', { name: 'Viewed' }).check();
 
-  await expect(file.getByRole('button', { name: 'Viewed' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(file.getByRole('checkbox', { name: 'Viewed' })).toBeChecked();
   await expect(file.locator('.hunk')).toHaveCount(0);
   await expect(review.locator('.tally')).toHaveText(/^1 of \d+ files? viewed$/);
   await expect(page.locator('.pr-list li.chosen')).toContainText(/1 of \d+ files? viewed/);
+  // REQ-026 AC4: the file tree on the left marks the file viewed with a filled dot.
+  await expect(page.locator('.files .file-row.viewed .file-dot.filled')).toHaveCount(1);
+});
+
+test('ReviewBoard_WhenTheLayoutToggleIsPressed_ShouldShowTheDiffSideBySide', async () => {
+  // REQ-026 AC2: one toggle button switches between unified and side by side.
+  const toggle = page.getByRole('button', { name: 'Side by side' });
+  await expect(toggle).toHaveCount(1);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.diff.unified').first()).toBeVisible();
+
+  await toggle.click();
+
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.diff.split').first()).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('AuditLog_AfterTheDemoDay_ShouldListTheWritesOfTheDemoUser', async () => {
