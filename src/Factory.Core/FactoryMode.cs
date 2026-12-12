@@ -93,6 +93,12 @@ public class FactoryOptions
   /// </summary>
   public TimeSpan TicketSyncInterval { get; set; } = TimeSpan.FromMinutes(1);
 
+  /// <summary>
+  /// Demo mode only: how long the FakeExecutor waits between the lines of its canned trajectory, so a
+  /// demo run's page shows its progress (REQ-006 AC11). Zero answers at once; tests and the e2e run set it.
+  /// </summary>
+  public TimeSpan DemoRunStepDelay { get; set; } = TimeSpan.FromSeconds(1);
+
   /// <summary>Whether the night scheduler ticks on its own (REQ-004). Tests turn it off and tick by hand.</summary>
   public bool SchedulerEnabled { get; set; } = true;
 

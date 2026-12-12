@@ -190,6 +190,21 @@ export interface RunDetail {
   trajectory: string[];
   /** How many lines the stored trajectory holds. */
   trajectoryLines: number;
+  /** While the run runs: what it is doing now (REQ-006 AC11); null once it ended, while planned, or after a restart of the backend. */
+  progress: RunProgress | null;
+}
+
+/** What a running run is doing (REQ-006 AC11, ADR-0083). */
+export interface RunProgress {
+  /** The step the run is in, in words, e.g. "agent working". */
+  phase: string;
+  phaseStartedAt: string;
+  startedAt: string;
+  /** The tokens so far; null while the executor reported none (a build agent reports them at the end). */
+  tokens: number | null;
+  /** The last lines of the trajectory so far (JSON lines), oldest first. */
+  trajectory: string[];
+  trajectoryLines: number;
 }
 
 /** The runs of one experiment group side by side (REQ-035 AC6). */
