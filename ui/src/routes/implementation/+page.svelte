@@ -17,7 +17,7 @@
 <header class="page-head">
   <div class="page-title">
     <h1>Implementation</h1>
-    <span class="tally" id="latest">{rows.length < data.list.limit ? plural(rows.length, 'run') : `Latest ${data.list.limit} runs`}</span>
+    <span class="tally" id="latest">{data.list.older === null ? plural(rows.length, 'run') : `Latest ${rows.length} runs`}</span>
   </div>
   <p class="lead">The latest runs, newest first: how each one stopped and what its checks found. A/B comparisons and what to improve are on the <a href={pageHref('metrics', base())}>metrics</a> page.</p>
 </header>
@@ -111,5 +111,10 @@
         </tbody>
       </table>
     </div>
+    {#if data.list.older !== null}
+      <p class="load-older">
+        <a class="button" id="load-older" href="{pageHref('implementation', base())}?from={data.list.older}" data-sveltekit-noscroll data-sveltekit-keepfocus>Load older runs</a>
+      </p>
+    {/if}
   </section>
 {/if}

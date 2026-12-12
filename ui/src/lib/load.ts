@@ -13,3 +13,12 @@ export async function loadOrFail<T>(read: () => Promise<T>): Promise<T> {
     throw e;
   }
 }
+
+/**
+ * The `?from=<id>` of a list page that reaches back further than its latest page (REQ-006 AC1, REQ-009 AC2),
+ * passed on to the API; empty without one or when it is not a whole number.
+ */
+export function fromQuery(url: URL): string {
+  const from = url.searchParams.get('from');
+  return from !== null && /^\d+$/.test(from) ? `?from=${from}` : '';
+}

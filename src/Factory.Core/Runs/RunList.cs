@@ -19,7 +19,8 @@ public sealed record ReportRow(Run Run, RunResult? Result, FailureCategory? Cate
 }
 
 /// <summary>The latest runs, newest first (REQ-006).</summary>
-public sealed record RunListData(IReadOnlyList<ReportRow> Rows)
+/// <param name="Older">The <c>from</c> that adds the next <see cref="RunList.Latest"/> older runs (REQ-006 AC1); <c>null</c> when there are none.</param>
+public sealed record RunListData(IReadOnlyList<ReportRow> Rows, int? Older = null)
 {
   public int Count(RunStatus status) => Rows.Count(r => r.Run.Status == status);
 }

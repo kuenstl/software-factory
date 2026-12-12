@@ -1573,6 +1573,7 @@ ol.run-list li::before { content: counter(step) ". "; color: var(--muted); font-
 .ab .variants li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
 .ab .variants .mono { min-width: 2.5rem; font-weight: 500; }
 .ab .variants li.winner .mono { color: var(--accent-text); }
+.load-older { display: flex; justify-content: center; margin: 0.75rem 0 0; }
 .next-step { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding: 0.875rem 1.125rem; }
 
 /* The draft's check against today's code (REQ-002 AC22, ADR-0050). */

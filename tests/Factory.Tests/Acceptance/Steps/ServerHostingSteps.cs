@@ -23,7 +23,7 @@ public sealed class ServerHostingSteps(DemoContext demo)
   [Then("every audit entry of {word} names {string}")]
   public async Task ThenEveryAuditEntryNames(string target, string user)
   {
-    var entries = (await demo.RequireApp().CreateClient().GetFromJsonAsync<List<AuditEntryDto>>("/api/audit"))!
+    var entries = (await demo.RequireApp().CreateClient().GetFromJsonAsync<AuditLogDto>("/api/audit"))!.Entries
       .Where(e => e.Target.Contains(target, StringComparison.Ordinal))
       .ToList();
     Assert.NotEmpty(entries);

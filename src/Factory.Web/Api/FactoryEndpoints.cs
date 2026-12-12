@@ -47,7 +47,11 @@ internal static class FactoryEndpoints
     api.MapGet("/health/connections", async (ConnectionChecks checks, TimeProvider time, CancellationToken ct) =>
       new ConnectionsDto(time.GetUtcNow(), await checks.RunAsync(ct)));
 
-    api.MapGet("/audit", async (int? limit, IAuditLog audit, CancellationToken ct) =>
-      (await audit.ListAsync(Math.Clamp(limit ?? 200, 1, 1000), ct)).Select(AuditEntryDto.From).ToList());
+    // The latest page, or with ?from=<entry id> every entry from that one on (REQ-009 AC2).
+    api.MapGet("/audit", async (int? limit, long? from, IAuditLog audit, CancellationToken ct) =>
+    {
+      var pageSize = Math.Clamp(limit ?? 200, 1, 1000);
+      return AuditLogDto.From(await audit.PageAsync(from, pageSize, ct), pageSize);
+    });
   }
 }

@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
+using Factory.Core.Audit;
 using Factory.Web.Api;
+using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
@@ -8,6 +10,39 @@ namespace Factory.Tests.Acceptance.Steps;
 [Binding]
 public sealed class AuditLogSteps(DemoContext demo)
 {
+  private long? _from;
+
+  [Given("the audit log holds {int} more entries")]
+  public async Task GivenTheAuditLogHoldsMoreEntries(int count)
+  {
+    var audit = demo.RequireApp().Services.GetRequiredService<IAuditLog>();
+    for (var i = 0; i < count; i++)
+    {
+      await audit.RecordAsync("demo.developer", "run.start", $"run {i + 1}", "");
+    }
+  }
+
+  [Then(@"^the audit log page lists (\d+) entries, newest first, and offers older ones$")]
+  public async Task ThenTheAuditLogPageListsAndOffersOlder(int count)
+  {
+    var page = await PageAsync();
+    Assert.Equal(count, page.Entries.Count);
+    Assert.Equal(page.Entries.Select(e => e.Id).OrderDescending(), page.Entries.Select(e => e.Id));
+    Assert.NotNull(page.Older);
+  }
+
+  [When("I load older audit entries")]
+  public async Task WhenILoadOlderAuditEntries() => _from = (await PageAsync()).Older;
+
+  [Then("the audit log page lists every entry, newest first, and offers no older ones")]
+  public async Task ThenTheAuditLogPageListsEveryEntry()
+  {
+    var page = await PageAsync();
+    var all = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(int.MaxValue);
+    Assert.Equal(all.Select(e => e.Id), page.Entries.Select(e => e.Id));
+    Assert.Null(page.Older);
+  }
+
   [Then(@"^the audit log lists (.+)$")]
   public async Task ThenTheAuditLogLists(string actions)
   {
@@ -26,6 +61,8 @@ public sealed class AuditLogSteps(DemoContext demo)
     Assert.Equal(entries.Select(e => e.At).OrderDescending(), entries.Select(e => e.At));
   }
 
-  private async Task<List<AuditEntryDto>> EntriesAsync() =>
-    (await demo.RequireApp().CreateClient().GetFromJsonAsync<List<AuditEntryDto>>("/api/audit", WebApiSteps.Json))!;
+  private async Task<IReadOnlyList<AuditEntryDto>> EntriesAsync() => (await PageAsync()).Entries;
+
+  private async Task<AuditLogDto> PageAsync() =>
+    (await demo.RequireApp().CreateClient().GetFromJsonAsync<AuditLogDto>(_from is { } from ? $"/api/audit?from={from}" : "/api/audit", WebApiSteps.Json))!;
 }
