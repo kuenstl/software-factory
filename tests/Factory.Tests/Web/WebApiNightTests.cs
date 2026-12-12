@@ -1,7 +1,10 @@
 using System.Net.Http.Json;
+using Factory.Core.Domain;
+using Factory.Persistence;
 using Factory.Tests.Acceptance.Steps;
 using Factory.Tests.Support;
 using Factory.Web.Api;
+using Microsoft.EntityFrameworkCore;
 
 namespace Factory.Tests.Web;
 
@@ -78,6 +81,64 @@ public sealed class WebApiNightTests : IDisposable
     var response = await _demo.App.CreateClient().GetAsync("/api/runs/999");
 
     Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+  }
+
+  [Fact]
+  public async Task RunAgain_WhenTheRunFailed_ShouldStartTheSameRunTypeVersionAndExecutor()
+  {
+    await RunNightAsync();
+    var failed = await FailOneRunAsync("ACME-101", "v2");
+
+    var response = await ReadAsync<PlanRunsResponse>(await PostAsync($"/api/runs/{failed.Id}/again"));
+
+    Assert.True(response.Accepted, string.Join("; ", response.Problems));
+    var run = Assert.Single(response.Runs);
+    Assert.True(run.Id > failed.Id);
+    Assert.Equal(("ACME-101", failed.RunType, "v2", failed.Executor, RunStatus.Planned), (run.TicketKey, run.RunType, run.PromptVersion, run.Executor, run.Status));
+  }
+
+  [Fact]
+  public async Task RunAgain_WhenTheRunDidNotFail_ShouldBeRefusedWithTheReason()
+  {
+    await _demo.ApproveAsync("ACME-101");
+    await _demo.PlanNowAsync("ACME-101", "v2");
+    var id = (await GetAsync<RunListDto>("/api/runs")).Rows.Single().Run.Id;
+
+    var response = await ReadAsync<PlanRunsResponse>(await PostAsync($"/api/runs/{id}/again"));
+
+    Assert.False(response.Accepted);
+    Assert.Contains(response.Problems, p => p.Contains("did not fail", StringComparison.Ordinal));
+    Assert.Single((await GetAsync<RunListDto>("/api/runs")).Rows);
+  }
+
+  [Fact]
+  public async Task RunAgain_WhenThereIsNoSuchRun_ShouldBeNotFound()
+  {
+    var response = await PostAsync("/api/runs/999/again");
+
+    Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+  }
+
+  private async Task<Run> FailOneRunAsync(string key, string version)
+  {
+    await using var db = await _demo.Service<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    var run = await db.Runs.SingleAsync(r => r.TicketKey == key && r.PromptVersion == version);
+    run.Status = RunStatus.Failed;
+    await db.SaveChangesAsync();
+    return run;
+  }
+
+  private Task<HttpResponseMessage> PostAsync(string path)
+  {
+    var request = new HttpRequestMessage(HttpMethod.Post, path);
+    request.Headers.Add(FactoryApi.RequestHeader, "1");
+    return _demo.App.CreateClient().SendAsync(request);
+  }
+
+  private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
+  {
+    Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+    return (await response.Content.ReadFromJsonAsync<T>(WebApiSteps.Json))!;
   }
 
   [Fact]

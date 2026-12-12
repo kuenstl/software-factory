@@ -8,6 +8,7 @@
   import { attempt, send } from '#lib/api.ts';
   import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, fileSize, mentions, readContextFile } from '#lib/context.ts';
   import AgentActivity from '#lib/components/AgentActivity.svelte';
+  import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
@@ -728,6 +729,7 @@
 <div class="refine" class:chat-page={refinement?.state === 'Grilling'}>
   <div class="chat-head">
     <header class="page-head">
+      <Breadcrumb section="refinement" current={ticket.key !== '' ? ticket.key : 'New feature'} />
       <div class="page-title">
         {#if ticket.key !== ''}
           <h1>Refine <span class="mono">{ticket.key}</span></h1>

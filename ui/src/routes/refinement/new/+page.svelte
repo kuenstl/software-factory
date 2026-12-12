@@ -10,6 +10,7 @@
   import { mentions } from '#lib/context.ts';
   import AgentActivity from '#lib/components/AgentActivity.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
+  import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
   import { base } from '#lib/paths.ts';
@@ -89,6 +90,7 @@
 <div class="refine chat-page">
   <div class="chat-head">
     <header class="page-head">
+      <Breadcrumb section="refinement" current="New feature" />
       <div class="page-title">
         <h1>New feature</h1>
         <span class="tally">Not started</span>

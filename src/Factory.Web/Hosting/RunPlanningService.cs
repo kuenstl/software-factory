@@ -111,6 +111,60 @@ public sealed class RunPlanningService(
   }
 
   /// <summary>
+  /// Runs a failed or cancelled run again (REQ-003 AC11): a new run of the same ticket, run type, prompt version and
+  /// executor, started like any other (the approved plan as it is now, the night's limit, a new bundle).
+  /// Refused when the run did not fail and was not cancelled, or while a run of its ticket and run type is planned or running.
+  /// </summary>
+  /// <exception cref="KeyNotFoundException">No run has <paramref name="runId"/>.</exception>
+  public async Task<PlanOutcome> RunAgainAsync(int runId, string user, CancellationToken ct = default)
+  {
+    var night = await TonightAsync(ct);
+    var now = time.GetUtcNow();
+
+    // Under the planning lock: two presses at once must not both pass the check for a waiting run.
+    await _planning.WaitAsync(ct);
+    try
+    {
+      return await RunAgainOnceAsync(runId, user, night, now, ct);
+    }
+    finally
+    {
+      _planning.Release();
+    }
+  }
+
+  private async Task<PlanOutcome> RunAgainOnceAsync(int runId, string user, DateOnly night, DateTimeOffset now, CancellationToken ct)
+  {
+    Run earlier;
+    await using (var db = await contexts.CreateDbContextAsync(ct))
+    {
+      earlier = await db.Runs.AsNoTracking().SingleOrDefaultAsync(r => r.Id == runId, ct)
+        ?? throw new KeyNotFoundException($"Run {runId} does not exist");
+      if (earlier.Status is not (RunStatus.Failed or RunStatus.Cancelled))
+      {
+        return new PlanOutcome([], [$"Run {runId} did not fail and was not cancelled: it is {earlier.Status}"]);
+      }
+
+      var waiting = await db.Runs.AsNoTracking()
+        .Where(r => r.TicketKey == earlier.TicketKey && r.RunType == earlier.RunType && (r.Status == RunStatus.Planned || r.Status == RunStatus.Running))
+        .Select(r => (int?)r.Id)
+        .FirstOrDefaultAsync(ct);
+      if (waiting is not null)
+      {
+        return new PlanOutcome([], [$"Run {waiting} of {earlier.TicketKey} ({earlier.RunType}) is still planned or running"]);
+      }
+    }
+
+    var outcome = await PlanOnceAsync(new PlanRequest([earlier.TicketKey], earlier.RunType, [earlier.PromptVersion], earlier.Executor, night, user, now), ct);
+    foreach (var run in outcome.Runs)
+    {
+      await audit.RecordAsync(user, "run.again", $"run {run.Id}", $"runs {earlier.Status.ToString().ToLowerInvariant()} run {earlier.Id} again", ct);
+    }
+
+    return outcome;
+  }
+
+  /// <summary>
   /// Starts a report run (REQ-024, REQ-025, REQ-028, REQ-029) with one button: the run type's default prompt
   /// version on the first configured executor. Refused for a run type that needs a plan.
   /// </summary>

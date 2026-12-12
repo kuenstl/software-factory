@@ -5,6 +5,7 @@
   const tracker = $derived(trackerName(page.data.me));
   import { invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
+  import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
   import PlanText from '#lib/components/PlanText.svelte';
@@ -277,6 +278,7 @@
 <svelte:head><title>Plan {ticket.key} · Software Factory</title></svelte:head>
 
 <header class="page-head">
+  <Breadcrumb section="plan" current={ticket.key} />
   <div class="page-title">
     <h1>Plan <span class="mono">{ticket.key}</span></h1>
     <span class="tally" id="plan-state">{headline}</span>
@@ -559,7 +561,10 @@
         <ol class="plan-checks panel" id="checks" aria-label="Five checks">
           {#each plan.checks as check (check.number)}
             <li>
-              <span class="state" class:filled={check.met} class:bad={!check.met}>{check.number}. {check.label}</span>
+              <div class="check-head">
+                <span class="check-label"><span class="rule-number">{check.number}</span>{check.label}</span>
+                <span class="state" class:filled={check.met} class:bad={!check.met}>{check.met ? 'Met' : 'Not met'}</span>
+              </div>
               {#if check.problems.length > 0}
                 <ul class="check-problems">
                   {#each check.problems as text, i (i)}
