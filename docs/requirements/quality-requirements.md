@@ -12,7 +12,7 @@ How well the factory must work. The security properties come from the
 | [QUAL-005](#qual-005-secrets) | Secrets | Accepted | Tokens come from a secrets provider (environment variables for dev, DPAPI-NG file bound to the gMSA via Data Protection, vault stub). Never from `appsettings.json`, never logged, masked in output. |
 | [QUAL-006](#qual-006-one-audited-write-path) | One audited write path | Accepted | Every outbound write (Jira comment, branch push, PR, Bitbucket comment) goes through one place in the code and is recorded in the audit log. |
 | [QUAL-007](#qual-007-reproducible-runs) | Reproducible runs | Accepted | Every run stores the git commit of `factory/` and its bundle; a failed night can be replayed. Fakes and the FakeExecutor are deterministic. |
-| [QUAL-008](#qual-008-traceability) | Traceability | Implemented | Requirement files, the index, `traceability.md`, Gherkin tags, the ADR index and the arc42 §9 decision log agree, and all twelve arc42 sections exist (DocumentationTests). The indexes are generated from the ADR and requirement files and not committed, so parallel branches do not conflict, and no ADR or requirement number is used twice (ADR-0061, ADR-0071). |
+| [QUAL-008](#qual-008-traceability) | Traceability | Implemented | Requirement files, the index, `traceability.md`, Gherkin tags, the ADR index and the arc42 §9 decision log agree, and all twelve arc42 sections exist (DocumentationTests). The indexes are generated from the ADR and requirement files and not committed, so parallel branches do not conflict, and no ADR or requirement number is used twice (ADR-0061, ADR-0071). New ones get random IDs, so parallel branches do not clash (ADR-4gnq). |
 | [QUAL-009](#qual-009-readable-for-workshop-participants) | Readable for workshop participants | Accepted | Small classes, plain dependency injection, XML doc comments on extension points. |
 | [QUAL-010](#qual-010-transport-and-sensitive-data) | Transport and sensitive data | Accepted | HTTPS only outside demo mode. Trajectories and run reports are stored with restricted file permissions and are never exposed without authentication. |
 | [QUAL-011](#qual-011-coverage-gate) | Coverage gate | Implemented | Total line and branch coverage of `src/` stays at or above the thresholds in `Factory.Tests.csproj` (94% line, 85% branch since ADR-0025); `dotnet test -p:CollectCoverage=true` fails below them. Thresholds only go up. |
@@ -90,8 +90,10 @@ number and a status, every ADR a date, and a superseding ADR exists. The ADR ind
 log, the requirements index, the functional traceability table and the API-notes list are
 generated from those files into `docs/generated/` and not committed
 (`node tools/docs/docs.mjs generate`; CI runs `check` and keeps the tables as an artifact).
-No ADR or requirement number may be used by two files; `node tools/docs/docs.mjs renumber`
-moves a branch's own after main's (ADR-0061, ADR-0071).
+No ADR or requirement ID may be used by two files. New ones get a random ID from `docs.mjs new`
+(`ADR-k7q2`, `REQ-m4x9`), so parallel branches do not take the same one; the numbers end at
+ADR-0085 and REQ-040, and `check` fails on a higher one. `node tools/docs/docs.mjs renumber`
+gives a branch's numbered or clashing files fresh IDs (ADR-0061, ADR-0071, ADR-4gnq).
 
 ## QUAL-009: Readable for workshop participants
 

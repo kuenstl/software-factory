@@ -233,13 +233,12 @@ public sealed class ClaudeCliRuntimeTests
     using var folder = new TempDirectory();
     var script = Path.Combine(folder.Path, "claude");
     var seen = Path.Combine(folder.Path, "seen.txt");
-    await File.WriteAllTextAsync(script, $$$"""
+    ExecutableScript.Write(script, $$$"""
       #!/bin/sh
       echo "$*" > '{{{seen}}}'
       read prompt
       echo '{"type":"result","subtype":"success","is_error":false,"usage":{"input_tokens":1,"output_tokens":2}}'
       """);
-    File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
     var request = new AgentRequest(folder.Path, "go", null, new HashSet<ToolKind> { ToolKind.Read });
     await new ClaudeCliRuntime(new ClaudeOptions { CliPath = script }).RunAsync(request, new StubHost(_ => ToolDecision.Allow("ok")), CancellationToken.None);
@@ -259,13 +258,12 @@ public sealed class ClaudeCliRuntimeTests
     using var folder = new TempDirectory();
     var script = Path.Combine(folder.Path, "claude");
     var seen = Path.Combine(folder.Path, "seen.txt");
-    await File.WriteAllTextAsync(script, $$$"""
+    ExecutableScript.Write(script, $$$"""
       #!/bin/sh
       echo "$PWD|${ANTHROPIC_API_KEY:-none}|${FACTORY_SECRET_X:-none}|$*" > '{{{seen}}}'
       read prompt
       echo '{"type":"result","subtype":"success","is_error":false,"usage":{"input_tokens":1,"output_tokens":2}}'
       """);
-    File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     Environment.SetEnvironmentVariable("ANTHROPIC_API_KEY", "sk-test");
     Environment.SetEnvironmentVariable("FACTORY_SECRET_X", "s3cr3t");
     try

@@ -1,6 +1,6 @@
 # ADR-0071: Documentation indexes are generated, not committed
 
-- **Status:** Accepted
+- **Status:** Accepted; `renumber` moving numbers after main's superseded by ADR-4gnq
 - **Date:** 2026-12-12
 - **Requirements:** QUAL-008
 

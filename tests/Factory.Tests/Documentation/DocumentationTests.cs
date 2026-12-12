@@ -6,13 +6,20 @@ namespace Factory.Tests.Documentation;
 /// <summary>
 /// QUAL-008: requirement and ADR files carry what their generated indexes need (number, title,
 /// status, date, traceability), Gherkin tags name real requirements, the quality traceability
-/// table agrees, and no number is used twice. The indexes themselves are generated into
-/// docs/generated/ and not committed (ADR-0071). Ported from agent-pipeline's
+/// table agrees, and no ID is used twice. New IDs are random; the old numbers end at ADR-0085 and
+/// REQ-040 (ADR-4gnq). The indexes themselves are generated into docs/generated/ and not committed (ADR-0071). Ported from agent-pipeline's
 /// scripts/check-requirements-traceability.sh and check-adr-index.sh.
 /// </summary>
 public partial class DocumentationTests
 {
   private static readonly string[] Lifecycle = ["Proposed", "Accepted", "Implemented", "Obsolete"];
+
+  /// <summary>The last numbers handed out before IDs became random (ADR-4gnq); <c>tools/docs/docs.mjs</c> has the same.</summary>
+  private const int LastAdrNumber = 85;
+  private const int LastRequirementNumber = 40;
+
+  /// <summary>Characters of a random ID, as <c>docs.mjs</c> picks them: digits and consonants without 0, 1 and l.</summary>
+  private const string IdAlphabet = "23456789bcdfghjkmnpqrstvwxyz";
 
   private static string Requirements(params string[] parts) => RepositoryRoot.Combine(["docs", "requirements", .. parts]);
 
@@ -21,7 +28,7 @@ public partial class DocumentationTests
   {
     var problems = RequirementPaths()
       .Select(f => (File: Path.GetFileName(f), Text: File.ReadAllText(f)))
-      .Where(f => RequirementHeading().Match(f.Text) is not { Success: true } m || m.Groups[1].Value != f.File[..7] || !Field(f.Text, "Milestone"))
+      .Where(f => RequirementHeading().Match(f.Text) is not { Success: true } m || m.Groups[1].Value != RequirementId(f.File) || !Field(f.Text, "Milestone"))
       .Select(f => f.File);
 
     Assert.Empty(problems);
@@ -130,21 +137,42 @@ public partial class DocumentationTests
   }
 
   [Fact]
-  public void AdrFiles_WhenNumbered_ShouldUseEachNumberOnce()
-  {
-    var files = Directory.EnumerateFiles(RepositoryRoot.Combine("docs", "adr"), "*.md")
-      .Select(Path.GetFileName).Where(n => AdrFileName().IsMatch(n!));
+  public void AdrFiles_WhenIdentified_ShouldUseEachIdOnce() =>
+    AssertUniqueIds(AdrFileNames(), name => name[..4], "docs/adr");
 
-    AssertUniqueNumbers(files!, length: 4, "docs/adr");
+  [Fact]
+  public void RequirementFiles_WhenIdentified_ShouldUseEachIdOnce() =>
+    AssertUniqueIds(RequirementFileNames(), RequirementId, "docs/requirements/functional");
+
+  [Fact]
+  public void AdrFiles_WhenNew_ShouldHaveARandomIdNotTheNextNumber()
+  {
+    var counted = AdrFileNames().Where(n => !IsAllowedId(n[..4], digits: 4, LastAdrNumber));
+
+    Assert.True(!counted.Any(), "New ADR IDs are random (ADR-4gnq); run node tools/docs/docs.mjs renumber: " + string.Join(", ", counted));
   }
 
   [Fact]
-  public void RequirementFiles_WhenNumbered_ShouldUseEachNumberOnce()
+  public void RequirementFiles_WhenNew_ShouldHaveARandomIdNotTheNextNumber()
   {
-    var files = Directory.EnumerateFiles(Requirements("functional"), "REQ-*.md").Select(Path.GetFileName);
+    var counted = RequirementFileNames().Where(n => !IsAllowedId(RequirementId(n)["REQ-".Length..], digits: 3, LastRequirementNumber));
 
-    AssertUniqueNumbers(files!, length: 7, "docs/requirements/functional");
+    Assert.True(!counted.Any(), "New requirement IDs are random (ADR-4gnq); run node tools/docs/docs.mjs renumber: " + string.Join(", ", counted));
   }
+
+  [Theory]
+  [InlineData("0071", 4, 85, true)]
+  [InlineData("0085", 4, 85, true)]
+  [InlineData("0086", 4, 85, false)]
+  [InlineData("k7q2", 4, 85, true)]
+  [InlineData("040", 3, 40, true)]
+  [InlineData("041", 3, 40, false)]
+  [InlineData("m4x9", 3, 40, true)]
+  [InlineData("bcdf", 4, 85, false)]
+  [InlineData("2345", 4, 85, false)]
+  [InlineData("k7a2", 4, 85, false)]
+  public void IsAllowedId_WhenGivenAnId_ShouldAcceptOldNumbersAndRandomIdsOnly(string id, int digits, int last, bool allowed) =>
+    Assert.Equal(allowed, IsAllowedId(id, digits, last));
 
   [Fact]
   public void Arc42_WhenDocumented_ShouldHaveAllTwelveSections()
@@ -181,10 +209,24 @@ public partial class DocumentationTests
 
   private static Dictionary<string, string> RequirementFiles() =>
     RequirementPaths()
-      .GroupBy(f => Path.GetFileName(f)[..7])
+      .GroupBy(f => RequirementId(Path.GetFileName(f)))
       .ToDictionary(g => g.Key, g => StatusLine(g.First()));
 
-  private static IEnumerable<string> RequirementPaths() => Directory.EnumerateFiles(Requirements("functional"), "REQ-*.md");
+  private static IEnumerable<string> RequirementPaths() =>
+    Directory.EnumerateFiles(Requirements("functional"), "REQ-*.md").Where(f => RequirementFileName().IsMatch(Path.GetFileName(f)));
+
+  private static List<string> RequirementFileNames() => RequirementPaths().Select(f => Path.GetFileName(f)).ToList();
+
+  private static List<string> AdrFileNames() =>
+    Directory.EnumerateFiles(RepositoryRoot.Combine("docs", "adr"), "*.md").Select(f => Path.GetFileName(f)).Where(n => AdrFileName().IsMatch(n)).ToList();
+
+  /// <summary><c>REQ-040</c> from <c>REQ-040-….md</c>, <c>REQ-m4x9</c> from <c>REQ-m4x9-….md</c>.</summary>
+  private static string RequirementId(string fileName) => RequirementFileName().Match(fileName).Groups[1].Value;
+
+  /// <summary>One of the old numbers (up to <paramref name="last"/>) or a random ID: four characters of the alphabet, a digit and a letter among them (ADR-4gnq).</summary>
+  private static bool IsAllowedId(string id, int digits, int last) =>
+    (id.Length == digits && id.All(char.IsAsciiDigit) && int.Parse(id, System.Globalization.CultureInfo.InvariantCulture) <= last)
+    || (id.Length == 4 && id.All(IdAlphabet.Contains) && id.Any(char.IsAsciiDigit) && id.Any(char.IsAsciiLetter));
 
   private static bool Field(string text, string name) =>
     Regex.IsMatch(text, $@"^- \*\*{name}:\*\*[ \t]*\S", RegexOptions.Multiline);
@@ -203,7 +245,7 @@ public partial class DocumentationTests
   /// <summary>Rows whose first cell is a link like <c>[REQ-001](…)</c>; status read from the given column.</summary>
   private static List<(string Id, string Status)> TableRows(string file, string prefix, int statusColumn, int digits = 3)
   {
-    var first = new Regex($@"^\|\s*\[({prefix}-\d{{{digits}}})\]");
+    var first = new Regex($@"^\|\s*\[({prefix}-(?:[0-9a-z]{{4}}|\d{{{digits}}}))\]");
     return File.ReadLines(file)
       .Select(line => (line, match: first.Match(line)))
       .Where(x => x.match.Success)
@@ -211,13 +253,13 @@ public partial class DocumentationTests
       .ToList();
   }
 
-  /// <summary>Two branches can each take the next number; the later one runs <c>docs.mjs renumber</c> (ADR-0061, ADR-0071).</summary>
-  private static void AssertUniqueNumbers(IEnumerable<string> fileNames, int length, string where)
+  /// <summary>Random IDs practically never clash; a clash, or an old number taken twice, is fixed with <c>docs.mjs renumber</c> (ADR-4gnq).</summary>
+  private static void AssertUniqueIds(IEnumerable<string> fileNames, Func<string, string> id, string where)
   {
-    var twice = fileNames.GroupBy(n => n[..length]).Where(g => g.Count() > 1)
+    var twice = fileNames.GroupBy(id).Where(g => g.Count() > 1)
       .Select(g => $"{g.Key} in {where}: {string.Join(", ", g)}");
 
-    Assert.True(!twice.Any(), "Number used twice; run node tools/docs/docs.mjs renumber: " + string.Join("; ", twice));
+    Assert.True(!twice.Any(), "ID used twice; run node tools/docs/docs.mjs renumber: " + string.Join("; ", twice));
   }
 
   private static void AssertSameStatuses(IReadOnlyDictionary<string, string> defined, List<(string Id, string Status)> rows, string where)
@@ -246,21 +288,24 @@ public partial class DocumentationTests
   [GeneratedRegex(@"^- \*\*Date:\*\*\s*(.+)$", RegexOptions.Multiline)]
   private static partial Regex DatePattern();
 
-  [GeneratedRegex(@"@(REQ-\d{3})\b")]
+  [GeneratedRegex(@"@(REQ-(?:[0-9a-z]{4}|\d{3}))\b")]
   private static partial Regex RequirementTag();
 
-  [GeneratedRegex(@"^\d{4}-.+\.md$")]
+  [GeneratedRegex(@"^[0-9a-z]{4}-.+\.md$")]
   private static partial Regex AdrFileName();
 
-  [GeneratedRegex(@"^# ADR-(\d{4}): \S", RegexOptions.Multiline)]
+  [GeneratedRegex(@"^(REQ-(?:[0-9a-z]{4}|\d{3}))-.+\.md$")]
+  private static partial Regex RequirementFileName();
+
+  [GeneratedRegex(@"^# ADR-([0-9a-z]{4}): \S", RegexOptions.Multiline)]
   private static partial Regex AdrHeading();
 
-  [GeneratedRegex(@"^## (REQ-\d{3}): \S", RegexOptions.Multiline)]
+  [GeneratedRegex(@"^## (REQ-(?:[0-9a-z]{4}|\d{3})): \S", RegexOptions.Multiline)]
   private static partial Regex RequirementHeading();
 
   [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}$")]
   private static partial Regex IsoDate();
 
-  [GeneratedRegex(@"ADR-\d{4}")]
+  [GeneratedRegex(@"ADR-[0-9a-z]{4}(?![0-9a-z])")]
   private static partial Regex AdrReference();
 }
