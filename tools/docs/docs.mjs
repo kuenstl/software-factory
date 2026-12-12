@@ -1,140 +1,134 @@
 #!/usr/bin/env node
-// Documentation indexes (QUAL-008, ADR-0061).
+// Documentation indexes (QUAL-008, ADR-0061, ADR-0071).
 //
-//   node tools/docs/docs.mjs generate        rewrite the generated tables
-//   node tools/docs/docs.mjs check           fail when a generated table is stale (CI)
+//   node tools/docs/docs.mjs generate        write the index tables to docs/generated/ (not committed)
+//   node tools/docs/docs.mjs check           fail on a file the tables cannot read, or a number used twice (CI)
 //   node tools/docs/docs.mjs new adr "Title" create the next ADR from the template
 //   node tools/docs/docs.mjs new req "Title" create the next requirement from the template
+//   node tools/docs/docs.mjs renumber        move this branch's new ADRs and requirements after main's
 //
-// The ADR and requirement files are the only source. The index tables in
-// docs/adr/README.md, arc42 §9, functional-requirements.md, the functional part of
-// traceability.md and the list in api-notes.md sit between BEGIN/END generated markers and are never edited by hand,
-// so two branches that add an ADR or a requirement touch different files only.
+// The ADR, requirement and API-notes files are the only source. The tables (ADR index, arc42 §9
+// decision log, requirements index, functional traceability, API-notes list) are generated into
+// docs/generated/, which git ignores: no two branches ever edit the same table (ADR-0071).
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const adrDir = path.join(root, 'docs', 'adr');
 const reqDir = path.join(root, 'docs', 'requirements', 'functional');
-const targets = {
-  adrIndex: path.join(adrDir, 'README.md'),
-  adrLog: path.join(root, 'docs', 'architecture', 'arc42', '09-architecture-decisions.md'),
-  reqIndex: path.join(root, 'docs', 'requirements', 'functional-requirements.md'),
-  trace: path.join(root, 'docs', 'requirements', 'traceability.md'),
-  apiNotes: path.join(root, 'docs', 'api-notes.md'),
-};
-const begin = (name) => `<!-- BEGIN generated: ${name} (node tools/docs/docs.mjs generate) -->`;
-const end = (name) => `<!-- END generated: ${name} -->`;
+const apiDir = path.join(root, 'docs', 'api-notes');
+/** Where `generate` writes; `DOCS_OUT` moves it (the tool's own tests). */
+const outDir = process.env.DOCS_OUT ? path.resolve(process.env.DOCS_OUT) : path.join(root, 'docs', 'generated');
 
 const read = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 const field = (text, name) => text.match(new RegExp(`^- \\*\\*${name}:\\*\\*[ \\t]*(.+)$`, 'm'))?.[1].trim();
 
-function adrs() {
-  return readdirSync(adrDir).filter((f) => /^\d{4}-.+\.md$/.test(f)).sort().map((file) => {
-    const text = read(path.join(adrDir, file));
-    const title = text.match(/^# ADR-\d{4}: (.+)$/m)?.[1].trim();
-    if (!title) throw new Error(`${file}: no "# ADR-NNNN: Title" heading`);
-    return { id: file.slice(0, 4), file, title, status: field(text, 'Status'), date: field(text, 'Date') };
+export function adrs(dir = adrDir) {
+  return readdirSync(dir).filter((f) => /^\d{4}-.+\.md$/.test(f)).sort().map((file) => {
+    const text = read(path.join(dir, file));
+    const heading = text.match(/^# ADR-(\d{4}): (.+)$/m);
+    if (!heading) throw new Error(`${file}: no "# ADR-NNNN: Title" heading`);
+    if (heading[1] !== file.slice(0, 4)) throw new Error(`${file}: the heading says ADR-${heading[1]}`);
+    return { id: file.slice(0, 4), file, title: heading[2].trim(), status: field(text, 'Status'), date: field(text, 'Date') };
   });
 }
 
-function requirements() {
-  return readdirSync(reqDir).filter((f) => /^REQ-\d{3}-.+\.md$/.test(f)).sort().map((file) => {
-    const text = read(path.join(reqDir, file));
-    const title = text.match(/^## REQ-\d{3}: (.+)$/m)?.[1].trim();
-    if (!title) throw new Error(`${file}: no "## REQ-NNN: Title" heading`);
+export function requirements(dir = reqDir) {
+  return readdirSync(dir).filter((f) => /^REQ-\d{3}-.+\.md$/.test(f)).sort().map((file) => {
+    const text = read(path.join(dir, file));
+    const heading = text.match(/^## (REQ-\d{3}): (.+)$/m);
+    if (!heading) throw new Error(`${file}: no "## REQ-NNN: Title" heading`);
+    if (heading[1] !== file.slice(0, 7)) throw new Error(`${file}: the heading says ${heading[1]}`);
     const trace = (name) => field(text, name) ?? '—';
     return {
-      id: file.slice(0, 7), file, title, status: field(text, 'Status'), milestone: field(text, 'Milestone'),
+      id: file.slice(0, 7), file, title: heading[2].trim(), status: field(text, 'Status'), milestone: field(text, 'Milestone'),
       gherkin: trace('Gherkin'), tests: trace('Tests'), implementation: trace('Implementation'),
     };
   });
 }
 
 function apiNotes() {
-  const dir = path.join(root, 'docs', 'api-notes');
-  return readdirSync(dir).filter((f) => f.endsWith('.md')).sort().map((file) => {
-    const title = read(path.join(dir, file)).match(/^# (.+)$/m)?.[1].trim();
+  return readdirSync(apiDir).filter((f) => f.endsWith('.md')).sort().map((file) => {
+    const title = read(path.join(apiDir, file)).match(/^# (.+)$/m)?.[1].trim();
     if (!title) throw new Error(`api-notes/${file}: no "# Title" heading`);
     return { file, title };
   });
 }
 
-const tables = {
-  apiNotes: () => ['| Notes | File |', '| --- | --- |', ...apiNotes().map((n) => `| ${n.title} | [${n.file}](api-notes/${n.file}) |`)],
-  adrIndex: () => [
-    '| ADR | Title | Status |', '| --- | --- | --- |',
-    ...adrs().map((a) => `| [ADR-${a.id}](${a.file}) | ${a.title} | ${a.status} |`),
-  ],
-  adrLog: () => [
-    '| ADR | Title | Status | Date |', '| --- | --- | --- | --- |',
-    ...adrs().map((a) => `| [ADR-${a.id}](../../adr/${a.file}) | ${a.title} | ${a.status} | ${a.date} |`),
-  ],
-  reqIndex: () => [
-    '| Requirement | Title | Status | Milestone |', '| --- | --- | --- | --- |',
-    ...requirements().map((r) => `| [${r.id}](functional/${r.file}) | ${r.title} | ${r.status} | ${r.milestone} |`),
-  ],
-  trace: () => [
-    '| Requirement | Status | Gherkin feature | Tests | Implementation |', '| --- | --- | --- | --- | --- |',
-    ...requirements().map((r) => `| [${r.id}](functional/${r.file}) | ${r.status} | ${r.gherkin} | ${r.tests} | ${r.implementation} |`),
-  ],
+const notice = 'Generated by `node tools/docs/docs.mjs generate` from the files it links to (ADR-0071). Not committed: never edit it.';
+
+/** The generated documents: file name in docs/generated/, heading, table. Links are relative to docs/generated/. */
+export const documents = {
+  'adr-index.md': () => ['# Architecture decision records', '| ADR | Title | Status |', '| --- | --- | --- |',
+    ...adrs().map((a) => `| [ADR-${a.id}](../adr/${a.file}) | ${a.title} | ${a.status} |`)],
+  'decision-log.md': () => ['# Decision log (arc42 §9)', '| ADR | Title | Status | Date |', '| --- | --- | --- | --- |',
+    ...adrs().map((a) => `| [ADR-${a.id}](../adr/${a.file}) | ${a.title} | ${a.status} | ${a.date} |`)],
+  'requirements-index.md': () => ['# Functional requirements', '| Requirement | Title | Status | Milestone |', '| --- | --- | --- | --- |',
+    ...requirements().map((r) => `| [${r.id}](../requirements/functional/${r.file}) | ${r.title} | ${r.status} | ${r.milestone} |`)],
+  'traceability.md': () => ['# Traceability of the functional requirements', '| Requirement | Status | Gherkin feature | Tests | Implementation |',
+    '| --- | --- | --- | --- | --- |',
+    ...requirements().map((r) => `| [${r.id}](../requirements/functional/${r.file}) | ${r.status} | ${r.gherkin} | ${r.tests} | ${r.implementation} |`)],
+  'api-notes.md': () => ['# API notes', '| Notes | File |', '| --- | --- |', ...apiNotes().map((n) => `| ${n.title} | [${n.file}](../api-notes/${n.file}) |`)],
 };
 
-function render(name) {
-  const file = targets[name];
-  const text = read(file);
-  const [b, e] = [begin(name), end(name)];
-  const from = text.indexOf(b);
-  const to = text.indexOf(e);
-  if (from < 0 || to < from) throw new Error(`${path.relative(root, file)}: missing "${b}" ... "${e}"`);
-  return { file, current: text, next: `${text.slice(0, from + b.length)}\n${tables[name]().join('\n')}\n${text.slice(to)}` };
-}
-
-/** Two branches can each take the next number; the later one renames its file. */
-function duplicateNumbers() {
+/** Numbers used by two files: two branches each took the next one. */
+export function duplicateNumbers(adrFiles, reqFiles) {
   const twice = [];
-  for (const [kind, files] of [['ADR', adrs().map((a) => [a.id, a.file])], ['REQ', requirements().map((r) => [r.id, r.file])]]) {
+  for (const [kind, files, length] of [['ADR', adrFiles, 4], ['REQ', reqFiles, 7]]) {
     const seen = new Map();
-    for (const [id, file] of files) seen.set(id, [...(seen.get(id) ?? []), file]);
+    for (const file of files) seen.set(file.slice(0, length), [...(seen.get(file.slice(0, length)) ?? []), file]);
     for (const [id, names] of seen) if (names.length > 1) twice.push(`${kind} ${id}: ${names.join(', ')}`);
   }
   return twice;
 }
 
-function generate(checkOnly) {
-  const twice = duplicateNumbers();
+function check() {
+  const [adrList, reqList] = [adrs(), requirements()];
+  apiNotes();
+  const twice = duplicateNumbers(adrList.map((a) => a.file), reqList.map((r) => r.file));
   if (twice.length) {
-    console.error(`Number used twice; rename the newer file and its references:\n  ${twice.join('\n  ')}`);
+    console.error(`Number used twice; run: node tools/docs/docs.mjs renumber\n  ${twice.join('\n  ')}`);
     process.exit(1);
   }
+  const ids = new Set(adrList.map((a) => a.id));
+  const dangling = adrList.filter((a) => /^Superseded by ADR-(\d{4})/.test(a.status ?? '') && !ids.has(a.status.match(/ADR-(\d{4})/)[1]));
+  if (dangling.length) {
+    console.error(`Superseded by an ADR that does not exist:\n  ${dangling.map((a) => `${a.file}: ${a.status}`).join('\n  ')}`);
+    process.exit(1);
+  }
+  console.log(`${adrList.length} ADRs and ${reqList.length} requirements read; no number is used twice.`);
+}
 
-  const stale = [];
-  for (const name of Object.keys(targets)) {
-    const { file, current, next } = render(name);
-    if (current === next) continue;
-    stale.push(path.relative(root, file));
-    if (!checkOnly) writeFileSync(file, next);
+function generate() {
+  check();
+  mkdirSync(outDir, { recursive: true });
+  for (const [name, lines] of Object.entries(documents)) {
+    const [heading, ...table] = lines();
+    writeFileSync(path.join(outDir, name), `${heading}\n\n${notice}\n\n${table.join('\n')}\n`);
   }
-  if (checkOnly && stale.length) {
-    console.error(`Stale generated tables (run: node tools/docs/docs.mjs generate):\n  ${stale.join('\n  ')}`);
-    process.exit(1);
+  console.log(`Wrote ${Object.keys(documents).length} tables to ${path.relative(root, outDir) || outDir}.`);
+}
+
+function git(...args) {
+  return execFileSync('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+}
+
+/** File names on origin/main (or main), or null when neither is there. */
+function mainNames(dir) {
+  for (const ref of ['origin/main', 'main']) {
+    try {
+      return git('ls-tree', '--name-only', ref, `${dir}/`).split('\n').filter(Boolean).map((n) => path.basename(n));
+    } catch { /* try the next ref */ }
   }
-  console.log(checkOnly ? 'Generated tables are current.' : stale.length ? `Updated: ${stale.join(', ')}` : 'Nothing to update.');
+  return null;
 }
 
 /** Highest number in the working tree and on origin/main, so a branch does not reuse a number main already took. */
 function nextNumber(kind) {
   const [dir, pattern] = kind === 'adr' ? ['docs/adr', /^(\d{4})-/] : ['docs/requirements/functional', /^REQ-(\d{3})-/];
-  const names = readdirSync(path.join(root, dir));
-  for (const ref of ['origin/main', 'main']) {
-    try {
-      names.push(...execFileSync('git', ['ls-tree', '--name-only', ref, `${dir}/`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] })
-        .toString().split('\n').map((n) => path.basename(n)));
-      break;
-    } catch { /* ref not available: use the working tree only */ }
-  }
+  const names = [...readdirSync(path.join(root, dir)), ...(mainNames(dir) ?? [])];
   const used = names.map((n) => Number(n.match(pattern)?.[1])).filter(Number.isFinite);
   return Math.max(0, ...used) + 1;
 }
@@ -159,17 +153,87 @@ function create(kind, title) {
   if (existsSync(file)) throw new Error(`${file} exists`);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, body);
-  generate(false);
   console.log(`Created ${path.relative(root, file)}`);
 }
 
-const [command, kind, title] = process.argv.slice(2);
-try {
-  if (command === 'generate') generate(false);
-  else if (command === 'check') generate(true);
-  else if (command === 'new' && (kind === 'adr' || kind === 'req')) create(kind, title);
-  else { console.error('Usage: docs.mjs generate | check | new adr|req "Title"'); process.exit(2); }
-} catch (error) {
-  console.error(error.message);
-  process.exit(1);
+/**
+ * The renames that put this branch's own files after main's: when one of them uses a number up to
+ * main's highest, all of them move, in their order, to the numbers right after it. `kind` is
+ * `{ digits, prefix }` (`ADR-`, 4, files `0001-…`; `REQ-`, 3, files `REQ-001-…`).
+ */
+export function renumberPlan(mainFiles, branchFiles, { digits, prefix, filePrefix }) {
+  const number = (name) => Number(name.slice(filePrefix.length, filePrefix.length + digits));
+  const highest = Math.max(0, ...mainFiles.map(number));
+  const own = branchFiles.filter((f) => !mainFiles.includes(f)).sort();
+  if (!own.some((f) => number(f) <= highest)) return [];
+  return own.map((file, i) => {
+    const to = String(highest + 1 + i).padStart(digits, '0');
+    const from = file.slice(filePrefix.length, filePrefix.length + digits);
+    return { file, renamed: `${filePrefix}${to}${file.slice(filePrefix.length + digits)}`, from: `${prefix}${from}`, to: `${prefix}${to}` };
+  }).filter((r) => r.from !== r.to);
+}
+
+/** Replaces every old ID and file name with its new one in one pass, so 0068→0069 and 0069→0070 never chain. */
+export function rewrite(text, plan) {
+  const pairs = plan.flatMap((r) => [[r.file, r.renamed], [r.from, r.to]]);
+  if (!pairs.length) return text;
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(pairs.map(([from]) => `${escape(from)}(?!\\d)`).join('|'), 'g');
+  const map = new Map(pairs);
+  return text.replace(pattern, (match) => map.get(match));
+}
+
+function renumber() {
+  const kinds = [
+    { dir: 'docs/adr', digits: 4, prefix: 'ADR-', filePrefix: '', pattern: /^\d{4}-.+\.md$/ },
+    { dir: 'docs/requirements/functional', digits: 3, prefix: 'REQ-', filePrefix: 'REQ-', pattern: /^REQ-\d{3}-.+\.md$/ },
+  ];
+  const plan = [];
+  for (const kind of kinds) {
+    const onMain = mainNames(kind.dir);
+    if (!onMain) throw new Error('Neither origin/main nor main is there: run git fetch origin main');
+    const here = readdirSync(path.join(root, kind.dir)).filter((f) => kind.pattern.test(f));
+    plan.push(...renumberPlan(onMain.filter((f) => kind.pattern.test(f)), here, kind).map((r) => ({ ...r, dir: kind.dir })));
+  }
+  if (!plan.length) {
+    console.log('Nothing to renumber: no new ADR or requirement here uses a number main already has.');
+    return;
+  }
+
+  // The branch's own changes: committed since it left main, and not yet committed.
+  const base = git('merge-base', 'HEAD', 'origin/main').trim();
+  const changed = new Set([...git('diff', '--name-only', base).split('\n'), ...git('ls-files', '--others', '--exclude-standard').split('\n')]
+    .filter((f) => f && existsSync(path.join(root, f))));
+  for (const r of plan) {
+    renameSync(path.join(root, r.dir, r.file), path.join(root, r.dir, r.renamed));
+    changed.delete(`${r.dir}/${r.file}`);
+    changed.add(`${r.dir}/${r.renamed}`);
+  }
+  const touched = [];
+  for (const file of changed) {
+    const full = path.join(root, file);
+    const text = readFileSync(full, 'utf8');
+    const next = rewrite(text, plan);
+    if (next !== text) {
+      writeFileSync(full, next);
+      touched.push(file);
+    }
+  }
+  console.log(`Renamed:\n${plan.map((r) => `  ${r.dir}/${r.file} -> ${r.renamed}`).join('\n')}`);
+  console.log(`Rewrote the references in:\n  ${touched.join('\n  ') || '(none)'}`);
+  console.log('Check the rewritten files: a reference this branch made to main\'s file of the same number moved too.');
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [command, kind, title] = process.argv.slice(2);
+  try {
+    if (command === 'generate') generate();
+    else if (command === 'check') check();
+    else if (command === 'new' && (kind === 'adr' || kind === 'req')) create(kind, title);
+    else if (command === 'renumber') renumber();
+    else { console.error('Usage: docs.mjs generate | check | new adr|req "Title" | renumber'); process.exit(2); }
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
 }

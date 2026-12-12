@@ -218,6 +218,8 @@ code {
 
 .shell.framed { --titlebar: 2.25rem; padding-top: var(--titlebar); }
 .shell.framed .sidebar { padding-top: 0.25rem; }
+/* Beside the column, the brand starts 24px under the bar, level with the page's headline. */
+@media (min-width: 861px) { .shell.framed .sidebar { padding-top: 1.125rem; } }
 .shell.framed .content { padding-top: 1.5rem; }
 
 /* The title bar continues the sidebar and the canvas to the window's top edge: no title, only the
