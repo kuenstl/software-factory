@@ -45,6 +45,6 @@ As a team, I want to run agents on the orchestrator VM or on a TeamCity agent, o
 ### Open questions
 
 - The Anthropic C# SDK was verified from its package (13.19.0: XML API docs, compile, the runtime's tests over recorded answers); a live Claude session needs an API key and is a manual check (docs/copilot-executor.md).
-- The Copilot SDK was verified from its package (1.0.34: README, XML API docs, compile); a live session needs a Copilot login and is a manual check (docs/copilot-executor.md).
-- Resolved (milestone 8): the Copilot CLI 1.0.112 rule syntax matches the factory's patterns (docs/api-notes.md).
+- The Copilot SDK was verified from its package (Microsoft.Copilot.SDK 2.0.12: README, XML API docs, compile); a live session needs a Copilot login and is a manual check (docs/copilot-executor.md).
+- Resolved (milestone 8): the Copilot CLI 1.0.125 rule syntax matches the factory's patterns (docs/api-notes.md).
 - The usage file's JSON shape and some Kotlin DSL details are unverified; they are on the checklist in docs/teamcity.md.

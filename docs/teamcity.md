@@ -71,8 +71,8 @@ could not be checked when the framework was written.
 - [ ] **Linux agent.** `teamcity.agent.jvm.os.name` starts with `Linux` (the
       configuration requires it). The script needs `bash`, `git`, `curl`,
       `unzip` and coreutils `timeout`.
-- [ ] **Copilot CLI** installed as `copilot` on the PATH, version **1.0.112** or
-      later (`copilot --version`). The flags were checked against 1.0.112.
+- [ ] **Copilot CLI** installed as `copilot` on the PATH, version **1.0.125** or
+      later (`copilot --version`). The flags were checked against 1.0.112 (re-check on 1.0.125).
       Turn off its self-update on agents (`--no-auto-update` is passed).
 - [ ] **Copilot token.** A token whose account has a Copilot licence. The CLI reads
       `COPILOT_GITHUB_TOKEN` first. `--secret-env-vars` removes it from the
