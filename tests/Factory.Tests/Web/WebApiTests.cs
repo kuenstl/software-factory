@@ -178,7 +178,7 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   [Fact]
   public async Task Audit_WhenAppStarted_ShouldRecordTheTicketSync()
   {
-    var entries = await GetAsync<List<AuditEntryDto>>("/api/audit");
+    var entries = (await GetAsync<AuditLogDto>("/api/audit")).Entries;
 
     Assert.Contains(entries, e => e.Action == "tickets.sync");
   }

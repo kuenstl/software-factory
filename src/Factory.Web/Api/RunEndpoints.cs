@@ -45,7 +45,7 @@ internal static class RunEndpoints
       return new PlanRunsResponse(outcome.Accepted, outcome.Problems, outcome.Runs.Select(RunDto.From).ToList());
     });
 
-    api.MapGet("/runs", async (RunQueries runs, CancellationToken ct) => RunListDto.From(await runs.LatestAsync(ct)));
+    api.MapGet("/runs", async (int? from, RunQueries runs, CancellationToken ct) => RunListDto.From(await runs.LatestAsync(from, ct)));
 
     // One run: what it did and why it stopped (REQ-006 AC9), and while it runs what it is doing (AC11).
     api.MapGet("/runs/{id:int}", async (int id, RunQueries runs, TrajectoryStore trajectories, RunProgress progress, CancellationToken ct) =>

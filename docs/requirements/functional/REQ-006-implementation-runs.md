@@ -13,7 +13,7 @@ As a team, I want one page that lists the latest runs with how each one stopped 
 
 ### Acceptance criteria
 
-1. The page lists the latest 50 runs, newest first, with their status, pull request and, for a failed run, a cause category (context, prompt, spec, missing tests, infrastructure).
+1. The page lists the latest 50 runs, newest first, with their status, pull request and, for a failed run, a cause category (context, prompt, spec, missing tests, infrastructure). When there are older runs, "Load older runs" adds the next 50 below them; the address keeps how far the list reaches (`/implementation?from=<run id>`), so a reload or a live update (REQ-030) keeps the older runs and loses none that started meanwhile.
 2. Per run it shows: ticket, run type, prompt version, status, pull request or branch, cause category, hidden scenario score, test result, patch guard findings, and tokens.
 3. Per run, the page shows how the run stopped (finished, failed, timed out, over budget, blocked with open questions, rejected by the patch guard, stopped), the number of steps the agent took, how long it ran, and its tokens out of the token budget of its run type as `factory/` sets it now.
 4. A run's problems stand in its own row: a run with failed hidden scenarios or patch guard findings shows their number next to its state, with the details beneath it; no run looks clean while one of its checks failed.
