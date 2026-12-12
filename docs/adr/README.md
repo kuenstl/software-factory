@@ -53,7 +53,7 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0039](0039-claude-as-a-second-agent-runtime.md) | Claude as a second agent runtime, with a tool loop the factory owns | Accepted |
 | [ADR-0040](0040-plan-station-with-a-code-gate-and-runs-that-start-now.md) | Station 2 writes a reviewed plan behind a code gate, and runs start now | Accepted; the impact files from refinement superseded by ADR-0048; starting runs by hand superseded by ADR-0051 |
 | [ADR-0041](0041-factory-mark-as-logo-and-app-icon.md) | A factory mark replaces the Gitterwerk lattice as logo, favicon and app icon | Accepted |
-| [ADR-0042](0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted |
+| [ADR-0042](0042-ci-builds-each-commit-once.md) | CI builds each commit once: pull requests, and pushes to main | Accepted; the concurrency rule is superseded by ADR-0068 |
 | [ADR-0043](0043-metrics-page-replaces-the-morning-report.md) | A metrics page and a list of the latest runs replace the morning report | Accepted |
 | [ADR-0044](0044-grilling-rounds-inside-the-refinement-steps.md) | Grilling in rounds inside the refinement steps, decisions and open questions in the spec | Accepted |
 | [ADR-0045](0045-refinement-context-and-new-features.md) | Refinement context as snapshots, and new features that get their Jira issue on approval | Accepted; reading PDF and Word files added by ADR-0046; the start form of a new feature superseded by ADR-0058 |
@@ -79,4 +79,5 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0065](0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Accepted |
 | [ADR-0066](0066-ci-runs-each-job-only-for-the-changes-it-checks.md) | CI runs each job only for the changes it checks | Accepted; pushes to main are superseded by ADR-0067 |
 | [ADR-0067](0067-main-builds-every-job.md) | Main builds every job | Accepted |
+| [ADR-0068](0068-runs-on-main-are-never-cancelled.md) | Runs on main are never cancelled | Accepted |
 <!-- END generated: adrIndex -->

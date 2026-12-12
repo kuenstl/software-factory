@@ -13,10 +13,12 @@ on:
   pull_request:
   workflow_dispatch:
 
-# A newer commit on the same pull request or branch cancels the older run.
+# A newer commit on the same pull request cancels the older run. On main a running build is
+# never cancelled, so it finishes with its installers; a newer commit waits for it, and of
+# several waiting commits only the newest is built (ADR-0068).
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
