@@ -1107,6 +1107,14 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .sentence .tok-keyword { color: var(--syntax-keyword); font-weight: 500; }
 .hint { margin: 0; color: var(--muted); }
 .plan-checks > li { padding: 0.75rem 1.125rem; }
+/* The five checks fold into one row once all are met (REQ-034 AC15, ADR-b25v). */
+details.checks-fold { padding: 0; }
+details.checks-fold > summary { min-height: 3rem; padding: 0.75rem 1.125rem; font-weight: 500; }
+details.checks-fold > summary:hover { background: var(--surface-hover); }
+details.checks-fold[open] > summary { border-bottom: 1px solid var(--border); }
+/* The run type is one line with Change at its right edge. */
+.run-type-line { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.run-type-line p { margin: 0; }
 /* One marker per check: its number at the left, the state (dot and word) at the right edge, as in the setup checks. */
 .check-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
 .check-label { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); }
@@ -1193,6 +1201,8 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .approval-ready { color: var(--muted); font-weight: 500; }
 .approval-ready.met { color: var(--accent-text); }
 .approval-writes { color: var(--muted); font-size: var(--text-sm); }
+/* A field the keyboard moves to never hides behind the approval bar (ADR-b25v). */
+html:has(.approval-bar) { scroll-padding-bottom: 7rem; }
 .approval-progress progress { flex: 1 1 8rem; max-width: 14rem; height: 0.5rem; accent-color: var(--accent); }
 .spinner { flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

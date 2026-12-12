@@ -238,6 +238,38 @@
       await send('PUT', `/plans/${id()}/run-type`, { runType });
     });
 
+  // The run-type list opens on Change, so the panel reads as one line (REQ-034 AC15).
+  let choosingRunType = $state(false);
+  async function openRunTypes() {
+    choosingRunType = true;
+    await tick();
+    document.getElementById('run-type-choice')?.focus();
+  }
+
+  async function closeRunTypes() {
+    choosingRunType = false;
+    await tick();
+    document.getElementById('change-run-type')?.focus();
+  }
+
+  // What the approval bar says: whether the plan is ready, and what approving starts (REQ-034 AC15).
+  const readiness = $derived.by(() => {
+    if (plan === null) {
+      return '';
+    }
+
+    if (edited) {
+      return 'Unsaved changes: save the draft to check them';
+    }
+
+    const total = plan.checks.length;
+    const first = plan.checks.find((c) => !c.met);
+    return first === undefined ? `Ready to approve: ${met} of ${total} checks met` : `${met} of ${total} checks met · Not met: ${first.label}`;
+  });
+  const approvalStarts = $derived(
+    `Starts ${plan?.runType ?? ''} · ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} · ${highest ?? 'Low'} risk`
+  );
+
   // The run type in words: what it does, and the Jira issue type that picked it.
   const runType = $derived(view.runTypes.find((t) => t.name === plan?.runType));
   const fromIssueType = $derived(
@@ -583,23 +615,29 @@
             <span class="state filled">Approved by {plan.approvedBy}</span>
           {/if}
         </div>
-        <ol class="plan-checks panel" id="checks" aria-label="Five checks">
-          {#each plan.checks as check (check.number)}
-            <li>
-              <div class="check-head">
-                <span class="check-label"><span class="rule-number">{check.number}</span>{check.label}</span>
-                <span class="state" class:filled={check.met} class:bad={!check.met}>{check.met ? 'Met' : 'Not met'}</span>
-              </div>
-              {#if check.problems.length > 0}
-                <ul class="check-problems">
-                  {#each check.problems as text, i (i)}
-                    <li>{text}</li>
-                  {/each}
-                </ul>
-              {/if}
-            </li>
-          {/each}
-        </ol>
+        <!-- Five rows of "Met" say one thing: all met folds to one line; a check not met keeps it open (REQ-034 AC15). -->
+        <details class="panel checks-fold" id="checks-fold" open={!passes}>
+          <summary>
+            <span class="state" class:filled={passes} class:bad={!passes}>{met} of {plan.checks.length} checks met</span>
+          </summary>
+          <ol class="plan-checks" id="checks" aria-label="Five checks">
+            {#each plan.checks as check (check.number)}
+              <li>
+                <div class="check-head">
+                  <span class="check-label"><span class="rule-number">{check.number}</span>{check.label}</span>
+                  <span class="state" class:filled={check.met} class:bad={!check.met}>{check.met ? 'Met' : 'Not met'}</span>
+                </div>
+                {#if check.problems.length > 0}
+                  <ul class="check-problems">
+                    {#each check.problems as text, i (i)}
+                      <li>{text}</li>
+                    {/each}
+                  </ul>
+                {/if}
+              </li>
+            {/each}
+          </ol>
+        </details>
         {#if edited && !approved}
           <p class="hint">The checks are of the saved plan. Save the draft to check your changes.</p>
         {/if}
@@ -612,34 +650,28 @@
             <span class="state {runStateClass(plan.run.status)}" id="run-state">Run {plan.run.id} · {plan.run.status}</span>
           {/if}
         </div>
-        <p id="run-type">
-          <strong>{runType?.description ?? plan.runType}</strong>
-          <span class="detail"><span class="mono">{plan.runType}</span>{#if fromIssueType} · from {tracker} type {ticket.issueType}{/if}</span>
-        </p>
+        <div class="run-type-line">
+          <p id="run-type">
+            <strong>{runType?.description ?? plan.runType}</strong>
+            <span class="detail"><span class="mono">{plan.runType}</span>{#if fromIssueType} · from {tracker} type {ticket.issueType}{/if}</span>
+          </p>
+          {#if !approved && !choosingRunType}
+            <button class="button quiet" id="change-run-type" disabled={locked} onclick={openRunTypes}>Change</button>
+          {/if}
+        </div>
         {#if !approved}
-          <label for="run-type-choice">Another run type</label>
-          <select id="run-type-choice" value={plan.runType} disabled={locked} onchange={(e) => chooseRunType(e.currentTarget.value)}>
-            {#each view.runTypes as type (type.name)}
-              <option value={type.name}>{type.description}</option>
-            {/each}
-          </select>
+          {#if choosingRunType}
+            <label for="run-type-choice">Another run type</label>
+            <select id="run-type-choice" value={plan.runType} disabled={locked} onchange={(e) => chooseRunType(e.currentTarget.value)}>
+              {#each view.runTypes as type (type.name)}
+                <option value={type.name}>{type.description}</option>
+              {/each}
+            </select>
+            <div class="actions">
+              <button class="button quiet" onclick={closeRunTypes}>Done</button>
+            </div>
+          {/if}
           <p class="hint">Approving the plan starts this run at once. The executor gets the plan as <code>plan.md</code> and implements it task by task.</p>
-
-          {#if problem}
-            <p class="field-problem" role="alert">{problem}</p>
-          {/if}
-
-          <div class="actions">
-            <button class="button primary" id="approve" disabled={!passes || edited || locked} onclick={approve}>{busy === 'approve' ? 'Starting…' : 'Approve and start'}</button>
-            <button class="button quiet" id="save" disabled={!edited || locked} onclick={saveDraft}>{busy === 'save' ? 'Saving…' : 'Save draft'}</button>
-            <button class="button quiet" id="write-again" disabled={locked} onclick={() => writePlan(true)}>{busy === 'write' ? 'Writing…' : 'Write plan again'}</button>
-            <span class="save-state" id="save-state" aria-live="polite">{edited ? 'Unsaved changes' : 'No unsaved changes'}</span>
-          </div>
-          {#if !passes}
-            <p class="hint">One check red? No approve button: fix the plan until all five checks are met.</p>
-          {:else if edited}
-            <p class="hint">Save the draft to approve it: the checks run on the saved plan.</p>
-          {/if}
         {:else if plan.run}
           <p class="notice">
             <Icon name="check" />
@@ -663,6 +695,27 @@
           </div>
         {/if}
       </section>
+
+      {#if !approved}
+        <!-- The next step stays at the bottom of the window, as on the refinement page (REQ-034 AC15, ADR-b25v). -->
+        <div class="approval-bar" id="approval-bar">
+          <p class="approval-summary" id="approval-summary">
+            <span class="approval-ready" class:met={passes && !edited}>{readiness}</span>
+            <span class="approval-writes">{approvalStarts}</span>
+          </p>
+          <div class="actions">
+            <button class={edited ? 'button quiet' : 'button primary'} id="approve" disabled={!passes || edited || locked} onclick={approve} aria-describedby="approval-summary"
+              >{busy === 'approve' ? 'Starting…' : 'Approve and start'}</button
+            >
+            <button class={edited ? 'button primary' : 'button quiet'} id="save" disabled={!edited || locked} onclick={saveDraft}>{busy === 'save' ? 'Saving…' : 'Save draft'}</button>
+            <button class="button quiet" id="write-again" disabled={locked} onclick={() => writePlan(true)}>{busy === 'write' ? 'Writing…' : 'Write plan again'}</button>
+            <span class="save-state" id="save-state" aria-live="polite">{edited ? 'Unsaved changes' : 'No unsaved changes'}</span>
+          </div>
+          {#if problem}
+            <p class="field-problem" role="alert">{problem}</p>
+          {/if}
+        </div>
+      {/if}
     </div>
   {/if}
 {/if}

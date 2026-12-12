@@ -190,6 +190,22 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await expect(page.locator('#save-state')).toHaveText('No unsaved changes');
   await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
   await expect(page.locator('#tasks > li')).toHaveCount(2);
+  // The approval bar keeps the next step in the window; all five checks met fold to one row (REQ-034 AC15, ADR-b25v).
+  await expect(page.locator('#approval-summary')).toContainText('Ready to approve: 5 of 5 checks met');
+  await expect(page.locator('#approval-summary')).toContainText('Starts implement-ticket · 2 tasks · Medium risk');
+  await expect(page.locator('#approve')).toHaveClass(/primary/);
+  await page.locator('#tasks').scrollIntoViewIfNeeded();
+  await expect(page.locator('#approve')).toBeInViewport();
+  await page.locator('#rules').scrollIntoViewIfNeeded();
+  await expect(page.locator('#approve')).toBeInViewport();
+  await expect(page.locator('#checks-fold')).not.toHaveAttribute('open');
+  await expect(page.locator('#checks-fold summary')).toHaveText('5 of 5 checks met');
+  // The run type is one line; Change opens the list (AC11).
+  await expect(page.locator('#run-type-choice')).toHaveCount(0);
+  await page.locator('#change-run-type').click();
+  await expect(page.locator('#run-type-choice')).toBeFocused();
+  await page.locator('#plan-run').getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('#change-run-type')).toBeFocused();
   // A task reads as text; Edit opens it, Save draft keeps the change (REQ-034 AC5).
   await expect(page.locator('#tasks input')).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit task 1' }).click();
@@ -207,6 +223,10 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await page.locator('#task-size-0').selectOption('M');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('#save-state')).toHaveText('Unsaved changes');
+  // With unsaved changes, saving is the bar's next step (AC15).
+  await expect(page.locator('#approval-summary')).toContainText('Unsaved changes: save the draft to check them');
+  await expect(page.locator('#save')).toHaveClass(/primary/);
+  await expect(page.locator('#approve')).not.toHaveClass(/primary/);
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#tasks > li').first()).toContainText('Validate the setpoint range');
   await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
