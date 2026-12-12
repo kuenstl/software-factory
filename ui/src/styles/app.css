@@ -1063,7 +1063,9 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .rule-head .state { font-size: var(--text-sm); }
 .rules .ears, .plan-rules .ears { margin: 0.375rem 0 0; }
 .examples { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.25rem; }
-.examples label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem; align-items: baseline; cursor: pointer; }
+.examples label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem; align-items: start; cursor: pointer; }
+/* The box centres on the first line of the example (label text: --text-sm at line-height 1.5), also when the example wraps. */
+.examples input[type="checkbox"] { margin-top: calc((var(--text-sm) * 1.5 - 1rem) / 2); }
 .examples .example-state { color: var(--muted); font-size: var(--text-sm); }
 .examples .hidden-example .sentence { color: var(--muted); }
 .rules .feature { margin-top: 0.5rem; }
