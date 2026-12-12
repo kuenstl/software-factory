@@ -57,6 +57,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<PlanningService>();
     services.AddSingleton<PlanWritings>();
     services.AddSingleton<RunProgress>();
+    services.AddSingleton<AgentActivities>();
     // The mirror is always <DataDirectory>/mirror (REQ-021). Demo mode fills it from
     // SourceRepository; otherwise it is fetched from Bitbucket or GitHub and the agents read it.
     var mirrorFolder = new SourceMirrorFolder(Path.Combine(dataDirectory, "mirror"));
