@@ -4,8 +4,10 @@
 -->
 <script lang="ts">
   import { afterNavigate, invalidateAll } from '$app/navigation';
+  import { activityHeader, newActivityKey } from '#lib/activity.ts';
   import { attempt, send } from '#lib/api.ts';
   import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, fileSize, mentions, readContextFile } from '#lib/context.ts';
+  import AgentActivity from '#lib/components/AgentActivity.svelte';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
@@ -61,6 +63,9 @@
   let busy = $state(false);
   /** The answer on its way to the agent, shown in the conversation until the reply is there (REQ-002 AC14). */
   let pending = $state<string | null>(null);
+  /** The key the agent reports under while it writes its turn or starts the refinement (REQ-002 AC28). */
+  let activityKey = $state('');
+  let starting = $state(false);
   let answerBox = $state<HTMLTextAreaElement>();
   let confirmRestart = $state<HTMLDialogElement>();
   /** Sending the draft back asks for a reason first (REQ-002 AC21). */
@@ -348,7 +353,13 @@
     busy = false;
   }
 
-  const start = () => write(() => send('POST', `/refinements/${encodeURIComponent(ticket.key)}/start`));
+  /** Starts the refinement; the agent reads the code first, and the page says what it is doing (REQ-002 AC25, AC28). */
+  async function start() {
+    activityKey = newActivityKey();
+    starting = true;
+    await write(() => send('POST', `/refinements/${encodeURIComponent(ticket.key)}/start`, undefined, fetch, activityHeader(activityKey)));
+    starting = false;
+  }
 
   // A triage is a report run with one button (REQ-003 AC10, REQ-028): it reads the ticket and the code, changes nothing.
   let triaged = $state<string | null>(null);
@@ -611,9 +622,10 @@
     busy = true;
     problem = null;
     pending = typed;
+    activityKey = newActivityKey();
     const files = attachments.map((a) => (a.data !== undefined ? { name: a.name, data: a.data } : { name: a.name, content: a.content }));
     let response: ReplyResponse | undefined;
-    const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer: typed, files })));
+    const refused = await attempt(async () => (response = await send<ReplyResponse>('POST', `/refinements/${id()}/reply`, { answer: typed, files }, fetch, activityHeader(activityKey))));
     if (refused !== null || !response) {
       pending = null;
       busy = false;
@@ -734,6 +746,9 @@
           <button class="button quiet" id="triage" disabled={busy} onclick={triage} title="A report run: the kind of work, the run type that fits and the questions to the reporter (REQ-028)">Triage</button>
         {/if}
       </div>
+      {#if starting}
+        <AgentActivity key={activityKey} />
+      {/if}
       {#if triaged}
         <p class="hint" id="triaged" role="status">{triaged}</p>
       {/if}
@@ -813,10 +828,7 @@
                 {#if pendingPicks}{@render roundPicksList(pendingPicks)}{:else}<p><Sentence text={pending} /></p>{/if}
               </div>
             {/if}
-            <div class="message agent thinking" role="status">
-              <span class="avatar" aria-hidden="true"><FactoryMark /></span>
-              <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
-            </div>
+            <AgentActivity key={activityKey} />
           </div>
         {/if}
       </div>

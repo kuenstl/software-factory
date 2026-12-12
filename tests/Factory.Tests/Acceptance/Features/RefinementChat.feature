@@ -155,3 +155,9 @@ Feature: Refinement chat
     And the code was read before the first question
     When I accept every proposal until the rules
     Then the code was read again for the rules
+
+  # AC28 (ADR-0080): while the agent works, the chat says what it is doing instead of a bare "Thinking…".
+  Scenario: The chat says what the agent is doing
+    Given the factory runs in demo mode
+    When I start refining ACME-101 while the chat follows the agent
+    Then the chat says "Thinking about the next question" after 2 tool uses

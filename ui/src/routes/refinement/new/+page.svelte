@@ -5,8 +5,10 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
+  import { activityHeader, newActivityKey } from '#lib/activity.ts';
   import { attempt, send } from '#lib/api.ts';
   import { mentions } from '#lib/context.ts';
+  import AgentActivity from '#lib/components/AgentActivity.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
@@ -22,6 +24,8 @@
   let busy = $state(false);
   /** The first message on its way, shown in the conversation until the refinement is there. */
   let pending = $state<string | null>(null);
+  /** The key the agent reports under while the first message is on its way (REQ-002 AC28). */
+  let activityKey = $state('');
   let answerBox = $state<HTMLTextAreaElement>();
 
   const canSend = $derived(!busy && answer.trim() !== '');
@@ -64,9 +68,10 @@
     busy = true;
     problem = null;
     pending = typed;
+    activityKey = newActivityKey();
     answer = '';
     let started: Refinement | undefined;
-    const refused = await attempt(async () => (started = await send<Refinement>('POST', '/refinements/new', { idea: typed })));
+    const refused = await attempt(async () => (started = await send<Refinement>('POST', '/refinements/new', { idea: typed }, fetch, activityHeader(activityKey))));
     if (refused !== null || !started) {
       pending = null;
       busy = false;
@@ -109,16 +114,13 @@
           {#if pending !== null}
             <div class="pending" id="pending">
               <div class="message you"><span class="sr-only">You:</span><p><Sentence text={pending} /></p></div>
-              <div class="message agent thinking" role="status">
-                <span class="avatar" aria-hidden="true"><FactoryMark /></span>
-                <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
-              </div>
+              <AgentActivity key={activityKey} />
             </div>
           {/if}
         </div>
 
         <form class="composer" onsubmit={begin}>
-          <div class="composer-head">
+          <div class="composer-head sr-only">
             <label for="answer">Your idea</label>
           </div>
           <div class="composer-box">

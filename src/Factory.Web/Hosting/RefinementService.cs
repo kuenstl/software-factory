@@ -31,6 +31,7 @@ public sealed record AttachedFile(string Name, string? Content, byte[]? Data);
 /// </summary>
 /// <param name="jira">Read only, for context; writes go through <paramref name="outbound"/>.</param>
 /// <param name="github">GitHub issues for context; <c>null</c> when GitHub is not configured.</param>
+/// <param name="activities">Where each agent step is reported for the chat to show (REQ-002 AC28); <c>null</c> reports nothing.</param>
 public sealed class RefinementService(
   IDbContextFactory<FactoryDbContext> contexts,
   IRefinementAgent agent,
@@ -44,7 +45,8 @@ public sealed class RefinementService(
   IScenarioBaseline baseline,
   IHostEnvironment environment,
   ILogger<RefinementService> logger,
-  IGitHubIssues? github = null)
+  IGitHubIssues? github = null,
+  AgentActivities? activities = null)
 {
   /// <summary>The latest refinement of a ticket, or <c>null</c>.</summary>
   public async Task<Refinement?> FindAsync(string ticketKey, CancellationToken ct = default)
@@ -751,7 +753,8 @@ public sealed class RefinementService(
     var answers = refinement.Answers;
     try
     {
-      var prompt = new RefinementPrompt(ticket, refinement.Step, answers, null, await ReadInstructionsAsync(ct), refinement.Context);
+      activities?.Step("Reading the code");
+      var prompt = new RefinementPrompt(ticket, refinement.Step, answers, null, await ReadInstructionsAsync(ct), refinement.Context, Activity: activities?.Details);
       await mirror.RefreshAsync(options.Value.BaseBranch, ct);
       var research = await agent.ResearchAsync(prompt, ct);
       answers.Existing = Clean(research.Existing);
@@ -779,9 +782,11 @@ public sealed class RefinementService(
     // ADR-0058: a new feature is named on the first turn after its idea is accepted.
     var nameFeature = refinement.NewFeature && refinement.TicketKey.Length == 0
       && refinement.FeatureSummary.Length == 0 && refinement.Answers.Idea.Trim().Length > 0;
+    var rule = RefinementConversation.CurrentRule(refinement);
+    activities?.Step(StepOf(refinement.Step, rule));
     var prompt = new RefinementPrompt(
-      ticket, refinement.Step, refinement.Answers, RefinementConversation.CurrentRule(refinement), instructions,
-      refinement.Context, RefinementConversation.MayGrill(refinement), nameFeature);
+      ticket, refinement.Step, refinement.Answers, rule, instructions,
+      refinement.Context, RefinementConversation.MayGrill(refinement), nameFeature, activities?.Details);
     // REQ-002 AC24: the agent reads the mirror, so it holds the base branch's head, and exists, before the turn.
     await mirror.RefreshAsync(options.Value.BaseBranch, ct);
     var turn = await agent.NextAsync(prompt, ct);
@@ -792,6 +797,15 @@ public sealed class RefinementService(
 
     return turn;
   }
+
+  /// <summary>What the chat says the agent is doing while it writes its turn (REQ-002 AC28).</summary>
+  internal static string StepOf(RefinementStep step, string? rule) => step switch
+  {
+    RefinementStep.Rules => "Writing the rules",
+    RefinementStep.Examples when !string.IsNullOrWhiteSpace(rule) => $"Writing the examples for “{rule}”",
+    RefinementStep.Examples => "Writing the examples",
+    _ => "Thinking about the next question",
+  };
 
   /// <summary>The ticket being refined; for a new feature without an issue yet, one made of its summary and description.</summary>
   /// <summary>A new feature's ticket with its current name (it is named once the idea is accepted); a ticket as it is.</summary>

@@ -593,3 +593,9 @@ public sealed record PlanCheckDto(int Number, string Label, bool Met, IReadOnlyL
 public sealed record PlanEditRequest(IReadOnlyList<PlanTaskDraft> Tasks, string Risks, string Rollback, string OutOfScope, IReadOnlyList<string> OpenQuestions);
 
 public sealed record PlanTaskDraft(string Title, IReadOnlyList<string> Files, IReadOnlyList<int> Rules, string Check, TaskSize Size);
+
+/// <summary>What the agent is doing for a chat request in progress (REQ-002 AC28, ADR-0080).</summary>
+public sealed record AgentActivityDto(string Step, string? Detail, int Actions, DateTimeOffset StartedAt)
+{
+  public static AgentActivityDto From(AgentActivityState state) => new(state.Step, state.Detail, state.Actions, state.StartedAt);
+}
