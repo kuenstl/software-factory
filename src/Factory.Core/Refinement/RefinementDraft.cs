@@ -25,13 +25,34 @@ public static class RefinementDraft
     refinement.SubTasks = answers.Rules
         .Select((rule, i) => new SubTask
         {
-          Summary = rule.Name,
+          Summary = SubTaskSummary(rule),
           Description = string.Join('\n', SubTaskLines(rule, files[i])
               .Concat(answers.Clarifications.Where(c => c.Rule == rule.Name && !c.IsOpen).Select(c => $"- Decided: {c.Title}: {c.Answer.Trim()}"))),
         })
         .ToList();
     refinement.Spec = Spec(ticket, answers, refinement.Context);
     refinement.State = RefinementState.Drafted;
+  }
+
+  /// <summary>The longest sub-task title; Jira allows 255 characters, a title should read at a glance.</summary>
+  public const int MaxSubTaskSummary = 150;
+
+  /// <summary>
+  /// A sub-task's title says what the rule requires, not only its name (REQ-002 AC26): "name: EARS sentence",
+  /// shortened at a word to <see cref="MaxSubTaskSummary"/> characters; the name alone when the rule has no sentence.
+  /// </summary>
+  public static string SubTaskSummary(RuleAnswer rule)
+  {
+    var name = rule.Name.Trim();
+    var requirement = rule.Requirement.Trim().TrimEnd('.');
+    var text = requirement.Length == 0 ? name : name.Length == 0 ? requirement : $"{name}: {requirement}";
+    if (text.Length <= MaxSubTaskSummary)
+    {
+      return text;
+    }
+
+    var cut = text.LastIndexOf(' ', MaxSubTaskSummary - 1);
+    return text[..(cut > name.Length ? cut : MaxSubTaskSummary - 1)].TrimEnd(' ', ',', ';', ':') + "…";
   }
 
   /// <summary>The last example of a rule with two or more is hidden by default (REQ-038 AC4).</summary>

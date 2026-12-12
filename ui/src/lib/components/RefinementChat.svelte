@@ -16,7 +16,7 @@
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
   import { page } from '$app/state';
-  import { subTaskWord, trackerName } from '#lib/tracker.ts';
+  import { approvalProgress, subTaskWord, trackerName } from '#lib/tracker.ts';
   import { tick, untrack } from 'svelte';
 
   /** A file in the answer box, read by the browser, that goes with the answer (REQ-037 AC1, ADR-0074). */
@@ -43,6 +43,8 @@
   let refactoring = $state(false);
   /** The hidden scenarios are running on today's code (ADR-0050). */
   let checking = $state(false);
+  /** Approve was clicked: the draft says what is written to the tracker until it is done (REQ-002 AC27). */
+  let approving = $state(false);
   /** The developer's choice for each question of the open round, by its position (REQ-002 AC16). */
   let choices = $state<Record<number, Choice>>({});
   /** The text of each "Other" answer in the open round, by its position. */
@@ -439,11 +441,17 @@
     });
     checking = false;
   }
-  const approve = () =>
-    write(async () => {
+  /** Approves; each sub-task created reaches the page through live updates, so the progress follows (REQ-002 AC27). */
+  async function approve() {
+    approving = true;
+    await write(async () => {
       await send('PUT', `/refinements/${id()}/draft`, draft());
       await send('POST', `/refinements/${id()}/approve`);
     });
+    approving = false;
+  }
+
+  const approval = $derived(approving && refinement !== null ? approvalProgress(refinement, tracker) : null);
 
   /** The round's choices as the numbered lines the API reads; questions left open are left out (REQ-002 AC17). */
   const roundAnswer = () => numberedAnswer(refinement!.round.length, choices, others);
@@ -1092,10 +1100,20 @@
             <p class="field-problem" role="alert">{problem}</p>
           {/if}
 
+          <div class="approval-progress" id="approval-progress" role="status" aria-live="polite" hidden={approval === null}>
+            {#if approval}
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="approval-text">{approval.text}…</span>
+              {#if approval.total > 0}
+                <progress max={approval.total} value={approval.done} aria-label="{subTaskWord(tracker)}s created">{approval.done} of {approval.total}</progress>
+              {/if}
+            {/if}
+          </div>
+
           {#if !approved}
             <div class="actions">
               <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve}
-                >{newFeature ? `Approve and create in ${tracker}` : `Approve and write to ${tracker}`}</button
+                >{approving ? 'Approving…' : newFeature ? `Approve and create in ${tracker}` : `Approve and write to ${tracker}`}</button
               >
               <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
               <button class="button quiet" id="send-back" disabled={busy} onclick={askSendBack}>Send back</button>

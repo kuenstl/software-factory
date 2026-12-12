@@ -20,6 +20,7 @@ Feature: Refinement chat
     Then Jira has a comment on ACME-101 with the spec and the sub-tasks
     And the comment contains no hidden scenario
     And Jira has 2 sub-tasks under ACME-101
+    And each sub-task under ACME-101 is titled with its rule's name and what the rule requires
     And the hidden scenarios are stored with the refinement
     And the audit log records the approval and the Jira writes by "demo.developer"
     And ACME-101 waits for "Write plan"

@@ -480,7 +480,8 @@ public sealed record AuditEntryDto(DateTimeOffset At, string Actor, string Actio
 }
 
 /// <summary>A ticket with an approved spec on the Plan page (REQ-034): the state of its plan and how many checks pass.</summary>
-public sealed record PlanRowDto(string TicketKey, string Summary, int? PlanId, PlanState? State, int Tasks, int ChecksMet, int Checks, string? ApprovedBy);
+/// <param name="Writing">The write of the ticket's plan in progress (REQ-034 AC12), or <c>null</c>: the list says so instead of "Not planned".</param>
+public sealed record PlanRowDto(string TicketKey, string Summary, int? PlanId, PlanState? State, int Tasks, int ChecksMet, int Checks, string? ApprovedBy, PlanWritingDto? Writing = null);
 
 /// <summary>The plan page of one ticket: its approved spec, the rules and the plan, if one was written.</summary>
 /// <param name="SpecApproved">Whether the ticket has an approved refinement; without one there is nothing to plan.</param>

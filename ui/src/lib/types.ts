@@ -453,6 +453,8 @@ export interface PlanRow {
   checksMet: number;
   checks: number;
   approvedBy: string | null;
+  /** The write of its plan in progress (REQ-034 AC12); the list says so instead of "Not planned". */
+  writing?: PlanWriting | null;
 }
 
 /** The plan page of one ticket: its approved spec, the rules and the plan, if one was written. */

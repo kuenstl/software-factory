@@ -112,8 +112,27 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await expect(page.locator('#spec, #spec-text, #edit-spec')).toHaveCount(0);
   await expect(page.locator('#subtasks > li').first()).toBeVisible();
   await expect(page.locator('#subtasks input')).toHaveCount(0);
+  // A sub-task's title says what its rule requires, not only its name (REQ-002 AC26).
+  await expect(page.locator('#subtasks > li').first()).toContainText(': While ');
+  // While the approval writes to the tracker, the draft says how far it got (REQ-002 AC27).
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/refinements/*/approve', async (route) => {
+    await held;
+    await route.continue();
+  });
   await approve.click();
+  await expect(approve).toHaveText('Approving…');
+  await expect(page.locator('#approval-progress')).toContainText('Creating sub-tasks in Jira: 0 of 2 done…');
+  await expect(page.locator('#approval-progress progress')).toHaveAttribute('max', '2');
+  if (process.env.SHOT) {
+    await page.locator('.draft-side, #approval-progress').last().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: process.env.SHOT });
+  }
+  release();
+  await page.unroute('**/api/refinements/*/approve');
   await expect(page.getByRole('heading', { level: 2, name: 'Approved spec' })).toBeVisible();
+  await expect(page.locator('#approval-progress')).toBeHidden();
   await expect(page.getByText('Approved', { exact: true })).toBeVisible();
 });
 

@@ -20,6 +20,9 @@ public sealed class ClaudeCliRuntimeTests
   private static string Uses(string id, string tool, object input) =>
     Line(new { type = "assistant", message = new { content = new object[] { new { type = "tool_use", id, name = tool, input } } } });
 
+  private static string Ran(string id, string text = "ok") =>
+    Line(new { type = "user", message = new { content = new object[] { new { type = "tool_result", tool_use_id = id, content = text } } } });
+
   private static string Result(bool error = false, string text = "Done.") =>
     Line(new { type = "result", subtype = error ? "error_during_execution" : "success", is_error = error, result = text, usage = new { input_tokens = 100, cache_creation_input_tokens = 20, output_tokens = 30 } });
 
@@ -100,7 +103,7 @@ public sealed class ClaudeCliRuntimeTests
   [Fact]
   public async Task RunSessionAsync_WhenTheCliUsesAToolWithoutAsking_ShouldDecideItAnyway()
   {
-    var (host, _) = await RunAsync(_ => ToolDecision.Allow("ok"), Uses("t9", "Read", new { file_path = "a.cs" }), Result());
+    var (host, _) = await RunAsync(_ => ToolDecision.Allow("ok"), Uses("t9", "Read", new { file_path = "a.cs" }), Ran("t9"), Result());
 
     Assert.Equal(ToolKind.Read, host.Decided.Single().Kind);
   }
@@ -109,7 +112,7 @@ public sealed class ClaudeCliRuntimeTests
   public async Task RunSessionAsync_WhenTheCliUsesADeniedToolWithoutAsking_ShouldStopTheSession()
   {
     var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-      RunAsync(_ => ToolDecision.Deny("outside"), Uses("t9", "Read", new { file_path = "/etc/passwd" }), Result()));
+      RunAsync(_ => ToolDecision.Deny("outside"), Uses("t9", "Read", new { file_path = "/etc/passwd" }), Ran("t9"), Result()));
 
     Assert.Contains("without asking", error.Message);
     Assert.Contains("outside", error.Message);
@@ -118,8 +121,35 @@ public sealed class ClaudeCliRuntimeTests
   [Fact]
   public async Task RunSessionAsync_WhenAskedBeforeUse_ShouldNotDecideTheSameToolTwice()
   {
-    var (host, _) = await RunAsync(_ => ToolDecision.Allow("ok"), AskToUse("t1", "Read", new { file_path = "a.cs" }), Uses("t1", "Read", new { file_path = "a.cs" }), Result());
+    var (host, _) = await RunAsync(_ => ToolDecision.Allow("ok"), AskToUse("t1", "Read", new { file_path = "a.cs" }), Uses("t1", "Read", new { file_path = "a.cs" }), Ran("t1"), Result());
 
+    Assert.Single(host.Decided);
+  }
+
+  // The order the CLI really sends (docs/api-notes/claude-cli.md): the tool use streams out first, its question follows.
+  [Fact]
+  public async Task RunSessionAsync_WhenTheToolUseComesBeforeItsQuestionAndThePolicyDenies_ShouldAnswerDenyAndGoOn()
+  {
+    var (host, sent) = await RunAsync(
+      _ => ToolDecision.Deny("commands that chain, pipe, redirect or substitute other commands are not allowed"),
+      Uses("t1", "Bash", new { command = "ls -la | head -5" }),
+      AskToUse("t1", "Bash", new { command = "ls -la | head -5" }),
+      Ran("t1", "Denied by the factory's tool policy"),
+      Says("I will list the files with LS instead."),
+      Result());
+
+    Assert.Equal("deny", (string?)sent[1]["response"]!["response"]!["behavior"]);
+    Assert.Single(host.Decided);
+    Assert.Contains(("assistant", "I will list the files with LS instead."), host.Records);
+  }
+
+  [Fact]
+  public async Task RunSessionAsync_WhenTheToolUseComesBeforeItsQuestionAndThePolicyAllows_ShouldDecideItOnce()
+  {
+    var (host, sent) = await RunAsync(
+      _ => ToolDecision.Allow("ok"), Uses("t1", "Bash", new { command = "dotnet test" }), AskToUse("t1", "Bash", new { command = "dotnet test" }), Ran("t1"), Result());
+
+    Assert.Equal("allow", (string?)sent[1]["response"]!["response"]!["behavior"]);
     Assert.Single(host.Decided);
   }
 
