@@ -122,7 +122,7 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
     await route.continue();
   });
   await approve.click();
-  await expect(approve).toHaveText('Approving…');
+  await expect(page.locator('#approve')).toHaveText('Approving…');
   await expect(page.locator('#approval-progress')).toContainText('Creating sub-tasks in Jira: 0 of 2 done…');
   await expect(page.locator('#approval-progress progress')).toHaveAttribute('max', '2');
   if (process.env.SHOT) {
@@ -130,7 +130,6 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
     await page.screenshot({ path: process.env.SHOT });
   }
   release();
-  await page.unroute('**/api/refinements/*/approve');
   await expect(page.getByRole('heading', { level: 2, name: 'Approved spec' })).toBeVisible();
   await expect(page.locator('#approval-progress')).toBeHidden();
   await expect(page.getByText('Approved', { exact: true })).toBeVisible();
