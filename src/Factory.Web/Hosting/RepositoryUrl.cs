@@ -20,6 +20,15 @@ public sealed record RepositoryUrl(SourceControlSystem System, string Owner, str
     : $"{ApiUrl}/projects/{Owner}/repos/{Name}";
 
   /// <summary>
+  /// Where git clones from over https: GitHub <c>{git}/{owner}/{name}.git</c>, Bitbucket Data Center
+  /// <c>{base}/scm/{project}/{name}.git</c> with the project key in lower case, as
+  /// <c>BitbucketClient.CloneUrl</c> builds it. A <c>git@</c> address is looked up at this address too.
+  /// </summary>
+  public string CloneUrl => System == SourceControlSystem.GitHub
+    ? $"{GitUrl}/{Owner}/{Name}.git"
+    : $"{ApiUrl}/scm/{Owner.ToLowerInvariant()}/{Name}.git";
+
+  /// <summary>
   /// Reads <c>https://github.com/owner/repo</c>, with or without <c>.git</c> or a page below it,
   /// <c>git@github.com:owner/repo.git</c>, a Bitbucket Data Center clone address
   /// (<c>https://HOST[/context]/scm/PROJECT/repo.git</c>) or its browser address

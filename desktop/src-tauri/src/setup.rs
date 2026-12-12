@@ -96,6 +96,17 @@ pub fn save(layout: &Layout, settings: &Value) -> Result<(), String> {
     run(layout, &["setup", "save"], &settings.to_string()).map(|_| ())
 }
 
+/// `setup reach`: whether git finds a repository at the address (REQ-017 AC5.2, ADR-nqp9), as
+/// `{ answer, detail, cloneUrl }`. The address goes in on standard input, as one line.
+pub fn reach(layout: &Layout, address: &str) -> Result<Value, String> {
+    let address = address.trim();
+    if address.contains(['\n', '\r']) {
+        return Err("The repository address must be one line.".into());
+    }
+    let output = run(layout, &["setup", "reach"], &format!("{address}\n"))?;
+    serde_json::from_str(&output).map_err(|e| format!("setup reach: {e}"))
+}
+
 /// `secrets set <name>` with the value on standard input. Only a secret the check asks for is
 /// accepted, and only a one-line value, as `secrets set` reads the first line.
 pub fn store_secret(layout: &Layout, report: &Value, name: &str, value: &str) -> Result<(), String> {
@@ -236,6 +247,41 @@ mod tests {
         let args = std::fs::read_to_string(data.path().join("args.txt")).unwrap();
         assert!(args.starts_with("secrets set jira-token "));
         assert!(!args.contains("s3cr3t"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reach_when_asked_should_send_the_address_on_standard_input_and_read_the_answer() {
+        let _turn = STAND_IN_BACKENDS.lock().unwrap_or_else(|e| e.into_inner());
+        let data = tempfile::tempdir().unwrap();
+        let script = data.path().join("backend.sh");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\necho \"$@\" > args.txt\ncat > input.txt\necho '{ \"answer\": \"missing\", \"detail\": \"not found, or private\" }'\n",
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let layout = layout(script, data.path().into());
+
+        let answer = reach(&layout, " https://github.com/kuenstl/thermostat-dem ").unwrap();
+
+        assert_eq!(answer["answer"], "missing");
+        assert_eq!(
+            std::fs::read_to_string(data.path().join("input.txt")).unwrap(),
+            "https://github.com/kuenstl/thermostat-dem\n"
+        );
+        assert!(std::fs::read_to_string(data.path().join("args.txt"))
+            .unwrap()
+            .starts_with("setup reach "));
+    }
+
+    #[test]
+    fn reach_when_the_address_has_two_lines_should_refuse_without_running_anything() {
+        let data = tempfile::tempdir().unwrap();
+        let layout = layout("/nonexistent/factory-backend".into(), data.path().into());
+
+        assert!(reach(&layout, "https://github.com/a/b\nmore").unwrap_err().contains("one line"));
     }
 
     #[cfg(unix)]

@@ -28,6 +28,9 @@ public sealed class SetupMachine : IDisposable
   /// <summary>The command-line tools <c>setup check</c> finds; <c>null</c> looks for none.</summary>
   public AgentDetection? Detection { get; set; }
 
+  /// <summary>The git <c>setup reach</c> asks; <c>null</c> would use this machine's git.</summary>
+  public RepositoryLookup? Lookup { get; set; }
+
   public string DataDirectory => _data.Path;
 
   public string SettingsFile => Path.Combine(_data.Path, UserSettings.FileName);
@@ -47,7 +50,7 @@ public sealed class SetupMachine : IDisposable
   {
     var output = new StringWriter();
     var error = new StringWriter();
-    var exit = await SetupCommand.RunAsync(words, Configuration(), RepositoryRoot.Combine("src", "Factory.Web"), null, new StringReader(input), output, error, Detection);
+    var exit = await SetupCommand.RunAsync(words, Configuration(), RepositoryRoot.Combine("src", "Factory.Web"), null, new StringReader(input), output, error, Detection, Lookup);
     return (exit, output.ToString(), error.ToString());
   }
 

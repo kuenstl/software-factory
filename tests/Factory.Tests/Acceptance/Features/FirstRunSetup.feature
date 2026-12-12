@@ -193,3 +193,26 @@ Feature: First-run setup
       | buildServer   |                                                           |
       | executor      | a Claude CLI login (run `claude auth login`)              |
       | tokens        |                                                           |
+
+  Scenario: The wizard says a repository is found only when git finds it there
+    Given git finds a repository at "https://github.com/kuenstl/software-factory.git"
+    When the wizard looks up "https://github.com/kuenstl/software-factory"
+    Then the lookup answers "found"
+    When the wizard looks up "https://github.com/kuenstl/software-factor"
+    Then the lookup answers "missing" naming "not found, or private"
+
+  Scenario: A Bitbucket address is looked up at its clone address
+    Given git finds a repository at "https://bitbucket.example.test/scm/shop/webshop.git"
+    When the wizard looks up "https://bitbucket.example.test/projects/SHOP/repos/webshop/browse"
+    Then the lookup answers "found"
+
+  Scenario: A server that does not answer is named with git's reason
+    Given git cannot reach "github.example.test"
+    When the wizard looks up "https://github.example.test/team/shop"
+    Then the lookup answers "unreachable" naming "Could not resolve host: github.example.test"
+
+  Scenario: An address that is none is not looked up
+    Given git finds a repository at "https://github.com/kuenstl/software-factory.git"
+    When the wizard looks up "http://github.com/kuenstl/software-factory"
+    Then the lookup answers "invalid" naming "must be the https://"
+    And git was not asked

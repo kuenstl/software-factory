@@ -12,13 +12,15 @@ namespace Factory.Web.Hosting;
 /// this machine (<see cref="RealModeReadiness"/>) without starting it. <c>save</c> reads
 /// <see cref="SetupSettings"/> as JSON from standard input and writes them into
 /// <see cref="UserSettings"/>' file. Tokens never pass through here: they go through
-/// <c>secrets set &lt;name&gt;</c>, and <c>save</c> refuses any field it does not know.
+/// <c>secrets set &lt;name&gt;</c>, and <c>save</c> refuses any field it does not know. <c>reach</c>
+/// reads a repository address from standard input and prints whether git finds a repository there
+/// (<see cref="RepositoryLookup"/>, AC5.2, ADR-nqp9).
 /// </summary>
 public static class SetupCommand
 {
   public const string Name = "setup";
 
-  public const string Usage = "usage: setup check | setup save (settings as JSON on standard input)";
+  public const string Usage = "usage: setup check | setup save (settings as JSON on standard input) | setup reach (a repository address on standard input)";
 
   /// <summary>camelCase JSON, as the wizard's page reads and writes it.</summary>
   public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -32,9 +34,10 @@ public static class SetupCommand
   /// <summary>Runs the command; returns the process exit code.</summary>
   /// <param name="configuration">The backend's configuration, with the settings file added (<see cref="UserSettings.AddTo"/>).</param>
   /// <param name="detection">Looks for the Copilot and Claude command-line tools; <c>null</c> does not look (tests).</param>
+  /// <param name="lookup">Asks git about a repository address for <c>reach</c>; <c>null</c> uses this machine's git.</param>
   public static async Task<int> RunAsync(
     IReadOnlyList<string> args, ConfigurationManager configuration, string contentRoot, string? keyProtectionDescriptor,
-    TextReader input, TextWriter output, TextWriter error, AgentDetection? detection = null)
+    TextReader input, TextWriter output, TextWriter error, AgentDetection? detection = null, RepositoryLookup? lookup = null)
   {
     var dataDirectory = SecretsCommand.DataDirectory(configuration, contentRoot);
     var settingsFile = UserSettings.PathOf(configuration, contentRoot);
@@ -57,6 +60,10 @@ public static class SetupCommand
         }
 
         return problems.Count == 0 ? 0 : 1;
+      case ["reach"]:
+        var answer = await (lookup ?? RepositoryLookup.ThisMachine()).LookUpAsync(await input.ReadToEndAsync());
+        await output.WriteLineAsync(JsonSerializer.Serialize(answer, Json));
+        return 0;
       default:
         await error.WriteLineAsync(Usage);
         return 2;

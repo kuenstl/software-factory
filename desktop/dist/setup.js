@@ -1,9 +1,9 @@
 // The first-run wizard (REQ-017 AC5, ADR-0054, ADR-0056). The app's commands do the work: setup_state
-// (git, the agents on this machine and `setup check`), save_settings (`setup save`), store_secret
-// (`secrets set`, value on standard input) and finish_setup (restart the backend with the new
-// settings). The backend turns the repository address into systems and addresses and finds the
-// Copilot and Claude command-line tools; this page only asks. Text from the backend is set as text,
-// never as HTML.
+// (git, the agents on this machine and `setup check`), save_settings (`setup save`), probe_repository
+// (`setup reach`, ADR-nqp9), store_secret (`secrets set`, value on standard input) and finish_setup
+// (restart the backend with the new settings). The backend turns the repository address into systems
+// and addresses and finds the Copilot and Claude command-line tools; this page only asks. Text from
+// the backend is set as text, never as HTML.
 'use strict';
 
 const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
@@ -66,23 +66,63 @@ async function loadState() {
 }
 
 // The address is required: Continue waits for one that the backend will accept (parseRepositoryUrl
-// reads it as RepositoryUrl.TryParse does; `setup save` checks it again).
+// reads it as RepositoryUrl.TryParse does; `setup save` checks it again). A well-formed address is
+// then looked up with git (`setup reach`, ADR-nqp9): the check mark means a repository answered.
+// A cross for "not found, or private" still lets the person go on, as a private repository answers
+// only with the token stored in the last step.
+let lookedUp = { address: null, answer: null };
+const lookup = createRepositoryLookup(
+  (address) => invoke('probe_repository', { url: address }),
+  (address, answer) => {
+    if (lookedUp.address !== address) return;
+    lookedUp = { address, answer };
+    checkRepository();
+  });
+
+function systemName(result) {
+  if (result.system !== 'GitHub') return `Bitbucket Data Center ${result.server}`;
+  return result.server === 'https://github.com' ? 'GitHub' : `GitHub Enterprise Server ${result.server}`;
+}
+
+// What the field shows: 'ok' with a check mark, 'bad' with a cross, or 'plain' with no mark.
+function repositoryVerdict(result, showBad) {
+  if (!result.ok) return { state: showBad ? 'bad' : 'plain', mark: showBad, text: showBad ? result.problem : '' };
+  const named = `${systemName(result)}: ${result.owner}/${result.name}`;
+  const answer = lookedUp.answer;
+  if (!answer) return { state: 'plain', mark: false, text: `${named}. Looking for it…` };
+  switch (answer.answer) {
+    case 'found':
+      return { state: 'ok', mark: true, text: named };
+    case 'missing':
+      return { state: 'bad', mark: true, text: `${named} was not found. Check the address for a typo. If the repository is private, continue: the factory reaches it with the token you store in the last step.` };
+    case 'invalid':
+      return { state: 'bad', mark: true, text: answer.detail };
+    default:
+      return { state: 'plain', mark: false, text: `${named}. It could not be looked up: ${answer.detail}` };
+  }
+}
+
 function checkRepository() {
   const input = $('repositoryUrl');
   const result = parseRepositoryUrl(input.value);
-  const showBad = !result.ok && repoTouched && input.value.trim() !== '';
+  const address = input.value.trim();
+  if (!result.ok) {
+    lookup.cancel();
+    lookedUp = { address: null, answer: null };
+  } else if (lookedUp.address !== address) {
+    lookedUp = { address, answer: null };
+    lookup.request(address);
+  }
+  const verdict = repositoryVerdict(result, !result.ok && repoTouched && address !== '');
   const mark = $('repo-mark');
-  const verdict = $('repo-verdict');
-  mark.hidden = !result.ok && !showBad;
-  mark.className = result.ok ? 'mark ok' : 'mark bad';
-  mark.textContent = result.ok ? '✓' : '✕';
-  input.classList.toggle('valid', result.ok);
-  input.classList.toggle('invalid', showBad);
-  input.setAttribute('aria-invalid', String(showBad));
-  verdict.className = result.ok ? 'verdict ok' : showBad ? 'verdict bad' : 'verdict';
-  verdict.textContent = result.ok
-    ? `${result.system === 'GitHub' ? (result.server === 'https://github.com' ? 'GitHub' : `GitHub Enterprise Server ${result.server}`) : `Bitbucket Data Center ${result.server}`}: ${result.owner}/${result.name}`
-    : showBad ? result.problem : '';
+  mark.hidden = !verdict.mark;
+  mark.className = verdict.state === 'ok' ? 'mark ok' : 'mark bad';
+  mark.textContent = verdict.state === 'ok' ? '✓' : '✕';
+  input.classList.toggle('valid', verdict.state === 'ok');
+  input.classList.toggle('invalid', verdict.state === 'bad');
+  input.setAttribute('aria-invalid', String(verdict.state === 'bad'));
+  $('repo-verdict').className = verdict.state === 'plain' ? 'verdict' : `verdict ${verdict.state}`;
+  $('repo-verdict').textContent = verdict.text;
   $('repo-next').disabled = !hasGit || !result.ok;
   return result.ok;
 }

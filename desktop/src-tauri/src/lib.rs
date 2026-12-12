@@ -57,6 +57,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             setup_state,
             save_settings,
+            probe_repository,
             store_secret,
             finish_setup,
             close_choice
@@ -282,6 +283,13 @@ async fn save_settings(app: AppHandle, window: tauri::WebviewWindow, settings: V
     let layout = wizard_layout(&app, &window)?;
     setup::save(&layout, &settings)?;
     setup::check(&layout)
+}
+
+/// Whether git finds a repository at the address (`setup reach`, REQ-017 AC5.2, ADR-nqp9).
+#[tauri::command]
+async fn probe_repository(app: AppHandle, window: tauri::WebviewWindow, url: String) -> Result<Value, String> {
+    let layout = wizard_layout(&app, &window)?;
+    setup::reach(&layout, &url)
 }
 
 /// Stores one token (`secrets set <name>`, value on standard input) and answers the new check.
