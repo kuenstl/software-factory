@@ -12,9 +12,23 @@
       h1 { margin: 0 0 .5rem; font-size: 1.25rem; color: #1f4d3a; }
       p { margin: 0; color: #5a6560; }
       p.problem { color: #b42318; white-space: pre-wrap; }
+      /* The window has no system title bar (REQ-017 AC10, ADR-0068): the same bar as the UI's. */
+      .titlebar { position: fixed; inset: 0 0 auto; height: 2.25rem; display: flex; justify-content: flex-end; user-select: none; -webkit-user-select: none; }
+      .titlebar[hidden] { display: none; }
+      .titlebar button { display: grid; place-items: center; width: 2.875rem; height: 100%; padding: 0; border: 0; background: transparent; color: #5a6560; cursor: default; }
+      .titlebar button:hover { background: #f6f8f7; color: #121a16; }
+      .titlebar button:focus-visible { outline: 2px solid #2f7a58; outline-offset: -2px; }
+      .titlebar button.close:hover { background: #c42b1c; color: #fff; }
+      .titlebar svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
     </style>
   </head>
   <body>
+    <header class="titlebar" data-tauri-drag-region="deep" hidden>
+      <!-- Lucide minus, square and x (ISC licence, lucide-static 0.554.0). -->
+      <button type="button" id="minimize" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+      <button type="button" id="maximize" aria-label="Maximize" title="Maximize"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /></svg></button>
+      <button type="button" id="close" class="close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
+    </header>
     <main>
       <h1>Software Factory</h1>
       <p id="status">Starting the factory…</p>
@@ -26,6 +40,15 @@
         status.textContent = text;
         status.className = 'problem';
       };
+
+      // The app's window controls (frame.rs); a browser has none and shows no bar.
+      const controls = window.factoryDesktop && window.factoryDesktop.window;
+      if (controls) {
+        document.querySelector('.titlebar').hidden = false;
+        document.getElementById('minimize').addEventListener('click', () => controls.minimize());
+        document.getElementById('maximize').addEventListener('click', () => controls.toggleMaximize());
+        document.getElementById('close').addEventListener('click', () => controls.close());
+      }
     </script>
   </body>
 </html>

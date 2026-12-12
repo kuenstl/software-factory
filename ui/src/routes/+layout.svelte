@@ -5,9 +5,10 @@
   import { page } from '$app/state';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import TitleBar from '#lib/components/TitleBar.svelte';
   import { areaKey, follow, type LiveState } from '#lib/live.ts';
   import { isCurrent, pageHref, stagePage } from '#lib/routes.ts';
-  import { desktopApp, offersRealMode } from '#lib/desktop.ts';
+  import { desktopApp, desktopWindow, offersRealMode } from '#lib/desktop.ts';
   import { onMount, type Snippet } from 'svelte';
   import type { LayoutData } from './$types';
 
@@ -16,6 +17,8 @@
   const total = $derived(data.overview?.items.length ?? 0);
   // Inside the desktop app the demo badge offers the first-run wizard (REQ-017 AC5.6, ADR-0057).
   const app = desktopApp();
+  // Inside the desktop app the window has no system title bar; the UI draws its own (REQ-017 AC10).
+  const frame = desktopWindow();
 
   // Live updates (REQ-030): the counts and the open page read again what changed. Whenever the stream
   // opens, what changed before (while the page loaded, or while it was broken) is unknown, so
@@ -41,7 +44,10 @@
   );
 </script>
 
-<div class="shell">
+{#if frame}
+  <TitleBar controls={frame} />
+{/if}
+<div class="shell" class:framed={frame !== null}>
   <aside class="sidebar">
     <a class="brand" href="{base()}/"><FactoryMark /><span>Software Factory</span></a>
     <nav class="nav" aria-label="Main" bind:this={nav}>

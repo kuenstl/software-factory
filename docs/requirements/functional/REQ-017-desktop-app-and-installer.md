@@ -4,8 +4,8 @@
 - **Milestone:** 10
 - **Rationale:** A developer should get the factory running on a PC with one installer and keep it working through the night without a terminal (ADR-0020).
 - **Gherkin:** `Acceptance/Features/DesktopHosting.feature` (AC3, AC4, AC6 stop, AC8), `Acceptance/Features/FirstRunSetup.feature` (AC5, AC5.6)
-- **Tests:** `Web/DesktopHostingTests`, `Web/ProtectedSecretStoreTests`, `Web/SecretsCommandTests` (AC5 secrets), `Web/SetupCommandTests`, `Web/RealModeReadinessTests`, `Web/RepositoryUrlTests`, `Web/AgentDetectionTests` (AC5 wizard); Vitest `ui/src/lib/onboarding.test.ts` (`modeLine`: "Set up…"), `ui/src/lib/desktop.test.ts` (AC5.6 "Switch to real mode"); Vitest `ui/src/lib/api.test.ts` (desktop token); `node --test` in `desktop/` (`test/repository-url.test.mjs`: the wizard's address check, AC5.2); Rust `closing::tests` (AC9: which window asks, Hide, Quit, Cancel, the team server's text)
-- **Implementation:** `Factory.Web/Hosting/Desktop/*`, `Factory.Web/Hosting/ProtectedSecretStore.cs`, `Factory.Web/Hosting/SecretsCommand.cs`, `ui/src/lib/api.ts` (`adoptToken`, `authorization`), `ui/src/routes/+layout.ts`, `Factory.Web/Api/BackendEndpoints.cs` (AC6 stop); the Tauri app `desktop/src-tauri/src/*` with its Rust tests (`cargo test`: paths, `backend.json`, loopback HTTP, start arguments, `factory/` copy, `desktop.json`), `desktop/scripts/build-backend.mjs`, CI job `desktop` (Windows and Ubuntu installers); first-run wizard `desktop/dist/setup.html`, `setup.js`, `repository-url.js`, `desktop/src-tauri/src/setup.rs` (Rust tests: sidecar commands, token on standard input); AC9 `desktop/src-tauri/src/closing.rs` and `lib.rs` (`ask_on_close`, `quit`), `Factory.Web/Hosting/SetupCommand.cs`, `UserSettings.cs`; AC5.6 `ui/src/lib/desktop.ts`, `ui/src/routes/+layout.svelte`, `ui/src/routes/start/+page.svelte`; night window and logon task not yet
+- **Tests:** `Web/DesktopHostingTests`, `Web/ProtectedSecretStoreTests`, `Web/SecretsCommandTests` (AC5 secrets), `Web/SetupCommandTests`, `Web/RealModeReadinessTests`, `Web/RepositoryUrlTests`, `Web/AgentDetectionTests` (AC5 wizard); Vitest `ui/src/lib/onboarding.test.ts` (`modeLine`: "Set up…"), `ui/src/lib/desktop.test.ts` (AC5.6 "Switch to real mode", AC10 `desktopWindow`); Vitest `ui/src/lib/api.test.ts` (desktop token); `node --test` in `desktop/` (`test/repository-url.test.mjs`: the wizard's address check, AC5.2); Rust `closing::tests` (AC9: which window asks, Hide, Quit, Cancel, the team server's text), `frame::tests` (AC10: the permissions, the pages they apply to, the window script)
+- **Implementation:** `Factory.Web/Hosting/Desktop/*`, `Factory.Web/Hosting/ProtectedSecretStore.cs`, `Factory.Web/Hosting/SecretsCommand.cs`, `ui/src/lib/api.ts` (`adoptToken`, `authorization`), `ui/src/routes/+layout.ts`, `Factory.Web/Api/BackendEndpoints.cs` (AC6 stop); the Tauri app `desktop/src-tauri/src/*` with its Rust tests (`cargo test`: paths, `backend.json`, loopback HTTP, start arguments, `factory/` copy, `desktop.json`), `desktop/scripts/build-backend.mjs`, CI job `desktop` (Windows and Ubuntu installers); first-run wizard `desktop/dist/setup.html`, `setup.js`, `repository-url.js`, `desktop/src-tauri/src/setup.rs` (Rust tests: sidecar commands, token on standard input); AC9 `desktop/src-tauri/src/closing.rs` and `lib.rs` (`ask_on_close`, `quit`), `Factory.Web/Hosting/SetupCommand.cs`, `UserSettings.cs`; AC10 `desktop/src-tauri/src/frame.rs`, `desktop/dist/index.html`, `ui/src/lib/components/TitleBar.svelte`; AC5.6 `ui/src/lib/desktop.ts`, `ui/src/routes/+layout.svelte`, `ui/src/routes/start/+page.svelte`; night window and logon task not yet
 
 ### User story
 
@@ -28,6 +28,7 @@ As a developer, I want to install the factory with one installer and open it as 
 7. The app can connect to a team server (REQ-018) by URL instead of a local backend.
 8. Only one backend runs per user, however often the app or the logon task starts it.
 9. Closing the factory's window asks "Hide" or "Quit" (ADR-0065, ADR-0067). "Hide" hides the window: the app stays in the tray (Windows: the notification area) and a local backend keeps running; starting the app again opens the window. "Quit" stops a local backend and exits the app; with a team server (AC7) it only exits the app, as there is no backend to stop. "Cancel", or dismissing the dialog, keeps the window open. The tray's "Quit" does the same as the dialog's. The first-run wizard's window closes without asking.
+10. The factory's window has no system title bar; the UI draws its own (ADR-0068). It carries "Minimize", "Maximize" (or "Restore") and "Close" on every desktop, GNOME included, and no title, since the sidebar's brand names the app. Dragging the bar moves the window, a double click maximizes it, and "Close" asks as in AC9. The app's start page shows the same buttons until the UI loads. In a browser the UI shows no such bar. The backend's UI gets only the window permissions the bar needs, and no app command.
 
 ### Progress
 
@@ -58,6 +59,10 @@ As a developer, I want to install the factory with one installer and open it as 
   reachable from Reqnroll, so AC9 has no Gherkin scenario. Tried on Ubuntu 24.04 under Xvfb
   with a stand-in backend (Hide, a second start, Cancel, Quit, a team server, the wizard's
   window); not yet on Windows.
+- **AC10 is built** (ADR-0068): the factory's window is frameless and the UI's `TitleBar`
+  draws "Minimize", "Maximize" and "Close" over `window.factoryDesktop.window`. Tested in Vitest
+  (`desktopWindow`) and the Rust tests (`frame.rs`); the bar was checked in demo mode with the
+  window controls stood in. The real window is not yet tried on Ubuntu or Windows.
 - **AC1 is built in part**: the NSIS per-user installer (Windows) and the .deb and AppImage
   (Ubuntu) contain the app, the self-contained backend and the default `factory/`. Signing is not.
 

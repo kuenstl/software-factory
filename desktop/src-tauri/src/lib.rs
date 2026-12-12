@@ -9,6 +9,7 @@
 
 pub mod backend;
 pub mod closing;
+pub mod frame;
 pub mod http;
 pub mod paths;
 pub mod settings;
@@ -59,6 +60,12 @@ pub fn run() {
             close_choice
         ])
         .setup(|app| {
+            // The UI's title bar (AC10): the factory's window may move and size itself, nothing more.
+            let server = match target(app.handle()) {
+                Ok(Target::Server(url)) => Some(url),
+                _ => None,
+            };
+            app.add_capability(frame::capability(WINDOW, server.as_deref()))?;
             tray(app.handle())?;
             open(app.handle());
             Ok(())
@@ -169,24 +176,31 @@ fn open(app: &AppHandle) {
     });
 }
 
-/// The factory's window. With a local backend it gets `window.factoryDesktop.openSetup()`, and a
-/// navigation to the setup address opens the wizard instead (AC5.6, ADR-0057); a team server is set
-/// up on the server, so its window gets neither.
+/// The factory's window, without the system's title bar: the UI draws its own (AC10, ADR-0068)
+/// over `window.factoryDesktop.window`. With a local backend it also gets
+/// `window.factoryDesktop.openSetup()`, and a navigation to the setup address opens the wizard
+/// instead (AC5.6, ADR-0057); a team server is set up on the server, so its window gets neither.
 fn factory_window(app: &AppHandle) -> WebviewWindowBuilder<'_, tauri::Wry, AppHandle> {
     let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
         .title("Software Factory")
-        .inner_size(1280.0, 860.0);
-    let Ok(Target::Local(_)) = target(app) else { return builder };
+        .inner_size(1280.0, 860.0)
+        .min_inner_size(720.0, 480.0)
+        .decorations(false);
+    let Ok(Target::Local(_)) = target(app) else {
+        return builder.initialization_script(frame::window_script(None));
+    };
     let handle = app.clone();
-    builder.initialization_script(setup::WINDOW_SCRIPT).on_navigation(move |url| {
-        if !setup::asks_for_setup(url.scheme(), url.path()) {
-            return true;
-        }
-        // Not inside the window's own navigation callback: the wizard closes this window.
-        let handle = handle.clone();
-        std::thread::spawn(move || show_setup(&handle));
-        false
-    })
+    builder
+        .initialization_script(frame::window_script(Some(setup::OPEN_SETUP)))
+        .on_navigation(move |url| {
+            if !setup::asks_for_setup(url.scheme(), url.path()) {
+                return true;
+            }
+            // Not inside the window's own navigation callback: the wizard closes this window.
+            let handle = handle.clone();
+            std::thread::spawn(move || show_setup(&handle));
+            false
+        })
 }
 
 /// The first-run wizard (AC5) in its own window; the factory's window closes meanwhile.

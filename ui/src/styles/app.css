@@ -209,10 +209,47 @@ code {
 /* ---------- Shell ---------- */
 
 .shell {
+  /* The desktop app's title bar (REQ-017 AC10) sits above the shell; elsewhere it is 0. */
+  --titlebar: 0px;
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
 }
+
+.shell.framed { --titlebar: 2.25rem; padding-top: var(--titlebar); }
+.shell.framed .sidebar { padding-top: 0.25rem; }
+.shell.framed .content { padding-top: 1.5rem; }
+
+/* The title bar continues the sidebar and the canvas to the window's top edge: no title, only the
+   window's three buttons at the right; dragging it moves the window. */
+.titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  height: 2.25rem;
+  display: flex;
+  justify-content: flex-end;
+  background: linear-gradient(to right, var(--sidebar) var(--sidebar-width), var(--border) var(--sidebar-width) calc(var(--sidebar-width) + 1px), var(--canvas) 0);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.window-controls { display: flex; height: 100%; }
+.window-control {
+  display: grid;
+  place-items: center;
+  width: 2.875rem;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+.window-control .icon { width: 1rem; height: 1rem; stroke-width: 1.5; }
+.window-control:hover { background: var(--surface-hover); color: var(--text); }
+.window-control:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: -2px; }
+.window-control.close:hover { background: #c42b1c; color: #fff; }
 
 .sidebar {
   background: var(--sidebar);
@@ -221,8 +258,8 @@ code {
   flex-direction: column;
   gap: 0.25rem;
   position: sticky;
-  top: 0;
-  height: 100vh;
+  top: var(--titlebar);
+  height: calc(100vh - var(--titlebar));
   overflow-y: auto;
   padding: 1rem 0.75rem;
 }
@@ -761,7 +798,7 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 
 /* Context of a refinement: one hairline row per item, the kind in Slate before the reference in mono,
    the issue's summary and the size beneath. Files come in by the paperclip or by dropping them. */
-.context { position: sticky; top: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.context { position: sticky; top: calc(var(--titlebar) + 1.5rem); display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
 .context .section-head h2 { font-size: var(--text-md); }
 .context-list { list-style: none; margin: 0; padding: 0; }
 .context-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: start; padding: 0.625rem 0.5rem 0.625rem 0.875rem; }
@@ -1000,6 +1037,7 @@ input, textarea { caret-color: var(--accent-text); }
 
 @media (max-width: 860px) {
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .titlebar { background: var(--sidebar); }
   .sidebar {
     position: sticky;
     z-index: 10;
@@ -1168,7 +1206,7 @@ li.chosen > .pr-row .pr-id { color: var(--accent-text); font-weight: 600; }
 kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); }
 
 .review-body { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 0.75rem; align-items: start; }
-.files { position: sticky; top: 1rem; padding: 0.375rem; }
+.files { position: sticky; top: calc(var(--titlebar) + 1rem); padding: 0.375rem; }
 .files ul { list-style: none; margin: 0; padding: 0; }
 .files a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.125rem 0.5rem; align-items: baseline; padding: 0.375rem 0.5rem; border-radius: var(--radius); color: var(--text); text-decoration: none; font-size: var(--text-sm); }
 .files a:hover { background: var(--surface-hover); }
