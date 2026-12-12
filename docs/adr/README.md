@@ -76,6 +76,7 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0062](0062-api-notes-in-one-file-per-system-the-composition-root-in-partial-files.md) | API notes in one file per system, the composition root in partial files | Accepted; the CI change filter is superseded by ADR-0066 |
 | [ADR-0063](0063-ci-fix-runs-add-a-commit-to-the-factory-s-own-pull-request.md) | CI fix runs add a commit to the factory's own pull request | Proposed |
 | [ADR-0064](0064-demo-mode-keeps-its-own-database.md) | Demo mode keeps its own database | Accepted |
-| [ADR-0065](0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Accepted |
+| [ADR-0065](0065-closing-the-window-asks-hide-or-quit.md) | Closing the window asks Hide or Quit | Superseded by ADR-0067 |
 | [ADR-0066](0066-ci-runs-each-job-only-for-the-changes-it-checks.md) | CI runs each job only for the changes it checks | Accepted |
+| [ADR-0067](0067-closing-the-window-asks-in-a-small-app-window.md) | Closing the window asks in a small app window | Accepted |
 <!-- END generated: adrIndex -->

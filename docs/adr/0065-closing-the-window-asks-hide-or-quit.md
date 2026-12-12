@@ -1,6 +1,6 @@
 # ADR-0065: Closing the window asks Hide or Quit
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0067
 - **Date:** 2026-12-11
 - **Requirements:** REQ-017 (AC9)
 

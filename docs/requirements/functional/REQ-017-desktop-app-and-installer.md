@@ -27,7 +27,7 @@ As a developer, I want to install the factory with one installer and open it as 
 6. A tray icon shows whether the backend runs and offers "Open" and "Stop backend". "Stop backend" calls `POST /api/backend/stop` with the token of this start, which answers 202 and, once that answer is sent, stops the backend as on Ctrl+C; any other hosting answers 404.
 7. The app can connect to a team server (REQ-018) by URL instead of a local backend.
 8. Only one backend runs per user, however often the app or the logon task starts it.
-9. Closing the factory's window asks "Hide" or "Quit" (ADR-0065). "Hide" hides the window: the app stays in the tray (Windows: the notification area) and a local backend keeps running; starting the app again opens the window. "Quit" stops a local backend and exits the app; with a team server (AC7) it only exits the app, as there is no backend to stop. "Cancel", or dismissing the dialog, keeps the window open. The tray's "Quit" does the same as the dialog's. The first-run wizard's window closes without asking.
+9. Closing the factory's window asks "Hide" or "Quit" (ADR-0065, ADR-0067). "Hide" hides the window: the app stays in the tray (Windows: the notification area) and a local backend keeps running; starting the app again opens the window. "Quit" stops a local backend and exits the app; with a team server (AC7) it only exits the app, as there is no backend to stop. "Cancel", or dismissing the dialog, keeps the window open. The tray's "Quit" does the same as the dialog's. The first-run wizard's window closes without asking.
 
 ### Progress
 
@@ -51,9 +51,10 @@ As a developer, I want to install the factory with one installer and open it as 
   backend" (`POST /api/backend/stop`, `DesktopHosting.feature`) and "Quit"; `desktop.json` with
   `serverUrl` shows a team server. Tried on Ubuntu 24.04 from the .deb under Xvfb; on Windows CI
   builds and tests it.
-- **AC9 is built** (ADR-0065): closing the factory's window shows a native dialog with "Hide",
-  "Quit" and "Cancel" (`tauri-plugin-dialog`); "Quit" there and in the tray stops a local backend
-  and exits. The choice is tested in the Rust tests (`closing.rs`); the window events are not
+- **AC9 is built** (ADR-0065, ADR-0067): closing the factory's window opens a small window of
+  the app's own (`desktop/dist/close.html`) with "Hide", "Quit" and "Cancel", each saying what it
+  costs; "Quit" there and in the tray stops a local backend and exits. The choice is tested in
+  the Rust tests (`closing.rs`); the window events are not
   reachable from Reqnroll, so AC9 has no Gherkin scenario. Tried on Ubuntu 24.04 under Xvfb
   with a stand-in backend (Hide, a second start, Cancel, Quit, a team server, the wizard's
   window); not yet on Windows.
