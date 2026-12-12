@@ -279,6 +279,9 @@ test('ScenarioCheck_WhenTheDraftIsCheckedAgainstTodaysCode_ShouldListEachScenari
 
 test('ApprovalBar_WhenTheCheckAgainstTodaysCodeIsDue_ShouldOfferItBesideApprove', async ({ page }) => {
   // REQ-002 AC30, ADR-k99k: the check approval needs is where the eye already is, not only far up in the draft.
+  // Started over, so no check of an earlier test counts.
+  const started = await (await page.request.post('/api/refinements/ACME-107/start', { headers: write })).json();
+  expect((await page.request.post(`/api/refinements/${started.id}/restart`, { headers: write })).ok()).toBe(true);
   await draftThroughTheApi(page);
   await page.goto('/refinement/ACME-107');
   const bar = page.locator('#approval-bar');
