@@ -268,6 +268,78 @@ public class GrillingTests
     Assert.EndsWith("- Decided: Boundaries: Yes", r.SubTasks[0].Description);
   }
 
+  // ADR-0087: up to two alternatives, each with its consequence, only where the decision is a trade-off.
+  private static readonly GrillQuestion WeekendsWithAlternatives = new(
+    "Weekends", "Does night mode apply on weekends?", "Yes, every day.",
+    [new GrillAlternative("Only on weekdays", "Weekend nights stay warm.")]);
+
+  [Fact]
+  public void Ask_WhenAQuestionHasAlternatives_ShouldListEachWithItsConsequence()
+  {
+    var r = WithRound(WeekendsWithAlternatives);
+
+    var alternative = Assert.Single(r.Answers.Round.Single().Alternatives);
+    Assert.Equal(("Only on weekdays", "Weekend nights stay warm."), (alternative.Answer, alternative.Consequence));
+    Assert.Contains("   Recommended: Yes, every day.\n   Or: Only on weekdays — Weekend nights stay warm.", r.Messages[^1].Text);
+    Assert.Equal("1. yes", r.Suggestion);
+  }
+
+  [Fact]
+  public void Ask_WhenTheAgentOffersTooManyOrRepeatedAlternatives_ShouldKeepTwoDistinctOnes()
+  {
+    var r = WithRound(new GrillQuestion("Range", "Reject a target out of range?", "Yes, reject it.",
+    [
+      new("yes, reject it", "Same as the recommendation."),
+      new("", "No answer."),
+      new("Clamp it", "The nearest valid target is\nset."),
+      new("clamp it.", "A repeat."),
+      new("Log it and continue", "Nothing changes for the user."),
+      new("Ignore it", "A third one."),
+    ]));
+
+    var kept = r.Answers.Round.Single().Alternatives;
+    Assert.Equal(RefinementConversation.MaxAlternatives, kept.Count);
+    Assert.Equal(["Clamp it", "Log it and continue"], kept.Select(a => a.Answer));
+    Assert.Equal("The nearest valid target is set.", kept[0].Consequence);
+  }
+
+  [Theory]
+  [InlineData("1. Only on weekdays")]
+  [InlineData("1. only on weekdays.")]
+  public void Answer_WhenAReplyPicksAnAlternative_ShouldRecordTheAlternative(string reply)
+  {
+    var r = WithRound(WeekendsWithAlternatives, TwoQuestions[0]);
+
+    RefinementConversation.Answer(r, reply + "\n2. yes", Now);
+
+    Assert.Equal(["Only on weekdays", "Yes, 06:00 is day."], r.Answers.Clarifications.Select(c => c.Answer));
+    Assert.Single(r.Answers.Clarifications[0].Alternatives);
+  }
+
+  [Fact]
+  public void Build_WhenAnAlternativeWasPicked_ShouldSayWhatItWasChosenOver()
+  {
+    var r = Drafted(open: false);
+    r.Answers.Clarifications[1].Alternatives = [new ClarificationAlternative { Answer = "Only on weekdays", Consequence = "Weekend nights stay warm." }];
+    r.Answers.Clarifications[1].Answer = "Only on weekdays";
+
+    RefinementDraft.Build(r, DemoSpecs.TicketOf("ACME-101"));
+
+    Assert.Contains("- Weekends: Only on weekdays (instead of: Yes, every day.)\n", r.Spec);
+    Assert.Contains("- Boundaries: Yes, 06:00 is day.\n", r.Spec);
+  }
+
+  [Fact]
+  public void Build_WhenAQuestionWithAlternativesIsOpen_ShouldListThemAfterTheRecommendation()
+  {
+    var r = Drafted(open: true);
+    r.Answers.Clarifications[0].Alternatives = [new ClarificationAlternative { Answer = "No, 06:00 is night", Consequence = "Night ends at 06:59." }];
+
+    RefinementDraft.Build(r, DemoSpecs.TicketOf("ACME-101"));
+
+    Assert.EndsWith("- Boundaries: Is 06:00 already day? (recommended: Yes, 06:00 is day.; or: No, 06:00 is night (Night ends at 06:59.))\n", r.Spec);
+  }
+
   private static Core.Domain.Refinement Drafted(bool open, bool asked = true)
   {
     var r = AtRules();

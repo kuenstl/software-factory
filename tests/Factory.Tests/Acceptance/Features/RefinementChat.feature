@@ -111,6 +111,17 @@ Feature: Refinement chat
     Then the decisions of the rules step are recorded
     And the agent proposes the rules
 
+  # ADR-0087: an alternative with its consequence where the decision is a real trade-off.
+  Scenario: A question with a real trade-off offers an alternative, and the spec says what it was chosen over
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the rules
+    Then the question "Weekends" offers the alternative "Only on weekdays" with its consequence
+    And the question "Boundaries" offers no alternative
+    When I answer "1. yes\n2. Only on weekdays"
+    And I accept every proposal until the draft is ready
+    Then the spec lists the decision "Weekends: Only on weekdays (instead of: Yes, every day of the week.)"
+
   Scenario: A reply that answers no question of the round is refused
     Given the factory runs in demo mode
     When I start refining ACME-101

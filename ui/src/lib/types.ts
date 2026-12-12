@@ -416,6 +416,14 @@ export interface Clarification {
   question: string;
   recommendation: string;
   answer: string;
+  /** Up to two other answers, each with what it leads to; mostly none (ADR-0087). */
+  alternatives: Alternative[];
+}
+
+/** An answer to a grilling question other than the recommendation, and its consequence in one line (ADR-0087). */
+export interface Alternative {
+  answer: string;
+  consequence: string;
 }
 
 export type ContextKind = 'File' | 'JiraIssue' | 'GitHubIssue';

@@ -1,14 +1,38 @@
-// A grilling round as tabs (REQ-002 AC16, ADR-0074): what each question's tab shows, and where to go next.
+// A grilling round as tabs (REQ-002 AC16, ADR-0074, ADR-0087): what each question's tab shows, and where to go next.
 
-/** What the developer picked for a question: the recommendation, an answer of their own, or leave it open. */
-export type Choice = 'yes' | 'other' | 'open';
+/**
+ * What the developer picked for a question: the recommendation, one of its alternatives by position
+ * (ADR-0087), an answer of their own, or leave it open.
+ */
+export type Choice = 'yes' | `alt-${number}` | 'other' | 'open';
+
+/** The alternative a choice picks, by its position; null for any other choice. */
+export function alternativeOf(choice: Choice | undefined): number | null {
+  return choice?.startsWith('alt-') ? Number(choice.slice(4)) : null;
+}
+
+/** A question's answers in the order the round offers them: the recommendation, its alternatives, Something else, Leave open. */
+export function offeredChoices(hasRecommendation: boolean, alternatives: number): Choice[] {
+  return [
+    ...(hasRecommendation ? (['yes'] as Choice[]) : []),
+    ...Array.from({ length: alternatives }, (_, n) => `alt-${n}` as Choice),
+    'other',
+    'open'
+  ];
+}
+
+/** Two answers are the same apart from case, spaces and a final full stop, as the orchestrator reads them (ADR-0087). */
+export function sameAnswer(a: string, b: string): boolean {
+  const plain = (text: string) => text.trim().replace(/\.$/, '').trim().toLowerCase();
+  return plain(a) === plain(b);
+}
 
 /** A question's state as its tab shows it: answered, left open, or nothing usable chosen yet. */
 export type QuestionState = 'answered' | 'open' | 'none';
 
 /** The state of one question; Something else counts only once it has text. */
 export function questionState(choice: Choice | undefined, other: string | undefined): QuestionState {
-  if (choice === 'yes' || (choice === 'other' && (other ?? '').trim() !== '')) {
+  if (choice === 'yes' || alternativeOf(choice) !== null || (choice === 'other' && (other ?? '').trim() !== '')) {
     return 'answered';
   }
 
@@ -30,12 +54,25 @@ export function nextUnanswered(choices: Record<number, Choice>, count: number, f
   return from;
 }
 
-/** The round's choices as the numbered lines the API reads; questions left open are left out (REQ-002 AC17). */
-export function roundAnswer(count: number, choices: Record<number, Choice>, others: Record<number, string>): string {
-  return Array.from({ length: count }, (_, i) =>
-    choices[i] === 'yes' ? `${i + 1}. yes` : choices[i] === 'other' ? `${i + 1}. ${(others[i] ?? '').trim()}` : ''
-  )
-    .filter((line) => line !== '')
+/**
+ * The round's choices as the numbered lines the API reads; questions left open are left out (REQ-002 AC17).
+ * An alternative is sent as its own answer, which the orchestrator recognises (ADR-0087).
+ */
+export function roundAnswer(
+  questions: { alternatives: { answer: string }[] }[],
+  choices: Record<number, Choice>,
+  others: Record<number, string>
+): string {
+  return questions
+    .map((q, i) => {
+      const alternative = alternativeOf(choices[i]);
+      if (alternative !== null) {
+        return `${i + 1}. ${q.alternatives[alternative]?.answer ?? ''}`;
+      }
+
+      return choices[i] === 'yes' ? `${i + 1}. yes` : choices[i] === 'other' ? `${i + 1}. ${(others[i] ?? '').trim()}` : '';
+    })
+    .filter((line) => line !== '' && !/^\d+\. $/.test(line))
     .join('\n');
 }
 
@@ -55,11 +92,11 @@ export function tabFor(key: string, current: number, count: number): number | nu
   }
 }
 
-/** A question of an earlier round, read back from the agent's turn. */
-export type AskedQuestion = { title: string; recommendation: string };
+/** A question of an earlier round, read back from the agent's turn; the answers of its alternatives (ADR-0087). */
+export type AskedQuestion = { title: string; recommendation: string; alternatives: string[] };
 
 /** One line of a sent round as the thread shows it: the question's title and what was picked. */
-export type RoundPick = { title: string; picked: 'recommendation' | 'own' | 'open'; text: string };
+export type RoundPick = { title: string; picked: 'recommendation' | 'alternative' | 'own' | 'open'; text: string };
 
 /**
  * The questions of a round turn ("1. Title: question", "   Recommended: …" under a first line),
@@ -70,10 +107,13 @@ export function askedQuestions(text: string): AskedQuestion[] | null {
   for (const line of text.split('\n').slice(1)) {
     const asked = /^(\d+)\. ([^:]+): /.exec(line);
     const recommended = /^\s+Recommended: (.*)$/.exec(line);
+    const alternative = /^\s+Or: (.*?)(?: — .*)?$/.exec(line);
     if (asked && Number(asked[1]) === questions.length + 1) {
-      questions.push({ title: asked[2].trim(), recommendation: '' });
+      questions.push({ title: asked[2].trim(), recommendation: '', alternatives: [] });
     } else if (recommended && questions.length > 0) {
       questions[questions.length - 1].recommendation = recommended[1].trim();
+    } else if (alternative && questions.length > 0) {
+      questions[questions.length - 1].alternatives.push(alternative[1].trim());
     }
   }
 
@@ -103,6 +143,11 @@ export function roundPicks(answer: string, questions: AskedQuestion[]): RoundPic
       return { title: q.title, picked: 'open', text: '' };
     }
 
-    return /^yes\.?$/i.test(text) ? { title: q.title, picked: 'recommendation', text: q.recommendation } : { title: q.title, picked: 'own', text };
+    if (/^yes\.?$/i.test(text)) {
+      return { title: q.title, picked: 'recommendation', text: q.recommendation };
+    }
+
+    const alternative = q.alternatives.find((a) => sameAnswer(a, text));
+    return alternative === undefined ? { title: q.title, picked: 'own', text } : { title: q.title, picked: 'alternative', text: alternative };
   });
 }

@@ -41,6 +41,9 @@ made.
   so that "yes" accepts the recommendation. Keep the question to one or two
   sentences and the recommendation to one: the developer picks it as an
   option.
+- Only when a decision is a real trade-off, add up to two alternatives:
+  other sensible answers, each with what it leads to in one line. Most
+  questions have one obvious answer; give them no alternatives.
 - Ask only questions whose answer changes what gets built: boundaries, edge
   cases, what happens on error, what is out of scope, conflicts between rules.
 - Facts are your job: look them up in the ticket and the repository with your

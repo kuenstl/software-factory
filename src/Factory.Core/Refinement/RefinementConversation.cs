@@ -258,6 +258,7 @@ public static partial class RefinementConversation
           Title = q.Title.Trim().Length > 0 ? q.Title.Trim() : "Question",
           Question = q.Question.Trim(),
           Recommendation = q.Recommendation.Trim(),
+          Alternatives = Alternatives(q),
         })
         .ToList();
     answers.Rounds++;
@@ -278,6 +279,8 @@ public static partial class RefinementConversation
       {
         lines.Add($"   Recommended: {q.Recommendation}");
       }
+
+      lines.AddRange(q.Alternatives.Select(a => a.Consequence.Length > 0 ? $"   Or: {a.Answer} — {a.Consequence}" : $"   Or: {a.Answer}"));
     }
 
     refinement.Messages.Add(Message(ChatAuthor.Agent, string.Join('\n', lines), now));
@@ -329,7 +332,9 @@ public static partial class RefinementConversation
       var copy = Copy(q);
       if (given.TryGetValue(i, out var reply))
       {
-        copy.Answer = IsYes(reply) && q.Recommendation.Length > 0 ? q.Recommendation : reply;
+        copy.Answer = IsYes(reply) && q.Recommendation.Length > 0
+          ? q.Recommendation
+          : q.Alternatives.FirstOrDefault(a => SameAnswer(a.Answer, reply))?.Answer ?? reply;
       }
 
       return copy;
@@ -342,6 +347,37 @@ public static partial class RefinementConversation
 
   private static bool IsYes(string reply) => IsAcceptance(reply);
 
+  /// <summary>At most <see cref="MaxAlternatives"/> alternatives with an answer, none the same as the recommendation or another (ADR-0087).</summary>
+  private static List<ClarificationAlternative> Alternatives(GrillQuestion q)
+  {
+    var kept = new List<ClarificationAlternative>();
+    foreach (var a in q.Alternatives ?? [])
+    {
+      var answer = OneLine(a.Answer);
+      if (answer.Length == 0 || SameAnswer(answer, q.Recommendation) || kept.Any(k => SameAnswer(k.Answer, answer)))
+      {
+        continue;
+      }
+
+      kept.Add(new ClarificationAlternative { Answer = answer, Consequence = OneLine(a.Consequence) });
+      if (kept.Count == MaxAlternatives)
+      {
+        break;
+      }
+    }
+
+    return kept;
+  }
+
+  /// <summary>The most alternatives a grilling question offers besides its recommendation (ADR-0087).</summary>
+  public const int MaxAlternatives = 2;
+
+  private static string OneLine(string text) => string.Join(' ', text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+  /// <summary>Two answers are the same apart from case, spaces and a final full stop.</summary>
+  internal static bool SameAnswer(string a, string b) =>
+      string.Equals(a.Trim().TrimEnd('.').Trim(), b.Trim().TrimEnd('.').Trim(), StringComparison.OrdinalIgnoreCase);
+
   private static Clarification Copy(Clarification q) => new()
   {
     Step = q.Step,
@@ -349,6 +385,7 @@ public static partial class RefinementConversation
     Title = q.Title,
     Question = q.Question,
     Recommendation = q.Recommendation,
+    Alternatives = q.Alternatives.Select(a => new ClarificationAlternative { Answer = a.Answer, Consequence = a.Consequence }).ToList(),
     Answer = q.Answer,
   };
 

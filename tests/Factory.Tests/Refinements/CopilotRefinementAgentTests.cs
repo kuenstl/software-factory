@@ -137,7 +137,28 @@ public sealed class CopilotRefinementAgentTests : IDisposable
       "{\"round\": [{\"title\": \"Weekends\", \"question\": \"Also on weekends?\", \"recommendation\": \"Yes\"}, {\"title\": \"Blank\"}, 3]}", Prompt());
 
     var question = Assert.Single(turn.Round!);
-    Assert.Equal(new GrillQuestion("Weekends", "Also on weekends?", "Yes"), question);
+    Assert.Equal(("Weekends", "Also on weekends?", "Yes"), (question.Title, question.Question, question.Recommendation));
+    Assert.Empty(question.Alternatives!);
+  }
+
+  [Fact]
+  public void Parse_WhenAQuestionHasAlternatives_ShouldTakeThoseWithAnAnswer()
+  {
+    var turn = CopilotRefinementAgent.Parse(
+      "{\"round\": [{\"title\": \"Range\", \"question\": \"Reject?\", \"recommendation\": \"Yes\", \"alternatives\": " +
+      "[{\"answer\": \"Clamp it\", \"consequence\": \"The nearest valid target is set.\"}, {\"consequence\": \"No answer\"}, \"text\"]}]}", Prompt());
+
+    var alternative = Assert.Single(Assert.Single(turn.Round!).Alternatives!);
+    Assert.Equal(new GrillAlternative("Clamp it", "The nearest valid target is set."), alternative);
+  }
+
+  [Fact]
+  public void Prompt_WhenGrillingIsAllowed_ShouldOfferAlternativesOnlyForATradeOff()
+  {
+    var text = CopilotRefinementAgent.Prompt(Prompt() with { MayGrill = true });
+
+    Assert.Contains("\"alternatives\": [{\"answer\"", text);
+    Assert.Contains("real trade-off: at most 2", text);
   }
 
   [Fact]

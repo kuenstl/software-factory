@@ -177,12 +177,39 @@ public static class RefinementDraft
     var decided = answers.Clarifications.Where(c => !c.IsOpen).ToList();
     var open = answers.Clarifications.Where(c => c.IsOpen).ToList();
     var lines = new List<string> { DecisionsHeading, "" };
-    lines.AddRange(decided.Count == 0 ? ["- None."] : decided.Select(c => $"- {Label(c)}: {c.Answer.Trim()}"));
+    lines.AddRange(decided.Count == 0 ? ["- None."] : decided.Select(c => $"- {Label(c)}: {c.Answer.Trim()}" + TurnedDown(c)));
     lines.AddRange(["", "## Open questions", ""]);
     lines.AddRange(open.Count == 0
         ? ["- None."]
-        : open.Select(c => $"- {Label(c)}: {c.Question}" + (c.Recommendation.Length > 0 ? $" (recommended: {c.Recommendation})" : "")));
+        : open.Select(c => $"- {Label(c)}: {c.Question}" + Offered(c)));
     return string.Join('\n', lines) + "\n";
+  }
+
+  // ADR-0087: a decision on a question with alternatives says what it was chosen over.
+  private static string TurnedDown(Clarification c)
+  {
+    if (c.Alternatives.Count == 0)
+    {
+      return "";
+    }
+
+    var options = new[] { c.Recommendation }.Concat(c.Alternatives.Select(a => a.Answer))
+        .Where(o => o.Length > 0 && !RefinementConversation.SameAnswer(o, c.Answer))
+        .ToList();
+    return options.Count == 0 ? "" : $" (instead of: {string.Join("; ", options)})";
+  }
+
+  // An open question keeps the answers the agent offered, so the reader of the spec sees the choice.
+  private static string Offered(Clarification c)
+  {
+    var parts = new List<string>();
+    if (c.Recommendation.Length > 0)
+    {
+      parts.Add($"recommended: {c.Recommendation}");
+    }
+
+    parts.AddRange(c.Alternatives.Select(a => a.Consequence.Length > 0 ? $"or: {a.Answer} ({a.Consequence})" : $"or: {a.Answer}"));
+    return parts.Count == 0 ? "" : $" ({string.Join("; ", parts)})";
   }
 
   /// <summary>

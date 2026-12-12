@@ -117,6 +117,26 @@ public sealed partial class RefinementSteps(DemoContext demo)
     Assert.All(_refinement.Answers.Round, q => Assert.Contains("Recommended: " + q.Recommendation, text));
   }
 
+  [Then("the question {string} offers the alternative {string} with its consequence")]
+  public void ThenTheQuestionOffersTheAlternative(string title, string answer)
+  {
+    var alternative = Assert.Single(_refinement!.Answers.Round.Single(q => q.Title == title).Alternatives);
+    Assert.Equal(answer, alternative.Answer);
+    Assert.NotEmpty(alternative.Consequence);
+    Assert.Contains($"   Or: {answer} — {alternative.Consequence}", _refinement.Messages[^1].Text);
+  }
+
+  [Then("the question {string} offers no alternative")]
+  public void ThenTheQuestionOffersNoAlternative(string title) =>
+    Assert.Empty(_refinement!.Answers.Round.Single(q => q.Title == title).Alternatives);
+
+  [Then("the spec lists the decision {string}")]
+  public void ThenTheSpecListsTheDecision(string decision)
+  {
+    var decisions = _refinement!.Spec[_refinement.Spec.IndexOf("## Decisions", StringComparison.Ordinal)..];
+    Assert.Contains($"- {decision}\n", decisions);
+  }
+
   [Then("the answer box proposes \"yes\" for each question")]
   public void ThenTheAnswerBoxProposesYes() =>
     Assert.Equal(string.Join('\n', _refinement!.Answers.Round.Select((_, i) => $"{i + 1}. yes")), _refinement.Suggestion);

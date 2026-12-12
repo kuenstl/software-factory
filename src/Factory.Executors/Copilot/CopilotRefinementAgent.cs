@@ -130,9 +130,11 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
     var grilling = prompt.MayGrill
       ? """
         Grilling: if this step still leaves decisions open, answer instead with
-        {"round": [{"title": "<two or three words>", "question": "<one decision>", "recommendation": "<the answer you recommend>"}]}
+        {"round": [{"title": "<two or three words>", "question": "<one decision>", "recommendation": "<the answer you recommend>", "alternatives": [{"answer": "<another answer>", "consequence": "<what it leads to, one line>"}]}]}
         Ask every question you can ask now, and only questions whose answer changes what gets built.
-        Word each question so that "yes" accepts your recommendation. Look facts up in the ticket and
+        Word each question so that "yes" accepts your recommendation. Add "alternatives" only when the
+        decision is a real trade-off: at most 2, each a sensible answer the developer might pick, with
+        what it leads to in one line. Most questions have one obvious answer: leave "alternatives" out. Look facts up in the ticket and
         the repository yourself; ask the developer only for decisions. Do not ask again what
         "clarifications" in the answers already settles. When nothing is open, propose the step's answer.
         """
@@ -231,10 +233,20 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
 
     return round.EnumerateArray()
       .Where(q => q.ValueKind == JsonValueKind.Object)
-      .Select(q => new GrillQuestion(Text(q, "title"), Text(q, "question"), Text(q, "recommendation")))
+      .Select(q => new GrillQuestion(Text(q, "title"), Text(q, "question"), Text(q, "recommendation"), Alternatives(q)))
       .Where(q => q.Question.Length > 0)
       .ToList();
   }
+
+  // ADR-0087: the conversation keeps at most two and drops repeats; here only what has an answer.
+  private static List<GrillAlternative> Alternatives(JsonElement question) =>
+    question.TryGetProperty("alternatives", out var list) && list.ValueKind == JsonValueKind.Array
+      ? list.EnumerateArray()
+          .Where(a => a.ValueKind == JsonValueKind.Object)
+          .Select(a => new GrillAlternative(Text(a, "answer"), Text(a, "consequence")))
+          .Where(a => a.Answer.Length > 0)
+          .ToList()
+      : [];
 
   private static string Text(JsonElement element, string name) =>
     element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()!.Trim() : "";

@@ -755,6 +755,31 @@ namespace Factory.Persistence.Migrations
 
                                     b2.WithOwner()
                                         .HasForeignKey("RefinementAnswersRefinementId");
+
+                                    b2.OwnsMany("Factory.Core.Domain.ClarificationAlternative", "Alternatives", b3 =>
+                                        {
+                                            b3.Property<int>("ClarificationRefinementAnswersRefinementId");
+
+                                            b3.Property<int>("Clarification__synthesizedOrdinal");
+
+                                            b3.Property<int>("__synthesizedOrdinal")
+                                                .ValueGeneratedOnAddOrUpdate();
+
+                                            b3.Property<string>("Answer")
+                                                .IsRequired();
+
+                                            b3.Property<string>("Consequence")
+                                                .IsRequired();
+
+                                            b3.HasKey("ClarificationRefinementAnswersRefinementId", "Clarification__synthesizedOrdinal", "__synthesizedOrdinal");
+
+                                            b3.ToTable("Refinements");
+
+                                            b3.WithOwner()
+                                                .HasForeignKey("ClarificationRefinementAnswersRefinementId", "Clarification__synthesizedOrdinal");
+                                        });
+
+                                    b2.Navigation("Alternatives");
                                 });
 
                             b1.OwnsMany("Factory.Core.Domain.Clarification", "Round", b2 =>
@@ -787,6 +812,31 @@ namespace Factory.Persistence.Migrations
 
                                     b2.WithOwner()
                                         .HasForeignKey("RefinementAnswersRefinementId");
+
+                                    b2.OwnsMany("Factory.Core.Domain.ClarificationAlternative", "Alternatives", b3 =>
+                                        {
+                                            b3.Property<int>("ClarificationRefinementAnswersRefinementId");
+
+                                            b3.Property<int>("Clarification__synthesizedOrdinal");
+
+                                            b3.Property<int>("__synthesizedOrdinal")
+                                                .ValueGeneratedOnAddOrUpdate();
+
+                                            b3.Property<string>("Answer")
+                                                .IsRequired();
+
+                                            b3.Property<string>("Consequence")
+                                                .IsRequired();
+
+                                            b3.HasKey("ClarificationRefinementAnswersRefinementId", "Clarification__synthesizedOrdinal", "__synthesizedOrdinal");
+
+                                            b3.ToTable("Refinements");
+
+                                            b3.WithOwner()
+                                                .HasForeignKey("ClarificationRefinementAnswersRefinementId", "Clarification__synthesizedOrdinal");
+                                        });
+
+                                    b2.Navigation("Alternatives");
                                 });
 
                             b1.OwnsMany("Factory.Core.Domain.RuleAnswer", "Rules", b2 =>
