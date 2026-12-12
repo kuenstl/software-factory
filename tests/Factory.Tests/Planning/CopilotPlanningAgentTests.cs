@@ -70,6 +70,7 @@ public sealed class CopilotPlanningAgentTests : IDisposable
     var agent = new ScriptedAgent((request, host, _) =>
     {
       prompts.Add(request.Prompt);
+      Assert.Equal([ToolKind.Read], request.Kinds!);
       Assert.True(host.Decide(new ToolRequest(ToolKind.Read, "read", Path: "src/A.cs")).Allowed);
       Assert.False(host.Decide(new ToolRequest(ToolKind.Write, "write", Path: "src/A.cs")).Allowed);
       Assert.False(host.Decide(new ToolRequest(ToolKind.Shell, "shell", "dotnet test")).Allowed);

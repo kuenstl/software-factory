@@ -87,10 +87,11 @@ public sealed class CopilotPlanningAgent(IAgentRuntime runtime, AgentOptions opt
 
   private async Task<string?> AskAsync(string text, CancellationToken ct)
   {
-    var host = new CollectingHost(new ToolPolicy(sourceRepository, ReadOnly));
+    var policy = new ToolPolicy(sourceRepository, ReadOnly);
+    var host = new CollectingHost(policy);
     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
     timeout.CancelAfter(ReadOnly.Budget.Timeout);
-    await runtime.RunAsync(new AgentRequest(sourceRepository, text, options.Model), host, timeout.Token);
+    await runtime.RunAsync(new AgentRequest(sourceRepository, text, options.Model, policy.Kinds), host, timeout.Token);
     return host.LastMessage;
   }
 

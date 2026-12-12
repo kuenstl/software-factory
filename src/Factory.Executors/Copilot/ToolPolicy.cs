@@ -56,6 +56,34 @@ public sealed partial class ToolPolicy
     _protectedPaths = manifest.ProtectedPaths.Select(p => p.Replace('\\', '/')).ToList();
   }
 
+  /// <summary>
+  /// The kinds of request this policy can allow at all: read, write and shell, each when the run type
+  /// allows it and does not deny it outright. A runtime offers the agent no tool of the other kinds.
+  /// </summary>
+  public IReadOnlySet<ToolKind> Kinds
+  {
+    get
+    {
+      var kinds = new HashSet<ToolKind>();
+      if (Matches(_allowed, "read") && !Matches(_denied, "read"))
+      {
+        kinds.Add(ToolKind.Read);
+      }
+
+      if (Matches(_allowed, "write") && !Matches(_denied, "write"))
+      {
+        kinds.Add(ToolKind.Write);
+      }
+
+      if (_allowed.Any(p => p == "shell" || ShellPattern().IsMatch(p)) && !Matches(_denied, "shell"))
+      {
+        kinds.Add(ToolKind.Shell);
+      }
+
+      return kinds;
+    }
+  }
+
   public ToolDecision Decide(ToolRequest request) => request.Kind switch
   {
     ToolKind.Url => ToolDecision.Deny("agents have no network access"),

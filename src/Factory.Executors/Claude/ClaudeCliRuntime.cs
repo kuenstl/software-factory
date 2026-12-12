@@ -28,6 +28,13 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
   /// <summary>The CLI's tools a session may use; web, agent and MCP tools are left out.</summary>
   internal const string Tools = "Read,Write,Edit,MultiEdit,Glob,Grep,LS,Bash";
 
+  private static readonly (ToolKind Kind, string[] Names)[] ToolsByKind =
+  [
+    (ToolKind.Read, ["Read", "Glob", "Grep", "LS"]),
+    (ToolKind.Write, ["Write", "Edit", "MultiEdit"]),
+    (ToolKind.Shell, ["Bash"]),
+  ];
+
   /// <summary>
   /// Settings with an <c>ask</c> rule for every tool. Without them the CLI runs commands it counts as
   /// read-only (<c>cat</c>, <c>ls</c>) and reads in the workspace without asking; an ask rule outranks
@@ -52,7 +59,7 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
       RedirectStandardError = true,
       UseShellExecute = false,
     };
-    foreach (var argument in Arguments(_options, request.Model))
+    foreach (var argument in Arguments(_options, request.Model, request.Kinds))
     {
       start.ArgumentList.Add(argument);
     }
@@ -75,8 +82,12 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
     await process.WaitForExitAsync(CancellationToken.None);
   }
 
-  /// <summary>The CLI's arguments: headless, streaming, asking the factory about every tool, without project settings or MCP servers.</summary>
-  internal static IReadOnlyList<string> Arguments(ClaudeOptions options, string? model)
+  /// <summary>
+  /// The CLI's arguments: headless, streaming, asking the factory about every tool, without project settings or MCP servers.
+  /// Only the tools of <paramref name="kinds"/> are offered, so a session whose policy allows no shell has no Bash at all,
+  /// on top of the ask rules of <see cref="AskEveryTool"/>.
+  /// </summary>
+  internal static IReadOnlyList<string> Arguments(ClaudeOptions options, string? model, IReadOnlySet<ToolKind>? kinds = null)
   {
     List<string> arguments =
     [
@@ -84,7 +95,7 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
       "--permission-mode", "manual", "--permission-prompt-tool", "stdio",
       // The workspace is a repository: its .claude folder is untrusted and never read; the user's own settings and login are.
       "--setting-sources", "user", "--settings", AskEveryTool, "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
-      "--tools", Tools,
+      "--tools", ToolsFor(kinds),
     ];
     if ((model ?? options.Model) is { Length: > 0 } chosen)
     {
@@ -98,6 +109,10 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
 
     return arguments;
   }
+
+  /// <summary>The <c>--tools</c> value for the kinds a policy can allow; <c>""</c> offers none.</summary>
+  internal static string ToolsFor(IReadOnlySet<ToolKind>? kinds) =>
+    kinds is null ? Tools : string.Join(',', ToolsByKind.Where(t => kinds.Contains(t.Kind)).SelectMany(t => t.Names));
 
   /// <summary>
   /// The conversation over the CLI's streams: sends the prompt, answers permission prompts, records what

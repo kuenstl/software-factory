@@ -2,7 +2,11 @@ namespace Factory.Executors.Copilot;
 
 /// <summary>What the executor asks an agent runtime to do: work in a folder on one prompt.</summary>
 /// <param name="Model">The model id, or <c>null</c> for the runtime's default.</param>
-public sealed record AgentRequest(string WorkspacePath, string Prompt, string? Model);
+/// <param name="Kinds">
+/// The kinds of tool the run's policy can allow at all (<see cref="ToolPolicy.Kinds"/>), or <c>null</c> for all.
+/// A runtime that cannot be stopped from running some tools without asking (the Claude CLI) leaves out the others.
+/// </param>
+public sealed record AgentRequest(string WorkspacePath, string Prompt, string? Model, IReadOnlySet<ToolKind>? Kinds = null);
 
 /// <summary>
 /// The executor's side of a session: the runtime asks it before every tool use

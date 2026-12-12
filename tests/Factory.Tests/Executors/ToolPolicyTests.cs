@@ -25,6 +25,21 @@ public sealed class ToolPolicyTests : IDisposable
   private bool Allowed(ToolKind kind, string? command = null, string? path = null, IReadOnlyList<string>? urls = null) =>
     _policy.Decide(new ToolRequest(kind, kind.ToString().ToLowerInvariant(), command, path, urls)).Allowed;
 
+  [Fact]
+  public void Kinds_WhenTheRunTypeAllowsReadWriteAndShellPrefixes_ShouldNameAllThree() =>
+    Assert.Equal([ToolKind.Read, ToolKind.Write, ToolKind.Shell], _policy.Kinds.Order());
+
+  [Theory]
+  [InlineData(new[] { "read" }, new string[0], new[] { ToolKind.Read })]
+  [InlineData(new string[0], new string[0], new ToolKind[0])]
+  [InlineData(new[] { "read", "write", "shell" }, new[] { "write", "shell" }, new[] { ToolKind.Read })]
+  public void Kinds_WhenTheRunTypeAllowsLess_ShouldLeaveTheOthersOut(string[] allowed, string[] denied, ToolKind[] expected)
+  {
+    var policy = new ToolPolicy(_workspace.Path, TestBundles.For("ACME-101").Manifest with { AllowedTools = allowed, DeniedTools = denied });
+
+    Assert.Equal(expected, policy.Kinds.Order());
+  }
+
   [Theory]
   [InlineData("dotnet test")]
   [InlineData("dotnet test tests/Acme.Thermostat.Tests")]
