@@ -134,8 +134,8 @@
 
   /**
    * Brings the newest turn into view (REQ-002 AC13). While the agent asks, the chat column scrolls to
-   * its very bottom, so the newest turn, its buttons, the round and the answer box all show; elsewhere
-   * the newest turn is brought into view.
+   * its very bottom, so the newest turn, its buttons, the round and the answer box all show; once it
+   * stops, the conversation is folded and the page starts at its top, where the draft is (AC30, ADR-0083).
    */
   function showNewest(smooth: boolean) {
     const behavior = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto';
@@ -149,8 +149,7 @@
       return;
     }
 
-    const items = document.querySelectorAll('.thread .message');
-    items[items.length - 1]?.scrollIntoView({ block: 'nearest', behavior });
+    window.scrollTo({ top: 0, behavior });
   }
 
   /** The column that scrolls while the agent asks; `null` on the draft, where the page scrolls. */
@@ -595,6 +594,27 @@
       });
   }
 
+  /** The turns the folded conversation holds: an accepted proposal's thumbs-up is no turn of its own (REQ-002 AC30). */
+  function turnCount(r: Refinement): string {
+    const turns = r.messages.filter((_, i) => !acceptsProposal(i)).length;
+    return turns === 1 ? '1 turn' : `${turns} turns`;
+  }
+
+  /** What the approval bar says about the Definition of Ready (REQ-002 AC30). */
+  const readiness = $derived.by(() => {
+    const checks = refinement?.definitionOfReady ?? [];
+    const met = checks.filter((c) => c.met).length;
+    const missing = checks.find((c) => !c.met);
+    return missing ? `${met} of ${checks.length} checks met. Not yet: ${missing.label}` : `Ready to approve: ${met} of ${checks.length} checks met`;
+  });
+
+  /** What approval writes, as the approval bar says it (REQ-002 AC30). */
+  const approvalWrites = $derived.by(() => {
+    const count = refinement?.subTasks.length ?? 0;
+    const tasks = `${count} ${subTaskWord(tracker)}${count === 1 ? '' : 's'}`;
+    return newFeature ? `Creates the issue and ${tasks} in ${tracker}` : `Creates ${tasks} in ${tracker}`;
+  });
+
   /** The chat column is scrolled up from its end: a button offers to go back down (REQ-002 AC13, ADR-0077). */
   let awayFromEnd = $state(false);
   $effect(() => {
@@ -722,77 +742,7 @@
   </ul>
 {/snippet}
 
-<svelte:head><title>{ticket.key !== '' ? `Refine ${ticket.key}` : 'New feature'} · Software Factory</title></svelte:head>
-
-<svelte:window ondragenter={dragEnter} ondragleave={dragLeave} ondragover={dragOver} ondrop={drop} />
-
-<!-- While the agent asks, the page fills the window: the head stays on top, the answer box at the bottom (REQ-002 AC13). -->
-<div class="refine" class:chat-page={refinement?.state === 'Grilling'}>
-  <div class="chat-head">
-    <header class="page-head">
-      <Breadcrumb section="refinement" current={ticket.key !== '' ? ticket.key : 'New feature'} />
-      <div class="page-title">
-        {#if ticket.key !== ''}
-          <h1>Refine <IssueKey key={ticket.key} url={ticket.url} {tracker} /></h1>
-        {:else}
-          <h1>New feature</h1>
-        {/if}
-        <span class="tally">{refinementLabel(refinement?.state ?? null)}</span>
-      </div>
-      {#if newFeature && (refinement?.featureName ?? '') === ''}
-        <p class="lead" id="feature-name-lead">Named once the idea is agreed</p>
-      {:else}
-        <p class="lead" id="feature-name-lead">{newFeature ? refinement?.featureName : ticket.summary}</p>
-      {/if}
-    </header>
-
-    {#if refinement !== null}
-      <div class="chat-bar">
-        <ol class="steps" aria-label="Steps">
-          {#each REFINEMENT_STEPS as step (step)}
-            {@const current = refinement.step === step}
-            <li class="state" class:filled={stepDone(refinement.step, step)} class:current aria-current={current ? 'step' : undefined}>{stepName(step)}</li>
-          {/each}
-        </ol>
-        {#if !approved}
-          <button class="button quiet" type="button" disabled={busy} onclick={askRestart}>Start over</button>
-        {/if}
-      </div>
-    {/if}
-  </div>
-
-  {#if refinement === null}
-    <section class="panel ticket" aria-labelledby="ticket-heading">
-      <h2 id="ticket-heading" class="sr-only">Ticket</h2>
-      <TicketText text={ticket.description} markdown={onGitHub} />
-      {#if ticket.acceptanceCriteria.length > 0}
-        <ul class="criteria">
-          {#each ticket.acceptanceCriteria as criterion, i (i)}
-            <li>{criterion}</li>
-          {/each}
-        </ul>
-      {/if}
-      {#if problem}
-        <p class="field-problem" role="alert">{problem}</p>
-      {/if}
-      <div class="actions">
-        <button class="button primary" id="start" disabled={busy} onclick={start}>Start refinement</button>
-        {#if !newFeature}
-          <button class="button quiet" id="triage" disabled={busy} onclick={triage} title="A report run: the kind of work, the run type that fits and the questions to the reporter (REQ-028)">Triage</button>
-        {/if}
-      </div>
-      {#if starting}
-        <AgentActivity key={activityKey} />
-      {/if}
-      {#if triaged}
-        <p class="hint" id="triaged" role="status">{triaged}</p>
-      {/if}
-    </section>
-  {:else}
-    <div class="refine-body">
-    <div class="refine-main">
-    <section class="chat" aria-labelledby="conversation-heading">
-      <h2 id="conversation-heading" class="sr-only">Conversation</h2>
+{#snippet conversation(refinement: Refinement)}
       <div class="thread" role="log" aria-label="Conversation">
         <ol class="messages" id="messages">
           {#each refinement.messages as message, i (i)}
@@ -867,6 +817,88 @@
           </div>
         {/if}
       </div>
+{/snippet}
+
+<svelte:head><title>{ticket.key !== '' ? `Refine ${ticket.key}` : 'New feature'} · Software Factory</title></svelte:head>
+
+<svelte:window ondragenter={dragEnter} ondragleave={dragLeave} ondragover={dragOver} ondrop={drop} />
+
+<!-- While the agent asks, the page fills the window: the head stays on top, the answer box at the bottom (REQ-002 AC13). -->
+<div class="refine" class:chat-page={refinement?.state === 'Grilling'}>
+  <div class="chat-head">
+    <header class="page-head">
+      <Breadcrumb section="refinement" current={ticket.key !== '' ? ticket.key : 'New feature'} />
+      <div class="page-title">
+        {#if ticket.key !== ''}
+          <h1>Refine <IssueKey key={ticket.key} url={ticket.url} {tracker} /></h1>
+        {:else}
+          <h1>New feature</h1>
+        {/if}
+        <span class="tally">{refinementLabel(refinement?.state ?? null)}</span>
+      </div>
+      {#if newFeature && (refinement?.featureName ?? '') === ''}
+        <p class="lead" id="feature-name-lead">Named once the idea is agreed</p>
+      {:else}
+        <p class="lead" id="feature-name-lead">{newFeature ? refinement?.featureName : ticket.summary}</p>
+      {/if}
+    </header>
+
+    {#if refinement !== null}
+      <div class="chat-bar">
+        <ol class="steps" aria-label="Steps">
+          {#each REFINEMENT_STEPS as step (step)}
+            {@const current = refinement.step === step}
+            <li class="state" class:filled={stepDone(refinement.step, step)} class:current aria-current={current ? 'step' : undefined}>{stepName(step)}</li>
+          {/each}
+        </ol>
+        {#if !approved}
+          <button class="button quiet" type="button" disabled={busy} onclick={askRestart}>Start over</button>
+        {/if}
+      </div>
+    {/if}
+  </div>
+
+  {#if refinement === null}
+    <section class="panel ticket" aria-labelledby="ticket-heading">
+      <h2 id="ticket-heading" class="sr-only">Ticket</h2>
+      <TicketText text={ticket.description} markdown={onGitHub} />
+      {#if ticket.acceptanceCriteria.length > 0}
+        <ul class="criteria">
+          {#each ticket.acceptanceCriteria as criterion, i (i)}
+            <li>{criterion}</li>
+          {/each}
+        </ul>
+      {/if}
+      {#if problem}
+        <p class="field-problem" role="alert">{problem}</p>
+      {/if}
+      <div class="actions">
+        <button class="button primary" id="start" disabled={busy} onclick={start}>Start refinement</button>
+        {#if !newFeature}
+          <button class="button quiet" id="triage" disabled={busy} onclick={triage} title="A report run: the kind of work, the run type that fits and the questions to the reporter (REQ-028)">Triage</button>
+        {/if}
+      </div>
+      {#if starting}
+        <AgentActivity key={activityKey} />
+      {/if}
+      {#if triaged}
+        <p class="hint" id="triaged" role="status">{triaged}</p>
+      {/if}
+    </section>
+  {:else}
+    <div class="refine-body">
+    <div class="refine-main">
+    <section class="chat" aria-labelledby="conversation-heading">
+      <h2 id="conversation-heading" class="sr-only">Conversation</h2>
+      <!-- Once the agent stops asking, the conversation folds and the draft comes first (REQ-002 AC30, ADR-0083). -->
+      {#if refinement.state === 'Grilling'}
+        {@render conversation(refinement)}
+      {:else}
+        <details class="panel conversation-fold" id="conversation">
+          <summary><Icon name="chevron-right" />Conversation <span class="tally">{turnCount(refinement)}</span></summary>
+          {@render conversation(refinement)}
+        </details>
+      {/if}
 
       {#if grilling}
         <!-- A round is a row of tabs, one question at a time, as in the Copilot CLI (REQ-002 AC16, ADR-0074). -->
@@ -1147,28 +1179,8 @@
             {/each}
           </ol>
 
-          {#if problem}
+          {#if problem && approved}
             <p class="field-problem" role="alert">{problem}</p>
-          {/if}
-
-          <div class="approval-progress" id="approval-progress" role="status" aria-live="polite" hidden={approval === null}>
-            {#if approval}
-              <span class="spinner" aria-hidden="true"></span>
-              <span class="approval-text">{approval.text}…</span>
-              {#if approval.total > 0}
-                <progress max={approval.total} value={approval.done} aria-label="{subTaskWord(tracker)}s created">{approval.done} of {approval.total}</progress>
-              {/if}
-            {/if}
-          </div>
-
-          {#if !approved}
-            <div class="actions">
-              <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve}
-                >{approving ? 'Approving…' : newFeature ? `Approve and create in ${tracker}` : `Approve and write to ${tracker}`}</button
-              >
-              <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
-              <button class="button quiet" id="send-back" disabled={busy} onclick={askSendBack}>Send back</button>
-            </div>
           {/if}
         </div>
 
@@ -1179,6 +1191,35 @@
             <CodeBlock path={scenario.fileName} text={scenario.content} />
           {/each}
         </details>
+
+        {#if !approved}
+          <!-- Stays at the bottom of the window while the draft scrolls, where the answer box was (REQ-002 AC30, ADR-0083). -->
+          <div class="approval-bar" id="approval-bar">
+            <p class="approval-summary" id="approval-summary">
+              <span class="approval-ready" class:met={ready}>{readiness}</span>
+              <span class="approval-writes">{approvalWrites}</span>
+            </p>
+            {#if problem}
+              <p class="field-problem" role="alert">{problem}</p>
+            {/if}
+            <div class="approval-progress" id="approval-progress" role="status" aria-live="polite" hidden={approval === null}>
+              {#if approval}
+                <span class="spinner" aria-hidden="true"></span>
+                <span class="approval-text">{approval.text}…</span>
+                {#if approval.total > 0}
+                  <progress max={approval.total} value={approval.done} aria-label="{subTaskWord(tracker)}s created">{approval.done} of {approval.total}</progress>
+                {/if}
+              {/if}
+            </div>
+            <div class="actions">
+              <button class="button primary" id="approve" disabled={!ready || busy} onclick={approve} aria-describedby="approval-summary"
+                >{approving ? 'Approving…' : newFeature ? `Approve and create in ${tracker}` : `Approve and write to ${tracker}`}</button
+              >
+              <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>
+              <button class="button quiet" id="send-back" disabled={busy} onclick={askSendBack}>Send back</button>
+            </div>
+          </div>
+        {/if}
       </section>
     {/if}
     </div>
