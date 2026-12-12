@@ -1,4 +1,4 @@
-// What the agent is doing while the chat waits for its turn (REQ-002 AC28, ADR-0080): a write names
+// What the agent is doing while the chat waits for its turn (REQ-002 AC29, ADR-0082): a write names
 // a key in a header, and the page reads the activity under that key until the write comes back.
 import { get } from './api.ts';
 

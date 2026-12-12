@@ -31,7 +31,7 @@ public sealed record AttachedFile(string Name, string? Content, byte[]? Data);
 /// </summary>
 /// <param name="jira">Read only, for context; writes go through <paramref name="outbound"/>.</param>
 /// <param name="github">GitHub issues for context; <c>null</c> when GitHub is not configured.</param>
-/// <param name="activities">Where each agent step is reported for the chat to show (REQ-002 AC28); <c>null</c> reports nothing.</param>
+/// <param name="activities">Where each agent step is reported for the chat to show (REQ-002 AC29); <c>null</c> reports nothing.</param>
 public sealed class RefinementService(
   IDbContextFactory<FactoryDbContext> contexts,
   IRefinementAgent agent,
@@ -536,7 +536,7 @@ public sealed class RefinementService(
       Commit = source.Commit,
       At = time.GetUtcNow(),
       ScenariosHash = ScenarioChecks.Hash(hidden),
-      Outcomes = outcomes.Select(o => new ScenarioCheckOutcome { Feature = o.Feature, Scenario = o.Scenario, Passed = o.Passed, Ran = o.Ran, Message = o.Message }).ToList(),
+      Outcomes = outcomes.Select(o => new ScenarioCheckOutcome { Feature = o.Feature, Scenario = o.Scenario, Passed = o.Passed, Ran = o.Ran, Unbound = o.Unbound, Message = o.Message }).ToList(),
     };
     await save.SaveChangesAsync(ct);
     var passing = outcomes.Count(o => o.Ran && o.Passed);
@@ -798,7 +798,7 @@ public sealed class RefinementService(
     return turn;
   }
 
-  /// <summary>What the chat says the agent is doing while it writes its turn (REQ-002 AC28).</summary>
+  /// <summary>What the chat says the agent is doing while it writes its turn (REQ-002 AC29).</summary>
   internal static string StepOf(RefinementStep step, string? rule) => step switch
   {
     RefinementStep.Rules => "Writing the rules",

@@ -2,7 +2,7 @@ namespace Factory.Executors.Copilot;
 
 /// <summary>
 /// Says in a few words what a tool use does, for the chat to show while the agent works
-/// (REQ-002 AC28, ADR-0080): "Reading src/Thermostat.cs", "Searching the code".
+/// (REQ-002 AC29, ADR-0082): "Reading src/Thermostat.cs", "Searching the code".
 /// </summary>
 public static class ToolActivity
 {

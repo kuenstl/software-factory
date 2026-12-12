@@ -1,5 +1,5 @@
 <!--
-  The agent's turn while it is being written (REQ-002 AC28, ADR-0080): what the factory asked the agent
+  The agent's turn while it is being written (REQ-002 AC29, ADR-0082): what the factory asked the agent
   to do ("Reading the code") and its latest tool use ("Reading src/Thermostat.cs"), instead of a bare
   "Thinking…". Only the step is announced; the detail and the time change too often for a screen reader.
 -->

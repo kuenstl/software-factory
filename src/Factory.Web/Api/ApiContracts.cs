@@ -38,9 +38,13 @@ public sealed record TicketRowDto(string Key, string Summary, string JiraStatus,
 }
 
 /// <summary>A ticket as Jira describes it. Its text is untrusted: clients show it as text only (QUAL-004).</summary>
-public sealed record TicketDto(string Key, string Summary, string Description, IReadOnlyList<string> AcceptanceCriteria, string JiraStatus, string IssueType = "")
+/// <param name="Url">The issue's page in Jira or on GitHub (REQ-002 AC28); <c>null</c> in demo mode and before the issue exists.</param>
+public sealed record TicketDto(string Key, string Summary, string Description, IReadOnlyList<string> AcceptanceCriteria, string JiraStatus, string IssueType = "", string? Url = null)
 {
-  public static TicketDto From(Ticket ticket) => new(ticket.Key, ticket.Summary, ticket.Description, ticket.AcceptanceCriteria, ticket.Status, ticket.IssueType);
+  public static TicketDto From(Ticket ticket) => From(ticket, IssueLinks.None);
+
+  public static TicketDto From(Ticket ticket, IssueLinks links) =>
+    new(ticket.Key, ticket.Summary, ticket.Description, ticket.AcceptanceCriteria, ticket.Status, ticket.IssueType, links.For(ticket.Key)?.AbsoluteUri);
 }
 
 /// <summary>The refinement page: the ticket and its latest refinement, if one was started.</summary>
@@ -107,7 +111,7 @@ public sealed record CodeResearchDto(IReadOnlyList<string> Existing, IReadOnlyLi
 public sealed record ScenarioCheckDto(string Commit, DateTimeOffset At, bool Current, IReadOnlyList<ScenarioCheckOutcomeDto> Outcomes)
 {
   public static ScenarioCheckDto? From(Refinement r) => r.ScenarioCheck is { } c
-    ? new(c.Commit, c.At, ScenarioChecks.Current(r) is not null, c.Outcomes.Select(o => new ScenarioCheckOutcomeDto(o.Feature, o.Scenario, !o.Ran ? "unbound" : o.Passed ? "passes" : "fails", o.Message)).ToList())
+    ? new(c.Commit, c.At, ScenarioChecks.Current(r) is not null, c.Outcomes.Select(o => new ScenarioCheckOutcomeDto(o.Feature, o.Scenario, o.Unbound ? "unbound" : !o.Ran ? "not-run" : o.Passed ? "passes" : "fails", o.Message)).ToList())
     : null;
 }
 
@@ -594,7 +598,7 @@ public sealed record PlanEditRequest(IReadOnlyList<PlanTaskDraft> Tasks, string 
 
 public sealed record PlanTaskDraft(string Title, IReadOnlyList<string> Files, IReadOnlyList<int> Rules, string Check, TaskSize Size);
 
-/// <summary>What the agent is doing for a chat request in progress (REQ-002 AC28, ADR-0080).</summary>
+/// <summary>What the agent is doing for a chat request in progress (REQ-002 AC29, ADR-0082).</summary>
 public sealed record AgentActivityDto(string Step, string? Detail, int Actions, DateTimeOffset StartedAt)
 {
   public static AgentActivityDto From(AgentActivityState state) => new(state.Step, state.Detail, state.Actions, state.StartedAt);

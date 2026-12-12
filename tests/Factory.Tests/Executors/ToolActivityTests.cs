@@ -3,7 +3,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Executors;
 
-/// <summary>REQ-002 AC28, ADR-0080: each allowed tool use of a one-shot agent is told in a few words.</summary>
+/// <summary>REQ-002 AC29, ADR-0082: each allowed tool use of a one-shot agent is told in a few words.</summary>
 public sealed class ToolActivityTests : IDisposable
 {
   private readonly TempDirectory _workspace = new();

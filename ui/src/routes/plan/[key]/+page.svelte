@@ -7,6 +7,7 @@
   import { attempt, send } from '#lib/api.ts';
   import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import IssueKey from '#lib/components/IssueKey.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
   import PlanText from '#lib/components/PlanText.svelte';
   import TaskCheck from '#lib/components/TaskCheck.svelte';
@@ -280,7 +281,7 @@
 <header class="page-head">
   <Breadcrumb section="plan" current={ticket.key} />
   <div class="page-title">
-    <h1>Plan <span class="mono">{ticket.key}</span></h1>
+    <h1>Plan <IssueKey key={ticket.key} url={ticket.url} {tracker} /></h1>
     <span class="tally" id="plan-state">{headline}</span>
   </div>
   <p class="lead">{ticket.summary}</p>

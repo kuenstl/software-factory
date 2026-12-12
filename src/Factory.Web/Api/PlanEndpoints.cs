@@ -24,7 +24,7 @@ internal static class PlanEndpoints
       }).ToList();
     });
 
-    group.MapGet("/{key}", async (string key, TicketQueries tickets, PlanningService planning, PlanWritings writings, FactoryConfigSource config, CancellationToken ct) =>
+    group.MapGet("/{key}", async (string key, TicketQueries tickets, IssueLinks links, PlanningService planning, PlanWritings writings, FactoryConfigSource config, CancellationToken ct) =>
     {
       var ticket = await tickets.FindAsync(key, ct) ?? throw new KeyNotFoundException($"Ticket {key} is not synced from Jira");
       var view = await planning.FindAsync(key, ct);
@@ -32,11 +32,11 @@ internal static class PlanEndpoints
       var choices = RunTypeChooser.Planned(factory).Select(RunTypeChoiceDto.From).ToList();
       if (view is null)
       {
-        return new PlanViewDto(TicketDto.From(ticket), false, [], "", null, choices);
+        return new PlanViewDto(TicketDto.From(ticket, links), false, [], "", null, choices);
       }
 
       return new PlanViewDto(
-        TicketDto.From(ticket), true, view.Rules, view.Refinement.Spec,
+        TicketDto.From(ticket, links), true, view.Rules, view.Refinement.Spec,
         view.Plan is null ? null : await DtoAsync(view.Plan, planning, config, ct), choices, view.Requirements,
         PlanWritingDto.From(writings.Of(key)), writings.FailureOf(key));
     });

@@ -160,6 +160,25 @@ public sealed class RealModeTests
   }
 
   [Fact]
+  public async Task SyncAsync_WhenASnapshotIsWrittenAfterTheListWasRead_ShouldKeepIt()
+  {
+    // REQ-002 AC28: the issue a new feature's approval just created, which the list could not name yet.
+    using var app = new DemoApp();
+    var contexts = app.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>();
+    var later = app.Services.GetRequiredService<TimeProvider>().GetUtcNow().AddMinutes(1);
+    await using (var db = await contexts.CreateDbContextAsync())
+    {
+      db.Tickets.Add(new Ticket { Key = "ACME-999", Summary = "Just created", SyncedAt = later });
+      await db.SaveChangesAsync();
+    }
+
+    await app.Services.GetRequiredService<TicketSync>().SyncAsync("test");
+
+    await using var check = await contexts.CreateDbContextAsync();
+    Assert.True(await check.Tickets.AnyAsync(t => t.Key == "ACME-999"));
+  }
+
+  [Fact]
   public async Task TrySyncAsync_WhenTheFailureIsABug_ShouldThrowIt()
   {
     var jira = new SwitchableJira();

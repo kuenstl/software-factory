@@ -35,7 +35,7 @@ public sealed partial class RefinementSteps(DemoContext demo)
 
   private AgentActivityState? _activity;
 
-  // AC28: the step holds the entry open while it reads it, as the request does while the page asks.
+  // AC29: the step holds the entry open while it reads it, as the request does while the page asks.
   [When(@"^I start refining (ACME-\d+) while the chat follows the agent$")]
   public async Task WhenIStartRefiningWhileTheChatFollows(string key)
   {
@@ -233,6 +233,14 @@ public sealed partial class RefinementSteps(DemoContext demo)
     var file = Assert.Single(_refinement.HiddenScenarios, h => h.Content.Contains(rule, StringComparison.Ordinal)).FileName;
     Assert.Contains(Path.GetFileNameWithoutExtension(file), passing.Feature, StringComparison.OrdinalIgnoreCase);
     Assert.All(outcomes.Where(o => o != passing), o => Assert.False(o.Passed, o.Scenario));
+  }
+
+  [Then("the check lists every hidden scenario as unbound")]
+  public void ThenEveryScenarioIsUnbound()
+  {
+    var outcomes = _refinement!.ScenarioCheck!.Outcomes;
+    Assert.NotEmpty(outcomes);
+    Assert.All(outcomes, o => Assert.True(o.Unbound && !o.Ran, o.Scenario));
   }
 
   [Then("the audit log records the scenario check by {string}")]

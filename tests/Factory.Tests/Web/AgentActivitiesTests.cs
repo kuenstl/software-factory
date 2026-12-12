@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-002 AC28, ADR-0080: while the agent works, the chat reads what it is doing.</summary>
+/// <summary>REQ-002 AC29, ADR-0082: while the agent works, the chat reads what it is doing.</summary>
 public sealed class AgentActivitiesTests : IDisposable
 {
   private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);

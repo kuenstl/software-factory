@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACTIVITY_HEADER, activityHeader, elapsed, followActivity, newActivityKey, type AgentActivity } from './activity.ts';
 
-describe('activity (REQ-002 AC28)', () => {
+describe('activity (REQ-002 AC29)', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

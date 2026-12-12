@@ -1,4 +1,4 @@
-# ADR-0080: The chat polls what the agent is doing during a request
+# ADR-0082: The chat polls what the agent is doing during a request
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

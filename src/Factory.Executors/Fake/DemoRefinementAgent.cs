@@ -99,7 +99,7 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
   {
     if (Research.TryGetValue(prompt.Ticket.Key, out var curated))
     {
-      // REQ-002 AC28: the files the demo "reads", so the chat shows what a real agent's read looks like.
+      // REQ-002 AC29: the files the demo "reads", so the chat shows what a real agent's read looks like.
       foreach (var file in Demo.TryGetValue(prompt.Ticket.Key, out var demo) ? demo.ImpactFiles : [])
       {
         prompt.Activity?.Report($"Reading {file}");

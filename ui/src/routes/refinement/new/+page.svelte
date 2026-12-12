@@ -25,7 +25,7 @@
   let busy = $state(false);
   /** The first message on its way, shown in the conversation until the refinement is there. */
   let pending = $state<string | null>(null);
-  /** The key the agent reports under while the first message is on its way (REQ-002 AC28). */
+  /** The key the agent reports under while the first message is on its way (REQ-002 AC29). */
   let activityKey = $state('');
   let answerBox = $state<HTMLTextAreaElement>();
 

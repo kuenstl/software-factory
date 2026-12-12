@@ -1209,6 +1209,8 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 
 .notice .icon { flex-shrink: 0; color: var(--accent-text); }
 .notice strong { color: var(--text); font-weight: 600; }
+/* The next step after an approval sits at the notice's end (REQ-002 AC28). */
+.notice .next-step { margin-left: auto; flex-shrink: 0; }
 
 .problems {
   list-style: none;

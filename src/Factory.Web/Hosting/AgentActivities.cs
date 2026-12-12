@@ -2,7 +2,7 @@ namespace Factory.Web.Hosting;
 
 /// <summary>
 /// What the agent is doing for one request, as the chat shows it instead of a bare "Thinking…"
-/// (REQ-002 AC28, ADR-0080).
+/// (REQ-002 AC29, ADR-0082).
 /// </summary>
 /// <param name="Step">What the factory asked the agent to do, e.g. "Reading the code".</param>
 /// <param name="Detail">The agent's latest tool use in that step, e.g. "Reading src/Thermostat.cs"; <c>null</c> before the first.</param>
@@ -12,7 +12,7 @@ public sealed record AgentActivityState(string Step, string? Detail, int Actions
 
 /// <summary>
 /// The agent activity of the requests in progress, keyed by an id the page chose and sent in the
-/// <see cref="Header"/> header (REQ-002 AC28, ADR-0080). Held in memory: an entry lives only while
+/// <see cref="Header"/> header (REQ-002 AC29, ADR-0082). Held in memory: an entry lives only while
 /// its request runs. The request's entry is found through an async-local, as a logging scope is, so
 /// the refinement service and its agent need no extra parameters to report what they do.
 /// </summary>

@@ -4,7 +4,7 @@ namespace Factory.Executors.Copilot;
 /// The host of a one-shot agent session (refinement, planning): decides tools by the given
 /// policy and keeps the last assistant message, which holds the agent's JSON answer.
 /// </summary>
-/// <param name="activity">Told what each allowed tool use does (REQ-002 AC28, ADR-0080); <c>null</c> when nobody follows.</param>
+/// <param name="activity">Told what each allowed tool use does (REQ-002 AC29, ADR-0082); <c>null</c> when nobody follows.</param>
 /// <param name="workspace">The folder the agent works in, to show paths relative to it.</param>
 internal sealed class CollectingHost(ToolPolicy policy, IProgress<string>? activity = null, string workspace = ".") : IAgentHost
 {

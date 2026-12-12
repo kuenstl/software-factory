@@ -14,6 +14,7 @@
   import Sentence from '#lib/components/Sentence.svelte';
   import TicketText from '#lib/components/TicketText.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import IssueKey from '#lib/components/IssueKey.svelte';
   import { checkResultText, refinementLabel, researchNote, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import { type Choice, type RoundPick, askedQuestions, nextUnanswered, questionState, roundAnswer as numberedAnswer, roundPicks, tabFor } from '#lib/round.ts';
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
@@ -64,7 +65,7 @@
   let busy = $state(false);
   /** The answer on its way to the agent, shown in the conversation until the reply is there (REQ-002 AC14). */
   let pending = $state<string | null>(null);
-  /** The key the agent reports under while it writes its turn or starts the refinement (REQ-002 AC28). */
+  /** The key the agent reports under while it writes its turn or starts the refinement (REQ-002 AC29). */
   let activityKey = $state('');
   let starting = $state(false);
   let answerBox = $state<HTMLTextAreaElement>();
@@ -363,7 +364,7 @@
     busy = false;
   }
 
-  /** Starts the refinement; the agent reads the code first, and the page says what it is doing (REQ-002 AC25, AC28). */
+  /** Starts the refinement; the agent reads the code first, and the page says what it is doing (REQ-002 AC25, AC29). */
   async function start() {
     activityKey = newActivityKey();
     starting = true;
@@ -732,7 +733,7 @@
       <Breadcrumb section="refinement" current={ticket.key !== '' ? ticket.key : 'New feature'} />
       <div class="page-title">
         {#if ticket.key !== ''}
-          <h1>Refine <span class="mono">{ticket.key}</span></h1>
+          <h1>Refine <IssueKey key={ticket.key} url={ticket.url} {tracker} /></h1>
         {:else}
           <h1>New feature</h1>
         {/if}
@@ -992,17 +993,21 @@
         </div>
 
         {#if approved}
-          <p class="notice">
+          <div class="notice approved-notice" id="approved-notice">
             <Icon name="check" />
             {#if refinement.newFeature}
               <span
-                ><strong>Written to {tracker}:</strong> the new issue <a class="mono" href="{base()}/refinement/{encodeURIComponent(refinement.ticketKey)}">{refinement.ticketKey}</a>, the spec as
-                a comment on it and one {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span
+                ><strong>Written to {tracker}:</strong> the new issue <IssueKey key={refinement.ticketKey} url={ticket.url} {tracker} />, the spec as a comment on it and one
+                {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span
               >
             {:else}
-              <span><strong>Written to {tracker}:</strong> the spec as a comment on {refinement.ticketKey} and one {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span>
+              <span
+                ><strong>Written to {tracker}:</strong> the spec as a comment on <IssueKey key={refinement.ticketKey} url={ticket.url} {tracker} /> and one {subTaskWord(tracker)} per rule.
+                The hidden scenarios stay in the orchestrator.</span
+              >
             {/if}
-          </p>
+            <a class="button primary next-step" id="plan-it" href="{base()}/plan/{encodeURIComponent(refinement.ticketKey)}">Plan it</a>
+          </div>
         {:else}
           <ul class="ready panel" aria-label="Definition of Ready" id="ready">
             {#each refinement.definitionOfReady as check (check.label)}
@@ -1024,13 +1029,13 @@
               <ul>
                 {#each check.outcomes as outcome, i (i)}
                   <li>
-                    <span class="state" class:filled={outcome.result !== 'unbound'}>{outcome.scenario}</span>
+                    <span class="state" class:filled={outcome.result === 'fails' || outcome.result === 'passes'}>{outcome.scenario}</span>
                     <span class="detail">{checkResultText(outcome, refactoring)}</span>
                   </li>
                 {/each}
               </ul>
             {:else}
-              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing cannot be approved.</p>
+              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
             {/if}
             <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
               {checking ? 'Running the hidden scenarios…' : "Check against today's code"}

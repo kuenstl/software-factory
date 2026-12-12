@@ -13,7 +13,7 @@ namespace Factory.Core.Refinement;
 /// </param>
 /// <param name="Activity">
 /// Where the agent reports each tool use in a few words ("Reading src/Thermostat.cs"), for the chat to show while it
-/// waits (REQ-002 AC28, ADR-0080); <c>null</c> when nobody follows the turn.
+/// waits (REQ-002 AC29, ADR-0082); <c>null</c> when nobody follows the turn.
 /// </param>
 public sealed record RefinementPrompt(
     Ticket Ticket,

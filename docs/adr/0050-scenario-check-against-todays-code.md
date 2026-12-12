@@ -1,6 +1,6 @@
 # ADR-0050: The check against today's code is a button; it blocks only a draft that would change nothing
 
-- **Status:** Accepted
+- **Status:** Accepted; "an unbound scenario blocks nothing" superseded by ADR-0081
 - **Date:** 2026-12-11
 - **Requirements:** REQ-002, REQ-027, REQ-022
 

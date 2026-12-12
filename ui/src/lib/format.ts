@@ -233,13 +233,15 @@ export function ratioText(ratio: Ratio): string {
   return `${ratio.count} of ${ratio.of}`;
 }
 
-/** What a hidden scenario did on today's code, in words (REQ-002 AC22, ADR-0050). */
+/** What a hidden scenario did on today's code, in words (REQ-002 AC22, ADR-0050, ADR-0081). */
 export function checkResultText(outcome: ScenarioCheckOutcome, refactoring: boolean): string {
   switch (outcome.result) {
     case 'fails':
       return refactoring ? 'fails today: does not describe today’s behaviour' : 'fails today';
     case 'unbound':
       return 'checks nothing yet: a step has no binding';
+    case 'not-run':
+      return 'checks nothing yet: did not run on today’s code';
     default:
       return refactoring ? 'passes today' : 'already passes today: guards existing behaviour';
   }

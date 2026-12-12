@@ -56,7 +56,7 @@ export async function get<T>(path: string, fetcher: Fetch = fetch): Promise<T> {
   return read<T>(response);
 }
 
-/** Writes to the API: always with the request header, the body as JSON; `extra` adds headers such as the activity key (ADR-0080). */
+/** Writes to the API: always with the request header, the body as JSON; `extra` adds headers such as the activity key (ADR-0082). */
 export async function send<T>(
   method: 'POST' | 'PUT' | 'DELETE',
   path: string,
