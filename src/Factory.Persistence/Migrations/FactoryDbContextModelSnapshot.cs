@@ -435,6 +435,14 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("TestCommand")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TestOutput")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("TestsFailed")
                         .HasColumnType("INTEGER");
 

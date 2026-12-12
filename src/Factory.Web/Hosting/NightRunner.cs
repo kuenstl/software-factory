@@ -28,6 +28,7 @@ public sealed class NightRunner(
   IDbContextFactory<FactoryDbContext> contexts,
   FactoryConfigSource config,
   BundleStore bundles,
+  TrajectoryStore trajectories,
   ISourceMirror mirror,
   IEnumerable<IExecutor> executors,
   IVerifier verifier,
@@ -210,9 +211,11 @@ public sealed class NightRunner(
     var workspace = new WorkspaceInfo(Fresh("workspaces", run.Id), options.Value.BaseBranch, source.Commit, source.Path);
     var execution = await ExecuteAsync(executor, stored.Bundle, workspace, ct);
     var result = ResultOf(execution, source.Commit);
+    result.TrajectoryPath = trajectories.Write(run.Id, execution.Trajectory);
 
     if (execution.Status != ExecutionStatus.Succeeded)
     {
+      result.Summary = FailureReasons.Append(result.Summary, FailureReasons.Of(execution));
       await FinishAsync(run.Id, RunStatus.Failed, result, ct);
       return;
     }
@@ -238,6 +241,12 @@ public sealed class NightRunner(
     result.Verified = verification.PatchApplied;
     result.TestsPassed = verification.Tests.Passed;
     result.TestsFailed = verification.Tests.Failed;
+    if (verification.PatchApplied)
+    {
+      result.TestCommand = runType.TestCommand;
+      result.TestOutput = RunResult.TailOf(verification.Tests.Output);
+    }
+
     result.ScenariosTotal = verification.Scenarios.Count;
     result.ScenariosPassed = verification.ScenariosPassed;
     result.ScenarioFailures = verification.Scenarios.Where(s => !s.Passed).Select(s => $"{s.Feature}: {s.Scenario}: {s.Message}").ToList();
@@ -256,10 +265,9 @@ public sealed class NightRunner(
 
     if (!verification.PatchApplied || verification.Tests.Failed > 0)
     {
-      if (!verification.PatchApplied)
-      {
-        result.Summary += " The patch did not apply to a clean checkout.";
-      }
+      result.Summary = verification.PatchApplied
+        ? FailureReasons.Append(result.Summary, FailureReasons.Tests(verification.Tests with { Command = runType.TestCommand }, " on a clean checkout with the patch"))
+        : FailureReasons.Append(result.Summary, "The patch did not apply to a clean checkout.");
 
       await FinishAsync(run.Id, RunStatus.Failed, result, ct);
       return;
@@ -354,6 +362,8 @@ public sealed class NightRunner(
     TestsFailed = execution.Tests.Failed,
     ExecutorTestsPassed = execution.Tests.Passed,
     ExecutorTestsFailed = execution.Tests.Failed,
+    TestCommand = execution.Tests.Command,
+    TestOutput = RunResult.TailOf(execution.Tests.Output),
     Summary = execution.Report.Summary,
     OpenQuestions = execution.Report.OpenQuestions.ToList(),
     StepsTaken = execution.Report.StepsTaken.ToList(),

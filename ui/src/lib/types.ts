@@ -129,6 +129,28 @@ export interface ReportRow {
   changedLines: number | null;
 }
 
+/** One run: its row of the Implementation page and what it did and why it stopped (REQ-006 AC9). */
+export interface RunDetail {
+  row: ReportRow;
+  /** False while the run is planned or running: it has no result yet. */
+  ended: boolean;
+  /** The run report's summary, with the factory's reason when the run failed (REQ-006 AC10). */
+  summary: string;
+  stepsTaken: string[];
+  openQuestions: string[];
+  /** Empty when no test ran. */
+  testCommand: string;
+  /** The end of the test command's output; the verification's when it ran. */
+  testOutput: string;
+  patch: string;
+  model: string | null;
+  baseCommit: string;
+  /** The last lines of the agent's trajectory (JSON lines). */
+  trajectory: string[];
+  /** How many lines the stored trajectory holds. */
+  trajectoryLines: number;
+}
+
 /** The runs of one experiment group side by side (REQ-035 AC6). */
 export interface Experiment {
   group: string;

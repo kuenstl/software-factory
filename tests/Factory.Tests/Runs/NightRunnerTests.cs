@@ -136,10 +136,14 @@ public sealed class NightRunnerTests
     public Task<ExecutionResult> ExecuteAsync(ContextBundle bundle, WorkspaceInfo workspace, CancellationToken ct) => run(ct);
   }
 
-  private static ExecutionResult Result(ExecutionStatus status, string patch = "") =>
-    new(status, patch, new TestResults("dotnet test", 0, 0, 0, ""), new RunReport("scripted", [], []), [], [], TimeSpan.FromSeconds(1));
+  private static ExecutionResult Result(ExecutionStatus status, string patch = "", int failed = 0) =>
+    new(status, patch, new TestResults("dotnet test", 3, failed, 0, "Failed! 1 test"), new RunReport("scripted", [], []), [], ["{\"kind\":\"error\",\"text\":\"boom\"}"], TimeSpan.FromSeconds(1));
 
-  private static async Task<Run> RunWithAsync(Func<CancellationToken, Task<ExecutionResult>> executor, Func<NightRunner, Task>? tick = null)
+  private static async Task<Run> RunWithAsync(Func<CancellationToken, Task<ExecutionResult>> executor, Func<NightRunner, Task>? tick = null) =>
+    (await RunAndTrajectoryAsync(executor, tick)).Run;
+
+  // The trajectory is read before the demo's data folder goes.
+  private static async Task<(Run Run, IReadOnlyList<string> Trajectory)> RunAndTrajectoryAsync(Func<CancellationToken, Task<ExecutionResult>> executor, Func<NightRunner, Task>? tick = null)
   {
     using var demo = new DemoHarness(new DemoApp { ExtraServices = s => s.AddSingleton<IExecutor>(new ScriptedExecutor(executor)) });
     await demo.ApproveAsync("ACME-101");
@@ -149,7 +153,8 @@ public sealed class NightRunnerTests
     await (tick ?? (r => r.TickAsync()))(runner);
 
     await using var db = await demo.Service<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
-    return await db.Runs.Include(r => r.Result).SingleAsync();
+    var run = await db.Runs.Include(r => r.Result).SingleAsync();
+    return (run, demo.Service<TrajectoryStore>().ReadTail(run.Result?.TrajectoryPath).Lines);
   }
 
   [Fact]
@@ -166,6 +171,31 @@ public sealed class NightRunnerTests
     var run = await RunWithAsync(_ => Task.FromResult(Result(ExecutionStatus.Failed)));
 
     Assert.Equal((RunStatus.Failed, ExecutionStatus.Failed, false), (run.Status, run.Result!.Status, run.Result.Verified));
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenTheExecutorsTestsFail_ShouldSayWhyAndKeepTheTestOutput()
+  {
+    var run = await RunWithAsync(_ => Task.FromResult(Result(ExecutionStatus.Failed, "diff", failed: 1)));
+
+    Assert.Equal("scripted The test command `dotnet test` failed: 1 failed, 3 passed.", run.Result!.Summary);
+    Assert.Equal(("dotnet test", "Failed! 1 test"), (run.Result.TestCommand, run.Result.TestOutput));
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenTheAgentChangedNothing_ShouldSaySo()
+  {
+    var run = await RunWithAsync(_ => Task.FromResult(Result(ExecutionStatus.Failed)));
+
+    Assert.Equal("scripted The agent changed no file.", run.Result!.Summary);
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenTheExecutorReturnsATrajectory_ShouldStoreItForTheRunsPage()
+  {
+    var (_, trajectory) = await RunAndTrajectoryAsync(_ => Task.FromResult(Result(ExecutionStatus.Failed)));
+
+    Assert.Equal(["{\"kind\":\"error\",\"text\":\"boom\"}"], trajectory);
   }
 
   [Fact]

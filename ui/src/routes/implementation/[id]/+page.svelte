@@ -1,0 +1,145 @@
+<script lang="ts">
+  import Icon from '#lib/components/Icon.svelte';
+  import { outsidePlan, plural, runStateClass, scenarioScore, sentenceCase, testResult, thousands, trajectoryLine } from '#lib/format.ts';
+  import { base } from '#lib/paths.ts';
+  import { pageHref } from '#lib/routes.ts';
+  import type { PageData } from './$types';
+
+  // One run: what it did and why it stopped (REQ-006 AC9). Everything the agent wrote is text only (QUAL-004).
+  let { data }: { data: PageData } = $props();
+  const detail = $derived(data.detail);
+  const row = $derived(detail.row);
+  const run = $derived(row.run);
+  const trajectory = $derived(detail.trajectory.map(trajectoryLine).join('\n'));
+</script>
+
+<svelte:head><title>Run {run.id} · Software Factory</title></svelte:head>
+
+<header class="page-head">
+  <div class="page-title">
+    <h1>Run {run.id}</h1>
+    <span class="state {runStateClass(run.status)}" id="run-state">{run.status}</span>
+  </div>
+  <p class="lead">
+    <a class="key" href={pageHref(`refinement/${run.ticketKey}`, base())}>{run.ticketKey}</a>
+    · {run.runType} · <span class="mono">{run.promptVersion}</span> · {run.executor}.
+    <a href={pageHref('implementation', base())}>All runs</a>
+  </p>
+</header>
+
+{#if !detail.ended}
+  <p class="empty" id="not-ended">
+    <Icon name="info" /><span>The run has not ended: it is {run.status === 'Planned' ? 'waiting for a free slot' : 'running'}. This page shows what it did once it ends.</span>
+  </p>
+{:else}
+  <section aria-labelledby="outcome-heading">
+    <h2 id="outcome-heading">How it stopped</h2>
+    <div class="table-wrap">
+      <table class="table keyed" id="outcome">
+        <tbody>
+          <tr><th>Stopped</th><td>{row.stopReason ? sentenceCase(row.stopReason) : '–'}{row.failureCategory ? ` · cause: ${row.failureCategory}` : ''}</td></tr>
+          <tr><th>Summary</th><td id="summary">{detail.summary || '–'}</td></tr>
+          <tr><th>Ran</th><td>{row.duration ?? '–'}{row.steps !== null ? ` · ${plural(row.steps, 'step')}` : ''}</td></tr>
+          <tr>
+            <th>Tokens</th>
+            <td>{row.tokens === null ? '–' : thousands(row.tokens)}{row.tokens !== null && row.tokenBudget !== null ? ` of ${thousands(row.tokenBudget)}` : ''}</td>
+          </tr>
+          <tr><th>Model</th><td>{#if detail.model}<span class="mono">{detail.model}</span>{:else}The runtime's default{/if}</td></tr>
+          {#if detail.baseCommit}
+            <tr><th>Base commit</th><td class="mono">{detail.baseCommit}</td></tr>
+          {/if}
+          <tr><th>Hidden scenarios</th><td>{row.scenariosTotal ? `${scenarioScore(row)} passed` : '–'}</td></tr>
+          <tr><th>Verified tests</th><td>{testResult(row)}</td></tr>
+          <tr>
+            <th>Published</th>
+            <td>
+              {#if row.pullRequestId !== null}
+                <a href="{pageHref('review', base())}?pr={row.pullRequestId}">Pull request #{row.pullRequestId}</a>
+              {:else if row.branch !== null}
+                Branch <span class="mono">{row.branch}</span>, no pull request
+              {:else}
+                Nothing
+              {/if}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {#if row.guardFindings.length > 0 || row.scenarioFailures.length > 0 || row.unplannedFiles.length > 0}
+    <section aria-labelledby="checks-heading">
+      <h2 id="checks-heading">Checks</h2>
+      <ul class="panel run-list" id="checks">
+        {#each row.guardFindings as finding, i (i)}
+          <li class="missing">Patch guard: {finding}</li>
+        {/each}
+        {#each row.scenarioFailures as failure, i (i)}
+          <li class="missing">Hidden scenario failed: {failure}</li>
+        {/each}
+        {#if row.unplannedFiles.length > 0}
+          <li>{sentenceCase(outsidePlan(row))}: {#each row.unplannedFiles as file, i (file)}{#if i > 0},{' '}{/if}<span class="mono">{file}</span>{/each}</li>
+        {/if}
+      </ul>
+    </section>
+  {/if}
+
+  {#if detail.openQuestions.length > 0}
+    <section aria-labelledby="questions-heading">
+      <h2 id="questions-heading">Open questions</h2>
+      <ul class="panel run-list" id="open-questions">
+        {#each detail.openQuestions as question, i (i)}
+          <li>{question}</li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
+  <section aria-labelledby="steps-heading">
+    <h2 id="steps-heading">Steps taken</h2>
+    {#if detail.stepsTaken.length > 0}
+      <ol class="panel run-list" id="steps">
+        {#each detail.stepsTaken as step, i (i)}
+          <li>{step}</li>
+        {/each}
+      </ol>
+    {:else}
+      <p class="empty"><Icon name="info" /><span>The run report lists no steps. The trajectory below shows what the agent did.</span></p>
+    {/if}
+  </section>
+
+  <section aria-labelledby="tests-heading">
+    <h2 id="tests-heading">Tests</h2>
+    {#if detail.testOutput}
+      <div class="run-text">
+        <p class="detail">{#if detail.testCommand}<span class="mono">{detail.testCommand}</span>{', '}{/if}{row.verified ? 'run by the verification on a clean checkout' : "the executor's own run"}; the end of its output:</p>
+        <pre id="test-output">{detail.testOutput}</pre>
+      </div>
+    {:else}
+      <p class="empty"><Icon name="info" /><span>No test output: the tests did not run.</span></p>
+    {/if}
+  </section>
+
+  <section aria-labelledby="patch-heading">
+    <h2 id="patch-heading">Patch</h2>
+    {#if detail.patch}
+      <div class="run-text"><pre id="patch">{detail.patch}</pre></div>
+    {:else}
+      <p class="empty"><Icon name="info" /><span>The agent changed no file.</span></p>
+    {/if}
+  </section>
+
+  <section aria-labelledby="trajectory-heading">
+    <h2 id="trajectory-heading">Trajectory</h2>
+    {#if detail.trajectory.length > 0}
+      <div class="run-text">
+        <p class="detail">
+          {detail.trajectory.length < detail.trajectoryLines ? `The last ${detail.trajectory.length} of ${detail.trajectoryLines} entries` : `${detail.trajectoryLines} ${detail.trajectoryLines === 1 ? 'entry' : 'entries'}`}, oldest first.
+        </p>
+        <pre id="trajectory">{trajectory}</pre>
+      </div>
+    {:else}
+      <p class="empty"><Icon name="info" /><span>No trajectory was recorded for this run.</span></p>
+    {/if}
+  </section>
+{/if}

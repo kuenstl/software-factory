@@ -369,6 +369,45 @@ public sealed record ReportRowDto(
     row.ChangedLines);
 }
 
+/// <summary>One run: its row of the Implementation page and what it did and why it stopped (REQ-006 AC9).</summary>
+/// <param name="Ended">False while the run is planned or running: it has no result yet.</param>
+/// <param name="Summary">The run report's summary, with the factory's reason when the run failed (REQ-006 AC10).</param>
+/// <param name="TestOutput">The end of the test command's output; the verification's when it ran.</param>
+/// <param name="Trajectory">The last lines of the agent's trajectory (JSON lines), as text.</param>
+/// <param name="TrajectoryLines">How many lines the stored trajectory holds.</param>
+public sealed record RunDetailDto(
+  ReportRowDto Row,
+  bool Ended,
+  string Summary,
+  IReadOnlyList<string> StepsTaken,
+  IReadOnlyList<string> OpenQuestions,
+  string TestCommand,
+  string TestOutput,
+  string Patch,
+  string? Model,
+  string BaseCommit,
+  IReadOnlyList<string> Trajectory,
+  int TrajectoryLines)
+{
+  public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory)
+  {
+    var result = row.Result;
+    return new(
+      ReportRowDto.From(row),
+      result is not null,
+      result?.Summary ?? "",
+      result?.StepsTaken ?? [],
+      result?.OpenQuestions ?? [],
+      result?.TestCommand ?? "",
+      result?.TestOutput ?? "",
+      result?.Patch ?? "",
+      result?.Model,
+      result?.BaseCommit ?? "",
+      trajectory.Lines,
+      trajectory.Total);
+  }
+}
+
 /// <summary>The runs of one experiment group side by side (REQ-035 AC6).</summary>
 /// <param name="Better">The id of the better run; <c>null</c> while a run has not ended or when no run could be scored.</param>
 /// <param name="Waiting">Runs of the group that have not ended yet (REQ-035 AC6).</param>

@@ -67,6 +67,33 @@ export function outsidePlan(row: ReportRow): string {
   return count === 0 ? '' : `${count} ${count === 1 ? 'file' : 'files'} outside the plan`;
 }
 
+/** "timed out" → "Timed out"; empty stays empty. */
+export function sentenceCase(text: string): string {
+  return text.length === 0 ? text : text[0].toUpperCase() + text.slice(1);
+}
+
+/**
+ * One line of a run's trajectory (JSON lines, REQ-006 AC9) as text: `kind: text` for the agent's
+ * entries, the step for the orchestrator's notes, and the line itself for anything else.
+ */
+export function trajectoryLine(line: string): string {
+  try {
+    const entry: unknown = JSON.parse(line);
+    if (entry !== null && typeof entry === 'object') {
+      const { kind, text, step } = entry as Record<string, unknown>;
+      if (typeof kind === 'string' && typeof text === 'string') {
+        return text.length === 0 ? kind : `${kind}: ${text}`;
+      }
+      if (typeof step === 'string') {
+        return step;
+      }
+    }
+  } catch {
+    // Not JSON: shown as it is.
+  }
+  return line;
+}
+
 /** "03:00:00" → "03:00". */
 export function clock(time: string): string {
   return time.slice(0, 5);

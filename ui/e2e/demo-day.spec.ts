@@ -207,6 +207,22 @@ test('Implementation_WhenARunIsFollowed_ShouldOpenItsTicketAndPullRequest', asyn
   await expect(page.locator('#next-step').getByRole('link', { name: 'Open the review board' })).toHaveAttribute('href', '/review');
 });
 
+test('Implementation_WhenARunIsOpened_ShouldShowWhatItDidAndWhyItStopped', async () => {
+  // REQ-006 AC9: the run's own page, from its row.
+  const v1 = page.locator('#report tbody tr').filter({ hasText: 'v1' });
+  await v1.getByRole('link', { name: /^Run \d+$/ }).click();
+  await expect(page).toHaveURL(/\/implementation\/\d+$/);
+  await expect(page.getByRole('heading', { level: 1, name: /^Run \d+$/ })).toBeVisible();
+  await expect(page.locator('#summary')).toContainText('ACME-101');
+  await expect(page.locator('#checks')).toContainText('Hidden scenario failed:');
+  await expect(page.locator('#steps li').first()).toBeVisible();
+  await expect(page.locator('#test-output')).not.toBeEmpty();
+  await expect(page.locator('#patch')).toContainText('diff --git');
+  await expect(page.locator('#trajectory')).not.toBeEmpty();
+  await page.getByRole('link', { name: 'All runs' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Implementation' })).toBeVisible();
+});
+
 test('Metrics_WhenTheRunsHaveFinished_ShouldRateThemAndCompareTheAbPair', async () => {
   // REQ-035: the A/B pair of the demo day, both versions succeeded and opened a pull request.
   await page.goto('/metrics');

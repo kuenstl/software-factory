@@ -60,6 +60,8 @@ public static partial class FactoryServiceCollectionExtensions
     var sourceRepository = options.Mode == FactoryMode.Demo ? Path.GetFullPath(options.SourceRepository, contentRoot) : mirrorFolder.Path;
     services.AddSingleton(new BundleStore(Path.Combine(workDirectory, "bundles")));
     services.AddSingleton<BundleLinks>();
+    // Beside the bundles, so demo mode never shows a real run's trajectory (REQ-006, ADR-0064).
+    services.AddSingleton(new TrajectoryStore(Path.Combine(workDirectory, "trajectories")));
 
     AddNight(services, sourceRepository, mirrorFolder);
     AddAgentExecutors(services, configuration, sourceRepository);

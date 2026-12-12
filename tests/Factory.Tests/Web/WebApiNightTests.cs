@@ -42,6 +42,45 @@ public sealed class WebApiNightTests : IDisposable
   }
 
   [Fact]
+  public async Task Run_AfterANight_ShouldShowWhatThePublishedRunDidAndItsTrajectory()
+  {
+    await RunNightAsync();
+    var id = (await GetAsync<RunListDto>("/api/runs")).Rows.First(r => r.PullRequestId is not null).Run.Id;
+
+    var run = await GetAsync<RunDetailDto>($"/api/runs/{id}");
+
+    Assert.True(run.Ended);
+    Assert.Equal(id, run.Row.Run.Id);
+    Assert.NotEmpty(run.Summary);
+    Assert.NotEmpty(run.StepsTaken);
+    Assert.NotEmpty(run.TestCommand);
+    Assert.NotEmpty(run.TestOutput);
+    Assert.StartsWith("diff --git", run.Patch);
+    Assert.NotEmpty(run.Trajectory);
+    Assert.Equal(run.Trajectory.Count, run.TrajectoryLines);
+  }
+
+  [Fact]
+  public async Task Run_WhenItHasNotStarted_ShouldSayItHasNotEnded()
+  {
+    await _demo.ApproveAsync("ACME-101");
+    await _demo.PlanNowAsync("ACME-101", "v2");
+    var id = (await GetAsync<RunListDto>("/api/runs")).Rows.Single().Run.Id;
+
+    var run = await GetAsync<RunDetailDto>($"/api/runs/{id}");
+
+    Assert.Equal((false, "", 0), (run.Ended, run.Summary, run.Trajectory.Count));
+  }
+
+  [Fact]
+  public async Task Run_WhenThereIsNoSuchRun_ShouldBeNotFound()
+  {
+    var response = await _demo.App.CreateClient().GetAsync("/api/runs/999");
+
+    Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+  }
+
+  [Fact]
   public async Task Metrics_AfterANight_ShouldRateTheRunsAndCompareTheAbPair()
   {
     await RunNightAsync();

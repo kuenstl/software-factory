@@ -182,6 +182,15 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhenTheAgentThrows_ShouldSayWhyInTheSummary()
+  {
+    var result = await Executor(new ScriptedAgent((_, _, _) => throw new InvalidOperationException("authentication: not logged in")))
+      .ExecuteAsync(Bundle(), Workspace(), CancellationToken.None);
+
+    Assert.EndsWith("The agent failed: authentication: not logged in", result.Report.Summary);
+  }
+
+  [Fact]
   public async Task ExecuteAsync_WhenTheWorkspaceIsNotEmpty_ShouldRefuse()
   {
     Directory.CreateDirectory(_source.Workspace());
