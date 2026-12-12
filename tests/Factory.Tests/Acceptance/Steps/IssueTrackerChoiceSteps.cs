@@ -55,6 +55,10 @@ public sealed class IssueTrackerChoiceSteps : IDisposable
     _services = services.BuildServiceProvider();
   }
 
+  [Then("the page of issue {word} is {word}")]
+  public void ThenThePageOfTheIssueIs(string key, string url) =>
+    Assert.Equal(url, _services!.GetRequiredService<IssueLinks>().For(key)?.AbsoluteUri);
+
   [Then("the issue tracker port is the GitHub Issues client for {word}")]
   public void ThenThePortIsGitHubIssues(string repository) =>
     Assert.Equal(repository, Assert.IsType<GitHubIssueTracker>(_services!.GetRequiredService<IIssueTracker>()).Project);
