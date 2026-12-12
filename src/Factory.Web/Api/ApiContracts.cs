@@ -1,5 +1,5 @@
-using Factory.Core.Configuration;
 using Factory.Core.Bundles;
+using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Health;
 using Factory.Core.Planning;
