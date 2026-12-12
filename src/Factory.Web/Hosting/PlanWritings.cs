@@ -19,7 +19,7 @@ public sealed record PlanWritingState(PlanWritingStep Step, DateTimeOffset Start
 
 /// <summary>
 /// The plan writes in progress, one per ticket, and why the last write of a ticket failed
-/// (REQ-034 AC12, ADR-0072). Held in memory: a write lasts minutes, and a restart of the backend
+/// (REQ-034 AC12, ADR-0076). Held in memory: a write lasts minutes, and a restart of the backend
 /// ends it before it saved anything. Every change announces the <c>plans</c> area (REQ-030).
 /// </summary>
 public sealed class PlanWritings(ChangeFeed feed, TimeProvider time)

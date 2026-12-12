@@ -1,4 +1,4 @@
-# ADR-0072: The ticket sync removes tickets the tracker no longer lists
+# ADR-0075: The ticket sync removes tickets the tracker no longer lists
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

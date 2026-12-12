@@ -100,6 +100,9 @@ public static partial class FactoryServiceCollectionExtensions
   /// </summary>
   public static IServiceCollection AddFactoryDemo(this IServiceCollection services)
   {
+    // Demo mode always uses its own systems, project and repository: real mode's settings stay shared
+    // (REQ-001 AC7), and a sync of real mode's project would remove the demo's tickets (REQ-001 AC2).
+    services.PostConfigure<FactoryOptions>(UseTheDemosSystems);
     services.AddSingleton<IIssueTracker>(sp => DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()));
     // GitHub issues as refinement context (REQ-037).
     services.AddSingleton<IGitHubIssues>(DemoData.CreateGitHubIssues());
@@ -141,6 +144,17 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<ISecretProvider>(sp => sp.GetRequiredService<SecretStoreProvider>().Store);
     services.AddFactoryConnectors(configuration);
     return services;
+  }
+
+  /// <summary>The demo's tracker, project and repository, whatever real mode's settings name (REQ-001 AC2).</summary>
+  internal static void UseTheDemosSystems(FactoryOptions options)
+  {
+    options.IssueTracker = IssueTrackerSystem.Jira;
+    options.JiraProjectKey = DemoData.ProjectKey;
+    options.IssueRepository = new RepositoryOptions { Owner = "", Name = "" };
+    options.SourceControl = SourceControlSystem.Bitbucket;
+    options.BuildServer = BuildServerSystem.TeamCity;
+    options.Repository = new RepositoryOptions { Owner = DemoData.Repository.ProjectKey, Name = DemoData.Repository.Slug };
   }
 
   /// <summary>

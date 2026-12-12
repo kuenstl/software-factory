@@ -475,7 +475,7 @@ export interface PlanView {
 /** The step a plan write is on: waiting for another write, then research (1 of 2), then plan (2 of 2). */
 export type PlanWritingStep = 'Waiting' | 'Research' | 'Plan';
 
-/** A plan write in progress (REQ-034 AC12, ADR-0072). */
+/** A plan write in progress (REQ-034 AC12, ADR-0076). */
 export interface PlanWriting {
   step: PlanWritingStep;
   startedAt: string;
