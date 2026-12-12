@@ -243,6 +243,16 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       Problem("verifyFailToPass needs a verified run; autonomy report verifies nothing");
     }
 
+    if (entry.VerifyPassToPass == true && autonomy == Autonomy.Report)
+    {
+      Problem("verifyPassToPass needs a verified run; autonomy report verifies nothing");
+    }
+
+    if (entry.VerifyPassToPass == true && entry.VerifyFailToPass == true)
+    {
+      Problem("verifyPassToPass and verifyFailToPass exclude each other: a change either keeps the behaviour or changes it");
+    }
+
     var budget = defaults is null ? null : Budget(entry.Budget, defaults, $"run type {name}: budget", RunTypesFile, problems);
     if (problems.Count > count || budget is null)
     {
@@ -266,7 +276,8 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       autonomy!.Value,
       entry.VerifyFailToPass ?? false,
       entry.Model,
-      entry.IssueTypes ?? []);
+      entry.IssueTypes ?? [],
+      entry.VerifyPassToPass ?? false);
   }
 
   /// <summary>
