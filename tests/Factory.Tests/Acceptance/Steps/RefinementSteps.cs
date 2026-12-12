@@ -219,6 +219,14 @@ public sealed partial class RefinementSteps(DemoContext demo)
     Assert.All(outcomes.Where(o => o != passing), o => Assert.False(o.Passed, o.Scenario));
   }
 
+  [Then("the check lists every hidden scenario as unbound")]
+  public void ThenEveryScenarioIsUnbound()
+  {
+    var outcomes = _refinement!.ScenarioCheck!.Outcomes;
+    Assert.NotEmpty(outcomes);
+    Assert.All(outcomes, o => Assert.True(o.Unbound && !o.Ran, o.Scenario));
+  }
+
   [Then("the audit log records the scenario check by {string}")]
   public async Task ThenTheAuditLogRecordsTheCheck(string user)
   {

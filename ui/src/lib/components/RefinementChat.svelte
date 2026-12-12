@@ -6,11 +6,13 @@
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
   import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, fileSize, mentions, readContextFile } from '#lib/context.ts';
+  import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Sentence from '#lib/components/Sentence.svelte';
   import TicketText from '#lib/components/TicketText.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import IssueKey from '#lib/components/IssueKey.svelte';
   import { checkResultText, refinementLabel, researchNote, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import { type Choice, type RoundPick, askedQuestions, nextUnanswered, questionState, roundAnswer as numberedAnswer, roundPicks, tabFor } from '#lib/round.ts';
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
@@ -128,7 +130,7 @@
   /**
    * Brings the newest turn into view (REQ-002 AC13). While the agent asks, the chat column scrolls to
    * its very bottom, so the newest turn, its buttons, the round and the answer box all show; once it
-   * stops, the conversation is folded and the page starts at its top, where the draft is (AC28, ADR-0080).
+   * stops, the conversation is folded and the page starts at its top, where the draft is (AC29, ADR-0081).
    */
   function showNewest(smooth: boolean) {
     const behavior = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto';
@@ -572,13 +574,13 @@
       });
   }
 
-  /** The turns the folded conversation holds: an accepted proposal's thumbs-up is no turn of its own (REQ-002 AC28). */
+  /** The turns the folded conversation holds: an accepted proposal's thumbs-up is no turn of its own (REQ-002 AC29). */
   function turnCount(r: Refinement): string {
     const turns = r.messages.filter((_, i) => !acceptsProposal(i)).length;
     return turns === 1 ? '1 turn' : `${turns} turns`;
   }
 
-  /** What the approval bar says about the Definition of Ready (REQ-002 AC28). */
+  /** What the approval bar says about the Definition of Ready (REQ-002 AC29). */
   const readiness = $derived.by(() => {
     const checks = refinement?.definitionOfReady ?? [];
     const met = checks.filter((c) => c.met).length;
@@ -586,7 +588,7 @@
     return missing ? `${met} of ${checks.length} checks met. Not yet: ${missing.label}` : `Ready to approve: ${met} of ${checks.length} checks met`;
   });
 
-  /** What approval writes, as the approval bar says it (REQ-002 AC28). */
+  /** What approval writes, as the approval bar says it (REQ-002 AC29). */
   const approvalWrites = $derived.by(() => {
     const count = refinement?.subTasks.length ?? 0;
     const tasks = `${count} ${subTaskWord(tracker)}${count === 1 ? '' : 's'}`;
@@ -784,9 +786,10 @@
 <div class="refine" class:chat-page={refinement?.state === 'Grilling'}>
   <div class="chat-head">
     <header class="page-head">
+      <Breadcrumb section="refinement" current={ticket.key !== '' ? ticket.key : 'New feature'} />
       <div class="page-title">
         {#if ticket.key !== ''}
-          <h1>Refine <span class="mono">{ticket.key}</span></h1>
+          <h1>Refine <IssueKey key={ticket.key} url={ticket.url} {tracker} /></h1>
         {:else}
           <h1>New feature</h1>
         {/if}
@@ -843,7 +846,7 @@
     <div class="refine-main">
     <section class="chat" aria-labelledby="conversation-heading">
       <h2 id="conversation-heading" class="sr-only">Conversation</h2>
-      <!-- Once the agent stops asking, the conversation folds and the draft comes first (REQ-002 AC28, ADR-0080). -->
+      <!-- Once the agent stops asking, the conversation folds and the draft comes first (REQ-002 AC29, ADR-0081). -->
       {#if refinement.state === 'Grilling'}
         {@render conversation(refinement)}
       {:else}
@@ -978,17 +981,21 @@
         </div>
 
         {#if approved}
-          <p class="notice">
+          <div class="notice approved-notice" id="approved-notice">
             <Icon name="check" />
             {#if refinement.newFeature}
               <span
-                ><strong>Written to {tracker}:</strong> the new issue <a class="mono" href="{base()}/refinement/{encodeURIComponent(refinement.ticketKey)}">{refinement.ticketKey}</a>, the spec as
-                a comment on it and one {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span
+                ><strong>Written to {tracker}:</strong> the new issue <IssueKey key={refinement.ticketKey} url={ticket.url} {tracker} />, the spec as a comment on it and one
+                {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span
               >
             {:else}
-              <span><strong>Written to {tracker}:</strong> the spec as a comment on {refinement.ticketKey} and one {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span>
+              <span
+                ><strong>Written to {tracker}:</strong> the spec as a comment on <IssueKey key={refinement.ticketKey} url={ticket.url} {tracker} /> and one {subTaskWord(tracker)} per rule.
+                The hidden scenarios stay in the orchestrator.</span
+              >
             {/if}
-          </p>
+            <a class="button primary next-step" id="plan-it" href="{base()}/plan/{encodeURIComponent(refinement.ticketKey)}">Plan it</a>
+          </div>
         {:else}
           <ul class="ready panel" aria-label="Definition of Ready" id="ready">
             {#each refinement.definitionOfReady as check (check.label)}
@@ -1010,13 +1017,13 @@
               <ul>
                 {#each check.outcomes as outcome, i (i)}
                   <li>
-                    <span class="state" class:filled={outcome.result !== 'unbound'}>{outcome.scenario}</span>
+                    <span class="state" class:filled={outcome.result === 'fails' || outcome.result === 'passes'}>{outcome.scenario}</span>
                     <span class="detail">{checkResultText(outcome, refactoring)}</span>
                   </li>
                 {/each}
               </ul>
             {:else}
-              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing cannot be approved.</p>
+              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
             {/if}
             <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
               {checking ? 'Running the hidden scenarios…' : "Check against today's code"}
@@ -1142,7 +1149,7 @@
         </details>
 
         {#if !approved}
-          <!-- Stays at the bottom of the window while the draft scrolls, where the answer box was (REQ-002 AC28, ADR-0080). -->
+          <!-- Stays at the bottom of the window while the draft scrolls, where the answer box was (REQ-002 AC29, ADR-0081). -->
           <div class="approval-bar" id="approval-bar">
             <p class="approval-summary" id="approval-summary">
               <span class="approval-ready" class:met={ready}>{readiness}</span>

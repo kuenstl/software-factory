@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
+  import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { outsidePlan, plural, runStateClass, scenarioScore, sentenceCase, testResult, thousands, trajectoryLine } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
@@ -39,6 +40,7 @@
 <svelte:head><title>Run {run.id} · Software Factory</title></svelte:head>
 
 <header class="page-head">
+  <Breadcrumb section="implementation" current="Run {run.id}" />
   <div class="page-title">
     <h1>Run {run.id}</h1>
     <span class="state {runStateClass(run.status)}" id="run-state">{run.status}</span>
@@ -46,7 +48,6 @@
   <p class="lead">
     <a class="key" href={pageHref(`refinement/${run.ticketKey}`, base())}>{run.ticketKey}</a>
     · {run.runType} · <span class="mono">{run.promptVersion}</span> · {run.executor}.
-    <a href={pageHref('implementation', base())}>All runs</a>
   </p>
 </header>
 

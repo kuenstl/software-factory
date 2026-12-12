@@ -34,7 +34,7 @@ async function acceptProposal() {
 
   await expect(messages).toHaveCount(before + (proposal ? 1 : 2));
   if (proposal) {
-    // The last examples accepted finish the chat, and the conversation folds above the draft (REQ-002 AC28).
+    // The last examples accepted finish the chat, and the conversation folds above the draft (REQ-002 AC29).
     const fold = page.locator('#conversation:not([open]) > summary');
     if ((await fold.count()) > 0) {
       await fold.click();
@@ -274,7 +274,7 @@ test('Implementation_WhenARunIsOpened_ShouldShowWhatItDidAndWhyItStopped', async
   await expect(page.locator('#test-output')).not.toBeEmpty();
   await expect(page.locator('#patch')).toContainText('diff --git');
   await expect(page.locator('#trajectory')).not.toBeEmpty();
-  await page.getByRole('link', { name: 'All runs' }).click();
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Implementation' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Implementation' })).toBeVisible();
 });
 

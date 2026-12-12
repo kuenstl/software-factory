@@ -45,6 +45,34 @@ public static partial class UiSource
       .ToList();
   }
 
+  /// <summary>
+  /// Pages below a list page (e.g. <c>plan/[key]</c> below <c>plan</c>) that show no breadcrumb:
+  /// neither the page nor a component it imports from <c>#lib/components</c> renders
+  /// <c>&lt;Breadcrumb</c> (REQ-020 AC8).
+  /// </summary>
+  public static IReadOnlyList<string> PagesWithoutBreadcrumb()
+  {
+    var routes = RepositoryRoot.Combine("ui", "src", "routes");
+    var components = RepositoryRoot.Combine("ui", "src", "lib", "components");
+    return Directory.EnumerateFiles(routes, "+page.svelte", SearchOption.AllDirectories)
+      .Select(f => (File: f, Route: Path.GetRelativePath(routes, Path.GetDirectoryName(f)!).Replace('\\', '/')))
+      .Where(p => p.Route.Contains('/', StringComparison.Ordinal) && File.Exists(Path.Combine(routes, p.Route.Split('/')[0], "+page.svelte")))
+      .Where(p => !ShowsBreadcrumb(File.ReadAllText(p.File), name => File.ReadAllText(Path.Combine(components, name))))
+      .Select(p => p.Route)
+      .ToList();
+  }
+
+  /// <summary>
+  /// Whether a page's source renders the breadcrumb itself or through one of the components it
+  /// imports from <c>#lib/components</c>, read with <paramref name="readComponent"/>.
+  /// </summary>
+  public static bool ShowsBreadcrumb(string page, Func<string, string> readComponent) =>
+    page.Contains("<Breadcrumb", StringComparison.Ordinal)
+    || ImportedComponent().Matches(page).Any(m => m.Groups["name"].Value != "Breadcrumb.svelte" && readComponent(m.Groups["name"].Value).Contains("<Breadcrumb", StringComparison.Ordinal));
+
+  [GeneratedRegex(@"from\s+'#lib/components/(?<name>[A-Za-z]+\.svelte)'")]
+  private static partial Regex ImportedComponent();
+
   /// <summary>The backend's project file, which decides how the built UI is served and published (ADR-0027).</summary>
   public static string WebProject() =>
     File.ReadAllText(RepositoryRoot.Combine("src", "Factory.Web", "Factory.Web.csproj"));

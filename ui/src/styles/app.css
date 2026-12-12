@@ -191,6 +191,28 @@ a:hover { text-decoration-color: currentColor; }
 
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 
+/* Disclosure (DESIGN.md "Disclosure", REQ-020): every <summary> leads with a 16px Lucide chevron-right in Slate
+   that turns down when open. No browser triangle; a summary with a text toggle puts the chevron after it. */
+summary { display: flex; align-items: center; gap: 0.5rem; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: ""; flex-shrink: 0; width: 1rem; height: 1rem; background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform 150ms ease-out;
+}
+details[open] > summary::before { transform: rotate(90deg); }
+summary:has(.toggle)::before { order: 1; }
+summary .toggle { color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { summary::before { transition: none; } }
+/* A panel that folds: the summary is the panel's full-width head row, a hairline under it when open. */
+details.panel.scenarios { padding: 0; overflow: hidden; }
+details.panel.scenarios > summary { min-height: 3rem; padding: 0.75rem 1.125rem; }
+details.panel.scenarios > summary:hover { background: var(--surface-hover); }
+details.panel.scenarios[open] > summary { border-bottom: 1px solid var(--border); }
+details.panel.scenarios > :not(summary) { margin-left: 1.125rem; margin-right: 1.125rem; }
+details.panel.scenarios > :last-child:not(summary) { margin-bottom: 0.875rem; }
+
 h1, h2, h3 { font-weight: 600; line-height: 1.2; text-wrap: balance; margin: 0; }
 h1 { font-size: var(--text-xl); letter-spacing: -0.025em; }
 h1:focus { outline: none; }
@@ -411,6 +433,15 @@ code {
 
 .page-head { display: flex; flex-direction: column; gap: 0.5rem; }
 .page-head .lead { color: var(--muted); font-size: var(--text-md); max-width: 48rem; }
+
+/* The way back from a page below a list page (REQ-020 AC8): the list in Accent Text, a Faint Slate
+   chevron, the page itself in Slate. */
+.breadcrumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); font-weight: 500; color: var(--muted); }
+.breadcrumb li { display: inline-flex; align-items: center; gap: 0.375rem; min-width: 0; }
+.breadcrumb li + li::before { content: "›"; color: var(--faint); }
+.breadcrumb li[aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.breadcrumb a { text-decoration-line: none; }
+.breadcrumb a:hover { text-decoration-line: underline; }
 
 .page-title, .section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 
@@ -886,10 +917,10 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .code-research h2 { font-size: var(--text-md); }
 .research-list { list-style: none; margin: 0; padding: 0; font-size: var(--text-sm); }
 .research-list > li + li { border-top: 1px solid var(--border); }
-.research-list summary { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.875rem; font-weight: 500; cursor: pointer; }
+.research-list summary { min-height: 2.5rem; padding: 0.5rem 0.875rem; font-weight: 500; }
 .research-list summary:hover { background: var(--surface-hover); }
 .research-list .tally { margin-left: auto; padding: 0 0.5rem; font-size: var(--text-xs); }
-.research-list details ul { margin: 0; padding: 0 0.875rem 0.625rem 1.875rem; line-height: 1.35; }
+.research-list details ul { margin: 0; padding: 0 0.875rem 0.625rem 2.875rem; line-height: 1.35; }
 .research-list details li + li { margin-top: 0.1875rem; }
 .context .remove, .attachment .remove {
   display: inline-flex; align-items: center; justify-content: center;
@@ -904,9 +935,9 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .agreed h2 { font-size: var(--text-md); }
 .agreed-list { list-style: none; margin: 0; padding: 0; font-size: var(--text-sm); }
 .agreed-list > li + li { border-top: 1px solid var(--border); }
-.agreed-list summary { padding: 0.625rem 0.875rem; color: var(--accent-text); font-weight: 500; cursor: pointer; }
-.agreed-list summary:hover { text-decoration: underline; }
-.agreed-list details > :not(summary) { margin: 0; padding: 0 0.875rem 0.75rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.agreed-list summary { min-height: 2.5rem; padding: 0.5rem 0.875rem; color: var(--accent-text); font-weight: 500; }
+.agreed-list summary:hover { background: var(--surface-hover); }
+.agreed-list details > :not(summary) { margin: 0; padding: 0 0.875rem 0.75rem 2.375rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 .agreed-rules { display: flex; flex-direction: column; gap: 0.5rem; padding-left: 2rem !important; white-space: normal !important; }
 .agreed-rules p, .agreed-rules ul { margin: 0.125rem 0 0; }
 .agreed-rules ul { padding-left: 1rem; color: var(--muted); }
@@ -1038,7 +1069,7 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .form .actions { margin-top: 0.75rem; }
 
 .scenarios { padding: 0.875rem 1.125rem; }
-.scenarios summary { cursor: pointer; font-weight: 500; }
+.scenarios summary { font-weight: 600; }
 .scenarios h3 { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin-top: 1rem; }
 .scenarios pre, .rules pre { margin: 0.5rem 0 0; padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.6; }
 /* REQ-038: a feature file in the draft wraps, so a long EARS line stays readable without scrolling. */
@@ -1069,10 +1100,15 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .examples .example-state { color: var(--muted); font-size: var(--text-sm); }
 .examples .hidden-example .sentence { color: var(--muted); }
 .rules .feature { margin-top: 0.5rem; }
-.rules .feature summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); }
+.rules .feature summary { color: var(--muted); font-size: var(--text-sm); }
 .sentence .tok-keyword { color: var(--syntax-keyword); font-weight: 500; }
 .hint { margin: 0; color: var(--muted); }
 .plan-checks > li { padding: 0.75rem 1.125rem; }
+/* One marker per check: its number at the left, the state (dot and word) at the right edge, as in the setup checks. */
+.check-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.check-label { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); }
+.check-head .rule-number { margin-right: 0; }
+.plan-checks .check-problems { margin-left: 1.25rem; }
 .plan-checks > li + li, .plan-tasks > li + li { border-top: 1px solid var(--border); }
 .check-problems { margin: 0.25rem 0 0 1rem; padding-left: 1rem; color: var(--critical); }
 /* A task reads as text: number, title, size and risk on one line, then check, rules and files (REQ-034 AC3, AC5). */
@@ -1095,8 +1131,7 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .plan-notes-list dd { white-space: normal; }
 /* The agent's text as Markdown (REQ-034 AC13): research findings, risk, rollback, out of scope. */
 .plan-text.markdown-body { display: flex; flex-direction: column; gap: 0.5rem; overflow-wrap: anywhere; }
-.research .plan-text { margin-top: 0.625rem; }
-.research summary { font-weight: 600; }
+.research .plan-text { margin-top: 0.75rem; }
 /* A test check reads as a sentence with its inputs, the full test name in mono below it. */
 .test-check { display: flex; flex-direction: column; gap: 0.125rem; }
 .test-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; }
@@ -1128,7 +1163,7 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .writing .actions { margin-top: 0.25rem; }
 .approval-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; font-weight: 500; }
 .approval-progress[hidden] { display: none; }
-/* A finished refinement (REQ-002 AC28, ADR-0080): the conversation folds into one row above the draft,
+/* A finished refinement (REQ-002 AC29, ADR-0081): the conversation folds into one row above the draft,
    and the approval bar stays at the bottom of the window, as the review page's post bar does. */
 .conversation-fold { padding: 0; }
 .conversation-fold > summary { display: flex; align-items: center; gap: 0.625rem; padding: 0.75rem 1.125rem; font-weight: 500; cursor: pointer; }
@@ -1187,6 +1222,8 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 
 .notice .icon { flex-shrink: 0; color: var(--accent-text); }
 .notice strong { color: var(--text); font-weight: 600; }
+/* The next step after an approval sits at the notice's end (REQ-002 AC28). */
+.notice .next-step { margin-left: auto; flex-shrink: 0; }
 
 .problems {
   list-style: none;
@@ -1372,7 +1409,7 @@ li.chosen > .pr-row .pr-id { color: var(--accent-text); font-weight: 600; }
 .decision .state { margin-right: 0.375rem; font-size: var(--text-sm); }
 .button.chosen { background: var(--accent-soft, var(--surface-hover)); color: var(--accent-text); border-color: var(--accent-text); }
 .hunk-code { border-top: 1px solid var(--border); padding: 0.75rem 1.125rem; }
-.hunk-code summary { cursor: pointer; font-weight: 500; }
+.hunk-code summary { font-weight: 500; }
 .hunk-code .code-title { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin-top: 0.75rem; }
 .hunk-code pre { margin: 0.5rem 0 0; padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; }
 
@@ -1382,7 +1419,7 @@ li.chosen > .pr-row .pr-id { color: var(--accent-text); font-weight: 600; }
 .review-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .review-tools .low-confidence { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--muted); font-size: var(--text-sm); cursor: pointer; }
 .segmented { display: inline-flex; gap: 0.25rem; }
-.shortcuts summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
+.shortcuts summary { color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
 .shortcuts dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; margin: 0.5rem 0 0; font-size: var(--text-sm); }
 .shortcuts dd { margin: 0; color: var(--muted); }
 kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); }
@@ -1454,10 +1491,8 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 }
 .runs-report a.detail { color: var(--accent-text); }
 .run-problems { margin-top: 0.375rem; }
-.run-problems summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; cursor: pointer; list-style: none; }
-.run-problems summary::-webkit-details-marker { display: none; }
+.run-problems summary { flex-wrap: wrap; gap: 0 0.5rem; }
 .run-problems summary .state { white-space: normal; }
-.run-problems summary .toggle { color: var(--muted); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 2px; }
 .run-problems ul { margin: 0.375rem 0 0; padding-left: 1rem; color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .run-problems li + li { margin-top: 0.25rem; }
 /* A run's own page (REQ-006 AC9): its lists as hairline rows, its texts as scrolling mono blocks. */
