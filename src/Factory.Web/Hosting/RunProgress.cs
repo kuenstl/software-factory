@@ -12,7 +12,7 @@ namespace Factory.Web.Hosting;
 public sealed record RunProgressState(string Phase, DateTimeOffset PhaseStartedAt, DateTimeOffset StartedAt, long? Tokens, IReadOnlyList<string> Trajectory, int TrajectoryLines);
 
 /// <summary>
-/// The progress of the runs going now (REQ-006 AC11, ADR-0080). Held in memory like a plan write's
+/// The progress of the runs going now (REQ-006 AC11, ADR-0081). Held in memory like a plan write's
 /// (ADR-0076): it lasts as long as the run, and the stored result is the run's record. A change of
 /// phase announces the <c>progress</c> area at once (REQ-030); lines and tokens at most once per
 /// <see cref="Quiet"/>, so a busy agent does not make every open page read the run again and again.

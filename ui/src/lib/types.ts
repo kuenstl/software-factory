@@ -194,7 +194,7 @@ export interface RunDetail {
   progress: RunProgress | null;
 }
 
-/** What a running run is doing (REQ-006 AC11, ADR-0080). */
+/** What a running run is doing (REQ-006 AC11, ADR-0081). */
 export interface RunProgress {
   /** The step the run is in, in words, e.g. "agent working". */
   phase: string;
