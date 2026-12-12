@@ -268,7 +268,7 @@ test('Implementation_WhenARunIsOpened_ShouldShowWhatItDidAndWhyItStopped', async
   await expect(page.locator('#test-output')).not.toBeEmpty();
   await expect(page.locator('#patch')).toContainText('diff --git');
   await expect(page.locator('#trajectory')).not.toBeEmpty();
-  await page.getByRole('link', { name: 'All runs' }).click();
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Implementation' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Implementation' })).toBeVisible();
 });
 

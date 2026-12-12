@@ -99,6 +99,15 @@ public sealed partial class GitHubIssueTracker(HttpClient http, GitHubOptions op
       ? number
       : null;
 
+  /// <summary>
+  /// The issue's page on GitHub, <c>&lt;GitUrl&gt;/&lt;owner&gt;/&lt;name&gt;/issues/&lt;number&gt;</c>, as the REST API's
+  /// <c>html_url</c> gives it (REQ-002 AC28, docs/api-notes/github.md); <c>null</c> for a key of another prefix.
+  /// </summary>
+  public Uri? WebUrl(string key) =>
+    NumberOf(key) is { } number
+      ? new Uri(options.GitUri(), $"{Uri.EscapeDataString(repository.ProjectKey)}/{Uri.EscapeDataString(repository.Slug)}/issues/{number}")
+      : null;
+
   private bool IsProject(string projectKey) => string.Equals(projectKey, Project, StringComparison.OrdinalIgnoreCase);
 
   private string IssuePath(int number) => $"{GitHubRest.RepoPath(repository)}/issues/{number}";

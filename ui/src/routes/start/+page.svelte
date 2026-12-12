@@ -126,11 +126,9 @@
     align-items: center;
     gap: 0.25rem 1rem;
     padding: 0.875rem 1.125rem;
-    cursor: pointer;
-    list-style: none;
   }
-  .setup-summary summary::-webkit-details-marker { display: none; }
-  .setup-summary .toggle { margin-left: auto; color: var(--muted); font-size: var(--text-sm); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+  .setup-summary summary:hover { background: var(--surface-hover); }
+  .setup-summary .toggle { margin-left: auto; }
   .setup-summary[open] .toggle { visibility: hidden; }
   .setup-fix { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin: 0; color: var(--muted); }
 
