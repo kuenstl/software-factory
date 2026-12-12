@@ -1126,8 +1126,26 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .writing-head .tally { margin-left: auto; font-variant-numeric: tabular-nums; }
 .writing-step { font-weight: 500; }
 .writing .actions { margin-top: 0.25rem; }
-.approval-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; margin-top: 0.75rem; font-weight: 500; }
+.approval-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; font-weight: 500; }
 .approval-progress[hidden] { display: none; }
+/* A finished refinement (REQ-002 AC28, ADR-0080): the conversation folds into one row above the draft,
+   and the approval bar stays at the bottom of the window, as the review page's post bar does. */
+.conversation-fold { padding: 0; }
+.conversation-fold > summary { display: flex; align-items: center; gap: 0.625rem; padding: 0.75rem 1.125rem; font-weight: 500; cursor: pointer; }
+.conversation-fold[open] > summary { border-bottom: 1px solid var(--border); }
+.conversation-fold > summary::-webkit-details-marker { display: none; }
+.conversation-fold > summary { list-style: none; }
+.conversation-fold > summary svg { flex: none; color: var(--muted); transition: transform 0.15s ease; }
+.conversation-fold[open] > summary svg { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .conversation-fold > summary svg { transition: none; } }
+.conversation-fold > .thread { padding: 1.25rem 1.125rem; }
+.approval-bar { position: sticky; bottom: 0.75rem; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1rem; padding: 0.75rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--surface); box-shadow: var(--shadow); }
+.approval-bar .field-problem, .approval-bar .approval-progress { flex: 1 0 100%; margin: 0; }
+.approval-bar .approval-progress[hidden] { display: none; }
+.approval-summary { display: flex; flex-direction: column; gap: 0.125rem; margin: 0; min-width: 0; }
+.approval-ready { color: var(--muted); font-weight: 500; }
+.approval-ready.met { color: var(--accent-text); }
+.approval-writes { color: var(--muted); font-size: var(--text-sm); }
 .approval-progress progress { flex: 1 1 8rem; max-width: 14rem; height: 0.5rem; accent-color: var(--accent); }
 .spinner { flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

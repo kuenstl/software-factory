@@ -209,12 +209,36 @@ test('Draft_WhenAnExampleIsHidden_ShouldMoveItToTheHiddenFeatureFile', async ({ 
   }
 
   // The agent wrote the examples; its turn shows them with the clause words marked (REQ-002 AC23).
+  // The finished conversation is folded above the draft (AC28): open it to read the turn.
+  await page.locator('#conversation > summary').click();
   await expect(page.locator(`${messages}.agent .proposal`).last().locator('.tok-keyword').first()).toHaveText('Given');
   await expect(page.locator('#hide-0-1')).toBeChecked();
   await expect(page.locator('details.scenarios summary')).toContainText('Hidden scenarios (2)');
   await page.locator('#hide-0-1').uncheck();
   await expect(page.locator('details.scenarios summary')).toContainText('Hidden scenarios (1)');
   await expect(page.locator('#rule-0 .example-state').nth(1)).toHaveText('Visible');
+});
+
+test('Draft_WhenTheAgentStopsAsking_ShouldFoldTheConversationAndKeepApproveInView', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/refinement/ACME-107');
+  // The conversation is one folded row with its number of turns; the draft comes first (REQ-002 AC28, ADR-0080).
+  const fold = page.locator('#conversation');
+  await expect(fold).not.toHaveAttribute('open');
+  await expect(fold.locator('summary')).toContainText(/Conversation\s*\d+ turns/);
+  await expect(page.locator(messages).first()).toBeHidden();
+  await expect(page.locator('#draft-heading')).toBeInViewport();
+  // The approval bar says whether the draft is ready and what approval writes, and stays in the window.
+  await expect(page.locator('#approval-summary')).toContainText(/\d+ of \d+ checks met/);
+  await expect(page.locator('#approval-summary')).toContainText(/Creates \d+ sub-tasks? in Jira/);
+  await expect(page.locator('#approve')).toBeInViewport();
+  await page.locator('#subtasks').scrollIntoViewIfNeeded();
+  await expect(page.locator('#approve')).toBeInViewport();
+  await page.locator('#ready').scrollIntoViewIfNeeded();
+  await expect(page.locator('#approve')).toBeInViewport();
+  // Opening the fold shows every turn.
+  await fold.locator('summary').click();
+  await expect(page.locator(messages).first()).toBeVisible();
 });
 
 test('SendBack_WhenTheDraftGoesBackWithAReason_ShouldAskForTheRulesAgainAndNameTheReason', async ({ page }) => {

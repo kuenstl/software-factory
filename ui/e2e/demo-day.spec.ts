@@ -34,6 +34,12 @@ async function acceptProposal() {
 
   await expect(messages).toHaveCount(before + (proposal ? 1 : 2));
   if (proposal) {
+    // The last examples accepted finish the chat, and the conversation folds above the draft (REQ-002 AC28).
+    const fold = page.locator('#conversation:not([open]) > summary');
+    if ((await fold.count()) > 0) {
+      await fold.click();
+    }
+
     await expect(messages.nth(before - 1).locator('.accepted-mark')).toBeVisible();
   }
 }
