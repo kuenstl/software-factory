@@ -4,7 +4,7 @@ using Reqnroll;
 namespace Acme.Thermostat.Tests.Steps;
 
 /// <summary>
-/// Reqnroll step definitions for the Software Factory's hidden scenarios (ADR-0081). The factory runs
+/// Reqnroll step definitions for the Software Factory's hidden scenarios (ADR-0082). The factory runs
 /// them as they are on the base branch; a change here changes how every run is checked. The steps
 /// come from plain-language examples, so each matches under any keyword (<c>StepDefinition</c>).
 /// </summary>

@@ -7,7 +7,7 @@ zones:
     reason: Build, package and CI settings run on every developer machine and build agent (ADR-0018).
   - paths: ["tests/**/Steps/**"]
     tier: high
-    reason: Reqnroll step definitions the hidden scenarios are checked with (ADR-0081); verification uses them as the base branch has them.
+    reason: Reqnroll step definitions the hidden scenarios are checked with (ADR-0082); verification uses them as the base branch has them.
   - paths: ["src/**/Safety/**", "src/**/*Heating*.cs"]
     tier: high
     reason: Controls the boiler; a wrong decision heats or freezes a room.

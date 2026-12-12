@@ -1,4 +1,4 @@
-# ADR-0081: Hidden scenarios run through the product repository's Reqnroll step definitions
+# ADR-0082: Hidden scenarios run through the product repository's Reqnroll step definitions
 
 - **Status:** Proposed
 - **Date:** 2026-12-12
@@ -34,7 +34,7 @@ make `Then the boost is active` check nothing.
   code) and removes what the patch added there. A patch that changes the folder is also a
   high-risk zone for the review (`factory/risk-zones.yaml`).
 - A step Reqnroll reports as undefined ("No matching step definition found") makes its scenario
-  unbound (`Unbound`, ADR-0080), with the message "No binding for the step: …". Scenarios that do
+  unbound (`Unbound`, ADR-0081), with the message "No binding for the step: …". Scenarios that do
   not build run nothing and are not unbound: without a build Reqnroll cannot tell.
 - So **steps for new behaviour are written before the run**, by a person, on the base branch:
   together with the smallest API they call (a stub that throws), so that the base commit builds
@@ -60,7 +60,7 @@ make `Then the boost is active` check nothing.
 
 - RISK-011 is addressed: a repository with Reqnroll steps verifies against its own vocabulary.
 - A ticket with new behaviour needs a small commit before approval: the steps and a stub API.
-  ADR-0080 already refuses approval while a checked scenario has an unbound step.
+  ADR-0081 already refuses approval while a checked scenario has an unbound step.
 - The runner depends on how Reqnroll's xUnit generator names tests (version 3.3.4 checked); a
   name it cannot map counts as "no result", not as passed.
 - Verification builds the product's test project once more for the hidden scenarios, as before.

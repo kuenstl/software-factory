@@ -233,7 +233,7 @@ export function ratioText(ratio: Ratio): string {
   return `${ratio.count} of ${ratio.of}`;
 }
 
-/** What a hidden scenario did on today's code, in words (REQ-002 AC22, ADR-0050, ADR-0080). */
+/** What a hidden scenario did on today's code, in words (REQ-002 AC22, ADR-0050, ADR-0081). */
 export function checkResultText(outcome: ScenarioCheckOutcome, refactoring: boolean): string {
   switch (outcome.result) {
     case 'fails':

@@ -5,7 +5,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Verification;
 
-/// <summary>REQ-013 AC5, AC8, ADR-0081: hidden scenarios run through the demo repository's own Reqnroll steps.</summary>
+/// <summary>REQ-013 AC5, AC8, ADR-0082: hidden scenarios run through the demo repository's own Reqnroll steps.</summary>
 public sealed class ReqnrollScenarioRunnerTests : IAsyncLifetime
 {
   private const string Steps = "tests/Acme.Thermostat.Tests/Steps";
