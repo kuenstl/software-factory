@@ -38,9 +38,13 @@ public sealed record TicketRowDto(string Key, string Summary, string JiraStatus,
 }
 
 /// <summary>A ticket as Jira describes it. Its text is untrusted: clients show it as text only (QUAL-004).</summary>
-public sealed record TicketDto(string Key, string Summary, string Description, IReadOnlyList<string> AcceptanceCriteria, string JiraStatus, string IssueType = "")
+/// <param name="Url">The issue's page in Jira or on GitHub (REQ-002 AC28); <c>null</c> in demo mode and before the issue exists.</param>
+public sealed record TicketDto(string Key, string Summary, string Description, IReadOnlyList<string> AcceptanceCriteria, string JiraStatus, string IssueType = "", string? Url = null)
 {
-  public static TicketDto From(Ticket ticket) => new(ticket.Key, ticket.Summary, ticket.Description, ticket.AcceptanceCriteria, ticket.Status, ticket.IssueType);
+  public static TicketDto From(Ticket ticket) => From(ticket, IssueLinks.None);
+
+  public static TicketDto From(Ticket ticket, IssueLinks links) =>
+    new(ticket.Key, ticket.Summary, ticket.Description, ticket.AcceptanceCriteria, ticket.Status, ticket.IssueType, links.For(ticket.Key)?.AbsoluteUri);
 }
 
 /// <summary>The refinement page: the ticket and its latest refinement, if one was started.</summary>

@@ -11,6 +11,7 @@
   import Sentence from '#lib/components/Sentence.svelte';
   import TicketText from '#lib/components/TicketText.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import IssueKey from '#lib/components/IssueKey.svelte';
   import { checkResultText, refinementLabel, researchNote, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
   import { type Choice, type RoundPick, askedQuestions, nextUnanswered, questionState, roundAnswer as numberedAnswer, roundPicks, tabFor } from '#lib/round.ts';
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
@@ -686,7 +687,7 @@
     <header class="page-head">
       <div class="page-title">
         {#if ticket.key !== ''}
-          <h1>Refine <span class="mono">{ticket.key}</span></h1>
+          <h1>Refine <IssueKey key={ticket.key} url={ticket.url} {tracker} /></h1>
         {:else}
           <h1>New feature</h1>
         {/if}
@@ -946,17 +947,21 @@
         </div>
 
         {#if approved}
-          <p class="notice">
+          <div class="notice approved-notice" id="approved-notice">
             <Icon name="check" />
             {#if refinement.newFeature}
               <span
-                ><strong>Written to {tracker}:</strong> the new issue <a class="mono" href="{base()}/refinement/{encodeURIComponent(refinement.ticketKey)}">{refinement.ticketKey}</a>, the spec as
-                a comment on it and one {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span
+                ><strong>Written to {tracker}:</strong> the new issue <IssueKey key={refinement.ticketKey} url={ticket.url} {tracker} />, the spec as a comment on it and one
+                {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span
               >
             {:else}
-              <span><strong>Written to {tracker}:</strong> the spec as a comment on {refinement.ticketKey} and one {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span>
+              <span
+                ><strong>Written to {tracker}:</strong> the spec as a comment on <IssueKey key={refinement.ticketKey} url={ticket.url} {tracker} /> and one {subTaskWord(tracker)} per rule.
+                The hidden scenarios stay in the orchestrator.</span
+              >
             {/if}
-          </p>
+            <a class="button primary next-step" id="plan-it" href="{base()}/plan/{encodeURIComponent(refinement.ticketKey)}">Plan it</a>
+          </div>
         {:else}
           <ul class="ready panel" aria-label="Definition of Ready" id="ready">
             {#each refinement.definitionOfReady as check (check.label)}

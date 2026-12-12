@@ -54,6 +54,12 @@ public sealed partial class JiraClient(HttpClient http, JiraOptions options) : I
     return $"signed in as {user.DisplayName ?? user.Name ?? "an unnamed user"}" + (user.Name is { } name && user.DisplayName is not null ? $" ({name})" : "");
   }
 
+  /// <summary>
+  /// The issue's page in Jira's web UI, <c>&lt;base URL&gt;/browse/&lt;key&gt;</c> (REQ-002 AC28, docs/api-notes/jira.md).
+  /// </summary>
+  /// <param name="baseUri">Jira's base URL with a trailing slash (<see cref="Http.ConnectorOptions.BaseUri"/>).</param>
+  public static Uri BrowseUrl(Uri baseUri, string key) => new(baseUri, "browse/" + Uri.EscapeDataString(key));
+
   public async Task<Issue?> GetIssueAsync(string key, CancellationToken ct = default)
   {
     var path = $"rest/api/2/issue/{RestCalls.Segment(key)}?fields={Fields}";

@@ -68,6 +68,7 @@ is `Factory:IssueRepository` (empty: `Factory:Repository`).
 | `AddCommentAsync` | `POST /repos/{o}/{r}/issues/{n}/comments` `{body}` → 201 | 404 → `KeyNotFoundException`. |
 | `CreateSubTaskAsync` | `GET /repos/{o}/{r}/issues/{parent}` for its `id`, then `POST /repos/{o}/{r}/issues` `{title, body, parent_issue_id}` → 201 | `parent_issue_id`: "The ID of the parent issue to attach this issue to", the `id`, not the number. |
 | `CreateIssueAsync` | `POST /repos/{o}/{r}/issues` `{title, body}` → 201 | Only for this tracker's own `owner/name`. |
+| `WebUrl` (REQ-002 AC28) | no call: `<GitUrl>/{o}/{r}/issues/{n}`, the form of an issue's `html_url` in the REST examples (`https://github.com/octocat/Hello-World/issues/1347`) | Built, not read, so a link needs no request. **UNVERIFIED** for an Enterprise Server with a path prefix. |
 
 Gaps:
 - **UNVERIFIED:** `parent_issue_url` is documented only as `string<uri>`; the parent's number is read

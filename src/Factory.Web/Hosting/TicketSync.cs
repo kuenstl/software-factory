@@ -88,6 +88,7 @@ public sealed class TicketSync(
   private async Task<int> SyncOnceAsync(string actor, bool auditUnchanged, CancellationToken ct)
   {
     var projectKey = options.Value.TrackerProject;
+    var listedAt = time.GetUtcNow();
     var issues = await jira.ListIssuesAsync(projectKey, ct);
     await using var db = await contexts.CreateDbContextAsync(ct);
     var existing = await db.Tickets.ToDictionaryAsync(t => t.Key, ct);
@@ -118,8 +119,10 @@ public sealed class TicketSync(
 
     // A demo ticket left in the database before ADR-0064, another tracker's or a deleted issue:
     // the tracker cannot take a comment or a sub-task for it, so it leaves the list (REQ-039 AC12).
+    // A snapshot written after the list was read, the issue a new feature's approval just created,
+    // stays: the list could not name it yet (REQ-002 AC28).
     var listed = tickets.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
-    var gone = existing.Values.Where(t => !listed.Contains(t.Key)).ToList();
+    var gone = existing.Values.Where(t => !listed.Contains(t.Key) && t.SyncedAt <= listedAt).ToList();
     db.Tickets.RemoveRange(gone);
     changed += gone.Count;
     if (changed > 0)
