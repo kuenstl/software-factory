@@ -274,6 +274,9 @@ Quiet, compact, directional: every button ends in a small chevron that nudges 2p
 - **Notice:** a Lucide info icon in green plus Slate text with a bold Ink lead-in ("Not built yet: ..."), used for features planned for a later milestone.
 - **Empty state:** a green check icon and one plain sentence ("Nothing needs you right now.").
 
+### Disclosure
+Every part that folds is a native `<details>`; its summary starts with a 16px Lucide chevron-right in Slate that turns down (90°, 150ms ease-out, none with reduced motion) when open. The browser's triangle never shows. A summary that is a list or panel row is at least 40px tall with Row Hover on hover. A panel that folds ("Research findings", "Hidden scenarios") makes its summary the panel's full-width head at 600 with a Hairline under it when open. A compact summary with a Slate text toggle ("Details", "Files", "Show checks") puts the chevron after the word, never underlined.
+
 ### Navigation
 - **Style:** vertical list in the sidebar, items 38px tall, 8px radius, 16px/500 Slate labels with an 18px Lucide icon or a stage chip, count pill at the right.
 - **Hover:** a 5% ink tint and Ink label.
