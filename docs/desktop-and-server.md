@@ -211,7 +211,8 @@ project in `settings.json` in the data folder (`setup save` writes it), `appsett
 A setup that would half work stops the start, naming every problem: laptop hosting,
 environment secrets, neither the Copilot nor the Claude executor (`"Claude": { "Enabled": true }` works in place of Copilot, ADR-0039), or the build-agent executor on a desktop backend
 (ADR-0033). The health page shows whether the tickets were synced from Jira at start,
-and if not, why.
+and if not, why. While the backend runs it syncs them again every minute (`Factory:TicketSyncInterval`,
+ADR-0077), so a new issue shows up without a restart.
 
 ## Prerequisites on a dev PC, by role
 
