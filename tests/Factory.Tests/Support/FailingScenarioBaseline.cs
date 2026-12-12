@@ -11,8 +11,15 @@ namespace Factory.Tests.Support;
 /// </summary>
 public sealed class FailingScenarioBaseline : IScenarioBaseline
 {
-  public Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, IReadOnlyList<FeatureFile> scenarios, string directory, CancellationToken ct = default) =>
-    Task.FromResult<IReadOnlyList<ScenarioOutcome>>(scenarios.Select(s => new ScenarioOutcome(s.FileName, s.FileName, Passed: false, "fails today")).ToList());
+  public Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, AcceptanceSuite scenarios, string directory, CancellationToken ct = default) =>
+    Task.FromResult<IReadOnlyList<ScenarioOutcome>>(scenarios.Features.Select(s => new ScenarioOutcome(s.FileName, s.FileName, Passed: false, "fails today")).ToList());
+}
+
+/// <summary>The check against today's code where no hidden scenario ran, e.g. a test project that did not build (REQ-qj87 AC7).</summary>
+public sealed class NotRunScenarioBaseline : IScenarioBaseline
+{
+  public Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, AcceptanceSuite scenarios, string directory, CancellationToken ct = default) =>
+    Task.FromResult<IReadOnlyList<ScenarioOutcome>>(scenarios.Features.Select(s => new ScenarioOutcome(s.FileName, s.FileName, Passed: false, "the test project did not build", Ran: false)).ToList());
 }
 
 /// <summary>Approval as a person does it: check a draft with hidden scenarios against today's code, then approve (ADR-k99k).</summary>

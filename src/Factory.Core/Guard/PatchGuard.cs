@@ -26,7 +26,11 @@ public sealed record GuardResult(IReadOnlyList<GuardFinding> Findings)
 /// </summary>
 public static partial class PatchGuard
 {
-  public static GuardResult Check(string patch, RunTypeConfig runType)
+  /// <param name="acceptancePaths">
+  /// The paths that grade the run (REQ-qj87 AC9): files, or folders ending in <c>/</c>. A patch that changes one is
+  /// rejected, as the agent must not grade itself.
+  /// </param>
+  public static GuardResult Check(string patch, RunTypeConfig runType, IReadOnlyCollection<string>? acceptancePaths = null)
   {
     var findings = new List<GuardFinding>();
     var diff = UnifiedDiff.Read(patch);
@@ -42,6 +46,11 @@ public static partial class PatchGuard
         if (ProtectedPaths.Hit(path, runType.ProtectedPaths) is { } hit)
         {
           findings.Add(new(GuardSeverity.Reject, $"changes {path}, which is under the protected path {hit}"));
+        }
+
+        if (acceptancePaths?.FirstOrDefault(a => a.EndsWith('/') ? path.StartsWith(a, StringComparison.Ordinal) : path == a) is { } graded)
+        {
+          findings.Add(new(GuardSeverity.Reject, $"changes {path}, which grades the run ({graded}); the factory writes it (REQ-qj87)"));
         }
 
         if (ProtectedPaths.IsGitMetadata(path))

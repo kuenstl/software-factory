@@ -56,6 +56,12 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
         b.ToJson();
         b.OwnsMany(c => c.Outcomes);
       });
+      refinement.OwnsOne(r => r.AcceptanceSteps, b =>
+      {
+        b.ToJson();
+        b.OwnsMany(a => a.Files);
+        b.OwnsMany(a => a.Unwritten);
+      });
       refinement.OwnsOne(r => r.Answers, b =>
       {
         b.ToJson();

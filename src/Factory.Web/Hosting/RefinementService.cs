@@ -6,6 +6,7 @@ using Factory.Core.Outbound;
 using Factory.Core.Ports;
 using Factory.Core.Refinement;
 using Factory.Core.Verification;
+using Factory.Executors.Verification;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -43,6 +44,7 @@ public sealed class RefinementService(
   IOptions<FactoryOptions> options,
   ISourceMirror mirror,
   IScenarioBaseline baseline,
+  IStepWriter stepWriter,
   IHostEnvironment environment,
   ILogger<RefinementService> logger,
   IGitHubIssues? github = null,
@@ -499,30 +501,33 @@ public sealed class RefinementService(
 
   /// <summary>
   /// Runs the draft's hidden scenarios on a clean checkout of the mirror's head and stores the outcomes
-  /// (REQ-002 AC22, ADR-0050). Takes as long as a <c>dotnet test</c> of the repository.
+  /// (REQ-002 AC22, ADR-0050). Takes as long as a <c>dotnet test</c> of the repository. First the step writer writes
+  /// the step definitions they still need, unless some were written for the current hidden scenarios, or always with
+  /// <paramref name="writeStepsAgain"/> (REQ-qj87 AC1, ADR-phw6).
   /// </summary>
-  public async Task<Refinement> CheckScenariosAsync(int id, string user, CancellationToken ct = default)
+  public async Task<Refinement> CheckScenariosAsync(int id, string user, CancellationToken ct = default, bool writeStepsAgain = false)
   {
-    List<FeatureFile> hidden;
+    Refinement draft;
     await using (var db = await contexts.CreateDbContextAsync(ct))
     {
-      var draft = await RequireAsync(db, id, ct);
+      draft = await RequireAsync(db, id, ct);
       if (draft.State != RefinementState.Drafted || draft.HiddenScenarios.Count == 0)
       {
         throw new RefinementRefusedException("Only a draft with hidden scenarios can be checked against today's code.");
       }
-
-      hidden = draft.HiddenScenarios;
     }
 
+    var hidden = draft.HiddenScenarios;
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
+    var written = !writeStepsAgain && AcceptanceSuites.Current(draft) is { } stored ? stored : await WriteStepsAsync(draft, source.Path, ct);
+    draft.AcceptanceSteps = written;
     var directory = Path.Combine(Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath), "scenario-checks", $"refinement-{id}");
     if (Directory.Exists(directory))
     {
       Directory.Delete(directory, recursive: true);
     }
 
-    var outcomes = await baseline.RunAsync(source.Path, source.Commit, hidden, directory, ct);
+    var outcomes = await baseline.RunAsync(source.Path, source.Commit, AcceptanceSuites.For(draft), directory, ct);
 
     await using var save = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(save, id, ct);
@@ -531,17 +536,75 @@ public sealed class RefinementService(
       throw new RefinementRefusedException("The draft changed during the check; check again.");
     }
 
+    var rewritten = refinement.AcceptanceSteps?.At != written.At;
+    refinement.AcceptanceSteps = written;
+    refinement.Spec = RefinementDraft.WithCodeSeam(refinement.Spec, written.Seam);
     refinement.ScenarioCheck = new ScenarioCheck
     {
       Commit = source.Commit,
       At = time.GetUtcNow(),
       ScenariosHash = ScenarioChecks.Hash(hidden),
-      Outcomes = outcomes.Select(o => new ScenarioCheckOutcome { Feature = o.Feature, Scenario = o.Scenario, Passed = o.Passed, Ran = o.Ran, Unbound = o.Unbound, Message = o.Message }).ToList(),
+      Outcomes = outcomes.Select(o => new ScenarioCheckOutcome { Feature = o.Feature, Scenario = o.Scenario, Passed = o.Passed, Ran = o.Ran, Unbound = o.Unbound, NeedsSeam = o.NeedsSeam, Message = o.Message }).ToList(),
     };
     await save.SaveChangesAsync(ct);
+    if (rewritten)
+    {
+      var files = written.Files.Count == 0 ? "no step definitions" : string.Join(", ", written.Files.Select(f => f.Path));
+      await audit.RecordAsync(user, "refinement.steps", Subject(refinement), $"refinement {refinement.Id}: {files}; code seam: {(written.Seam.Count == 0 ? "none" : string.Join("; ", written.Seam))}", ct);
+    }
+
     var passing = outcomes.Count(o => o.Ran && o.Passed);
     await audit.RecordAsync(user, "refinement.scenario-check", Subject(refinement), $"refinement {refinement.Id}: {passing} of {outcomes.Count} hidden scenarios pass on {source.Commit}", ct);
     return refinement;
+  }
+
+  /// <summary>
+  /// Asks the step writer for the steps the hidden scenarios still need and puts them where they go: the repository's
+  /// Reqnroll project, or the factory's own, generated when there is none (REQ-qj87 AC2, ADR-phw6).
+  /// </summary>
+  private async Task<AcceptanceSteps> WriteStepsAsync(Refinement draft, string repository, CancellationToken ct)
+  {
+    var scenarios = options.Value.Scenarios;
+    var layout = AcceptanceLayout.For(
+      scenarios,
+      AcceptanceSuiteWriter.ReferencesReqnroll(repository, scenarios.Project),
+      AcceptanceSuiteWriter.ReferencesReqnroll(repository, scenarios.FactoryProject),
+      draft.TicketKey.Length > 0 ? draft.TicketKey : $"Refinement{draft.Id}");
+    var instructions = Path.Combine(config.Directory, "refinement", "steps.md");
+    var prompt = new StepPrompt(File.Exists(instructions) ? await File.ReadAllTextAsync(instructions, ct) : "", repository, draft.HiddenScenarios, draft.VisibleScenarios, layout);
+    var proposal = await stepWriter.WriteAsync(prompt, ct);
+
+    var files = new List<GeneratedFile>();
+    var unwritten = proposal.Unwritten.ToList();
+    if (proposal.Steps.Trim().Length > 0)
+    {
+      files.Add(new GeneratedFile { Path = layout.StepsFile, Content = proposal.Steps.ReplaceLineEndings("\n") });
+    }
+
+    if (layout.GenerateProject)
+    {
+      if (proposal.ProductProject is { Length: > 0 } product)
+      {
+        var framework = AcceptanceSuiteWriter.TargetFrameworkOf(repository, product) ?? proposal.TargetFramework ?? "net10.0";
+        files.Add(new GeneratedFile { Path = layout.ProjectFile, Content = AcceptanceSuiteWriter.ProjectFile(AcceptanceSuiteWriter.Relative(layout.Project, product), framework) });
+      }
+      else
+      {
+        unwritten.Add(new UnwrittenStep { Step = "(the test project)", Reason = $"The step writer named no product project for {layout.ProjectFile} to reference." });
+      }
+    }
+
+    return new AcceptanceSteps
+    {
+      ScenariosHash = ScenarioChecks.Hash(draft.HiddenScenarios),
+      At = time.GetUtcNow(),
+      Project = layout.Project,
+      Steps = layout.Steps,
+      ProjectGenerated = layout.GenerateProject,
+      Files = files,
+      Seam = proposal.Seam.ToList(),
+      Unwritten = unwritten,
+    };
   }
 
   /// <summary>Why a draft without a reason is not sent back.</summary>
@@ -677,6 +740,9 @@ public sealed class RefinementService(
     {
       throw new RefinementRefusedException("The Definition of Ready is not met: " + string.Join(", ", missing) + ".");
     }
+
+    // An edit of the spec after the check must not drop the code seam the hidden steps call (REQ-qj87 AC4).
+    refinement.Spec = RefinementDraft.WithCodeSeam(refinement.Spec, AcceptanceSuites.Current(refinement)?.Seam ?? []);
 
     if (refinement.NewFeature && refinement.TicketKey.Length == 0)
     {

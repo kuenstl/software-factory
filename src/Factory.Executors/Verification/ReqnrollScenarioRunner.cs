@@ -27,16 +27,26 @@ public sealed partial class ReqnrollScenarioRunner(ReqnrollScenarios repository,
   /// <summary>Where the repository keeps its step definitions.</summary>
   public ReqnrollScenarios Repository => repository;
 
-  public async Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, IReadOnlyList<FeatureFile> scenarios, CancellationToken ct = default)
+  /// <summary>Runs hidden features through the repository's step definitions alone.</summary>
+  public Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, IReadOnlyList<FeatureFile> scenarios, CancellationToken ct = default) =>
+    RunAsync(checkout, AcceptanceSuite.Of(scenarios), ct);
+
+  /// <summary>
+  /// Runs the suite: in its own project (the factory's, REQ-qj87) or the configured one, with the step folder put back to
+  /// <c>HEAD</c> and then the suite's generated files written over the checkout (ADR-phw6).
+  /// </summary>
+  public async Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, AcceptanceSuite suite, CancellationToken ct = default)
   {
-    var features = scenarios.Select((f, i) => new HiddenFeature(f, $"F{i + 1:000}", StepBindingScenarioRunner.ParseGherkin(f.Content))).ToList();
+    var features = suite.Features.Select((f, i) => new HiddenFeature(f, $"F{i + 1:000}", StepBindingScenarioRunner.ParseGherkin(f.Content))).ToList();
     if (features.All(f => f.Scenarios.Count == 0))
     {
       return [];
     }
 
-    await RestoreStepsAsync(checkout, ct);
-    var project = Path.Combine(checkout, repository.Project);
+    var projectFolder = suite.Project ?? repository.Project;
+    await RestoreStepsAsync(checkout, suite.Steps ?? (suite.Project is null ? repository.Steps : $"{suite.Project}/Steps"), ct);
+    await AcceptanceSuiteWriter.WriteAsync(checkout, suite.Files, ct);
+    var project = Path.Combine(checkout, projectFolder);
     var hidden = Path.Combine(project, Folder);
     if (Directory.Exists(hidden))
     {
@@ -52,15 +62,19 @@ public sealed partial class ReqnrollScenarioRunner(ReqnrollScenarios repository,
     var results = Path.Combine(checkout, ".factory-hidden-results");
     var run = await ProcessRunner.RunAsync(
       checkout, "dotnet",
-      ["test", repository.Project, "--filter", $"Category={Tag}", "--logger", "trx;LogFileName=hidden.trx", "--results-directory", results],
+      ["test", projectFolder, "--filter", $"Category={Tag}", "--logger", "trx;LogFileName=hidden.trx", "--results-directory", results],
       timeout, ct);
 
     var trx = Path.Combine(results, "hidden.trx");
     if (!File.Exists(trx))
     {
-      // Without a build Reqnroll cannot tell which steps are defined: nothing ran, nothing is known unbound.
-      var reason = "the hidden scenarios did not build: " + LastLines(run.Output, 3);
-      return features.SelectMany(f => f.Scenarios.Select(s => new ScenarioOutcome(f.File.FileName, s.Title, false, reason, Ran: false))).ToList();
+      // Without a build Reqnroll cannot tell which steps are defined: nothing ran, nothing is known unbound. A build that
+      // failed only for want of the code seam fails today, as new behaviour does (REQ-qj87 AC6).
+      var seam = AcceptanceSuiteWriter.OnlySeamMissing(run.Output, suite.SeamMembers ?? []);
+      var reason = seam
+        ? "needs the code seam: " + string.Join(", ", suite.SeamMembers!)
+        : "the hidden scenarios did not build: " + LastLines(run.Output, 3);
+      return features.SelectMany(f => f.Scenarios.Select(s => new ScenarioOutcome(f.File.FileName, s.Title, false, reason, Ran: false, NeedsSeam: seam))).ToList();
     }
 
     return Outcomes(trx, features);
@@ -77,18 +91,18 @@ public sealed partial class ReqnrollScenarioRunner(ReqnrollScenarios repository,
   }
 
   /// <summary>Puts the step definitions back as they are at <c>HEAD</c>; what the patch added there goes.</summary>
-  private async Task RestoreStepsAsync(string checkout, CancellationToken ct)
+  private static async Task RestoreStepsAsync(string checkout, string stepsFolder, CancellationToken ct)
   {
-    var steps = Path.Combine(checkout, repository.Steps);
+    var steps = Path.Combine(checkout, stepsFolder);
     if (Directory.Exists(steps))
     {
       Directory.Delete(steps, recursive: true);
     }
 
-    var tracked = await ProcessRunner.GitAsync(checkout, ct, "ls-tree", "--name-only", "HEAD", "--", repository.Steps.Replace('\\', '/').TrimEnd('/'));
+    var tracked = await ProcessRunner.GitAsync(checkout, ct, "ls-tree", "--name-only", "HEAD", "--", stepsFolder.Replace('\\', '/').TrimEnd('/'));
     if (tracked.Trim().Length > 0)
     {
-      await ProcessRunner.GitAsync(checkout, ct, "checkout", "--quiet", "HEAD", "--", repository.Steps);
+      await ProcessRunner.GitAsync(checkout, ct, "checkout", "--quiet", "HEAD", "--", stepsFolder);
     }
   }
 

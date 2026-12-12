@@ -6,6 +6,7 @@ using Factory.Core.Execution;
 using Factory.Executors.Fake;
 using Factory.Tests.Support;
 using Factory.Web.Api;
+using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
@@ -30,6 +31,20 @@ public sealed class DemoModeSteps(DemoContext demo)
 
   [Given("the factory runs in demo mode with the real check against today's code")]
   public void GivenDemoModeWithTheRealCheck() => demo.App = new DemoApp { RealScenarioCheck = true };
+
+  [Given("the factory runs in demo mode with the real check against today's code and without a Reqnroll project")]
+  public void GivenDemoModeWithoutAReqnrollProject() => demo.App = new DemoApp
+  {
+    RealScenarioCheck = true,
+    // REQ-qj87 AC2: the configured project does not exist, so the factory generates its own.
+    Settings = { ["Factory:Scenarios:Project"] = "tests/NoSuchProject", ["Factory:Scenarios:Steps"] = "tests/NoSuchProject/Steps" },
+  };
+
+  [Given("the factory runs in demo mode where no hidden scenario runs on today's code")]
+  public void GivenDemoModeWhereNothingRuns() => demo.App = new DemoApp
+  {
+    ExtraServices = services => services.AddSingleton<Core.Verification.IScenarioBaseline, NotRunScenarioBaseline>(),
+  };
 
   [Given("the factory runs in demo mode with a broken factory configuration")]
   public void GivenDemoModeWithABrokenConfiguration()

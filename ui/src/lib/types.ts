@@ -389,6 +389,29 @@ export interface Refinement {
   why: string;
   /** What the agent found in the code before its first question, and again for the rules (REQ-002 AC25, ADR-0073). */
   codeResearch: CodeResearch;
+  /** The step definitions the check wrote for the scenarios; approving the draft approves them (REQ-qj87 AC5). */
+  acceptanceSteps: AcceptanceSteps | null;
+}
+
+/** Step definitions the factory wrote, and the code they call that does not exist yet (REQ-qj87, ADR-phw6). */
+export interface AcceptanceSteps {
+  at: string;
+  /** False when the hidden scenarios changed since: the next check writes them again. */
+  current: boolean;
+  /** The test project they run in. */
+  project: string;
+  /** The factory generates that project; its file is among `files`. */
+  projectGenerated: boolean;
+  /** `fileName` is the repository-relative path. */
+  files: FeatureFile[];
+  /** Signatures the agent adds; also in the spec's "Code seam" section. */
+  seam: string[];
+  unwritten: UnwrittenStep[];
+}
+
+export interface UnwrittenStep {
+  step: string;
+  reason: string;
 }
 
 /** What the code already does for the ticket and, roughly, what is to change (REQ-002 AC25, ADR-0073). */
@@ -413,8 +436,11 @@ export interface ScenarioCheck {
 export interface ScenarioCheckOutcome {
   feature: string;
   scenario: string;
-  /** unbound: a step has no binding (blocks approval, ADR-0081); not-run: the scenarios did not build or gave no result. */
-  result: 'fails' | 'unbound' | 'not-run' | 'passes';
+  /**
+   * unbound: a step has no binding (blocks approval, ADR-0081); needs-seam: does not build only for want of the code
+   * seam (REQ-qj87 AC6); not-run: the scenarios did not build or gave no result.
+   */
+  result: 'fails' | 'unbound' | 'needs-seam' | 'not-run' | 'passes';
   message: string;
 }
 

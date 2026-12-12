@@ -24,10 +24,10 @@ public sealed class GitHubClient(HttpClient http, GitHubOptions options, IGitPus
       .ToList();
   }
 
-  public async Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, CancellationToken ct = default)
+  public async Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, FilesCommit? files = null, CancellationToken ct = default)
   {
     var token = await secrets.GetSecretAsync(options.TokenSecret, ct);
-    var commit = await git.PushAsync(CloneUrl(repo), token, branch, baseBranch, baseCommit, patch, commitMessage, ct);
+    var commit = await git.PushAsync(CloneUrl(repo), token, branch, baseBranch, baseCommit, patch, commitMessage, ct, files);
     return new Branch(branch, commit);
   }
 

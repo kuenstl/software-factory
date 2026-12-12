@@ -471,4 +471,22 @@ public sealed class NightRunnerTests
   {
     Assert.Null(NightRunner.FailToPassProblem(FailToPass([Outcome("empty week", false)], [], applied: false)));
   }
+
+  [Fact]
+  public void NothingRanProblem_WhenNoHiddenScenarioRan_ShouldFailForMissingTests()
+  {
+    // REQ-qj87 AC11: unbound steps must not read as a success.
+    var problem = NightRunner.NothingRanProblem(1, FailToPass([], [Outcome("weekday", false, ran: false)]));
+
+    Assert.Equal(FailureCategory.MissingTests, problem?.Category);
+    Assert.StartsWith("No hidden scenario ran with the patch (No binding for the step", problem?.Reason, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void NothingRanProblem_WhenOneScenarioRan_ShouldFindNone() =>
+    Assert.Null(NightRunner.NothingRanProblem(1, FailToPass([], [Outcome("weekday", false, ran: false), Outcome("weekend", true)])));
+
+  [Fact]
+  public void NothingRanProblem_WhenTheRunHasNoHiddenScenarios_ShouldFindNone() =>
+    Assert.Null(NightRunner.NothingRanProblem(0, FailToPass([], [])));
 }

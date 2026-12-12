@@ -44,6 +44,12 @@ public class Refinement
   public ScenarioCheck? ScenarioCheck { get; set; }
 
   /// <summary>
+  /// The step definitions the factory wrote for the hidden scenarios, and the code seam they call (REQ-qj87, ADR-phw6);
+  /// <c>null</c> until the first check against today's code.
+  /// </summary>
+  public AcceptanceSteps? AcceptanceSteps { get; set; }
+
+  /// <summary>
   /// Repository paths of the former plan step. Only older refinements have them; since
   /// ADR-0048 the Plan station's tasks name the files.
   /// </summary>
@@ -174,6 +180,53 @@ public class ScenarioCheck
   public List<ScenarioCheckOutcome> Outcomes { get; set; } = [];
 }
 
+/// <summary>
+/// Step definitions the factory wrote for a draft's hidden scenarios (REQ-qj87, ADR-phw6). They grade the run as
+/// written and go into the pull request with the feature files.
+/// </summary>
+public class AcceptanceSteps
+{
+  /// <summary>Of the hidden scenarios they were written for; written for other scenarios they are written again.</summary>
+  public string ScenariosHash { get; set; } = "";
+
+  public DateTimeOffset At { get; set; }
+
+  /// <summary>Repository-relative folder of the Reqnroll test project the hidden features run in.</summary>
+  public string Project { get; set; } = "";
+
+  /// <summary>Its folder of step definitions; verification puts it back to the base commit before the generated ones go in.</summary>
+  public string Steps { get; set; } = "";
+
+  /// <summary>True when <see cref="Files"/> holds the factory's generated project file, for a repository without Reqnroll.</summary>
+  public bool ProjectGenerated { get; set; }
+
+  /// <summary>The step definitions, and the project file when <see cref="ProjectGenerated"/>; paths are repository-relative.</summary>
+  public List<GeneratedFile> Files { get; set; } = [];
+
+  /// <summary>Signatures of the new code the steps call, e.g. <c>Thermostat.Boost(TimeOnly at)</c>: the code seam.</summary>
+  public List<string> Seam { get; set; } = [];
+
+  /// <summary>Steps the writer could not write a definition for, with its reason.</summary>
+  public List<UnwrittenStep> Unwritten { get; set; } = [];
+}
+
+/// <summary>A file the factory wrote for the repository (REQ-qj87).</summary>
+public class GeneratedFile
+{
+  /// <summary>Repository-relative path with forward slashes.</summary>
+  public string Path { get; set; } = "";
+
+  public string Content { get; set; } = "";
+}
+
+/// <summary>A hidden step the step writer could not define, and why (REQ-qj87 AC5).</summary>
+public class UnwrittenStep
+{
+  public string Step { get; set; } = "";
+
+  public string Reason { get; set; } = "";
+}
+
 /// <summary>One hidden scenario on today's code.</summary>
 public class ScenarioCheckOutcome
 {
@@ -188,6 +241,9 @@ public class ScenarioCheckOutcome
 
   /// <summary>True when a step has no binding: the scenario can never check anything (ADR-0081).</summary>
   public bool Unbound { get; set; }
+
+  /// <summary>True when the scenarios did not build only because code the seam names is missing (REQ-qj87 AC6).</summary>
+  public bool NeedsSeam { get; set; }
 
   public string Message { get; set; } = "";
 }

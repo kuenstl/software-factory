@@ -1,8 +1,10 @@
 using System.Net.Http.Json;
+using Factory.Connectors.Fakes;
 using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Outbound;
 using Factory.Core.Ports;
+using Factory.Core.Refinement;
 using Factory.Core.Runs;
 using Factory.Core.Verification;
 using Factory.Executors.Fake;
@@ -27,6 +29,7 @@ public sealed class DemoNightSteps(DemoContext demo)
   private PlanOutcome? _outcome;
   private readonly List<int> _planned = [];
   private int? _from;
+  private FilesCommit? _acceptance;
 
   private IServiceProvider Services => demo.RequireApp().Services;
 
@@ -226,6 +229,28 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Equal(RunStatus.Rejected, run.Status);
     Assert.Contains(run.Result!.GuardFindings, f => f.StartsWith("reject:") && f.Contains(reason));
   }
+
+  [Then(@"^the branch (factory/[\w-]+) has a second commit ""(.+)""$")]
+  public void ThenTheBranchHasASecondCommit(string branch, string message)
+  {
+    _acceptance = Assert.IsType<FilesCommit>(Assert.IsType<InMemoryBitbucket>(Bitbucket).FilesOf(branch));
+    Assert.Equal(message, _acceptance.Message);
+  }
+
+  [Then(@"^that commit adds the visible and the hidden feature files of (ACME-\d+) under ([\w./-]+)$")]
+  public async Task ThenThatCommitAddsTheFeatures(string key, string folder)
+  {
+    var refinement = await Services.GetRequiredService<RefinementService>().FindAsync(key);
+    var features = _acceptance!.Files.Where(f => f.Path.EndsWith(".feature", StringComparison.Ordinal)).ToList();
+    Assert.Equal(refinement!.VisibleScenarios.Count + refinement.HiddenScenarios.Count, features.Count);
+    Assert.All(features, f => Assert.StartsWith(folder + "/", f.Path, StringComparison.Ordinal));
+    Assert.All(refinement.HiddenScenarios, h => Assert.Contains(features, f => f.Content == h.Content));
+    Assert.DoesNotContain(features, f => f.Content.Contains("@factory-hidden", StringComparison.Ordinal));
+  }
+
+  [Then("the pull request description says what the acceptance commit adds")]
+  public async Task ThenTheDescriptionSaysWhatTheCommitAdds() =>
+    Assert.Contains($"- Acceptance scenarios: {AcceptanceSuites.Describe(_acceptance!)}", Assert.Single(await Bitbucket.ListPullRequestsAsync(Repo)).Description, StringComparison.Ordinal);
 
   [Then(@"^Bitbucket has the branch (factory/[\w-]+)$")]
   public async Task ThenBitbucketHasTheBranch(string branch) =>

@@ -310,10 +310,39 @@ test('ScenarioCheck_WhenAStepHasNoBinding_ShouldNameTheStepAndSayWhatToDo', asyn
   const check = page.locator('#scenario-check');
   await expect(check).toContainText('checks nothing yet: a step has no binding');
   await expect(check).toContainText('No binding for the step: Boost is pressed at 18:00');
-  await expect(page.locator('#unbound-help')).toContainText('Add the step definition');
+  await expect(page.locator('#unbound-help')).toContainText('Write again');
   await expect(page.locator('#unbound-help')).toContainText('Show the example');
   await expect(page.locator('#approval-summary')).toContainText('Not yet: Every hidden scenario step has a binding');
   await expect(page.locator('#approval-goto')).toHaveAttribute('href', '#scenario-check');
+});
+
+test('ScenarioCheck_WhenTheFactoryWroteSteps_ShouldShowThemWithTheSeamAndWriteAgain', async ({ page }) => {
+  // REQ-qj87 AC5: the demo's bindings know every step of ACME-107, so the factory writes none; Write again asks once more.
+  await draftThroughTheApi(page);
+  await page.goto('/refinement/ACME-107');
+  await page.locator('#check-scenarios').click();
+  await expect(page.locator('#generated-steps')).toContainText('bind every step', { timeout: 120_000 });
+  const rewrite = page.waitForResponse((r) => r.url().endsWith('/steps/rewrite') && r.request().method() === 'POST');
+  await page.locator('#write-steps-again').click();
+  expect((await rewrite).ok()).toBe(true);
+
+  // Steps for a new phrase, as the step writer gives them, are changed into the page's view.
+  await page.route('**/api/refinements/ACME-107', async (route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    view.refinement.acceptanceSteps = {
+      ...view.refinement.acceptanceSteps,
+      seam: ['void Thermostat.PressBoost(TimeOnly at)'],
+      files: [{ fileName: 'tests/Acme.Thermostat.Tests/Steps/Generated/ACME107Steps.cs', content: '[Binding]\npublic sealed class ACME107Steps { }\n' }],
+    };
+    await route.fulfill({ response, json: view });
+  });
+  await page.reload();
+  const steps = page.locator('#generated-steps');
+  await expect(steps).toContainText('void Thermostat.PressBoost(TimeOnly at)');
+  await steps.locator('summary').click();
+  await expect(steps).toContainText('tests/Acme.Thermostat.Tests/Steps/Generated/ACME107Steps.cs');
+  await expect(steps).toContainText('public sealed class ACME107Steps');
 });
 
 // REQ-002 AC23 (ADR-0053): the agent writes the rules; the developer takes them or says what to change.

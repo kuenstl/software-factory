@@ -1,6 +1,6 @@
 # ADR-0085: Hidden scenarios run through the product repository's Reqnroll step definitions
 
-- **Status:** Proposed
+- **Status:** Proposed; "steps for new behaviour are written before the run, by a person" superseded by ADR-phw6
 - **Date:** 2026-12-12
 - **Requirements:** REQ-013, REQ-002, REQ-027
 

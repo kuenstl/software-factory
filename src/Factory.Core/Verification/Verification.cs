@@ -13,7 +13,7 @@ public sealed record VerificationRequest(
   string BaseCommit,
   string Patch,
   string TestCommand,
-  IReadOnlyList<FeatureFile> HiddenScenarios,
+  AcceptanceSuite HiddenScenarios,
   string Directory,
   bool FailToPass = false,
   bool PassToPass = false);
@@ -23,7 +23,29 @@ public sealed record VerificationRequest(
 /// did not build, or no result. Such a failure says nothing about the code (REQ-027 AC4).</param>
 /// <param name="Unbound">True when a step of the scenario has no binding, whether the scenarios built or not:
 /// the scenario can never check anything, before or after a change (ADR-0081).</param>
-public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passed, string Message, bool Ran = true, bool Unbound = false);
+/// <param name="NeedsSeam">True when the scenarios did not build only because code the suite's seam names is missing:
+/// on today's code that is a scenario that fails, not one that checks nothing (REQ-qj87 AC6).</param>
+public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passed, string Message, bool Ran = true, bool Unbound = false, bool NeedsSeam = false);
+
+/// <summary>
+/// What grades a run: the hidden features, and the step definitions the factory wrote for them with, for a repository
+/// without Reqnroll, its generated test project (REQ-qj87, ADR-phw6).
+/// </summary>
+/// <param name="Features">The hidden feature files.</param>
+/// <param name="Files">Generated step definitions (and project file), written into the checkout over anything there.</param>
+/// <param name="Project">Repository-relative folder of the test project to run them in; <c>null</c> for the runner's configured one.</param>
+/// <param name="Steps">Its folder of step definitions, put back to the base commit before <paramref name="Files"/> go in; <c>null</c> for the configured one.</param>
+/// <param name="SeamMembers">Names of the members the code seam adds, e.g. <c>Boost</c>; a build that fails only for want of them needs the seam.</param>
+public sealed record AcceptanceSuite(
+  IReadOnlyList<FeatureFile> Features,
+  IReadOnlyList<GeneratedFile> Files,
+  string? Project = null,
+  IReadOnlyList<string>? SeamMembers = null,
+  string? Steps = null)
+{
+  /// <summary>Hidden features with no generated files: the repository's own step definitions grade them.</summary>
+  public static AcceptanceSuite Of(IReadOnlyList<FeatureFile> features) => new(features, []);
+}
 
 /// <param name="PatchApplied">False when <c>git apply</c> refused the patch; nothing else ran.</param>
 /// <param name="BaseScenarios">The hidden scenarios' outcomes on the unpatched base commit; empty unless
@@ -108,7 +130,7 @@ public interface IVerifier
 /// </summary>
 public interface IScenarioRunner
 {
-  Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, IReadOnlyList<FeatureFile> scenarios, CancellationToken ct = default);
+  Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, AcceptanceSuite suite, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -118,7 +140,7 @@ public interface IScenarioRunner
 public interface IScenarioBaseline
 {
   /// <param name="directory">A fresh directory for the clone.</param>
-  Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, IReadOnlyList<FeatureFile> scenarios, string directory, CancellationToken ct = default);
+  Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, AcceptanceSuite suite, string directory, CancellationToken ct = default);
 }
 
 /// <summary>Extension point: mutation testing on the changed code (REQ-013 AC3, AC8). Only a no-op exists.</summary>

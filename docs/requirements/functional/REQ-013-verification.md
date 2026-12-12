@@ -22,6 +22,8 @@ As a team, I want each run verified on a clean checkout including hidden scenari
 7. Mutation testing: `IMutationTester` with a no-op implementation that reports "not run".
 8. The hidden scenarios are graded by the step definitions of the base commit (ADR-0085): before they run, the folder `Factory:Scenarios:Steps` is put back to the checkout's `HEAD`, and step definitions the patch changed or added there are not used. The demo repository has Reqnroll in its existing test project and the demo steps in `tests/Acme.Thermostat.Tests/Steps/`.
 
+9. Step definitions the factory wrote for the draft, and its generated test project, are written into the checkout after the step definitions are put back to the base commit, over anything the patch put there (REQ-qj87, ADR-phw6). A run with hidden scenarios of which none ran after the patch fails with "No hidden scenario ran".
+
 ### Business rules
 
 - Verification runs the agent's code on the orchestrator (RISK-004). Its processes get the orchestrator's environment without secrets (QUAL-001, ADR-0017).
@@ -32,4 +34,4 @@ As a team, I want each run verified on a clean checkout including hidden scenari
 
 ### Open questions
 
-- None. Step definitions for a customer repository live in that repository (ADR-0085); `docs/reqnroll-scenarios.md` shows how to add Reqnroll to an existing test project.
+- None. Step definitions for a customer repository live in that repository (ADR-0085), and the factory writes the missing ones and adds them with its pull request (ADR-phw6); `docs/reqnroll-scenarios.md` shows how to add Reqnroll to an existing test project.
