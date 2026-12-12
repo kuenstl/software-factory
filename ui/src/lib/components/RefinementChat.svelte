@@ -978,13 +978,13 @@
               <ul>
                 {#each check.outcomes as outcome, i (i)}
                   <li>
-                    <span class="state" class:filled={outcome.result !== 'unbound'}>{outcome.scenario}</span>
+                    <span class="state" class:filled={outcome.result === 'fails' || outcome.result === 'passes'}>{outcome.scenario}</span>
                     <span class="detail">{checkResultText(outcome, refactoring)}</span>
                   </li>
                 {/each}
               </ul>
             {:else}
-              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing cannot be approved.</p>
+              <p class="hint">Runs the hidden scenarios on a clean copy of today's code. It takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
             {/if}
             <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
               {checking ? 'Running the hidden scenarios…' : "Check against today's code"}

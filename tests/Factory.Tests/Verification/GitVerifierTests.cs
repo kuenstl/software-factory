@@ -47,7 +47,7 @@ public sealed class GitVerifierTests : IAsyncLifetime
       Feature("ACME-102", "A rejected target keeps the current target", "Given a target of 20 °C, when the user sets 40 °C, then the target stays 20 °C"),
     ];
 
-  private static FeatureFile Feature(string key, string rule, params string[] examples) =>
+  internal static FeatureFile Feature(string key, string rule, params string[] examples) =>
     new() { FileName = $"{key.ToLowerInvariant()}-{GherkinExamples.Slugify(rule)}.feature", Content = GherkinExamples.Feature(key, "Summary", "", rule, examples) };
 
   private Task<VerificationResult> VerifyAsync(string patch, string ticket, bool failToPass = false) => VerifyAsync(patch, Hidden(ticket), failToPass);

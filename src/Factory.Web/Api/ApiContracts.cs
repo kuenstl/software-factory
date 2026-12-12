@@ -107,7 +107,7 @@ public sealed record CodeResearchDto(IReadOnlyList<string> Existing, IReadOnlyLi
 public sealed record ScenarioCheckDto(string Commit, DateTimeOffset At, bool Current, IReadOnlyList<ScenarioCheckOutcomeDto> Outcomes)
 {
   public static ScenarioCheckDto? From(Refinement r) => r.ScenarioCheck is { } c
-    ? new(c.Commit, c.At, ScenarioChecks.Current(r) is not null, c.Outcomes.Select(o => new ScenarioCheckOutcomeDto(o.Feature, o.Scenario, !o.Ran ? "unbound" : o.Passed ? "passes" : "fails", o.Message)).ToList())
+    ? new(c.Commit, c.At, ScenarioChecks.Current(r) is not null, c.Outcomes.Select(o => new ScenarioCheckOutcomeDto(o.Feature, o.Scenario, o.Unbound ? "unbound" : !o.Ran ? "not-run" : o.Passed ? "passes" : "fails", o.Message)).ToList())
     : null;
 }
 
