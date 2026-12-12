@@ -138,7 +138,8 @@ public static class DemoData
 
   public static InMemoryGitHubIssues CreateGitHubIssues() => new(GitHubIssues);
 
-  public static InMemoryBitbucket CreateBitbucket(TimeProvider time) => new(time, Repository);
+  /// <param name="combine">How a branch with more than one commit gets its pull request's diff (ADR-wkm7); demo mode passes the demo source mirror's.</param>
+  public static InMemoryBitbucket CreateBitbucket(TimeProvider time, Func<BranchCommits, CancellationToken, Task<string>>? combine = null) => new(time, Repository, combine: combine);
 
   public static InMemoryTeamCity CreateTeamCity() => new([AiBuildType]);
 }

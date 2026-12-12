@@ -47,7 +47,31 @@ public sealed class InMemoryGitHubIssuesTests
 
 public sealed class InMemoryBitbucketContractTests : SourceControlContract
 {
-  protected override ISourceControl CreateSourceControl() => DemoData.CreateBitbucket(new FixedTimeProvider());
+  // The patches here touch different files, so joining them is their combined diff; demo mode combines with git.
+  protected override ISourceControl CreateSourceControl() =>
+    DemoData.CreateBitbucket(new FixedTimeProvider(), (commits, _) => Task.FromResult(string.Concat(commits.Patches)));
+
+  [Fact]
+  public async Task PushCommitAsync_WhenNoCombineIsGiven_ShouldRefuseASecondCommit()
+  {
+    var bitbucket = DemoData.CreateBitbucket(new FixedTimeProvider());
+    var first = await bitbucket.PushBranchAsync(Repository, "factory/a", "main", Patch, "m");
+
+    await Assert.ThrowsAsync<InvalidOperationException>(() => bitbucket.PushCommitAsync(Repository, "factory/a", first.LatestCommit, FollowUpPatch, "fix"));
+  }
+
+  [Fact]
+  public async Task CommitsOf_WhenAFixWasPushed_ShouldListBothPatchesWithTheBaseCommit()
+  {
+    var bitbucket = (InMemoryBitbucket)CreateSourceControl();
+    var first = await bitbucket.PushBranchAsync(Repository, "factory/a", "main", Patch, "m", "abc");
+    await bitbucket.PushCommitAsync(Repository, "factory/a", first.LatestCommit, FollowUpPatch, "fix");
+
+    var commits = bitbucket.CommitsOf("factory/a")!;
+
+    Assert.Equal(("abc", 2), (commits.BaseCommit, commits.Patches.Count));
+    Assert.Null(bitbucket.CommitsOf("main"));
+  }
 
   protected override RepositoryRef Repository => DemoData.Repository;
 

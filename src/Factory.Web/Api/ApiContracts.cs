@@ -257,10 +257,11 @@ public sealed record RunTypeDto(string Name, string Description, string DefaultP
 }
 
 /// <summary>A planned or finished run, without its result.</summary>
-public sealed record RunDto(int Id, string TicketKey, string RunType, string PromptVersion, string Executor, RunStatus Status, bool StartsNow, bool AbTest)
+/// <param name="FixOfRunId">For a review fix run: the run whose pull request it fixes (REQ-nj7d AC7); <c>null</c> for every other run.</param>
+public sealed record RunDto(int Id, string TicketKey, string RunType, string PromptVersion, string Executor, RunStatus Status, bool StartsNow, bool AbTest, int? FixOfRunId = null)
 {
   public static RunDto From(Run run) =>
-    new(run.Id, run.TicketKey, run.RunType, run.PromptVersion, run.Executor, run.Status, run.NotBefore is null, run.ExperimentGroup is not null);
+    new(run.Id, run.TicketKey, run.RunType, run.PromptVersion, run.Executor, run.Status, run.NotBefore is null, run.ExperimentGroup is not null, run.FixOfRunId);
 }
 
 /// <summary>New runs; they start now and the server picks the night they count toward (ADR-0040).</summary>
@@ -471,7 +472,9 @@ public sealed record SuggestionDto(string TicketKey, int RunId, string Question,
 /// <param name="TicketKey">The ticket of the run that opened it, so the board groups the runs of one ticket (REQ-026 AC10); <c>null</c> when the run is not known.</param>
 /// <param name="PromptVersion">That run's prompt version, such as <c>v1</c>; <c>null</c> when the run is not known.</param>
 /// <param name="Night">The night of that run; <c>null</c> when the run is not known.</param>
-public sealed record BoardEntryDto(int PullRequestId, string Title, string FromBranch, string ToBranch, ReviewDto? Review, IReadOnlyList<FindingDto> Findings, string? TicketKey = null, string? PromptVersion = null, DateOnly? Night = null)
+/// <param name="ChangeNotes">The agent's reasons per file (REQ-4gb8 AC6): of the run that opened it, then of each review fix run that pushed.</param>
+/// <param name="Fix">The review fix of the pull request (REQ-nj7d AC8); <c>null</c> when the configuration offers none.</param>
+public sealed record BoardEntryDto(int PullRequestId, string Title, string FromBranch, string ToBranch, ReviewDto? Review, IReadOnlyList<FindingDto> Findings, string? TicketKey = null, string? PromptVersion = null, DateOnly? Night = null, IReadOnlyList<ChangeNoteDto>? ChangeNotes = null, ReviewFixDto? Fix = null)
 {
   public static BoardEntryDto From(BoardEntry entry) => new(
     entry.PullRequest.Id, entry.PullRequest.Title, entry.PullRequest.FromBranch, entry.PullRequest.ToBranch,
@@ -479,7 +482,33 @@ public sealed record BoardEntryDto(int PullRequestId, string Title, string FromB
     entry.Findings.Select(FindingDto.From).ToList(),
     entry.Run?.TicketKey,
     entry.Run?.PromptVersion,
-    entry.Run?.Night);
+    entry.Run?.Night,
+    ChangeNoteDto.Of(entry),
+    entry.FixOffered ? ReviewFixDto.From(entry) : null);
+}
+
+/// <summary>Why the agent changed a file (REQ-4gb8): its own account, untrusted text, shown as text only.</summary>
+/// <param name="FixRun">Whether a review fix run wrote it (REQ-nj7d).</param>
+public sealed record ChangeNoteDto(string Path, string Why, int RunId, bool FixRun)
+{
+  /// <summary>The notes of the run that opened the pull request, then those of each review fix run that pushed (its notes are about the pull request's code).</summary>
+  public static IReadOnlyList<ChangeNoteDto> Of(BoardEntry entry) =>
+    (entry.Run is { } opener ? NotesOf(opener, false) : [])
+      .Concat(entry.FixRunsOrNone.Where(r => r.Status == RunStatus.Succeeded).SelectMany(r => NotesOf(r, true)))
+      .ToList();
+
+  private static IEnumerable<ChangeNoteDto> NotesOf(Run run, bool fix) =>
+    (run.Result?.ChangeNotes ?? []).Select(n => new ChangeNoteDto(n.Path, n.Why, run.Id, fix));
+}
+
+/// <summary>The review fix of one pull request (REQ-nj7d AC2, AC7).</summary>
+/// <param name="LeftToFix">How many accepted or posted findings no pushed review fix has taken.</param>
+/// <param name="Refusal">Why a fix cannot start now; <c>null</c> when it can.</param>
+/// <param name="Latest">The latest review fix run, if any.</param>
+public sealed record ReviewFixDto(int LeftToFix, string? Refusal, RunDto? Latest)
+{
+  public static ReviewFixDto From(BoardEntry entry) =>
+    new(entry.LeftToFix.Count, entry.FixRefusal, entry.LatestFix is { } run ? RunDto.From(run) : null);
 }
 
 public sealed record ReviewDto(DateTimeOffset ReviewedAt, int DroppedFindings, IReadOnlyList<HunkDto> Hunks);
@@ -491,9 +520,10 @@ public sealed record HunkDto(string FilePath, RiskTier Tier, string TierSource, 
 }
 
 /// <param name="HunkIndex">Index into the review's hunks; outside them for a finding of an earlier review.</param>
-public sealed record FindingDto(int Id, int HunkIndex, string FilePath, int Line, FindingSeverity Severity, string Reason, string Category, FindingStatus Status, FindingConfidence Confidence)
+/// <param name="FixRunId">The latest review fix run that took the finding (REQ-nj7d AC8); <c>null</c> before any.</param>
+public sealed record FindingDto(int Id, int HunkIndex, string FilePath, int Line, FindingSeverity Severity, string Reason, string Category, FindingStatus Status, FindingConfidence Confidence, int? FixRunId = null)
 {
-  public static FindingDto From(ReviewFinding f) => new(f.Id, f.HunkIndex, f.FilePath, f.Line, f.Severity, f.Reason, f.Category, f.Status, f.Confidence);
+  public static FindingDto From(ReviewFinding f) => new(f.Id, f.HunkIndex, f.FilePath, f.Line, f.Severity, f.Reason, f.Category, f.Status, f.Confidence, f.FixRunId);
 }
 
 public sealed record DecisionRequest(bool Accept);

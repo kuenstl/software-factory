@@ -58,6 +58,10 @@ public sealed class OutboundWriter(IIssueTracker jira, ISourceControl sourceCont
       () => sourceControl.PushBranchAsync(repo, branch, baseBranch, patch, message, baseCommit, files, ct),
       b => $"commit {b.LatestCommit}" + (baseCommit is null ? "" : $" on {baseCommit}") + (files is { Files.Count: > 0 } ? $", with {files.Files.Count} acceptance files" : ""), ct);
 
+  /// <summary>Adds one commit on top of <paramref name="expectedHead"/> to an existing branch, a review fix (REQ-nj7d AC5, ADR-wkm7).</summary>
+  public Task<Branch> PushCommitAsync(string actor, RepositoryRef repo, string branch, string expectedHead, string patch, string message, CancellationToken ct = default) =>
+    RecordAsync(actor, BranchPush, $"{repo} {branch}", [patch, message], () => sourceControl.PushCommitAsync(repo, branch, expectedHead, patch, message, ct), b => $"commit {b.LatestCommit} on {expectedHead}", ct);
+
   public Task<PullRequest> OpenPullRequestAsync(string actor, RepositoryRef repo, NewPullRequest pullRequest, CancellationToken ct = default) =>
     RecordAsync(actor, PullRequest, $"{repo} {pullRequest.FromBranch}", [pullRequest.Title, pullRequest.Description], () => sourceControl.CreatePullRequestAsync(repo, pullRequest, ct), p => $"pull request #{p.Id}", ct);
 

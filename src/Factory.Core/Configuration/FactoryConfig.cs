@@ -12,6 +12,8 @@ namespace Factory.Core.Configuration;
 /// <param name="Version">The git commit of the folder (see <see cref="IConfigVersionSource"/>).</param>
 /// <param name="DefaultRunType"><c>defaultRunType</c> of <c>run-types.yaml</c>: the run type of a ticket whose issue type
 /// no run type lists (REQ-010 AC10); <c>null</c> without one.</param>
+/// <param name="ReviewFixRunType"><c>reviewFixRunType</c> of <c>run-types.yaml</c>: the run type the review board's
+/// "Fix accepted findings" starts (REQ-nj7d AC1); <c>null</c> without one, and then the board offers no fix.</param>
 public sealed record FactoryConfig(
   string Directory,
   string Version,
@@ -19,7 +21,8 @@ public sealed record FactoryConfig(
   BudgetsConfig Budgets,
   IReadOnlyList<RiskZone> RiskZones,
   IReadOnlyList<ZoneTier>? AutoPost = null,
-  string? DefaultRunType = null)
+  string? DefaultRunType = null,
+  string? ReviewFixRunType = null)
 {
   /// <summary>Tiers whose kept review findings are posted without a click (REQ-007 AC13); empty by default.</summary>
   public IReadOnlyList<ZoneTier> AutoPostTiers => AutoPost ?? [];

@@ -14,7 +14,9 @@ namespace Factory.Connectors.Git;
 /// ADR-0018): no global or system configuration, no hooks, no redirects, so code that
 /// wrote the account's <c>~/.gitconfig</c> never sees the token. The push uses
 /// <c>--force-with-lease=&lt;ref&gt;:</c> with an empty expected value, so an
-/// existing branch is never overwritten.
+/// existing branch is never overwritten. A review fix (<see cref="PushCommitAsync"/>, ADR-wkm7) fetches the
+/// pull request's branch, checks that its head is the commit the fix started from, commits on top and
+/// pushes without force: a branch that moved meanwhile makes the push non-fast-forward, and the remote refuses it.
 /// </summary>
 public sealed partial class GitCliPusher(GitConnectorOptions options) : IGitPusher
 {
@@ -84,6 +86,56 @@ public sealed partial class GitCliPusher(GitConnectorOptions options) : IGitPush
 
   private Task CommitAsync(GitRunner git, string message, CancellationToken ct) =>
     git.RunAsync(ct, "-c", $"user.name={options.CommitterName}", "-c", $"user.email={options.CommitterEmail}", "commit", "--quiet", "--no-verify", "-m", message);
+
+  public async Task<string> PushCommitAsync(string remoteUrl, string? token, string branch, string expectedHead, string patch, string commitMessage, CancellationToken ct)
+  {
+    RequireBranchName(branch);
+    if (!CommitId().IsMatch(expectedHead))
+    {
+      throw new ArgumentException($"'{expectedHead}' is not a commit id");
+    }
+
+    var folder = Directory.CreateTempSubdirectory("factory-push-").FullName;
+    try
+    {
+      var git = new GitRunner(folder, remoteUrl, token, options);
+      await git.RunAsync(ct, "init", "--quiet");
+      if (await git.TryAsync(ct, "fetch", "--quiet", "--depth=1", remoteUrl, $"refs/heads/{branch}") is { } fetchError)
+      {
+        throw new InvalidOperationException($"Branch {branch} cannot be fetched: {fetchError}");
+      }
+
+      var head = (await git.RunAsync(ct, "rev-parse", "FETCH_HEAD")).Trim();
+      if (!string.Equals(head, expectedHead, StringComparison.OrdinalIgnoreCase))
+      {
+        throw new InvalidOperationException($"The branch changed: {branch} is at {head}, not at {expectedHead} where the fix started");
+      }
+
+      await git.RunAsync(ct, "checkout", "--quiet", "--detach", "FETCH_HEAD");
+      var patchFile = Path.Combine(folder, ".git", "factory.patch");
+      await File.WriteAllTextAsync(patchFile, patch, ct);
+      if (await git.TryAsync(ct, "apply", "--index", patchFile) is { } applyError)
+      {
+        throw new InvalidOperationException($"The patch does not apply to {branch}: {applyError}");
+      }
+
+      await CommitAsync(git, commitMessage, ct);
+      var commit = (await git.RunAsync(ct, "rev-parse", "HEAD")).Trim();
+      // No force: a branch that moved after the fetch is no longer an ancestor of the commit, and the remote refuses the push.
+      if (await git.TryAsync(ct, "push", "--quiet", "--porcelain", "--no-verify", remoteUrl, $"HEAD:refs/heads/{branch}") is { } pushError)
+      {
+        throw new InvalidOperationException(git.LastErrorContains("non-fast-forward") || git.LastErrorContains("fetch first") || git.LastErrorContains("rejected")
+          ? $"The branch changed: the push to {branch} was refused because it no longer ends at {expectedHead}"
+          : $"Push to {branch} failed: {pushError}");
+      }
+
+      return commit;
+    }
+    finally
+    {
+      DeleteFolder(folder);
+    }
+  }
 
   /// <summary>Refuses option-like names and anything git would not accept as a branch.</summary>
   internal static void RequireBranchName(string name)

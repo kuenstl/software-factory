@@ -29,6 +29,7 @@ public sealed record ContextBundle(
 /// The run type runs at autonomy <c>report</c> (REQ-024 AC2): the run report is the result, so the agent may
 /// write it even where the run type denies <c>write</c>, and a run without a patch succeeds.
 /// </param>
+/// <param name="FixesPullRequest">The pull request a review fix run changes (REQ-nj7d); <c>null</c> for every other run.</param>
 public sealed record RunManifest(
   int RunId,
   string TicketKey,
@@ -41,7 +42,8 @@ public sealed record RunManifest(
   RunBudget Budget,
   string FactoryConfigVersion,
   string? Model = null,
-  bool ReportOnly = false);
+  bool ReportOnly = false,
+  int? FixesPullRequest = null);
 
 /// <summary>Limits for one run. <c>null</c> means "no limit of this kind".</summary>
 public sealed record RunBudget(int? MaxTokens, int? MaxPremiumRequests, TimeSpan Timeout);

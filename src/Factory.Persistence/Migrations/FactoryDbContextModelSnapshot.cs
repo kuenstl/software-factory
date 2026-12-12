@@ -253,6 +253,9 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("FixRunId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("HunkIndex")
                         .HasColumnType("INTEGER");
 
@@ -323,6 +326,12 @@ namespace Factory.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("FixHeadCommit")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("FixOfRunId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateOnly>("Night")
                         .HasColumnType("TEXT");
@@ -1072,6 +1081,31 @@ namespace Factory.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.OwnsMany("Factory.Core.Execution.ChangeNote", "ChangeNotes", b1 =>
+                        {
+                            b1.Property<int>("RunResultId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Path")
+                                .IsRequired();
+
+                            b1.Property<string>("Why")
+                                .IsRequired();
+
+                            b1.HasKey("RunResultId", "__synthesizedOrdinal");
+
+                            b1.ToTable("RunResults");
+
+                            b1
+                                .ToJson("ChangeNotes")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RunResultId");
+                        });
+
                     b.OwnsMany("Factory.Core.Execution.TokenUsage", "TokenUsage", b1 =>
                         {
                             b1.Property<int>("RunResultId");
@@ -1095,6 +1129,8 @@ namespace Factory.Persistence.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("RunResultId");
                         });
+
+                    b.Navigation("ChangeNotes");
 
                     b.Navigation("TokenUsage");
                 });

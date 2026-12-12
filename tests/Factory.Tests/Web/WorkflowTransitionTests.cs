@@ -62,12 +62,12 @@ public sealed class WorkflowTransitionTests
     return await refinements.CheckAndApproveAsync(refinement.Id, "dev");
   }
 
-  private static async Task RunAsync(DemoApp app)
+  private static async Task RunAsync(DemoApp app, string version = "v2")
   {
     await ApproveAsync(app);
     await PlanSteps.ApprovePlanAsync(app.Services, "ACME-101");
     var planning = app.Services.GetRequiredService<RunPlanningService>();
-    await planning.PlanAsync(new PlanRequest(["ACME-101"], "implement-ticket", ["v2"], FakeExecutor.ExecutorName, await planning.TonightAsync(), "dev", app.Time.GetUtcNow()));
+    await planning.PlanAsync(new PlanRequest(["ACME-101"], "implement-ticket", [version], FakeExecutor.ExecutorName, await planning.TonightAsync(), "dev", app.Time.GetUtcNow()));
     await app.Services.GetRequiredService<NightRunner>().TickAsync();
   }
 
@@ -120,6 +120,32 @@ public sealed class WorkflowTransitionTests
     Assert.Equal(RefinementState.Approved, approved.State);
     var entry = Assert.Single(await TransitionsAsync(app));
     Assert.Equal(("jira.transition.failed", "ACME-101 has no transition from 'To Do' to 'Selected for Development'"), (entry.Action, entry.Details));
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenAReviewFixRuns_ShouldLeaveTheTicketWhereItIs()
+  {
+    using var app = App();
+    await RunAsync(app, "v1");
+    var reviews = app.Services.GetRequiredService<ReviewService>();
+    var entry = Assert.Single(await reviews.LoadBoardAsync());
+    Assert.NotEmpty(entry.Findings);
+    foreach (var finding in entry.Findings)
+    {
+      await reviews.DecideAsync(finding.Id, accept: true, "dev");
+    }
+
+    using var client = app.CreateClient();
+    using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/review/pull-requests/{entry.PullRequest.Id}/fix");
+    request.Headers.Add(Factory.Web.Api.FactoryApi.RequestHeader, "1");
+    using var response = await client.SendAsync(request);
+    response.EnsureSuccessStatusCode();
+    await app.Services.GetRequiredService<NightRunner>().TickAsync();
+
+    await using var db = await app.Services.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Factory.Persistence.FactoryDbContext>>().CreateDbContextAsync();
+    Assert.Equal(RunStatus.Succeeded, db.Runs.Single(r => r.FixOfRunId != null).Status);
+    Assert.Equal("In Review", (await app.Services.GetRequiredService<IIssueTracker>().GetIssueAsync("ACME-101"))!.Status);
+    Assert.Equal(3, (await TransitionsAsync(app)).Count);
   }
 
   [Fact]

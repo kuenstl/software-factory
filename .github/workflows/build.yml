@@ -106,14 +106,14 @@ jobs:
           git config --global user.email "ci@localhost"
 
       - name: Restore
-        run: dotnet restore SoftwareFactory.sln
+        run: dotnet restore SoftwareFactory.slnx
 
       # Migrations are scaffolded by `dotnet ef` and left as generated.
       - name: Format check
-        run: dotnet format SoftwareFactory.sln --verify-no-changes --no-restore --exclude src/Factory.Persistence/Migrations
+        run: dotnet format SoftwareFactory.slnx --verify-no-changes --no-restore --exclude src/Factory.Persistence/Migrations
 
       - name: Tests with coverage gate (QUAL-011)
-        run: dotnet test SoftwareFactory.sln --no-restore -p:CollectCoverage=true
+        run: dotnet test SoftwareFactory.slnx --no-restore -p:CollectCoverage=true
 
       - name: Demo repository tests
         run: dotnet test samples/demo-repo/Acme.Thermostat.sln

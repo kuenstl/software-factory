@@ -128,7 +128,7 @@ public sealed class BuildAgentExecutor(
         if (time.GetUtcNow() >= deadline)
         {
           await StopAsync(build.Id, link, $"the run did not finish within {wait}", Note);
-          return Result(manifest, ExecutionStatus.TimedOut, "", NotRun(manifest), ($"Build {build.Id} did not finish within {wait}.", [], []), [], trajectory, started);
+          return Result(manifest, ExecutionStatus.TimedOut, "", NotRun(manifest), new RunReport($"Build {build.Id} did not finish within {wait}.", [], []), [], trajectory, started);
         }
 
         await _wait(options.PollInterval, ct);
@@ -161,7 +161,7 @@ public sealed class BuildAgentExecutor(
     if (agentExit is null)
     {
       var why = stderr.Length > 0 ? stderr : build.StatusText;
-      return Result(manifest, ExecutionStatus.Failed, patch, NotRun(manifest), ($"Build {build.Id} ended without running the agent: {why}", [], []), usage, trajectory, started);
+      return Result(manifest, ExecutionStatus.Failed, patch, NotRun(manifest), new RunReport($"Build {build.Id} ended without running the agent: {why}", [], []), usage, trajectory, started);
     }
 
     if (agentExit is not 0 and not AgentFiles.TimedOut && stderr.Length > 0)
@@ -331,6 +331,6 @@ public sealed class BuildAgentExecutor(
   private static TestResults NotRun(RunManifest manifest) => new(manifest.TestCommand, 0, 0, 0, "Not run");
 
   // The model the Copilot CLI was asked for, as CopilotCli.Arguments chooses it; null lets the CLI choose (REQ-005 AC10).
-  private ExecutionResult Result(RunManifest manifest, ExecutionStatus status, string patch, TestResults tests, (string Summary, IReadOnlyList<string> Questions, IReadOnlyList<string> Steps) report, IReadOnlyList<TokenUsage> usage, IReadOnlyList<string> trajectory, DateTimeOffset started) =>
-    new(status, patch, tests, new RunReport(report.Summary, report.Questions, report.Steps), usage, trajectory, time.GetUtcNow() - started, manifest.Model ?? options.Model);
+  private ExecutionResult Result(RunManifest manifest, ExecutionStatus status, string patch, TestResults tests, RunReport report, IReadOnlyList<TokenUsage> usage, IReadOnlyList<string> trajectory, DateTimeOffset started) =>
+    new(status, patch, tests, report, usage, trajectory, time.GetUtcNow() - started, manifest.Model ?? options.Model);
 }

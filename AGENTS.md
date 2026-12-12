@@ -5,9 +5,9 @@ Rules for AI coding agents (and humans) in this repository. Details live in `doc
 ## Build and test
 
 ```bash
-dotnet test SoftwareFactory.sln                               # unit, architecture, acceptance, documentation checks
-dotnet test SoftwareFactory.sln -p:CollectCoverage=true       # the same plus the coverage gate (QUAL-011), as CI runs it
-dotnet test SoftwareFactory.sln --filter Category=REQ-001     # acceptance scenarios of one requirement
+dotnet test SoftwareFactory.slnx                               # unit, architecture, acceptance, documentation checks
+dotnet test SoftwareFactory.slnx -p:CollectCoverage=true       # the same plus the coverage gate (QUAL-011), as CI runs it
+dotnet test SoftwareFactory.slnx --filter Category=REQ-001     # acceptance scenarios of one requirement
 dotnet test samples/demo-repo/Acme.Thermostat.sln             # the demo repository's own tests
 dotnet run --project src/Factory.Web                          # demo mode: http://localhost:5114 (build ui/ first)
 dotnet run --project src/Factory.Web -- --Factory:Hosting=Desktop   # desktop backend: free loopback port, address and token in backend.json (ADR-0030)

@@ -38,7 +38,7 @@ public class AcceptanceSuitesTests
 
     Assert.Equal("Acceptance scenarios for ACME-101", files.Message);
     Assert.Equal(
-      ["tests/Acceptance/Features/ACME-101/acme-101-night.feature", "tests/Acceptance/Features/ACME-101/acme-101-night-hidden.feature", "tests/Acceptance/Acceptance.csproj", "tests/Acceptance/Steps/Generated/ACME101Steps.cs"],
+      ["tests/Acceptance/Features/ACME-101/acme-101-night.feature", "tests/Acceptance/Features/ACME-101/Hidden/acme-101-night-hidden.feature", "tests/Acceptance/Acceptance.csproj", "tests/Acceptance/Steps/Generated/ACME101Steps.cs"],
       files.Files.Select(f => f.Path));
     Assert.Equal("The commit \"Acceptance scenarios for ACME-101\" adds 1 visible and 1 hidden feature files and `tests/Acceptance/Acceptance.csproj`, `tests/Acceptance/Steps/Generated/ACME101Steps.cs`; the hidden ones graded this run (REQ-qj87).", AcceptanceSuites.Describe(files));
   }
@@ -87,6 +87,6 @@ public class AcceptanceSuitesTests
     var pullRequest = await bitbucket.CreatePullRequestAsync(repo, new NewPullRequest("t", "d", "factory/ACME-101-1", "main"));
 
     Assert.Same(files, bitbucket.FilesOf("factory/ACME-101-1"));
-    Assert.Contains("+++ b/tests/Acceptance/Features/ACME-101/acme-101-night-hidden.feature", await bitbucket.GetPullRequestDiffAsync(repo, pullRequest.Id), StringComparison.Ordinal);
+    Assert.Contains("+++ b/tests/Acceptance/Features/ACME-101/Hidden/acme-101-night-hidden.feature", await bitbucket.GetPullRequestDiffAsync(repo, pullRequest.Id), StringComparison.Ordinal);
   }
 }

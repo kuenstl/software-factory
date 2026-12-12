@@ -30,6 +30,6 @@ a requirement may not add behaviour that is not in it without a recorded decisio
   tag `@REQ-###` of the requirement they verify.
 - Open questions are written into the requirement, never guessed away.
 - Coverage of `src/` may not fall below the thresholds of QUAL-011; check with
-  `dotnet test SoftwareFactory.sln -p:CollectCoverage=true`.
+  `dotnet test SoftwareFactory.slnx -p:CollectCoverage=true`.
 
 New requirement: `node tools/docs/docs.mjs new req "Title"` (from [templates/requirement-template.md](../../templates/requirement-template.md)).
