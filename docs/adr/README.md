@@ -1,13 +1,11 @@
 # Architecture decision records
 
 New decision: `node tools/docs/docs.mjs new adr "Title"` copies [template.md](template.md)
-under the next free number (the highest on `origin/main` or in your tree, plus one) and
-regenerates the tables. The table below and the
-[arc42 §9 decision log](../architecture/arc42/09-architecture-decisions.md) are generated
-from the ADR files (title, status, date): never edit them by hand, run
-`node tools/docs/docs.mjs generate` after changing an ADR (ADR-0061). Never edit the
-decision of an accepted ADR; supersede it. `DocumentationTests` checks the tables and that
-no number is used twice; if two branches took the same number, the later one renames its file.
+under the next free number (the highest on `origin/main` or in your tree, plus one). Never
+edit the decision of an accepted ADR; supersede it. `DocumentationTests` and
+`node tools/docs/docs.mjs check` fail when two files share a number: when main took your
+number first, `node tools/docs/docs.mjs renumber` moves your new ADRs after main's and
+rewrites their references in the files your branch changed (ADR-0071).
 
 <!-- BEGIN generated: adrIndex (node tools/docs/docs.mjs generate) -->
 | ADR | Title | Status |
@@ -84,3 +82,5 @@ no number is used twice; if two branches took the same number, the later one ren
 | [ADR-0070](0070-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted |
 | [ADR-0071](0071-real-mode-moves-the-demo-s-old-database-aside.md) | Real mode moves the demo's old database aside | Accepted |
 <!-- END generated: adrIndex -->
+The index is not committed (ADR-0071): `node tools/docs/docs.mjs generate` writes it to `docs/generated/adr-index.md`.
+On GitHub, the file list of this folder is the index: every ADR is named by its number.

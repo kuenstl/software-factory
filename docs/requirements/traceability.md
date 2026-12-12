@@ -1,10 +1,9 @@
 # Traceability
 
-Requirement → Gherkin feature → tests → implementation. The functional table is generated
-from the `Gherkin`, `Tests` and `Implementation` fields of each requirement file
-(`node tools/docs/docs.mjs generate`, ADR-0061); edit those fields, not the table. The quality
-table below is written by hand. The Status column must match the requirement's own file
-(DocumentationTests).
+Requirement → Gherkin feature → tests → implementation. For a functional requirement the
+`Gherkin`, `Tests` and `Implementation` fields of its own file are the trace (ADR-0061,
+ADR-0071). The quality table below is written by hand; its Status column must match
+`quality-requirements.md` (DocumentationTests).
 
 ## Functional requirements
 
@@ -52,6 +51,8 @@ table below is written by hand. The Status column must match the requirement's o
 | [REQ-039](functional/REQ-039-issue-tracker-choice.md) | Implemented | `Acceptance/Features/IssueTrackerChoice.feature` | `Connectors/GitHubIssueTrackerTests`, `Web/RealModeReadinessTests` (GitHub Issues), `Web/SetupCommandTests` (`issueTracker`), `Connectors/GhCliSecretProviderTests`, `Web/ConnectorWiringTests` (gh token), `Refinements/RefinementDraftTests` (Markdown); Vitest `ui/src/lib/onboarding.test.ts` (GitHub Issues sync), `ui/src/lib/tracker.test.ts`, `ui/src/lib/markdown.test.ts` (GitHub issue bodies) | `Factory.Connectors/GitHub/GitHubIssueTracker.cs`, `Factory.Core/FactoryMode.cs` (`IssueTrackerSystem`, `TrackerProject`), `Factory.Web/Hosting/FactoryServiceCollectionExtensions.cs` (`AddFactoryConnectors`), `Factory.Web/Hosting/TicketSync.cs`, `Factory.Web/Hosting/RealModeReadiness.cs`, `Factory.Web/Hosting/SetupCommand.cs`, `desktop/dist/setup.html`, `Factory.Connectors/GitHub/GhCliSecretProvider.cs`, `Factory.Core/Refinement/RefinementDraft.cs` (`JiraComment`), `ui/src/lib/onboarding.ts`, `ui/src/lib/tracker.ts`, `ui/src/lib/components/TicketText.svelte`, `ui/src/lib/markdown.ts`, `ui/src/lib/components/markdown/` |
 | [REQ-040](functional/REQ-040-automatic-ci-fix-runs.md) | Proposed | — | — | — |
 <!-- END generated: trace -->
+`node tools/docs/docs.mjs generate` writes this table to `docs/generated/traceability.md` (ADR-0071). It is not
+committed: each requirement file's `Gherkin`, `Tests` and `Implementation` fields are the source.
 
 ## Quality requirements
 
@@ -64,7 +65,7 @@ table below is written by hand. The Status column must match the requirement's o
 | [QUAL-005](quality-requirements.md#qual-005-secrets) | Accepted | `Web/ConnectorWiringTests`, `Web/EnvironmentSecretProviderTests`, `Connectors/GitCliPusherTests` (token masking), `Executors/ChildEnvironmentTests`, `Executors/SecretLeakCheckTests`, `Refinements/OutboundWriterTests` (guarded secrets), `CopilotSdkExecutor.feature` (no secrets in the test command), `Web/ProtectedSecretStoreTests`, `Web/SecretsCommandTests` (Data Protection store, ADR-0030); `Web/ServerHostingTests` (DPAPI-NG descriptor for the server, REQ-018, ADR-0037) |
 | [QUAL-006](quality-requirements.md#qual-006-one-audited-write-path) | Accepted | `Architecture/ArchitectureTests` (no write outside OutboundWriter), `Refinements/OutboundWriterTests`, `RefinementChat.feature`; pushes, PRs and Bitbucket comments join in milestones 6 and 7 |
 | [QUAL-007](quality-requirements.md#qual-007-reproducible-runs) | Accepted | `Connectors/Contracts/InMemoryContractTests` (deterministic commits), `Web/GitConfigVersionSourceTests`, `ContextBundle.feature` (replay) |
-| [QUAL-008](quality-requirements.md#qual-008-traceability) | Implemented | `Documentation/DocumentationTests` (requirements, Gherkin tags, ADR index, arc42 §9 log and sections, unique numbers), `tools/docs/docs.mjs` (generated indexes, `check` in CI) |
+| [QUAL-008](quality-requirements.md#qual-008-traceability) | Implemented | `Documentation/DocumentationTests` (requirements, Gherkin tags, ADR index, arc42 §9 log and sections, unique numbers), `tools/docs/docs.mjs` (generated indexes, `check` in CI) and its tests `tools/docs/docs.test.mjs` |
 | [QUAL-009](quality-requirements.md#qual-009-readable-for-workshop-participants) | Accepted | Review |
 | [QUAL-010](quality-requirements.md#qual-010-transport-and-sensitive-data) | Accepted | `Web/ConnectorWiringTests` (connector URLs HTTPS only), `Web/WebApiTests` and `WebApi.feature` (API needs a sign-in and a header on writes); host HTTPS in milestone 9, desktop token and server sign-in in milestone 10 |
 | [QUAL-011](quality-requirements.md#qual-011-coverage-gate) | Implemented | `Factory.Tests.csproj` `CoverageGate` over the coverlet collector's report (94% line, 85% branch; ADR-0029), `tests/Factory.Tests/coverage.runsettings`, `.github/workflows/build.yml` |

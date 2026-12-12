@@ -1,11 +1,8 @@
 # 9. Architecture decisions
 
 Significant decisions are recorded as ADRs in [docs/adr/](../../adr/)
-(ADR-0001). Every ADR has one row here and one in the
-[ADR index](../../adr/README.md), with the same status as the ADR itself and,
-here, the same date. Both tables are generated from the ADR files by
-`node tools/docs/docs.mjs generate` (ADR-0061); `DocumentationTests` fails the build
-when they differ (QUAL-008).
+(ADR-0001). Their number, title, status and date are in the files themselves; the
+log below is generated from them (ADR-0061, ADR-0071).
 
 ## When to write an ADR
 
@@ -91,3 +88,6 @@ when they differ (QUAL-008).
 | [ADR-0070](../../adr/0070-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted | 2026-12-12 |
 | [ADR-0071](../../adr/0071-real-mode-moves-the-demo-s-old-database-aside.md) | Real mode moves the demo's old database aside | Accepted | 2026-12-12 |
 <!-- END generated: adrLog -->
+`node tools/docs/docs.mjs generate` writes the decision log, each ADR with its title, status and date, to
+`docs/generated/decision-log.md` (ADR-0071). It is not committed, so two branches that add an
+ADR never edit the same lines. The ADR files are in [docs/adr/](../../adr/).

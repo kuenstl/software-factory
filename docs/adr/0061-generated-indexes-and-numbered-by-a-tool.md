@@ -1,6 +1,6 @@
 # ADR-0061: The ADR and requirement indexes are generated, and a tool takes the next number
 
-- **Status:** Accepted
+- **Status:** Accepted; committing the generated tables superseded by ADR-0071
 - **Date:** 2026-12-11
 - **Requirements:** QUAL-008
 
