@@ -37,8 +37,6 @@
   /** A new feature's name, editable in the draft (REQ-037 AC14). */
   let featureName = $state('');
   let subTasks = $state<string[]>([]);
-  // Whether the spec and sub-tasks are open as a form; otherwise they read as text (REQ-002 AC9).
-  let editingSpec = $state(false);
   /** Behaviour must not change (REQ-002 AC22). */
   let refactoring = $state(false);
   /** The hidden scenarios are running on today's code (ADR-0050). */
@@ -172,18 +170,6 @@
   /** Whether the agent waits for Accept or a change to its rules or examples (REQ-002 AC23). */
   function isProposal(r: Refinement): boolean {
     return r.state === 'Grilling' && (r.step === 'Rules' || r.step === 'Examples') && r.round.length === 0 && r.suggestion.trim() !== '';
-  }
-
-  async function openSpec() {
-    editingSpec = true;
-    await tick();
-    document.getElementById('spec')?.focus();
-  }
-
-  async function closeSpec() {
-    editingSpec = false;
-    await tick();
-    document.getElementById('edit-spec')?.focus();
   }
 
   function show(next: Refinement | null) {
@@ -822,33 +808,13 @@
             <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={approved} aria-describedby="feature-name-hint" />
             <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the {tracker} issue.</p>
           {/if}
-          <!-- The spec and sub-tasks read as text, the spec highlighted as Markdown; Edit opens both (REQ-002 AC9). -->
-          <div class="spec-head">
-            <span class="spec-label" id="spec-label">Spec</span>
-            {#if !approved && !editingSpec}
-              <button class="button quiet" id="edit-spec" disabled={busy} onclick={openSpec} aria-label="Edit spec and sub-tasks">Edit</button>
-            {/if}
-          </div>
-          {#if editingSpec && !approved}
-            <textarea id="spec" rows="16" class="mono" aria-labelledby="spec-label" bind:value={spec}></textarea>
-            <fieldset>
-              <legend>Sub-tasks, one per rule</legend>
-              {#each subTasks as _, i (i)}
-                <input id="subtask-{i}" aria-label="Sub-task {i + 1}" bind:value={subTasks[i]} />
-              {/each}
-            </fieldset>
-            <div class="actions">
-              <button class="button quiet" onclick={closeSpec}>Done</button>
-            </div>
-          {:else}
-            <div class="spec-text" id="spec-text" aria-labelledby="spec-label"><CodeBlock path="spec.md" text={spec} /></div>
-            <h3 class="spec-label" id="subtasks-heading">Sub-tasks, one per rule</h3>
-            <ol class="subtask-list" id="subtasks" aria-labelledby="subtasks-heading">
-              {#each subTasks as summary, i (i)}
-                <li>{summary}</li>
-              {/each}
-            </ol>
-          {/if}
+          <!-- The spec is not repeated: its rules, decisions and open questions stand above. The sub-tasks read as a plain list, not editable (REQ-002 AC9). -->
+          <h3 class="spec-label" id="subtasks-heading">Sub-tasks, one per rule</h3>
+          <ol class="subtask-list" id="subtasks" aria-labelledby="subtasks-heading">
+            {#each subTasks as summary, i (i)}
+              <li>{summary}</li>
+            {/each}
+          </ol>
 
           {#if problem}
             <p class="field-problem" role="alert">{problem}</p>

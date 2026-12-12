@@ -921,11 +921,8 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .scenarios pre, .rules pre { margin: 0.5rem 0 0; padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.6; }
 /* REQ-038: a feature file in the draft wraps, so a long EARS line stays readable without scrolling. */
 .scenarios .code-block, .rules .code-block { white-space: pre-wrap; overflow-wrap: anywhere; }
-/* REQ-002 AC9: the spec reads as highlighted Markdown and the sub-tasks as a plain list until Edit opens them. */
-.spec-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.spec-label { font-size: var(--text-sm); font-weight: 500; color: var(--muted); }
-h3.spec-label { margin-top: 0.75rem; }
-.spec-text pre { margin: 0; padding: 0.75rem; max-height: min(32rem, 60vh); overflow-y: auto; border-radius: var(--radius); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* REQ-002 AC9: the sub-tasks read as a plain list, not editable. */
+.spec-label { font-size: var(--text-sm); font-weight: 500; color: var(--muted); margin: 0; }
 .subtask-list { margin: 0; padding-left: 1.5rem; display: flex; flex-direction: column; gap: 0.125rem; }
 
 /* ---------- Plan review (REQ-034) ---------- */
