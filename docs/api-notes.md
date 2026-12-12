@@ -109,9 +109,11 @@ build's working directory will be deleted before the build is started"; ADR-0018
 `artifactRules`, `failureConditions { executionTimeoutMin }`, and a `password`
 parameter with an empty default. They are on the checklist in `docs/teamcity.md`.
 
-## Jira PAT expiry (for milestone 9)
+## Jira PAT expiry
 
-The PAT page documents `/rest/pat/latest/tokens` for creating and listing tokens; the health page's expiry warning can build on it. Not yet checked in detail.
+Not read from Jira: `/rest/pat/latest/tokens` lists the user's tokens but does not say which one a
+request carries. The expiry date is recorded when the token is stored (ADR-0077,
+`api-notes/connectivity-checks.md`).
 
 ## Git isolation (ADR-0018)
 

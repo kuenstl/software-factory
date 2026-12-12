@@ -48,6 +48,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<FactoryConfigLoader>();
     services.AddSingleton<FactoryConfigSource>();
     services.AddSingleton<AttentionSource>();
+    AddHealth(services);
     services.AddSingleton<OutboundWriter>();
     // No outbound write may carry one of the factory's own tokens (ADR-0018); each mode adds the names it uses.
     services.AddSingleton<SecretLeakCheck>();
@@ -125,6 +126,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.TryAddSingleton<IHunkReviewer, DemoHunkReviewer>();
     services.AddSingleton<ISecretProvider>(sp => new DemoSecretProvider(sp.GetRequiredService<SecretStoreProvider>().Store));
     services.AddBuildAgentExecutor(new BuildAgentExecutorOptions { Enabled = true, PollInterval = TimeSpan.FromSeconds(2) });
+    AddDemoConnectionChecks(services);
     return services;
   }
 
@@ -143,6 +145,7 @@ public static partial class FactoryServiceCollectionExtensions
       Bind<BuildAgentExecutorOptions>(configuration, BuildAgentExecutorOptions.Section));
     services.AddSingleton<ISecretProvider>(sp => sp.GetRequiredService<SecretStoreProvider>().Store);
     services.AddFactoryConnectors(configuration);
+    AddAgentConnectionChecks(services, Bind<CopilotSdkOptions>(configuration, CopilotSdkOptions.Section), Bind<ClaudeOptions>(configuration, ClaudeOptions.Section));
     return services;
   }
 

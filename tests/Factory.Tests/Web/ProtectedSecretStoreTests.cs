@@ -88,9 +88,43 @@ public sealed class ProtectedSecretStoreTests : IDisposable
     Assert.Equal("stored", await secrets.GetSecretAsync("jira-token"));
     Assert.Equal(DemoSecretProvider.StandInCopilotToken, await secrets.GetSecretAsync("copilot-token"));
   }
+
+  [Fact]
+  public async Task SetSecretAsync_WhenAnExpiryDateIsGiven_ShouldKeepItBesideTheSecretInPlainText()
+  {
+    var store = ProtectedSecretStore.Open(_data.Path);
+
+    await store.SetSecretAsync("jira-token", "value", new DateOnly(2027, 3, 1));
+
+    Assert.Equal(new DateOnly(2027, 3, 1), store.ExpiryOf("jira-token"));
+    Assert.Equal("2027-03-01", File.ReadAllText(Path.Combine(store.Directory, "jira-token.expires")));
+    Assert.Equal(["jira-token"], store.Names());
+  }
+
+  [Fact]
+  public async Task SetSecretAsync_WhenATokenIsReplacedWithoutADate_ShouldForgetTheOldTokensDate()
+  {
+    var store = ProtectedSecretStore.Open(_data.Path);
+    await store.SetSecretAsync("jira-token", "old", new DateOnly(2027, 3, 1));
+
+    await store.SetSecretAsync("jira-token", "new");
+
+    Assert.Null(store.ExpiryOf("jira-token"));
+  }
+
+  [Fact]
+  public async Task Remove_WhenTheSecretHasAnExpiryDate_ShouldRemoveTheDateToo()
+  {
+    var store = ProtectedSecretStore.Open(_data.Path);
+    await store.SetSecretAsync("jira-token", "value", new DateOnly(2027, 3, 1));
+
+    store.Remove("jira-token");
+
+    Assert.False(File.Exists(Path.Combine(store.Directory, "jira-token.expires")));
+  }
 }
 
-/// <summary>QUAL-005: <c>Factory.Web secrets set|remove|list</c>.</summary>
+/// <summary>QUAL-005, REQ-008 AC2: <c>Factory.Web secrets set|expires|remove|list</c>.</summary>
 public sealed class SecretsCommandTests : IDisposable
 {
   private readonly TempDirectory _data = new();
@@ -161,5 +195,46 @@ public sealed class SecretsCommandTests : IDisposable
     Assert.Equal(2, await Run("x\n", "set", "../evil"));
 
     Assert.Contains("is not a secret name", _error.ToString());
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenSettingWithAnExpiryDate_ShouldRecordItAndListIt()
+  {
+    Assert.Equal(0, await Run("token-value\n", "set", "jira-token", "2027-03-01"));
+    Assert.Equal(0, await Run("", "list"));
+
+    Assert.Equal(new DateOnly(2027, 3, 1), ProtectedSecretStore.Open(_data.Path).ExpiryOf("jira-token"));
+    Assert.EndsWith("jira-token  expires 2027-03-01" + Environment.NewLine, _output.ToString());
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenTheExpiryIsNotADate_ShouldStoreNothing()
+  {
+    Assert.Equal(2, await Run("token-value\n", "set", "jira-token", "1.3.2027"));
+
+    Assert.Contains("'1.3.2027' is not a date yyyy-MM-dd", _error.ToString());
+    Assert.Empty(ProtectedSecretStore.Open(_data.Path).Names());
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenRecordingTheExpiryOfAStoredToken_ShouldKeepTheTokenAndChangeTheDate()
+  {
+    await Run("token-value\n", "set", "jira-token");
+
+    Assert.Equal(0, await Run("", "expires", "jira-token", "2027-03-01"));
+    Assert.Equal(new DateOnly(2027, 3, 1), ProtectedSecretStore.Open(_data.Path).ExpiryOf("jira-token"));
+    Assert.Equal(0, await Run("", "expires", "jira-token", "none"));
+
+    var store = ProtectedSecretStore.Open(_data.Path);
+    Assert.Null(store.ExpiryOf("jira-token"));
+    Assert.Equal("token-value", await store.GetSecretAsync("jira-token"));
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenRecordingTheExpiryOfAMissingToken_ShouldRefuse()
+  {
+    Assert.Equal(1, await Run("", "expires", "jira-token", "2027-03-01"));
+
+    Assert.Contains("There is no secret 'jira-token'", _error.ToString());
   }
 }

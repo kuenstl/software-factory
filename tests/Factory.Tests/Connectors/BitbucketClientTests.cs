@@ -158,4 +158,22 @@ public class BitbucketClientTests
 
     Assert.Equal($"Bearer {RecordedHttp.Token}", _http.Requests.Single().Authorization);
   }
+
+  [Fact]
+  public async Task CheckRepositoryAsync_WhenTheTokenMayReadTheRepository_ShouldNameIt()
+  {
+    _http.Expect(HttpMethod.Get, "/rest/api/latest/projects/ACME/repos/thermostat", HttpStatusCode.OK, "bitbucket/repository.json");
+
+    Assert.Equal("repository ACME/thermostat can be read", await _bitbucket.CheckRepositoryAsync(Acme));
+  }
+
+  [Fact]
+  public async Task CheckRepositoryAsync_WhenTheRepositoryDoesNotExist_ShouldSayWhich()
+  {
+    _http.Expect(HttpMethod.Get, "/rest/api/latest/projects/ACME/repos/thermostat", HttpStatusCode.NotFound, "bitbucket/error-404.json");
+
+    var error = await Assert.ThrowsAsync<KeyNotFoundException>(() => _bitbucket.CheckRepositoryAsync(Acme));
+
+    Assert.Equal("Repository ACME/thermostat does not exist", error.Message);
+  }
 }

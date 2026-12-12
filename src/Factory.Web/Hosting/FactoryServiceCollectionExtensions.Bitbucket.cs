@@ -20,6 +20,7 @@ public static partial class FactoryServiceCollectionExtensions
       .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), bitbucket.TokenSecret))
       .RedactLoggedHeaders(_ => true);
     services.AddTransient<ISourceControl>(sp => sp.GetRequiredService<BitbucketClient>());
+    AddConnectionCheck(services, BitbucketClient.SystemName, (sp, ct) => sp.GetRequiredService<BitbucketClient>().CheckRepositoryAsync(repo, ct));
     // The source mirror fetches with the orchestrator's token (REQ-021, ADR-0023).
     services.Replace(ServiceDescriptor.Singleton<ISourceMirror>(sp => new GitSourceMirror(
       sp.GetRequiredService<BitbucketClient>().CloneUrl(repo), sp.GetRequiredService<SourceMirrorFolder>().Path,

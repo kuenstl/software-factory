@@ -1,5 +1,6 @@
 using Factory.Core.Domain;
 using Factory.Core.Execution;
+using Factory.Core.Health;
 
 namespace Factory.Tests.Domain;
 
@@ -156,5 +157,26 @@ public class AttentionTests
     var item = Assert.Single(Collect(refinements: [feature]));
 
     Assert.Equal("Keep pipes from freezing.", item.Detail);
+  }
+
+  [Fact]
+  public void Collect_WhenATokenExpiresWithinFourteenDays_ShouldAskToRenewItFirst()
+  {
+    var today = new DateOnly(2026, 12, 12);
+    var tokens = new[]
+    {
+      new TokenExpiry("bitbucket-token", "Bitbucket", true, today.AddDays(30)),
+      new TokenExpiry("jira-token", "Jira", true, today.AddDays(3)),
+      new TokenExpiry("teamcity-token", "TeamCity", true, today.AddDays(-1)),
+      new TokenExpiry("copilot-token", "Copilot", false, null, Required: false),
+    };
+
+    var items = Attention.Collect([T("ACME-101")], [], [], [], 1, null, tokens, today);
+
+    Assert.Equal(
+      [(AttentionKind.FixConfiguration, "factory/"), (AttentionKind.RenewToken, "teamcity-token"), (AttentionKind.RenewToken, "jira-token"), (AttentionKind.Refine, "ACME-101")],
+      items.Select(i => (i.Kind, i.Subject)));
+    Assert.Equal(("TeamCity · expired on 2026-12-11", "Jira · expires in 3 days (2026-12-15)", "Renew token", (Stage?)null),
+      (items[1].Detail, items[2].Detail, items[2].Action, items[2].Stage));
   }
 }

@@ -184,6 +184,44 @@ public static class RealModeReadiness
       }
     }
 
+    var secrets = SecretsOf(local, storedSecrets);
+    var tokens = secrets.Where(s => s.Required && !s.Stored).Select(s => $"token {s.Name}").ToList();
+
+    return new SetupReport(
+      mode.ToString(),
+      dataDirectory,
+      settingsFile,
+      SettingsOf(local, factory, copilot, claude),
+      [
+        new SetupItem("issueTracker", usesGitHubIssues ? "Issue tracker (GitHub Issues)" : "Issue tracker (Jira)", tracker),
+        new SetupItem("sourceControl", usesGitHubSource ? "Source control (GitHub)" : "Source control (Bitbucket)", source),
+        new SetupItem("buildServer", usesActions ? "Build server (GitHub Actions)" : "Build server (TeamCity)", build),
+        new SetupItem("executor", "Agent", executor),
+        new SetupItem("tokens", "Tokens", tokens),
+      ],
+      secrets,
+      RealMode.HostingProblems(factory, buildAgent),
+      overridden ?? [],
+      agents ?? []);
+  }
+
+  /// <summary>
+  /// The tokens real mode reads from the protected store for the systems <paramref name="configuration"/>
+  /// names, in the order the setup check lists them; never their values (REQ-031 AC6, REQ-008 AC2).
+  /// </summary>
+  /// <param name="storedSecrets">The names in the protected store.</param>
+  public static IReadOnlyList<SetupSecret> SecretsOf(IConfiguration configuration, IReadOnlyCollection<string> storedSecrets)
+  {
+    var factory = Bind<FactoryOptions>(configuration, FactoryOptions.Section);
+    var jira = Bind<JiraOptions>(configuration, JiraOptions.Section);
+    var bitbucket = Bind<BitbucketOptions>(configuration, BitbucketOptions.Section);
+    var github = Bind<GitHubOptions>(configuration, GitHubOptions.Section);
+    var teamCity = Bind<TeamCityOptions>(configuration, TeamCityOptions.Section);
+    var copilot = Bind<CopilotSdkOptions>(configuration, CopilotSdkOptions.Section);
+    var claude = Bind<ClaudeOptions>(configuration, ClaudeOptions.Section);
+    var usesGitHubIssues = factory.IssueTracker == IssueTrackerSystem.GitHubIssues;
+    var usesGitHubSource = factory.SourceControl == SourceControlSystem.GitHub;
+    var usesActions = factory.BuildServer == BuildServerSystem.GitHubActions;
     var secrets = new List<SetupSecret>();
     void Need(string name, string purpose, bool required = true)
     {
@@ -229,24 +267,7 @@ public static class RealModeReadiness
       Need(copilot.TokenSecret, "Copilot (optional: without it, the Copilot CLI's signed-in user)", required: false);
     }
 
-    var tokens = secrets.Where(s => s.Required && !s.Stored).Select(s => $"token {s.Name}").ToList();
-
-    return new SetupReport(
-      mode.ToString(),
-      dataDirectory,
-      settingsFile,
-      SettingsOf(local, factory, copilot, claude),
-      [
-        new SetupItem("issueTracker", usesGitHubIssues ? "Issue tracker (GitHub Issues)" : "Issue tracker (Jira)", tracker),
-        new SetupItem("sourceControl", usesGitHubSource ? "Source control (GitHub)" : "Source control (Bitbucket)", source),
-        new SetupItem("buildServer", usesActions ? "Build server (GitHub Actions)" : "Build server (TeamCity)", build),
-        new SetupItem("executor", "Agent", executor),
-        new SetupItem("tokens", "Tokens", tokens),
-      ],
-      secrets,
-      RealMode.HostingProblems(factory, buildAgent),
-      overridden ?? [],
-      agents ?? []);
+    return secrets;
   }
 
   private static bool Set(IConfiguration local, string key) => !string.IsNullOrWhiteSpace(local[key]);

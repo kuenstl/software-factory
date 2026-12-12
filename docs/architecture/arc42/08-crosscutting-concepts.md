@@ -25,7 +25,14 @@ reads `FACTORY_SECRET_<NAME>` variables (e.g. `FACTORY_SECRET_JIRA_TOKEN`).
 with ASP.NET Core Data Protection (DPAPI for the user on Windows; on a server DPAPI-NG for
 `Factory:Server:KeyProtectionDescriptor`, REQ-018), and is filled
 with `dotnet run --project src/Factory.Web -- secrets set jira-token`, which takes
-the value on standard input. Tokens are never put in `appsettings.json`. The orchestrator needs `git` on its `PATH`.
+the value on standard input. An optional last argument records the token's last valid day
+(`secrets set jira-token 2027-03-01`, or later `secrets expires jira-token 2027-03-01`) in a plain
+`<name>.expires` file beside it; the health page and Needs you warn 14 days before (REQ-008, ADR-0077).
+Tokens are never put in `appsettings.json`. The orchestrator needs `git` on its `PATH`.
+
+The health page's connectivity checks (REQ-008 AC1) are `ConnectionCheck`s, one registered where each
+system is wired: one read-only call with the orchestrator's token, run on request by `ConnectionChecks`,
+each with `Factory:ConnectionCheckTimeout`. They are not outbound writes and are not audited.
 
 ## Factory configuration and bundles (REQ-010, REQ-011, ADR-0008)
 

@@ -31,9 +31,11 @@ Decisions and gaps:
 - The search is `project = "KEY" ORDER BY key ASC`; the key must match
   `^[A-Z][A-Z0-9_]*$`, so nothing can be injected into the JQL.
 
-## Jira PAT expiry (for milestone 9)
+## Jira PAT expiry
 
-The PAT page documents `/rest/pat/latest/tokens` for creating and listing tokens; the health page's expiry warning can build on it. Not yet checked in detail.
+Not read from Jira: `/rest/pat/latest/tokens` lists the user's tokens but does not say which one a
+request carries. The expiry date is recorded when the token is stored (ADR-0077,
+`api-notes/connectivity-checks.md`).
 
 ## Sources
 

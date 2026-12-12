@@ -16,6 +16,9 @@ public sealed class RealModeSteps : IDisposable
   private readonly RealModeApp _app = new();
   private Exception? _start;
 
+  /// <summary>The app of the scenario, for the steps of other real-mode features (REQ-008).</summary>
+  internal RealModeApp App => _app;
+
   [Given("the factory starts in real mode as a desktop backend")]
   public void GivenRealMode() => _ = _app.Services;
 

@@ -84,6 +84,9 @@ public class FactoryOptions
   /// </summary>
   public TimeSpan StartupSyncTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
+  /// <summary>How long one connectivity check of the health page may take before it counts as failed (REQ-008 AC1).</summary>
+  public TimeSpan ConnectionCheckTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
   /// <summary>Whether the night scheduler ticks on its own (REQ-004). Tests turn it off and tick by hand.</summary>
   public bool SchedulerEnabled { get; set; } = true;
 

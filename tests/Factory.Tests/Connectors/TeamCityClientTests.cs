@@ -143,4 +143,30 @@ public class TeamCityClientTests
       """{"buildType":{"id":"SoftwareFactory_AiRun"},"branchName":"main","properties":{"property":[{"name":"env.COPILOT_GITHUB_TOKEN","value":"t0k","type":{"rawValue":"password"}}]}}""",
       _http.Requests.Single().Body);
   }
+
+  [Fact]
+  public async Task CheckBuildTypeAsync_WhenTheBuildConfigurationExists_ShouldNameIt()
+  {
+    _http.Expect(HttpMethod.Get, "/app/rest/buildTypes/id:SoftwareFactory_AiRun?fields=id,name,paused", HttpStatusCode.OK, "teamcity/build-type.json");
+
+    Assert.Equal("build configuration AI run (SoftwareFactory_AiRun) can be read", await _teamCity.CheckBuildTypeAsync("SoftwareFactory_AiRun"));
+  }
+
+  [Fact]
+  public async Task CheckBuildTypeAsync_WhenTheBuildConfigurationIsPaused_ShouldSaySo()
+  {
+    _http.Expect(HttpMethod.Get, "/app/rest/buildTypes/id:SoftwareFactory_AiRun?fields=id,name,paused", HttpStatusCode.OK, "teamcity/build-type-paused.json");
+
+    Assert.EndsWith("is paused", await _teamCity.CheckBuildTypeAsync("SoftwareFactory_AiRun"));
+  }
+
+  [Fact]
+  public async Task CheckBuildTypeAsync_WhenTheBuildConfigurationDoesNotExist_ShouldSayWhich()
+  {
+    _http.Expect(HttpMethod.Get, "/app/rest/buildTypes/id:Missing?fields=id,name,paused", HttpStatusCode.NotFound);
+
+    var error = await Assert.ThrowsAsync<KeyNotFoundException>(() => _teamCity.CheckBuildTypeAsync("Missing"));
+
+    Assert.Equal("Build configuration Missing does not exist", error.Message);
+  }
 }

@@ -16,10 +16,11 @@ internal static class FactoryEndpoints
   {
     api.MapGet("/health", async (
       IOptions<FactoryOptions> options, IEnumerable<IExecutor> executors, IIssueTracker jira, ISourceControl sourceControl, IBuildServer buildServer,
-      FactoryConfigSource config, TicketSync sync, ISecretProvider secrets, CancellationToken ct) =>
+      FactoryConfigSource config, TicketSync sync, ISecretProvider secrets, TokenExpirySource tokens, CancellationToken ct) =>
     {
       var o = options.Value;
       var loaded = await config.LoadAsync(ct);
+      var today = tokens.Today;
       return new HealthDto(
         o.Mode.ToString(),
         o.Hosting.ToString(),
@@ -35,8 +36,16 @@ internal static class FactoryEndpoints
         loaded.Config?.RunTypes.Keys.ToList() ?? [],
         loaded.Config?.Budgets.Night,
         sync.Last,
-        secrets is GhCliSecretProvider gh ? gh.LastSource ?? "gh (not asked yet)" : null);
+        secrets is GhCliSecretProvider gh ? gh.LastSource ?? "gh (not asked yet)" : null,
+        tokens.List().Select(t => TokenDto.From(t, today)).ToList(),
+        loaded.Config is { } c
+          ? [RunBudgetDto.From("default", c.Budgets.DefaultRunBudget), .. c.RunTypes.Values.Select(r => RunBudgetDto.From(r.Name, r.Budget))]
+          : []);
     });
+
+    // Runs on request, not with /health: a system that does not answer must not slow the page (REQ-008 AC1).
+    api.MapGet("/health/connections", async (ConnectionChecks checks, TimeProvider time, CancellationToken ct) =>
+      new ConnectionsDto(time.GetUtcNow(), await checks.RunAsync(ct)));
 
     api.MapGet("/audit", async (int? limit, IAuditLog audit, CancellationToken ct) =>
       (await audit.ListAsync(Math.Clamp(limit ?? 200, 1, 1000), ct)).Select(AuditEntryDto.From).ToList());

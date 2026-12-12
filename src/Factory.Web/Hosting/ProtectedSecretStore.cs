@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Factory.Core.Secrets;
@@ -19,6 +20,12 @@ public sealed partial class ProtectedSecretStore(string directory, IDataProtecti
   public const string ApplicationName = "SoftwareFactory";
 
   private const string Extension = ".secret";
+
+  /// <summary>Beside a secret: the date its token expires, as plain text (ADR-0077). Not secret.</summary>
+  private const string ExpiryExtension = ".expires";
+
+  /// <summary>The date format of <c>secrets set</c> and the expiry files.</summary>
+  public const string DateFormat = "yyyy-MM-dd";
 
   private readonly IDataProtector _protector = provider.CreateProtector("Factory.Secrets.v1");
 
@@ -66,14 +73,43 @@ public sealed partial class ProtectedSecretStore(string directory, IDataProtecti
     }
   }
 
-  /// <summary>Stores or replaces a secret.</summary>
-  public async Task SetSecretAsync(string name, string value, CancellationToken ct = default)
+  /// <summary>
+  /// Stores or replaces a secret. The expiry date of the token it replaces goes with it: a new token
+  /// has its own date, <paramref name="expiresOn"/>, or none recorded (REQ-008 AC2).
+  /// </summary>
+  public async Task SetSecretAsync(string name, string value, DateOnly? expiresOn = null, CancellationToken ct = default)
   {
     ArgumentException.ThrowIfNullOrEmpty(value);
     var path = PathOf(name);
     await File.WriteAllTextAsync(path + ".tmp", _protector.Protect(value), ct);
     File.Move(path + ".tmp", path, overwrite: true);
+    await SetExpiryAsync(name, expiresOn, ct);
   }
+
+  /// <summary>Records the last day the stored token works; <c>null</c> forgets the date.</summary>
+  public async Task SetExpiryAsync(string name, DateOnly? expiresOn, CancellationToken ct = default)
+  {
+    var path = ExpiryPathOf(name);
+    if (expiresOn is { } date)
+    {
+      await File.WriteAllTextAsync(path, date.ToString(DateFormat, CultureInfo.InvariantCulture), ct);
+    }
+    else
+    {
+      File.Delete(path);
+    }
+  }
+
+  /// <summary>The recorded expiry date of a secret; <c>null</c> when none was recorded or the file cannot be read as a date.</summary>
+  public DateOnly? ExpiryOf(string name)
+  {
+    var path = ExpiryPathOf(name);
+    return File.Exists(path) && TryParseDate(File.ReadAllText(path).Trim(), out var date) ? date : null;
+  }
+
+  /// <summary>Reads a date as <c>secrets set</c> takes it: <c>yyyy-MM-dd</c>.</summary>
+  public static bool TryParseDate(string text, out DateOnly date) =>
+    DateOnly.TryParseExact(text, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
 
   /// <summary>Removes a secret; false when there was none.</summary>
   public bool Remove(string name)
@@ -85,6 +121,7 @@ public sealed partial class ProtectedSecretStore(string directory, IDataProtecti
     }
 
     File.Delete(path);
+    File.Delete(ExpiryPathOf(name));
     return true;
   }
 
@@ -96,6 +133,8 @@ public sealed partial class ProtectedSecretStore(string directory, IDataProtecti
     SecretName().IsMatch(name)
       ? Path.Combine(Directory, name + Extension)
       : throw new ArgumentException($"'{name}' is not a secret name: lower-case letters, digits and hyphens, e.g. jira-token.", nameof(name));
+
+  private string ExpiryPathOf(string name) => Path.ChangeExtension(PathOf(name), ExpiryExtension);
 
   private static string OwnerOnly(string path) => Desktop.StateDirectory.Create(path);
 

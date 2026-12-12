@@ -16,6 +16,9 @@ public sealed class RealModeApp : WebApplicationFactory<Program>
   private readonly TempDirectory _data = new();
   private readonly TempDirectory _state = new();
 
+  /// <summary>The data folder: its protected store holds the tokens (QUAL-005).</summary>
+  public string DataDirectory => _data.Path;
+
   /// <summary>Settings that replace the defaults below, e.g. <c>Factory:Hosting=Laptop</c>.</summary>
   public Dictionary<string, string> Settings { get; } = [];
 

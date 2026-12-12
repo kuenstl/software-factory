@@ -2,7 +2,6 @@ using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Ports;
-using Factory.Core.Secrets;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -50,19 +49,12 @@ public sealed class TicketSync(
     {
       return Failed($"Jira did not answer within {timeout!.Value.TotalSeconds:0.##} s");
     }
-    catch (Exception e) when (!ct.IsCancellationRequested && IsJiraOrTokenProblem(e))
+    catch (Exception e) when (!ct.IsCancellationRequested && ExternalProblem.Is(e))
     {
       // The messages name the system, the status and the secret, never a token.
       return Failed(e.Message);
     }
   }
-
-  /// <summary>What a sync may run into that is not the factory's fault.</summary>
-  private static bool IsJiraOrTokenProblem(Exception e) =>
-    e is ConnectorException or HttpRequestException or KeyNotFoundException
-      or SecretNotFoundException or SecretUnreadableException
-      // HttpClient's own timeout.
-      or TaskCanceledException;
 
   private bool Failed(string error)
   {
