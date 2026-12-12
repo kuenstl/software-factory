@@ -87,7 +87,15 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await page.locator('#open-questions').getByRole('button', { name: 'Accept recommendation' }).click();
   await expect(page.locator('#open-questions')).toHaveCount(0);
   await expect(page.locator('#decisions li')).toHaveCount(2);
+  // The spec reads as highlighted Markdown and the sub-tasks as a list; Edit opens both (REQ-002 AC9).
+  await expect(page.locator('#spec')).toHaveCount(0);
+  await expect(page.locator('#spec-text .tok-keyword').first()).toBeVisible();
+  await expect(page.locator('#subtasks > li').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Edit spec and sub-tasks' }).click();
+  await expect(page.locator('#spec')).toBeFocused();
   await expect(page.locator('#spec')).toHaveValue(/## Decisions\n\n- Boundaries: Yes, 06:00 is day\./);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('#edit-spec')).toBeFocused();
   await approve.click();
   await expect(page.getByRole('heading', { level: 2, name: 'Approved spec' })).toBeVisible();
   await expect(page.getByText('Approved', { exact: true })).toBeVisible();
