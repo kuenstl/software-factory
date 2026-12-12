@@ -96,6 +96,9 @@ Feature: First-run setup
   Scenario: The factory's window can open the wizard without the tray
     Then the app gives its factory window the function the UI's "Switch to real mode" calls
 
+  Scenario: The factory's window draws its own title bar with minimize, maximize and close
+    Then the app gives its factory window the controls the UI's title bar calls
+
   Scenario: One GitHub address is enough for the repository, its issues and its builds
     Given a desktop backend's data folder where nothing is set up
     When the wizard saves these settings:
