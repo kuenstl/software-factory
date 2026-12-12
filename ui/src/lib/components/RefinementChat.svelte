@@ -123,23 +123,34 @@
   // A refusal the agent explained in its last turn is not said twice (REQ-002 AC14).
   const explained = $derived(problem !== null && lastAgentText.includes(problem));
 
-  /** Brings the newest turn into view (REQ-002 AC13). */
+  /**
+   * Brings the newest turn into view (REQ-002 AC13). While the agent asks, the chat column scrolls to
+   * its very bottom, so the newest turn, its buttons, the round and the answer box all show; elsewhere
+   * the newest turn is brought into view.
+   */
   function showNewest(smooth: boolean) {
+    const behavior = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto';
+    const column = document.querySelector('.chat-page')?.closest('.main');
+    if (column) {
+      // After the next frame, so the turn, the round or the proposal just rendered counts in the height.
+      requestAnimationFrame(() => column.scrollTo({ top: column.scrollHeight, behavior }));
+      return;
+    }
+
     const items = document.querySelectorAll('.thread .message');
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    items[items.length - 1]?.scrollIntoView({ block: 'nearest', behavior: smooth && !reduce ? 'smooth' : 'auto' });
+    items[items.length - 1]?.scrollIntoView({ block: 'nearest', behavior });
   }
 
   // Opening the page shows the newest turn: after the router has set the scroll position.
-  afterNavigate(() => showNewest(false));
+  afterNavigate(() => tick().then(() => showNewest(false)));
 
-  // A turn added while the page is open slides into view.
-  let turns = -1;
+  // A turn added, a round or a proposal shown while the page is open slides into view.
+  let shownTurns = '';
   $effect(() => {
-    const count = (refinement?.messages.length ?? 0) + (pending === null ? 0 : 1);
-    const grew = turns !== -1 && count > turns;
-    turns = count;
-    if (grew) {
+    const now = [refinement?.messages.length ?? 0, pending ?? '', refinement?.round.length ?? 0, refinement?.suggestion ?? '', refinement?.state ?? ''].join('|');
+    const changed = shownTurns !== '' && now !== shownTurns;
+    shownTurns = now;
+    if (changed) {
       tick().then(() => showNewest(true));
     }
   });
@@ -503,8 +514,24 @@
     return sendAnswer(answer);
   }
 
+  /** What Accept sends for the agent's rules or examples; the thread shows a thumbs-up instead (ADR-0077). */
+  const ACCEPTED = 'Looks right.';
+
   /** Takes the agent's rules or examples as they are (REQ-002 AC23). */
-  const acceptProposal = () => sendAnswer('Looks right.');
+  const acceptProposal = () => sendAnswer(ACCEPTED);
+
+  /** The turn at `i` only accepts the proposal of the turn before it: it shows as a thumbs-up there, not as a turn of its own. */
+  function acceptsProposal(i: number): boolean {
+    const message = refinement!.messages[i];
+    const before = refinement!.messages[i - 1];
+    return message.from !== 'Agent' && message.text.trim() === ACCEPTED && before?.from === 'Agent' && parts(before.text).proposal !== '';
+  }
+
+  /** The proposal in the agent's turn at `i` was accepted, or is being accepted right now. */
+  function proposalAccepted(i: number): boolean {
+    const last = refinement!.messages.length - 1;
+    return i < last ? acceptsProposal(i + 1) : pending === ACCEPTED;
+  }
 
   /** Sends the agent's proposed answer as it is (REQ-002 AC7). */
   const sendSuggestion = () => sendAnswer(refinement!.suggestion);
@@ -525,6 +552,42 @@
     const asked = before === undefined ? null : askedQuestions(before);
     return asked === null ? null : roundPicks(text, asked);
   }
+
+  /** The lines of a proposal, each a row of its card; a rule ("Name: EARS sentence") gives its name apart. */
+  function proposalLines(text: string): { name: string; text: string }[] {
+    return text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '')
+      .map((line) => {
+        const rule = /^([^:]{1,80}): (.+)$/.exec(line);
+        return rule && !/^given\b/i.test(line) ? { name: rule[1], text: rule[2] } : { name: '', text: line };
+      });
+  }
+
+  /** The chat column is scrolled up from its end: a button offers to go back down (REQ-002 AC13, ADR-0077). */
+  let awayFromEnd = $state(false);
+  $effect(() => {
+    if (refinement?.state !== 'Grilling') {
+      awayFromEnd = false;
+      return;
+    }
+
+    const column = document.querySelector('.chat-page')?.closest('.main');
+    if (!column) {
+      return;
+    }
+
+    const measure = () => (awayFromEnd = column.scrollHeight - column.clientHeight - column.scrollTop > 48);
+    measure();
+    column.addEventListener('scroll', measure, { passive: true });
+    const resized = new ResizeObserver(measure);
+    resized.observe(column);
+    return () => {
+      column.removeEventListener('scroll', measure);
+      resized.disconnect();
+    };
+  });
 
   /** The agent's turn: its words, and below a blank line the rules or examples it proposes. */
   function parts(text: string): { say: string; proposal: string } {
@@ -572,6 +635,18 @@
     answer = kept;
   }
 </script>
+
+{#snippet proposalCard(text: string)}
+  <!-- One row per line, a hairline between them; a rule's name before its EARS sentence in 600 (ADR-0077). -->
+  <ul class="proposal">
+    {#each proposalLines(text) as line, n (n)}
+      <li>
+        {#if line.name}<strong class="proposal-name">{line.name}</strong>{/if}
+        <Sentence text={line.text} />
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 {#snippet roundPicksList(picks: RoundPick[])}
   <!-- A sent round: each question's title and the decision itself, so a later proposal can be checked against it; never "1. yes" (ADR-0077). -->
@@ -663,6 +738,7 @@
       <div class="thread" role="log" aria-label="Conversation">
         <ol class="messages" id="messages">
           {#each refinement.messages as message, i (i)}
+            {#if !acceptsProposal(i)}
             {@const agent = message.from === 'Agent'}
             <!-- A round's questions stand in the tabs while it is open, and in the answer below it once sent: here only its first line (ADR-0077). -->
             {@const text = agent && askedQuestions(message.text) !== null ? message.text.split('\n')[0] : message.text}
@@ -679,7 +755,7 @@
                   {#if newest && proposing}
                     <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
                       <h3 id="suggestion-heading">{refinement.step === 'Rules' ? 'Proposed rules' : 'Proposed examples'}</h3>
-                      <p class="proposal"><Sentence text={proposal} /></p>
+                      {@render proposalCard(proposal)}
                       <div class="suggestion-actions">
                         <button class="button primary" type="button" id="accept-proposal" disabled={busy} onclick={acceptProposal}>{refinement.step === 'Rules' ? 'Accept rules' : 'Accept examples'}</button>
                         <span class="suggestion-hint">or say below what to change, in your own words</span>
@@ -688,7 +764,7 @@
                   {:else if newest && offering}
                     <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
                       <h3 id="suggestion-heading">Suggested answer</h3>
-                      <p class="proposal"><Sentence text={refinement.suggestion} /></p>
+                      {@render proposalCard(refinement.suggestion)}
                       <div class="suggestion-actions">
                         <button class="button primary" type="button" id="send-suggestion" disabled={busy} onclick={sendSuggestion}>Accept</button>
                         <button
@@ -702,7 +778,13 @@
                       </div>
                     </section>
                   {:else if turn.proposal}
-                    <p class="proposal"><Sentence text={turn.proposal} /></p>
+                    <div class="proposal-block">
+                      {@render proposalCard(turn.proposal)}
+                      {#if proposalAccepted(i)}
+                        <!-- Accepted as it was: a thumbs-up on the proposal instead of a "Looks right." turn (ADR-0077). -->
+                        <span class="accepted-mark" title="You accepted this"><Icon name="thumbs-up" /><span class="sr-only">You accepted this.</span></span>
+                      {/if}
+                    </div>
                   {/if}
                 </div>
               {:else if picks}
@@ -711,15 +793,18 @@
                 <p><Sentence {text} /></p>
               {/if}
             </li>
+            {/if}
           {/each}
         </ol>
         {#if pending !== null}
           {@const pendingPicks = picksFor(pending, refinement.messages.at(-1)?.text)}
           <div class="pending" id="pending">
-            <div class="message you">
-              <span class="sr-only">You:</span>
-              {#if pendingPicks}{@render roundPicksList(pendingPicks)}{:else}<p><Sentence text={pending} /></p>{/if}
-            </div>
+            {#if pending !== ACCEPTED || !proposalAccepted(refinement.messages.length - 1)}
+              <div class="message you">
+                <span class="sr-only">You:</span>
+                {#if pendingPicks}{@render roundPicksList(pendingPicks)}{:else}<p><Sentence text={pending} /></p>{/if}
+              </div>
+            {/if}
             <div class="message agent thinking" role="status">
               <span class="avatar" aria-hidden="true"><FactoryMark /></span>
               <p>Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
@@ -789,9 +874,13 @@
         </form>
       {:else if refinement.state === 'Grilling'}
         <form class="composer" onsubmit={reply}>
-          <div class="composer-head">
+          <!-- The label is for screen readers only; the placeholder and the turn above say what to write (ADR-0077). -->
+          <div class="composer-head sr-only">
             <label for="answer">{proposing ? 'What should change?' : refinement.currentRule ? `Your answer for “${refinement.currentRule}”` : 'Your answer'}</label>
           </div>
+          {#if awayFromEnd}
+            <button class="to-end" type="button" id="to-end" aria-label="Scroll to the end" title="Scroll to the end" onclick={() => showNewest(true)}><Icon name="arrow-down" /></button>
+          {/if}
           <div class="composer-box">
             {#if attachments.length > 0}
               <ul class="attachments" id="attachments" aria-label="Attached files">

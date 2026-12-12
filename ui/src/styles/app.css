@@ -696,6 +696,18 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .composer-box:focus-within { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
 .composer-box textarea { field-sizing: content; border: 0; background: transparent; resize: none; min-height: 2.5rem; max-height: min(14rem, 30vh); overflow-y: auto; padding: 0.5rem 0.5rem; }
 .composer-box textarea:focus-visible { outline: none; }
+/* The icon buttons are 2.25rem beside a 2.5rem line: lifted by half the difference, so a one-line answer sits centred between them. */
+.composer-box > .send, .composer-box > .attach-icon { margin-bottom: 0.125rem; }
+/* Back to the end of the conversation, while it is scrolled up (ADR-0077): a small round button above the answer box. */
+.to-end {
+  position: absolute; top: -0.75rem; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; border: 1px solid var(--border-strong); border-radius: 50%;
+  background: var(--surface); color: var(--muted); box-shadow: var(--shadow-raised); cursor: pointer;
+}
+.to-end:hover { color: var(--text); border-color: var(--faint); }
+.to-end:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.to-end .icon { width: 1rem; height: 1rem; }
 .send {
   flex-shrink: 0;
   display: inline-flex;
@@ -895,16 +907,30 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
   pointer-events: none;
 }
 
-/* The agent's proposed rules or examples (REQ-002 AC23), set off from its words. */
+/* The agent's proposed rules or examples (REQ-002 AC23), set off from its words: a plain card, one row per
+   line with a hairline between, no coloured edge (ADR-0077). */
 .turn { display: flex; flex-direction: column; gap: 0.625rem; min-width: 0; }
 .proposal {
+  list-style: none;
   margin: 0;
-  padding: 0.75rem 1rem;
+  padding: 0;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent-text);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--surface);
+  overflow-wrap: anywhere;
 }
+.proposal > li { padding: 0.625rem 1rem; line-height: 1.55; }
+.proposal > li + li { border-top: 1px solid var(--border); }
+.proposal-name { display: block; font-weight: 600; }
+/* An accepted proposal (ADR-0077): a Künstl Green thumbs-up on its top right corner, like a reaction, instead of a "Looks right." turn. */
+.proposal-block { position: relative; min-width: 0; }
+.accepted-mark {
+  position: absolute; top: -0.625rem; right: 0.75rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px var(--canvas);
+}
+.accepted-mark .icon { width: 0.875rem; height: 0.875rem; }
 /* The agent's proposed answer, rules or examples in its newest turn, with Accept below (REQ-002 AC7,
    AC23, ADR-0074); the answer box stays the developer's own. */
 .suggestion { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }

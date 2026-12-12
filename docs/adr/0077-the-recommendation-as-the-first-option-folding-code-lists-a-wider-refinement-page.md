@@ -29,6 +29,14 @@ the context out of view.
   answer reads per question as its title and the decision itself: the recommendation's text marked
   "Recommended", their own words marked "Your answer", or "Left open", instead of "1. yes", "2. yes".
   The developer sees what they agreed to and can tell whether the next proposal contradicts it. The UI reads both from the turn's text; the API keeps the numbered lines.
+- **Accept shows as a thumbs-up.** Accepting rules or examples as they are still sends "Looks right."
+  to the API, but the thread shows a green thumbs-up on the accepted proposal instead of that turn.
+- **Proposals are plain cards.** No coloured left edge: a white card with a hairline border and 12px
+  corners, one row per line with a hairline between, a rule's name in 600 on its own line above its EARS sentence.
+- **The chat scrolls to its end.** Opening the page and each new turn, round or proposal scroll the
+  chat column to its bottom, not only the last turn into view, so buttons and the answer box show.
+  Scrolled up, a small round "scroll to the end" button sits on the answer box. The answer box has
+  no visible label; its icons are centred on a one-line answer.
 - **A wider page.** The refinement page may grow to 84rem: the chat column up to 56rem (was 48rem),
   the side column between 17rem and 22rem (was 17rem), option rows up to 40rem.
 

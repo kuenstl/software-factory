@@ -24,13 +24,18 @@ async function acceptProposal() {
   const before = await messages.count();
   await expect(page.locator('#answer')).toHaveValue('');
   const accept = page.locator('#accept-proposal');
-  if (await accept.isVisible()) {
+  // Accepted rules or examples get a thumbs-up instead of a turn of the developer's own (ADR-0077).
+  const proposal = await accept.isVisible();
+  if (proposal) {
     await accept.click();
   } else {
     await page.locator('#send-suggestion').click();
   }
 
-  await expect(messages).toHaveCount(before + 2);
+  await expect(messages).toHaveCount(before + (proposal ? 1 : 2));
+  if (proposal) {
+    await expect(messages.nth(before - 1).locator('.accepted-mark')).toBeVisible();
+  }
 }
 
 test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => {
