@@ -49,3 +49,20 @@ Feature: Implementation plan and plan review
     When I write the plan of ACME-101
     Then the planning agent was given no impact files
     And every task of the plan names its files
+
+  Scenario: Writing a plan shows its step and can be cancelled
+    Given the planning agent waits at each step
+    And ACME-101 is refined and approved
+    When I start writing the plan of ACME-101
+    Then the plan page of ACME-101 shows the step "Research"
+    When the planning agent finishes its step
+    Then the plan page of ACME-101 shows the step "Plan"
+    When I cancel writing the plan of ACME-101
+    Then writing the plan is refused with "Writing the plan was cancelled; no plan was written."
+    And the plan page of ACME-101 shows neither a plan nor a step
+    And the audit log records "plan.cancel" for ACME-101
+
+  Scenario: Each task's risk names its zone and file
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    Then the plan page of ACME-101 shows task 1 at Medium risk because of "Production code." in "src/Acme.Thermostat/Thermostat.cs"

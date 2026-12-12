@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { elapsedText, fileName, highestRisk, nameParts, parseCheck, stepText, testSentence, writingStepDone } from './plan.ts';
+
+describe('parseCheck', () => {
+  it('parseCheck_WhenTheCheckNamesATestWithInputs_ShouldSplitClassNameSentenceAndInputs', () => {
+    expect(parseCheck('ThermostatTests: EffectiveTarget_WhenAtNight_ShouldBeThreeDegreesLower (23:00 and 05:59)')).toEqual({
+      kind: 'test',
+      testClass: 'ThermostatTests',
+      method: 'EffectiveTarget_WhenAtNight_ShouldBeThreeDegreesLower',
+      sentence: 'Effective target when at night should be three degrees lower',
+      inputs: ['23:00', '05:59']
+    });
+  });
+
+  it('parseCheck_WhenTheInputsAreAListWithUnits_ShouldKeepEachValueWhole', () => {
+    const check = parseCheck('ThermostatTests: SetTarget_WhenOutsideSafeRange_ShouldBeRejected (4 °C and 31 °C)');
+
+    expect(check.kind === 'test' && check.inputs).toEqual(['4 °C', '31 °C']);
+  });
+
+  it('parseCheck_WhenTheTestHasNoInputs_ShouldHaveNone', () => {
+    const check = parseCheck('ThermostatTests: SetTarget_WhenRejected_ShouldKeepTheCurrentTarget');
+
+    expect(check.kind === 'test' && check.inputs).toEqual([]);
+  });
+
+  it.each([
+    'HeatingScheduleTests pass on the current code (Monday 07:00, 09:00, Friday 15:00)',
+    'Every HeatingScheduleTests test still passes, unchanged',
+    'Note: run the suite',
+    ''
+  ])('parseCheck_WhenTheCheckIsNotATestName_ShouldStayText (%s)', (text) => {
+    expect(parseCheck(text)).toEqual({ kind: 'text', text });
+  });
+});
+
+describe('testSentence', () => {
+  it.each([
+    ['StatusScreen_WhenOpened_ShouldShowTheFirmwareVersion', 'Status screen when opened should show the firmware version'],
+    ['Average_WhenNoHoursRecorded_ShouldBeZero', 'Average when no hours recorded should be zero'],
+    ['ParseHTTPHeader_When2Values_ShouldKeepBoth', 'Parse HTTP header when 2 values should keep both']
+  ])('testSentence_WhenGiven %s_ShouldReadAsASentence', (method, sentence) => {
+    expect(testSentence(method)).toBe(sentence);
+  });
+});
+
+describe('nameParts', () => {
+  it('nameParts_WhenTheNameHasDotsAndUnderscores_ShouldEndEachPartAtOne', () => {
+    expect(nameParts('ThermostatTests.EffectiveTarget_WhenAtNight')).toEqual(['ThermostatTests.', 'EffectiveTarget_', 'WhenAtNight']);
+  });
+});
+
+describe('writing steps', () => {
+  it('stepText_WhenGivenEachStep_ShouldSayWhatTheAgentDoes', () => {
+    expect([stepText('Waiting'), stepText('Research'), stepText('Plan')]).toEqual([
+      'Waiting for another plan to finish',
+      'Researching the code',
+      'Planning the tasks'
+    ]);
+  });
+
+  it('writingStepDone_WhenAtPlan_ShouldCountResearchDoneOnly', () => {
+    expect([writingStepDone('Plan', 'Research'), writingStepDone('Plan', 'Plan'), writingStepDone('Research', 'Research'), writingStepDone('Waiting', 'Research')]).toEqual([
+      true,
+      false,
+      false,
+      false
+    ]);
+  });
+
+  it.each([
+    [0, '0 s'],
+    [45_900, '45 s'],
+    [65_000, '1 min 05 s'],
+    [750_000, '12 min 30 s'],
+    [-5_000, '0 s']
+  ])('elapsedText_WhenGiven %i ms_ShouldRead %s', (ms, text) => {
+    expect(elapsedText(ms)).toBe(text);
+  });
+});
+
+describe('risk', () => {
+  it('highestRisk_WhenTasksHaveTiers_ShouldBeTheHighest', () => {
+    expect(highestRisk([{ risk: 'Low' }, { risk: 'High' }, { risk: 'Medium' }])).toBe('High');
+    expect(highestRisk([{ risk: 'Low' }, {}])).toBe('Low');
+    expect(highestRisk([])).toBeNull();
+  });
+
+  it('fileName_WhenGivenAPath_ShouldBeItsLastPart', () => {
+    expect(fileName('src/Acme.Thermostat/Thermostat.cs')).toBe('Thermostat.cs');
+    expect(fileName('README')).toBe('README');
+  });
+});

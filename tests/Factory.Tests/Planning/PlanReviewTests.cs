@@ -98,6 +98,21 @@ public class PlanReviewTests
   public void RiskOf_WhenFilesFallIntoZones_ShouldBeTheHighestTier(string[] files, RiskTier expected) =>
     Assert.Equal(expected, PlanReview.RiskOf(Task([1], files), Zones));
 
+  [Theory]
+  [InlineData(new[] { "src/Acme/A.cs", "src/Acme/HeatingSchedule.cs", "src/Acme/HeatingPump.cs" }, "src/Acme/HeatingSchedule.cs", "boiler")]
+  [InlineData(new[] { "tests/ATests.cs", "src/Acme/A.cs", "src/Acme/B.cs" }, "src/Acme/A.cs", "production")]
+  [InlineData(new[] { "README", "tests/ATests.cs" }, "tests/ATests.cs", "tests")]
+  public void RiskSourceOf_WhenFilesFallIntoZones_ShouldBeTheFirstFileOfTheHighestTier(string[] files, string file, string reason)
+  {
+    var source = PlanReview.RiskSourceOf(Task([1], files), Zones);
+
+    Assert.Equal((file, reason), (source?.File, source?.Zone.Reason));
+  }
+
+  [Fact]
+  public void RiskSourceOf_WhenNoFileIsInAZone_ShouldBeNull() =>
+    Assert.Null(PlanReview.RiskSourceOf(Task([1], ["README", "docs.txt"]), Zones));
+
   [Fact]
   public void Markdown_WhenThePlanIsApproved_ShouldListEveryTaskWithItsRulesFilesCheckSizeAndRisk()
   {

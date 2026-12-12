@@ -1,9 +1,13 @@
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Json;
 using Factory.Core.Audit;
 using Factory.Core.Bundles;
 using Factory.Core.Domain;
 using Factory.Core.Planning;
 using Factory.Persistence;
+using Factory.Tests.Support;
+using Factory.Web.Api;
 using Factory.Web.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,10 +22,70 @@ public sealed class ImplementationPlanSteps(DemoContext demo)
   private const string User = "demo.developer";
 
   private ImplementationPlan? _plan;
+  private GatedPlanningAgent? _gated;
+  private Task<ImplementationPlan>? _writing;
 
   private IServiceProvider Services => demo.RequireApp().Services;
 
   private PlanningService Planning => Services.GetRequiredService<PlanningService>();
+
+  [Given("the planning agent waits at each step")]
+  public void GivenThePlanningAgentWaitsAtEachStep()
+  {
+    var gated = new GatedPlanningAgent();
+    demo.App?.Dispose();
+    demo.App = new DemoApp { ExtraServices = s => s.AddSingleton<IPlanningAgent>(gated) };
+    _gated = gated;
+  }
+
+  [When(@"^I start writing the plan of (ACME-\d+)$")]
+  public async Task WhenIStartWritingThePlan(string key)
+  {
+    _writing = Planning.WriteAsync(key, User);
+    await Gated.StepStartedAsync();
+  }
+
+  [When("the planning agent finishes its step")]
+  public async Task WhenThePlanningAgentFinishesItsStep()
+  {
+    Gated.Continue();
+    await Gated.StepStartedAsync();
+  }
+
+  [When(@"^I cancel writing the plan of (ACME-\d+)$")]
+  public async Task WhenICancelWritingThePlan(string key)
+  {
+    using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plans/{key}/write/cancel");
+    request.Headers.Add(FactoryApi.RequestHeader, "1");
+    using var response = await demo.RequireApp().CreateClient().SendAsync(request);
+    Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+  }
+
+  [Then(@"^the plan page of (ACME-\d+) shows the step ""(\w+)""$")]
+  public async Task ThenThePlanPageShowsTheStep(string key, string step) =>
+    Assert.Equal(Enum.Parse<PlanWritingStep>(step), (await PlanPageAsync(key)).Writing?.Step);
+
+  [Then("writing the plan is refused with {string}")]
+  public async Task ThenWritingIsRefusedWith(string message)
+  {
+    var writing = _writing ?? throw new InvalidOperationException("Start writing a plan first");
+    var refused = await Assert.ThrowsAsync<PlanRefusedException>(() => writing.WaitAsync(TimeSpan.FromSeconds(10)));
+    Assert.Equal(message, refused.Message);
+  }
+
+  [Then(@"^the plan page of (ACME-\d+) shows neither a plan nor a step$")]
+  public async Task ThenThePlanPageShowsNeitherAPlanNorAStep(string key)
+  {
+    var view = await PlanPageAsync(key);
+    Assert.Equal((null, null), (view.Plan, view.Writing));
+  }
+
+  [Then(@"^the plan page of (ACME-\d+) shows task (\d+) at (\w+) risk because of ""(.+)"" in ""(.+)""$")]
+  public async Task ThenThePlanPageShowsTheTasksRisk(string key, int number, string tier, string reason, string file)
+  {
+    var task = (await PlanPageAsync(key)).Plan!.Tasks[number - 1];
+    Assert.Equal((Enum.Parse<RiskTier>(tier), reason, file), (task.Risk, task.RiskReason, task.RiskFile));
+  }
 
   [When(@"^I write the plan of (ACME-\d+)$")]
   public async Task WhenIWriteThePlan(string key) => _plan = await Planning.WriteAsync(key, User);
@@ -129,6 +193,12 @@ public sealed class ImplementationPlanSteps(DemoContext demo)
   }
 
   private ImplementationPlan Plan => _plan ?? throw new InvalidOperationException("Write a plan first");
+
+  private GatedPlanningAgent Gated => _gated ?? throw new InvalidOperationException("Start with \"Given the planning agent waits at each step\"");
+
+  // The plan page's data, read from the API as the UI reads it.
+  private async Task<PlanViewDto> PlanPageAsync(string key) =>
+    (await demo.RequireApp().CreateClient().GetFromJsonAsync<PlanViewDto>($"/api/plans/{key}", WebApiSteps.Json))!;
 
   private async Task<IReadOnlyList<PlanCheck>> ChecksAsync() => PlanReview.Checks(Plan, await Planning.RulesOfAsync(Plan));
 

@@ -479,7 +479,20 @@ public sealed record PlanRowDto(string TicketKey, string Summary, int? PlanId, P
 /// <param name="SpecApproved">Whether the ticket has an approved refinement; without one there is nothing to plan.</param>
 /// <param name="RunTypes">The run types a plan can start (REQ-034 AC11), in the order of <c>run-types.yaml</c>.</param>
 /// <param name="Requirements">The EARS sentence of each rule, in the order of <paramref name="Rules"/>; empty strings in older refinements (REQ-038).</param>
-public sealed record PlanViewDto(TicketDto Ticket, bool SpecApproved, IReadOnlyList<string> Rules, string Spec, PlanDto? Plan, IReadOnlyList<RunTypeChoiceDto> RunTypes, IReadOnlyList<string>? Requirements = null);
+/// <param name="Writing">The write of the plan in progress (REQ-034 AC12), or <c>null</c>.</param>
+/// <param name="WriteFailure">Why the last write failed, until the next write starts.</param>
+public sealed record PlanViewDto(
+  TicketDto Ticket, bool SpecApproved, IReadOnlyList<string> Rules, string Spec, PlanDto? Plan, IReadOnlyList<RunTypeChoiceDto> RunTypes,
+  IReadOnlyList<string>? Requirements = null, PlanWritingDto? Writing = null, string? WriteFailure = null);
+
+/// <summary>A plan write in progress (REQ-034 AC12): its step, and when and by whom it started.</summary>
+/// <param name="Step"><c>Waiting</c>, <c>Research</c> (step 1 of 2) or <c>Plan</c> (step 2 of 2).</param>
+/// <param name="Again">It replaces a draft ("Write plan again").</param>
+public sealed record PlanWritingDto(PlanWritingStep Step, DateTimeOffset StartedAt, string StartedBy, bool Again)
+{
+  public static PlanWritingDto? From(PlanWritingState? state) =>
+    state is null ? null : new(state.Step, state.StartedAt, state.StartedBy, state.Again);
+}
 
 /// <summary>A run type as the plan page offers it: its name, what it does, and the issue types that pick it.</summary>
 public sealed record RunTypeChoiceDto(string Name, string Description, IReadOnlyList<string> IssueTypes)
@@ -519,7 +532,7 @@ public sealed record PlanDto(
   /// <param name="run">The latest run started from the plan.</param>
   public static PlanDto From(ImplementationPlan plan, IReadOnlyList<string> rules, IReadOnlyList<RiskZone> zones, string runType, Run? run) => new(
     plan.Id, plan.TicketKey, plan.State, plan.Research,
-    plan.Tasks.Select(t => new PlanTaskDto(t.Title, t.Files, t.Rules, t.Check, t.Size, PlanReview.RiskOf(t, zones))).ToList(),
+    plan.Tasks.Select(t => PlanTaskDto.From(t, zones)).ToList(),
     plan.Risks, plan.Rollback, plan.OutOfScope, plan.OpenQuestions,
     PlanReview.Checks(plan, rules).Select(c => new PlanCheckDto(c.Number, c.Label, c.Met, c.Problems)).ToList(),
     plan.CreatedBy, plan.CreatedAt, plan.ApprovedBy, plan.ApprovedAt,
@@ -527,7 +540,18 @@ public sealed record PlanDto(
 }
 
 /// <summary>One task; <see cref="Risk"/> is computed from <c>risk-zones.yaml</c>, not stored.</summary>
-public sealed record PlanTaskDto(string Title, IReadOnlyList<string> Files, IReadOnlyList<int> Rules, string Check, TaskSize Size, RiskTier Risk);
+/// <param name="RiskFile">The file that sets the risk tier; <c>null</c> when no file is in a risk zone (REQ-034 AC13).</param>
+/// <param name="RiskReason">The reason of that file's risk zone, from <c>risk-zones.yaml</c>.</param>
+public sealed record PlanTaskDto(
+  string Title, IReadOnlyList<string> Files, IReadOnlyList<int> Rules, string Check, TaskSize Size, RiskTier Risk,
+  string? RiskFile = null, string? RiskReason = null)
+{
+  public static PlanTaskDto From(PlanTask task, IReadOnlyList<RiskZone> zones)
+  {
+    var source = PlanReview.RiskSourceOf(task, zones);
+    return new(task.Title, task.Files, task.Rules, task.Check, task.Size, PlanReview.RiskOf(task, zones), source?.File, source?.Zone.Reason);
+  }
+}
 
 public sealed record PlanCheckDto(int Number, string Label, bool Met, IReadOnlyList<string> Problems);
 

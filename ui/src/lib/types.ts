@@ -454,6 +454,22 @@ export interface PlanView {
   requirements?: string[] | null;
   /** The run types a plan can start, in the order of run-types.yaml. */
   runTypes: RunTypeChoice[];
+  /** The write of the plan in progress (REQ-034 AC12); null when none is. */
+  writing?: PlanWriting | null;
+  /** Why the last write failed, until the next write starts. */
+  writeFailure?: string | null;
+}
+
+/** The step a plan write is on: waiting for another write, then research (1 of 2), then plan (2 of 2). */
+export type PlanWritingStep = 'Waiting' | 'Research' | 'Plan';
+
+/** A plan write in progress (REQ-034 AC12, ADR-0072). */
+export interface PlanWriting {
+  step: PlanWritingStep;
+  startedAt: string;
+  startedBy: string;
+  /** It replaces a draft ("Write plan again"). */
+  again: boolean;
 }
 
 /** A run type as the plan page offers it (REQ-034 AC11). */
@@ -499,6 +515,10 @@ export interface PlanTask {
   check: string;
   size: TaskSize;
   risk: RiskTier;
+  /** The file that sets the risk tier; null when no file is in a risk zone (REQ-034 AC13). */
+  riskFile?: string | null;
+  /** The reason of that file's zone in risk-zones.yaml. */
+  riskReason?: string | null;
 }
 
 export interface PlanCheck {

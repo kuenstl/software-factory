@@ -128,9 +128,29 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await page.goto('/plan');
   await page.getByRole('row').filter({ hasText: 'ACME-101' }).getByRole('link', { name: 'Write plan' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan ACME-101' })).toBeVisible();
+  // While the agent writes, the page shows the step and Cancel, with the keyboard on the panel (REQ-034 AC12).
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/plans/ACME-101/write', async (route) => {
+    await held;
+    await route.continue();
+  });
   await page.getByRole('button', { name: 'Write plan' }).click();
+  await expect(page.locator('#writing')).toBeFocused();
+  await expect(page.locator('#writing [role=status]')).toHaveText('Step 1 of 2: Researching the code…');
+  await expect(page.locator('#plan-state')).toHaveText('Writing plan…');
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  release();
+  await expect(page.locator('#writing')).toHaveCount(0);
 
   await expect(page.locator('#checks > li')).toHaveCount(5);
+  // The agent's Markdown reads as a list with code, a test check as a sentence, the risk with its reason (AC13).
+  await expect(page.locator('#research li').first().locator('code').first()).toHaveText('src/Acme.Thermostat/Thermostat.cs');
+  await expect(page.locator('#tasks > li').first().locator('.test-sentence')).toHaveText('Effective target when at night should be three degrees lower');
+  await expect(page.locator('#tasks > li').first().locator('.test-input')).toHaveText(['23:00', '05:59']);
+  await expect(page.locator('#tasks > li').first().locator('.risk-why')).toHaveText('Production code · Thermostat.cs');
+  await expect(page.locator('#risk .risk-notice-head .tier')).toHaveText('Medium risk');
+  await expect(page.locator('#save-state')).toHaveText('No unsaved changes');
   await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
   await expect(page.locator('#tasks > li')).toHaveCount(2);
   // A task reads as text; Edit opens it, Save draft keeps the change (REQ-034 AC5).
@@ -149,6 +169,7 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await page.getByRole('button', { name: 'Edit task 1' }).click();
   await page.locator('#task-size-0').selectOption('M');
   await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('#save-state')).toHaveText('Unsaved changes');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#tasks > li').first()).toContainText('Validate the setpoint range');
   await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');

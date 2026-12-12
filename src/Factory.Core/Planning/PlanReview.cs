@@ -10,6 +10,9 @@ namespace Factory.Core.Planning;
 /// <param name="Number">1 to 5, in the order of the workshop slide.</param>
 public sealed record PlanCheck(int Number, string Label, bool Met, IReadOnlyList<string> Problems);
 
+/// <summary>The file that sets a task's risk tier, and the risk zone it falls into (REQ-034 AC13).</summary>
+public sealed record RiskSource(string File, RiskZone Zone);
+
 /// <summary>
 /// The plan review of Station 2 (REQ-034 AC3, AC4, AC9): five checks computed by code, the risk
 /// tier of each task, and the plan as the bundle's <c>plan.md</c>. Pure: the same plan gives the
@@ -38,12 +41,17 @@ public static class PlanReview
 
   /// <summary>The highest tier of the zones the task's files fall into; low when none does (REQ-034 AC3).</summary>
   public static RiskTier RiskOf(PlanTask task, IReadOnlyList<RiskZone> zones) =>
+    RiskSourceOf(task, zones) is { } source ? ReviewRules.ToRisk(source.Zone.Tier) : RiskTier.Low;
+
+  /// <summary>
+  /// The file that sets the task's risk tier and the zone it falls into: the first file of the
+  /// highest tier; <c>null</c> when no file falls into a zone (REQ-034 AC13).
+  /// </summary>
+  public static RiskSource? RiskSourceOf(PlanTask task, IReadOnlyList<RiskZone> zones) =>
     task.Files
-      .Select(f => ReviewRules.ZoneOf(f, zones))
-      .Where(z => z is not null)
-      .Select(z => ReviewRules.ToRisk(z!.Tier))
-      .DefaultIfEmpty(RiskTier.Low)
-      .Max();
+      .Select(f => ReviewRules.ZoneOf(f, zones) is { } zone ? new RiskSource(f, zone) : null)
+      .OfType<RiskSource>()
+      .MaxBy(s => ReviewRules.ToRisk(s.Zone.Tier));
 
   /// <summary>The approved plan as the context bundle's <c>plan.md</c> (REQ-034 AC9).</summary>
   /// <summary>
