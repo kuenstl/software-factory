@@ -73,7 +73,7 @@ public sealed class GitHubClient(HttpClient http, GitHubOptions options, IGitPus
     }
     else
     {
-      // A review comment on an added line (side RIGHT) of the pull request's latest commit.
+      // A review comment on an added or context line (side RIGHT covers both) of the pull request's latest commit.
       var pullRequest = await GetRawPullRequestAsync(repo, id, ct) ?? throw new KeyNotFoundException($"Pull request {id} does not exist");
       request = Request(HttpMethod.Post, $"{RepoPath(repo)}/pulls/{id}/comments", new GitHubNewReviewComment(text, pullRequest.Head.Sha, anchor.Path, anchor.Line, "RIGHT"));
     }

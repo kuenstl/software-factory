@@ -218,9 +218,19 @@ public sealed class ReviewService(
     var findings = (await db.ReviewFindings
       .Where(f => f.ProjectKey == Repo.ProjectKey && f.RepositorySlug == Repo.Slug && f.PullRequestId == pullRequestId && f.PostedCommentId == null)
       .ToListAsync(ct)).Where(which).OrderBy(f => f.HunkIndex).ThenBy(f => f.Line).ToList();
+    if (findings.Count == 0)
+    {
+      return 0;
+    }
+
+    // Anchored on the line the diff shows (added or context); a line the diff does not show
+    // gets a general comment that names it, since source control refuses such an anchor.
+    var hunks = DiffHunks.Parse(await bitbucket.GetPullRequestDiffAsync(Repo, pullRequestId, ct));
     foreach (var finding in findings)
     {
-      var comment = await outbound.PostPullRequestCommentAsync(actor, Repo, pullRequestId, CommentOf(finding), new CommentAnchor(finding.FilePath, finding.Line), ct);
+      var anchor = DiffHunks.AnchorOf(hunks, finding.FilePath, finding.Line);
+      var text = anchor is null ? $"`{finding.FilePath}` line {finding.Line}\n\n{CommentOf(finding)}" : CommentOf(finding);
+      var comment = await outbound.PostPullRequestCommentAsync(actor, Repo, pullRequestId, text, anchor, ct);
       finding.Status = FindingStatus.Posted;
       finding.PostedCommentId = comment.Id;
       finding.PostedBy = actor;

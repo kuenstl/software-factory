@@ -12,12 +12,22 @@ Errors: `{"errors": [{"message", "exceptionName", "context"}]}`.
 | `GetPullRequestAsync` | `GET …/pull-requests/{id}` → 404 → `null` | `get_2` | |
 | `CreatePullRequestAsync` | `POST …/pull-requests` body `{title, description, fromRef:{id, repository:{slug, project:{key}}}, toRef:{…}}` → 201 | `create` | state enum `OPEN`, `MERGED`, `DECLINED` |
 | `GetPullRequestDiffAsync` | `GET …/pull-requests/{id}.diff` → `text/plain` raw diff; 404 if missing | `streamRawDiff_2` | |
-| `AddPullRequestCommentAsync` | `POST …/pull-requests/{id}/comments` body `{text}` or `{text, anchor:{path, line, lineType: ADDED, fileType: TO}}` → 201 `{id, text, author, createdDate}` | `createComment_2` | "if no diffType is provided and no fromHash/toHash pair is provided the diffType will be resolved to 'EFFECTIVE'"; `path` is a string in the documented example |
+| `AddPullRequestCommentAsync` | `POST …/pull-requests/{id}/comments` body `{text}` or `{text, anchor:{path, line, lineType: ADDED\|CONTEXT, fileType: TO}}` → 201 `{id, text, author, createdDate}` | `createComment_2` | "if no diffType is provided and no fromHash/toHash pair is provided the diffType will be resolved to 'EFFECTIVE'"; `path` is a string in the documented example; `lineType` enum `ADDED`, `REMOVED`, `CONTEXT` ("a line that was unmodified but is in the vicinity of the diff", `RestCommentThreadDiffAnchor`). A line the diff does not show is not anchored: the review posts a general comment naming it (REQ-007 AC12) |
+
+Rate limiting: "When a user is rate limited, they'll know immediately as they'll receive an
+HTTP 429 error message (too many requests)." It is a token bucket per user (the documented
+example refills 5 tokens per second), so a short wait is enough. `RateLimitRetryHandler` sends
+the request again up to 3 times, after `Retry-After` (capped at 30 s) or 1, 2, 4 s. A 429 comes
+from the limiter before the request is handled, so a write sent again is done once.
 
 Gaps:
 - **UNVERIFIED:** `createdDate` is typed int64 without a unit in the spec;
   epoch milliseconds are assumed (Bitbucket documents its other timestamps that way).
 - The returned comment's `anchor` is not parsed; the client returns the anchor it sent.
+- **UNVERIFIED:** whether the 429 carries `Retry-After`; the rate-limiting page does not say. Without it the handler backs off 1, 2, 4 s.
+- **UNVERIFIED:** the length limit of a pull request description. The spec gives no `maxLength`;
+  Atlassian's feature request BSERV-14135 names 32768 characters, fixed in the database. The client
+  cuts a longer description to `Factory:Bitbucket:MaxDescriptionLength` (32000) with a note.
 
 ## Pushing a branch (git over HTTPS, `GitCliPusher`)
 
@@ -58,3 +68,5 @@ mirror) adds `-c core.hooksPath=/dev/null -c core.fsmonitor=false --no-replace-o
 | Bitbucket DC | OpenAPI spec, Bitbucket Data Center 10.5 | https://developer.atlassian.com/server/bitbucket/10.5.swagger.v3.json |
 | Bitbucket DC | REST intro 10.5 | https://developer.atlassian.com/server/bitbucket/rest/v1005/intro/ |
 | Bitbucket DC | HTTP access tokens (REST and git over HTTPS) | https://confluence.atlassian.com/bitbucketserver/http-access-tokens-939515499.html |
+| Bitbucket DC | Improving instance stability with rate limiting (11.0) | https://confluence.atlassian.com/bitbucketserver/improving-instance-stability-with-rate-limiting-976171954.html |
+| Bitbucket DC | BSERV-14135 "Ability to increase pull request description field character limit" | https://jira.atlassian.com/browse/BSERV-14135 |
