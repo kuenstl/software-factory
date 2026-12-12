@@ -73,3 +73,31 @@ Feature: Runs start by themselves
     And I approve and start the plan
     And I start ACME-101 with implement-ticket v1
     Then 2 runs are planned in one experiment group
+
+  @REQ-006
+  Scenario: A failed run is run again with the same run type, prompt version and executor
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve and start the plan
+    And the plan's run ends Failed
+    And I run the failed run again
+    Then 2 runs of ACME-101 exist
+    And the new run of ACME-101 is planned with implement-ticket v3 on the fake executor
+    And the new run belongs to the plan
+    And the audit log records "run.again" for the new run
+
+  Scenario: Only a failed run can be run again
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve and start the plan
+    And I run the plan's run again
+    Then running it again is refused because "did not fail"
+
+  Scenario: A failed run is not run again while another run of its ticket waits
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve and start the plan
+    And the plan's run ends Failed
+    And I run the failed run again
+    And I run the failed run again
+    Then running it again is refused because "is still planned or running"

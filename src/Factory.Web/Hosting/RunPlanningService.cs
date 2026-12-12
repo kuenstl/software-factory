@@ -111,6 +111,60 @@ public sealed class RunPlanningService(
   }
 
   /// <summary>
+  /// Runs a failed run again (REQ-003 AC11): a new run of the same ticket, run type, prompt version and
+  /// executor, started like any other (the approved plan as it is now, the night's limit, a new bundle).
+  /// Refused when the run did not fail, or while a run of its ticket and run type is planned or running.
+  /// </summary>
+  /// <exception cref="KeyNotFoundException">No run has <paramref name="runId"/>.</exception>
+  public async Task<PlanOutcome> RunAgainAsync(int runId, string user, CancellationToken ct = default)
+  {
+    var night = await TonightAsync(ct);
+    var now = time.GetUtcNow();
+
+    // Under the planning lock: two presses at once must not both pass the check for a waiting run.
+    await _planning.WaitAsync(ct);
+    try
+    {
+      return await RunAgainOnceAsync(runId, user, night, now, ct);
+    }
+    finally
+    {
+      _planning.Release();
+    }
+  }
+
+  private async Task<PlanOutcome> RunAgainOnceAsync(int runId, string user, DateOnly night, DateTimeOffset now, CancellationToken ct)
+  {
+    Run failed;
+    await using (var db = await contexts.CreateDbContextAsync(ct))
+    {
+      failed = await db.Runs.AsNoTracking().SingleOrDefaultAsync(r => r.Id == runId, ct)
+        ?? throw new KeyNotFoundException($"Run {runId} does not exist");
+      if (failed.Status != RunStatus.Failed)
+      {
+        return new PlanOutcome([], [$"Run {runId} did not fail: it is {failed.Status}"]);
+      }
+
+      var waiting = await db.Runs.AsNoTracking()
+        .Where(r => r.TicketKey == failed.TicketKey && r.RunType == failed.RunType && (r.Status == RunStatus.Planned || r.Status == RunStatus.Running))
+        .Select(r => (int?)r.Id)
+        .FirstOrDefaultAsync(ct);
+      if (waiting is not null)
+      {
+        return new PlanOutcome([], [$"Run {waiting} of {failed.TicketKey} ({failed.RunType}) is still planned or running"]);
+      }
+    }
+
+    var outcome = await PlanOnceAsync(new PlanRequest([failed.TicketKey], failed.RunType, [failed.PromptVersion], failed.Executor, night, user, now), ct);
+    foreach (var run in outcome.Runs)
+    {
+      await audit.RecordAsync(user, "run.again", $"run {run.Id}", $"runs failed run {failed.Id} again", ct);
+    }
+
+    return outcome;
+  }
+
+  /// <summary>
   /// Starts a report run (REQ-024, REQ-025, REQ-028, REQ-029) with one button: the run type's default prompt
   /// version on the first configured executor. Refused for a run type that needs a plan.
   /// </summary>

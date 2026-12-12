@@ -10,7 +10,7 @@ using Reqnroll;
 
 namespace Factory.Tests.Acceptance.Steps;
 
-/// <summary>Step bindings of RunStart.feature (REQ-003 AC1 and AC10, REQ-034 AC11, REQ-010 AC10).</summary>
+/// <summary>Step bindings of RunStart.feature (REQ-003 AC1, AC10 and AC11, REQ-034 AC11, REQ-010 AC10).</summary>
 [Binding]
 public sealed class RunStartSteps(DemoContext demo)
 {
@@ -108,6 +108,50 @@ public sealed class RunStartSteps(DemoContext demo)
   [Then(@"^the audit log records ""([^""]+)"" for (ACME-\d+)$")]
   public async Task ThenTheAuditLogRecords(string action, string key) =>
     Assert.Contains(await Services.GetRequiredService<IAuditLog>().ListAsync(100), e => e.Action == action && e.Target == key && e.Actor == User);
+
+  [When("the plan's run ends Failed")]
+  public async Task WhenThePlansRunEndsFailed()
+  {
+    await using var db = await Contexts.CreateDbContextAsync();
+    var run = await db.Runs.SingleAsync();
+    run.Status = RunStatus.Failed;
+    await db.SaveChangesAsync();
+  }
+
+  [When("I run the failed run again")]
+  public async Task WhenIRunTheFailedRunAgain() =>
+    _outcome = await Services.GetRequiredService<RunPlanningService>().RunAgainAsync((await RunsAsync()).First(r => r.Status == RunStatus.Failed).Id, User);
+
+  [When("I run the plan's run again")]
+  public async Task WhenIRunThePlansRunAgain() =>
+    _outcome = await Services.GetRequiredService<RunPlanningService>().RunAgainAsync((await RunsAsync())[^1].Id, User);
+
+  [Then(@"^(\d+) runs of (ACME-\d+) exist$")]
+  public async Task ThenRunsOfTheTicketExist(int count, string key) => Assert.Equal(count, (await RunsAsync()).Count(r => r.TicketKey == key));
+
+  [Then(@"^the new run of (ACME-\d+) is planned with ([\w-]+) (v\d+) on the fake executor$")]
+  public async Task ThenTheNewRunIsPlanned(string key, string runType, string version)
+  {
+    Assert.True(Outcome.Accepted, string.Join("; ", Outcome.Problems));
+    var run = (await RunsAsync())[^1];
+    Assert.Equal((key, runType, version, FakeExecutor.ExecutorName, RunStatus.Planned), (run.TicketKey, run.RunType, run.PromptVersion, run.Executor, run.Status));
+    Assert.Equal(run.Id, Assert.Single(Outcome.Runs).Id);
+  }
+
+  [Then("the new run belongs to the plan")]
+  public async Task ThenTheNewRunBelongsToThePlan() => Assert.Equal((await LatestPlanAsync()).Id, (await RunsAsync())[^1].PlanId);
+
+  [Then("the audit log records {string} for the new run")]
+  public async Task ThenTheAuditLogRecordsForTheNewRun(string action)
+  {
+    var runs = await RunsAsync();
+    Assert.Contains(
+      await Services.GetRequiredService<IAuditLog>().ListAsync(100),
+      e => e.Action == action && e.Target == $"run {runs[^1].Id}" && e.Actor == User && e.Details.Contains($"failed run {runs[0].Id}", StringComparison.Ordinal));
+  }
+
+  [Then("running it again is refused because {string}")]
+  public void ThenRunningItAgainIsRefused(string problem) => ThenTheStartIsRefused(problem);
 
   private PlanOutcome Outcome => _outcome ?? throw new InvalidOperationException("Start a run first");
 
