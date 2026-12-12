@@ -4,8 +4,10 @@ using Factory.Tests.Support;
 namespace Factory.Tests.Documentation;
 
 /// <summary>
-/// QUAL-008: requirement files, their index, the traceability matrix, the
-/// Gherkin tags, the ADR index and the arc42 decision log agree. Ported from agent-pipeline's
+/// QUAL-008: requirement and ADR files carry what their generated indexes need (number, title,
+/// status, date, traceability), Gherkin tags name real requirements, the quality traceability
+/// table agrees, and no number is used twice. The indexes themselves are generated into
+/// docs/generated/ and not committed (ADR-0071). Ported from agent-pipeline's
 /// scripts/check-requirements-traceability.sh and check-adr-index.sh.
 /// </summary>
 public partial class DocumentationTests
@@ -15,19 +17,36 @@ public partial class DocumentationTests
   private static string Requirements(params string[] parts) => RepositoryRoot.Combine(["docs", "requirements", .. parts]);
 
   [Fact]
-  public void RequirementFiles_WhenIndexed_ShouldHaveExactlyOneIndexRowWithTheSameStatus()
+  public void RequirementFiles_WhenIndexed_ShouldHaveAHeadingWithTheirOwnNumberAndAMilestone()
   {
-    var rows = TableRows(Requirements("functional-requirements.md"), "REQ", statusColumn: 2);
+    var problems = RequirementPaths()
+      .Select(f => (File: Path.GetFileName(f), Text: File.ReadAllText(f)))
+      .Where(f => RequirementHeading().Match(f.Text) is not { Success: true } m || m.Groups[1].Value != f.File[..7] || !Field(f.Text, "Milestone"))
+      .Select(f => f.File);
 
-    AssertSameStatuses(RequirementFiles(), rows, "functional-requirements.md");
+    Assert.Empty(problems);
   }
 
   [Fact]
-  public void RequirementFiles_WhenTraced_ShouldHaveExactlyOneTraceabilityRowWithTheSameStatus()
+  public void RequirementFiles_WhenTraced_ShouldHaveGherkinTestsAndImplementationFields()
   {
-    var rows = TableRows(Requirements("traceability.md"), "REQ", statusColumn: 1);
+    var untraced = RequirementPaths()
+      .Select(f => (File: Path.GetFileName(f), Text: File.ReadAllText(f)))
+      .Where(f => !Field(f.Text, "Gherkin") || !Field(f.Text, "Tests") || !Field(f.Text, "Implementation"))
+      .Select(f => f.File);
 
-    AssertSameStatuses(RequirementFiles(), rows, "traceability.md");
+    Assert.Empty(untraced);
+  }
+
+  [Fact]
+  public void FunctionalRequirements_WhenTraced_ShouldNotBeCommittedAsATable()
+  {
+    // The functional tables are generated into docs/generated/ (ADR-0071): a committed copy
+    // would go stale and conflict between branches again.
+    var committed = new[] { Requirements("functional-requirements.md"), Requirements("traceability.md") }
+      .Where(f => TableRows(f, "REQ", statusColumn: 1).Count > 0 || File.ReadAllText(f).Contains("BEGIN generated", StringComparison.Ordinal));
+
+    Assert.Empty(committed);
   }
 
   [Fact]
@@ -69,24 +88,45 @@ public partial class DocumentationTests
   }
 
   [Fact]
-  public void AdrFiles_WhenIndexed_ShouldHaveExactlyOneIndexRowWithTheSameStatus()
+  public void AdrFiles_WhenIndexed_ShouldHaveAHeadingWithTheirOwnNumberAndAStatus()
   {
-    var files = AdrFiles().ToDictionary(f => f.Key, f => StatusLine(f.Value));
-    var rows = TableRows(RepositoryRoot.Combine("docs", "adr", "README.md"), "ADR", statusColumn: 2, digits: 4);
+    var problems = AdrFiles()
+      .Where(f => AdrHeading().Match(File.ReadAllText(f.Value)) is not { Success: true } m || "ADR-" + m.Groups[1].Value != f.Key || StatusLine(f.Value).Length == 0)
+      .Select(f => f.Key);
 
-    AssertSameStatuses(files, rows, "docs/adr/README.md");
+    Assert.Empty(problems);
   }
 
   [Fact]
-  public void AdrFiles_WhenLogged_ShouldHaveExactlyOneArc42DecisionLogRowWithTheSameStatusAndDate()
+  public void AdrFiles_WhenLogged_ShouldHaveAnIsoDate()
   {
-    var log = Arc42("09-architecture-decisions.md");
-    var files = AdrFiles().ToDictionary(f => f.Key, f => $"{StatusLine(f.Value)} | {DateLine(f.Value)}");
-    var statuses = TableRows(log, "ADR", statusColumn: 2, digits: 4);
-    var dates = TableRows(log, "ADR", statusColumn: 3, digits: 4);
-    var rows = statuses.Zip(dates, (s, d) => (s.Id, Status: $"{s.Status} | {d.Status}")).ToList();
+    var undated = AdrFiles().Where(f => !IsoDate().IsMatch(DateLine(f.Value))).Select(f => f.Key);
 
-    AssertSameStatuses(files, rows, "arc42 §9 decision log");
+    Assert.Empty(undated);
+  }
+
+  [Fact]
+  public void AdrStatuses_WhenTheyNameAnotherAdr_ShouldNameAnExistingOne()
+  {
+    var known = AdrFiles().Keys.ToHashSet();
+
+    var dangling = AdrFiles()
+      .SelectMany(f => AdrReference().Matches(StatusLine(f.Value)).Select(m => (f.Key, Named: m.Value)))
+      .Where(r => !known.Contains(r.Named))
+      .Select(r => $"{r.Key} names {r.Named}");
+
+    Assert.Empty(dangling);
+  }
+
+  [Fact]
+  public void AdrIndexes_WhenGenerated_ShouldNotBeCommitted()
+  {
+    // The ADR index and the arc42 §9 log are generated into docs/generated/ (ADR-0071).
+    var committed = new[] { RepositoryRoot.Combine("docs", "adr", "README.md"), Arc42("09-architecture-decisions.md"), RepositoryRoot.Combine("docs", "api-notes.md") }
+      .Where(f => TableRows(f, "ADR", statusColumn: 1, digits: 4).Count > 0 || File.ReadAllText(f).Contains("BEGIN generated", StringComparison.Ordinal));
+
+    Assert.Empty(committed);
+    Assert.Contains("docs/generated/", File.ReadAllLines(RepositoryRoot.Combine(".gitignore")));
   }
 
   [Fact]
@@ -140,9 +180,14 @@ public partial class DocumentationTests
   }
 
   private static Dictionary<string, string> RequirementFiles() =>
-    Directory.EnumerateFiles(Requirements("functional"), "REQ-*.md")
+    RequirementPaths()
       .GroupBy(f => Path.GetFileName(f)[..7])
       .ToDictionary(g => g.Key, g => StatusLine(g.First()));
+
+  private static IEnumerable<string> RequirementPaths() => Directory.EnumerateFiles(Requirements("functional"), "REQ-*.md");
+
+  private static bool Field(string text, string name) =>
+    Regex.IsMatch(text, $@"^- \*\*{name}:\*\*[ \t]*\S", RegexOptions.Multiline);
 
   private static Dictionary<string, string[]> FeatureTags() =>
     Directory.EnumerateFiles(RepositoryRoot.Combine("tests", "Factory.Tests", "Acceptance", "Features"), "*.feature")
@@ -166,13 +211,13 @@ public partial class DocumentationTests
       .ToList();
   }
 
-  /// <summary>Two branches can each take the next number; the later one renames its file (ADR-0061).</summary>
+  /// <summary>Two branches can each take the next number; the later one runs <c>docs.mjs renumber</c> (ADR-0061, ADR-0071).</summary>
   private static void AssertUniqueNumbers(IEnumerable<string> fileNames, int length, string where)
   {
     var twice = fileNames.GroupBy(n => n[..length]).Where(g => g.Count() > 1)
       .Select(g => $"{g.Key} in {where}: {string.Join(", ", g)}");
 
-    Assert.True(!twice.Any(), "Number used twice; rename the newer file and its references: " + string.Join("; ", twice));
+    Assert.True(!twice.Any(), "Number used twice; run node tools/docs/docs.mjs renumber: " + string.Join("; ", twice));
   }
 
   private static void AssertSameStatuses(IReadOnlyDictionary<string, string> defined, List<(string Id, string Status)> rows, string where)
@@ -192,7 +237,7 @@ public partial class DocumentationTests
     }
 
     problems.AddRange(rows.Where(r => !defined.ContainsKey(r.Id)).Select(r => $"{r.Id}: row in {where} without a definition"));
-    Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems) + Environment.NewLine + "Run: node tools/docs/docs.mjs generate");
+    Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
   }
 
   [GeneratedRegex(@"^- \*\*Status:\*\*\s*(.+)$", RegexOptions.Multiline)]
@@ -206,4 +251,16 @@ public partial class DocumentationTests
 
   [GeneratedRegex(@"^\d{4}-.+\.md$")]
   private static partial Regex AdrFileName();
+
+  [GeneratedRegex(@"^# ADR-(\d{4}): \S", RegexOptions.Multiline)]
+  private static partial Regex AdrHeading();
+
+  [GeneratedRegex(@"^## (REQ-\d{3}): \S", RegexOptions.Multiline)]
+  private static partial Regex RequirementHeading();
+
+  [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}$")]
+  private static partial Regex IsoDate();
+
+  [GeneratedRegex(@"ADR-\d{4}")]
+  private static partial Regex AdrReference();
 }

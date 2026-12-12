@@ -19,7 +19,7 @@ cd ui && npm run dev                                          # Svelte UI on htt
 cd ui && npm run build                                        # into src/Factory.Web/wwwroot/ui, served at /
 cd desktop && npm ci && npm run build                         # desktop app: backend as sidecar, then the installers (ADR-0038)
 cd desktop/src-tauri && cargo test                            # the desktop app's Rust tests (after the backend step)
-node tools/docs/docs.mjs generate                             # ADR and requirement indexes, traceability (ADR-0061); `new adr "Title"`, `new req "Title"` take the next number
+node tools/docs/docs.mjs generate                             # ADR and requirement indexes into docs/generated/, not committed (ADR-0071); `new adr "Title"`, `new req "Title"` take the next number; `renumber` after main took yours
 dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Persistence   # after model changes
 ```
 
@@ -48,7 +48,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 
 ## Rules
 
-1. **Requirements first.** Every behaviour change names a `REQ-###` / `QUAL-###` from `docs/requirements/`. No ID, no change. Update the requirement and add a Gherkin scenario tagged `@REQ-###` before the code; its traceability fields live in the requirement file, then `node tools/docs/docs.mjs generate`.
+1. **Requirements first.** Every behaviour change names a `REQ-###` / `QUAL-###` from `docs/requirements/`. No ID, no change. Update the requirement and add a Gherkin scenario tagged `@REQ-###` before the code; its traceability fields live in the requirement file, and `node tools/docs/docs.mjs check` must pass.
 2. **Never invent APIs.** Verify Copilot SDK/CLI, Jira DC, Bitbucket DC and TeamCity calls against the package or official docs and record them in `docs/api-notes/` (a new file per new API). Mark anything unverified `// UNVERIFIED:`.
 3. **Everything runs without customer systems.** Every external system has an interface in Core and an in-memory fake; demo mode wires all fakes and the FakeExecutor.
 4. **Only the orchestrator holds Jira, Bitbucket and TeamCity tokens.** Executors never receive them, never push. Do not weaken this for convenience.
@@ -56,5 +56,5 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 6. **One audited write path** for every outbound write (Jira comment, push, PR, Bitbucket comment).
 7. **Readable code.** Small classes, plain DI, no clever abstractions, XML doc comments on extension points.
 8. **Tests:** xUnit only; name tests `Method_WhenCondition_ShouldResult`; no sleeps or order dependence; never delete or weaken a test to go green; never lower the coverage thresholds (QUAL-011).
-9. **Decisions:** when unsure, take the simpler option and write an ADR (`node tools/docs/docs.mjs new adr "Title"`; the index and arc42 §9 are generated). Update the affected arc42 section. Never edit an accepted ADR's decision; supersede it.
+9. **Decisions:** when unsure, take the simpler option and write an ADR (`node tools/docs/docs.mjs new adr "Title"`; the index and arc42 §9 log are generated, not committed). Update the affected arc42 section. Never edit an accepted ADR's decision; supersede it.
 10. Never commit secrets, `bin/`, `obj/`, `App_Data/` or generated `*.feature.cs`.

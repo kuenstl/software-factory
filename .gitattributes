@@ -1,11 +1,3 @@
 # LF everywhere, so canned patches apply to samples/demo-repo on Windows too.
 * text=auto eol=lf
 *.diff -text
-
-# Generated index tables: two branches that each add a row keep both (ADR-0061).
-# After a merge run `node tools/docs/docs.mjs generate`.
-docs/adr/README.md merge=union
-docs/architecture/arc42/09-architecture-decisions.md merge=union
-docs/requirements/functional-requirements.md merge=union
-docs/requirements/traceability.md merge=union
-docs/api-notes.md merge=union

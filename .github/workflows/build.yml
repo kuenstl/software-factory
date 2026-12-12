@@ -28,8 +28,8 @@ jobs:
   # every change. The filter applies to pull requests only: a push to main and a manual run
   # build everything, so main's run always has the installers (ADR-0067).
   # - code (.NET build and tests): any change except prose, that is Markdown at the root and
-  #   files under docs/. Requirements, arc42 (but the generated decision log) and
-  #   THIRD-PARTY-NOTICES.md still count: the .NET documentation tests read them.
+  #   files under docs/. Requirements, arc42 and THIRD-PARTY-NOTICES.md still count: the .NET
+  #   documentation tests read them.
   # - ui (Svelte checks and Playwright against demo mode): ui/, the backend it runs against,
   #   the factory configuration and demo repository, the files the UI build copies, this workflow.
   # - desktop (Rust and installers): desktop/ or this workflow.
@@ -58,7 +58,7 @@ jobs:
             ui=false
             desktop=false
             if touched '.' '^(docs/|[^/]+\.md$)'; then code=true; fi
-            if touched '^(docs/requirements/|docs/architecture/arc42/|THIRD-PARTY-NOTICES\.md$)' '^docs/architecture/arc42/09-architecture-decisions\.md$'; then code=true; fi
+            if touched '^(docs/requirements/|docs/architecture/arc42/|THIRD-PARTY-NOTICES\.md$)'; then code=true; fi
             if touched '^(ui/|src/|factory/|samples/|global\.json$|Directory\.(Build|Packages)\.props$|LICENSE$|THIRD-PARTY-NOTICES\.md$|\.github/workflows/build\.yml$)'; then ui=true; fi
             if touched '^(desktop/|\.github/workflows/build\.yml$)'; then desktop=true; fi
           fi
@@ -71,9 +71,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The ADR and requirement indexes are generated from their files, and no number is used twice (ADR-0061).
-      - name: Documentation indexes are current
+      # Every ADR and requirement file reads, and no number is used twice (ADR-0061, ADR-0071).
+      - name: Documentation files and numbers
         run: node tools/docs/docs.mjs check
+
+      - name: Documentation tool tests
+        run: node --test tools/docs/docs.test.mjs
+
+      # The indexes are not committed (ADR-0071); each run keeps them as an artifact.
+      - name: Documentation indexes
+        run: node tools/docs/docs.mjs generate
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: documentation-indexes
+          path: docs/generated/
 
   build:
     needs: changes
