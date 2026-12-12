@@ -154,7 +154,7 @@ public sealed class TicketSync(
 
 /// <summary>
 /// Syncs the tickets again every <see cref="FactoryOptions.TicketSyncInterval"/> while the backend
-/// runs (REQ-031 AC7, ADR-0077), so an issue created in the tracker shows up without a restart.
+/// runs (REQ-031 AC7, ADR-0078), so an issue created in the tracker shows up without a restart.
 /// A sync that fails keeps the snapshots and is shown on the health page, as at start (AC5).
 /// </summary>
 public sealed class TicketSyncLoop(TicketSync sync, IOptions<FactoryOptions> options, TimeProvider time, ILogger<TicketSyncLoop> log) : BackgroundService
