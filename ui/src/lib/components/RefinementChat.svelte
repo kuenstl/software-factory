@@ -95,6 +95,8 @@
 
   const ready = $derived(refinement?.definitionOfReady.every((c) => c.met) ?? false);
   const approved = $derived(refinement?.state === 'Approved');
+  /** The agent stopped asking and the draft waits for approval: the Approve step is current (REQ-002 AC31). */
+  const awaitingApproval = $derived(refinement !== null && refinement.state !== 'Grilling' && !approved);
   /** The agent proposed the rules or examples; the developer accepts them or says what to change (REQ-002 AC23). */
   const proposing = $derived(refinement !== null && isProposal(refinement));
   /** The issues the answer names; the API adds them to the context when it is sent (REQ-037 AC12). */
@@ -760,6 +762,10 @@
                 {@const newest = i === refinement.messages.length - 1 && pending === null}
                 <div class="turn">
                   <p><Sentence text={turn.say} /></p>
+                  {#if newest && refinement.state !== 'Grilling'}
+                    <!-- The agent's last word points at the outcome below the opened conversation (REQ-002 AC31). -->
+                    <a class="go-to-draft" id="go-to-draft" href="#draft">{approved ? 'Go to the approved spec' : 'Go to draft'}<Icon name="arrow-down" /></a>
+                  {/if}
                   {#if newest && proposing}
                     <section class="suggestion" aria-labelledby="suggestion-heading" id="suggestion">
                       <h3 id="suggestion-heading">{refinement.step === 'Rules' ? 'Proposed rules' : 'Proposed examples'}</h3>
@@ -850,6 +856,8 @@
             {@const current = refinement.step === step}
             <li class="state" class:filled={stepDone(refinement.step, step)} class:current aria-current={current ? 'step' : undefined}>{stepName(step)}</li>
           {/each}
+          <!-- The outcome is a step of its own: current while a draft waits, done once approved (REQ-002 AC31). -->
+          <li class="state" id="approve-step" class:filled={approved} class:current={awaitingApproval} aria-current={awaitingApproval ? 'step' : undefined}>Approve</li>
         </ol>
         {#if !approved}
           <button class="button quiet" type="button" disabled={busy} onclick={askRestart}>Start over</button>
@@ -1016,7 +1024,7 @@
     </section>
 
     {#if refinement.state !== 'Grilling'}
-      <section class="draft" aria-labelledby="draft-heading">
+      <section class="draft" id="draft" aria-labelledby="draft-heading">
         <div class="section-head">
           <h2 id="draft-heading">{approved ? 'Approved spec' : 'Draft'}</h2>
           {#if approved}

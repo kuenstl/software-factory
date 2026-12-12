@@ -1177,12 +1177,15 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .writing .actions { margin-top: 0.25rem; }
 .approval-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; font-weight: 500; }
 .approval-progress[hidden] { display: none; }
-/* A finished refinement (REQ-002 AC30, ADR-0084): the conversation folds into one row above the draft,
+/* A finished refinement (REQ-002 AC30, ADR-0083): the conversation folds into one row above the draft,
    and the approval bar stays at the bottom of the window, as the review page's post bar does. */
 .conversation-fold { padding: 0; }
 .conversation-fold > summary { display: flex; align-items: center; gap: 0.625rem; padding: 0.75rem 1.125rem; font-weight: 500; cursor: pointer; }
 .conversation-fold[open] > summary { border-bottom: 1px solid var(--border); }
 .conversation-fold > .thread { padding: 1.25rem 1.125rem; }
+.go-to-draft { display: inline-flex; align-items: center; gap: 0.375rem; margin-top: 0.5rem; color: var(--accent-text); font-weight: 500; }
+.go-to-draft svg { width: 1rem; height: 1rem; }
+.draft { scroll-margin-top: 1.5rem; }
 .approval-bar { position: sticky; bottom: 0.75rem; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1rem; padding: 0.75rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--surface); box-shadow: var(--shadow); }
 .approval-bar .field-problem, .approval-bar .approval-progress { flex: 1 0 100%; margin: 0; }
 .approval-bar .approval-progress[hidden] { display: none; }
