@@ -3,7 +3,13 @@
   import { attempt, send } from '#lib/api.ts';
   import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import Icon from '#lib/components/Icon.svelte';
-  import { outsidePlan, plural, runStateClass, scenarioScore, sentenceCase, testResult, thousands, trajectoryLine } from '#lib/format.ts';
+  import MarkdownBlocks from '#lib/components/markdown/MarkdownBlocks.svelte';
+  import MarkdownInline from '#lib/components/markdown/MarkdownInline.svelte';
+  import PatchView from '#lib/components/PatchView.svelte';
+  import TestOutput from '#lib/components/TestOutput.svelte';
+  import Trajectory from '#lib/components/Trajectory.svelte';
+  import { outsidePlan, plural, runStateClass, scenarioScore, sentenceCase, testResult, thousands } from '#lib/format.ts';
+  import { parseInline, parseMarkdown } from '#lib/markdown.ts';
   import { base } from '#lib/paths.ts';
   import { elapsedText } from '#lib/plan.ts';
   import { pageHref } from '#lib/routes.ts';
@@ -15,11 +21,9 @@
   const detail = $derived(data.detail);
   const row = $derived(detail.row);
   const run = $derived(row.run);
-  const trajectory = $derived(detail.trajectory.map(trajectoryLine).join('\n'));
 
   // While the run runs: what it is doing, read again on every "progress" announcement (REQ-006 AC11).
   const progress = $derived(detail.ended ? null : detail.progress);
-  const liveTrajectory = $derived(progress ? progress.trajectory.map(trajectoryLine).join('\n') : '');
   const fromBuildAgent = $derived(run.executor === 'build-agent');
   let now = $state(Date.now());
   $effect(() => {
@@ -32,20 +36,8 @@
     return () => clearInterval(timer);
   });
 
-  // The live trajectory stays at its end while the reader is there; scrolled up, it stays put.
-  let liveText = $state<HTMLPreElement>();
-  let atEnd = true;
-  function onLiveScroll() {
-    if (liveText) {
-      atEnd = liveText.scrollTop + liveText.clientHeight >= liveText.scrollHeight - 4;
-    }
-  }
-  $effect(() => {
-    void liveTrajectory;
-    if (liveText && atEnd) {
-      liveText.scrollTop = liveText.scrollHeight;
-    }
-  });
+  // The test output opens by itself when the run did not succeed; a green run's output stays folded (REQ-006 AC12).
+  const testsOpen = $derived(run.status !== 'Succeeded');
 
   // A failed or cancelled run starts again with one button (REQ-003 AC11): same ticket, run type, prompt version and executor.
   let again = $state(false);
@@ -105,7 +97,7 @@
         <p class="detail">
           {progress.trajectory.length < progress.trajectoryLines ? `The last ${progress.trajectory.length} of ${progress.trajectoryLines} entries` : `${progress.trajectoryLines} ${progress.trajectoryLines === 1 ? 'entry' : 'entries'}`}, oldest first.
         </p>
-        <pre id="live-trajectory" bind:this={liveText} onscroll={onLiveScroll}>{liveTrajectory}</pre>
+        <Trajectory id="live-trajectory" lines={progress.trajectory} live />
       </div>
     {:else}
       <p class="empty"><Icon name="info" /><span>{fromBuildAgent ? "The build agent sends the agent's trajectory when the build ends." : 'The agent has written nothing yet.'}</span></p>
@@ -124,7 +116,7 @@
       <table class="table keyed" id="outcome">
         <tbody>
           <tr><th>Stopped</th><td>{row.stopReason ? sentenceCase(row.stopReason) : '–'}{row.failureCategory ? ` · cause: ${row.failureCategory}` : ''}</td></tr>
-          <tr><th>Summary</th><td id="summary">{detail.summary || '–'}</td></tr>
+          <tr><th>Summary</th><td id="summary">{#if detail.summary}<div class="markdown-body run-summary"><MarkdownBlocks blocks={parseMarkdown(detail.summary)} /></div>{:else}–{/if}</td></tr>
           <tr><th>Ran</th><td>{row.duration ?? '–'}{row.steps !== null ? ` · ${plural(row.steps, 'step')}` : ''}</td></tr>
           <tr>
             <th>Tokens</th>
@@ -190,7 +182,7 @@
       <h2 id="questions-heading">Open questions</h2>
       <ul class="panel run-list" id="open-questions">
         {#each detail.openQuestions as question, i (i)}
-          <li>{question}</li>
+          <li class="markdown-body"><MarkdownInline inlines={parseInline(question)} /></li>
         {/each}
       </ul>
     </section>
@@ -201,7 +193,7 @@
     {#if detail.stepsTaken.length > 0}
       <ol class="panel run-list" id="steps">
         {#each detail.stepsTaken as step, i (i)}
-          <li>{step}</li>
+          <li class="markdown-body"><MarkdownInline inlines={parseInline(step)} /></li>
         {/each}
       </ol>
     {:else}
@@ -210,13 +202,16 @@
   </section>
 
   <section aria-labelledby="tests-heading">
-    <h2 id="tests-heading">Tests</h2>
     {#if detail.testOutput}
-      <div class="run-text">
-        <p class="detail">{#if detail.testCommand}<span class="mono">{detail.testCommand}</span>{', '}{/if}{row.verified ? 'run by the verification on a clean checkout' : "the executor's own run"}; the end of its output:</p>
-        <pre id="test-output">{detail.testOutput}</pre>
-      </div>
+      <details class="section-fold" open={testsOpen}>
+        <summary><h2 id="tests-heading">Tests</h2><span class="detail">{testResult(row)}</span></summary>
+        <div class="run-text">
+          <p class="detail">{#if detail.testCommand}<span class="mono">{detail.testCommand}</span>{', '}{/if}{row.verified ? 'run by the verification on a clean checkout' : "the executor's own run"}; the end of its output:</p>
+          <TestOutput id="test-output" text={detail.testOutput} />
+        </div>
+      </details>
     {:else}
+      <h2 id="tests-heading">Tests</h2>
       <p class="empty"><Icon name="info" /><span>No test output: the tests did not run.</span></p>
     {/if}
   </section>
@@ -224,7 +219,7 @@
   <section aria-labelledby="patch-heading">
     <h2 id="patch-heading">Patch</h2>
     {#if detail.patch}
-      <div class="run-text"><pre id="patch">{detail.patch}</pre></div>
+      <PatchView id="patch" patch={detail.patch} />
     {:else}
       <p class="empty"><Icon name="info" /><span>The agent changed no file.</span></p>
     {/if}
@@ -237,7 +232,7 @@
         <p class="detail">
           {detail.trajectory.length < detail.trajectoryLines ? `The last ${detail.trajectory.length} of ${detail.trajectoryLines} entries` : `${detail.trajectoryLines} ${detail.trajectoryLines === 1 ? 'entry' : 'entries'}`}, oldest first.
         </p>
-        <pre id="trajectory">{trajectory}</pre>
+        <Trajectory id="trajectory" lines={detail.trajectory} />
       </div>
     {:else}
       <p class="empty"><Icon name="info" /><span>No trajectory was recorded for this run.</span></p>
