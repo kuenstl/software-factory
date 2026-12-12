@@ -6,7 +6,7 @@ How well the factory must work. The security properties come from the
 | Requirement | Title | Status | Scenario / measure |
 | --- | --- | --- | --- |
 | [QUAL-001](#qual-001-executors-never-hold-tokens) | Executors never hold tokens | Accepted | Only the orchestrator holds Jira, Bitbucket and TeamCity tokens. `Factory.Executors` must not reference `Factory.Connectors` (ArchitectureTests); bundles and TeamCity build parameters carry no tokens except the Copilot token for the TeamCity build. The agent runtimes on the orchestrator hold only their model credential (the Copilot token or the Anthropic API key, ADR-0039). |
-| [QUAL-002](#qual-002-hidden-scenarios-stay-in-the-orchestrator) | Hidden scenarios stay in the orchestrator | Accepted | Hidden scenarios are stored only in the factory database and never written into a bundle, workspace, Jira or Bitbucket. Bundle validation fails on any `.feature` file and on any hidden scenario text in a bundle file (milestone 3). |
+| [QUAL-002](#qual-002-hidden-scenarios-stay-in-the-orchestrator) | Hidden scenarios stay in the orchestrator | Accepted | Hidden scenarios are stored only in the factory database and never written into a bundle, workspace or Jira, and reach Bitbucket or GitHub only in the acceptance commit of a pull request, after the run they graded was verified (ADR-phw6). Only the factory's step writer, a separate read-only session that never writes the change, reads them before (REQ-qj87). Bundle validation fails on any `.feature` file and on any hidden scenario text in a bundle file (milestone 3). |
 | [QUAL-003](#qual-003-runs-without-customer-systems) | Runs without customer systems | Implemented | Every external system has an interface and an in-memory fake; demo mode runs the full flow with `dotnet run` (REQ-001). All tests run against the fakes. |
 | [QUAL-004](#qual-004-untrusted-input) | Untrusted input | Accepted | Ticket text, PR comments and repository content reach prompts only as clearly delimited data. Agents never get network or push tools. |
 | [QUAL-005](#qual-005-secrets) | Secrets | Accepted | Tokens come from a secrets provider (environment variables for dev, DPAPI-NG file bound to the gMSA via Data Protection, vault stub). Never from `appsettings.json`, never logged, masked in output. |
@@ -40,6 +40,11 @@ remaining gap, files the account can read, is RISK-001 and RISK-004.
 
 The holdout set only scores a run afterwards. If an agent saw it, the score
 would be meaningless.
+
+The agent that writes the change never sees it. The step writer (REQ-qj87) reads
+it to write step definitions, in its own read-only session that produces no
+change; the pull request publishes the scenarios only once they have graded the
+run (ADR-phw6).
 
 ## QUAL-003: Runs without customer systems
 

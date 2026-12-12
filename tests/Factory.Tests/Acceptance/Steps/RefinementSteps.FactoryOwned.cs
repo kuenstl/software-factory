@@ -1,0 +1,57 @@
+using Factory.Core.Audit;
+using Factory.Core.Refinement;
+using Microsoft.Extensions.DependencyInjection;
+using Reqnroll;
+
+namespace Factory.Tests.Acceptance.Steps;
+
+/// <summary>Step bindings of FactoryOwnedSteps.feature (REQ-qj87) for the draft.</summary>
+public sealed partial class RefinementSteps
+{
+  [Then("the draft has no generated step definitions and no code seam")]
+  public void ThenNoGeneratedSteps()
+  {
+    var steps = Assert.IsType<Core.Domain.AcceptanceSteps>(_refinement!.AcceptanceSteps);
+    Assert.Empty(steps.Files);
+    Assert.Empty(steps.Seam);
+    Assert.DoesNotContain(RefinementDraft.CodeSeamHeading, _refinement.Spec, StringComparison.Ordinal);
+  }
+
+  [Then(@"^the draft has generated step definitions in ([\w./-]+)$")]
+  public void ThenGeneratedStepsIn(string path)
+  {
+    var file = Assert.Single(_refinement!.AcceptanceSteps!.Files, f => f.Path == path);
+    Assert.Contains("[Binding]", file.Content, StringComparison.Ordinal);
+  }
+
+  [Then(@"^the draft has the generated project ([\w./-]+)$")]
+  public void ThenGeneratedProject(string path)
+  {
+    var steps = _refinement!.AcceptanceSteps!;
+    Assert.True(steps.ProjectGenerated);
+    Assert.Contains("Reqnroll.xUnit", Assert.Single(steps.Files, f => f.Path == path).Content, StringComparison.Ordinal);
+  }
+
+  [Then("the spec names the code seam {string}")]
+  public void ThenTheSpecNamesTheSeam(string member)
+  {
+    var section = _refinement!.Spec[_refinement.Spec.IndexOf(RefinementDraft.CodeSeamHeading, StringComparison.Ordinal)..];
+    Assert.Contains($".{member}(", section, StringComparison.Ordinal);
+    Assert.Contains(_refinement.AcceptanceSteps!.Seam, s => s.Contains($".{member}(", StringComparison.Ordinal));
+  }
+
+  [Then("the check lists every hidden scenario as needing the code seam")]
+  public void ThenEveryScenarioNeedsTheSeam()
+  {
+    var outcomes = _refinement!.ScenarioCheck!.Outcomes;
+    Assert.NotEmpty(outcomes);
+    Assert.All(outcomes, o => Assert.True(o.NeedsSeam && !o.Ran, o.Message));
+  }
+
+  [Then("the audit log records the generated steps by {string}")]
+  public async Task ThenTheAuditLogRecordsTheSteps(string user)
+  {
+    var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
+    Assert.Contains(entries, e => e.Actor == user && e.Action == "refinement.steps");
+  }
+}

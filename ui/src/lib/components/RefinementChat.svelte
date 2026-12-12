@@ -475,6 +475,16 @@
     });
     checking = false;
   }
+
+  /** Asks the step writer again, then checks against today's code (REQ-qj87 AC1, ADR-phw6). */
+  async function writeStepsAgain() {
+    checking = true;
+    await write(async () => {
+      await send('PUT', `/refinements/${id()}/draft`, draft());
+      await send('POST', `/refinements/${id()}/steps/rewrite`);
+    });
+    checking = false;
+  }
   /** Approves; each sub-task created reaches the page through live updates, so the progress follows (REQ-002 AC27). */
   async function approve() {
     approving = true;
@@ -1209,28 +1219,70 @@
                 {/each}
               </ul>
               {#if check.current && unbound.length > 0}
-                <!-- What to do about a step without a binding, so the draft does not end in a check that is just red (ADR-0081). -->
+                <!-- What to do about a step the factory could not write, so the draft does not end in a check that is just red (ADR-0081, ADR-phw6). -->
                 <div class="unbound-help" id="unbound-help">
                   <p>
-                    <strong>A step without a binding checks nothing:</strong> after the run its scenario fails whatever the agent changed, so the draft cannot be approved yet. Do one of these,
-                    then check again:
+                    <strong>A step without a binding checks nothing:</strong> the factory writes the step definitions it can when it checks, but not this one, so the draft cannot be approved
+                    yet. Do one of these:
                   </p>
                   <ul>
-                    <li>
-                      <strong>Add the step definition</strong> to the repository's Reqnroll steps on the base branch. When it calls code this change adds, add that code as a
-                      stub that builds: the scenario then fails today, as it should.
-                    </li>
+                    <li><strong>Write again</strong>: the step writer tries once more and the check runs again.</li>
                     <li><strong>Show the example</strong> instead: clear its Hidden box under Rules and scenarios. The agent sees it, and it is no longer checked after the run.</li>
-                    <li><strong>Send the draft back</strong> and ask for the examples in the words the step definitions already know.</li>
+                    <li><strong>Send the draft back</strong> and ask for an example that says what to check in plainer words.</li>
                   </ul>
                 </div>
               {/if}
             {:else}
-              <p class="hint">Approval needs this check. It runs the hidden scenarios on a clean copy of today's code and takes as long as the tests; a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.</p>
+              <p class="hint">
+                Approval needs this check. It writes the step definitions the hidden scenarios still need, then runs them on a clean copy of today's code, which takes as long as the tests;
+                a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.
+              </p>
             {/if}
-            <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
-              {checking ? 'Running the hidden scenarios…' : "Check against today's code"}
-            </button>
+            {#if refinement.acceptanceSteps}
+              {@const steps = refinement.acceptanceSteps}
+              <!-- Read-only: approving the draft approves them; the pull request adds them with the feature files (REQ-qj87 AC5, AC10). -->
+              <div class="generated-steps" id="generated-steps">
+                {#if steps.seam.length > 0}
+                  <p><strong>Code seam</strong>: the steps call this code, which the change adds (it is in the spec):</p>
+                  <ul class="seam">
+                    {#each steps.seam as member (member)}
+                      <li class="mono">{member}</li>
+                    {/each}
+                  </ul>
+                {/if}
+                {#if steps.unwritten.length > 0}
+                  <p><strong>Not written</strong>:</p>
+                  <ul class="unwritten">
+                    {#each steps.unwritten as u, i (i)}
+                      <li><span class="mono">{u.step}</span>: {u.reason}</li>
+                    {/each}
+                  </ul>
+                {/if}
+                {#if steps.files.length > 0}
+                  <details>
+                    <summary>
+                      Step definitions ({steps.files.length} {steps.files.length === 1 ? 'file' : 'files'} in <span class="mono">{steps.project}</span>{steps.projectGenerated
+                        ? ', a project the factory adds'
+                        : ''}){steps.current ? '' : ': written for earlier scenarios'}
+                    </summary>
+                    {#each steps.files as file (file.fileName)}
+                      <h4 class="mono">{file.fileName}</h4>
+                      <CodeBlock path={file.fileName} text={file.content} />
+                    {/each}
+                  </details>
+                {:else}
+                  <p class="hint">The repository's step definitions bind every step; the factory wrote none.</p>
+                {/if}
+              </div>
+            {/if}
+            <div class="check-actions">
+              <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
+                {checking ? 'Running the hidden scenarios…' : "Check against today's code"}
+              </button>
+              {#if refinement.acceptanceSteps}
+                <button class="button quiet" id="write-steps-again" type="button" disabled={busy} onclick={writeStepsAgain}>Write again</button>
+              {/if}
+            </div>
           </section>
         {/if}
 

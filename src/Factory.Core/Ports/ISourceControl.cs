@@ -17,8 +17,12 @@ public interface ISourceControl
   /// The commit of <paramref name="baseBranch"/> the patch was verified on; the new commit's parent
   /// (REQ-005, ADR-0018). <c>null</c> uses the branch's tip.
   /// </param>
+  /// <param name="files">
+  /// A second commit on top of the patch's: the acceptance scenarios and their step definitions (REQ-qj87 AC8).
+  /// <c>null</c> pushes the patch's commit only.
+  /// </param>
   /// <exception cref="InvalidOperationException">The branch already exists (it is never overwritten), the base branch or commit does not exist, or the patch does not apply.</exception>
-  Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, CancellationToken ct = default);
+  Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, FilesCommit? files = null, CancellationToken ct = default);
 
   /// <summary>
   /// Outbound write (REQ-nj7d AC5, ADR-wkm7): adds one commit that applies <paramref name="patch"/> to the existing

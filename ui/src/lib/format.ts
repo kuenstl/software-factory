@@ -249,6 +249,8 @@ export function checkResultText(outcome: ScenarioCheckOutcome, refactoring: bool
       return refactoring ? 'fails today: does not describe today’s behaviour' : 'fails today';
     case 'unbound':
       return 'checks nothing yet: a step has no binding';
+    case 'needs-seam':
+      return refactoring ? 'needs the code seam: a refactoring adds no code' : 'fails today: needs the code seam';
     case 'not-run':
       return 'checks nothing yet: did not run on today’s code';
     default:

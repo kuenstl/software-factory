@@ -168,6 +168,34 @@ public static class RefinementDraft
     return string.Join('\n', lines) + "\n" + DecisionSections(answers);
   }
 
+  /// <summary>The heading of the spec's code seam section (REQ-qj87 AC4).</summary>
+  public const string CodeSeamHeading = "## Code seam";
+
+  /// <summary>
+  /// The spec with its "Code seam" section set to <paramref name="seam"/>, in front of "Out of scope"; without a seam
+  /// the section goes (REQ-qj87 AC4, ADR-phw6). The agent gets the signatures, never the hidden examples.
+  /// </summary>
+  public static string WithCodeSeam(string spec, IReadOnlyList<string> seam)
+  {
+    var text = spec.Replace("\r\n", "\n");
+    var start = text.IndexOf("\n" + CodeSeamHeading + "\n", StringComparison.Ordinal);
+    if (start >= 0)
+    {
+      var next = text.IndexOf("\n## ", start + CodeSeamHeading.Length + 2, StringComparison.Ordinal);
+      text = text[..(start + 1)] + (next >= 0 ? text[(next + 1)..] : "");
+    }
+
+    if (seam.Count == 0)
+    {
+      return text;
+    }
+
+    var section = string.Join('\n', new[] { CodeSeamHeading, "", "The hidden acceptance scenarios call this code; add it with exactly these names and parameters:", "" }
+      .Concat(seam.Select(s => $"- `{s.ReplaceLineEndings(" ").Trim()}`"))) + "\n\n";
+    var at = text.IndexOf("\n## Out of scope\n", StringComparison.Ordinal);
+    return at >= 0 ? text[..(at + 1)] + section + text[(at + 1)..] : text.TrimEnd() + "\n\n" + section;
+  }
+
   /// <summary>
   /// The "Decisions" and "Open questions" sections of the spec, from the grilling
   /// (REQ-002 AC20). They close the spec, so <see cref="ResolveOpenQuestion"/> can redo them.

@@ -32,8 +32,11 @@ public sealed class OutboundWriter(IIssueTracker jira, ISourceControl sourceCont
     RecordAsync(actor, JiraIssue, projectKey, [summary, description], () => jira.CreateIssueAsync(projectKey, summary, description, ct), i => $"created {i.Key}: {i.Summary}", ct);
 
   /// <param name="baseCommit">The commit the patch was verified on; the pushed commit's parent (ADR-0018).</param>
-  public Task<Branch> PushRepositoryBranchAsync(string actor, RepositoryRef repo, string branch, string baseBranch, string patch, string message, string? baseCommit = null, CancellationToken ct = default) =>
-    RecordAsync(actor, BranchPush, $"{repo} {branch}", [patch, message], () => sourceControl.PushBranchAsync(repo, branch, baseBranch, patch, message, baseCommit, ct), b => $"commit {b.LatestCommit}" + (baseCommit is null ? "" : $" on {baseCommit}"), ct);
+  /// <param name="files">The acceptance scenarios and step definitions as a second commit (REQ-qj87 AC8); checked for secrets like the patch.</param>
+  public Task<Branch> PushRepositoryBranchAsync(string actor, RepositoryRef repo, string branch, string baseBranch, string patch, string message, string? baseCommit = null, FilesCommit? files = null, CancellationToken ct = default) =>
+    RecordAsync(actor, BranchPush, $"{repo} {branch}", [patch, message, .. files is null ? [] : files.Files.Select(f => f.Content).Prepend(files.Message)],
+      () => sourceControl.PushBranchAsync(repo, branch, baseBranch, patch, message, baseCommit, files, ct),
+      b => $"commit {b.LatestCommit}" + (baseCommit is null ? "" : $" on {baseCommit}") + (files is { Files.Count: > 0 } ? $", with {files.Files.Count} acceptance files" : ""), ct);
 
   /// <summary>Adds one commit on top of <paramref name="expectedHead"/> to an existing branch, a review fix (REQ-nj7d AC5, ADR-wkm7).</summary>
   public Task<Branch> PushCommitAsync(string actor, RepositoryRef repo, string branch, string expectedHead, string patch, string message, CancellationToken ct = default) =>

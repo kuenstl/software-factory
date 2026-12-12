@@ -28,7 +28,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
   public const string RiskZonesFile = "risk-zones.yaml";
 
   /// <summary>Files that must exist besides the three YAML files (used from milestones 5 and 7).</summary>
-  public static readonly IReadOnlyList<string> RequiredDocuments = ["refinement/system.md", "refinement/spec-template.md", "review/reviewer.md"];
+  public static readonly IReadOnlyList<string> RequiredDocuments = ["refinement/system.md", "refinement/spec-template.md", "refinement/steps.md", "review/reviewer.md"];
 
   private static readonly IDeserializer Yaml = new DeserializerBuilder()
     .WithNamingConvention(CamelCaseNamingConvention.Instance)

@@ -10,6 +10,7 @@ using Factory.Core.Outbound;
 using Factory.Core.Planning;
 using Factory.Core.Ports;
 using Factory.Core.Review;
+using Factory.Core.Refinement;
 using Factory.Core.Runs;
 using Factory.Core.Verification;
 using Factory.Persistence;
@@ -219,6 +220,8 @@ public sealed class NightRunner(
     }
 
     var hidden = refinement?.HiddenScenarios ?? [];
+    // The hidden features and the step definitions the factory wrote for them grade the run (REQ-qj87, ADR-phw6).
+    var suite = refinement is null ? AcceptanceSuite.Of([]) : AcceptanceSuites.For(refinement);
 
     await audit.RecordAsync(Actor, "run.start", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}", ct);
     var runType = factory.RunType(run.RunType);
@@ -250,7 +253,7 @@ public sealed class NightRunner(
 
     tracker.Phase(RunProgress.Phases.Guard);
     result.UnplannedFiles = UnplannedFiles.Of(execution.Patch, impactFiles);
-    var guard = PatchGuard.Check(execution.Patch, fix is null ? runType : ReviewFix.GuardRules(runType, fix.OpenerRunType));
+    var guard = PatchGuard.Check(execution.Patch, fix is null ? runType : ReviewFix.GuardRules(runType, fix.OpenerRunType), refinement is null ? null : AcceptanceSuites.GuardedPaths(refinement, options.Value.Scenarios, run.TicketKey));
     result.GuardFindings = guard.Findings.Select(f => f.ToString()).ToList();
     if (guard.Rejected)
     {
@@ -267,7 +270,7 @@ public sealed class NightRunner(
 
     tracker.Phase(RunProgress.Phases.Verify);
     var verification = await verifier.VerifyAsync(
-      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, hidden, Fresh("verify", run.Id), runType.VerifyFailToPass, runType.VerifyPassToPass), ct);
+      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, suite, Fresh("verify", run.Id), runType.VerifyFailToPass, runType.VerifyPassToPass), ct);
     result.Verified = verification.PatchApplied;
     result.TestsPassed = verification.Tests.Passed;
     result.TestsFailed = verification.Tests.Failed;
@@ -291,9 +294,10 @@ public sealed class NightRunner(
       result.BaseTestsPassed = verification.BaseTests?.Passed;
     }
 
-    var problem = runType.VerifyFailToPass ? FailToPassProblem(verification)
+    // A fail-to-pass or pass-to-pass reason is the more specific one; nothing ran is the last resort (REQ-qj87 AC11).
+    var problem = (runType.VerifyFailToPass ? FailToPassProblem(verification)
       : runType.VerifyPassToPass ? PassToPassProblem(verification)
-      : null;
+      : null) ?? NothingRanProblem(hidden.Count, verification);
     if (problem is { } found)
     {
       result.Summary += " " + found.Reason;
@@ -323,7 +327,7 @@ public sealed class NightRunner(
     {
       if (fix is null)
       {
-        await PublishAsync(run, ticket, result, runType.Autonomy, ct);
+        await PublishAsync(run, ticket, result, runType.Autonomy, refinement is null ? null : AcceptanceSuites.PullRequestFiles(refinement, options.Value.Scenarios, run.TicketKey), ct);
       }
       else
       {
@@ -431,6 +435,21 @@ public sealed class NightRunner(
   /// reproduced, a spec problem), or a reproducing scenario still fails with the patch (the fix does not work). Pure.
   /// </summary>
   /// <returns><c>null</c> when the patch turns every reproducing scenario green, or did not apply (reported as usual).</returns>
+  /// <summary>
+  /// A run with hidden scenarios of which none ran with the patch checked nothing and fails (REQ-qj87 AC11): unbound
+  /// steps or a missing test project must not read as a success. Pure.
+  /// </summary>
+  internal static (string Reason, FailureCategory Category)? NothingRanProblem(int hiddenFeatures, VerificationResult verification)
+  {
+    if (hiddenFeatures == 0 || !verification.PatchApplied || verification.Scenarios.Any(s => s.Ran))
+    {
+      return null;
+    }
+
+    var why = verification.Scenarios.Select(s => s.Message).Where(m => m.Length > 0).Distinct().Take(3).ToList();
+    return ($"No hidden scenario ran with the patch{(why.Count == 0 ? "" : $" ({string.Join("; ", why)})")}: nothing graded the change.", FailureCategory.MissingTests);
+  }
+
   internal static (string Reason, FailureCategory Category)? FailToPassProblem(VerificationResult verification)
   {
     if (!verification.PatchApplied)
@@ -526,12 +545,12 @@ public sealed class NightRunner(
   /// and the pull request are recorded on the result as soon as each exists. At autonomy
   /// <see cref="Autonomy.Branch"/> it stops after the branch and names it in Jira (REQ-024 AC3).
   /// </summary>
-  private async Task PublishAsync(Run run, Ticket ticket, RunResult result, Autonomy autonomy, CancellationToken ct)
+  private async Task PublishAsync(Run run, Ticket ticket, RunResult result, Autonomy autonomy, FilesCommit? acceptance, CancellationToken ct)
   {
     var repo = new RepositoryRef(options.Value.Repository.Owner, options.Value.Repository.Name);
     var branch = $"factory/{run.TicketKey}-{run.Id}";
     var title = $"{run.TicketKey}: {ticket.Summary} (run {run.Id})";
-    await outbound.PushRepositoryBranchAsync(Actor, repo, branch, options.Value.BaseBranch, result.Patch, title, result.BaseCommit is { Length: > 0 } verified ? verified : null, ct);
+    await outbound.PushRepositoryBranchAsync(Actor, repo, branch, options.Value.BaseBranch, result.Patch, title, result.BaseCommit is { Length: > 0 } verified ? verified : null, acceptance, ct);
     result.Branch = branch;
     if (autonomy == Autonomy.Branch)
     {
@@ -539,7 +558,7 @@ public sealed class NightRunner(
       return;
     }
 
-    var pullRequest = await outbound.OpenPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result), branch, options.Value.BaseBranch), ct);
+    var pullRequest = await outbound.OpenPullRequestAsync(Actor, repo, new NewPullRequest(title, RunReportOf(run, result, acceptance), branch, options.Value.BaseBranch), ct);
     result.PullRequestId = pullRequest.Id;
     await outbound.AddJiraCommentAsync(Actor, run.TicketKey, $"The factory opened pull request #{pullRequest.Id} in {repo} from {branch}: {title}", ct);
     await audit.RecordAsync(Actor, "review.requested", $"{repo} #{pullRequest.Id}", "awaits the risk-based review (REQ-007)", ct);
@@ -563,7 +582,7 @@ public sealed class NightRunner(
   /// <summary>The run report's model line when no model was named: the agent's runtime chose it (REQ-005 AC10).</summary>
   public const string RuntimeDefaultModel = "chosen by the agent's runtime (no model was named)";
 
-  public static string RunReportOf(Run run, RunResult result)
+  public static string RunReportOf(Run run, RunResult result, FilesCommit? acceptance = null)
   {
     var text = new StringBuilder();
     text.AppendLine($"## Run {run.Id}: {run.TicketKey}, {run.RunType} {run.PromptVersion} on {run.Executor}").AppendLine();
@@ -582,6 +601,11 @@ public sealed class NightRunner(
       text.AppendLine(result.BaseTestsPassed is { } passed
         ? $"- Pass-to-pass: {kept} hidden scenarios and {passed} tests passed on {result.BaseCommit} and pass with the patch"
         : $"- Pass-to-pass: {kept} hidden scenarios passed on {result.BaseCommit} and pass with the patch; the patch changes no test file");
+    }
+
+    if (acceptance is { Files.Count: > 0 })
+    {
+      text.AppendLine($"- Acceptance scenarios: {AcceptanceSuites.Describe(acceptance)}");
     }
 
     text.AppendLine($"- Model: {result.Model ?? RuntimeDefaultModel}");

@@ -23,6 +23,7 @@ public sealed class InMemoryBitbucket : ISourceControl
   private readonly Dictionary<string, string?> _baseCommits = [];
   private readonly Dictionary<string, List<string>> _commits = [];
   private readonly Func<BranchCommits, CancellationToken, Task<string>>? _combine;
+  private readonly Dictionary<string, FilesCommit> _files = [];
   private readonly List<PullRequest> _pullRequests = [];
   private readonly Dictionary<int, List<PullRequestComment>> _comments = [];
   private long _nextCommentId = 1;
@@ -41,6 +42,15 @@ public sealed class InMemoryBitbucket : ISourceControl
   }
 
   public string DefaultBranch { get; }
+
+  /// <summary>The second commit a branch was pushed with, or <c>null</c> (REQ-qj87 AC8; tests).</summary>
+  public FilesCommit? FilesOf(string branch)
+  {
+    lock (_gate)
+    {
+      return _files.GetValueOrDefault(branch);
+    }
+  }
 
   /// <summary>The base commit a branch was pushed on, or <c>null</c> (tests).</summary>
   public string? BaseCommitOf(string branch)
@@ -62,7 +72,7 @@ public sealed class InMemoryBitbucket : ISourceControl
   }
 
   /// <remarks>The fake keeps no history, so <paramref name="baseCommit"/> is only recorded (<see cref="BaseCommitOf"/>).</remarks>
-  public Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, CancellationToken ct = default)
+  public Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, FilesCommit? files = null, CancellationToken ct = default)
   {
     lock (_gate)
     {
@@ -77,11 +87,16 @@ public sealed class InMemoryBitbucket : ISourceControl
         throw new InvalidOperationException($"Branch {branch} already exists");
       }
 
-      var created = new Branch(branch, CommitId(branch, patch + commitMessage));
+      var created = new Branch(branch, CommitId(branch, patch + commitMessage + files?.AsNewFilesPatch()));
       _branches[branch] = created;
-      _patches[branch] = patch;
+      _patches[branch] = files is { Files.Count: > 0 } ? patch.TrimEnd('\n') + "\n" + files.AsNewFilesPatch() : patch;
+      if (files is not null)
+      {
+        _files[branch] = files;
+      }
+
       _baseCommits[branch] = baseCommit;
-      _commits[branch] = [patch];
+      _commits[branch] = [_patches[branch]];
       return Task.FromResult(created);
     }
   }

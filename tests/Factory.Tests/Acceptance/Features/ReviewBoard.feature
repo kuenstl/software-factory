@@ -11,7 +11,8 @@ Feature: Risk-based review of factory pull requests
 
   @REQ-007
   Scenario: The hunks of a pull request are sorted by risk
-    Then the review of the v1 pull request lists 3 hunks with the tiers high, medium, medium
+    # The four feature files are the pull request's acceptance commit (REQ-qj87 AC10).
+    Then the review of the v1 pull request lists 7 hunks with the tiers high, medium, medium, low, low, low and low
     And the hunk that changes EffectiveTarget has the method EffectiveTarget as its context
 
   @REQ-007
