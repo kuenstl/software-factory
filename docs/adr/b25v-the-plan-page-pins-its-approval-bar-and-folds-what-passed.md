@@ -33,6 +33,11 @@ five checks passed, they still took about 250 px to say "Met" five times.
 - **The run type is a line, not a form.** The Run panel says which run approval starts, from which
   issue type, in one line, with a quiet **Change** that opens the run-type list. After approval the
   panel shows the run's state as before.
+- **A floating bar stands apart from the page under it.** The first bar was a white panel with a plain
+  hairline and the rest shadow, the same as the white panels scrolling under it, so it was hard to
+  tell apart (product owner, 2026-12-12). The approval bars and the review page's post bar now take
+  the Sidebar Mist as their fill, a Strong Hairline and the raised shadow, over a canvas fade like
+  the answer box's, so the content fades out above the bar and the canvas shows below it.
 - **The page keeps the bar's height free below a focused field.** `scroll-padding-bottom` is set
   while a bar is shown, so tabbing never hides a field behind it. This also applies on the
   refinement page.
