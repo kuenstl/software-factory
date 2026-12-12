@@ -1,6 +1,6 @@
 # ADR-0042: CI builds each commit once: pull requests, and pushes to main
 
-- **Status:** Accepted
+- **Status:** Accepted; the concurrency rule is superseded by ADR-0068
 - **Date:** 2026-12-09
 - **Requirements:** QUAL-011
 
