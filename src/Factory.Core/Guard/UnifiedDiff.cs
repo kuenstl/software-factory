@@ -30,6 +30,17 @@ public sealed record ParsedDiff(IReadOnlyList<DiffFile> Files, IReadOnlyList<str
 /// </summary>
 public static partial class UnifiedDiff
 {
+  /// <summary>
+  /// The paths of the test files <paramref name="patch"/> adds or changes (<see cref="PatchGuard.IsTestFile"/>), old and
+  /// new path of a rename; for <c>git apply --include</c> on the base commit (REQ-022 AC10). Deleted files are left out.
+  /// </summary>
+  public static IReadOnlyList<string> TestFiles(string patch) =>
+    Parse(patch).Where(f => !f.IsDeleted && PatchGuard.IsTestFile(f.Path))
+      .SelectMany(f => new[] { f.OldPath, f.NewPath })
+      .OfType<string>()
+      .Distinct(StringComparer.Ordinal)
+      .ToList();
+
   /// <summary>The files of <paramref name="patch"/>; see <see cref="Read"/> for the problems.</summary>
   public static IReadOnlyList<DiffFile> Parse(string patch) => Read(patch).Files;
 

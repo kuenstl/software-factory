@@ -10,6 +10,11 @@ git 2.32 (RISK-009). Pushes add `-c http.followRedirects=false`, `-c protocol.al
 `http.<remote>.extraHeader` (git-config(1) `http.<url>.*`, `protocol.<name>.allow`), and
 `--no-verify` on commit and push.
 
+Pass-to-pass verification (REQ-022, ADR-yg8h) applies only a patch's test files to the base commit with
+`git apply --include=<pattern>`, once per path (git-apply(1) `--include`: only files whose path matches
+are applied; the patterns are wildmatch patterns, so the factory escapes `*`, `?`, `[`, `]` and `\`
+with a backslash). Tried locally with git 2.43 in `GitVerifierTests`.
+
 ## Sources
 
 | System | Document (version) | Link |

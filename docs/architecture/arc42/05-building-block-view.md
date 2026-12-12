@@ -35,7 +35,7 @@ Core references nothing; Connectors and Executors reference only Core;
 | `Refinement/` | `RefinementConversation`, `RefinementDraft`, `GherkinExamples` (REQ-002), `RefinementContext` (REQ-037), `EarsRequirement` (REQ-038) |
 | `Runs/` | `RunPlanner`, `NightClock`, `FailureCategories`, `RunList`, `StationTimes`, `FactoryMetrics`, `RunHistory` (REQ-003, REQ-006, REQ-023, REQ-029, REQ-035) |
 | `Guard/` | `PatchGuard`, `UnifiedDiff` (REQ-012) |
-| `Verification/` | Verification ports, fail-to-pass outcomes (REQ-013, REQ-027) |
+| `Verification/` | Verification ports, fail-to-pass and pass-to-pass outcomes (REQ-013, REQ-027, REQ-022) |
 | `Review/` | `DiffHunks`, `CodeContext`, `PathGlob`, `ReviewRules` (REQ-007) |
 | `Bundles/` | `BundleStore`, `BundleValidator` (REQ-011) |
 | `Configuration/` | `FactoryConfigLoader`, prompt templates (REQ-010) |
