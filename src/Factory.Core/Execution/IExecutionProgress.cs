@@ -3,7 +3,7 @@ using Factory.Core.Bundles;
 namespace Factory.Core.Execution;
 
 /// <summary>
-/// Extension point: what a run is doing while it runs, for its page (REQ-006 AC11, ADR-0081).
+/// Extension point: what a run is doing while it runs, for its page (REQ-006 AC11, ADR-0083).
 /// </summary>
 /// <remarks>
 /// Display only. The <see cref="ExecutionResult"/> stays the source of truth: what an executor reports

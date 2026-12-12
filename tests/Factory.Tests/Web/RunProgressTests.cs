@@ -3,7 +3,7 @@ using Factory.Web.Hosting;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-006 AC11, ADR-0081: a running run's progress, held in memory and announced on the change feed.</summary>
+/// <summary>REQ-006 AC11, ADR-0083: a running run's progress, held in memory and announced on the change feed.</summary>
 public sealed class RunProgressTests
 {
   private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
