@@ -15,14 +15,19 @@ Whether a developer licence for Data Center still exists is not confirmed.
 ## Steps
 
 1. Install JDK 17 and the [Atlassian Plugin SDK](https://developer.atlassian.com/server/framework/atlassian-sdk/install-the-atlassian-sdk-on-a-linux-or-mac-system/)
-   (`atlas-run-standalone` on the path). The SDK's install page names only JDK 8; Jira 9.x needs
-   11 or 17. **UNVERIFIED:** the combination of a current SDK and JDK 17.
+   (`atlas-run-standalone` on the path; on Ubuntu the signed apt repository
+   `https://packages.atlassian.com/debian/atlassian-sdk-deb/ stable contrib`). The SDK's install page
+   names only JDK 8; Jira 9.x needs 11 or 17. Tried on 2026-12-12: SDK 8.2.8 (AMPS 8.1.2) with
+   OpenJDK 17.0.21 runs Jira 9.12.42. Set `JAVA_HOME` to the 17 JDK if a newer one is the default.
 2. Install [Caddy](https://caddyserver.com/docs/install). The factory accepts only `https://`
    base URLs (QUAL-010), so Caddy puts TLS in front of Jira.
 3. `tools/jira-sandbox/start-jira.sh` starts both. Jira listens on port 2990 (the SDK's default),
    Caddy on `https://localhost:2991`. Jira's home, database and logs are in
-   `tools/jira-sandbox/work/amps-standalone`; delete `work/` to start over. The first start
-   takes minutes.
+   `tools/jira-sandbox/work/amps-standalone-jira-<version>`; delete `work/` to start over. The first
+   start downloads Jira and takes minutes (about six), later ones under a minute. The script pins
+   Jira 9.12.42 (`JIRA_VERSION` overrides it) and passes the Java 17 module flags that Jira's own
+   start script would set; see the comments in the script. The SDK stops Jira when its input ends,
+   so run the script in a terminal (in the background: `sleep infinity | start-jira.sh`).
 4. Trust Caddy's local CA, or the connector refuses the certificate. Either `caddy trust`
    (system store), or point .NET at Caddy's root certificate:
    `export SSL_CERT_FILE=<caddy data dir>/pki/authorities/local/root.crt` for the process that
@@ -35,6 +40,20 @@ Whether a developer licence for Data Center still exists is not confirmed.
    `JIRA_PROJECT_KEY`, `JIRA_ISSUE_TYPE` and `JIRA_FIELD_NAME` override the defaults.
 6. Store the token: `dotnet run --project src/Factory.Web -- secrets set jira-token <last valid day>`,
    set the values above, then `setup check` and the health page's Jira check.
+
+The project comes from a template, so it has its own issue type scheme and screens. The script
+adds the issue type to that scheme and the field to the project's screens as well as to the
+defaults; without that the health page's project check reports the type missing and creating an
+issue fails with "Field … cannot be set". Each run creates a new personal access token.
+
+## When it does not start
+
+- **Every URL answers 404** although the log says "jira started successfully": Jira itself failed;
+  see `work/amps-standalone-jira-<version>/target/jira/home/log/atlassian-jira.log`. "cannot access
+  class sun.util.calendar…" means the Java 17 module flags are missing.
+- **Maven Central answers 429** (rate limit, on shared IP addresses): Maven 3.5 in the SDK saves the
+  error text as the artifact. Delete the damaged files from `~/.m2/repository` (they contain
+  "exceeded rate limits") and use a mirror of Central in `~/.m2/settings.xml`.
 
 ## What the script cannot do
 
