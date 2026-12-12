@@ -314,6 +314,11 @@ test('Implementation_WhenARunIsOpened_ShouldShowWhatItDidAndWhyItStopped', async
   await expect(page.locator('#test-output')).not.toBeEmpty();
   await expect(page.locator('#patch')).toContainText('diff --git');
   await expect(page.locator('#trajectory')).not.toBeEmpty();
+  // REQ-006 AC12: the patch by file with highlighted hunks, the trajectory counted, raw lines one fold away.
+  await expect(page.locator('#patch details.patch-file').first()).toBeVisible();
+  await expect(page.locator('#patch .diff').first()).toBeVisible();
+  await expect(page.locator('#trajectory-counts')).toContainText('tool call');
+  await expect(page.locator('#trajectory-raw')).not.toBeVisible();
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Implementation' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Implementation' })).toBeVisible();
 });
