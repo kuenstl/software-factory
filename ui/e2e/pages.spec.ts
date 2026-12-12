@@ -34,6 +34,16 @@ test('DeepLink_WhenARefinementIsOpenedDirectly_ShouldShowTheTicket', async ({ pa
   await expect(page.locator('header .lead')).toHaveText('Warn when the battery is low');
 });
 
+test('Breadcrumb_WhenAPlanIsOpened_ShouldLeadBackToThePlanList', async ({ page }) => {
+  // REQ-020 AC8: the way back to the list never needs the navigation.
+  await page.goto('/plan/ACME-101');
+  const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(crumbs).toContainText('ACME-101');
+  await crumbs.getByRole('link', { name: 'Plan' }).click();
+  await expect(page).toHaveURL(/\/plan$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+});
+
 test('Overview_WhenATicketIsOpened_ShouldGoToItsRefinement', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('listitem').filter({ hasText: 'ACME-104' }).getByRole('link', { name: 'Refine' }).click();

@@ -281,6 +281,9 @@ Quiet, compact, directional: every button ends in a small chevron that nudges 2p
 - **Groups:** 13px/500 Faint Slate labels in sentence case ("Workflow", "Factory").
 - **Mobile:** a horizontally scrolling row of 40px items under the brand, group labels hidden.
 
+### Breadcrumb
+A page below a list page (a ticket's refinement, a new feature, a plan, a run) opens with a breadcrumb above its title (REQ-020 AC8): the list's name as the navigation names it, as a link in Accent Text without an underline until hover, a Faint Slate "›", then the page itself in Slate ("Plan › ACME-101"), all 14px/500. It is the way back; the sidebar's active item still marks the section. In the refinement chat it sits in the sticky head.
+
 ### Tables
 Plain data in a panel. Header band in Row Hover at 14px/500 Slate; cells 16px with 1px hairline row dividers; tabular figures; numbers right-aligned. Keys and times in mono. Rows tint on hover except in key-value tables, whose row headers are 12rem Slate labels.
 

@@ -104,6 +104,14 @@ public sealed class WebUiTests : IDisposable
   public void OpenedSections_WhenASpecOpensPages_ShouldBeTheirFirstSegments() =>
     Assert.Equal(["", "refinement", "plan", "audit"], UiSource.OpenedSections("await page.goto('/');\nawait page.goto('/refinement/ACME-101');\nawait page.goto( `/plan/${key}`);\nawait page.goto('/audit?ticket=ACME-101');\nawait request.get('/api/health');"));
 
+  [Fact]
+  public void ShowsBreadcrumb_WhenAnImportedComponentRendersIt_ShouldBeTrue() =>
+    Assert.True(UiSource.ShowsBreadcrumb("import Chat from '#lib/components/Chat.svelte';\n<Chat />", name => name == "Chat.svelte" ? "<Breadcrumb section=\"refinement\" current=\"ACME-101\" />" : ""));
+
+  [Fact]
+  public void ShowsBreadcrumb_WhenNeitherThePageNorItsComponentsRenderIt_ShouldBeFalse() =>
+    Assert.False(UiSource.ShowsBreadcrumb("import Icon from '#lib/components/Icon.svelte';\n<h1>Plan</h1>", _ => "<svg />"));
+
   public void Dispose()
   {
     _app.Dispose();

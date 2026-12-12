@@ -412,6 +412,15 @@ code {
 .page-head { display: flex; flex-direction: column; gap: 0.5rem; }
 .page-head .lead { color: var(--muted); font-size: var(--text-md); max-width: 48rem; }
 
+/* The way back from a page below a list page (REQ-020 AC8): the list in Accent Text, a Faint Slate
+   chevron, the page itself in Slate. */
+.breadcrumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); font-weight: 500; color: var(--muted); }
+.breadcrumb li { display: inline-flex; align-items: center; gap: 0.375rem; min-width: 0; }
+.breadcrumb li + li::before { content: "›"; color: var(--faint); }
+.breadcrumb li[aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.breadcrumb a { text-decoration-line: none; }
+.breadcrumb a:hover { text-decoration-line: underline; }
+
 .page-title, .section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 
 .tally {
