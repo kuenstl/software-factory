@@ -17,8 +17,12 @@ public interface ISourceControl
   /// The commit of <paramref name="baseBranch"/> the patch was verified on; the new commit's parent
   /// (REQ-005, ADR-0018). <c>null</c> uses the branch's tip.
   /// </param>
+  /// <param name="files">
+  /// A second commit on top of the patch's: the acceptance scenarios and their step definitions (REQ-qj87 AC8).
+  /// <c>null</c> pushes the patch's commit only.
+  /// </param>
   /// <exception cref="InvalidOperationException">The branch already exists (it is never overwritten), the base branch or commit does not exist, or the patch does not apply.</exception>
-  Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, CancellationToken ct = default);
+  Task<Branch> PushBranchAsync(RepositoryRef repo, string branch, string baseBranch, string patch, string commitMessage, string? baseCommit = null, FilesCommit? files = null, CancellationToken ct = default);
 
   /// <summary>Open pull requests, newest first.</summary>
   Task<IReadOnlyList<PullRequest>> ListPullRequestsAsync(RepositoryRef repo, CancellationToken ct = default);
@@ -35,7 +39,8 @@ public interface ISourceControl
 
   /// <summary>
   /// Outbound write: a general comment, or a line comment when <paramref name="anchor"/> is set.
-  /// An anchor points at an added line in the new version of the file.
+  /// An anchor points at a line of the new version of the file that the pull request's diff shows:
+  /// an added line or an unchanged context line (<see cref="CommentAnchor.Kind"/>).
   /// </summary>
   /// <exception cref="KeyNotFoundException">The pull request does not exist.</exception>
   Task<PullRequestComment> AddPullRequestCommentAsync(RepositoryRef repo, int id, string text, CommentAnchor? anchor, CancellationToken ct = default);
@@ -67,7 +72,17 @@ public sealed record PullRequest(
   string Author,
   DateTimeOffset Created);
 
-/// <summary>Where a line comment sits: the file path in the new version and the line number.</summary>
-public sealed record CommentAnchor(string Path, int Line);
+/// <summary>Where a line comment sits: the file path in the new version, the line number and what the diff shows on that line.</summary>
+public sealed record CommentAnchor(string Path, int Line, CommentLineKind Kind = CommentLineKind.Added);
+
+/// <summary>What the pull request's diff shows on a commented line of the new file version (REQ-007 AC12).</summary>
+public enum CommentLineKind
+{
+  /// <summary>A line the pull request adds (<c>+</c>).</summary>
+  Added,
+
+  /// <summary>An unchanged line the diff shows around a change (<c>' '</c>).</summary>
+  Context,
+}
 
 public sealed record PullRequestComment(long Id, string Text, string Author, CommentAnchor? Anchor, DateTimeOffset Created);

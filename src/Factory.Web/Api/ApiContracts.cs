@@ -81,6 +81,7 @@ public sealed record RefinementDto(
   string Idea,
   string Why,
   CodeResearchDto CodeResearch,
+  AcceptanceStepsDto? AcceptanceSteps,
   string FeatureIssueType)
 {
   public static RefinementDto From(Refinement r) => new(
@@ -103,8 +104,23 @@ public sealed record RefinementDto(
     r.Answers.Idea,
     r.Answers.Why,
     new CodeResearchDto(r.Answers.Existing, r.Answers.Changes, r.Answers.ResearchFailed, r.Answers.ResearchedAt),
+    AcceptanceStepsDto.From(r),
     r.NewFeature ? r.FeatureIssueType : "");
 }
+
+/// <summary>The step definitions the factory wrote for the draft's scenarios (REQ-qj87 AC5).</summary>
+/// <param name="Current">False when the hidden scenarios changed since they were written: the next check writes them again.</param>
+/// <param name="Project">The test project they run in.</param>
+/// <param name="ProjectGenerated">True when the factory generates that project; its file is among <paramref name="Files"/>.</param>
+public sealed record AcceptanceStepsDto(DateTimeOffset At, bool Current, string Project, bool ProjectGenerated, IReadOnlyList<FeatureFileDto> Files, IReadOnlyList<string> Seam, IReadOnlyList<UnwrittenStepDto> Unwritten)
+{
+  public static AcceptanceStepsDto? From(Refinement r) => r.AcceptanceSteps is { } s
+    ? new(s.At, AcceptanceSuites.Current(r) is not null, s.Project, s.ProjectGenerated, s.Files.Select(f => new FeatureFileDto(f.Path, f.Content)).ToList(), s.Seam.ToList(),
+      s.Unwritten.Select(u => new UnwrittenStepDto(u.Step, u.Reason)).ToList())
+    : null;
+}
+
+public sealed record UnwrittenStepDto(string Step, string Reason);
 
 /// <summary>What the agent found in the code before its first question (REQ-002 AC25, ADR-0073).</summary>
 /// <param name="Failed">The latest read failed; the refinement went on with the lists of the read before, if any.</param>
@@ -116,11 +132,11 @@ public sealed record CodeResearchDto(IReadOnlyList<string> Existing, IReadOnlyLi
 public sealed record ScenarioCheckDto(string Commit, DateTimeOffset At, bool Current, IReadOnlyList<ScenarioCheckOutcomeDto> Outcomes)
 {
   public static ScenarioCheckDto? From(Refinement r) => r.ScenarioCheck is { } c
-    ? new(c.Commit, c.At, ScenarioChecks.Current(r) is not null, c.Outcomes.Select(o => new ScenarioCheckOutcomeDto(o.Feature, o.Scenario, o.Unbound ? "unbound" : !o.Ran ? "not-run" : o.Passed ? "passes" : "fails", o.Message)).ToList())
+    ? new(c.Commit, c.At, ScenarioChecks.Current(r) is not null, c.Outcomes.Select(o => new ScenarioCheckOutcomeDto(o.Feature, o.Scenario, o.Unbound ? "unbound" : o.NeedsSeam ? "needs-seam" : !o.Ran ? "not-run" : o.Passed ? "passes" : "fails", o.Message)).ToList())
     : null;
 }
 
-/// <param name="Result">fails, unbound or passes.</param>
+/// <param name="Result">fails, unbound, needs-seam (REQ-qj87 AC6), not-run or passes.</param>
 public sealed record ScenarioCheckOutcomeDto(string Feature, string Scenario, string Result, string Message);
 
 /// <summary>An item of refinement context (REQ-037), without its content: the agent reads that, the page needs only its size.</summary>

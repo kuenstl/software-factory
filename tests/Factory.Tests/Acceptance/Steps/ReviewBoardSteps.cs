@@ -19,6 +19,7 @@ public sealed class ReviewBoardSteps(DemoContext demo)
 {
   private const string User = "demo.developer";
   private static readonly RepositoryRef Repo = new("ACME", "thermostat");
+  private string _movedFindingPath = "";
 
   private IServiceProvider Services => demo.RequireApp().Services;
 
@@ -28,7 +29,7 @@ public sealed class ReviewBoardSteps(DemoContext demo)
   public async Task ThenTheReviewListsHunks(string version, int count, string tiers)
   {
     var review = (await EntryAsync(version)).Review!;
-    Assert.Equal(count, review.Hunks.Count);
+    Assert.True(count == review.Hunks.Count, string.Join("; ", review.Hunks.Select(h => $"{h.FilePath} {h.Tier} {h.TierSource}")));
     Assert.Equal(tiers.Replace(" and ", ", ").Split(", "), review.Hunks.Select(h => h.Tier.ToString().ToLowerInvariant()));
   }
 
@@ -156,8 +157,26 @@ public sealed class ReviewBoardSteps(DemoContext demo)
   [Then(@"^the comment on ([\w/.]+) line (\d+) starts with ""(.+)""$")]
   public async Task ThenTheCommentStartsWith(string path, int line, string start)
   {
-    var comment = Assert.Single(await CommentsAsync("v1"), c => c.Anchor == new CommentAnchor(path, line));
+    var comment = Assert.Single(await CommentsAsync("v1"), c => c.Anchor?.Path == path && c.Anchor.Line == line);
     Assert.StartsWith(start, comment.Text);
+  }
+
+  [Given(@"^the first finding of the (v\d) pull request points at line (\d+) of its file$")]
+  public async Task GivenTheFirstFindingPointsAt(string version, int line)
+  {
+    var first = (await EntryAsync(version)).Findings[0];
+    await using var db = await Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    var finding = await db.ReviewFindings.SingleAsync(f => f.Id == first.Id);
+    finding.Line = line;
+    await db.SaveChangesAsync();
+    _movedFindingPath = finding.FilePath;
+  }
+
+  [Then(@"^the (v\d) pull request has one general comment, which names the file and line (\d+)$")]
+  public async Task ThenOneGeneralCommentNamesTheLine(string version, int line)
+  {
+    var general = Assert.Single(await CommentsAsync(version), c => c.Anchor is null);
+    Assert.StartsWith($"`{_movedFindingPath}` line {line}", general.Text);
   }
 
   [Then(@"^the audit log records (\d+) Bitbucket comments by ""(.+)""$")]

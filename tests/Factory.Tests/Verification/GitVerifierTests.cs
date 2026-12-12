@@ -54,7 +54,7 @@ public sealed class GitVerifierTests : IAsyncLifetime
 
   private Task<VerificationResult> VerifyAsync(string patch, IReadOnlyList<FeatureFile> hidden, bool failToPass, bool passToPass = false) =>
     new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(5))
-      .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "dotnet test", hidden, Path.Combine(_work.Path, "verify"), failToPass, passToPass));
+      .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "dotnet test", AcceptanceSuite.Of(hidden), Path.Combine(_work.Path, "verify"), failToPass, passToPass));
 
   [Fact]
   public async Task VerifyAsync_WhenPassToPassIsAskedForARefactoring_ShouldRunItsTestsAndTheScenariosOnTheBaseCommitToo()
@@ -202,7 +202,7 @@ public sealed class GitVerifierTests : IAsyncLifetime
   public async Task VerifyAsync_WhenAStepHasNoBinding_ShouldFailThatScenarioWithTheStep()
   {
     var request = new VerificationRequest(_source.Path, _source.BaseCommit, FakeExecutor.LoadPatch("ACME-101")!, "git --version",
-      [Feature("ACME-1", "Unknown", "Given a cloud, when it rains, then the lawn grows")], Path.Combine(_work.Path, "verify"));
+      AcceptanceSuite.Of([Feature("ACME-1", "Unknown", "Given a cloud, when it rains, then the lawn grows")]), Path.Combine(_work.Path, "verify"));
 
     var result = await new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(5)).VerifyAsync(request);
 

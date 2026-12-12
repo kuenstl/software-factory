@@ -30,7 +30,7 @@ import {
   tierText,
   utcMinute
 } from './format';
-import type { Hunk, RefinementState, ReportRow, RunStatus } from './types';
+import type { Hunk, RefinementState, ReportRow, RunStatus, ScenarioCheckOutcome } from './types';
 
 function row(status: RunStatus, extra: Partial<ReportRow> = {}): ReportRow {
   return {
@@ -249,7 +249,12 @@ describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
 });
 
 describe('check against today\'s code (REQ-002 AC22)', () => {
-  const outcome = (result: 'fails' | 'unbound' | 'not-run' | 'passes') => ({ feature: 'f', scenario: 's', result, message: '' });
+  const outcome = (result: ScenarioCheckOutcome['result']) => ({ feature: 'f', scenario: 's', result, message: '' });
+
+  it('checkResultText_WhenAScenarioNeedsTheSeam_ShouldCallItFailingTodayUnlessARefactoring', () => {
+    expect(checkResultText(outcome('needs-seam'), false)).toBe('fails today: needs the code seam');
+    expect(checkResultText(outcome('needs-seam'), true)).toBe('needs the code seam: a refactoring adds no code');
+  });
 
   it('checkResultText_WhenNotARefactoring_ShouldCallAPassingScenarioAGuard', () => {
     expect(checkResultText(outcome('passes'), false)).toBe('already passes today: guards existing behaviour');

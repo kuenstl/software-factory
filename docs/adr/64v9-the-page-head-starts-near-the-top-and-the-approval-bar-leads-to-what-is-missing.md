@@ -1,6 +1,6 @@
 # ADR-64v9: The page head starts near the top and the approval bar leads to what is missing
 
-- **Status:** Proposed
+- **Status:** Proposed; the guidance for unbound steps stays only for steps the factory could not write (ADR-phw6)
 - **Date:** 2026-12-12
 - **Requirements:** REQ-002, REQ-020
 

@@ -20,7 +20,7 @@ public sealed class GitScenarioBaselineTests : IAsyncLifetime
 
   private Task<IReadOnlyList<Core.Verification.ScenarioOutcome>> RunAsync(IReadOnlyList<FeatureFile> hidden, StepBindings? bindings = null) =>
     new GitScenarioBaseline(new StepBindingScenarioRunner(bindings ?? DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)))
-      .RunAsync(_source.Path, _source.BaseCommit, hidden, Path.Combine(_work.Path, "check"));
+      .RunAsync(_source.Path, _source.BaseCommit, Core.Verification.AcceptanceSuite.Of(hidden), Path.Combine(_work.Path, "check"));
 
   [Fact]
   public async Task RunAsync_WhenOneRuleIsAlreadyTrueToday_ShouldPassItAndFailTheOthers()

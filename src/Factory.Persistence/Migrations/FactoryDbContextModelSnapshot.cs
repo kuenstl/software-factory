@@ -579,6 +579,84 @@ namespace Factory.Persistence.Migrations
 
             modelBuilder.Entity("Factory.Core.Domain.Refinement", b =>
                 {
+                    b.OwnsOne("Factory.Core.Domain.AcceptanceSteps", "AcceptanceSteps", b1 =>
+                        {
+                            b1.Property<int>("RefinementId");
+
+                            b1.Property<DateTimeOffset>("At");
+
+                            b1.Property<string>("Project")
+                                .IsRequired();
+
+                            b1.Property<bool>("ProjectGenerated");
+
+                            b1.Property<string>("ScenariosHash")
+                                .IsRequired();
+
+                            b1.PrimitiveCollection<string>("Seam")
+                                .IsRequired();
+
+                            b1.Property<string>("Steps")
+                                .IsRequired();
+
+                            b1.HasKey("RefinementId");
+
+                            b1.ToTable("Refinements");
+
+                            b1
+                                .ToJson("AcceptanceSteps")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RefinementId");
+
+                            b1.OwnsMany("Factory.Core.Domain.GeneratedFile", "Files", b2 =>
+                                {
+                                    b2.Property<int>("AcceptanceStepsRefinementId");
+
+                                    b2.Property<int>("__synthesizedOrdinal")
+                                        .ValueGeneratedOnAddOrUpdate();
+
+                                    b2.Property<string>("Content")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Path")
+                                        .IsRequired();
+
+                                    b2.HasKey("AcceptanceStepsRefinementId", "__synthesizedOrdinal");
+
+                                    b2.ToTable("Refinements");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("AcceptanceStepsRefinementId");
+                                });
+
+                            b1.OwnsMany("Factory.Core.Domain.UnwrittenStep", "Unwritten", b2 =>
+                                {
+                                    b2.Property<int>("AcceptanceStepsRefinementId");
+
+                                    b2.Property<int>("__synthesizedOrdinal")
+                                        .ValueGeneratedOnAddOrUpdate();
+
+                                    b2.Property<string>("Reason")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Step")
+                                        .IsRequired();
+
+                                    b2.HasKey("AcceptanceStepsRefinementId", "__synthesizedOrdinal");
+
+                                    b2.ToTable("Refinements");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("AcceptanceStepsRefinementId");
+                                });
+
+                            b1.Navigation("Files");
+
+                            b1.Navigation("Unwritten");
+                        });
+
                     b.OwnsMany("Factory.Core.Domain.ChatMessage", "Messages", b1 =>
                         {
                             b1.Property<int>("RefinementId");
@@ -919,6 +997,8 @@ namespace Factory.Persistence.Migrations
                                     b2.Property<string>("Message")
                                         .IsRequired();
 
+                                    b2.Property<bool>("NeedsSeam");
+
                                     b2.Property<bool>("Passed");
 
                                     b2.Property<bool>("Ran");
@@ -965,6 +1045,8 @@ namespace Factory.Persistence.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("RefinementId");
                         });
+
+                    b.Navigation("AcceptanceSteps");
 
                     b.Navigation("Answers")
                         .IsRequired();

@@ -1,3 +1,5 @@
+using Factory.Core.Ports;
+
 namespace Factory.Connectors.Git;
 
 /// <summary>
@@ -13,7 +15,8 @@ public interface IGitPusher
   /// The commit the patch was verified on (ADR-0018). The commit is made on top of it, not on the
   /// branch's current tip; <c>null</c> uses the tip.
   /// </param>
-  /// <returns>The id of the pushed commit.</returns>
+  /// <param name="files">A second commit that writes whole files on top of the patch's (REQ-qj87 AC8); <c>null</c> for none.</param>
+  /// <returns>The id of the pushed commit: the last one.</returns>
   /// <exception cref="InvalidOperationException">The base branch or commit cannot be fetched, the patch does not apply, or the branch exists.</exception>
-  Task<string> PushAsync(string remoteUrl, string? token, string branch, string baseBranch, string? baseCommit, string patch, string commitMessage, CancellationToken ct);
+  Task<string> PushAsync(string remoteUrl, string? token, string branch, string baseBranch, string? baseCommit, string patch, string commitMessage, CancellationToken ct, FilesCommit? files = null);
 }

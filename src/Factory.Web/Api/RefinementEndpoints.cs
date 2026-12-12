@@ -92,6 +92,10 @@ internal static class RefinementEndpoints
     group.MapPost("/{id:int}/scenario-check", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.CheckScenariosAsync(id, FactoryApi.UserOf(context), ct)));
 
+    // Write again (REQ-qj87 AC3): the step writer runs afresh, then the check against today's code.
+    group.MapPost("/{id:int}/steps/rewrite", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.CheckScenariosAsync(id, FactoryApi.UserOf(context), ct, writeStepsAgain: true)));
+
     group.MapPost("/{id:int}/restart", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.RestartAsync(id, FactoryApi.UserOf(context), ct)));
 

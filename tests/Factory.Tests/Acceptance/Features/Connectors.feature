@@ -14,6 +14,21 @@ Feature: Real connectors
     When the factory comments "Major: night window is not tested at 06:00" on line 10 of src/Acme.Thermostat/Thermostat.cs
     Then Bitbucket receives an anchor on added line 10 of the new file
 
+  Scenario: A review finding on an unchanged line becomes a comment on the context line
+    Given Bitbucket accepts a comment on pull request 7
+    When the factory comments "Minor: the guard above is not tested" on context line 13 of src/Acme.Thermostat/Thermostat.cs
+    Then Bitbucket receives an anchor on context line 13 of the new file
+
+  Scenario: A request refused by Bitbucket's rate limit is sent again
+    Given Bitbucket refuses a comment on pull request 7 with 429 and then accepts it
+    When the factory comments "x" on line 1 of README.md
+    Then Bitbucket received the same comment twice and the factory got the posted comment
+
+  Scenario: A run report longer than Bitbucket takes is cut with a note
+    Given Bitbucket accepts a pull request
+    When the factory opens a pull request with a run report of 40000 characters
+    Then Bitbucket receives a description of 32000 characters that ends with a note that it was cut
+
   Scenario: The orchestrator pushes a factory branch with the executor's patch
     Given a git remote holding the demo repository on main
     When the orchestrator pushes the ACME-101 patch as factory/ACME-101-1

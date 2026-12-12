@@ -11,7 +11,8 @@ Feature: Risk-based review of factory pull requests
 
   @REQ-007
   Scenario: The hunks of a pull request are sorted by risk
-    Then the review of the v1 pull request lists 3 hunks with the tiers high, medium, medium
+    # The four feature files are the pull request's acceptance commit (REQ-qj87 AC10).
+    Then the review of the v1 pull request lists 7 hunks with the tiers high, medium, medium, low, low, low and low
     And the hunk that changes EffectiveTarget has the method EffectiveTarget as its context
 
   @REQ-007
@@ -49,6 +50,14 @@ Feature: Risk-based review of factory pull requests
     Then Bitbucket has 2 line comments on the v1 pull request
     And the comment on src/Acme.Thermostat/Thermostat.cs line 13 starts with "Major:"
     And the audit log records 2 Bitbucket comments by "demo.developer"
+    And the findings of the v1 pull request are posted
+
+  @REQ-007
+  Scenario: A finding on a line the diff does not show becomes a general comment naming the line
+    Given the first finding of the v1 pull request points at line 9999 of its file
+    When I accept every finding of the v1 pull request
+    And I post the accepted findings
+    Then the v1 pull request has one general comment, which names the file and line 9999
     And the findings of the v1 pull request are posted
 
   @REQ-007

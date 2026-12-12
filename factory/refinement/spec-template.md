@@ -13,6 +13,12 @@
 - Pattern: <ubiquitous | event-driven | state-driven | unwanted behaviour | optional feature | complex>
 - Scenarios: `features/<ticket key>-<rule slug>.feature` (the examples; hidden ones are never listed)
 
+## Code seam
+
+The hidden acceptance scenarios call this code; add it with exactly these names and parameters:
+
+- `<Type.Member(parameters)>` (only when the factory's step definitions need new code, REQ-qj87)
+
 ## Out of scope
 
 - …

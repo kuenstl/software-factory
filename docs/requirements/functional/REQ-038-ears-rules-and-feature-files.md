@@ -22,6 +22,8 @@ As a developer refining a ticket, I want every rule written as an EARS requireme
 7. A run's context bundle holds the visible feature files in `features/`. A `.feature` file anywhere else in the bundle, or any text of a hidden scenario, fails validation (REQ-011).
 8. Gherkin keywords (Feature, Scenario, Given, When, Then, And, But, tags and comments) and EARS keywords (When, While, If, then, Where, shall) are highlighted in the draft's feature files (the EARS line under `Feature:` included, wrapped rather than cut off), in the chat, in the rules of the Plan page and in the spec section of the review board, where a clause word after a comma counts in a line that says "shall" ("If …, then the … shall"). In the chat and the Plan page's prose only a line that is a rule (it says "shall") or a Given/When/Then example (it starts with "Given", or "When …, then …", and the step lines right after it) is highlighted; in ordinary prose a clause word stays plain ("…, and both read that table"). Highlighting only colours text; nothing from a ticket or repository becomes markup (QUAL-004).
 
+9. The pull request of a run carries the visible and the hidden feature files of its refinement, without the `@factory-hidden` tag, in a second commit after verification (REQ-qj87 AC10, ADR-phw6); the hidden ones stay hidden until then.
+
 ### Business rules
 
 - Hidden examples reach only the orchestrator: never the spec, the bundle, a Jira comment or a sub-task. A sub-task names its rule's EARS sentence and its visible feature file, not the examples, so hiding an example never needs a sub-task to change.

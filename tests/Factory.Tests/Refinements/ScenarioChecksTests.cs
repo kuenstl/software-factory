@@ -82,4 +82,28 @@ public class ScenarioChecksTests
 
     Assert.Null(refinement.ScenarioCheck);
   }
+
+  // REQ-qj87 AC6, AC7: a scenario that needs the code seam fails today; a check where nothing ran checks nothing.
+  private static Core.Domain.Refinement NeedingTheSeam(bool refactoring)
+  {
+    var refinement = Checked(refactoring, (false, false, false), (false, false, false));
+    refinement.ScenarioCheck!.Outcomes.ForEach(o => o.NeedsSeam = true);
+    return refinement;
+  }
+
+  [Fact]
+  public void Ready_WhenEveryScenarioNeedsTheCodeSeam_ShouldCountThemAsFailingToday() =>
+    Assert.All(ScenarioChecks.Ready(NeedingTheSeam(false)), c => Assert.True(c.Met, c.Label));
+
+  [Fact]
+  public void Ready_WhenARefactoringNeedsTheCodeSeam_ShouldBlockApproval() =>
+    Assert.Contains(new ReadyCheck(ScenarioChecks.EveryScenarioPasses, false), ScenarioChecks.Ready(NeedingTheSeam(true)));
+
+  [Fact]
+  public void Ready_WhenNoHiddenScenarioRan_ShouldAskForScenariosThatRun() =>
+    Assert.Contains(new ReadyCheck(ScenarioChecks.SomeScenarioRuns, false), ScenarioChecks.Ready(Checked(false, (false, false, false), (false, false, false))));
+
+  [Fact]
+  public void Ready_WhenOneHiddenScenarioRan_ShouldNotAskForScenariosThatRun() =>
+    Assert.Contains(new ReadyCheck(ScenarioChecks.SomeScenarioRuns, true), ScenarioChecks.Ready(Checked(false, (true, false, false), (false, false, false))));
 }

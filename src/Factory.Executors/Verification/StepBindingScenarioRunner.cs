@@ -15,6 +15,10 @@ public sealed class StepBindingScenarioRunner(StepBindings bindings, TimeSpan ti
 {
   private const string ClassName = "FactoryHiddenScenarios";
 
+  /// <summary>The demo bindings know nothing of generated steps; only the features count (ADR-0013).</summary>
+  public Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, AcceptanceSuite suite, CancellationToken ct = default) =>
+    RunAsync(checkout, suite.Features, ct);
+
   public async Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string checkout, IReadOnlyList<FeatureFile> scenarios, CancellationToken ct = default)
   {
     var parsed = scenarios.SelectMany(s => Parse(s)).ToList();
