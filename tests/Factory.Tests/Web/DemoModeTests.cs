@@ -4,6 +4,7 @@ using Factory.Tests.Acceptance.Steps;
 using Factory.Tests.Support;
 using Factory.Web.Api;
 using Factory.Web.Hosting;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 
 namespace Factory.Tests.Web;
@@ -112,6 +113,29 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   private async Task<T> GetAsync<T>(string path) => (await app.CreateClient().GetFromJsonAsync<T>(path, WebApiSteps.Json))!;
+}
+
+/// <summary>REQ-001 AC2: tracker settings saved for real mode do not reach the demo's Jira.</summary>
+public sealed class DemoModeTrackerSettingsTests
+{
+  [Theory]
+  [InlineData("Jira")]
+  [InlineData("GitHubIssues")]
+  public async Task Overview_WhenTheSettingsNameAnotherTracker_ShouldListTheDemoTickets(string tracker)
+  {
+    using var demo = new DemoApp();
+    using var app = demo.WithWebHostBuilder(b =>
+    {
+      b.UseSetting("Factory:IssueTracker", tracker);
+      b.UseSetting("Factory:JiraProjectKey", "SHOP");
+      b.UseSetting("Factory:IssueRepository:Owner", "shop");
+      b.UseSetting("Factory:IssueRepository:Name", "webshop");
+    });
+
+    var overview = (await app.CreateClient().GetFromJsonAsync<OverviewDto>("/api/overview", WebApiSteps.Json))!;
+
+    Assert.Contains(overview.Tickets, t => t.Key == "ACME-101");
+  }
 }
 
 /// <summary>REQ-010 AC7: the health page's data lists the problems of a broken configuration.</summary>

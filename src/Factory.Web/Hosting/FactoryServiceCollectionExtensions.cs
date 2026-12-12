@@ -101,6 +101,13 @@ public static partial class FactoryServiceCollectionExtensions
   public static IServiceCollection AddFactoryDemo(this IServiceCollection services)
   {
     services.AddSingleton<IIssueTracker>(sp => DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()));
+    // The demo Jira holds only project ACME: tracker settings saved for real mode do not apply here,
+    // or the sync would find no ticket and remove the demo's (REQ-001 AC2, REQ-039 AC12).
+    services.PostConfigure<FactoryOptions>(o =>
+    {
+      o.IssueTracker = IssueTrackerSystem.Jira;
+      o.JiraProjectKey = DemoData.ProjectKey;
+    });
     // GitHub issues as refinement context (REQ-037).
     services.AddSingleton<IGitHubIssues>(DemoData.CreateGitHubIssues());
     services.AddSingleton<ISourceControl>(sp => DemoData.CreateBitbucket(sp.GetRequiredService<TimeProvider>()));
