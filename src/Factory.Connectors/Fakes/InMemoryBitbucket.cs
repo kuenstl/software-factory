@@ -244,6 +244,7 @@ public sealed class InMemoryBitbucket : ISourceControl
   }
 
   // Deterministic 40-character commit id, so demo runs and tests are reproducible.
+  [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5350", Justification = "Not security: a git-style commit id for the in-memory fake.")]
   private static string CommitId(string branch, string content) =>
     Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(branch + "\n" + content)));
 }

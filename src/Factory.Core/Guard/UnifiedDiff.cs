@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -170,8 +171,8 @@ public static partial class UnifiedDiff
       }
       else if (HunkHeader().Match(line) is { Success: true } hunk)
       {
-        oldLeft = hunk.Groups["old"].Success ? int.Parse(hunk.Groups["old"].Value) : 1;
-        newLeft = hunk.Groups["new"].Success ? int.Parse(hunk.Groups["new"].Value) : 1;
+        oldLeft = hunk.Groups["old"].Success ? int.Parse(hunk.Groups["old"].Value, CultureInfo.InvariantCulture) : 1;
+        newLeft = hunk.Groups["new"].Success ? int.Parse(hunk.Groups["new"].Value, CultureInfo.InvariantCulture) : 1;
       }
       else
       {

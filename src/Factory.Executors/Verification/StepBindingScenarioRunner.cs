@@ -166,8 +166,10 @@ public sealed class StepBindingScenarioRunner(StepBindings bindings, TimeSpan ti
   private static string? Keyword(string line, string keyword) =>
     line.StartsWith(keyword, StringComparison.OrdinalIgnoreCase) ? line[keyword.Length..].Trim() : null;
 
+  private static readonly string[] StepKeywords = ["Given ", "When ", "Then ", "And ", "But ", "* "];
+
   private static string? StepKeyword(string line) =>
-    new[] { "Given ", "When ", "Then ", "And ", "But ", "* " }.FirstOrDefault(k => line.StartsWith(k, StringComparison.OrdinalIgnoreCase));
+    StepKeywords.FirstOrDefault(k => line.StartsWith(k, StringComparison.OrdinalIgnoreCase));
 
   private string Generate(IReadOnlyList<ParsedScenario> scenarios)
   {

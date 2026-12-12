@@ -1,3 +1,4 @@
+using System.Globalization;
 using Factory.Connectors.Fakes;
 using Microsoft.Data.Sqlite;
 
@@ -65,7 +66,7 @@ public static class LegacyDemoDatabase
       connection.Open();
       using var exists = connection.CreateCommand();
       exists.CommandText = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'Tickets'";
-      if (Convert.ToInt64(exists.ExecuteScalar()) == 0)
+      if (Convert.ToInt64(exists.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
       {
         return false;
       }

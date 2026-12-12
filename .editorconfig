@@ -10,3 +10,36 @@ charset = utf-8
 [*.cs]
 csharp_style_namespace_declarations = file_scoped:warning
 dotnet_sort_system_directives_first = true
+
+# Stricter analysis (ADR-zqk9): AnalysisMode Recommended + EnforceCodeStyleInBuild in Directory.Build.props.
+# Rules switched off here have a reason; everything else fails the build.
+# CA1848 (LoggerMessage delegates): plain ILogger calls are the simpler option (AGENTS.md rule 7).
+dotnet_diagnostic.CA1848.severity = none
+
+# CA1859 (concrete return and parameter types): signatures keep the read-only abstractions on purpose (AGENTS.md rule 7).
+dotnet_diagnostic.CA1859.severity = none
+# CA1001: the owned fields are SemaphoreSlim gates and timers of singleton services that live as long as the process.
+dotnet_diagnostic.CA1001.severity = none
+# CA1068: the optional trailing parameters keep existing call sites unchanged.
+dotnet_diagnostic.CA1068.severity = none
+
+# EF Core generated migrations are not hand-edited.
+[**/Migrations/*.cs]
+generated_code = true
+
+# Tests are named Method_WhenCondition_ShouldResult (AGENTS.md rule 8), so underscores are the convention.
+# Test classes own throw-away fixtures, culture and perf hints do not matter there.
+[tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1001.severity = none
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1310.severity = none
+dotnet_diagnostic.CA1859.severity = none
+dotnet_diagnostic.CA1869.severity = none
+dotnet_diagnostic.CA2201.severity = none
+dotnet_diagnostic.CA2016.severity = none
+dotnet_diagnostic.CA1725.severity = none
+dotnet_diagnostic.CA1826.severity = none
+dotnet_diagnostic.CA2012.severity = none

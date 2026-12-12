@@ -29,7 +29,7 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
       Runtime = RuntimeConnection.ForSpawnedStdio(path: options.CliPath, environment: ChildEnvironment.Current()),
       GitHub = new ClientGitHubOptions { Token = token, UseLoggedInUser = token is null },
     });
-    await client.StartAsync();
+    await client.StartAsync(ct);
 
     await using var session = await client.CreateSessionAsync(new CreateSessionOptions
     {
@@ -50,7 +50,7 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
           },
         },
       },
-    });
+    }, ct);
 
     var idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     using var subscription = session.On<SessionEvent>(evt =>
@@ -74,14 +74,14 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
       }
     });
 
-    await session.SendAsync(new MessageOptions { Prompt = request.Prompt });
+    await session.SendAsync(new MessageOptions { Prompt = request.Prompt }, ct);
     try
     {
       await idle.Task.WaitAsync(ct);
     }
     catch (OperationCanceledException)
     {
-      await session.AbortAsync();
+      await session.AbortAsync(CancellationToken.None);
       throw;
     }
   }
