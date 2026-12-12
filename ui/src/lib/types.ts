@@ -3,7 +3,7 @@
 // Names are camelCase, enums are their names. Ticket, PR and repository text is untrusted:
 // show it as text only (QUAL-004).
 
-export type AttentionKind = 'FixConfiguration' | 'Refine' | 'ApproveSpec' | 'PlanRun' | 'ReadReport' | 'DecideFindings';
+export type AttentionKind = 'FixConfiguration' | 'RenewToken' | 'Refine' | 'ApproveSpec' | 'PlanRun' | 'ReadReport' | 'DecideFindings';
 export type RefinementState = 'Grilling' | 'Drafted' | 'Approved';
 export type RunStatus = 'Planned' | 'Running' | 'Succeeded' | 'Failed' | 'Rejected' | 'Cancelled';
 
@@ -74,6 +74,47 @@ export interface Health {
   ticketSync: TicketSyncStatus | null;
   /** Where the GitHub token came from (`gh` or the stored secret), or null without the GitHub CLI's sign-in (ADR-0056). */
   gitHubToken?: string | null;
+  /** The tokens of the configured systems and their expiry (REQ-008 AC2); empty in demo mode. */
+  tokens?: Token[];
+  /** The default run budget first, then each run type's (REQ-008 AC3). */
+  budgets?: RunBudget[];
+}
+
+/** Where a token stands against its recorded expiry date (REQ-008 AC2). */
+export type TokenState = 'Unknown' | 'Valid' | 'ExpiresSoon' | 'Expired' | 'Missing';
+
+/** A token the orchestrator uses, never its value. */
+export interface Token {
+  secret: string;
+  for: string;
+  stored: boolean;
+  required: boolean;
+  /** The last day it works, `yyyy-MM-dd`, or null when no date was recorded. */
+  expiresOn: string | null;
+  daysLeft: number | null;
+  state: TokenState;
+}
+
+/** One run budget; null means no limit of that kind. */
+export interface RunBudget {
+  runType: string;
+  maxTokens: number | null;
+  maxPremiumRequests: number | null;
+  timeoutMinutes: number;
+}
+
+/** One connectivity check (REQ-008 AC1). */
+export interface ConnectionResult {
+  system: string;
+  reachable: boolean;
+  /** What the system answered, or why the check failed. Shown as text. */
+  detail: string;
+  milliseconds: number;
+}
+
+export interface Connections {
+  checkedAt: string;
+  checks: ConnectionResult[];
 }
 
 /** How the last ticket sync from Jira ended (REQ-031 AC5): a count, or the error that stopped it. */

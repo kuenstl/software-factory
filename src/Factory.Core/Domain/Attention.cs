@@ -1,4 +1,5 @@
 using Factory.Core.Execution;
+using Factory.Core.Health;
 
 namespace Factory.Core.Domain;
 
@@ -15,6 +16,9 @@ public enum Stage
 public enum AttentionKind
 {
   FixConfiguration,
+
+  /// <summary>A token that expires within 14 days or has expired (REQ-008 AC2).</summary>
+  RenewToken,
   Refine,
   ApproveSpec,
 
@@ -67,13 +71,17 @@ public static class Attention
   /// <param name="runs">Runs with their <see cref="Run.Result"/> loaded.</param>
   /// <param name="configProblems">Problems of the factory configuration; 0 when it is valid.</param>
   /// <param name="plans">The implementation plans (REQ-034); none when left out.</param>
+  /// <param name="tokens">The orchestrator's tokens with their expiry dates (REQ-008 AC2); none when left out.</param>
+  /// <param name="today">The day the token expiry is judged on; needed with <paramref name="tokens"/>.</param>
   public static IReadOnlyList<AttentionItem> Collect(
     IEnumerable<Ticket> tickets,
     IEnumerable<Refinement> refinements,
     IEnumerable<Run> runs,
     IEnumerable<ReviewFinding> findings,
     int configProblems,
-    IEnumerable<ImplementationPlan>? plans = null)
+    IEnumerable<ImplementationPlan>? plans = null,
+    IEnumerable<TokenExpiry>? tokens = null,
+    DateOnly today = default)
   {
     var planOf = (plans ?? [])
       .GroupBy(p => p.RefinementId)
@@ -84,6 +92,11 @@ public static class Attention
       items.Add(new AttentionItem(
         AttentionKind.FixConfiguration, null, "factory/",
         configProblems == 1 ? "1 problem" : $"{configProblems} problems", "Fix factory/"));
+    }
+
+    foreach (var token in (tokens ?? []).Where(t => t.NeedsRenewal(today)).OrderBy(t => t.ExpiresOn).ThenBy(t => t.Secret, StringComparer.Ordinal))
+    {
+      items.Add(new AttentionItem(AttentionKind.RenewToken, null, token.Secret, ExpiryText(token, today), "Renew token"));
     }
 
     var runList = runs.ToList();
@@ -147,7 +160,7 @@ public static class Attention
         count == 1 ? "Decide on 1 finding" : $"Decide on {count} findings"));
     }
 
-    // Configuration first, then stage I to IV. OrderBy is stable, so items keep
+    // Configuration and tokens first, then stage I to IV. OrderBy is stable, so items keep
     // their key or id order within a stage (REQ-016 AC3).
     return items.OrderBy(i => i.Stage is null ? 0 : (int)i.Stage.Value).ToList();
   }
@@ -162,6 +175,21 @@ public static class Attention
     }
 
     return counts;
+  }
+
+  /// <summary>E.g. "Jira · expires in 3 days (2027-03-01)" or "Jira · expired on 2027-03-01".</summary>
+  private static string ExpiryText(TokenExpiry token, DateOnly today)
+  {
+    var date = token.ExpiresOn!.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var days = token.DaysLeft(today)!.Value;
+    var when = days switch
+    {
+      < 0 => $"expired on {date}",
+      0 => $"expires today ({date})",
+      1 => $"expires tomorrow ({date})",
+      _ => $"expires in {days} days ({date})",
+    };
+    return $"{token.For} · {when}";
   }
 
   private static bool NeedsReading(Run run) =>

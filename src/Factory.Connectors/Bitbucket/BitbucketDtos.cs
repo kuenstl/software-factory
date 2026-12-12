@@ -9,6 +9,10 @@ internal sealed record BitbucketBranch(string Id, string DisplayId, string? Late
 
 internal sealed record BitbucketUser(string? Name);
 
+internal sealed record BitbucketRepository(string? Slug, string? Name, BitbucketProjectKey? Project);
+
+internal sealed record BitbucketProjectKey(string? Key);
+
 internal sealed record BitbucketParticipant(BitbucketUser? User);
 
 internal sealed record BitbucketProjectRef(string Key);

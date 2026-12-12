@@ -1,11 +1,11 @@
 ## REQ-009: Audit log
 
-- **Status:** Proposed
+- **Status:** Implemented
 - **Milestone:** 9
 - **Rationale:** Every action with an effect outside the factory must be accountable.
-- **Gherkin:** —
-- **Tests:** `Persistence/EfAuditLogTests` (log only)
-- **Implementation:** `Factory.Persistence/EfAuditLog.cs`, `ui/src/routes/audit/*` (partial)
+- **Gherkin:** `Acceptance/Features/AuditLog.feature`, `Acceptance/Features/ServerHosting.feature` (the signed-in Windows user), `Acceptance/Features/DemoNight.feature` (push, pull request, Jira comment)
+- **Tests:** `Persistence/EfAuditLogTests`, `Refinements/OutboundWriterTests` (the one audited write path)
+- **Implementation:** `Factory.Persistence/EfAuditLog.cs`, `Factory.Core/Outbound/OutboundWriter.cs`, `Factory.Web/Api/FactoryEndpoints.cs` (`/api/audit`), `ui/src/routes/audit/*`
 
 ### User story
 

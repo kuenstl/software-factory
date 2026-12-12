@@ -3,17 +3,20 @@ Feature: Server hosting
   A team runs one factory as a Windows Service on a server. People sign in with Windows;
   only the members of the team's AD group get in, and the audit log names who did what.
 
+  @REQ-008
   Scenario: An anonymous request is asked to sign in
     Given the factory runs as a team server for "CORP\Factory-Users"
     When an anonymous client reads /api/me
     Then the response status is 401
 
+  @REQ-008
   Scenario: Someone outside the group is refused
     Given the factory runs as a team server for "CORP\Factory-Users"
     And "CORP\mallory" in "CORP\Staff" is signed in with Windows
     When the client reads /api/me
     Then the response status is 403
 
+  @REQ-009
   Scenario: A member works and the audit log names them
     Given the factory runs as a team server for "CORP\Factory-Users"
     And "CORP\alice" in "CORP\Factory-Users" is signed in with Windows

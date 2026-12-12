@@ -1,5 +1,7 @@
+using Factory.Core.Bundles;
 using Factory.Core.Configuration;
 using Factory.Core.Domain;
+using Factory.Core.Health;
 using Factory.Core.Planning;
 using Factory.Core.Refinement;
 using Factory.Core.Runs;
@@ -472,7 +474,31 @@ public sealed record HealthDto(
   IReadOnlyList<string> RunTypes,
   NightWindow? Night,
   TicketSyncStatus? TicketSync,
-  string? GitHubToken = null);
+  string? GitHubToken = null,
+  IReadOnlyList<TokenDto>? Tokens = null,
+  IReadOnlyList<RunBudgetDto>? Budgets = null);
+
+/// <summary>
+/// A token the orchestrator uses and its expiry (REQ-008 AC2), never its value. <see cref="State"/> is
+/// <c>ExpiresSoon</c> from <see cref="TokenExpiry.WarningDays"/> days before the date.
+/// </summary>
+/// <param name="ExpiresOn">The last day it works, as recorded with <c>secrets set</c>; <c>null</c> when none was recorded.</param>
+/// <param name="DaysLeft">Days until then; negative once expired.</param>
+public sealed record TokenDto(string Secret, string For, bool Stored, bool Required, DateOnly? ExpiresOn, int? DaysLeft, TokenState State)
+{
+  public static TokenDto From(TokenExpiry token, DateOnly today) =>
+    new(token.Secret, token.For, token.Stored, token.Required, token.ExpiresOn, token.DaysLeft(today), token.StateOn(today));
+}
+
+/// <summary>The budget of one run (REQ-008 AC3): <c>default</c> from <c>budgets.yaml</c>, or a run type's own. <c>null</c> means no limit.</summary>
+public sealed record RunBudgetDto(string RunType, int? MaxTokens, int? MaxPremiumRequests, int TimeoutMinutes)
+{
+  public static RunBudgetDto From(string runType, RunBudget budget) =>
+    new(runType, budget.MaxTokens, budget.MaxPremiumRequests, (int)Math.Round(budget.Timeout.TotalMinutes));
+}
+
+/// <summary>The connectivity checks of the health page (REQ-008 AC1), run when asked.</summary>
+public sealed record ConnectionsDto(DateTimeOffset CheckedAt, IReadOnlyList<ConnectionResult> Checks);
 
 public sealed record AuditEntryDto(DateTimeOffset At, string Actor, string Action, string Target, string Details)
 {

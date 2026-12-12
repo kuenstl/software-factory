@@ -47,8 +47,8 @@
 {:else}
   <ol class="inbox" id="inbox">
     {#each items as item, i (i)}
-      <li class:config={item.kind === 'FixConfiguration'} data-kind={item.kind}>
-        <span class="stage" title={item.stage === null ? 'Factory configuration' : `Stage ${item.stageNumeral}`}>{item.stageNumeral}</span>
+      <li class:config={item.stage === null} data-kind={item.kind}>
+        <span class="stage" title={item.kind === 'RenewToken' ? 'Token' : item.stage === null ? 'Factory configuration' : `Stage ${item.stageNumeral}`}>{item.stageNumeral}</span>
         <span class="what">
           <span class="subject">{item.subject}</span>
           <span class="detail">{item.detail}</span>
