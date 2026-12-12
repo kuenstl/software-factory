@@ -1280,6 +1280,15 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 .run-problems summary .toggle { color: var(--muted); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 2px; }
 .run-problems ul { margin: 0.375rem 0 0; padding-left: 1rem; color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .run-problems li + li { margin-top: 0.25rem; }
+/* A run's own page (REQ-006 AC9): its lists as hairline rows, its texts as scrolling mono blocks. */
+.run-list { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.run-list li { padding: 0.875rem 1.125rem; overflow-wrap: anywhere; }
+.run-list li + li { border-top: 1px solid var(--border); }
+ol.run-list li { counter-increment: step; }
+ol.run-list li::before { content: counter(step) ". "; color: var(--muted); font-variant-numeric: tabular-nums; }
+.run-text .detail { margin: 0 0 0.5rem; color: var(--muted); font-size: var(--text-sm); }
+.run-text pre { margin: 0; padding: 0.75rem; max-height: min(32rem, 60vh); overflow: auto; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; white-space: pre; }
+#outcome th { width: 12rem; }
 .ab h4 { margin: 0; font-size: var(--text-md); font-weight: 500; }
 /* Metrics (REQ-035): one column grid across the tables, the quality partner named under its metric. */
 .metrics .metric { font-weight: 500; }

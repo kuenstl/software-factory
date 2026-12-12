@@ -29,6 +29,25 @@ public class RunResult
 
   public int TestsPassed { get; set; }
 
+  /// <summary>The test command of the run type, e.g. <c>dotnet test</c>; empty when no test ran (REQ-006 AC9).</summary>
+  public string TestCommand { get; set; } = "";
+
+  /// <summary>
+  /// The end of the test command's output (at most <see cref="MaxTestOutput"/> characters): the orchestrator's
+  /// verification when it ran, else the executor's own run (REQ-006 business rules).
+  /// </summary>
+  public string TestOutput { get; set; } = "";
+
+  /// <summary>How much of a test output is kept: its last 16 KiB.</summary>
+  public const int MaxTestOutput = 16 * 1024;
+
+  /// <summary>The last <see cref="MaxTestOutput"/> characters of <paramref name="output"/>, marked with "…" when cut.</summary>
+  public static string TailOf(string? output)
+  {
+    var text = (output ?? "").TrimEnd();
+    return text.Length <= MaxTestOutput ? text : "…" + text[^MaxTestOutput..];
+  }
+
   public int TestsFailed { get; set; }
 
   public string Summary { get; set; } = "";
@@ -42,7 +61,7 @@ public class RunResult
   /// <summary>The model id the executor asked for; <c>null</c> when the agent's runtime chose its default (REQ-005 AC10).</summary>
   public string? Model { get; set; }
 
-  /// <summary>File holding the trajectory (JSON lines). Sensitive: restricted permissions.</summary>
+  /// <summary>File holding the trajectory (JSON lines), readable by the factory's account only (QUAL-010, REQ-006).</summary>
   public string? TrajectoryPath { get; set; }
 
   public TimeSpan Duration { get; set; }

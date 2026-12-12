@@ -4,12 +4,12 @@
 - **Milestone:** 6
 - **Rationale:** The team must see in one place how the unattended runs went and which of them need a person. The per-night morning report is replaced by this list of the latest runs and by the metrics page (REQ-035, ADR-0043).
 - **Gherkin:** `Acceptance/Features/DemoNight.feature`
-- **Tests:** `Runs/RunListTests`, `Runs/UnplannedFilesTests`, `Web/WebApiNightTests`, `ui/src/lib/format.test.ts`, `ui/e2e/demo-day.spec.ts` (Implementation)
-- **Implementation:** `Factory.Core/Runs/RunList.cs`, `Factory.Core/Runs/UnplannedFiles.cs`, `Factory.Core/Runs/FailureCategories.cs`, `Factory.Web/Hosting/RunQueries.cs`, `Factory.Web/Api/RunEndpoints.cs`, `ui/src/routes/implementation/*`
+- **Tests:** `Runs/RunListTests`, `Runs/UnplannedFilesTests`, `Runs/FailureReasonsTests`, `Runs/NightRunnerTests`, `Web/TrajectoryStoreTests`, `Web/WebApiNightTests`, `ui/src/lib/format.test.ts`, `ui/e2e/demo-day.spec.ts` (Implementation)
+- **Implementation:** `Factory.Core/Runs/RunList.cs`, `Factory.Core/Runs/UnplannedFiles.cs`, `Factory.Core/Runs/FailureCategories.cs`, `Factory.Core/Runs/FailureReasons.cs`, `Factory.Executors/Copilot/CopilotSdkExecutor.cs`, `Factory.Web/Hosting/RunQueries.cs`, `Factory.Web/Hosting/TrajectoryStore.cs`, `Factory.Web/Api/RunEndpoints.cs`, `ui/src/routes/implementation/*`
 
 ### User story
 
-As a team, I want one page that lists the latest runs with how each one stopped and what its checks found, so that we can read the failures and go on to the review board.
+As a team, I want one page that lists the latest runs with how each one stopped and what its checks found, and one page per run with what it did and why it stopped, so that we can read the failures and go on to the review board.
 
 ### Acceptance criteria
 
@@ -21,12 +21,16 @@ As a team, I want one page that lists the latest runs with how each one stopped 
 6. From a run, the ticket opens its refinement and the pull request opens the review board; when pull requests wait for review, the page ends with a link to the review board. The page links to the metrics page (REQ-035) for A/B comparisons, findings and suggested improvements.
 7. Without runs the page says so and links to the run planner.
 8. Per run, the page and the pull request description name the files the patch changed that the approved plan does not list ("files outside the plan"): their number with the list. A run whose patch stays inside its plan shows none, and a run without plan files has nothing to compare against and shows none either.
+9. Every run has its own page at `/implementation/<run id>`, opened from its row. Once the run has ended, the page shows what it did and why it stopped: the summary, the steps taken and the open questions of its run report, the test command and the end of its output, the patch, the patch guard findings, the failed hidden scenarios, and the end of the agent's trajectory. Before it has ended the page says so.
+10. A failed run says why in its summary, in words: an error of the executor or the factory with its message, a test command that failed with its counts, an agent that changed no file, a patch that did not apply, or a publishing step that failed. No failed run stands with only a category.
 
 ### Business rules
 
 - Cause categories: blocked with open questions → spec; timed out or over budget → context; the executor or the factory failed → infrastructure; the test command failed → prompt; tests pass but hidden scenarios fail → missing tests.
 - Stop reason: the executor's own status (finished, failed, timed out, over budget, blocked); a run the patch guard rejected is "rejected by the patch guard", a stopped run "stopped". Planned and running runs have none.
 - Files outside the plan: every path the patch adds, changes, deletes or renames (both paths of a rename) that is not one of the plan's task files (`impact-files.txt`, ADR-0048), compared exactly. They are counted for every patch the executor returns, so a patch the guard rejects shows them too. They are a signal for the reviewer, not a failed check.
+- The test output kept is the last 16 KiB of the orchestrator's verification when it ran, else of the executor's own test command.
+- The trajectory is stored per run as JSON lines beside the context bundles (`trajectories/run-<id>.jsonl` in the mode's data folder), readable by the factory's account only (QUAL-010); the run's page shows its last 200 lines, as text.
 - The token budget is the run type's as `factory/budgets.yaml` and `factory/run-types.yaml` set it when the page is read, not when the run ran; a run type without a token limit shows the tokens alone.
 
 ### Out of scope

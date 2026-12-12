@@ -4,7 +4,7 @@ using Factory.Web.Hosting;
 
 namespace Factory.Web.Api;
 
-/// <summary>Starting runs (REQ-003), the latest runs (REQ-006), the station times (REQ-023) and the metrics (REQ-035).</summary>
+/// <summary>Starting runs (REQ-003), the latest runs and one run (REQ-006), the station times (REQ-023) and the metrics (REQ-035).</summary>
 internal static class RunEndpoints
 {
   public static void MapRunEndpoints(this RouteGroupBuilder api)
@@ -39,6 +39,13 @@ internal static class RunEndpoints
     });
 
     api.MapGet("/runs", async (RunQueries runs, CancellationToken ct) => RunListDto.From(await runs.LatestAsync(ct)));
+
+    // One run: what it did and why it stopped (REQ-006 AC9).
+    api.MapGet("/runs/{id:int}", async (int id, RunQueries runs, TrajectoryStore trajectories, CancellationToken ct) =>
+    {
+      var row = await runs.OneAsync(id, ct);
+      return RunDetailDto.From(row, trajectories.ReadTail(row.Result?.TrajectoryPath));
+    });
 
     api.MapGet("/stations", async (RunQueries runs, CancellationToken ct) => StationReportDto.From(await runs.StationTimesAsync(ct)));
 

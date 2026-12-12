@@ -26,6 +26,17 @@ public sealed class RunQueries(IDbContextFactory<FactoryDbContext> contexts, Fac
     return RunList.Build(runs, tokenBudgets);
   }
 
+  /// <summary>One run with its result, as its own page shows it (REQ-006 AC9).</summary>
+  /// <exception cref="KeyNotFoundException">There is no run <paramref name="runId"/>.</exception>
+  public async Task<ReportRow> OneAsync(int runId, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var run = await db.Runs.AsNoTracking().Include(r => r.Result).SingleOrDefaultAsync(r => r.Id == runId, ct)
+      ?? throw new KeyNotFoundException($"Run {runId} does not exist");
+    var tokenBudgets = (await RunTypesAsync(ct)).ToDictionary(t => t.Name, t => t.Budget.MaxTokens);
+    return RunList.Row(run, tokenBudgets);
+  }
+
   /// <summary>Time per station over all finished runs, and the bottleneck (REQ-023).</summary>
   public async Task<StationReport> StationTimesAsync(CancellationToken ct = default)
   {

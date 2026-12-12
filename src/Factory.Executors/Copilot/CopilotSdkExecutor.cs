@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Factory.Core.Bundles;
 using Factory.Core.Execution;
+using Factory.Core.Runs;
 
 namespace Factory.Executors.Copilot;
 
@@ -38,6 +39,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
 
     var model = manifest.Model ?? options.Model;
     var status = ExecutionStatus.Succeeded;
+    string? error = null;
     try
     {
       await runtime.RunAsync(new AgentRequest(workspace.Path, bundle.Prompt + RunReportFile.Protocol, model, policy.Kinds), host, stop.Token);
@@ -50,11 +52,14 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     catch (Exception e) when (e is not OperationCanceledException)
     {
       status = ExecutionStatus.Failed;
+      error = e.Message;
       host.Record("error", e.Message);
     }
 
     var patch = await CollectPatchAsync(workspace, ct);
     var (summary, questions, steps) = RunReportFile.Read(workspace.Path);
+    // The error stands in the summary too, so the run's page says why it failed (REQ-006 AC10).
+    summary = error is null ? summary : FailureReasons.Append(summary, $"The agent failed: {error}");
     var tests = new TestResults(manifest.TestCommand, 0, 0, 0, "Not run");
     if (status == ExecutionStatus.Succeeded)
     {

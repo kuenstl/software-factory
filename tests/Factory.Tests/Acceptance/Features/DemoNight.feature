@@ -85,3 +85,15 @@ Feature: A night of the factory
     And the v1 run is categorised "missing tests"
     And every finished run of ACME-101 shows it finished, its steps, its duration and its tokens out of 400000
     And the rejected run of ACME-102 shows it was rejected by the patch guard
+
+  @REQ-006
+  Scenario: A run's own page shows what the run did and why it stopped
+    When I start ACME-101 with implement-ticket v2
+    And the scheduler ticks
+    Then the run's page shows its summary, its steps, its test output, its patch and its trajectory
+
+  @REQ-006
+  Scenario: A blocked run's page shows its open question
+    When I start ACME-101 with triage v1
+    And the scheduler ticks
+    Then the run's page shows it was "blocked with open questions" with 1 open question
