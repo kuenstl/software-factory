@@ -146,10 +146,11 @@ Feature: Refinement chat
     When I start refining ACME-102
     Then the source mirror exists
 
-  # AC25 (ADR-0072): the agent reads the code before its first question.
-  Scenario: The agent reads the code before it asks
+  # AC25 (ADR-0072): the agent reads the code before its first question, and again at the rules.
+  Scenario: The agent reads the code before it asks and again for the rules
     Given the factory runs in demo mode
     When I start refining ACME-101
     Then the side column lists what is already there and what is to change
+    And the code was read before the first question
     When I accept every proposal until the rules
-    Then the lists are still there
+    Then the code was read again for the rules

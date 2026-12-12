@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Factory.Persistence.Migrations
 {
     [DbContext(typeof(FactoryDbContext))]
-    [Migration("20261212092452_RefinementCodeResearch")]
+    [Migration("20261212094614_RefinementCodeResearch")]
     partial class RefinementCodeResearch
     {
         /// <inheritdoc />
@@ -696,6 +696,8 @@ namespace Factory.Persistence.Migrations
                                 .IsRequired();
 
                             b1.Property<bool>("ResearchFailed");
+
+                            b1.Property<string>("ResearchedAt");
 
                             b1.Property<int>("Rounds");
 

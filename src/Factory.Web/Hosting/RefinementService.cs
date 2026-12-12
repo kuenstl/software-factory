@@ -269,9 +269,10 @@ public sealed class RefinementService(
     var refinement = await RequireAsync(db, id, ct);
     var ticket = await TicketOfAsync(db, refinement, ct);
     var by = user ?? refinement.CreatedBy;
+    var before = refinement.Step;
     var outcome = RefinementConversation.Answer(refinement, answer, time.GetUtcNow());
     var added = outcome.Accepted ? await AddMentionsAsync(refinement, answer, by, ct) : [];
-    await ContinueAsync(refinement, ticket, outcome, ct, Added(added));
+    await ContinueAsync(refinement, ticket, outcome, before, ct, Added(added));
     await db.SaveChangesAsync(ct);
     await AuditMentionsAsync(refinement, added, by, ct);
     return (refinement, outcome);
@@ -349,8 +350,9 @@ public sealed class RefinementService(
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(db, id, ct);
     var ticket = await TicketOfAsync(db, refinement, ct);
+    var before = refinement.Step;
     var outcome = RefinementConversation.MoveOn(refinement, time.GetUtcNow());
-    await ContinueAsync(refinement, ticket, outcome, ct);
+    await ContinueAsync(refinement, ticket, outcome, before, ct);
     await db.SaveChangesAsync(ct);
     return (refinement, outcome);
   }
@@ -381,7 +383,7 @@ public sealed class RefinementService(
   }
 
   // After an accepted answer: the next round or question, or the draft once every step is answered.
-  private async Task ContinueAsync(Refinement refinement, Ticket ticket, ReplyOutcome outcome, CancellationToken ct, string note = "")
+  private async Task ContinueAsync(Refinement refinement, Ticket ticket, ReplyOutcome outcome, RefinementStep before, CancellationToken ct, string note = "")
   {
     if (outcome.Accepted)
     {
@@ -393,6 +395,12 @@ public sealed class RefinementService(
       }
       else
       {
+        // ADR-0072: the second read, once the idea, the why and their decisions are known.
+        if (before != RefinementStep.Rules && refinement.Step == RefinementStep.Rules)
+        {
+          await ResearchAsync(refinement, TicketOf(refinement, ticket), ct);
+        }
+
         RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow(), note);
       }
     }
@@ -420,6 +428,8 @@ public sealed class RefinementService(
 
     var ticket = await TicketOfAsync(db, refinement, ct);
     RefinementConversation.SendBack(refinement, reason, time.GetUtcNow());
+    // ADR-0072: back at the rules, the code is read again with the reason.
+    await ResearchAsync(refinement, ticket, ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "refinement.send-back", Subject(refinement), $"refinement {refinement.Id}: {reason.Trim()}", ct);
@@ -673,8 +683,9 @@ public sealed class RefinementService(
   }
 
   /// <summary>
-  /// The agent reads the code before its first question and lists what is already there and what is to
-  /// change (REQ-002 AC25, ADR-0072). A failure does not block the refinement; it starts without the lists.
+  /// The agent reads the code and lists what is already there and what is to change (REQ-002 AC25, ADR-0072):
+  /// before the first question, and again when the chat reaches the rules. A failure does not block the
+  /// refinement; it goes on with the lists of the read before, if any.
   /// </summary>
   private async Task ResearchAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
   {
@@ -687,13 +698,12 @@ public sealed class RefinementService(
       answers.Existing = Clean(research.Existing);
       answers.Changes = Clean(research.Changes);
       answers.ResearchFailed = false;
+      answers.ResearchedAt = refinement.Step;
     }
     catch (Exception e) when (!ct.IsCancellationRequested)
     {
       // The id, not the ticket key: text from the tracker or the developer never goes into the log.
       logger.LogWarning(e, "The refinement agent could not read the code for refinement {Id}", refinement.Id);
-      answers.Existing = [];
-      answers.Changes = [];
       answers.ResearchFailed = true;
     }
   }
@@ -725,6 +735,10 @@ public sealed class RefinementService(
   }
 
   /// <summary>The ticket being refined; for a new feature without an issue yet, one made of its summary and description.</summary>
+  /// <summary>A new feature's ticket with its current name (it is named once the idea is accepted); a ticket as it is.</summary>
+  private static Ticket TicketOf(Refinement refinement, Ticket ticket) =>
+    refinement.NewFeature && refinement.TicketKey.Length == 0 ? TicketOf(refinement) : ticket;
+
   private static Ticket TicketOf(Refinement refinement) =>
     new() { Key = "", Summary = refinement.FeatureSummary, Description = refinement.FeatureDescription };
 

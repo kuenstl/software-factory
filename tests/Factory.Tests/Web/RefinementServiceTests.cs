@@ -266,14 +266,93 @@ public sealed class RefinementServiceTests : IDisposable
   }
 
   [Fact]
-  public async Task SendBackAsync_WhenTheDraftIsSentBack_ShouldKeepTheLists()
+  public async Task ReplyAsync_WhenTheChatReachesTheRules_ShouldReadTheCodeAgainWithTheIdeaAndTheWhy()
   {
-    var draft = await DraftAsync("ACME-102");
+    var agent = new ResearchingAgent(existing: ["Targets can be set"]);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var refinement = await service.StartAsync("ACME-102", "dev");
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
 
-    var sent = await Service.SendBackAsync(draft.Id, "Too strict", DemoHarness.User);
+    (refinement, _) = await service.ReplyAsync(refinement.Id, "Installers stop unsafe settings.");
 
-    Assert.Equal(draft.Answers.Existing, sent.Answers.Existing);
-    Assert.NotEmpty(sent.Answers.Existing);
+    Assert.Equal(RefinementStep.Rules, refinement.Step);
+    Assert.Equal([RefinementStep.Idea, RefinementStep.Rules], agent.Researches.Select(p => p.Step));
+    Assert.Equal("Installers stop unsafe settings.", agent.Researches[^1].Answers.Why);
+    Assert.Equal(RefinementStep.Rules, refinement.Answers.ResearchedAt);
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenFeedbackStaysOnTheRules_ShouldNotReadTheCodeAgain()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"]);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var refinement = await service.StartAsync("ACME-102", "dev");
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+
+    (refinement, _) = await service.ReplyAsync(refinement.Id, "also reject targets while the child lock is on");
+
+    Assert.Equal(RefinementStep.Rules, refinement.Step);
+    Assert.Equal(2, agent.Researched);
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenTheSecondReadFails_ShouldKeepTheListsOfTheFirst()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"], failAt: RefinementStep.Rules);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var refinement = await service.StartAsync("ACME-102", "dev");
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+
+    (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+
+    Assert.Equal((RefinementStep.Rules, true, RefinementStep.Idea), (refinement.Step, refinement.Answers.ResearchFailed, refinement.Answers.ResearchedAt));
+    Assert.Equal(["Targets can be set"], refinement.Answers.Existing);
+  }
+
+  [Fact]
+  public async Task SendBackAsync_WhenTheDraftIsSentBack_ShouldReadTheCodeAgainWithTheReason()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"]);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var draft = await DraftAsync(service, await service.StartAsync("ACME-102", "dev"));
+    var before = agent.Researched;
+
+    var sent = await service.SendBackAsync(draft.Id, "Too strict", "dev");
+
+    Assert.Equal(before + 1, agent.Researched);
+    Assert.Equal(["Too strict"], agent.Researches[^1].Answers.SentBack);
+    Assert.Equal(["Targets can be set"], sent.Answers.Existing);
+  }
+
+  [Fact]
+  public async Task ReplyAsync_WhenANewFeatureReachesTheRules_ShouldListTheIdeaAsTheChangeInDemoMode()
+  {
+    var refinement = await Service.StartNewFeatureAsync("Keep pipes from freezing.", DemoHarness.User);
+    Assert.Empty(refinement.Answers.Changes);
+
+    while (refinement.Step != RefinementStep.Rules)
+    {
+      (refinement, _) = await Service.ReplyAsync(refinement.Id, refinement.Suggestion.Length > 0 ? refinement.Suggestion : "Residents keep their pipes safe.");
+    }
+
+    Assert.Equal(["Keep pipes from freezing."], refinement.Answers.Changes);
+  }
+
+  private static async Task<Refinement> DraftAsync(RefinementService service, Refinement refinement)
+  {
+    while (refinement.Step != RefinementStep.Done)
+    {
+      (refinement, _) = refinement.Answers.Round.Count > 0
+        ? await service.MoveOnAsync(refinement.Id)
+        : await service.ReplyAsync(refinement.Id, refinement.Suggestion.Length > 0 ? refinement.Suggestion : "Residents stay safe.");
+    }
+
+    return refinement;
   }
 
   [Fact]
@@ -302,7 +381,7 @@ public sealed class RefinementServiceTests : IDisposable
     Assert.False(dto.CodeResearch.Failed);
   }
 
-  private sealed class ResearchingAgent(bool fail = false, IReadOnlyList<string>? existing = null) : IRefinementAgent
+  private sealed class ResearchingAgent(bool fail = false, IReadOnlyList<string>? existing = null, RefinementStep? failAt = null) : IRefinementAgent
   {
     private readonly DemoRefinementAgent _demo = new();
 
@@ -316,10 +395,13 @@ public sealed class RefinementServiceTests : IDisposable
       return _demo.NextAsync(prompt, ct);
     }
 
+    public List<RefinementPrompt> Researches { get; } = [];
+
     public Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default)
     {
       Researched++;
-      return fail
+      Researches.Add(prompt);
+      return fail || failAt == prompt.Step
         ? throw new InvalidOperationException("The agent runtime is not signed in")
         : Task.FromResult(new CodeResearch(existing ?? [], []));
     }

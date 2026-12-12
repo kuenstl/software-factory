@@ -45,10 +45,23 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
     var context = prompt.ContextItems.Count == 0
       ? "No extra context."
       : string.Join("\n", prompt.ContextItems.Select(c => UntrustedData.Wrap($"context {RefinementContext.Label(c)}", c.Content)));
+    // ADR-0072: the second read comes at the rules, with the idea, the why and the decisions settled.
+    var when = prompt.Step == RefinementStep.Rules
+      ? $"""
+        The developer has settled the idea, the why and the decisions so far; the answers below hold them,
+        your lists of the earlier read ("Existing", "Changes") and why a draft was sent back ("SentBack"), if it was.
+        Read the code again with them in mind and replace the earlier lists: be more precise where the answers
+        make it possible, and drop what they rule out.
+
+        Answers so far (JSON): {JsonSerializer.Serialize(prompt.Answers)}
+        """
+      : "This is the first read, before the first question; the ticket may say little yet.";
     return $"""
       {prompt.Instructions}
 
-      Before the first question, read the repository with your read-only tools and find out how far
+      {when}
+
+      Read the repository with your read-only tools and find out how far
       the code already does what the ticket asks. Stay rough: name behaviour and areas of the code,
       not files or lines. Do not ask anything and do not propose rules yet.
 

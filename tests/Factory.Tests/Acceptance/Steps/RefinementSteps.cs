@@ -247,12 +247,17 @@ public sealed partial class RefinementSteps(DemoContext demo)
     Assert.False(research.Failed);
   }
 
-  [Then("the lists are still there")]
-  public void ThenTheListsAreStillThere()
+  [Then("the code was read before the first question")]
+  public void ThenTheCodeWasReadBeforeTheFirstQuestion() =>
+    Assert.Equal(RefinementStep.Idea, RefinementDto.From(_refinement!).CodeResearch.ReadAt);
+
+  [Then("the code was read again for the rules")]
+  public void ThenTheCodeWasReadAgainForTheRules()
   {
-    Assert.Equal(RefinementStep.Rules, _refinement!.Step);
-    Assert.NotEmpty(_refinement.Answers.Existing);
-    Assert.NotEmpty(_refinement.Answers.Changes);
+    var research = RefinementDto.From(_refinement!).CodeResearch;
+    Assert.Equal((RefinementStep.Rules, RefinementStep.Rules), (_refinement!.Step, research.ReadAt));
+    Assert.NotEmpty(research.Existing);
+    Assert.NotEmpty(research.Changes);
   }
 
   [Then("there is no draft yet")]

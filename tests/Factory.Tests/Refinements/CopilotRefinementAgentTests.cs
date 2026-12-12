@@ -216,4 +216,18 @@ public sealed class CopilotRefinementAgentTests : IDisposable
     Assert.Contains("Targets can be set", read);
     Assert.DoesNotContain("Ask no question and propose no rule about what already exists", unread);
   }
+
+  [Fact]
+  public void ResearchPrompt_WhenReadAgainAtTheRules_ShouldCarryTheAnswersAndAskToReplaceTheLists()
+  {
+    var answers = new RefinementAnswers { Idea = "Show the firmware version", Why = "Support reads it on site", Existing = ["No status screen"] };
+
+    var second = CopilotRefinementAgent.ResearchPrompt(Prompt(RefinementStep.Rules) with { Answers = answers });
+    var first = CopilotRefinementAgent.ResearchPrompt(Prompt(RefinementStep.Idea) with { Answers = answers });
+
+    Assert.Contains("replace the earlier lists", second);
+    Assert.Contains("Support reads it on site", second);
+    Assert.DoesNotContain("Support reads it on site", first);
+    Assert.Contains("This is the first read", first);
+  }
 }

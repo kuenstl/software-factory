@@ -299,8 +299,10 @@ export interface Refinement {
 export interface CodeResearch {
   existing: string[];
   changes: string[];
-  /** The code could not be read; the refinement went on without the lists. */
+  /** The latest read failed; the refinement went on with the lists of the read before, if any. */
   failed: boolean;
+  /** Idea: read before the first question; Rules: read again once the idea and the why were known. */
+  readAt: RefinementStep | null;
 }
 
 /** The draft's hidden scenarios on today's code (REQ-002 AC22). */

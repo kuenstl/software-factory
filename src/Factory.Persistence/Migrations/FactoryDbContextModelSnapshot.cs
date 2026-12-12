@@ -694,6 +694,8 @@ namespace Factory.Persistence.Migrations
 
                             b1.Property<bool>("ResearchFailed");
 
+                            b1.Property<string>("ResearchedAt");
+
                             b1.Property<int>("Rounds");
 
                             b1.Property<int>("RuleIndex");

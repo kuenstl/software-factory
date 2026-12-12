@@ -259,8 +259,14 @@ public class RefinementAnswers
   /// <summary>Roughly what the code still lacks for the ticket (REQ-002 AC25, ADR-0072).</summary>
   public List<string> Changes { get; set; } = [];
 
-  /// <summary>Whether the research before the first question failed; the refinement went on without it (ADR-0072).</summary>
+  /// <summary>Whether the latest code research failed; the refinement went on with the lists it had (ADR-0072).</summary>
   public bool ResearchFailed { get; set; }
+
+  /// <summary>
+  /// The step at which the lists were read: <see cref="RefinementStep.Idea"/> before the first question,
+  /// <see cref="RefinementStep.Rules"/> once the idea, the why and their decisions were known; <c>null</c> before any research (ADR-0072).
+  /// </summary>
+  public RefinementStep? ResearchedAt { get; set; }
 }
 
 /// <summary>

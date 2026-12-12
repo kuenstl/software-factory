@@ -91,9 +91,20 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
       ["An empty history averages to 0 hours; recorded days are averaged as before."]),
   };
 
-  /// <summary>The curated findings for the demo tickets; nothing for other tickets and new features (ADR-0072).</summary>
-  public Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default) =>
-    Task.FromResult(Research.GetValueOrDefault(prompt.Ticket.Key, CodeResearch.None));
+  /// <summary>
+  /// The curated findings for the demo tickets. Other tickets and new features get nothing before the first
+  /// question; at the rules the settled idea is what is to change (ADR-0072).
+  /// </summary>
+  public Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default)
+  {
+    if (Research.TryGetValue(prompt.Ticket.Key, out var curated))
+    {
+      return Task.FromResult(curated);
+    }
+
+    var idea = prompt.Answers.Idea.Trim();
+    return Task.FromResult(prompt.Step == RefinementStep.Rules && idea.Length > 0 ? new CodeResearch([], [idea]) : CodeResearch.None);
+  }
 
   public Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)
   {
