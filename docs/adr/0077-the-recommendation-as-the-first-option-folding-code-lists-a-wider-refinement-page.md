@@ -30,7 +30,7 @@ the context out of view.
   "Recommended", their own words marked "Your answer", or "Left open", instead of "1. yes", "2. yes".
   The developer sees what they agreed to and can tell whether the next proposal contradicts it. The UI reads both from the turn's text; the API keeps the numbered lines.
 - **Accept shows as a thumbs-up.** Accepting rules or examples as they are still sends "Looks right."
-  to the API, but the thread shows a green thumbs-up on the accepted proposal instead of that turn.
+  to the API, but the thread shows a green thumbs-up on the bottom right corner of the accepted proposal instead of that turn.
 - **Proposals are plain cards.** No coloured left edge: a white card with a hairline border and 12px
   corners, one row per line with a hairline between, a rule's name in 600 on its own line above its EARS sentence.
 - **The chat scrolls to its end.** Opening the page and each new turn, round or proposal scroll the

@@ -922,10 +922,10 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .proposal > li { padding: 0.625rem 1rem; line-height: 1.55; }
 .proposal > li + li { border-top: 1px solid var(--border); }
 .proposal-name { display: block; font-weight: 600; }
-/* An accepted proposal (ADR-0077): a Künstl Green thumbs-up on its top right corner, like a reaction, instead of a "Looks right." turn. */
+/* An accepted proposal (ADR-0077): a Künstl Green thumbs-up on its bottom right corner, like a reaction, instead of a "Looks right." turn. */
 .proposal-block { position: relative; min-width: 0; }
 .accepted-mark {
-  position: absolute; top: -0.625rem; right: 0.75rem;
+  position: absolute; bottom: -0.625rem; right: 0.75rem;
   display: inline-flex; align-items: center; justify-content: center;
   width: 1.5rem; height: 1.5rem; border-radius: 50%;
   background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px var(--canvas);
