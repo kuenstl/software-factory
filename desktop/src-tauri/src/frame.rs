@@ -1,5 +1,5 @@
 //! The factory's window has no system title bar; the UI draws a slim one with "Minimize",
-//! "Maximize" and "Close" (REQ-017 AC10, ADR-0068). The app gives the window
+//! "Maximize" and "Close" (REQ-017 AC10, ADR-0069). The app gives the window
 //! `window.factoryDesktop.window` for the buttons and grants the window, and only it, the few
 //! window permissions those buttons and dragging need.
 

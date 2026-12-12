@@ -1,4 +1,4 @@
-# ADR-0068: Frameless desktop window with a title bar in the UI
+# ADR-0069: Frameless desktop window with a title bar in the UI
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
@@ -15,7 +15,7 @@ backend's UI, a remote page that gets no app commands (ADR-0054, ADR-0057).
 ## Decision
 
 - **The factory's window has no system title bar** (`decorations(false)`). The first-run wizard
-  and the close window (ADR-0067) keep theirs.
+  and the close window (ADR-0068) keep theirs.
 - **The UI draws the bar** (`ui/src/lib/components/TitleBar.svelte`), but only when the app gives
   it window controls, so a browser shows none. The bar is 36px high and continues the sidebar and
   the canvas up to the window's edge. It has no title: the brand names the app, and the page's
