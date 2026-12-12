@@ -1108,6 +1108,14 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .sentence .tok-keyword { color: var(--syntax-keyword); font-weight: 500; }
 .hint { margin: 0; color: var(--muted); }
 .plan-checks > li { padding: 0.75rem 1.125rem; }
+/* The five checks fold into one row once all are met (REQ-034 AC15, ADR-b25v). */
+details.checks-fold { padding: 0; }
+details.checks-fold > summary { min-height: 3rem; padding: 0.75rem 1.125rem; font-weight: 500; }
+details.checks-fold > summary:hover { background: var(--surface-hover); }
+details.checks-fold[open] > summary { border-bottom: 1px solid var(--border); }
+/* The run type is one line with Change at its right edge. */
+.run-type-line { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.run-type-line p { margin: 0; }
 /* One marker per check: its number at the left, the state (dot and word) at the right edge, as in the setup checks. */
 .check-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
 .check-label { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); }
@@ -1187,13 +1195,20 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .go-to-draft { display: inline-flex; align-items: center; gap: 0.375rem; margin-top: 0.5rem; color: var(--accent-text); font-weight: 500; }
 .go-to-draft svg { width: 1rem; height: 1rem; }
 .draft { scroll-margin-top: 1.5rem; }
-.approval-bar { position: sticky; bottom: 0.75rem; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1rem; padding: 0.75rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--surface); box-shadow: var(--shadow); }
+.approval-bar { position: sticky; bottom: 0.75rem; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1rem; padding: 0.75rem 1.125rem; border: 1px solid transparent; border-radius: var(--radius-lg, 12px); }
+/* A floating bar stands apart from the white panels scrolling under it, as the answer box does: a Strong
+   Hairline, the raised shadow, and a canvas fade behind it down to the window's edge (ADR-b25v). */
+/* Both layers sit inside the bar's stacking context: the fade first, then the bar's own panel over it. */
+.approval-bar::before, .post-bar.ready::before { content: ''; position: absolute; z-index: -1; inset: -1.5rem -1px -0.875rem; background: linear-gradient(to bottom, transparent, var(--canvas) 1.5rem); pointer-events: none; }
+.approval-bar::after, .post-bar.ready::after { content: ''; position: absolute; z-index: -1; inset: -1px; border: 1px solid var(--border-strong); border-radius: inherit; background: var(--sidebar); box-shadow: var(--shadow-raised); pointer-events: none; }
 .approval-bar .field-problem, .approval-bar .approval-progress { flex: 1 0 100%; margin: 0; }
 .approval-bar .approval-progress[hidden] { display: none; }
 .approval-summary { display: flex; flex-direction: column; gap: 0.125rem; margin: 0; min-width: 0; }
 .approval-ready { color: var(--muted); font-weight: 500; }
 .approval-ready.met { color: var(--accent-text); }
 .approval-writes { color: var(--muted); font-size: var(--text-sm); }
+/* A field the keyboard moves to never hides behind the approval bar (ADR-b25v). */
+html:has(.approval-bar) { scroll-padding-bottom: 7rem; }
 .approval-progress progress { flex: 1 1 8rem; max-width: 14rem; height: 0.5rem; accent-color: var(--accent); }
 .spinner { flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -1411,7 +1426,7 @@ li.chosen > .pr-row .pr-id { color: var(--accent-text); font-weight: 600; }
 .signal::before { content: " · "; }
 
 .post-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--surface); color: var(--muted); font-size: var(--text-sm); }
-.post-bar.ready { position: sticky; bottom: 0.75rem; z-index: 1; color: var(--text); font-size: var(--text-md); box-shadow: var(--shadow); }
+.post-bar.ready { position: sticky; bottom: 0.75rem; z-index: 1; color: var(--text); font-size: var(--text-md); border-color: transparent; background: transparent; }
 /* A finding is a callout that stands apart from the diff lines (REQ-026 AC3, ADR-28zk): severity and state each a dot and
    a word; an open Critical or Major finding takes Problem Wash, an accepted or posted one Green Wash, a dismissed one fades. */
 .findings { list-style: none; margin: 0; padding: 0.625rem 1.125rem; display: flex; flex-direction: column; gap: 0.5rem; border-top: 1px solid var(--border); }
