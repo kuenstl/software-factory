@@ -89,4 +89,5 @@ when they differ (QUAL-008).
 | [ADR-0068](../../adr/0068-runs-on-main-are-never-cancelled.md) | Runs on main are never cancelled | Accepted | 2026-12-12 |
 | [ADR-0069](../../adr/0069-closing-the-window-asks-in-a-small-app-window.md) | Closing the window asks in a small app window | Accepted | 2026-12-12 |
 | [ADR-0070](../../adr/0070-frameless-desktop-window-with-a-title-bar-in-the-ui.md) | Frameless desktop window with a title bar in the UI | Accepted | 2026-12-12 |
+| [ADR-0071](../../adr/0071-the-refinement-agent-reads-the-code-before-its-first-question.md) | The refinement agent reads the code before its first question | Accepted | 2026-12-12 |
 <!-- END generated: adrLog -->

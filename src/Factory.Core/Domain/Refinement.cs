@@ -252,6 +252,15 @@ public class RefinementAnswers
   /// (REQ-002 AC23, ADR-0053). The agent proposes again with it; a new step starts with none.
   /// </summary>
   public List<string> Feedback { get; set; } = [];
+
+  /// <summary>What the code already does that the ticket touches, from the research before the first question (REQ-002 AC25, ADR-0071).</summary>
+  public List<string> Existing { get; set; } = [];
+
+  /// <summary>Roughly what the code still lacks for the ticket (REQ-002 AC25, ADR-0071).</summary>
+  public List<string> Changes { get; set; } = [];
+
+  /// <summary>Whether the research before the first question failed; the refinement went on without it (ADR-0071).</summary>
+  public bool ResearchFailed { get; set; }
 }
 
 /// <summary>

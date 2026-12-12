@@ -39,6 +39,16 @@ public sealed record GrillQuestion(string Title, string Question, string Recomme
 public sealed record AgentTurn(string Question, string Suggestion, IReadOnlyList<GrillQuestion>? Round = null, string? Name = null);
 
 /// <summary>
+/// What the agent found in the code before its first question (REQ-002 AC25, ADR-0071): behaviour that is
+/// already there and, roughly, what is to change. Behaviour and areas, not files.
+/// </summary>
+public sealed record CodeResearch(IReadOnlyList<string> Existing, IReadOnlyList<string> Changes)
+{
+  /// <summary>Nothing found.</summary>
+  public static readonly CodeResearch None = new([], []);
+}
+
+/// <summary>
 /// Extension point: the refinement agent (REQ-002). It fills each step of the
 /// conversation with a question and a proposal, may first grill the developer
 /// in rounds of numbered questions with recommended answers, and may read the repository
@@ -48,4 +58,10 @@ public sealed record AgentTurn(string Question, string Suggestion, IReadOnlyList
 public interface IRefinementAgent
 {
   Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default);
+
+  /// <summary>
+  /// Reads the repository (read-only) before the first question and lists what is already there and
+  /// what is to change (REQ-002 AC25, ADR-0071). The default finds nothing.
+  /// </summary>
+  Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default) => Task.FromResult(CodeResearch.None);
 }

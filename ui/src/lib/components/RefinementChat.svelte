@@ -104,6 +104,8 @@
   const openQuestions = $derived(refinement?.clarifications.filter((c) => c.answer.trim() === '') ?? []);
   const lastAgentText = $derived(refinement?.messages.findLast((m) => m.from === 'Agent')?.text ?? '');
   /** The rules or examples the agent proposes now, shown in the side column (REQ-002 AC23). */
+  /** What the agent found in the code before its first question (REQ-002 AC25, ADR-0071). */
+  const research = $derived(refinement?.codeResearch ?? { existing: [], changes: [], failed: false });
   const proposal = $derived(proposing ? parts(lastAgentText).proposal || refinement!.suggestion : '');
   // A refusal the agent explained in its last turn is not said twice (REQ-002 AC14).
   const explained = $derived(problem !== null && lastAgentText.includes(problem));
@@ -900,6 +902,28 @@
               onclick={useSuggestion}>Edit in answer box</button
             >
           </div>
+        </section>
+      {/if}
+      {#if research.failed || research.existing.length > 0 || research.changes.length > 0}
+        <section class="code-research" aria-labelledby="code-research-heading" id="code-research">
+          <h2 id="code-research-heading">In the code today</h2>
+          {#if research.failed}
+            <p class="context-hint">The agent could not read the code, so it may ask about what is already there.</p>
+          {:else}
+            {#if research.existing.length > 0}
+              <h3>Already there</h3>
+              <ul>
+                {#each research.existing as line, i (i)}<li>{line}</li>{/each}
+              </ul>
+            {/if}
+            {#if research.changes.length > 0}
+              <h3>To change</h3>
+              <ul>
+                {#each research.changes as line, i (i)}<li>{line}</li>{/each}
+              </ul>
+            {/if}
+            <p class="context-hint">The agent asks only about what is to change.</p>
+          {/if}
         </section>
       {/if}
       <div class="section-head">

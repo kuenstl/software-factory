@@ -9,6 +9,7 @@ using Factory.Core.Verification;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
@@ -36,6 +37,7 @@ public sealed class RefinementService(
   ISourceMirror mirror,
   IScenarioBaseline baseline,
   IHostEnvironment environment,
+  ILogger<RefinementService> logger,
   IGitHubIssues? github = null)
 {
   /// <summary>The latest refinement of a ticket, or <c>null</c>.</summary>
@@ -64,6 +66,7 @@ public sealed class RefinementService(
       CreatedBy = user,
       CreatedAt = time.GetUtcNow(),
     };
+    await ResearchAsync(refinement, ticket, ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     db.Refinements.Add(refinement);
     await db.SaveChangesAsync(ct);
@@ -116,6 +119,7 @@ public sealed class RefinementService(
     };
     refinement.Messages.Add(new ChatMessage { From = ChatAuthor.User, Text = text, At = time.GetUtcNow() });
     var added = await AddMentionsAsync(refinement, text, user, ct);
+    await ResearchAsync(refinement, TicketOf(refinement), ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, TicketOf(refinement), ct), time.GetUtcNow(), Added(added));
     db.Refinements.Add(refinement);
     await db.SaveChangesAsync(ct);
@@ -484,6 +488,7 @@ public sealed class RefinementService(
       refinement.FeatureSummary = "";
     }
 
+    await ResearchAsync(refinement, ticket, ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "refinement.restart", Subject(refinement), $"refinement {refinement.Id}", ct);
@@ -666,6 +671,37 @@ public sealed class RefinementService(
       .ToList();
     await db.SaveChangesAsync(CancellationToken.None);
   }
+
+  /// <summary>
+  /// The agent reads the code before its first question and lists what is already there and what is to
+  /// change (REQ-002 AC25, ADR-0071). A failure does not block the refinement; it starts without the lists.
+  /// </summary>
+  private async Task ResearchAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
+  {
+    var answers = refinement.Answers;
+    try
+    {
+      var prompt = new RefinementPrompt(ticket, refinement.Step, answers, null, await ReadInstructionsAsync(ct), refinement.Context);
+      await mirror.RefreshAsync(options.Value.BaseBranch, ct);
+      var research = await agent.ResearchAsync(prompt, ct);
+      answers.Existing = Clean(research.Existing);
+      answers.Changes = Clean(research.Changes);
+      answers.ResearchFailed = false;
+    }
+    catch (Exception e) when (!ct.IsCancellationRequested)
+    {
+      logger.LogWarning(e, "The refinement agent could not read the code for {Subject}", Subject(refinement));
+      answers.Existing = [];
+      answers.Changes = [];
+      answers.ResearchFailed = true;
+    }
+  }
+
+  /// <summary>At most this many lines per list of the code research (ADR-0071): a rough guide, not a plan.</summary>
+  public const int MaxResearchLines = 8;
+
+  private static List<string> Clean(IReadOnlyList<string> lines) =>
+    lines.Select(l => l.Trim().TrimStart('-', '*', ' ').Trim()).Where(l => l.Length > 0).Distinct().Take(MaxResearchLines).ToList();
 
   private async Task<AgentTurn> AskAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
   {

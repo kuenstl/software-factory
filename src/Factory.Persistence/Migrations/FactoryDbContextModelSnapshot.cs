@@ -680,11 +680,19 @@ namespace Factory.Persistence.Migrations
                         {
                             b1.Property<int>("RefinementId");
 
+                            b1.PrimitiveCollection<string>("Changes")
+                                .IsRequired();
+
+                            b1.PrimitiveCollection<string>("Existing")
+                                .IsRequired();
+
                             b1.PrimitiveCollection<string>("Feedback")
                                 .IsRequired();
 
                             b1.Property<string>("Idea")
                                 .IsRequired();
+
+                            b1.Property<bool>("ResearchFailed");
 
                             b1.Property<int>("Rounds");
 

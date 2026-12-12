@@ -2,6 +2,7 @@ using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Ports;
 using Factory.Core.Refinement;
+using Factory.Web.Api;
 using Factory.Web.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
@@ -235,6 +236,23 @@ public sealed partial class RefinementSteps(DemoContext demo)
     Assert.Equal(ChatAuthor.Agent, message.From);
     Assert.Contains("what does this ticket change?", message.Text);
     Assert.Equal("Night mode lowers the target temperature", _refinement.Suggestion);
+  }
+
+  [Then("the side column lists what is already there and what is to change")]
+  public void ThenTheSideColumnListsTheResearch()
+  {
+    var research = RefinementDto.From(_refinement!).CodeResearch;
+    Assert.Contains(research.Existing, l => l.Contains("set target", StringComparison.Ordinal));
+    Assert.Contains(research.Changes, l => l.Contains("at night", StringComparison.Ordinal));
+    Assert.False(research.Failed);
+  }
+
+  [Then("the lists are still there")]
+  public void ThenTheListsAreStillThere()
+  {
+    Assert.Equal(RefinementStep.Rules, _refinement!.Step);
+    Assert.NotEmpty(_refinement.Answers.Existing);
+    Assert.NotEmpty(_refinement.Answers.Changes);
   }
 
   [Then("there is no draft yet")]

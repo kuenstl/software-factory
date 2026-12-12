@@ -145,3 +145,11 @@ Feature: Refinement chat
     And the source mirror does not exist yet
     When I start refining ACME-102
     Then the source mirror exists
+
+  # AC25 (ADR-0071): the agent reads the code before its first question.
+  Scenario: The agent reads the code before it asks
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    Then the side column lists what is already there and what is to change
+    When I accept every proposal until the rules
+    Then the lists are still there

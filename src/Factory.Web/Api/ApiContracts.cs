@@ -68,7 +68,8 @@ public sealed record RefinementDto(
   IReadOnlyList<ContextItemDto> Context,
   bool Refactoring,
   ScenarioCheckDto? ScenarioCheck,
-  string FeatureName)
+  string FeatureName,
+  CodeResearchDto CodeResearch)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
@@ -86,8 +87,13 @@ public sealed record RefinementDto(
     r.Context.Select(ContextItemDto.From).ToList(),
     r.Refactoring,
     ScenarioCheckDto.From(r),
-    r.NewFeature ? r.FeatureSummary : "");
+    r.NewFeature ? r.FeatureSummary : "",
+    new CodeResearchDto(r.Answers.Existing, r.Answers.Changes, r.Answers.ResearchFailed));
 }
+
+/// <summary>What the agent found in the code before its first question (REQ-002 AC25, ADR-0071).</summary>
+/// <param name="Failed">The code could not be read; the refinement went on without the lists.</param>
+public sealed record CodeResearchDto(IReadOnlyList<string> Existing, IReadOnlyList<string> Changes, bool Failed);
 
 /// <summary>The draft's hidden scenarios on today's code (REQ-002 AC22, ADR-0050).</summary>
 /// <param name="Current">False when the hidden scenarios changed since the check: it no longer counts.</param>

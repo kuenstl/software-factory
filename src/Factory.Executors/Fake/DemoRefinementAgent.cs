@@ -68,6 +68,33 @@ public sealed partial class DemoRefinementAgent : IRefinementAgent
     ],
   };
 
+  // ADR-0071: what the demo agent "finds" in samples/demo-repo before its first question; it matches the code there.
+  private static readonly Dictionary<string, CodeResearch> Research = new(StringComparer.Ordinal)
+  {
+    ["ACME-101"] = new(
+      ["The thermostat has one set target and heats, holds or stops within 0.5 °C of it.", "The effective target already depends on the time of day in its signature, but it always returns the set target."],
+      ["The effective target is lowered at night; the set target itself stays as it is."]),
+    ["ACME-102"] = new(
+      ["Setting a target takes any value; nothing checks a range."],
+      ["Targets outside the safe range are rejected and the current target is kept."]),
+    ["ACME-103"] = new(
+      [],
+      ["The thermostat knows nothing about a battery yet: reading its level and the warning are new."]),
+    ["ACME-104"] = new(
+      [],
+      ["There is no status screen and no firmware version in the code yet; both are new."]),
+    ["ACME-105"] = new(
+      ["The heating schedule picks targets and period names with nested conditions per day and hour.", "Holiday mode overrides the schedule with 12 °C.", "The schedule has no tests."],
+      ["Tests that pin today's targets and period names come first.", "The conditions become a table of periods; what the schedule returns stays the same."]),
+    ["ACME-107"] = new(
+      ["The usage statistics average the recorded heating hours of the last week and the last month.", "With no recorded day both averages divide by zero and come out as NaN."],
+      ["An empty history averages to 0 hours; recorded days are averaged as before."]),
+  };
+
+  /// <summary>The curated findings for the demo tickets; nothing for other tickets and new features (ADR-0071).</summary>
+  public Task<CodeResearch> ResearchAsync(RefinementPrompt prompt, CancellationToken ct = default) =>
+    Task.FromResult(Research.GetValueOrDefault(prompt.Ticket.Key, CodeResearch.None));
+
   public Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default)
   {
     var ticket = prompt.Ticket;
