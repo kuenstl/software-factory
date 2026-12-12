@@ -32,6 +32,7 @@ public sealed class RealModeApp : WebApplicationFactory<Program>
       ["Factory:DataDirectory"] = _data.Path,
       ["Factory:Secrets"] = "Protected",
       ["Factory:SchedulerEnabled"] = "false",
+      ["Factory:TicketSyncInterval"] = "00:00:00",
       ["Factory:Executors:CopilotSdk:Enabled"] = "true",
       ["Factory:Jira:BaseUrl"] = "https://jira.example.test",
       ["Factory:Bitbucket:BaseUrl"] = "https://bitbucket.example.test",

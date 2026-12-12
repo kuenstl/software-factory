@@ -195,6 +195,55 @@ public sealed class RealModeTests
     Assert.Contains("Timeout", sync.Last!.Error);
   }
 
+  [Fact]
+  public async Task SyncAsync_WhenATicketChangedInTheTracker_ShouldUpdateOnlyThatTicket()
+  {
+    using var app = new DemoApp();
+    var contexts = app.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>();
+    var sync = app.Services.GetRequiredService<TicketSync>();
+    await sync.SyncAsync("test");
+    Dictionary<string, DateTimeOffset> before;
+    await using (var db = await contexts.CreateDbContextAsync())
+    {
+      before = await db.Tickets.ToDictionaryAsync(t => t.Key, t => t.SyncedAt);
+      // The snapshot differs from the tracker, as after an edit in Jira.
+      (await db.Tickets.SingleAsync(t => t.Key == "ACME-101")).Summary = "Outdated";
+      await db.SaveChangesAsync();
+    }
+
+    app.Time.Advance(TimeSpan.FromMinutes(1));
+    await sync.SyncAsync("test");
+
+    await using var check = await contexts.CreateDbContextAsync();
+    var changed = (await check.Tickets.ToListAsync()).Where(t => t.SyncedAt != before[t.Key]).Select(t => t.Key);
+    Assert.Equal(["ACME-101"], changed);
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenNothingChanged_ShouldRecordNoAuditEntry()
+  {
+    using var app = new DemoApp();
+    var contexts = app.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>();
+    await using var db = await contexts.CreateDbContextAsync();
+    var before = await db.AuditEntries.CountAsync(e => e.Action == TicketSync.AuditAction);
+
+    await app.Services.GetRequiredService<TicketSyncLoop>().TickAsync();
+
+    Assert.Equal(before, await db.AuditEntries.CountAsync(e => e.Action == TicketSync.AuditAction));
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenTheTrackerFails_ShouldReportItAndNotThrow()
+  {
+    var jira = new SwitchableJira();
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IIssueTracker>(sp => jira.Wrap(DemoData.CreateJira(sp.GetRequiredService<TimeProvider>()))) };
+    jira.Failure = new HttpRequestException("Name or service not known (jira.example.test:443)");
+
+    await app.Services.GetRequiredService<TicketSyncLoop>().TickAsync();
+
+    Assert.Equal("Name or service not known (jira.example.test:443)", app.Services.GetRequiredService<TicketSync>().Last!.Error);
+  }
+
   private static async Task<int> TicketCountAsync(DemoApp app)
   {
     await using var db = await app.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
