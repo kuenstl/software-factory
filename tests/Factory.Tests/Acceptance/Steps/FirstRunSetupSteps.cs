@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Factory.Tests.Support;
 using Factory.Web.Api;
@@ -20,6 +21,10 @@ public sealed class FirstRunSetupSteps : IDisposable
   private SetupReport? _report;
   private (int Exit, string Output, string Error) _save;
   private WebApplicationFactory<Program>? _app;
+  private RepositoryLookupResult? _lookup;
+  private string? _gitFinds;
+  private string? _gitCannotReach;
+  private readonly List<string> _gitAsked = [];
 
   [Then("the app gives its factory window the function the UI's \"Switch to real mode\" calls")]
   public void ThenTheWindowAndTheUiAgreeOnOpenSetup()
@@ -57,6 +62,52 @@ public sealed class FirstRunSetupSteps : IDisposable
     Assert.Contains("return builder.initialization_script(frame::window_script(None));", lib);
     Assert.Contains("app.add_capability(frame::capability(WINDOW, server.as_deref()))?;", lib);
   }
+
+  [Given("git finds a repository at {string}")]
+  public void GivenGitFindsARepositoryAt(string cloneUrl)
+  {
+    _gitFinds = cloneUrl;
+    _machine.Lookup = new RepositoryLookup(AskGit);
+  }
+
+  [Given("git cannot reach {string}")]
+  public void GivenGitCannotReach(string host)
+  {
+    _gitCannotReach = host;
+    _machine.Lookup = new RepositoryLookup(AskGit);
+  }
+
+  // A stand-in for git ls-remote with the messages git 2.43 writes over https (ADR-nqp9).
+  private Task<GitAnswer> AskGit(string cloneUrl, CancellationToken ct)
+  {
+    _gitAsked.Add(cloneUrl);
+    var host = new Uri(cloneUrl).Host;
+    return Task.FromResult(
+      host == _gitCannotReach ? new GitAnswer(128, $"fatal: unable to access '{cloneUrl}/': Could not resolve host: {host}\n")
+      : cloneUrl == _gitFinds ? new GitAnswer(0, "")
+      : new GitAnswer(128, $"remote: Repository not found.\nfatal: repository '{cloneUrl}/' not found\n"));
+  }
+
+  [When("the wizard looks up {string}")]
+  public async Task WhenTheWizardLooksUp(string address)
+  {
+    var (exit, output, error) = await _machine.SetupAsync(address + "\n", "reach");
+    Assert.True(exit == 0, error);
+    _lookup = JsonSerializer.Deserialize<RepositoryLookupResult>(output, SetupCommand.Json);
+  }
+
+  [Then("the lookup answers {string}")]
+  public void ThenTheLookupAnswers(string answer) => Assert.Equal(answer, _lookup!.Answer);
+
+  [Then("the lookup answers {string} naming {string}")]
+  public void ThenTheLookupAnswersNaming(string answer, string named)
+  {
+    Assert.Equal(answer, _lookup!.Answer);
+    Assert.Contains(named, _lookup.Detail);
+  }
+
+  [Then("git was not asked")]
+  public void ThenGitWasNotAsked() => Assert.Empty(_gitAsked);
 
   [Given("a desktop backend's data folder where nothing is set up")]
   public void GivenAFreshDataFolder() => Assert.Empty(_machine.Entries());
