@@ -17,7 +17,8 @@ The fonts stay under the OFL; the MIT License of this project does not apply to 
 
 ### Lucide icons
 
-- Files: the SVG paths in `ui/src/lib/components/Icon.svelte` (from `lucide-static` 0.554.0)
+- Files: the SVG paths in `ui/src/lib/components/Icon.svelte` and the title bar of
+  `desktop/dist/index.html` (from `lucide-static` 0.554.0)
 - License: ISC; some icons (`info`, `x`, `check` among them) derive from Feather (MIT).
   The `LICENSE` of Lucide at tag 0.554.0, verbatim:
 

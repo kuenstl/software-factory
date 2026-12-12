@@ -27,13 +27,35 @@ public sealed class FirstRunSetupSteps : IDisposable
     // A contract between Rust and TypeScript (REQ-017 AC5.6, ADR-0057): neither side's own tests see the other.
     var app = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "setup.rs"));
     var lib = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "lib.rs"));
+    var frame = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "frame.rs"));
     var ui = File.ReadAllText(RepositoryRoot.Combine("ui", "src", "lib", "desktop.ts"));
-    Assert.Contains("window.factoryDesktop = Object.freeze({ openSetup: () => window.location.assign('/desktop/setup') });", app);
+    Assert.Contains("pub const OPEN_SETUP: &str = \"() => window.location.assign('/desktop/setup')\";", app);
     Assert.Contains("pub const SETUP_PATH: &str = \"/desktop/setup\";", app);
-    Assert.Contains(".initialization_script(setup::WINDOW_SCRIPT).on_navigation(", lib);
-    Assert.Contains("factoryDesktop?: DesktopApp;", ui);
+    Assert.Contains("window.factoryDesktop = Object.freeze(", frame);
+    Assert.Contains("format!(\", openSetup: {open}\")", frame);
+    Assert.Contains(".initialization_script(frame::window_script(Some(setup::OPEN_SETUP)))\n        .on_navigation(", lib.ReplaceLineEndings("\n"));
+    Assert.Contains("factoryDesktop?: DesktopApp & { window?: DesktopWindow };", ui);
     Assert.Contains("openSetup(): void;", ui);
     Assert.False(Directory.Exists(RepositoryRoot.Combine("ui", "src", "routes", "desktop")), "the UI must have no route at /desktop/setup");
+  }
+
+  [Then("the app gives its factory window the controls the UI's title bar calls")]
+  public void ThenTheWindowAndTheUiAgreeOnTheWindowControls()
+  {
+    // A contract between Rust and TypeScript (REQ-017 AC10, ADR-0070): the names the app's script
+    // defines are the ones the UI's title bar calls, and every window gets them, a team server's too.
+    var frame = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "frame.rs"));
+    var lib = File.ReadAllText(RepositoryRoot.Combine("desktop", "src-tauri", "src", "lib.rs"));
+    var ui = File.ReadAllText(RepositoryRoot.Combine("ui", "src", "lib", "desktop.ts"));
+    foreach (var (name, command) in new[] { ("minimize", "minimize"), ("toggleMaximize", "toggle_maximize"), ("isMaximized", "is_maximized"), ("close", "close") })
+    {
+      Assert.Contains($"{name}: () => call('{command}')", frame);
+      Assert.Contains($"{name}(): Promise<", ui);
+    }
+    Assert.Contains("'minimize', 'toggleMaximize', 'isMaximized', 'close'", ui);
+    Assert.Contains(".decorations(false);", lib);
+    Assert.Contains("return builder.initialization_script(frame::window_script(None));", lib);
+    Assert.Contains("app.add_capability(frame::capability(WINDOW, server.as_deref()))?;", lib);
   }
 
   [Given("a desktop backend's data folder where nothing is set up")]

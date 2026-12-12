@@ -21,10 +21,10 @@ pub fn shows_on_open(setup_done: bool, data: &Path) -> bool {
 /// route there.
 pub const SETUP_PATH: &str = "/desktop/setup";
 
-/// The script the app gives the factory's window of a local backend: `window.factoryDesktop.openSetup()`,
-/// which the UI's "Switch to real mode" calls. It grants the backend's UI nothing else; the
-/// wizard's commands stay out of its reach (ADR-0054).
-pub const WINDOW_SCRIPT: &str = "window.factoryDesktop = Object.freeze({ openSetup: () => window.location.assign('/desktop/setup') });";
+/// `window.factoryDesktop.openSetup`, which the app gives the factory's window of a local backend
+/// (`frame::window_script`) and the UI's "Switch to real mode" calls. It grants the backend's UI
+/// nothing else; the wizard's commands stay out of its reach (ADR-0054).
+pub const OPEN_SETUP: &str = "() => window.location.assign('/desktop/setup')";
 
 /// Whether a navigation of the factory's window asks for the wizard: the path of [`SETUP_PATH`]
 /// on the backend's http address.
@@ -158,9 +158,8 @@ mod tests {
     }
 
     #[test]
-    fn window_script_should_navigate_to_the_setup_path() {
-        assert!(WINDOW_SCRIPT.contains(&format!("'{SETUP_PATH}'")));
-        assert!(WINDOW_SCRIPT.starts_with("window.factoryDesktop = "));
+    fn open_setup_should_navigate_to_the_setup_path() {
+        assert_eq!(OPEN_SETUP, format!("() => window.location.assign('{SETUP_PATH}')"));
     }
 
     #[test]

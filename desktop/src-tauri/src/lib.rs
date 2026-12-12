@@ -2,12 +2,14 @@
 //! none runs, shows the UI in a window, and keeps a tray icon with "Open", "Set up…", "Stop backend"
 //! and "Quit". Closing the window asks "Hide" (the app stays in the tray and the backend runs on for
 //! the night) or "Quit" (the backend stops and the app exits, as the tray's "Quit" does; AC9,
-//! ADR-0065); the wizard's window closes without asking. On the first start, from "Set up…" and
+//! ADR-0065) in a small window of the app's own (ADR-0069); the wizard's window closes without
+//! asking. On the first start, from "Set up…" and
 //! from the UI's "Switch to real mode", it shows the first-run wizard instead (REQ-017 AC5,
 //! ADR-0054, ADR-0057).
 
 pub mod backend;
 pub mod closing;
+pub mod frame;
 pub mod http;
 pub mod paths;
 pub mod settings;
@@ -17,17 +19,18 @@ use backend::Layout;
 use serde_json::{json, Value};
 use settings::DesktopSettings;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 const WINDOW: &str = "main";
 /// The wizard's window. Its page is the app's own, so only it can call the wizard's commands: Tauri
 /// refuses app commands from remote pages such as the backend's UI (ADR-0054).
 const SETUP_WINDOW: &str = "setup";
+/// The window that asks "Hide" or "Quit" when the factory's window closes (AC9, ADR-0069). Its page
+/// is the app's own too, and only it can call `close_choice`.
+const CLOSE_WINDOW: &str = "close";
 const TRAY: &str = "factory";
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -41,8 +44,6 @@ pub fn run() {
     tauri::Builder::default()
         // A second start of the app opens the first one's window instead (AC8 for the app).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open(app)))
-        // Used from Rust only: no capability grants its commands to a page (ADR-0065).
-        .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if closing::asks_on_close(window.label()) {
@@ -51,8 +52,20 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![setup_state, save_settings, store_secret, finish_setup])
+        .invoke_handler(tauri::generate_handler![
+            setup_state,
+            save_settings,
+            store_secret,
+            finish_setup,
+            close_choice
+        ])
         .setup(|app| {
+            // The UI's title bar (AC10): the factory's window may move and size itself, nothing more.
+            let server = match target(app.handle()) {
+                Ok(Target::Server(url)) => Some(url),
+                _ => None,
+            };
+            app.add_capability(frame::capability(WINDOW, server.as_deref()))?;
             tray(app.handle())?;
             open(app.handle());
             Ok(())
@@ -163,24 +176,31 @@ fn open(app: &AppHandle) {
     });
 }
 
-/// The factory's window. With a local backend it gets `window.factoryDesktop.openSetup()`, and a
-/// navigation to the setup address opens the wizard instead (AC5.6, ADR-0057); a team server is set
-/// up on the server, so its window gets neither.
+/// The factory's window, without the system's title bar: the UI draws its own (AC10, ADR-0070)
+/// over `window.factoryDesktop.window`. With a local backend it also gets
+/// `window.factoryDesktop.openSetup()`, and a navigation to the setup address opens the wizard
+/// instead (AC5.6, ADR-0057); a team server is set up on the server, so its window gets neither.
 fn factory_window(app: &AppHandle) -> WebviewWindowBuilder<'_, tauri::Wry, AppHandle> {
     let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
         .title("Software Factory")
-        .inner_size(1280.0, 860.0);
-    let Ok(Target::Local(_)) = target(app) else { return builder };
+        .inner_size(1280.0, 860.0)
+        .min_inner_size(720.0, 480.0)
+        .decorations(false);
+    let Ok(Target::Local(_)) = target(app) else {
+        return builder.initialization_script(frame::window_script(None));
+    };
     let handle = app.clone();
-    builder.initialization_script(setup::WINDOW_SCRIPT).on_navigation(move |url| {
-        if !setup::asks_for_setup(url.scheme(), url.path()) {
-            return true;
-        }
-        // Not inside the window's own navigation callback: the wizard closes this window.
-        let handle = handle.clone();
-        std::thread::spawn(move || show_setup(&handle));
-        false
-    })
+    builder
+        .initialization_script(frame::window_script(Some(setup::OPEN_SETUP)))
+        .on_navigation(move |url| {
+            if !setup::asks_for_setup(url.scheme(), url.path()) {
+                return true;
+            }
+            // Not inside the window's own navigation callback: the wizard closes this window.
+            let handle = handle.clone();
+            std::thread::spawn(move || show_setup(&handle));
+            false
+        })
 }
 
 /// The first-run wizard (AC5) in its own window; the factory's window closes meanwhile.
@@ -279,42 +299,62 @@ fn stop(app: &AppHandle) {
     }
 }
 
-/// Set while the close dialog is open, so a second click on the window's close button opens no
-/// second dialog.
-static ASKING: AtomicBool = AtomicBool::new(false);
-
-/// Closing the factory's window asks "Hide" or "Quit" (AC9); "Cancel" keeps it open.
+/// Closing the factory's window asks "Hide" or "Quit" (AC9) in a small window over it
+/// (`close.html`, ADR-0069); a second close request only brings that window to the front.
 fn ask_on_close(app: &AppHandle) {
-    if ASKING.swap(true, Ordering::SeqCst) {
+    if let Some(asking) = app.get_webview_window(CLOSE_WINDOW) {
+        let _ = asking.unminimize();
+        let _ = asking.show();
+        let _ = asking.set_focus();
         return;
     }
     let local = !matches!(target(app), Ok(Target::Server(_)));
-    let mut dialog = app
-        .dialog()
-        .message(closing::message(local))
+    let mut builder = WebviewWindowBuilder::new(app, CLOSE_WINDOW, WebviewUrl::App("close.html".into()))
         .title("Close Software Factory")
-        .buttons(MessageDialogButtons::YesNoCancelCustom(
-            closing::HIDE.into(),
-            closing::QUIT.into(),
-            closing::CANCEL.into(),
-        ));
-    if let Some(window) = app.get_webview_window(WINDOW) {
-        dialog = dialog.parent(&window);
-    }
-    let handle = app.clone();
-    // The callback runs on a thread of its own, not on the event loop.
-    dialog.show_with_result(move |result| {
-        ASKING.store(false, Ordering::SeqCst);
-        match closing::choice(&result) {
-            closing::Choice::Hide => {
-                if let Some(window) = handle.get_webview_window(WINDOW) {
-                    let _ = window.hide();
-                }
+        .inner_size(460.0, 330.0)
+        .resizable(false)
+        .minimizable(false)
+        .maximizable(false)
+        .skip_taskbar(true)
+        .center()
+        .focused(true)
+        .initialization_script(closing::script(local));
+    if let Some(main) = app.get_webview_window(WINDOW) {
+        builder = match builder.parent(&main) {
+            Ok(owned) => owned,
+            Err(e) => {
+                eprintln!("The close window could not be put over the factory's window: {e}");
+                return;
             }
-            closing::Choice::Quit => quit(&handle),
-            closing::Choice::Stay => {}
+        };
+    }
+    if let Err(e) = builder.build() {
+        eprintln!("The close window could not open: {e}");
+    }
+}
+
+/// The close window's answer (AC9): "hide", "quit", or anything else to keep the window.
+#[tauri::command]
+async fn close_choice(app: AppHandle, window: tauri::WebviewWindow, choice: String) -> Result<(), String> {
+    if window.label() != CLOSE_WINDOW {
+        return Err("Only the close window can answer.".into());
+    }
+    match closing::choice(&choice) {
+        closing::Choice::Hide => {
+            let _ = window.destroy();
+            if let Some(main) = app.get_webview_window(WINDOW) {
+                main.hide().map_err(|e| e.to_string())?;
+            }
         }
-    });
+        // The close window stays and says "Stopping the backend…" until the app exits.
+        closing::Choice::Quit => {
+            std::thread::spawn(move || quit(&app));
+        }
+        closing::Choice::Stay => {
+            let _ = window.destroy();
+        }
+    }
+    Ok(())
 }
 
 /// "Quit" from the window or the tray (AC9): stops a local backend, then exits the app. With a team

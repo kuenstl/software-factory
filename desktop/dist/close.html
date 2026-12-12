@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Software Factory</title>
+    <style>
+      /* Asked when the factory's window closes (REQ-017 AC9, ADR-0069). DESIGN.md: canvas, surface,
+         hairline, ink, slate, Künstl green, green wash; 8px controls, 12px panels. */
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body { margin: 0; background: #fbfcfb; color: #121a16; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+        user-select: none; -webkit-user-select: none; cursor: default; }
+      main { display: flex; flex-direction: column; height: 100%; padding: 1.25rem 1.25rem 1rem; }
+      h1 { margin: 0 0 0.25rem; font-size: 1.125rem; font-weight: 600; color: #1f4d3a; }
+      .lead { margin: 0 0 1rem; color: #5a6560; font-size: 14px; }
+      .options { display: grid; gap: 0.5rem; }
+      button { font: inherit; color: inherit; cursor: pointer; }
+      button:focus-visible { outline: 2px solid #2f7a58; outline-offset: 2px; }
+      .option { display: grid; gap: 0.125rem; width: 100%; text-align: left; padding: 0.75rem 0.875rem;
+        background: #fff; border: 1px solid #e1e6e3; border-radius: 8px; }
+      .option:hover { border-color: #c8d0cc; background: #f6f8f7; }
+      .option.primary { border-color: #1f4d3a; background: #e6f0ea; box-shadow: inset 0 0 0 1px #1f4d3a; }
+      .option.primary:hover { background: #dbe9e1; }
+      .option.primary:focus-visible { box-shadow: none; }
+      .option .name { font-weight: 600; font-size: 15px; }
+      .option.primary .name { color: #1f4d3a; }
+      .option .how { font-size: 13px; color: #5a6560; }
+      .option:disabled { opacity: 0.5; cursor: wait; }
+      footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: auto; padding-top: 1rem; }
+      .status { font-size: 13px; color: #5a6560; }
+      .status.problem { color: #b42318; }
+      .cancel { padding: 0.5rem 0.875rem; border-radius: 8px; border: 1px solid #c8d0cc; background: #fff; font-size: 14px; font-weight: 500; }
+      .cancel:hover { background: #f6f8f7; }
+      [data-for] { display: none; }
+      body.local [data-for="local"], body.server [data-for="server"] { display: inline; }
+    </style>
+  </head>
+  <body class="local">
+    <main>
+      <h1>Hide or quit?</h1>
+      <p class="lead">
+        <span data-for="local">Closing the window does not have to stop tonight's runs.</span>
+        <span data-for="server">This app shows a team server; its runs go on either way.</span>
+      </p>
+      <div class="options">
+        <button type="button" class="option primary" id="hide" autofocus>
+          <span class="name">Hide</span>
+          <span class="how">
+            <span data-for="local">Keeps the backend running in the tray, so tonight's runs go on.</span>
+            <span data-for="server">Stays in the tray.</span>
+            Start the app again to open the window.
+          </span>
+        </button>
+        <button type="button" class="option" id="quit">
+          <span class="name">Quit</span>
+          <span class="how">
+            <span data-for="local">Stops the backend and exits. Nothing runs tonight.</span>
+            <span data-for="server">Exits the app. The team server keeps running.</span>
+          </span>
+        </button>
+      </div>
+      <footer>
+        <span class="status" id="status" role="status"></span>
+        <button type="button" class="cancel" id="cancel">Cancel</button>
+      </footer>
+    </main>
+    <script>
+      // The app sets `window.factoryClose` before this page runs (closing.rs); without it, a local
+      // backend is assumed. Every answer goes to the app's `close_choice` command.
+      const local = !window.factoryClose || window.factoryClose.localBackend !== false;
+      document.body.className = local ? 'local' : 'server';
+      const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
+      const status = document.getElementById('status');
+
+      async function choose(choice) {
+        if (choice === 'quit') {
+          document.querySelectorAll('button').forEach((b) => (b.disabled = true));
+          status.className = 'status';
+          status.textContent = local ? 'Stopping the backend…' : 'Quitting…';
+        }
+        try {
+          await invoke('close_choice', { choice });
+        } catch (e) {
+          document.querySelectorAll('button').forEach((b) => (b.disabled = false));
+          status.className = 'status problem';
+          status.textContent = String(e);
+        }
+      }
+
+      document.getElementById('hide').addEventListener('click', () => choose('hide'));
+      document.getElementById('quit').addEventListener('click', () => choose('quit'));
+      document.getElementById('cancel').addEventListener('click', () => choose('stay'));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') choose('stay');
+      });
+    </script>
+  </body>
+</html>

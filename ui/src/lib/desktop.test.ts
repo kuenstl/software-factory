@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { desktopApp, offersRealMode } from './desktop';
+import { desktopApp, desktopWindow, offersRealMode } from './desktop';
 
 describe('desktopApp', () => {
   it('desktopApp_WhenTheAppGaveTheWindowOpenSetup_ShouldReturnIt', () => {
@@ -32,5 +32,31 @@ describe('offersRealMode', () => {
   it('offersRealMode_WhenAlreadyInRealMode_ShouldBeFalse', () => {
     expect(offersRealMode('Production', app)).toBe(false);
     expect(offersRealMode(undefined, app)).toBe(false);
+  });
+});
+
+describe('desktopWindow', () => {
+  const controls = () => ({ minimize: vi.fn(), toggleMaximize: vi.fn(), isMaximized: vi.fn(), close: vi.fn() });
+
+  it('desktopWindow_WhenTheAppGaveTheWindowControls_ShouldReturnThem', () => {
+    const window = controls();
+    desktopWindow({ factoryDesktop: { window } })?.minimize();
+    expect(window.minimize).toHaveBeenCalledOnce();
+  });
+
+  it('desktopWindow_WithATeamServer_ShouldNotNeedOpenSetup', () => {
+    expect(desktopWindow({ factoryDesktop: { window: controls() } })).not.toBeNull();
+    expect(desktopApp({ factoryDesktop: { window: controls() } })).toBeNull();
+  });
+
+  it('desktopWindow_WhenInABrowser_ShouldBeNull', () => {
+    expect(desktopWindow({})).toBeNull();
+    expect(desktopWindow(undefined)).toBeNull();
+    expect(desktopWindow({ factoryDesktop: { openSetup: () => {} } })).toBeNull();
+  });
+
+  it('desktopWindow_WhenAControlIsMissing_ShouldBeNull', () => {
+    const { close: _close, ...withoutClose } = controls();
+    expect(desktopWindow({ factoryDesktop: { window: withoutClose } })).toBeNull();
   });
 });
