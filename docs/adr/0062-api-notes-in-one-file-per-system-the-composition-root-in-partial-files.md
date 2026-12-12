@@ -1,6 +1,6 @@
 # ADR-0062: API notes in one file per system, the composition root in partial files
 
-- **Status:** Accepted
+- **Status:** Accepted; the CI change filter is superseded by ADR-0066
 - **Date:** 2026-12-11
 - **Requirements:** QUAL-008, QUAL-009
 
