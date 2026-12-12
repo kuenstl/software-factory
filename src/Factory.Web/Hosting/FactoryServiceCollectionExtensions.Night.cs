@@ -32,7 +32,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.TryAddSingleton<ISourceMirror>(new DemoSourceMirror(sourceRepository, mirrorFolder.Path));
   }
 
-  /// <summary>The repository's Reqnroll step definitions by default, the demo step bindings on request (REQ-013 AC5, ADR-0082).</summary>
+  /// <summary>The repository's Reqnroll step definitions by default, the demo step bindings on request (REQ-013 AC5, ADR-0083).</summary>
   internal static IScenarioRunner ScenarioRunner(ScenarioOptions options) => options.Runner == ScenarioRunnerKind.StepBindings
     ? new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5))
     : new ReqnrollScenarioRunner(new ReqnrollScenarios(options.Project, options.Steps), TimeSpan.FromMinutes(5));

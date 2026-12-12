@@ -4,7 +4,7 @@ using Factory.Web.Hosting;
 
 namespace Factory.Tests.Web;
 
-/// <summary>REQ-013 AC5, ADR-0082: which runner verification and the check against today's code use.</summary>
+/// <summary>REQ-013 AC5, ADR-0083: which runner verification and the check against today's code use.</summary>
 public class ScenarioRunnerWiringTests
 {
   [Fact]

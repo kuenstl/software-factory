@@ -6,14 +6,14 @@ using Factory.Executors.Copilot;
 
 namespace Factory.Executors.Verification;
 
-/// <summary>Where a repository keeps its Reqnroll step definitions (ADR-0082).</summary>
+/// <summary>Where a repository keeps its Reqnroll step definitions (ADR-0083).</summary>
 /// <param name="Project">Repository-relative folder of the test project that references <c>Reqnroll.xUnit</c>.</param>
 /// <param name="Steps">Repository-relative folder of its <c>[Binding]</c> classes; taken from the base commit.</param>
 public sealed record ReqnrollScenarios(string Project, string Steps);
 
 /// <summary>
 /// Runs hidden scenarios through the repository's own Reqnroll step definitions (REQ-013 AC5, AC8,
-/// ADR-0082): each feature goes, tagged <c>@factory-hidden</c>, into its own folder of the test project,
+/// ADR-0083): each feature goes, tagged <c>@factory-hidden</c>, into its own folder of the test project,
 /// and <c>dotnet test</c> runs only that tag. The step definitions are those of the checkout's
 /// <c>HEAD</c>, the base commit: the patch does not grade itself.
 /// </summary>

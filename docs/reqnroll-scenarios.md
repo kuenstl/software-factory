@@ -2,7 +2,7 @@
 
 The factory checks every run against hidden scenarios: Gherkin examples from the refinement that
 the agent never sees (REQ-013). It runs them through **your repository's own Reqnroll step
-definitions**, as they are on the base branch (ADR-0082). This page shows how to add Reqnroll to an
+definitions**, as they are on the base branch (ADR-0083). This page shows how to add Reqnroll to an
 existing C# test project and what the factory expects. The demo repository
 (`samples/demo-repo`) is set up this way.
 

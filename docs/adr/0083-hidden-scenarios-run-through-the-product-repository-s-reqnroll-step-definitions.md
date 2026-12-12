@@ -1,4 +1,4 @@
-# ADR-0082: Hidden scenarios run through the product repository's Reqnroll step definitions
+# ADR-0083: Hidden scenarios run through the product repository's Reqnroll step definitions
 
 - **Status:** Proposed
 - **Date:** 2026-12-12
