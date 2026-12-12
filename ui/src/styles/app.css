@@ -642,7 +642,6 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
   background: linear-gradient(to bottom, transparent, var(--canvas) 1.5rem);
 }
 .composer-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
-.composer-head .suggested { font-size: var(--text-sm); color: var(--muted); }
 .composer-box {
   display: flex;
   align-items: flex-end;
@@ -809,7 +808,13 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
   border-radius: var(--radius);
   background: var(--surface);
 }
-.quick-replies { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+/* The agent's proposed answer, rules or examples at the top of the side column (REQ-002 AC7, AC23);
+   the answer box stays the developer's own. */
+.suggestion { display: flex; flex-direction: column; gap: 0.625rem; min-width: 0; }
+.suggestion h2 { margin: 0; font-size: var(--text-md); }
+.suggestion .proposal { overflow-wrap: anywhere; max-height: 50vh; overflow-y: auto; }
+.suggestion-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.suggestion-hint { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .attach-icon {
   flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
