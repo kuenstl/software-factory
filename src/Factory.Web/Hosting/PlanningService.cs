@@ -1,6 +1,7 @@
 using Factory.Core.Audit;
 using Factory.Core.Configuration;
 using Factory.Core.Domain;
+using Factory.Core.Outbound;
 using Factory.Core.Planning;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +32,7 @@ public sealed record PlanView(Refinement Refinement, ImplementationPlan? Plan)
 /// <summary>
 /// Station 2 (REQ-034, ADR-0040): writes a plan from an approved refinement with two agent
 /// sessions (research, then plan), saves a person's edits, splits a task, and approves a plan
-/// once the five checks pass. The agent never gets the refinement itself, so no hidden scenario.
+/// once the five checks pass, writing its sub-issues to the tracker first (AC16, ADR-d6mj). The agent never gets the refinement itself, so no hidden scenario.
 /// </summary>
 public sealed class PlanningService(
   IDbContextFactory<FactoryDbContext> contexts,
@@ -39,6 +40,7 @@ public sealed class PlanningService(
   IAuditLog audit,
   FactoryConfigSource config,
   PlanWritings writings,
+  OutboundWriter outbound,
   TimeProvider time)
 {
   // One change at a time: a double click on "Write plan" or "Approve" waits, then finds it done.
@@ -129,6 +131,11 @@ public sealed class PlanningService(
         return plan;
       }
 
+      if (plan?.WroteToTracker == true)
+      {
+        throw new PlanRefusedException(ApprovalWrote);
+      }
+
       var ticket = await RequireTicketAsync(db, ticketKey, ct);
       writing.Step(PlanWritingStep.Research);
       var research = await agent.ResearchAsync(await PromptAsync(ticket, refinement, "research.md", ct), ct);
@@ -170,7 +177,7 @@ public sealed class PlanningService(
   public async Task<ImplementationPlan> UpdateAsync(int id, PlanEdit edit, string user, CancellationToken ct = default)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
-    var plan = await RequireDraftAsync(db, id, ct);
+    var plan = await RequireEditableAsync(db, id, ct);
     plan.Tasks = edit.Tasks.Select(PlanReview.Tidy).ToList();
     plan.Risks = edit.Risks.Trim();
     plan.Rollback = edit.Rollback.Trim();
@@ -188,7 +195,7 @@ public sealed class PlanningService(
   public async Task<ImplementationPlan> SplitAsync(int id, int index, string user, CancellationToken ct = default)
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
-    var plan = await RequireDraftAsync(db, id, ct);
+    var plan = await RequireEditableAsync(db, id, ct);
     if (index < 0 || index >= plan.Tasks.Count)
     {
       throw new KeyNotFoundException($"Plan {id} has no task {index + 1}");
@@ -231,7 +238,7 @@ public sealed class PlanningService(
     }
 
     await using var db = await contexts.CreateDbContextAsync(ct);
-    var plan = await RequireDraftAsync(db, id, ct);
+    var plan = await RequireEditableAsync(db, id, ct);
     plan.RunType = runType;
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "plan.runtype", plan.TicketKey, $"plan {plan.Id}, run type {runType}", ct);
@@ -276,11 +283,13 @@ public sealed class PlanningService(
         throw new PlanRefusedException("The plan review is not passed: " + string.Join("; ", failing.Select(c => $"{c.Number}. {c.Label}")) + ".");
       }
 
+      await WriteSubIssuesAsync(db, plan, refinement, user, ct);
       plan.State = PlanState.Approved;
       plan.ApprovedBy = user;
       plan.ApprovedAt = time.GetUtcNow();
       await db.SaveChangesAsync(ct);
-      await audit.RecordAsync(user, "plan.approve", plan.TicketKey, $"plan {plan.Id}, {plan.Tasks.Count} tasks", ct);
+      var keys = plan.SubIssues.Select(s => s.Key).ToList();
+      await audit.RecordAsync(user, "plan.approve", plan.TicketKey, $"plan {plan.Id}, {plan.Tasks.Count} tasks" + (keys.Count > 0 ? $", sub-issues {string.Join(", ", keys)}" : ""), ct);
       return plan;
     }
     finally
@@ -288,6 +297,38 @@ public sealed class PlanningService(
       _writing.Release();
     }
   }
+
+  /// <summary>What approving the plan writes to the tracker, or why nothing (REQ-034 AC16); for the plan page.</summary>
+  public async Task<SubIssuePlan> SubIssuesOfAsync(ImplementationPlan plan, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == plan.RefinementId, ct);
+    var rules = (await config.LoadAsync(ct)).RequireValid().SubIssueRules;
+    return plan.SubIssues.Count > 0 ? new SubIssuePlan(plan.SubIssues, rules.From, null) : PlanSubIssues.For(plan, refinement, rules);
+  }
+
+  // REQ-034 AC16: the list is fixed on the plan before the first write; each key is saved as it is written,
+  // so an approval that failed half-way is finished by approving again without writing twice.
+  private async Task WriteSubIssuesAsync(FactoryDbContext db, ImplementationPlan plan, Refinement refinement, string user, CancellationToken ct)
+  {
+    if (plan.SubIssues.Count == 0)
+    {
+      var rules = (await config.LoadAsync(ct)).RequireValid().SubIssueRules;
+      plan.SubIssues = PlanSubIssues.For(plan, refinement, rules).SubIssues.ToList();
+      await db.SaveChangesAsync(ct);
+    }
+
+    foreach (var index in Enumerable.Range(0, plan.SubIssues.Count).Where(i => plan.SubIssues[i].Key is null))
+    {
+      var issue = plan.SubIssues[index];
+      var created = await outbound.CreateJiraSubTaskAsync(user, plan.TicketKey, issue.Summary, issue.Description, ct);
+      // A new list, so EF Core sees the JSON column change.
+      plan.SubIssues = plan.SubIssues.Select((s, i) => i == index ? new PlanSubIssue { Summary = s.Summary, Description = s.Description, Key = created.Key } : s).ToList();
+      await db.SaveChangesAsync(CancellationToken.None);
+    }
+  }
+
+  private const string ApprovalWrote = "An approval already wrote to the tracker; approve again to finish it.";
 
   private async Task<PlanningPrompt> PromptAsync(Ticket ticket, Refinement refinement, string step, CancellationToken ct)
   {
@@ -313,6 +354,13 @@ public sealed class PlanningService(
   {
     var plan = await db.Plans.FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw new KeyNotFoundException($"Plan {id} does not exist");
     return plan.State == PlanState.Drafted ? plan : throw new PlanRefusedException("The plan is approved; it is not changed again.");
+  }
+
+  // An edit after a sub-issue was written would leave the tracker out of step (REQ-034 AC16).
+  private static async Task<ImplementationPlan> RequireEditableAsync(FactoryDbContext db, int id, CancellationToken ct)
+  {
+    var plan = await RequireDraftAsync(db, id, ct);
+    return plan.WroteToTracker ? throw new PlanRefusedException(ApprovalWrote) : plan;
   }
 
   private static async Task<Ticket> RequireTicketAsync(FactoryDbContext db, string key, CancellationToken ct) =>

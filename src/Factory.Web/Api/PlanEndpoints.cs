@@ -88,6 +88,6 @@ internal static class PlanEndpoints
     var rules = await planning.RulesOfAsync(plan, ct);
     var factory = (await config.LoadAsync(ct)).RequireValid();
     var runType = string.IsNullOrEmpty(plan.RunType) ? await planning.ChosenRunTypeAsync(plan, factory, ct) : plan.RunType;
-    return PlanDto.From(plan, rules, factory.RiskZones, runType, await planning.LatestRunOfAsync(plan.Id, ct));
+    return PlanDto.From(plan, rules, factory.RiskZones, runType, await planning.LatestRunOfAsync(plan.Id, ct), await planning.SubIssuesOfAsync(plan, ct));
   }
 }

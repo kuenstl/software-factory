@@ -750,11 +750,9 @@
   });
 
   /** What approval writes, as the approval bar says it (REQ-002 AC30). */
-  const approvalWrites = $derived.by(() => {
-    const count = refinement?.subTasks.length ?? 0;
-    const tasks = `${count} ${subTaskWord(tracker)}${count === 1 ? '' : 's'}`;
-    return newFeature ? `Creates the issue and ${tasks} in ${tracker}, one per rule` : `Creates ${tasks} in ${tracker}, one per rule`;
-  });
+  const approvalWrites = $derived(
+    `${newFeature ? `Creates the issue and the spec comment in ${tracker}` : `Writes the spec as a comment in ${tracker}`}; ${subTaskWord(tracker)}s follow when the plan is approved`
+  );
 
   /** The chat column is scrolled up from its end: a button offers to go back down (REQ-002 AC13, ADR-0077). */
   let awayFromEnd = $state(false);
@@ -1202,13 +1200,13 @@
             <Icon name="check" />
             {#if refinement.newFeature}
               <span
-                ><strong>Written to {tracker}:</strong> the new issue <IssueKey key={refinement.ticketKey} url={ticket.url} {tracker} />, the spec as a comment on it and one
-                {subTaskWord(tracker)} per rule. The hidden scenarios stay in the orchestrator.</span
+                ><strong>Written to {tracker}:</strong> the new issue <IssueKey key={refinement.ticketKey} url={ticket.url} {tracker} />, and the spec as a comment on it.
+                {subTaskWord(tracker)[0].toUpperCase() + subTaskWord(tracker).slice(1)}s follow when the plan is approved. The hidden scenarios stay in the orchestrator.</span
               >
             {:else}
               <span
-                ><strong>Written to {tracker}:</strong> the spec as a comment on <IssueKey key={refinement.ticketKey} url={ticket.url} {tracker} /> and one {subTaskWord(tracker)} per rule.
-                The hidden scenarios stay in the orchestrator.</span
+                ><strong>Written to {tracker}:</strong> the spec as a comment on <IssueKey key={refinement.ticketKey} url={ticket.url} {tracker} />.
+                {subTaskWord(tracker)[0].toUpperCase() + subTaskWord(tracker).slice(1)}s follow when the plan is approved. The hidden scenarios stay in the orchestrator.</span
               >
             {/if}
             <a class="button primary next-step" id="plan-it" href="{base()}/plan/{encodeURIComponent(refinement.ticketKey)}">Plan it</a>
@@ -1226,7 +1224,7 @@
         {/if}
 
         <!-- What still needs the user comes first, then what approval writes, then what was settled (REQ-002 AC30, ADR-0083).
-             The spec and the sub-tasks are not repeated: one sub-task per rule, so the rules stand for both and the approval bar counts them (AC9). -->
+             The spec and the sub-tasks are not repeated: one sub-task per rule, so the rules stand for both (AC9); sub-tasks are written with the plan (ADR-d6mj). -->
         {#if refinement.newFeature}
           <div class="panel form">
             <label for="feature-name">Name</label>
@@ -1466,9 +1464,6 @@
               {#if approval}
                 <span class="spinner" aria-hidden="true"></span>
                 <span class="approval-text">{approval.text}…</span>
-                {#if approval.total > 0}
-                  <progress max={approval.total} value={approval.done} aria-label="{subTaskWord(tracker)}s created">{approval.done} of {approval.total}</progress>
-                {/if}
               {:else if checkRunning}
                 <!-- The check against today's code in progress, from any page or the factory itself (REQ-002 AC35, ADR-mj3n). -->
                 <span class="spinner" aria-hidden="true"></span>

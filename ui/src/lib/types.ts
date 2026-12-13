@@ -1,3 +1,4 @@
+import type { PlanSubIssues } from './tracker.ts';
 // The JSON shapes of the factory's API, written by hand from src/Factory.Web/Api/ApiContracts.cs
 // (REQ-019) until an OpenAPI document generates them (docs/desktop-and-server.md, phase 1).
 // Names are camelCase, enums are their names. Ticket, PR and repository text is untrusted:
@@ -677,6 +678,8 @@ export interface Plan {
   runType: string;
   /** The latest run started from the plan. */
   run: RunSummary | null;
+  /** What approval writes to the tracker, or wrote (REQ-034 AC16). */
+  subIssues: PlanSubIssues;
 }
 
 /** One task; `rules` are 1-based rule numbers of the spec, `risk` comes from risk-zones.yaml. */

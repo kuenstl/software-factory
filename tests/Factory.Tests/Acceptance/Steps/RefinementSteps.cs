@@ -354,12 +354,12 @@ public sealed partial class RefinementSteps(DemoContext demo)
   [Then("the Definition of Ready holds")]
   public void ThenTheDefinitionOfReadyHolds() => Assert.All(RefinementDraft.DefinitionOfReady(_refinement!), c => Assert.True(c.Met, c.Label));
 
-  [Then(@"^Jira has a comment on (ACME-\d+) with the spec and the sub-tasks$")]
+  [Then(@"^Jira has a comment on (ACME-\d+) with the spec that says sub-tasks follow with the plan$")]
   public async Task ThenJiraHasTheComment(string key)
   {
     var comment = (await Jira.GetIssueAsync(key))!.Comments[^1].Body;
     Assert.Contains("# Spec: ACME-101", comment);
-    Assert.Contains("- ACME-109 The target is lowered at night", comment);
+    Assert.Contains(RefinementDraft.SubTasksFollow, comment);
   }
 
   [Then("the comment contains no hidden scenario")]
@@ -382,6 +382,14 @@ public sealed partial class RefinementSteps(DemoContext demo)
   {
     var issues = await Jira.ListIssuesAsync("ACME");
     Assert.Equal(count, issues.Count(i => i.ParentKey == parent && i.IssueType == "Sub-task"));
+  }
+
+  [Then("each sub-task of the draft is titled with its rule's name and what the rule requires")]
+  public void ThenEachSubTaskOfTheDraftIsTitled()
+  {
+    var titles = _refinement!.SubTasks.Select(t => t.Summary).ToList();
+    Assert.Equal(_refinement.Answers.Rules.Select(r => $"{r.Name}: {r.Requirement.TrimEnd('.')}"), titles);
+    Assert.All(titles, t => Assert.Contains(" shall ", t));
   }
 
   [Then(@"^each sub-task under (ACME-\d+) is titled with its rule's name and what the rule requires$")]
@@ -408,7 +416,8 @@ public sealed partial class RefinementSteps(DemoContext demo)
     var actions = entries.Where(e => e.Actor == user).Select(e => e.Action).ToList();
     Assert.Contains("refinement.approve", actions);
     Assert.Contains("jira.comment", actions);
-    Assert.Equal(2, actions.Count(a => a == "jira.subtask"));
+    // Sub-tasks follow with the plan (REQ-034 AC16, ADR-d6mj).
+    Assert.DoesNotContain("jira.subtask", actions);
   }
 
   [Then(@"^(ACME-\d+) waits for ""(.+)""$")]

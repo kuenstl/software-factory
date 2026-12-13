@@ -690,18 +690,35 @@ public sealed record PlanDto(
   string? ApprovedBy,
   DateTimeOffset? ApprovedAt,
   string RunType,
-  RunDto? Run)
+  RunDto? Run,
+  PlanSubIssuesDto SubIssues)
 {
   /// <param name="runType">The run type the plan starts: its own, or the one its ticket's issue type picks (ADR-0051).</param>
   /// <param name="run">The latest run started from the plan.</param>
-  public static PlanDto From(ImplementationPlan plan, IReadOnlyList<string> rules, IReadOnlyList<RiskZone> zones, string runType, Run? run) => new(
+  /// <param name="subIssues">What approval writes to the tracker, or wrote (REQ-034 AC16).</param>
+  public static PlanDto From(ImplementationPlan plan, IReadOnlyList<string> rules, IReadOnlyList<RiskZone> zones, string runType, Run? run, SubIssuePlan subIssues) => new(
     plan.Id, plan.TicketKey, plan.State, plan.Research,
     plan.Tasks.Select(t => PlanTaskDto.From(t, zones)).ToList(),
     plan.Risks, plan.Rollback, plan.OutOfScope, plan.OpenQuestions,
     PlanReview.Checks(plan, rules).Select(c => new PlanCheckDto(c.Number, c.Label, c.Met, c.Problems)).ToList(),
     plan.CreatedBy, plan.CreatedAt, plan.ApprovedBy, plan.ApprovedAt,
-    runType, run is null ? null : RunDto.From(run));
+    runType, run is null ? null : RunDto.From(run), PlanSubIssuesDto.Of(subIssues));
 }
+
+/// <summary>
+/// The sub-issues a plan's approval writes, or wrote, under its ticket (REQ-034 AC16, ADR-d6mj).
+/// </summary>
+/// <param name="From"><c>plan-tasks</c>, <c>rules</c> or <c>none</c>, as <c>sub-issues.yaml</c> spells it.</param>
+/// <param name="Items">In order; each with its key once written.</param>
+/// <param name="Reason">Why approval writes none; <c>null</c> when it writes some.</param>
+public sealed record PlanSubIssuesDto(string From, IReadOnlyList<PlanSubIssueDto> Items, string? Reason)
+{
+  public static PlanSubIssuesDto Of(SubIssuePlan plan) =>
+    new(SubIssuesConfig.Spelling(plan.From), plan.SubIssues.Select(s => new PlanSubIssueDto(s.Summary, s.Key)).ToList(), plan.Reason);
+}
+
+/// <summary>One sub-issue of a plan: its title and, once written, its key in the tracker.</summary>
+public sealed record PlanSubIssueDto(string Summary, string? Key);
 
 /// <summary>One task; <see cref="Risk"/> is computed from <c>risk-zones.yaml</c>, not stored.</summary>
 /// <param name="RiskFile">The file that sets the risk tier; <c>null</c> when no file is in a risk zone (REQ-034 AC13).</param>

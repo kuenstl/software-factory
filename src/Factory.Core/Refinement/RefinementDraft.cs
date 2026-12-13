@@ -34,6 +34,9 @@ public static class RefinementDraft
     refinement.State = RefinementState.Drafted;
   }
 
+  /// <summary>The comment's line about sub-tasks (REQ-002 AC10): they follow with the plan.</summary>
+  public const string SubTasksFollow = "Sub-tasks follow when the plan is approved.";
+
   /// <summary>The longest sub-task title; Jira allows 255 characters, a title should read at a glance.</summary>
   public const int MaxSubTaskSummary = 150;
 
@@ -46,13 +49,22 @@ public static class RefinementDraft
     var name = rule.Name.Trim();
     var requirement = rule.Requirement.Trim().TrimEnd('.');
     var text = requirement.Length == 0 ? name : name.Length == 0 ? requirement : $"{name}: {requirement}";
+    return ShortSummary(text, name.Length);
+  }
+
+  /// <summary>
+  /// A sub-task title of at most <see cref="MaxSubTaskSummary"/> characters: the text, or the text shortened at a word
+  /// after its first <paramref name="keep"/> characters, with "…".
+  /// </summary>
+  public static string ShortSummary(string text, int keep = 0)
+  {
     if (text.Length <= MaxSubTaskSummary)
     {
       return text;
     }
 
     var cut = text.LastIndexOf(' ', MaxSubTaskSummary - 1);
-    return text[..(cut > name.Length ? cut : MaxSubTaskSummary - 1)].TrimEnd(' ', ',', ';', ':') + "…";
+    return text[..(cut > keep ? cut : MaxSubTaskSummary - 1)].TrimEnd(' ', ',', ';', ':') + "…";
   }
 
   /// <summary>The last example of a rule with two or more is hidden by default (REQ-038 AC4).</summary>
@@ -298,10 +310,11 @@ public static class RefinementDraft
   }
 
   /// <summary>
-  /// The comment written to the ticket on approval: the spec, the visible feature files and the sub-tasks, never a
-  /// hidden scenario. Feature files are Jira <c>{code}</c> blocks, or Markdown fences on GitHub (REQ-039).
+  /// The comment written to the ticket on approval: the spec and the visible feature files, never a hidden scenario.
+  /// Feature files are Jira <c>{code}</c> blocks, or Markdown fences on GitHub (REQ-039). Sub-tasks follow when the
+  /// plan is approved (REQ-034 AC16, ADR-d6mj), so the comment lists none.
   /// </summary>
-  public static string JiraComment(Domain.Refinement refinement, IReadOnlyList<string> subTaskKeys, string approvedBy, bool markdown = false)
+  public static string JiraComment(Domain.Refinement refinement, string approvedBy, bool markdown = false)
   {
     var (open, close) = markdown ? ("```gherkin", "```") : ("{code}", "{code}");
     var lines = new List<string> { $"Spec approved by {approvedBy} in the Software Factory.", "", refinement.Spec.TrimEnd(), "" };
@@ -310,8 +323,7 @@ public static class RefinementDraft
       lines.AddRange([$"{BundleFeatures}/{feature.FileName}:", open, feature.Content.TrimEnd(), close, ""]);
     }
 
-    lines.Add("Sub-tasks:");
-    lines.AddRange(refinement.SubTasks.Select((t, i) => $"- {(i < subTaskKeys.Count ? subTaskKeys[i] + " " : "")}{t.Summary}"));
+    lines.Add(SubTasksFollow);
     lines.Add("");
     lines.Add($"Hidden acceptance scenarios: {refinement.HiddenScenarios.Count}, kept in the orchestrator.");
     return string.Join('\n', lines);

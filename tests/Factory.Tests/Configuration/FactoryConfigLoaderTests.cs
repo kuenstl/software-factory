@@ -442,6 +442,8 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   [InlineData("budgets.yaml", "  maxParallelRuns: 2\n", "", "night.maxParallelRuns is missing")]
   [InlineData("risk-zones.yaml", "- paths: [\"tests/**\", \"docs/**\", \"**/*.md\"]", "- paths: []", "zone 5: paths must list at least one glob")]
   [InlineData("risk-zones.yaml", "autoPost: []", "autoPost: [urgent]", "autoPost: \"urgent\" must be high, medium or low")]
+  [InlineData("sub-issues.yaml", "from: plan-tasks", "from: tasks", "from: \"tasks\" must be plan-tasks, rules or none")]
+  [InlineData("sub-issues.yaml", "minTasks: 2", "minTasks: 0", "minTasks must be positive, not 0")]
   public async Task LoadAsync_WhenAValueIsMissingOrWrong_ShouldReportIt(string file, string oldText, string newText, string message)
   {
     _copy.Replace(file, oldText, newText);
@@ -467,5 +469,24 @@ public sealed class FactoryConfigLoaderTests : IDisposable
     _copy.Replace("risk-zones.yaml", "autoPost: []", "autoPost: [High]");
 
     Assert.Equal([ZoneTier.High], (await _copy.LoadAsync()).RequireValid().AutoPost);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenThereIsNoSubIssuesFile_ShouldWriteOnePerTaskForTwoTasksOrMore()
+  {
+    // REQ-010 AC11 (ADR-d6mj): the file is optional.
+    File.Delete(_copy.PathOf("sub-issues.yaml"));
+
+    Assert.Equal(new SubIssuesConfig(SubIssueSource.PlanTasks, 2), (await _copy.LoadAsync()).RequireValid().SubIssueRules);
+  }
+
+  [Theory]
+  [InlineData("rules", SubIssueSource.Rules)]
+  [InlineData("none", SubIssueSource.None)]
+  public async Task LoadAsync_WhenSubIssuesNameASourceAndMinTasks_ShouldReadThem(string from, SubIssueSource source)
+  {
+    _copy.Write("sub-issues.yaml", $"from: {from}\nminTasks: 3\n");
+
+    Assert.Equal(new SubIssuesConfig(source, 3), (await _copy.LoadAsync()).RequireValid().SubIssueRules);
   }
 }

@@ -143,8 +143,11 @@ public sealed partial class RefinementSteps
     Assert.Equal(("Story", summary, null), (story.IssueType, story.Summary, story.ParentKey));
     Assert.Contains(_refinement!.Answers.Idea, story.Description);
     Assert.Contains("Why: " + _refinement.Answers.Why, story.Description);
-    Assert.Equal(_issuesBefore + 2, issues.Count); // the story and its one sub-task
+    Assert.Equal(_issuesBefore + 1, issues.Count); // the story; sub-tasks follow with the plan (ADR-d6mj)
   }
+
+  [Then("the new Story has the spec comment and no sub-task")]
+  public Task ThenTheNewStoryHasTheSpecAndNoSubTask() => ThenTheNewStoryHasTheSpec(0);
 
   [Then("the new Story has the spec comment and {int} sub-task(s)")]
   public async Task ThenTheNewStoryHasTheSpec(int subTasks)

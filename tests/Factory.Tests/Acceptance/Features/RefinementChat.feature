@@ -2,7 +2,8 @@
 Feature: Refinement chat
   The agent grills the developer about a ticket step by step, then drafts a
   spec, visible and hidden scenarios and sub-tasks. On approval the spec
-  goes to Jira; the hidden scenarios stay in the orchestrator.
+  goes to Jira; the hidden scenarios stay in the orchestrator. Sub-tasks are
+  written when the plan is approved (REQ-034, ADR-d6mj).
 
   Scenario: The agent asks before it drafts
     Given the factory runs in demo mode
@@ -19,10 +20,10 @@ Feature: Refinement chat
     When I check the draft against today's code
     Then the Definition of Ready holds
     When I approve the draft
-    Then Jira has a comment on ACME-101 with the spec and the sub-tasks
+    Then Jira has a comment on ACME-101 with the spec that says sub-tasks follow with the plan
     And the comment contains no hidden scenario
-    And Jira has 2 sub-tasks under ACME-101
-    And each sub-task under ACME-101 is titled with its rule's name and what the rule requires
+    And Jira has 0 sub-tasks under ACME-101
+    And each sub-task of the draft is titled with its rule's name and what the rule requires
     And the hidden scenarios are stored with the refinement
     And the audit log records the approval and the Jira writes by "demo.developer"
     And ACME-101 waits for "Write plan"

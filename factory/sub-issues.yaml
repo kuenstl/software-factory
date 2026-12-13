@@ -1,0 +1,4 @@
+# Sub-issues a plan's approval writes to the issue tracker (REQ-034 AC16, ADR-d6mj).
+# Jira calls them sub-tasks, GitHub sub-issues. Optional: without this file the values below apply.
+from: plan-tasks   # plan-tasks: one per task of the plan; rules: one per rule of the spec; none: no sub-issues
+minTasks: 2        # a plan with fewer tasks gets none: a small change needs no sub-issues

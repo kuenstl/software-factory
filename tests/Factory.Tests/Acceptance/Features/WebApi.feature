@@ -16,7 +16,7 @@ Feature: Web API
     And the client checks the draft against today's code through the API
     And the client approves the draft through the API
     Then the refinement of ACME-101 is "Approved" by "demo.developer"
-    And Jira has 2 sub-tasks under ACME-101
+    And Jira has 0 sub-tasks under ACME-101
 
   Scenario: A write without the request header is refused
     Given the factory runs in demo mode

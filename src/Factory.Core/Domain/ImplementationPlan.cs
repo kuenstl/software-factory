@@ -55,6 +55,16 @@ public class ImplementationPlan
   /// <summary>Questions the plan cannot answer; they lead back to refinement (REQ-034 AC7).</summary>
   public List<string> OpenQuestions { get; set; } = [];
 
+  /// <summary>
+  /// The sub-issues approval writes under the ticket (REQ-034 AC16, ADR-d6mj), fixed before the first
+  /// write; each has its key once written, so a retried approval writes nothing twice. Empty until
+  /// approval, and for a plan that gets none.
+  /// </summary>
+  public List<PlanSubIssue> SubIssues { get; set; } = [];
+
+  /// <summary>Whether an approval already wrote a sub-issue: the plan can no longer be edited.</summary>
+  public bool WroteToTracker => SubIssues.Any(s => s.Key is not null);
+
   public string CreatedBy { get; set; } = "";
 
   public DateTimeOffset CreatedAt { get; set; }
@@ -62,6 +72,17 @@ public class ImplementationPlan
   public string? ApprovedBy { get; set; }
 
   public DateTimeOffset? ApprovedAt { get; set; }
+}
+
+/// <summary>A tracker sub-issue (Jira sub-task, GitHub sub-issue) a plan's approval writes (REQ-034 AC16).</summary>
+public class PlanSubIssue
+{
+  public string Summary { get; set; } = "";
+
+  public string Description { get; set; } = "";
+
+  /// <summary>The tracker's key once written, e.g. <c>ACME-110</c> or <c>#12</c>.</summary>
+  public string? Key { get; set; }
 }
 
 /// <summary>One task of a plan: small enough for one context window and one commit.</summary>
