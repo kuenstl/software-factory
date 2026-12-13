@@ -241,6 +241,21 @@ public sealed partial class RefinementSteps(DemoContext demo)
   [When("I check the draft against today's code")]
   public async Task WhenICheckAgainstTodaysCode() => _refinement = await Service.CheckScenariosAsync(_refinement!.Id, User);
 
+  private IReadOnlyList<Task> _started = [];
+
+  // REQ-002 AC35, ADR-mj3n: one pass of the automatic check, waiting for the checks it started.
+  [When("the factory looks for drafts to check")]
+  public async Task WhenTheFactoryLooksForDraftsToCheck()
+  {
+    var automatic = demo.RequireApp().Services.GetRequiredService<AutomaticScenarioChecks>();
+    _started = await automatic.ScanAsync();
+    await Task.WhenAll(_started);
+    _refinement = await Service.FindByIdAsync(_refinement!.Id);
+  }
+
+  [Then("the factory starts no check")]
+  public void ThenTheFactoryStartsNoCheck() => Assert.Empty(_started);
+
   [When("I show the hidden example of the first rule")]
   public async Task WhenIShowTheHiddenExampleOfTheFirstRule() =>
     _refinement = await Service.SetHiddenAsync(_refinement!.Id, 0, _refinement.Answers.Rules[0].Hidden[0], hidden: false);

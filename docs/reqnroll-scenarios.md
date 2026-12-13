@@ -108,6 +108,11 @@ commit, "Acceptance scenarios for <key>", with the visible and hidden feature fi
 `<project>/Features/<key>/`, the steps and, the first time, the generated project. Once merged
 they are your repository's own; add the project to your solution if your test command should run it.
 
+In real mode the factory starts the check itself once the draft has been quiet for
+`Factory:Scenarios:AutoCheckQuietSeconds` (20 by default), once per version of the hidden
+scenarios; the draft shows its step, the elapsed time and Cancel. Set `Factory:Scenarios:AutoCheck`
+to `false` to keep the button only, or to `true` to have it in demo mode as well (ADR-mj3n).
+
 Writing steps yourself still works, and the draft lists what to do for a step the writer could not
 write: commit the step and a stub of the API it calls to the base branch, then check again.
 

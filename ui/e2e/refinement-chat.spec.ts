@@ -364,6 +364,37 @@ test('ApprovalBar_WhenTheCheckAgainstTodaysCodeIsDue_ShouldOfferItBesideApprove'
   await expect(page.locator('#ready')).not.toContainText("The hidden scenarios are checked against today's code");
 });
 
+test('ApprovalBar_WhenACheckRuns_ShouldShowItsStepElapsedTimeAndCancel', async ({ page }) => {
+  // REQ-002 AC35, ADR-mj3n: a check the factory started on its own, as the page reads it while it runs.
+  await draftThroughTheApi(page);
+  await changeTheView(page, (view) => {
+    view.refinement.checking = { step: 'Scenarios', startedAt: new Date(Date.now() - 65_000).toISOString(), startedBy: 'factory', automatic: true, commit: '0123456789abcdef' };
+    withoutACheck(view);
+  });
+  await page.goto('/refinement/ACME-107');
+  const bar = page.locator('#approval-bar');
+  await expect(bar.locator('#check-step')).toHaveText('Step 2 of 2: Running the hidden scenarios on 0123456789… · started by the factory');
+  await expect(bar.locator('#check-elapsed')).toContainText('1 min');
+  await expect(bar.locator('#cancel-check')).toBeVisible();
+  await expect(bar.locator('#check-scenarios-bar')).toHaveCount(0);
+  await expect(page.locator('#approval-summary')).toContainText("Checking against today's code…");
+  await expect(bar.locator('#approve')).toBeDisabled();
+  await expect(bar.locator('#save')).toBeEnabled();
+  await expect(page.locator('#check-scenarios')).toBeDisabled();
+});
+
+test('ScenarioCheck_WhenTheLastCheckFailed_ShouldSayWhyAndOfferCheckAgain', async ({ page }) => {
+  // REQ-002 AC35: an automatic check nobody pressed for still says why it stopped.
+  await draftThroughTheApi(page);
+  await changeTheView(page, (view) => {
+    view.refinement.checkFailure = 'The check stopped with an error; the backend log has the details. Check again to retry.';
+    withoutACheck(view);
+  });
+  await page.goto('/refinement/ACME-107');
+  await expect(page.locator('#check-failure')).toContainText('The last check stopped: The check stopped with an error');
+  await expect(page.locator('#check-scenarios-bar')).toHaveText('Check again');
+});
+
 test('ScenarioCheck_WhenAStepHasNoBinding_ShouldNameTheStepAndSayWhatToDo', async ({ page }) => {
   // REQ-002 AC22, ADR-0081: the demo's bindings know every step, so the stored check is changed on its way to the page.
   await draftThroughTheApi(page);
@@ -453,6 +484,15 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', a
  * the live feed) is aborted by the reload that follows; its response is gone then and it is left alone, since
  * only the reloaded page's own request needs the changed view.
  */
+/** The draft as it is before any check of its current hidden scenarios is stored (REQ-002 AC22, ADR-k99k). */
+function withoutACheck(view: RefinementViewJson) {
+  view.refinement.scenarioCheck = null;
+  view.refinement.definitionOfReady = [
+    ...view.refinement.definitionOfReady.filter((c: { label: string }) => !c.label.includes("today's code") && !c.label.includes('binding')),
+    { label: "The hidden scenarios are checked against today's code", met: false }
+  ];
+}
+
 async function changeTheView(page: Page, change: (view: RefinementViewJson) => void) {
   await page.route('**/api/refinements/ACME-107', async (route) => {
     let response: APIResponse;

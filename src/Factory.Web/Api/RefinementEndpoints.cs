@@ -1,6 +1,8 @@
+using Factory.Core;
 using Factory.Core.Domain;
 using Factory.Core.Ports;
 using Factory.Web.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Api;
 
@@ -24,9 +26,29 @@ internal static class RefinementEndpoints
     return await next(context);
   }
 
+  /// <summary>
+  /// Adds the check against today's code in progress and the last failure to every refinement an endpoint returns
+  /// (REQ-002 AC35, ADR-mj3n): they live in <see cref="ScenarioCheckRuns"/>, not in the refinement.
+  /// </summary>
+  private static async ValueTask<object?> WithCheck(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+  {
+    var result = await next(context);
+    var services = context.HttpContext.RequestServices;
+    var runs = services.GetRequiredService<ScenarioCheckRuns>();
+    var options = services.GetRequiredService<IOptions<FactoryOptions>>().Value;
+    var auto = options.Scenarios.AutoCheckIn(options.Mode);
+    RefinementDto With(RefinementDto r) => r with { Checking = ScenarioCheckRunDto.From(runs.Of(r.Id)), CheckFailure = runs.FailureOf(r.Id), AutoCheck = auto };
+    return result switch
+    {
+      RefinementDto r => With(r),
+      RefinementViewDto { Refinement: { } r } view => view with { Refinement = With(r) },
+      _ => result,
+    };
+  }
+
   public static void MapRefinementEndpoints(this RouteGroupBuilder api)
   {
-    var group = api.MapGroup("/refinements").AddEndpointFilter(FollowActivity);
+    var group = api.MapGroup("/refinements").AddEndpointFilter(FollowActivity).AddEndpointFilter(WithCheck);
 
     // REQ-002 AC29 (ADR-0082): what the agent is doing for the write request that named this key.
     // Before "/{key}" for readability; its two segments would not match it anyway.
@@ -89,12 +111,16 @@ internal static class RefinementEndpoints
     group.MapPost("/{id:int}/send-back", async (int id, SendBackRequest request, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.SendBackAsync(id, request.Reason ?? "", FactoryApi.UserOf(context), ct)));
 
-    group.MapPost("/{id:int}/scenario-check", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
-      RefinementDto.From(await refinements.CheckScenariosAsync(id, FactoryApi.UserOf(context), ct)));
+    // The check runs to its end when the page closes (REQ-002 AC35, ADR-mj3n): only Cancel, a newer draft or the backend stopping ends it early.
+    group.MapPost("/{id:int}/scenario-check", async (int id, HttpContext context, RefinementService refinements, IHostApplicationLifetime lifetime) =>
+      RefinementDto.From(await refinements.CheckScenariosAsync(id, FactoryApi.UserOf(context), lifetime.ApplicationStopping)));
+
+    group.MapPost("/{id:int}/scenario-check/cancel", (int id, ScenarioCheckRuns runs) =>
+      runs.Cancel(id) ? Results.NoContent() : Results.Problem("No check of this draft is running.", statusCode: StatusCodes.Status409Conflict));
 
     // Write again (REQ-qj87 AC3): the step writer runs afresh, then the check against today's code.
-    group.MapPost("/{id:int}/steps/rewrite", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
-      RefinementDto.From(await refinements.CheckScenariosAsync(id, FactoryApi.UserOf(context), ct, writeStepsAgain: true)));
+    group.MapPost("/{id:int}/steps/rewrite", async (int id, HttpContext context, RefinementService refinements, IHostApplicationLifetime lifetime) =>
+      RefinementDto.From(await refinements.CheckScenariosAsync(id, FactoryApi.UserOf(context), lifetime.ApplicationStopping, writeStepsAgain: true)));
 
     group.MapPost("/{id:int}/restart", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.RestartAsync(id, FactoryApi.UserOf(context), ct)));

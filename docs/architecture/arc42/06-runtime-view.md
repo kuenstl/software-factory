@@ -2,7 +2,7 @@
 
 ## Refinement (REQ-002, ADR-0012, ADR-0044)
 
-1. The developer opens a ticket; `RefinementConversation` walks the steps idea, why, rules, examples per rule (ADR-0048: no plan step; the Plan station finds the files). Each rule is a name and an EARS sentence (`EarsRequirement`, REQ-038, ADR-0052). A draft sent back with a reason returns to the rules step (ADR-0049). On request the draft's hidden scenarios run on a clean checkout of the mirror's head; a draft that would change nothing is not approved (ADR-0050).
+1. The developer opens a ticket; `RefinementConversation` walks the steps idea, why, rules, examples per rule (ADR-0048: no plan step; the Plan station finds the files). Each rule is a name and an EARS sentence (`EarsRequirement`, REQ-038, ADR-0052). A draft sent back with a reason returns to the rules step (ADR-0049). On request, or in real mode on its own, the draft's hidden scenarios run on a clean checkout of the mirror's head; a draft that would change nothing is not approved (ADR-0050, ADR-mj3n, see below).
 2. For each step `IRefinementAgent` may first grill: a round of numbered questions with recommended answers, at most 3 rounds per step; a question that is a real trade-off may also offer up to two alternatives with their consequences (ADR-k2d5). The developer answers them line by line ("yes" accepts) or moves on, which leaves them as open questions.
 3. Then the agent proposes the step's answer; the developer confirms or edits it. The draft is built only from confirmed answers and lists the decisions and open questions; every open question must be answered before approval.
 4. Approval checks the Definition of Ready, then `OutboundWriter` creates one Jira sub-task per rule and one comment with the spec. The comment carries the visible feature files; the hidden ones stay in the refinement (ADR-0052).
@@ -40,6 +40,13 @@ tools, drops the token, runs the tests and returns the patch as artifacts.
 2. `PlanningService.WriteAsync` begins a write in `PlanWritings` (waiting), takes the one-write-at-a-time lock, then reports each step (research, plan) before it starts that agent session. Every step announces the `plans` area on the `ChangeFeed`, so every open plan page reads `GET /api/plans/{key}` again, which carries the step and when it started.
 3. `POST /api/plans/{key}/write/cancel` cancels the write's token: the agent session stops, nothing is saved, the audit log records `plan.cancel`, and the write request ends with a 409 that says so.
 4. When the agent fails, `PlanWritings` keeps the reason for the plan page until the next write. A restart of the backend forgets the write; no plan was saved yet.
+
+## Checking a draft against today's code (REQ-002 AC22, AC35, ADR-0050, ADR-mj3n)
+
+1. **Check against today's code** sends `POST /api/refinements/{id}/scenario-check` (or `/steps/rewrite`). As for a plan write, the endpoint passes the backend's stopping token: closing the page does not stop the check.
+2. `RefinementService.CheckScenariosAsync` begins a check in `ScenarioCheckRuns` (waiting; a second check of the same draft is refused), takes the one-check-at-a-time turn, refreshes the mirror and lets the step writer write the missing steps (step 1 of 2), then runs the hidden scenarios on the commit (step 2 of 2). Each step announces `refinements`; every API answer with a refinement carries the check in progress and the last failure (an endpoint filter in `RefinementEndpoints`).
+3. `POST /api/refinements/{id}/scenario-check/cancel`, sending the draft back, starting over and discarding cancel the check's token; nothing is stored. A failure is kept for the draft until the next check.
+4. In real mode `AutomaticScenarioChecks` follows the change feed: once `refinements` has been quiet for `Factory:Scenarios:AutoCheckQuietSeconds`, it starts a check, as `factory`, of every draft with hidden scenarios and no current check, once per version of its hidden scenarios, and cancels a running check of older ones.
 
 ## Startup
 

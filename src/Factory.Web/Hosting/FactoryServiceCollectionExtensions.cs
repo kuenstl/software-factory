@@ -55,6 +55,10 @@ public static partial class FactoryServiceCollectionExtensions
     // No outbound write may carry one of the factory's own tokens (ADR-0018); each mode adds the names it uses.
     services.AddSingleton<SecretLeakCheck>();
     services.AddSingleton<RefinementService>();
+    // The checks against today's code in progress, and the factory starting them on its own (REQ-002 AC35, ADR-mj3n).
+    services.AddSingleton<ScenarioCheckRuns>();
+    services.AddSingleton<AutomaticScenarioChecks>();
+    services.AddHostedService(sp => sp.GetRequiredService<AutomaticScenarioChecks>());
     services.AddSingleton<PlanningService>();
     services.AddSingleton<PlanWritings>();
     services.AddSingleton<RunProgress>();

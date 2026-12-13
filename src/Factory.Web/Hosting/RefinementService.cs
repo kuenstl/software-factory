@@ -49,8 +49,13 @@ public sealed class RefinementService(
   ILogger<RefinementService> logger,
   IGitHubIssues? github = null,
   AgentActivities? activities = null,
-  WorkflowTransitions? workflow = null)
+  WorkflowTransitions? workflow = null,
+  ScenarioCheckRuns? checks = null)
 {
+  /// <summary>The checks against today's code in progress (REQ-002 AC35).</summary>
+  private readonly ScenarioCheckRuns _checks = checks ?? new ScenarioCheckRuns(new ChangeFeed(), time);
+
+
   /// <summary>The latest refinement of a ticket, or <c>null</c>.</summary>
   public async Task<Refinement?> FindAsync(string ticketKey, CancellationToken ct = default)
   {
@@ -496,6 +501,8 @@ public sealed class RefinementService(
     await ResearchAsync(refinement, ticket, ct);
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     await db.SaveChangesAsync(ct);
+    // AC35: a check of the draft that was sent back would store nothing.
+    _checks.Cancel(refinement.Id);
     await audit.RecordAsync(user, "refinement.send-back", Subject(refinement), $"refinement {refinement.Id}: {reason.Trim()}", ct);
     return refinement;
   }
@@ -504,9 +511,11 @@ public sealed class RefinementService(
   /// Runs the draft's hidden scenarios on a clean checkout of the mirror's head and stores the outcomes
   /// (REQ-002 AC22, ADR-0050). Takes as long as a <c>dotnet test</c> of the repository. First the step writer writes
   /// the step definitions they still need, unless some were written for the current hidden scenarios, or always with
-  /// <paramref name="writeStepsAgain"/> (REQ-qj87 AC1, ADR-phw6).
+  /// <paramref name="writeStepsAgain"/> (REQ-qj87 AC1, ADR-phw6). Its step is reported to <see cref="ScenarioCheckRuns"/>,
+  /// which can cancel it; a cancelled check stores nothing, and a second check of the same draft is refused (AC35, ADR-mj3n).
   /// </summary>
-  public async Task<Refinement> CheckScenariosAsync(int id, string user, CancellationToken ct = default, bool writeStepsAgain = false)
+  /// <param name="automatic">The factory started the check on its own (AC35).</param>
+  public async Task<Refinement> CheckScenariosAsync(int id, string user, CancellationToken ct = default, bool writeStepsAgain = false, bool automatic = false)
   {
     Refinement draft;
     await using (var db = await contexts.CreateDbContextAsync(ct))
@@ -518,10 +527,40 @@ public sealed class RefinementService(
       }
     }
 
+    using var run = _checks.TryBegin(id, user, automatic, ScenarioChecks.Hash(draft.HiddenScenarios), ct)
+      ?? throw new RefinementRefusedException("The hidden scenarios are already being checked; the draft shows the result when the check ends.");
+    try
+    {
+      return await CheckAsync(draft, user, writeStepsAgain, run);
+    }
+    catch (OperationCanceledException) when (run.Cancelled && !ct.IsCancellationRequested)
+    {
+      throw new RefinementRefusedException("The check was cancelled; nothing was stored.");
+    }
+    catch (RefinementRefusedException e)
+    {
+      run.Fail(e.Message);
+      throw;
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      logger.LogError(e, "The check against today's code of refinement {Id} failed", id);
+      run.Fail("The check stopped with an error; the backend log has the details. Check again to retry.");
+      throw;
+    }
+  }
+
+  private async Task<Refinement> CheckAsync(Refinement draft, string user, bool writeStepsAgain, ScenarioCheckRuns.Run run)
+  {
+    var ct = run.Token;
+    var id = draft.Id;
     var hidden = draft.HiddenScenarios;
+    await run.WaitTurnAsync();
+    run.Step(ScenarioCheckStep.Steps);
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
     var written = !writeStepsAgain && AcceptanceSuites.Current(draft) is { } stored ? stored : await WriteStepsAsync(draft, source.Path, ct);
     draft.AcceptanceSteps = written;
+    run.Step(ScenarioCheckStep.Scenarios, source.Commit);
     var directory = Path.Combine(Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath), "scenario-checks", $"refinement-{id}");
     if (Directory.Exists(directory))
     {
@@ -529,9 +568,15 @@ public sealed class RefinementService(
     }
 
     var outcomes = await baseline.RunAsync(source.Path, source.Commit, AcceptanceSuites.For(draft), directory, ct);
+    ct.ThrowIfCancellationRequested();
 
     await using var save = await contexts.CreateDbContextAsync(ct);
     var refinement = await RequireAsync(save, id, ct);
+    if (refinement.State != RefinementState.Drafted)
+    {
+      throw new RefinementRefusedException("The draft was sent back during the check; nothing was stored.");
+    }
+
     if (ScenarioChecks.Hash(refinement.HiddenScenarios) != ScenarioChecks.Hash(hidden))
     {
       throw new RefinementRefusedException("The draft changed during the check; check again.");
@@ -632,6 +677,7 @@ public sealed class RefinementService(
 
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     await db.SaveChangesAsync(ct);
+    _checks.Cancel(refinement.Id);
     await audit.RecordAsync(user, "refinement.restart", Subject(refinement), $"refinement {refinement.Id}", ct);
     return refinement;
   }
@@ -657,6 +703,7 @@ public sealed class RefinementService(
     db.Refinements.Remove(refinement);
     await db.SaveChangesAsync(ct);
     var detail = refinement.NewFeature ? $"refinement {refinement.Id}: {refinement.FeatureLabel}" : $"refinement {refinement.Id}";
+    _checks.Cancel(id);
     await audit.RecordAsync(user, "refinement.discard", Subject(refinement), detail, ct);
   }
 
