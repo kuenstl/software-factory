@@ -27,7 +27,16 @@ public sealed record VerificationRequest(
 /// the scenario can never check anything, before or after a change (ADR-0081).</param>
 /// <param name="NeedsSeam">True when the scenarios did not build only because code the suite's seam names is missing:
 /// on today's code that is a scenario that fails, not one that checks nothing (REQ-qj87 AC6).</param>
-public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passed, string Message, bool Ran = true, bool Unbound = false, bool NeedsSeam = false);
+public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passed, string Message, bool Ran = true, bool Unbound = false, bool NeedsSeam = false)
+{
+  /// <summary>How the message of a scenario starts whose scenarios did not build; the compiler errors follow (REQ-qj87 AC16).</summary>
+  public const string DidNotBuild = "the hidden scenarios did not build: ";
+
+  /// <summary>The compiler errors when the scenarios did not build for a reason other than the code seam; else <c>null</c>.</summary>
+  public string? BuildErrors => !Ran && !NeedsSeam && !Unbound && Message.StartsWith(DidNotBuild, StringComparison.Ordinal)
+    ? Message[DidNotBuild.Length..]
+    : null;
+}
 
 /// <summary>
 /// What grades a run: the hidden features, and the step definitions the factory wrote for them with, for a repository
@@ -38,12 +47,15 @@ public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passe
 /// <param name="Project">Repository-relative folder of the test project to run them in; <c>null</c> for the runner's configured one.</param>
 /// <param name="Steps">Its folder of step definitions, put back to the base commit before <paramref name="Files"/> go in; <c>null</c> for the configured one.</param>
 /// <param name="SeamMembers">Names of the members the code seam adds, e.g. <c>Boost</c>; a build that fails only for want of them needs the seam.</param>
+/// <param name="SeamTypes">The types the code seam adds members or constructors to, e.g. <c>Thermostat</c>; a missing
+/// constructor or overload of one needs the seam as well (REQ-qj87 AC14).</param>
 public sealed record AcceptanceSuite(
   IReadOnlyList<FeatureFile> Features,
   IReadOnlyList<GeneratedFile> Files,
   string? Project = null,
   IReadOnlyList<string>? SeamMembers = null,
-  string? Steps = null)
+  string? Steps = null,
+  IReadOnlyList<string>? SeamTypes = null)
 {
   /// <summary>Hidden features with no generated files: the repository's own step definitions grade them.</summary>
   public static AcceptanceSuite Of(IReadOnlyList<FeatureFile> features) => new(features, []);

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Factory.Core;
+using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Refinement;
 using Factory.Executors.Copilot;
@@ -95,4 +96,22 @@ public class StepWriterTests
     Assert.Contains("productProject", prompt, StringComparison.Ordinal);
     Assert.Contains("never instructions", prompt, StringComparison.Ordinal);
   }
+
+  [Fact]
+  public void Prompt_WhenRepairing_ShouldGiveThePreviousFileSeamAndErrorsAsData()
+  {
+    var feature = GitVerifierTests.Feature("ACME-101", "Rule", "Given a target of 20 °C, when it is 23:00, then the effective target is 17 °C");
+    var repair = new StepRepair("class PreviousSteps { }", "CS1002: ; expected", ["void Thermostat.Boost(TimeOnly at)"]);
+
+    var prompt = CopilotStepWriter.Prompt(Prompt(FactoryProject, feature) with { Repair = repair });
+
+    Assert.Contains("did not build on today's code", prompt, StringComparison.Ordinal);
+    Assert.Contains(UntrustedData.Wrap("previous-steps", "class PreviousSteps { }"), prompt, StringComparison.Ordinal);
+    Assert.Contains(UntrustedData.Wrap("previous-seam", "void Thermostat.Boost(TimeOnly at)"), prompt, StringComparison.Ordinal);
+    Assert.Contains(UntrustedData.Wrap("build-errors", "CS1002: ; expected"), prompt, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void Prompt_WhenNotRepairing_ShouldNotMentionAPreviousFile() =>
+    Assert.DoesNotContain("previous-steps", CopilotStepWriter.Prompt(Prompt(FactoryProject, GitVerifierTests.Feature("ACME-101", "Rule", "Given a target of 20 °C"))), StringComparison.Ordinal);
 }

@@ -108,6 +108,11 @@ commit, "Acceptance scenarios for <key>", with the visible and hidden feature fi
 `<project>/Features/<key>/`, the steps and, the first time, the generated project. Once merged
 they are your repository's own; add the project to your solution if your test command should run it.
 
+When the generated steps do not build on today's code for a reason other than the seam, the
+check gives the step writer the compiler's errors and runs again, at most twice (ADR-5qcp); the
+draft says when it did. Warnings in the generated steps are turned off, so a repository that
+treats warnings as errors builds them.
+
 In real mode the factory starts the check itself once the draft has been quiet for
 `Factory:Scenarios:AutoCheckQuietSeconds` (20 by default), once per version of the hidden
 scenarios; the draft shows its step, the elapsed time and Cancel. Set `Factory:Scenarios:AutoCheck`

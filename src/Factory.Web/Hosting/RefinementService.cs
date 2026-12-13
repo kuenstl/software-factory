@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Factory.Connectors.Documents;
 using Factory.Core;
 using Factory.Core.Audit;
@@ -33,7 +34,7 @@ public sealed record AttachedFile(string Name, string? Content, byte[]? Data);
 /// <param name="jira">Read only, for context; writes go through <paramref name="outbound"/>.</param>
 /// <param name="github">GitHub issues for context; <c>null</c> when GitHub is not configured.</param>
 /// <param name="activities">Where each agent step is reported for the chat to show (REQ-002 AC29); <c>null</c> reports nothing.</param>
-public sealed class RefinementService(
+public sealed partial class RefinementService(
   IDbContextFactory<FactoryDbContext> contexts,
   IRefinementAgent agent,
   OutboundWriter outbound,
@@ -558,16 +559,25 @@ public sealed class RefinementService(
     await run.WaitTurnAsync();
     run.Step(ScenarioCheckStep.Steps);
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
-    var written = !writeStepsAgain && AcceptanceSuites.Current(draft) is { } stored ? stored : await WriteStepsAsync(draft, source.Path, ct);
+    var reuse = !writeStepsAgain && AcceptanceSuites.Current(draft) is not null;
+    var written = reuse ? draft.AcceptanceSteps! : await WriteStepsAsync(draft, source.Path, null, ct);
     draft.AcceptanceSteps = written;
     run.Step(ScenarioCheckStep.Scenarios, source.Commit);
     var directory = Path.Combine(Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath), "scenario-checks", $"refinement-{id}");
-    if (Directory.Exists(directory))
+    var outcomes = await RunBaselineAsync(draft, source, directory, ct);
+
+    // REQ-qj87 AC15: steps written now that do not build on today's code for a reason other than the seam go back to the
+    // step writer with the compiler's errors, at most MaxStepRepairs times. Stored steps are repaired only on Write again.
+    while (!reuse && written.Repairs < MaxStepRepairs && BuildErrors(outcomes) is { } errors
+      && written.Files.FirstOrDefault(f => f.Path.EndsWith(".cs", StringComparison.Ordinal)) is { } previous)
     {
-      Directory.Delete(directory, recursive: true);
+      var repairs = written.Repairs + 1;
+      written = await WriteStepsAsync(draft, source.Path, new StepRepair(previous.Content, errors, written.Seam), ct);
+      written.Repairs = repairs;
+      draft.AcceptanceSteps = written;
+      outcomes = await RunBaselineAsync(draft, source, directory, ct);
     }
 
-    var outcomes = await baseline.RunAsync(source.Path, source.Commit, AcceptanceSuites.For(draft), directory, ct);
     ct.ThrowIfCancellationRequested();
 
     await using var save = await contexts.CreateDbContextAsync(ct);
@@ -596,7 +606,8 @@ public sealed class RefinementService(
     if (rewritten)
     {
       var files = written.Files.Count == 0 ? "no step definitions" : string.Join(", ", written.Files.Select(f => f.Path));
-      await audit.RecordAsync(user, "refinement.steps", Subject(refinement), $"refinement {refinement.Id}: {files}; code seam: {(written.Seam.Count == 0 ? "none" : string.Join("; ", written.Seam))}", ct);
+      var repaired = written.Repairs == 0 ? "" : $"; repaired {written.Repairs}x to build on today's code";
+      await audit.RecordAsync(user, "refinement.steps", Subject(refinement), $"refinement {refinement.Id}: {files}; code seam: {(written.Seam.Count == 0 ? "none" : string.Join("; ", written.Seam))}{repaired}", ct);
     }
 
     var passing = outcomes.Count(o => o.Ran && o.Passed);
@@ -604,11 +615,30 @@ public sealed class RefinementService(
     return refinement;
   }
 
+  /// <summary>How often the check asks the step writer to repair steps that do not build on today's code (REQ-qj87 AC15).</summary>
+  public const int MaxStepRepairs = 2;
+
+  /// <summary>The draft's hidden scenarios on a fresh clone of today's code in <paramref name="directory"/>.</summary>
+  private async Task<IReadOnlyList<ScenarioOutcome>> RunBaselineAsync(Refinement draft, SourceSnapshot source, string directory, CancellationToken ct)
+  {
+    if (Directory.Exists(directory))
+    {
+      Directory.Delete(directory, recursive: true);
+    }
+
+    return await baseline.RunAsync(source.Path, source.Commit, AcceptanceSuites.For(draft), directory, ct);
+  }
+
+  /// <summary>The compiler's errors when no hidden scenario built for a reason other than the seam; else <c>null</c>.</summary>
+  private static string? BuildErrors(IReadOnlyList<ScenarioOutcome> outcomes) =>
+    outcomes.Count > 0 && outcomes.All(o => o.BuildErrors is not null) ? outcomes[0].BuildErrors : null;
+
   /// <summary>
   /// Asks the step writer for the steps the hidden scenarios still need and puts them where they go: the repository's
-  /// Reqnroll project, or the factory's own, generated when there is none (REQ-qj87 AC2, ADR-phw6).
+  /// Reqnroll project, or the factory's own, generated when there is none (REQ-qj87 AC2, ADR-phw6). The steps file
+  /// starts with <c>#pragma warning disable</c>, so a repository that treats warnings as errors builds it (REQ-qj87 AC13).
   /// </summary>
-  private async Task<AcceptanceSteps> WriteStepsAsync(Refinement draft, string repository, CancellationToken ct)
+  private async Task<AcceptanceSteps> WriteStepsAsync(Refinement draft, string repository, StepRepair? repair, CancellationToken ct)
   {
     var scenarios = options.Value.Scenarios;
     var layout = AcceptanceLayout.For(
@@ -617,14 +647,14 @@ public sealed class RefinementService(
       AcceptanceSuiteWriter.ReferencesReqnroll(repository, scenarios.FactoryProject),
       draft.TicketKey.Length > 0 ? draft.TicketKey : $"Refinement{draft.Id}");
     var instructions = Path.Combine(config.Directory, "refinement", "steps.md");
-    var prompt = new StepPrompt(File.Exists(instructions) ? await File.ReadAllTextAsync(instructions, ct) : "", repository, draft.HiddenScenarios, draft.VisibleScenarios, layout);
+    var prompt = new StepPrompt(File.Exists(instructions) ? await File.ReadAllTextAsync(instructions, ct) : "", repository, draft.HiddenScenarios, draft.VisibleScenarios, layout, Repair: repair);
     var proposal = await stepWriter.WriteAsync(prompt, ct);
 
     var files = new List<GeneratedFile>();
     var unwritten = proposal.Unwritten.ToList();
     if (proposal.Steps.Trim().Length > 0)
     {
-      files.Add(new GeneratedFile { Path = layout.StepsFile, Content = proposal.Steps.ReplaceLineEndings("\n") });
+      files.Add(new GeneratedFile { Path = layout.StepsFile, Content = WithoutWarnings(proposal.Steps.ReplaceLineEndings("\n")) });
     }
 
     if (layout.GenerateProject)
@@ -652,6 +682,13 @@ public sealed class RefinementService(
       Unwritten = unwritten,
     };
   }
+
+  /// <summary>A steps file with every compiler warning off, once (REQ-qj87 AC13).</summary>
+  internal static string WithoutWarnings(string steps) =>
+    WarningsOff().IsMatch(steps) ? steps : "#pragma warning disable\n" + steps;
+
+  [GeneratedRegex(@"^\s*#pragma\s+warning\s+disable\s*$", RegexOptions.Multiline)]
+  private static partial Regex WarningsOff();
 
   /// <summary>Why a draft without a reason is not sent back.</summary>
   public const string SendBackNeedsAReason = "Say in one sentence why the draft goes back.";

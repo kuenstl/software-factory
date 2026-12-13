@@ -458,6 +458,8 @@ export interface AcceptanceSteps {
   /** Signatures the agent adds; also in the spec's "Code seam" section. */
   seam: string[];
   unwritten: UnwrittenStep[];
+  /** How often the step writer repaired them until they built on today's code (REQ-qj87 AC15). */
+  repairs: number;
 }
 
 export interface UnwrittenStep {

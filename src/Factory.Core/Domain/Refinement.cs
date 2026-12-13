@@ -225,6 +225,9 @@ public class AcceptanceSteps
 
   /// <summary>Steps the writer could not write a definition for, with its reason.</summary>
   public List<UnwrittenStep> Unwritten { get; set; } = [];
+
+  /// <summary>How often the step writer repaired these steps until they built on today's code (REQ-qj87 AC15).</summary>
+  public int Repairs { get; set; }
 }
 
 /// <summary>A file the factory wrote for the repository (REQ-qj87).</summary>

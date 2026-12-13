@@ -13,7 +13,7 @@ public static class AcceptanceSuites
   /// </summary>
   public static AcceptanceSuite For(Domain.Refinement refinement) =>
     Current(refinement) is { } steps
-      ? new AcceptanceSuite(refinement.HiddenScenarios, steps.Files, steps.Project, CodeSeam.Members(steps.Seam), steps.Steps)
+      ? new AcceptanceSuite(refinement.HiddenScenarios, steps.Files, steps.Project, CodeSeam.Members(steps.Seam), steps.Steps, CodeSeam.Types(steps.Seam))
       : AcceptanceSuite.Of(refinement.HiddenScenarios);
 
   /// <summary>Folder of a pull request's feature files in the test project (REQ-qj87 AC10).</summary>

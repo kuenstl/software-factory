@@ -16,7 +16,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import IssueKey from '#lib/components/IssueKey.svelte';
   import { elapsedText } from '#lib/plan.ts';
-  import { checkResultText, checkStartedBy, checkStepText, readyCheckTarget, refinementLabel, SCENARIOS_CHECKED, researchNote, REFINEMENT_STEPS, stepDone, stepName } from '#lib/format.ts';
+  import { checkResultText, checkStartedBy, checkStepText, readyCheckTarget, refinementLabel, SCENARIOS_CHECKED, researchNote, REFINEMENT_STEPS, stepDone, stepName, stepsRepairedText } from '#lib/format.ts';
   import {
     type Choice,
     type RoundPick,
@@ -1394,6 +1394,9 @@
                       <li><span class="mono">{u.step}</span>: {u.reason}</li>
                     {/each}
                   </ul>
+                {/if}
+                {#if steps.repairs > 0}
+                  <p class="hint" id="steps-repaired">{stepsRepairedText(steps.repairs)}</p>
                 {/if}
                 {#if steps.files.length > 0}
                   <details>

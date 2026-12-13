@@ -118,11 +118,11 @@ public sealed record RefinementDto(
 /// <param name="Current">False when the hidden scenarios changed since they were written: the next check writes them again.</param>
 /// <param name="Project">The test project they run in.</param>
 /// <param name="ProjectGenerated">True when the factory generates that project; its file is among <paramref name="Files"/>.</param>
-public sealed record AcceptanceStepsDto(DateTimeOffset At, bool Current, string Project, bool ProjectGenerated, IReadOnlyList<FeatureFileDto> Files, IReadOnlyList<string> Seam, IReadOnlyList<UnwrittenStepDto> Unwritten)
+public sealed record AcceptanceStepsDto(DateTimeOffset At, bool Current, string Project, bool ProjectGenerated, IReadOnlyList<FeatureFileDto> Files, IReadOnlyList<string> Seam, IReadOnlyList<UnwrittenStepDto> Unwritten, int Repairs)
 {
   public static AcceptanceStepsDto? From(Refinement r) => r.AcceptanceSteps is { } s
     ? new(s.At, AcceptanceSuites.Current(r) is not null, s.Project, s.ProjectGenerated, s.Files.Select(f => new FeatureFileDto(f.Path, f.Content)).ToList(), s.Seam.ToList(),
-      s.Unwritten.Select(u => new UnwrittenStepDto(u.Step, u.Reason)).ToList())
+      s.Unwritten.Select(u => new UnwrittenStepDto(u.Step, u.Reason)).ToList(), s.Repairs)
     : null;
 }
 

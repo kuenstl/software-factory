@@ -4,6 +4,7 @@ import {
   lines,
   nightName,
   checkResultText,
+  stepsRepairedText,
   outsidePlan,
   percent,
   planAction,
@@ -270,6 +271,11 @@ describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
 
 describe('check against today\'s code (REQ-002 AC22)', () => {
   const outcome = (result: ScenarioCheckOutcome['result']) => ({ feature: 'f', scenario: 's', result, message: '' });
+
+  it('stepsRepairedText_WhenRepaired_ShouldSayHowOften', () => {
+    expect(stepsRepairedText(1)).toBe('The factory repaired its step definitions once until they built on today’s code.');
+    expect(stepsRepairedText(2)).toBe('The factory repaired its step definitions 2 times until they built on today’s code.');
+  });
 
   it('checkResultText_WhenAScenarioNeedsTheSeam_ShouldCallItFailingTodayUnlessARefactoring', () => {
     expect(checkResultText(outcome('needs-seam'), false)).toBe('fails today: needs the code seam');

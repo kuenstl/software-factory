@@ -68,6 +68,43 @@ public sealed class DemoModeSteps(DemoContext demo)
       Task.FromResult(Core.Refinement.StepProposal.None);
   }
 
+  [Given("the factory runs in demo mode with the real check against today's code and a step writer whose first steps do not build")]
+  public void GivenDemoModeWithAStepWriterThatNeedsARepair() => demo.App = new DemoApp
+  {
+    RealScenarioCheck = true,
+    // REQ-qj87 AC15: the first file has a compiler error the seam does not explain; the repair is the demo writer's own.
+    ExtraServices = services => services.AddSingleton<Core.Refinement.IStepWriter>(new DemoWriterWith(first => first + "\ninternal static class Broken { public static int M() => missing; }\n")),
+  };
+
+  [Given("the factory runs in demo mode with the real check against today's code and a step writer whose steps cause a warning")]
+  public void GivenDemoModeWithAStepWriterThatCausesAWarning() => demo.App = new DemoApp
+  {
+    RealScenarioCheck = true,
+    // REQ-qj87 AC13: the demo repository treats warnings as errors; an unused variable is CS0219.
+    ExtraServices = services => services.AddSingleton<Core.Refinement.IStepWriter>(new DemoWriterWith(
+      code => code.Replace("#pragma warning disable", "", StringComparison.Ordinal) + "\ninternal static class Warns { public static void M() { var unused = 1; } }\n",
+      always: true)),
+  };
+
+  /// <summary>The demo step writer with its first answer changed, or every answer with <paramref name="always"/>.</summary>
+  private sealed class DemoWriterWith(Func<string, string> change, bool always = false) : Core.Refinement.IStepWriter
+  {
+    private readonly DemoStepWriter _demo = new();
+    private bool _changed;
+
+    public async Task<Core.Refinement.StepProposal> WriteAsync(Core.Refinement.StepPrompt prompt, CancellationToken ct = default)
+    {
+      var proposal = await _demo.WriteAsync(prompt, ct);
+      if (_changed && !always)
+      {
+        return proposal;
+      }
+
+      _changed = true;
+      return proposal with { Steps = change(proposal.Steps) };
+    }
+  }
+
   [Given("the factory runs in demo mode where no hidden scenario runs on today's code")]
   public void GivenDemoModeWhereNothingRuns() => demo.App = new DemoApp
   {

@@ -270,6 +270,11 @@ export function checkResultText(outcome: ScenarioCheckOutcome, refactoring: bool
   }
 }
 
+/** That the step writer repaired its steps until they built on today's code (REQ-qj87 AC15). */
+export function stepsRepairedText(repairs: number): string {
+  return `The factory repaired its step definitions ${repairs === 1 ? 'once' : `${repairs} times`} until they built on today’s code.`;
+}
+
 /** The ready check met by running the check against today's code (REQ-002 AC22, ADR-k99k); the approval bar offers the check for it. */
 export const SCENARIOS_CHECKED = "The hidden scenarios are checked against today's code";
 
