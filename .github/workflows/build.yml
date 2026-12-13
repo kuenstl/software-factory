@@ -232,6 +232,15 @@ jobs:
       - name: Installers
         run: npx tauri build
 
+      # The installer is tried, not only built (REQ-017 AC1, AC3): silent per-user install,
+      # the installed backend answers and stops, the app starts, the uninstaller removes it.
+      - name: Install smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          ./scripts/smoke-windows.ps1 -Installer $installer.FullName
+
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:
