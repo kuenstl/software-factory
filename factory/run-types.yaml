@@ -177,7 +177,7 @@ runTypes:
   fix-review:
     description: Address the review findings a person accepted on a factory pull request, as one more commit on its branch.
     prompt: fix-review
-    defaultPromptVersion: v1
+    defaultPromptVersion: v2
     testCommand: dotnet test
     definitionOfDone:
       - Every finding in findings.md is addressed in the code, or the run report's open questions say why it is not.

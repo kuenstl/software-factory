@@ -332,7 +332,7 @@ public sealed class NightRunner(
     var planText = plan is null ? "" : PlanReview.Markdown(plan, refinement?.Answers.Rules.Select(r => r.Name).ToList() ?? [], factory.RiskZones);
     // The plan's files; a run without a plan keeps an older refinement's impact files (ADR-0048).
     var impactFiles = plan is null ? refinement?.ImpactFiles ?? [] : PlanReview.Files(plan);
-    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", impactFiles, run.RunType, run.PromptVersion, history, planText, refinement?.VisibleScenarios ?? [], fix?.Input), factory, hidden.Select(h => h.Content));
+    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", impactFiles, run.RunType, run.PromptVersion, history, planText, refinement?.VisibleScenarios ?? [], fix?.Input, graded is null ? null : [.. AcceptanceSuites.GuardedPaths(graded, options.Value.Scenarios, run.TicketKey)]), factory, hidden.Select(h => h.Content));
     await UpdateAsync(run.Id, r => r.BundlePath = stored.ZipPath, ct);
 
     tracker.Phase(RunProgress.Phases.Source);
@@ -354,7 +354,11 @@ public sealed class NightRunner(
 
     tracker.Phase(RunProgress.Phases.Guard);
     result.UnplannedFiles = UnplannedFiles.Of(execution.Patch, impactFiles);
-    var guard = PatchGuard.Check(execution.Patch, fix is null ? runType : ReviewFix.GuardRules(runType, fix.OpenerRunType), graded is null ? null : AcceptanceSuites.GuardedPaths(graded, options.Value.Scenarios, run.TicketKey));
+    var guard = PatchGuard.Check(
+      execution.Patch,
+      fix is null ? runType : ReviewFix.GuardRules(runType, fix.OpenerRunType),
+      graded is null ? null : AcceptanceSuites.GuardedPaths(graded, options.Value.Scenarios, run.TicketKey),
+      fix is null ? null : ReviewFix.AddedFiles(fix.Input.Diff));
     result.GuardFindings = guard.Findings.Select(f => f.ToString()).ToList();
     if (guard.Rejected)
     {

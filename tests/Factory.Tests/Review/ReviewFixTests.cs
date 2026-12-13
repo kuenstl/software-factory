@@ -45,6 +45,36 @@ public sealed class ReviewFixTests : IDisposable
   }
 
   [Fact]
+  public void LeftToFix_WhenAFindingIsAboutTheFactorysAcceptanceFiles_ShouldLeaveItToAPerson()
+  {
+    // REQ-nj7d AC10: THERMOSTATDEMO-49's review fix changed the feature files and the stored steps, and was rejected.
+    string[] acceptance = ["tests/T/Features/KEY-1/", "tests/T/Steps/Generated/KEY1Steps.cs"];
+    List<ReviewFinding> findings =
+    [
+      Finding("src/Thermostat.cs", 3, FindingStatus.Accepted),
+      Finding("tests/T/Features/KEY-1/Hidden/boost-hidden.feature", 1, FindingStatus.Accepted),
+      Finding("tests/T/Steps/Generated/KEY1Steps.cs", 9, FindingStatus.Posted),
+      Finding("tests/T/Steps/BoostSteps.cs", 4, FindingStatus.Accepted),
+    ];
+
+    var left = ReviewFix.LeftToFix(findings, new HashSet<int>(), acceptance);
+    var people = ReviewFix.OnAcceptanceFiles(findings, new HashSet<int>(), acceptance);
+
+    Assert.Equal(["src/Thermostat.cs", "tests/T/Steps/BoostSteps.cs"], left.Select(f => f.FilePath));
+    Assert.Equal(["tests/T/Features/KEY-1/Hidden/boost-hidden.feature", "tests/T/Steps/Generated/KEY1Steps.cs"], people.Select(f => f.FilePath));
+  }
+
+  [Fact]
+  public void AddedFiles_WhenGivenAPullRequestDiff_ShouldNameOnlyTheFilesItAdds()
+  {
+    // REQ-nj7d AC12: a review fix may remove assertions from tests the pull request added, not from older ones.
+    var diff = Runs.NightTestData.Diff("tests/T/Steps/BoostSteps.cs", ["Assert.True(x);"]).Replace("--- a/tests/T/Steps/BoostSteps.cs", "new file mode 100644\n--- /dev/null", StringComparison.Ordinal)
+      + Runs.NightTestData.Diff("tests/T/ThermostatTests.cs", ["// more"]);
+
+    Assert.Equal(["tests/T/Steps/BoostSteps.cs"], ReviewFix.AddedFiles(diff));
+  }
+
+  [Fact]
   public void Markdown_WhenAReasonSpansLines_ShouldGiveOneBulletPerFinding()
   {
     var finding = Finding("src/A.cs", 12, FindingStatus.Accepted);

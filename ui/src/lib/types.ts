@@ -775,6 +775,8 @@ export interface ReviewFix {
   refusal: string | null;
   /** The latest review fix run, if any. */
   latest: RunSummary | null;
+  /** Accepted findings about the factory's acceptance files, which a review fix leaves to a person (REQ-nj7d AC10). */
+  onAcceptanceFiles?: number;
 }
 
 export interface Review {

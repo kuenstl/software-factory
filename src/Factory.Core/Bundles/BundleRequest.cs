@@ -15,6 +15,8 @@ namespace Factory.Core.Bundles;
 /// <param name="RunHistory">The <c>{{runHistory}}</c> of a factory retrospective (REQ-029); empty for other runs.</param>
 /// <param name="Features">The visible feature files of the approved refinement (REQ-038), written to <c>features/</c>; never a hidden one.</param>
 /// <param name="Fix">What a review fix run gets on top (REQ-nj7d); <c>null</c> for every other run.</param>
+/// <param name="AcceptanceFiles">The paths the factory writes and the patch guard protects as grading the run (REQ-qj87
+/// AC9): files, or folders ending in <c>/</c>; the <c>{{acceptanceFiles}}</c> placeholder (REQ-nj7d AC11).</param>
 public sealed record BundleRequest(
   int RunId,
   Ticket Ticket,
@@ -25,7 +27,8 @@ public sealed record BundleRequest(
   string RunHistory = "",
   string Plan = "",
   IReadOnlyList<FeatureFile>? Features = null,
-  ReviewFixInput? Fix = null);
+  ReviewFixInput? Fix = null,
+  IReadOnlyList<string>? AcceptanceFiles = null);
 
 /// <summary>The pull request a review fix run changes and the accepted findings it addresses (REQ-nj7d AC3).</summary>
 /// <param name="PullRequestId">The pull request.</param>

@@ -553,10 +553,12 @@ public sealed record ChangeNoteDto(string Path, string Why, int RunId, bool FixR
 /// <param name="LeftToFix">How many accepted or posted findings no pushed review fix has taken.</param>
 /// <param name="Refusal">Why a fix cannot start now; <c>null</c> when it can.</param>
 /// <param name="Latest">The latest review fix run, if any.</param>
-public sealed record ReviewFixDto(int LeftToFix, string? Refusal, RunDto? Latest)
+/// <param name="OnAcceptanceFiles">How many of those findings are about the factory's acceptance files, which a review fix
+/// leaves to a person (REQ-nj7d AC10); not in <paramref name="LeftToFix"/>.</param>
+public sealed record ReviewFixDto(int LeftToFix, string? Refusal, RunDto? Latest, int OnAcceptanceFiles = 0)
 {
   public static ReviewFixDto From(BoardEntry entry) =>
-    new(entry.LeftToFix.Count, entry.FixRefusal, entry.LatestFix is { } run ? RunDto.From(run) : null);
+    new(entry.LeftToFix.Count, entry.FixRefusal, entry.LatestFix is { } run ? RunDto.From(run) : null, entry.OnAcceptanceFiles.Count);
 }
 
 public sealed record ReviewDto(DateTimeOffset ReviewedAt, int DroppedFindings, IReadOnlyList<HunkDto> Hunks);

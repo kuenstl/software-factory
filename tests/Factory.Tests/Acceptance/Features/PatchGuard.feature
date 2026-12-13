@@ -37,6 +37,20 @@ Feature: Patch guard
     When the patch guard checks it for the implement-ticket run type
     Then the patch guard finds nothing
 
+  # REQ-nj7d AC12: a review fix may drop a check from a test its own pull request added, when a reviewer asks.
+  @REQ-nj7d
+  Scenario: A review fix that removes an assertion from the pull request's own test is flagged
+    Given a patch that removes an assertion from tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs
+    When the patch guard checks it for a review fix of a pull request that added tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs
+    Then the patch is flagged because it "removes 1 assertion line(s) from tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs, a test this pull request added"
+    And the patch is not rejected
+
+  @REQ-nj7d
+  Scenario: A review fix that removes an assertion from an older test is rejected
+    Given a patch that removes an assertion from tests/Acme.Thermostat.Tests/ThermostatTests.cs
+    When the patch guard checks it for a review fix of a pull request that added tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs
+    Then the patch is rejected because it "removes 1 assertion line(s) from tests/Acme.Thermostat.Tests/ThermostatTests.cs"
+
   Scenario: A clean patch passes
     Given a patch that changes src/Acme.Thermostat/Thermostat.cs
     When the patch guard checks it for the implement-ticket run type

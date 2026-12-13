@@ -11,12 +11,34 @@ public static class ReviewFix
   /// The findings a review fix can take (REQ-nj7d business rules): accepted or posted, and not taken by a review fix
   /// run that pushed (<paramref name="pushedFixRuns"/>). A finding taken by a run that failed is offered again.
   /// </summary>
-  public static List<ReviewFinding> LeftToFix(IEnumerable<ReviewFinding> findings, IReadOnlySet<int> pushedFixRuns) => findings
+  /// <param name="acceptanceFiles">The paths that grade the pull request's runs (REQ-qj87 AC9): files, or folders ending
+  /// in <c>/</c>. A finding on one of them is left to a person, not to a review fix (REQ-nj7d AC10).</param>
+  public static List<ReviewFinding> LeftToFix(IEnumerable<ReviewFinding> findings, IReadOnlySet<int> pushedFixRuns, IReadOnlyCollection<string>? acceptanceFiles = null) =>
+    Open(findings, pushedFixRuns).Where(f => !IsAcceptanceFile(f.FilePath, acceptanceFiles)).ToList();
+
+  /// <summary>
+  /// The findings that would be left to fix but are about the factory's acceptance files (REQ-nj7d AC10): a person
+  /// changes those on the branch.
+  /// </summary>
+  public static List<ReviewFinding> OnAcceptanceFiles(IEnumerable<ReviewFinding> findings, IReadOnlySet<int> pushedFixRuns, IReadOnlyCollection<string>? acceptanceFiles) =>
+    Open(findings, pushedFixRuns).Where(f => IsAcceptanceFile(f.FilePath, acceptanceFiles)).ToList();
+
+  /// <summary>Whether a path is one of the acceptance files, or inside one of their folders (ending in <c>/</c>).</summary>
+  public static bool IsAcceptanceFile(string path, IReadOnlyCollection<string>? acceptanceFiles) =>
+    acceptanceFiles?.Any(a => a.EndsWith('/') ? path.StartsWith(a, StringComparison.Ordinal) : path == a) == true;
+
+  private static IEnumerable<ReviewFinding> Open(IEnumerable<ReviewFinding> findings, IReadOnlySet<int> pushedFixRuns) => findings
     .Where(f => f.Status is FindingStatus.Accepted or FindingStatus.Posted)
     .Where(f => f.FixRunId is not { } run || !pushedFixRuns.Contains(run))
     .OrderBy(f => f.FilePath, StringComparer.Ordinal)
-    .ThenBy(f => f.Line)
-    .ToList();
+    .ThenBy(f => f.Line);
+
+  /// <summary>
+  /// The files a pull request's diff adds against its base branch (REQ-nj7d AC12): a review fix may remove assertions
+  /// from those of them that are tests.
+  /// </summary>
+  public static IReadOnlySet<string> AddedFiles(string pullRequestDiff) =>
+    Guard.UnifiedDiff.Parse(pullRequestDiff).Where(f => f.OldPath is null && f.NewPath is not null).Select(f => f.NewPath!).ToHashSet(StringComparer.Ordinal);
 
   /// <summary>The findings as the bundle's <c>findings.md</c> gives them (REQ-nj7d AC3): one bullet each.</summary>
   public static string Markdown(IEnumerable<ReviewFinding> findings)
