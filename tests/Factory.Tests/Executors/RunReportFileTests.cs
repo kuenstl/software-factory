@@ -57,4 +57,8 @@ public sealed class RunReportFileTests
   [Fact]
   public void Protocol_WhenAppendedToAPrompt_ShouldAskForTheChangesSection() =>
     Assert.Contains("`## Changes` (one bullet per file you changed", RunReportFile.Protocol);
+
+  [Fact]
+  public void Protocol_WhenAppendedToAPrompt_ShouldSayThatUnallowedOrChainedShellCommandsAreRefused() =>
+    Assert.Contains("a shell command the run type does not allow, or one that chains, pipes or redirects commands, is refused", RunReportFile.Protocol);
 }

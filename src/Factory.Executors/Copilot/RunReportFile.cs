@@ -20,6 +20,7 @@ internal static class RunReportFile
     - Write your run report to `.factory/run-report.md` with exactly these sections:
      `## Summary` (one paragraph), `## Open questions` (bullets, or "- None"), `## Steps taken` (bullets),
      `## Changes` (one bullet per file you changed: "- `path/to/file`: why you changed it").
+    - Explore the repository with your read and search tools, not with shell commands: a shell command the run type does not allow, or one that chains, pipes or redirects commands, is refused.
     - Do not commit; the orchestrator collects your changes.
     """;
 
