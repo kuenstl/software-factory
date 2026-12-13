@@ -9,7 +9,7 @@ public class RunPlannerTests
   private static readonly DateOnly Night = new(2026, 11, 19);
   private static readonly Dictionary<string, ApprovedPlan> Approved = new() { ["ACME-101"] = new ApprovedPlan(7, 3) };
 
-  private static PlanRequest Request(string[] keys, string[] versions, string executor = "fake") =>
+  private static PlanRequest Request(string[] keys, string[] versions, string? executor = "fake") =>
     new(keys, "implement-ticket", versions, executor, Night, "dev", At(19, 15));
 
   [Fact]
@@ -108,4 +108,16 @@ public class RunPlannerTests
   [Fact]
   public void Plan_WhenTheExecutorIsNotConfigured_ShouldRefuse() =>
     Assert.Contains("Executor gpu is not configured", RunPlanner.Plan(Request(["ACME-101"], ["v1"], executor: "gpu"), Approved, Config(), ["fake"], 0).Problems);
+
+  [Fact]
+  public void Plan_WhenNoExecutorIsNamed_ShouldUseTheFirstConfigured()
+  {
+    var runs = RunPlanner.Plan(Request(["ACME-101"], ["v1", "v2"], executor: null), Approved, Config(), ["claude", "fake"], 0).Runs;
+
+    Assert.Equal(["claude", "claude"], runs.Select(r => r.Executor));
+  }
+
+  [Fact]
+  public void Plan_WhenNoExecutorIsNamedAndNoneIsConfigured_ShouldRefuse() =>
+    Assert.Contains("No executor is configured", RunPlanner.Plan(Request(["ACME-101"], ["v1"], executor: null), Approved, Config(), [], 0).Problems);
 }

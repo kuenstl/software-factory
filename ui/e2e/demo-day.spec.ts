@@ -262,7 +262,7 @@ test('PromptLab_WhenAnotherVersionIsStarted_ShouldPairItWithTheApprovedRun', asy
   await expect(page.getByRole('heading', { level: 1, name: 'Prompt lab' })).toBeVisible();
   await page.getByRole('checkbox', { name: /ACME-101/ }).check();
   // Approval started v3, the default; v1 joins it as an A/B pair. In the demo, v1's pull request has findings.
-  await page.getByRole('checkbox', { name: 'v3', exact: true }).uncheck();
+  await page.getByRole('checkbox', { name: 'v3 default', exact: true }).uncheck();
   await page.getByRole('checkbox', { name: 'v1', exact: true }).check();
   await page.getByRole('button', { name: 'Start 1 run' }).click();
   await expect(page.locator('#runs tbody tr')).toHaveCount(2);

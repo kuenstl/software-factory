@@ -4,12 +4,13 @@ using Factory.Core.Domain;
 namespace Factory.Core.Runs;
 
 /// <summary>What the user asks for when starting runs (REQ-003 AC1). Every run starts now (ADR-0040).</summary>
+/// <param name="Executor">The executor's name; <c>null</c> for the first configured one (REQ-003 AC2).</param>
 /// <param name="Night">The night the runs count toward (REQ-003 AC5).</param>
 public sealed record PlanRequest(
   IReadOnlyList<string> TicketKeys,
   string RunType,
   IReadOnlyList<string> PromptVersions,
-  string Executor,
+  string? Executor,
   DateOnly Night,
   string PlannedBy,
   DateTimeOffset Now);
@@ -68,9 +69,14 @@ public static class RunPlanner
         .Select(v => $"{request.RunType} has no prompt version {v}"));
     }
 
-    if (!executors.Contains(request.Executor))
+    var executor = request.Executor ?? executors.FirstOrDefault();
+    if (executor is null)
     {
-      problems.Add($"Executor {request.Executor} is not configured");
+      problems.Add("No executor is configured");
+    }
+    else if (!executors.Contains(executor))
+    {
+      problems.Add($"Executor {executor} is not configured");
     }
 
     // A report-level run changes nothing, so it needs no approved plan (REQ-024 AC4).
@@ -100,7 +106,7 @@ public static class RunPlanner
         PlanId = approvedPlans.GetValueOrDefault(key)?.PlanId,
         RunType = request.RunType,
         PromptVersion = version,
-        Executor = request.Executor,
+        Executor = executor!,
         Status = RunStatus.Planned,
         Night = request.Night,
         FactoryConfigCommit = config.Version,

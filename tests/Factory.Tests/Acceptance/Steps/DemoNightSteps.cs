@@ -90,6 +90,9 @@ public sealed class DemoNightSteps(DemoContext demo)
   [When(@"^I start (ACME-\d+) with ([\w-]+) (v\d+) and (v\d+)$")]
   public Task WhenIStartTwoVersions(string key, string runType, string a, string b) => StartAsync(key, runType, [a, b]);
 
+  [When(@"^I start (ACME-\d+) with ([\w-]+) (v\d+) and (v\d+) without naming an executor$")]
+  public Task WhenIStartTwoVersionsWithoutAnExecutor(string key, string runType, string a, string b) => StartAsync(key, runType, [a, b], executor: null);
+
   [When(@"^I start (ACME-\d+) with ([\w-]+) (v\d+)$")]
   public Task WhenIStart(string key, string runType, string version) => StartAsync(key, runType, [version]);
 
@@ -109,6 +112,14 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Equal(count, runs.Count(r => r.Status == RunStatus.Planned));
     var group = Assert.Single(runs.Select(r => r.ExperimentGroup).Distinct());
     Assert.Equal($"ab-{runs[0].TicketKey}-{runs[0].Id}", group);
+  }
+
+  [Then(@"^(\d+) runs are planned on the ([\w-]+) executor$")]
+  public async Task ThenRunsArePlannedOn(int count, string executor)
+  {
+    var runs = await RunsAsync();
+    Assert.Equal(count, runs.Count);
+    Assert.All(runs, r => Assert.Equal(executor, r.Executor));
   }
 
   [Then(@"^each run records the commit of factory/$")]
@@ -542,7 +553,7 @@ public sealed class DemoNightSteps(DemoContext demo)
 
   private ISourceControl Bitbucket => Services.GetRequiredService<ISourceControl>();
 
-  private async Task StartAsync(string key, string runType, IReadOnlyList<string> versions, bool mustSucceed = true, string executor = FakeExecutor.ExecutorName)
+  private async Task StartAsync(string key, string runType, IReadOnlyList<string> versions, bool mustSucceed = true, string? executor = FakeExecutor.ExecutorName)
   {
     var planning = Services.GetRequiredService<RunPlanningService>();
     var time = Services.GetRequiredService<TimeProvider>();
