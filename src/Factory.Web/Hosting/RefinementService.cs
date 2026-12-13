@@ -437,7 +437,7 @@ public sealed partial class RefinementService(
       throw new RefinementRefusedException("Only a draft's open questions can be answered.");
     }
 
-    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null))
+    if (WroteToTracker(refinement))
     {
       throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
     }
