@@ -1433,7 +1433,7 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .muted { color: var(--muted); font-size: var(--text-sm); }
 
 /* The open pull requests, one shown at a time (REQ-026 AC14, ADR-0047): rows divided by hairlines, the chosen one in Green Wash. */
-.pr-list { padding: 0; overflow: hidden; }
+.pr-list { padding: 0; }
 .pr-list ol { list-style: none; margin: 0; padding: 0; }
 .pr-list > ol > li + li, .pr-group ol > li { border-top: 1px solid var(--border); }
 .pr-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.625rem 1rem 0.5rem; font-weight: 500; }
@@ -1441,7 +1441,7 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .pr-row { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0.125rem 0.75rem; align-items: baseline; padding: 0.625rem 1rem; color: var(--text); text-decoration: none; }
 .pr-group .pr-row { padding-left: 1.75rem; }
 .pr-row:hover { background: var(--surface-hover); }
-.pr-row .pr-title { overflow-wrap: anywhere; }
+.pr-row .pr-title { overflow-wrap: break-word; }
 .pr-row .pr-progress { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 0.375rem; font-size: var(--text-sm); }
 .pr-row .none { color: var(--muted); }
 li.chosen > .pr-row { background: var(--accent-soft); }
@@ -1535,6 +1535,10 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 .review-page { display: grid; grid-template-columns: clamp(15rem, 18vw, 20rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .review-page > .review { display: flex; flex-direction: column; min-width: 0; }
 .review-rail { position: sticky; top: calc(var(--titlebar) + 1rem); max-height: calc(100vh - var(--titlebar) - 2rem); overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+/* Two panes, each scrolling on its own (REQ-026 AC14): the pull requests keep at most 40% of the height and every row reachable; the file tree takes the rest. */
+.review-rail > .pr-list { flex: 0 0 auto; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; }
+.review-rail > .files { flex: 0 1 auto; min-height: 10rem; overflow-y: auto; overscroll-behavior: contain; }
+.review-rail > .panel > .rail-head { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 .rail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; padding: 0.75rem 1rem 0.5rem; font-size: var(--text-sm); font-weight: 600; }
 .rail-head .muted { font-weight: 400; }
 .files { padding: 0 0.375rem 0.375rem; }
@@ -1589,6 +1593,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 @media (max-width: 1100px) {
   .review-page { grid-template-columns: minmax(0, 1fr); }
   .review-rail { position: static; max-height: none; overflow: visible; }
+  .review-rail > .pr-list, .review-rail > .files { max-height: none; min-height: 0; overflow: visible; }
 }
 
 @media (max-width: 860px) {

@@ -36,6 +36,20 @@
   const group = $derived(groups.find((g) => g.entries.some((e) => e.pullRequestId === chosenId)) ?? null);
   const href = (pullRequest: number) => pullRequestHref(pageHref('review', base()), pullRequest);
 
+  /** The pull request list's own scroll pane: the chosen row is kept in it, the window does not move (REQ-026 AC14). */
+  let prList = $state<HTMLElement | null>(null);
+  $effect(() => {
+    if (chosenId === null || prList === null) return;
+    const row = prList.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!row) return;
+    const list = prList.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    // The list's heading stays on top of the pane, so the rows' space starts below it.
+    const top = list.top + (prList.querySelector<HTMLElement>('.rail-head')?.offsetHeight ?? 0);
+    if (box.top < top) prList.scrollTop += box.top - top;
+    else if (box.bottom > list.bottom) prList.scrollTop += box.bottom - list.bottom;
+  });
+
   let busy = $state(false);
   let problem = $state<string | null>(null);
 
@@ -320,7 +334,7 @@
   <div class="review-page">
     <aside class="review-rail">
       <!-- REQ-026 AC14: every open pull request, the runs of one ticket together (AC10); one is shown beside. -->
-      <nav class="panel pr-list" aria-labelledby="pr-list-title">
+      <nav class="panel pr-list" aria-labelledby="pr-list-title" bind:this={prList}>
         <h2 class="rail-head" id="pr-list-title">Pull requests</h2>
         <ol>
           {#each groups as g (g.ticketKey ?? `pr-${g.entries[0].pullRequestId}`)}
