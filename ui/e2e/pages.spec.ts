@@ -72,17 +72,24 @@ test('Metrics_WhenOpened_ShouldSayTheNumbersAreForTheTeam', async ({ page }) => 
   await expect(page.locator('header .lead')).toContainText('never to rate a person');
 });
 
-test('Health_WhenOpened_ShouldShowTheDemoWiring', async ({ page }) => {
+test('Health_WhenOpened_ShouldShowConnectionsBudgetsAndConfiguration', async ({ page }) => {
   await page.goto('/health');
-  await expect(page.getByRole('heading', { level: 2, name: 'Wiring' })).toBeVisible();
+  // The implementation details (connector classes, executors) are not on the page (REQ-008 AC3).
+  await expect(page.getByRole('heading', { level: 2, name: 'Wiring' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'Factory configuration' })).toBeVisible();
+  await expect(page.locator('#factory-config')).toContainText('Valid');
   // The demo Jira answers at start, so the last sync names its tickets (REQ-031 AC5).
-  await expect(page.locator('#ticket-sync')).toContainText(/\d+ tickets at /);
+  await expect(page.locator('#ticket-sync')).toContainText(/Tickets from Jira: \d+ tickets at /);
   // The connectivity checks run after the page opens and reach every demo fake (REQ-008 AC1).
   await expect(page.locator('#connections tr[data-system]')).toHaveCount(4);
   await expect(page.locator('#connections .state.bad')).toHaveCount(0);
   await expect(page.locator('#connections-checked')).toContainText('Checked at');
-  await expect(page.locator('#no-tokens')).toHaveText('Demo mode uses no tokens.');
+  // Demo mode uses no tokens, so there is nothing to replace (REQ-008 AC5).
+  await expect(page.getByRole('heading', { level: 2, name: 'Tokens' })).toHaveCount(0);
+  // Budgets in GitHub AI Credits; tokens only because the default budget sets them (ADR-2ksp).
+  await expect(page.locator('#budgets thead')).toContainText('AI Credits');
+  await expect(page.locator('#budgets tr[data-run-type="default"]')).toContainText('200');
   await expect(page.locator('#budgets tr[data-run-type="default"]')).toContainText('400,000');
+  await expect(page.getByText('Premium requests')).toHaveCount(0);
   await expect(page.getByText('Not built yet')).toHaveCount(0);
 });

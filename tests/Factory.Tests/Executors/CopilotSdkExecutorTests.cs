@@ -175,11 +175,12 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
   }
 
   [Fact]
-  public async Task ExecuteAsync_WhenPremiumRequestsExceedTheBudget_ShouldStop()
+  public async Task ExecuteAsync_WhenAiCreditsExceedTheBudget_ShouldStop()
   {
     var agent = new ScriptedAgent(async (_, h, ct) =>
     {
-      h.ReportUsage(10, 10, 3);
+      h.ReportUsage(10, 10, 1.25m);
+      h.ReportUsage(10, 10, 1.25m);
       await Task.Delay(Timeout.Infinite, ct);
     });
 
@@ -351,4 +352,12 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
   [Fact]
   public void Overhead_WhenConfigured_ShouldCoverTheTestTimeout() =>
     Assert.True(new CopilotSdkExecutor(new ScriptedAgent((_, _, _) => Task.CompletedTask), new CopilotSdkOptions(), TimeProvider.System).Overhead > new CopilotSdkOptions().TestTimeout);
+
+  [Theory]
+  [InlineData(null, "0")]
+  [InlineData(0d, "0")]
+  [InlineData(1_000_000_000d, "1")]
+  [InlineData(250_000_000d, "0.25")]
+  public void AiCredits_WhenTheSdkReportsNanoAiu_ShouldDivideByOneBillion(double? nanoAiu, string credits) =>
+    Assert.Equal(decimal.Parse(credits, System.Globalization.CultureInfo.InvariantCulture), CopilotSdkRuntime.AiCredits(nanoAiu));
 }

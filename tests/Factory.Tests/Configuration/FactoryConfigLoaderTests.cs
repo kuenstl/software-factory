@@ -35,7 +35,18 @@ public sealed class FactoryConfigLoaderTests : IDisposable
     var config = (await _copy.LoadAsync()).RequireValid();
 
     var budget = config.RunType("implement-ticket").Budget;
-    Assert.Equal((400_000, 30, TimeSpan.FromMinutes(45)), (budget.MaxTokens, budget.MaxPremiumRequests, budget.Timeout));
+    Assert.Equal((400_000, 300m, TimeSpan.FromMinutes(45)), (budget.MaxTokens, budget.MaxAiCredits, budget.Timeout));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenABudgetStillHasPremiumRequests_ShouldIgnoreThemAndKeepTheTokenLimit()
+  {
+    _copy.Replace("budgets.yaml", "  maxAiCredits: 200", "  maxPremiumRequests: 20");
+    _copy.Replace("run-types.yaml", "      maxAiCredits: 300", "      maxPremiumRequests: 30");
+
+    var budget = (await _copy.LoadAsync()).RequireValid().RunType("implement-ticket").Budget;
+
+    Assert.Equal((400_000, (decimal?)null), (budget.MaxTokens, budget.MaxAiCredits));
   }
 
   [Fact]
@@ -308,6 +319,7 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   [Theory]
   [InlineData("maxRunsPerNight: 12", "maxRunsPerNight: 0", "night.maxRunsPerNight must be greater than 0 (is 0)")]
   [InlineData("timeoutMinutes: 40", "timeoutMinutes: -5", "defaultRunBudget.timeoutMinutes must be greater than 0 (is -5)")]
+  [InlineData("maxAiCredits: 200", "maxAiCredits: -0.5", "defaultRunBudget.maxAiCredits must be greater than 0 (is -0.5)")]
   [InlineData("start: \"22:00\"", "start: \"10pm\"", "night.start \"10pm\" must be a time HH:mm")]
   public async Task LoadAsync_WhenABudgetValueIsInvalid_ShouldReportIt(string oldText, string newText, string message)
   {

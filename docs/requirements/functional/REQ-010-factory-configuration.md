@@ -30,6 +30,7 @@ As a workshop participant, I want to change prompts, run types, risk zones and b
 - Values that come from tickets, specs, the repository or earlier runs (`ticket.summary`, `spec`, `impactFiles`, `runHistory`) are inserted as delimited untrusted data (QUAL-004); the others come from the configuration itself.
 - `{{definitionOfDone}}` lists the run type's test command first, then its `definitionOfDone` items.
 - A run type's budget overrides the defaults in `budgets.yaml` field by field.
+- A run budget is `maxAiCredits` (GitHub AI Credits), `timeoutMinutes` and optionally `maxTokens` (ADR-2ksp). The old key `maxPremiumRequests` is read and ignored, so a copy of `factory/` from before keeps loading.
 - Skills of a run type are files under `factory/skills/`, listed in `run-types.yaml` (the bundle's `skills/` folder needs a source; the brief's layout lists only the reviewer's skills).
 
 ### Out of scope

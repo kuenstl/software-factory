@@ -8,7 +8,7 @@ edits). The health page shows the validation result.
 | File | What it does |
 | --- | --- |
 | `run-types.yaml` | Run types: prompt, test command, definition of done, tools, protected paths, patch size, skills, budget, autonomy level, fail-to-pass or pass-to-pass verification, mutation testing and its threshold (`mutationTesting`, `mutationThreshold`, REQ-bgg8), model, the Jira issue types that pick it (`issueTypes`, `defaultRunType`), and the run type the review board's "Fix N accepted findings" starts (`reviewFixRunType: fix-review`, REQ-nj7d; it needs autonomy `pull-request` and no `issueTypes`) |
-| `budgets.yaml` | Night window, max runs per night, max parallel runs, default budget per run |
+| `budgets.yaml` | Night window, max runs per night, max parallel runs, default budget per run: `maxAiCredits` (GitHub AI Credits, 1 AIC = USD 0.01), optional `maxTokens` (the only spend limit of Claude runs) and `timeoutMinutes` (ADR-2ksp) |
 | `risk-zones.yaml` | Path globs → review tier (`high`, `medium`, `low`) |
 | `prompts/<run type>/vN.md` | Versioned run prompt templates |
 | `skills/` | Skill files copied into a run's bundle |

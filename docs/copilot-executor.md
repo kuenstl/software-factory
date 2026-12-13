@@ -99,5 +99,5 @@ and that `dotnet test` in the run does not see `ANTHROPIC_API_KEY` or the stored
   `git` commands that reach a remote, commands that chain, pipe, redirect or
   substitute, reads and writes outside the workspace, writes under protected
   paths or the bundle.
-- The timeout and the token and premium-request budget stop the session; the
+- The timeout and the token and AI Credits budget stop the session; the
   partial patch is kept and the tests are not run.

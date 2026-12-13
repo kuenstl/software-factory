@@ -46,4 +46,6 @@ public sealed record RunManifest(
   int? FixesPullRequest = null);
 
 /// <summary>Limits for one run. <c>null</c> means "no limit of this kind".</summary>
-public sealed record RunBudget(int? MaxTokens, int? MaxPremiumRequests, TimeSpan Timeout);
+/// <param name="MaxTokens">Input and output tokens; the only spend limit of the Claude runtimes.</param>
+/// <param name="MaxAiCredits">GitHub AI Credits the Copilot runtime may spend (ADR-2ksp); 1 AIC is USD 0.01.</param>
+public sealed record RunBudget(int? MaxTokens, decimal? MaxAiCredits, TimeSpan Timeout);

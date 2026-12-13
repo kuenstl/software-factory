@@ -35,7 +35,7 @@ public sealed class ScriptedAgent(Func<AgentRequest, IAgentHost, CancellationTok
       return decision;
     }
 
-    public void ReportUsage(long inputTokens, long outputTokens, double premiumRequests) => inner.ReportUsage(inputTokens, outputTokens, premiumRequests);
+    public void ReportUsage(long inputTokens, long outputTokens, decimal aiCredits) => inner.ReportUsage(inputTokens, outputTokens, aiCredits);
 
     public void Record(string kind, string text) => inner.Record(kind, text);
   }

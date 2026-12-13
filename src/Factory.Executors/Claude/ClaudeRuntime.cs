@@ -55,7 +55,7 @@ public sealed class ClaudeRuntime : IAgentRuntime
       ct.ThrowIfCancellationRequested();
       var response = await client.Beta.Messages.Create(Parameters(model, messages), ct);
       var usage = response.Usage;
-      // Claude has no premium requests: the run's token budget is what limits it. Cache reads
+      // Claude is not billed in GitHub AI Credits: the run's token budget is what limits it. Cache reads
       // are left out: every turn resends the conversation, and counting that cached prefix again
       // on every turn would grow the count with the square of the turns (ADR-0039).
       host.ReportUsage(usage.InputTokens + (usage.CacheCreationInputTokens ?? 0), usage.OutputTokens, 0);

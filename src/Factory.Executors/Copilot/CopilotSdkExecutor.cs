@@ -159,7 +159,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
   {
     private readonly object _gate = new();
     private readonly List<string> _trajectory = [];
-    private double _premiumRequests;
+    private decimal _aiCredits;
 
     public event Action? OverBudget;
 
@@ -194,7 +194,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
       return decision;
     }
 
-    public void ReportUsage(long inputTokens, long outputTokens, double premiumRequests)
+    public void ReportUsage(long inputTokens, long outputTokens, decimal aiCredits)
     {
       bool over;
       long total;
@@ -202,13 +202,13 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
       {
         Tokens += inputTokens + outputTokens;
         total = Tokens;
-        _premiumRequests += premiumRequests;
+        _aiCredits += aiCredits;
         over = budget.MaxTokens is { } maxTokens && Tokens > maxTokens
-          || budget.MaxPremiumRequests is { } maxRequests && _premiumRequests > maxRequests;
+          || budget.MaxAiCredits is { } maxCredits && _aiCredits > maxCredits;
         BudgetExceeded |= over;
       }
 
-      Append(new { kind = "usage", inputTokens, outputTokens, premiumRequests, total });
+      Append(new { kind = "usage", inputTokens, outputTokens, aiCredits, total });
       progress.Tokens(total);
       if (over)
       {

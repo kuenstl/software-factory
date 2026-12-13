@@ -20,6 +20,6 @@ public static class TestBundles
       DeniedTools: ["shell(git push)", "url"],
       ProtectedPaths: [".teamcity/", "AGENTS.md"],
       TestCommand: "dotnet test",
-      Budget: new RunBudget(MaxTokens: 200_000, MaxPremiumRequests: null, Timeout: TimeSpan.FromMinutes(30)),
+      Budget: new RunBudget(MaxTokens: 200_000, MaxAiCredits: null, Timeout: TimeSpan.FromMinutes(30)),
       FactoryConfigVersion: "test"));
 }

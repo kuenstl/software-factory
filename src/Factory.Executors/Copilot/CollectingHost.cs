@@ -21,7 +21,7 @@ internal sealed class CollectingHost(ToolPolicy policy, IProgress<string>? activ
     return decision;
   }
 
-  public void ReportUsage(long inputTokens, long outputTokens, double premiumRequests)
+  public void ReportUsage(long inputTokens, long outputTokens, decimal aiCredits)
   {
   }
 

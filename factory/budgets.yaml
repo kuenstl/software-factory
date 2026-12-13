@@ -6,5 +6,5 @@ night:
   maxParallelRuns: 2
 defaultRunBudget:          # per run; a run type's budget overrides it field by field
   maxTokens: 400000
-  maxPremiumRequests: 20
+  maxAiCredits: 200        # GitHub AI Credits (1 AIC = USD 0.01, ADR-2ksp)
   timeoutMinutes: 40

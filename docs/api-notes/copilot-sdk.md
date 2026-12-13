@@ -13,7 +13,7 @@ package's README and its XML API documentation, by compiling
 | Permission request union | `PermissionRequestShell` (`FullCommandText`, `Commands`, `PossibleUrls[].Url`, `PossiblePaths`), `PermissionRequestWrite` (`FileName`, `Diff`), `PermissionRequestRead` (`Path`), `PermissionRequestUrl` (`Url`), `PermissionRequestMcp`, and more kinds (memory, custom tool, hook, workflow, extension …), all mapped to "other" and denied. |
 | `PermissionDecision.ApproveOnce()` / `.Reject(reason)` (`Microsoft.Copilot.Rpc`, experimental `GHCP001`) | "Deny the request, optionally forwarding feedback to the LLM". |
 | `SessionHooks.OnPreToolUse` → `PreToolUseHookOutput { PermissionDecision = "ask" }` | `"allow"`, `"deny"` or `"ask"` ("fall through to the normal permission" flow); used only to record tool starts. |
-| `session.On<SessionEvent>`: `AssistantUsageEvent` (`Data.InputTokens`, `Data.OutputTokens`, `Data.Cost`), `AssistantMessageEvent` (`Data.Content`), `SessionErrorEvent` (`Data.ErrorType`, `Data.Message`), `SessionIdleEvent` | Event types listed in the README; usage fields in the XML docs. |
+| `session.On<SessionEvent>`: `AssistantUsageEvent` (`Data.InputTokens`, `Data.OutputTokens`, `Data.CopilotUsage.TotalNanoAiu`), `AssistantMessageEvent` (`Data.Content`), `SessionErrorEvent` (`Data.ErrorType`, `Data.Message`), `SessionIdleEvent` | Event types listed in the README; usage fields in the XML docs. |
 | `SendAsync(new MessageOptions { Prompt })`, `AbortAsync()` | "Abort the currently processing message in this session." |
 | `RuntimeConnection.ForSpawnedStdio(environment: ChildEnvironment.Current())` (ADR-0017) | The environment replaces the inherited environment of the spawned runtime process and so of the agent's shell commands: the orchestrator's secrets stay behind (QUAL-001). Compiles with a `Dictionary<string, string>`. |
 
@@ -37,9 +37,24 @@ protocol 4; SDK 2.0.12 is built for CLI 1.0.125). `tools/Factory.CopilotCheck sp
 
 UNVERIFIED (need a logged-in run, and a Windows `copilot.cmd` run):
 - that every built-in tool that touches files or the shell raises a permission request (tools that do not are not covered by the policy);
-- that `AssistantUsageData.Cost` is the premium-request multiplier the budget should count;
+- that `Data.CopilotUsage` is filled on every billed call of a signed-in run (a call without it counts as zero AI Credits);
 - the built-in tool names (the docs name `bash`, `grep`, `str_replace_editor`, `apply_patch`); the factory does not depend on them;
 - that the runtime passes its (replaced) environment on to the agent's shell commands unchanged.
+
+## AI Credits (ADR-2ksp)
+
+Checked 2026-12-13 in the XML docs of `Microsoft.Copilot.SDK` 2.0.12 (`lib/net10.0/Microsoft.Copilot.SDK.xml`) and on docs.github.com:
+
+| Item | Source says |
+| --- | --- |
+| `AssistantUsageData.CopilotUsage` (`AssistantUsageCopilotUsage`) | "Per-request cost and usage data from the CAPI copilot_usage response field." |
+| `AssistantUsageCopilotUsage.TotalNanoAiu` | "Total cost in nano-AI units for this request." |
+| nano-AIU to AI Credits | "Prices are quoted in nano-AIU; divide by 1,000,000,000 to get AI Credits." |
+| `AssistantUsageData.AiCreditsStatus` | "Availability of this call's reported AI-credit amount. Missing billing is unavailable, not a zero charge." |
+| `AssistantUsageData.Cost` | "Model multiplier cost for billing purposes" (the legacy premium-request multiplier; no longer used). |
+| [Copilot billing](https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing) | "Copilot usage is measured in AI credits." |
+| [Models and pricing](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing) | Each token is priced by model, per 1 million tokens; 1 AI credit = USD 0.01. |
+| [Legacy premium requests](https://docs.github.com/en/copilot/concepts/billing/copilot-requests) | Applies only to Pro and Pro+ annual plans that stayed on premium-request billing after June 1, 2026. |
 
 ## Copilot SDK token (RISK-008)
 

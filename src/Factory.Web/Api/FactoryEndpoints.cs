@@ -43,6 +43,20 @@ internal static class FactoryEndpoints
           : []);
     });
 
+    // Replaces a token the page lists (REQ-008 AC5, ADR-sx4c); the value is never returned or audited.
+    api.MapPut("/health/tokens/{name}", async (string name, TokenRequest request, HttpContext context, TokenReplacement tokens, CancellationToken ct) =>
+    {
+      try
+      {
+        await tokens.ReplaceAsync(FactoryApi.UserOf(context), name, request.Value, request.ExpiresOn, ct);
+        return Results.NoContent();
+      }
+      catch (ArgumentException e)
+      {
+        return Results.Problem(e.Message, statusCode: StatusCodes.Status400BadRequest);
+      }
+    });
+
     // Runs on request, not with /health: a system that does not answer must not slow the page (REQ-008 AC1).
     api.MapGet("/health/connections", async (ConnectionChecks checks, TimeProvider time, CancellationToken ct) =>
       new ConnectionsDto(time.GetUtcNow(), await checks.RunAsync(ct)));

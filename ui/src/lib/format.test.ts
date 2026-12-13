@@ -220,7 +220,7 @@ describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
   });
 
   it('trajectoryLine_WhenTheLineIsAUsageEntry_ShouldShowTheTotal', () => {
-    expect(trajectoryLine('{"kind":"usage","inputTokens":100,"outputTokens":50,"premiumRequests":0,"total":12345}')).toBe('usage: 12,345 tokens so far');
+    expect(trajectoryLine('{"kind":"usage","inputTokens":100,"outputTokens":50,"aiCredits":0.5,"total":12345}')).toBe('usage: 12,345 tokens so far');
   });
 
   it('trajectoryLine_WhenTheLineIsAnOrchestratorNote_ShouldShowTheStep', () => {

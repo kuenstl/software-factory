@@ -31,6 +31,11 @@ export function tokenStateClass(token: Token): string {
   }
 }
 
+/** Whether a token needs replacing: it is missing, expired or expires soon. */
+export function tokenNeedsReplacing(token: Token): boolean {
+  return token.state === 'Missing' || token.state === 'Expired' || token.state === 'ExpiresSoon';
+}
+
 /** Whether any token needs renewing or storing: the page then says how. */
 export function tokensNeedAction(tokens: Token[]): boolean {
   return tokens.some((t) => t.state !== 'Valid');
@@ -50,4 +55,15 @@ export function minutes(total: RunBudget['timeoutMinutes']): string {
   }
 
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+/** Whether the budgets table needs a token column: only when a budget sets `maxTokens` (ADR-2ksp). */
+export function showsTokens(budgets: RunBudget[]): boolean {
+  return budgets.some((b) => b.maxTokens !== null);
+}
+
+/** A git commit id cut to 7 characters, the way git shows it, keeping a suffix such as `-dirty`; anything else as it is. */
+export function shortCommit(commit: string | null): string | null {
+  const match = commit === null ? null : /^([0-9a-f]{7})[0-9a-f]{33}(-.+)?$/.exec(commit);
+  return match ? match[1] + (match[2] ?? '') : commit;
 }

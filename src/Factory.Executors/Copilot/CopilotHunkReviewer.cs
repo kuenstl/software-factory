@@ -17,7 +17,7 @@ public sealed class CopilotHunkReviewer(IAgentRuntime runtime, AgentOptions opti
 {
   private static readonly RunManifest NoTools = new(
     0, "", "review", "", AllowedTools: [], DeniedTools: [], ProtectedPaths: [], TestCommand: "",
-    Budget: new RunBudget(40_000, 1, TimeSpan.FromMinutes(3)), FactoryConfigVersion: "");
+    Budget: new RunBudget(40_000, 10, TimeSpan.FromMinutes(3)), FactoryConfigVersion: "");
 
   public async Task<HunkReview> ReviewAsync(HunkReviewRequest request, CancellationToken ct = default)
   {
@@ -117,7 +117,7 @@ public sealed class CopilotHunkReviewer(IAgentRuntime runtime, AgentOptions opti
 
     public ToolDecision Decide(ToolRequest request) => policy.Decide(request);
 
-    public void ReportUsage(long inputTokens, long outputTokens, double premiumRequests)
+    public void ReportUsage(long inputTokens, long outputTokens, decimal aiCredits)
     {
     }
 

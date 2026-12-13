@@ -155,7 +155,7 @@ public sealed class ClaudeRuntimeTests : IDisposable
 
     var host = await RunAsync(Manifest("read"));
 
-    Assert.Equal((100L, 20L, 0d), host.Usage.Single());
+    Assert.Equal((100L, 20L, 0m), host.Usage.Single());
     Assert.Equal("All done.", host.LastMessage);
   }
 
@@ -312,7 +312,7 @@ public sealed class ClaudeRuntimeTests : IDisposable
   {
     public List<(ToolRequest Request, bool Allowed)> Decisions { get; } = [];
 
-    public List<(long Input, long Output, double Premium)> Usage { get; } = [];
+    public List<(long Input, long Output, decimal AiCredits)> Usage { get; } = [];
 
     public string? LastMessage { get; private set; }
 
@@ -323,7 +323,7 @@ public sealed class ClaudeRuntimeTests : IDisposable
       return decision;
     }
 
-    public void ReportUsage(long inputTokens, long outputTokens, double premiumRequests) => Usage.Add((inputTokens, outputTokens, premiumRequests));
+    public void ReportUsage(long inputTokens, long outputTokens, decimal aiCredits) => Usage.Add((inputTokens, outputTokens, aiCredits));
 
     public void Record(string kind, string text)
     {

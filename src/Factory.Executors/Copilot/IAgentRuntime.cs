@@ -17,8 +17,8 @@ public interface IAgentHost
   /// <summary>Decides a tool request; the runtime must not run a denied request.</summary>
   ToolDecision Decide(ToolRequest request);
 
-  /// <summary>Tokens and premium requests of one model call.</summary>
-  void ReportUsage(long inputTokens, long outputTokens, double premiumRequests);
+  /// <summary>Tokens and GitHub AI Credits of one model call (ADR-2ksp); runtimes not billed in AI Credits report 0.</summary>
+  void ReportUsage(long inputTokens, long outputTokens, decimal aiCredits);
 
   /// <summary>Adds a line to the trajectory, e.g. an assistant message or an error.</summary>
   void Record(string kind, string text);
