@@ -20,6 +20,12 @@ Feature: Copilot SDK executor
     Then only "dotnet test" was allowed
     And every denial is in the trajectory
 
+  Scenario: The prompt tells the agent to explore with its read and search tools
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that applies the ACME-101 change and writes a run report
+    When the Copilot SDK executor runs the bundle
+    Then the agent's prompt tells it to explore with its read and search tools, not with shell commands
+
   Scenario: The agent cannot change protected paths or the bundle
     Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
     And an agent that tries to write AGENTS.md, .factory/bundle/prompt.md and ../outside.txt

@@ -339,6 +339,10 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
   public void ThenOnlyThisWasAllowed(string command) =>
     Assert.Equal([command], _agent!.Decisions.Where(d => d.Decision.Allowed).Select(d => d.Request.Command));
 
+  [Then("the agent's prompt tells it to explore with its read and search tools, not with shell commands")]
+  public void ThenThePromptTellsTheAgentToExploreWithReadTools() =>
+    Assert.Contains("Explore the repository with your read and search tools, not with shell commands", _agent!.Request!.Prompt);
+
   [Then("every denial is in the trajectory")]
   public void ThenEveryDenialIsInTheTrajectory() =>
     Assert.Equal(_agent!.Decisions.Count(d => !d.Decision.Allowed), _result!.Trajectory.Count(l => l.Contains("\"allowed\":false")));
