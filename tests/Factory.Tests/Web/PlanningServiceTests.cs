@@ -46,6 +46,35 @@ public sealed class PlanningServiceTests : IDisposable
   }
 
   [Fact]
+  public async Task WriteAsync_WhenTheRunWillBeGraded_ShouldTellEverySessionTheFilesTheFactoryWrites()
+  {
+    // REQ-qj87 AC24: the paths the patch guard protects, so no task lists one.
+    await _demo.ApproveSpecAsync("ACME-101");
+
+    await Service.WriteAsync("ACME-101", DemoHarness.User);
+
+    Assert.All(_agent.Calls, c => Assert.Contains("tests/Acme.Thermostat.Tests/Features/ACME-101/", c.Prompt.AcceptanceFiles ?? []));
+  }
+
+  [Fact]
+  public async Task WriteAsync_WhenHiddenScenariosAreOff_ShouldNameNoFilesTheFactoryWrites()
+  {
+    // REQ-qj87 AC24, REQ-038 AC10: with hidden scenarios off nothing of the refinement grades the run.
+    var agent = new RecordingPlanningAgent();
+    using var demo = new DemoHarness(new DemoApp
+    {
+      Settings = { ["Factory:Scenarios:Hidden"] = "false" },
+      ExtraServices = s => s.AddSingleton<IPlanningAgent>(agent),
+    });
+    await demo.ApproveSpecAsync("ACME-101");
+
+    await demo.Service<PlanningService>().WriteAsync("ACME-101", DemoHarness.User);
+
+    Assert.NotEmpty(agent.Prompts);
+    Assert.All(agent.Prompts, p => Assert.Empty(p.AcceptanceFiles ?? []));
+  }
+
+  [Fact]
   public async Task WriteAsync_WhenADraftExists_ShouldReturnItUnlessAskedToWriteAgain()
   {
     await _demo.ApproveSpecAsync("ACME-101");

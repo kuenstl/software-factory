@@ -35,7 +35,7 @@ runTypes:
     issueTypes: [Story, Task, Feature, Improvement]
     description: Implement an approved spec for one ticket, with tests.
     prompt: implement-ticket
-    defaultPromptVersion: v3
+    defaultPromptVersion: v4
     testCommand: dotnet test
     mutationTesting: true
     mutationThreshold: 60

@@ -27,6 +27,22 @@ public sealed class CopilotPlanningAgentTests : IDisposable
   }
 
   [Fact]
+  public void Prompt_WhenTheFactoryWritesFiles_ShouldSayNoTaskMayChangeThem()
+  {
+    // REQ-qj87 AC24: a plan that lists one of them sends the run into a patch guard rejection.
+    var prompt = Prompt() with { AcceptanceFiles = ["tests/T/Features/ACME-104/", "tests/T/Steps/ThermostatSteps.cs"] };
+
+    var text = CopilotPlanningAgent.Prompt(prompt, "{}", "");
+
+    Assert.Contains("no task may change them", text, StringComparison.Ordinal);
+    Assert.Contains("- `tests/T/Features/ACME-104/`\n- `tests/T/Steps/ThermostatSteps.cs`\n", text, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void Prompt_WhenTheFactoryWritesNoFiles_ShouldNotMentionThem() =>
+    Assert.DoesNotContain("no task may change them", CopilotPlanningAgent.Prompt(Prompt(), "{}", ""), StringComparison.Ordinal);
+
+  [Fact]
   public void ParsePlan_WhenTheAgentAnswersWithJson_ShouldTakeTasksAndTexts()
   {
     var plan = CopilotPlanningAgent.ParsePlan("""

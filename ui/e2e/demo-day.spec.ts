@@ -261,8 +261,8 @@ test('PromptLab_WhenAnotherVersionIsStarted_ShouldPairItWithTheApprovedRun', asy
   await page.goto('/runs');
   await expect(page.getByRole('heading', { level: 1, name: 'Prompt lab' })).toBeVisible();
   await page.getByRole('checkbox', { name: /ACME-101/ }).check();
-  // Approval started v3, the default; v1 joins it as an A/B pair. In the demo, v1's pull request has findings.
-  await page.getByRole('checkbox', { name: 'v3 default', exact: true }).uncheck();
+  // Approval started v4, the default; v1 joins it as an A/B pair. In the demo, v1's pull request has findings.
+  await page.getByRole('checkbox', { name: 'v4 default', exact: true }).uncheck();
   await page.getByRole('checkbox', { name: 'v1', exact: true }).check();
   await page.getByRole('button', { name: 'Start 1 run' }).click();
   await expect(page.locator('#runs tbody tr')).toHaveCount(2);
@@ -291,8 +291,8 @@ test('Implementation_WhenACheckFailed_ShouldShowItInTheRunsRow', async () => {
   await expect(v1.locator('.run-problems li')).toContainText('Hidden scenario:');
   await expect(v1).toContainText('Finished');
   await expect(v1).toContainText('of 400,000');
-  const v3 = page.locator('#report tbody tr').filter({ hasText: 'v3' });
-  await expect(v3.locator('.run-problems')).toHaveCount(0);
+  const v4 = page.locator('#report tbody tr').filter({ hasText: 'v4' });
+  await expect(v4.locator('.run-problems')).toHaveCount(0);
 });
 
 test('Implementation_WhenARunIsFollowed_ShouldOpenItsTicketAndPullRequest', async () => {
@@ -332,8 +332,8 @@ test('Metrics_WhenTheRunsHaveFinished_ShouldRateThemAndCompareTheAbPair', async 
   await expect(page.locator('#autonomy')).toContainText('2 of 2 ended runs succeeded on their own');
   await expect(page.locator('#gates [data-gate="Hidden scenarios"]')).toContainText('1 of 2 passed');
   await expect(page.getByRole('heading', { level: 3, name: 'A/B comparisons' })).toBeVisible();
-  await expect(page.locator('.ab .winner')).toContainText('v3');
-  await expect(page.locator('.ab')).toContainText('Better: v3');
+  await expect(page.locator('.ab .winner')).toContainText('v4');
+  await expect(page.locator('.ab')).toContainText('Better: v4');
 });
 
 test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToThePullRequest', async () => {

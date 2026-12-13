@@ -14,7 +14,7 @@ Feature: Runs start by themselves
     Then the plan starts the run type implement-ticket
     When I approve and start the plan
     Then the plan is now approved by "demo.developer"
-    And one run of ACME-101 is planned with implement-ticket v3 on the fake executor
+    And one run of ACME-101 is planned with implement-ticket v4 on the fake executor
     And the run belongs to the plan
 
   @REQ-034 @REQ-010 @REQ-027
@@ -56,7 +56,7 @@ Feature: Runs start by themselves
     And the plan is now approved by "demo.developer"
     When the night's runs are removed
     And I start the plan's run again
-    Then one run of ACME-101 is planned with implement-ticket v3 on the fake executor
+    Then one run of ACME-101 is planned with implement-ticket v4 on the fake executor
 
   @REQ-028
   Scenario: A triage starts with one button and needs no plan
@@ -82,7 +82,7 @@ Feature: Runs start by themselves
     And the plan's run ends Failed
     And I run the failed run again
     Then 2 runs of ACME-101 exist
-    And the new run of ACME-101 is planned with implement-ticket v3 on the fake executor
+    And the new run of ACME-101 is planned with implement-ticket v4 on the fake executor
     And the new run belongs to the plan
     And the audit log records "run.again" for the new run
 
@@ -94,7 +94,7 @@ Feature: Runs start by themselves
     And the plan's run ends Cancelled
     And I run the cancelled run again
     Then 2 runs of ACME-101 exist
-    And the new run of ACME-101 is planned with implement-ticket v3 on the fake executor
+    And the new run of ACME-101 is planned with implement-ticket v4 on the fake executor
     And the audit log records "run.again" for the new run
 
   Scenario: Only a failed or cancelled run can be run again

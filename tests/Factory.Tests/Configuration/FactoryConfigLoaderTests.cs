@@ -25,8 +25,8 @@ public sealed class FactoryConfigLoaderTests : IDisposable
     var config = (await _copy.LoadAsync()).RequireValid();
 
     var runType = config.RunType("implement-ticket");
-    Assert.Equal(("v3", "dotnet test"), (runType.DefaultPromptVersion, runType.TestCommand));
-    Assert.Equal(["v1", "v2", "v3"], runType.PromptTemplates.Keys.Order());
+    Assert.Equal(("v4", "dotnet test"), (runType.DefaultPromptVersion, runType.TestCommand));
+    Assert.Equal(["v1", "v2", "v3", "v4"], runType.PromptTemplates.Keys.Order());
   }
 
   [Fact]
@@ -174,11 +174,11 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   [Fact]
   public async Task LoadAsync_WhenDefaultPromptVersionIsMissing_ShouldListTheVersionsThatExist()
   {
-    _copy.Replace("run-types.yaml", "defaultPromptVersion: v3", "defaultPromptVersion: v4");
+    _copy.Replace("run-types.yaml", "defaultPromptVersion: v4", "defaultPromptVersion: v5");
 
     var problem = Assert.Single((await _copy.LoadAsync()).Problems);
 
-    Assert.Equal("run type implement-ticket: defaultPromptVersion 'v4' is not one of v1, v2, v3", problem.Message);
+    Assert.Equal("run type implement-ticket: defaultPromptVersion 'v5' is not one of v1, v2, v3, v4", problem.Message);
   }
 
   [Fact]
@@ -392,11 +392,11 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   public async Task LoadAsync_WhenAFileChangesBetweenLoads_ShouldReadTheNewContent()
   {
     var before = (await _copy.LoadAsync()).RequireValid();
-    _copy.Replace("run-types.yaml", "defaultPromptVersion: v3", "defaultPromptVersion: v1");
+    _copy.Replace("run-types.yaml", "defaultPromptVersion: v4", "defaultPromptVersion: v1");
 
     var after = (await _copy.LoadAsync()).RequireValid();
 
-    Assert.Equal(("v3", "v1"), (before.RunType("implement-ticket").DefaultPromptVersion, after.RunType("implement-ticket").DefaultPromptVersion));
+    Assert.Equal(("v4", "v1"), (before.RunType("implement-ticket").DefaultPromptVersion, after.RunType("implement-ticket").DefaultPromptVersion));
   }
 
   [Fact]

@@ -1,10 +1,13 @@
+using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Outbound;
 using Factory.Core.Planning;
+using Factory.Core.Refinement;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Factory.Web.Hosting;
 
@@ -41,7 +44,8 @@ public sealed class PlanningService(
   FactoryConfigSource config,
   PlanWritings writings,
   OutboundWriter outbound,
-  TimeProvider time)
+  TimeProvider time,
+  IOptions<FactoryOptions> options)
 {
   // One change at a time: a double click on "Write plan" or "Approve" waits, then finds it done.
   private readonly SemaphoreSlim _writing = new(1, 1);
@@ -335,7 +339,10 @@ public sealed class PlanningService(
     var path = Path.Combine(config.Directory, "planning", step);
     var instructions = File.Exists(path) ? await File.ReadAllTextAsync(path, ct) : "";
     var features = string.Join("\n", refinement.VisibleScenarios.Select(f => $"features/{f.FileName}:\n{f.Content}"));
-    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Display).ToList(), instructions, features);
+    // REQ-qj87 AC24: the paths the patch guard will protect, as NightRunner computes them; none with hidden scenarios off (ADR-xj9m).
+    var scenarios = options.Value.Scenarios;
+    var acceptance = scenarios.Hidden ? AcceptanceSuites.GuardedPaths(refinement, scenarios, ticket.Key).ToList() : [];
+    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Display).ToList(), instructions, features, acceptance);
   }
 
   private static List<string> Questions(IEnumerable<string> questions) =>
