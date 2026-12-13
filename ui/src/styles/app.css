@@ -1250,7 +1250,10 @@ html:has(.approval-bar) { scroll-padding-bottom: 7rem; }
 .approval-progress progress { flex: 1 1 8rem; max-width: 14rem; height: 0.5rem; accent-color: var(--accent); }
 /* The check against today's code in progress (REQ-002 AC35, ADR-mj3n): who started it in Slate, the elapsed time as a
    tally and a quiet Cancel at the row's right end. */
-.approval-progress .check-by { color: var(--muted); font-weight: 400; }
+.approval-progress .check-by { color: var(--muted); font-weight: 400; white-space: nowrap; }
+/* The step sentence shrinks and wraps inside its own box, so the spinner stays before it and the tally and Cancel
+   stay on its row in a narrow bar instead of each wrapping onto a line of its own. */
+.approval-progress .approval-text { flex: 1 1 0; min-width: 0; }
 .approval-progress .tally { margin-left: auto; font-variant-numeric: tabular-nums; }
 .spinner { flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
