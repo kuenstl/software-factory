@@ -60,7 +60,23 @@ public static partial class CodeSeam
   public static IReadOnlyList<string> Members(IEnumerable<string> signatures) =>
     signatures.Select(s => Member().Match(s)).Where(m => m.Success).Select(m => m.Groups[1].Value).Distinct().ToList();
 
+  /// <summary>
+  /// The types the signatures add members to or are constructors of (REQ-qj87 AC14): <c>Thermostat.Boost(TimeOnly at)</c>
+  /// and <c>Thermostat(double target, TimeOnly until)</c> give <c>Thermostat</c>.
+  /// </summary>
+  public static IReadOnlyList<string> Types(IEnumerable<string> signatures) =>
+    signatures.SelectMany(s => new[] { DeclaringType().Match(s), Constructor().Match(s) })
+      .Where(m => m.Success).Select(m => m.Groups[1].Value).Distinct().ToList();
+
   // The last identifier before the parameter list, or the last one of a property or type.
   [GeneratedRegex(@"(\w+)\s*(?:<[^>]*>)?\s*(?:\(|$|\s*\{)")]
   private static partial Regex Member();
+
+  // The type before the member: Thermostat in "void Thermostat.Boost(TimeOnly at)".
+  [GeneratedRegex(@"(\w+)\.\w+\s*(?:<[^>]*>)?\s*(?:\(|$|\s*\{)")]
+  private static partial Regex DeclaringType();
+
+  // A constructor: a name right before the parameter list, with no return type or declaring type before it.
+  [GeneratedRegex(@"^\s*(?:public\s+)?([A-Z]\w*)\s*\(")]
+  private static partial Regex Constructor();
 }

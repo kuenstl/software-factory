@@ -8,13 +8,22 @@ namespace Factory.Core.Refinement;
 /// <param name="Hidden">The hidden feature files; untrusted text from the refinement, passed as delimited data (QUAL-004).</param>
 /// <param name="Visible">The visible feature files; the same phrases often recur there.</param>
 /// <param name="Layout">Where the steps and the test project go.</param>
+/// <param name="Repair">The writer's previous file and why it did not build on today's code, when the check asks it to
+/// repair that file (REQ-qj87 AC15); <c>null</c> for a first attempt.</param>
 public sealed record StepPrompt(
   string Instructions,
   string Repository,
   IReadOnlyList<FeatureFile> Hidden,
   IReadOnlyList<FeatureFile> Visible,
   AcceptanceLayout Layout,
-  IProgress<string>? Activity = null);
+  IProgress<string>? Activity = null,
+  StepRepair? Repair = null);
+
+/// <summary>Steps that did not build on today's code for a reason other than the code seam (REQ-qj87 AC15).</summary>
+/// <param name="PreviousSteps">The file the writer wrote last time.</param>
+/// <param name="BuildErrors">The compiler's errors, one per line; text from a build, passed as delimited data.</param>
+/// <param name="PreviousSeam">The seam the writer named last time.</param>
+public sealed record StepRepair(string PreviousSteps, string BuildErrors, IReadOnlyList<string> PreviousSeam);
 
 /// <summary>What the step writer wrote (REQ-qj87 AC1, AC4).</summary>
 /// <param name="Steps">One C# file with a <c>[Binding]</c> class for every hidden step the repository cannot bind yet;

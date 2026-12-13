@@ -66,4 +66,25 @@ public sealed class AcceptanceSuiteWriterTests : IDisposable
   [InlineData("Build succeeded.", false)]
   public void OnlySeamMissing_WhenTheBuildFails_ShouldSayWhetherOnlyTheSeamIsMissing(string output, bool expected) =>
     Assert.Equal(expected, AcceptanceSuiteWriter.OnlySeamMissing(output, ["PressBoost"]));
+
+  [Theory]
+  [InlineData("S.cs(3,5): error CS1729: 'Thermostat' does not contain a constructor that takes 2 arguments", true)]
+  [InlineData("S.cs(3,5): error CS7036: There is no argument given that corresponds to the required parameter 'at' of 'Thermostat.Boost(TimeOnly)'", true)]
+  [InlineData("S.cs(3,5): error CS1061: 'Thermostat' does not contain a definition for 'Reset'", false)]
+  [InlineData("S.cs(3,5): error CS1729: 'Clock' does not contain a constructor that takes 1 arguments", false)]
+  public void OnlySeamMissing_WhenAConstructorOrOverloadOfASeamTypeIsMissing_ShouldCountAsTheSeam(string output, bool expected) =>
+    Assert.Equal(expected, AcceptanceSuiteWriter.OnlySeamMissing(output, ["PressBoost"], ["Thermostat"]));
+
+  [Fact]
+  public void CompilerErrors_WhenTheBuildFails_ShouldListEachErrorOnce()
+  {
+    const string output = """
+      S.cs(4,1): error CS1002: ; expected [/r/T.csproj]
+      S.cs(4,1): error CS1002: ; expected [/r/T.csproj]
+      S.cs(9,2): error CS0103: The name 'x' does not exist in the current context [/r/T.csproj]
+      Build FAILED.
+      """;
+
+    Assert.Equal("CS1002: ; expected\nCS0103: The name 'x' does not exist in the current context", AcceptanceSuiteWriter.CompilerErrors(output));
+  }
 }

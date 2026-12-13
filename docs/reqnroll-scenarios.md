@@ -108,6 +108,11 @@ commit, "Acceptance scenarios for <key>", with the visible and hidden feature fi
 `<project>/Features/<key>/`, the steps and, the first time, the generated project. Once merged
 they are your repository's own; add the project to your solution if your test command should run it.
 
+When the generated steps do not build on today's code for a reason other than the seam, the
+check gives the step writer the compiler's errors and runs again, at most twice (ADR-5qcp); the
+draft says when it did. Warnings in the generated steps are turned off, so a repository that
+treats warnings as errors builds them.
+
 Writing steps yourself still works, and the draft lists what to do for a step the writer could not
 write: commit the step and a stub of the API it calls to the base branch, then check again.
 

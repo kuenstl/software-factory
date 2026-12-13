@@ -1,3 +1,4 @@
+using System.Globalization;
 using Factory.Core.Audit;
 using Factory.Core.Refinement;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +40,10 @@ public sealed partial class RefinementSteps
     Assert.Contains($".{member}(", section, StringComparison.Ordinal);
     Assert.Contains(_refinement.AcceptanceSteps!.Seam, s => s.Contains($".{member}(", StringComparison.Ordinal));
   }
+
+  [Then(@"^the step definitions were repaired (once|\d+ times)$")]
+  public void ThenTheStepsWereRepaired(string times) =>
+    Assert.Equal(times == "once" ? 1 : int.Parse(times.Split(' ')[0], CultureInfo.InvariantCulture), _refinement!.AcceptanceSteps!.Repairs);
 
   [Then("the check lists every hidden scenario as needing the code seam")]
   public void ThenEveryScenarioNeedsTheSeam()

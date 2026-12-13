@@ -38,7 +38,7 @@ public sealed class StepBindingScenarioRunner(StepBindings bindings, TimeSpan ti
     var trx = Path.Combine(results, "hidden.trx");
     if (!File.Exists(trx))
     {
-      var reason = "the hidden scenarios did not build: " + LastLines(run.Output, 3);
+      var reason = ScenarioOutcome.DidNotBuild + LastLines(run.Output, 3);
       return parsed.Select(p => new ScenarioOutcome(p.Feature, p.Title, false, reason, Ran: false, Unbound: !AllBound(p))).ToList();
     }
 

@@ -18,6 +18,9 @@ the network.
    provide it, on the type where it belongs, and list its signature in `seam`,
    e.g. `void Thermostat.Boost(TimeOnly at)`. Never stub, fake or re-implement the
    behaviour in the step definition itself.
+   List every new member, constructor and type the steps use in `seam`: the file
+   must build on today's code plus exactly that seam, so call existing code only
+   with the signatures it has today.
 4. `Then` steps assert with xUnit's `Assert`. Keep state in fields of the class;
    Reqnroll makes a new instance per scenario.
 5. One file, the class name and namespace given below, no I/O, no network, no

@@ -111,15 +111,28 @@ public static partial class AcceptanceSuiteWriter
     Path.GetRelativePath("/r/" + fromFolder, "/r/" + toPath).Replace('\\', '/');
 
   /// <summary>
-  /// Whether a failed build failed only for want of the seam's members: every compiler error names one of them
-  /// (REQ-qj87 AC6). Without errors, or with any other error, it did not.
+  /// Whether a failed build failed only for want of the seam: every compiler error names one of its members, or is a
+  /// missing constructor or overload of a type the seam adds to (REQ-qj87 AC6, AC14). Without errors, or with any other
+  /// error, it did not.
   /// </summary>
-  public static bool OnlySeamMissing(string buildOutput, IReadOnlyList<string> seamMembers)
+  public static bool OnlySeamMissing(string buildOutput, IReadOnlyList<string> seamMembers, IReadOnlyList<string>? seamTypes = null)
   {
-    var errors = CompilerError().Matches(buildOutput).Select(m => m.Groups[1].Value).Distinct().ToList();
-    return seamMembers.Count > 0 && errors.Count > 0
-      && errors.All(e => seamMembers.Any(m => e.Contains($"'{m}'", StringComparison.Ordinal)));
+    var types = seamTypes ?? [];
+    var errors = CompilerError().Matches(buildOutput).Select(m => (Code: m.Groups[1].Value, Text: m.Groups[2].Value)).Distinct().ToList();
+    return seamMembers.Count + types.Count > 0 && errors.Count > 0
+      && errors.All(e => seamMembers.Any(m => e.Text.Contains($"'{m}'", StringComparison.Ordinal))
+        || (MissingOverload.Contains(e.Code) && types.Any(t => e.Text.Contains($"'{t}'", StringComparison.Ordinal) || e.Text.Contains($"'{t}.", StringComparison.Ordinal))));
   }
+
+  /// <summary>
+  /// The distinct compiler errors of a failed build, one per line as <c>CS1002: ; expected</c>, at most
+  /// <paramref name="max"/>; empty when the output has none (REQ-qj87 AC16).
+  /// </summary>
+  public static string CompilerErrors(string buildOutput, int max = 20) =>
+    string.Join("\n", CompilerError().Matches(buildOutput).Select(m => $"{m.Groups[1].Value}: {m.Groups[2].Value.Trim()}").Distinct().Take(max));
+
+  // A missing constructor (CS1729), overload (CS1501, CS1503) or argument (CS7036): the seam's new signature.
+  private static readonly HashSet<string> MissingOverload = ["CS1729", "CS1501", "CS1503", "CS7036"];
 
   private static string? Read(string projectFile)
   {
@@ -157,6 +170,6 @@ public static partial class AcceptanceSuiteWriter
     return null;
   }
 
-  [GeneratedRegex(@"error CS\d+: ([^\r\n\[]+)")]
+  [GeneratedRegex(@"error (CS\d+): ([^\r\n\[]+)")]
   private static partial Regex CompilerError();
 }

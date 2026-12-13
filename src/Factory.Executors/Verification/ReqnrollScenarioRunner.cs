@@ -70,10 +70,11 @@ public sealed partial class ReqnrollScenarioRunner(ReqnrollScenarios repository,
     {
       // Without a build Reqnroll cannot tell which steps are defined: nothing ran, nothing is known unbound. A build that
       // failed only for want of the code seam fails today, as new behaviour does (REQ-qj87 AC6).
-      var seam = AcceptanceSuiteWriter.OnlySeamMissing(run.Output, suite.SeamMembers ?? []);
+      var seam = AcceptanceSuiteWriter.OnlySeamMissing(run.Output, suite.SeamMembers ?? [], suite.SeamTypes);
+      var errors = AcceptanceSuiteWriter.CompilerErrors(run.Output);
       var reason = seam
-        ? "needs the code seam: " + string.Join(", ", suite.SeamMembers!)
-        : "the hidden scenarios did not build: " + LastLines(run.Output, 3);
+        ? "needs the code seam: " + string.Join(", ", suite.SeamMembers is { Count: > 0 } members ? members : suite.SeamTypes ?? [])
+        : ScenarioOutcome.DidNotBuild + (errors.Length > 0 ? errors : LastLines(run.Output, 3));
       return features.SelectMany(f => f.Scenarios.Select(s => new ScenarioOutcome(f.File.FileName, s.Title, false, reason, Ran: false, NeedsSeam: seam))).ToList();
     }
 
