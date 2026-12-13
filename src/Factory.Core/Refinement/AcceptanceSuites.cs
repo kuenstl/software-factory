@@ -61,6 +61,13 @@ public static class AcceptanceSuites
     return paths;
   }
 
+  /// <summary>
+  /// The step folder verification puts back to the base commit before a refinement's hidden scenarios run (REQ-qj87
+  /// AC23); none without hidden scenarios.
+  /// </summary>
+  public static IReadOnlyCollection<string> RestoredFolders(Domain.Refinement refinement, ScenarioOptions options) =>
+    refinement.HiddenScenarios.Count == 0 ? [] : [(Current(refinement)?.Steps is { Length: > 0 } steps ? steps : options.Steps).Replace('\\', '/').Trim('/') + "/"];
+
   /// <summary>What the second commit adds, for the pull request's report.</summary>
   public static string Describe(FilesCommit files)
   {

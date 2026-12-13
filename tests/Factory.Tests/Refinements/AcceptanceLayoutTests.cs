@@ -58,4 +58,22 @@ public class AcceptanceLayoutTests
     Assert.DoesNotContain("A.B()", RefinementDraft.WithCodeSeam(spec, ["C.D()"]));
     Assert.Equal("# Spec\n\n## Out of scope\n\n- b\n", RefinementDraft.WithCodeSeam(spec, []));
   }
+
+  [Fact]
+  public void InTestCode_WhenASignatureAddsToATestType_ShouldNameOnlyThatSignature() =>
+    // REQ-qj87 AC20: THERMOSTATDEMO-45's seam asked the agent for a member of the repository's step class.
+    Assert.Equal(
+      ["Thermostat ThermostatSteps.CurrentThermostat { get; }"],
+      CodeSeam.InTestCode(["void Thermostat.Boost(DateTime at)", "Thermostat ThermostatSteps.CurrentThermostat { get; }", "Thermostat(double target, TimeOnly until)"], new HashSet<string> { "ThermostatSteps", "UsageStatisticsSteps" }));
+
+  [Theory]
+  [InlineData("tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs", true)]
+  [InlineData("tests/Acme.Thermostat.Tests/Steps/Shared/ThermostatContext.cs", true)]
+  [InlineData("tests/Acme.Thermostat.Tests/Steps/Generated/ACME104Steps.cs", false)]
+  [InlineData("tests/Acme.Thermostat.Tests/Steps/../../../src/Acme.Thermostat/Thermostat.cs", false)]
+  [InlineData("tests/Acme.Thermostat.Tests/ThermostatTests.cs", false)]
+  [InlineData("src/Acme.Thermostat/Thermostat.cs", false)]
+  [InlineData("tests/Acme.Thermostat.Tests/Steps/notes.md", false)]
+  public void HoldsStepFile_WhenGivenAPath_ShouldAcceptOnlyOtherCSharpFilesOfTheStepFolder(string path, bool expected) =>
+    Assert.Equal(expected, AcceptanceLayout.For(new ScenarioOptions(), true, false, "ACME-104").HoldsStepFile(path));
 }

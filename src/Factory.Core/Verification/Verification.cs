@@ -32,6 +32,23 @@ public sealed record ScenarioOutcome(string Feature, string Scenario, bool Passe
   /// <summary>How the message of a scenario starts whose scenarios did not build; the compiler errors follow (REQ-qj87 AC16).</summary>
   public const string DidNotBuild = "the hidden scenarios did not build: ";
 
+  /// <summary>How the message of a scenario starts that needs the code seam; the missing members and errors follow (REQ-qj87 AC22).</summary>
+  public const string NeedsTheSeam = "needs the code seam: ";
+
+  /// <summary>The same after a run's patch, which should have added the seam (REQ-qj87 AC22).</summary>
+  public const string SeamNotProvided = "the patch does not provide the code seam: ";
+
+  /// <summary>How the message starts when the seam names test code the change cannot keep; the entries follow (REQ-qj87 AC20).</summary>
+  public const string SeamInTestCode = "the code seam names test code: ";
+
+  /// <summary>
+  /// The outcome as a run reports it after its patch (REQ-qj87 AC22): one that still needs the seam reads
+  /// <see cref="SeamNotProvided"/>; any other is unchanged.
+  /// </summary>
+  public string AfterPatch => NeedsSeam && Message.StartsWith(NeedsTheSeam, StringComparison.Ordinal)
+    ? SeamNotProvided + Message[NeedsTheSeam.Length..]
+    : Message;
+
   /// <summary>The compiler errors when the scenarios did not build for a reason other than the code seam; else <c>null</c>.</summary>
   public string? BuildErrors => !Ran && !NeedsSeam && !Unbound && Message.StartsWith(DidNotBuild, StringComparison.Ordinal)
     ? Message[DidNotBuild.Length..]

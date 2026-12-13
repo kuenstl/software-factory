@@ -53,6 +53,22 @@ public sealed partial class RefinementSteps
     Assert.All(outcomes, o => Assert.True(o.NeedsSeam && !o.Ran, o.Message));
   }
 
+  [Then("the code seam names no test code")]
+  public void ThenTheSeamNamesNoTestCode()
+  {
+    Assert.DoesNotContain(_refinement!.AcceptanceSteps!.Seam, s => s.Contains("ThermostatSteps.", StringComparison.Ordinal));
+    Assert.DoesNotContain("ThermostatSteps.", _refinement.Spec, StringComparison.Ordinal);
+  }
+
+  [Then("the check says every hidden scenario's code seam names test code")]
+  public void ThenEveryScenarioSaysTheSeamNamesTestCode()
+  {
+    var outcomes = _refinement!.ScenarioCheck!.Outcomes;
+    Assert.NotEmpty(outcomes);
+    Assert.All(outcomes, o => Assert.True(!o.Ran && !o.NeedsSeam && o.Message.StartsWith(Core.Verification.ScenarioOutcome.SeamInTestCode, StringComparison.Ordinal), o.Message));
+    Assert.All(outcomes, o => Assert.Contains("ThermostatSteps.CurrentThermostat", o.Message, StringComparison.Ordinal));
+  }
+
   [Then("the audit log records the generated steps by {string}")]
   public async Task ThenTheAuditLogRecordsTheSteps(string user)
   {

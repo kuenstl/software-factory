@@ -96,11 +96,40 @@ public sealed class DemoModeSteps(DemoContext demo)
       always: true)),
   };
 
+  [Given(@"^the factory runs in demo mode with the real check against today's code and a step writer whose (first|every) seam names test code$")]
+  public void GivenDemoModeWithAStepWriterWhoseSeamNamesTestCode(string which) => demo.App = new DemoApp
+  {
+    RealScenarioCheck = true,
+    // REQ-qj87 AC20: as in THERMOSTATDEMO-45, the writer asks the agent for state the repository's binding keeps private.
+    ExtraServices = services => services.AddSingleton<Core.Refinement.IStepWriter>(new DemoWriterWith(
+      (_, proposal) => proposal with { Seam = [.. proposal.Seam, "Thermostat ThermostatSteps.CurrentThermostat { get; }"] },
+      always: which == "every")),
+  };
+
+  [Given(@"^the factory runs in demo mode with the real check against today's code and a step writer that rewrites ([\w./-]+)$")]
+  public void GivenDemoModeWithAStepWriterThatRewritesAFile(string path) => demo.App = new DemoApp
+  {
+    RealScenarioCheck = true,
+    // REQ-qj87 AC21: the repository's binding, changed and returned whole; it must still build with the generated steps.
+    ExtraServices = services => services.AddSingleton<Core.Refinement.IStepWriter>(new DemoWriterWith(
+      (prompt, proposal) => proposal with
+      {
+        Files = [new Core.Refinement.StepFile(path, File.ReadAllText(Path.Combine(prompt.Repository, path)) + "\n// Shares its state with the generated steps.\n")],
+      },
+      always: true)),
+  };
+
   /// <summary>The demo step writer with its first answer changed, or every answer with <paramref name="always"/>.</summary>
-  private sealed class DemoWriterWith(Func<string, string> change, bool always = false) : Core.Refinement.IStepWriter
+  private sealed class DemoWriterWith(Func<Core.Refinement.StepPrompt, Core.Refinement.StepProposal, Core.Refinement.StepProposal> change, bool always = false) : Core.Refinement.IStepWriter
   {
     private readonly DemoStepWriter _demo = new();
     private bool _changed;
+
+    /// <summary>Changes only the steps file of the answer.</summary>
+    public DemoWriterWith(Func<string, string> change, bool always = false)
+      : this((_, proposal) => proposal with { Steps = change(proposal.Steps) }, always)
+    {
+    }
 
     public async Task<Core.Refinement.StepProposal> WriteAsync(Core.Refinement.StepPrompt prompt, CancellationToken ct = default)
     {
@@ -111,7 +140,7 @@ public sealed class DemoModeSteps(DemoContext demo)
       }
 
       _changed = true;
-      return proposal with { Steps = change(proposal.Steps) };
+      return change(prompt, proposal);
     }
   }
 

@@ -40,6 +40,19 @@ public sealed partial record AcceptanceLayout(string Project, string Steps, stri
     return new(project, folder, $"{folder}/Generated/{className}.cs", className, !factoryProjectHasReqnroll, $"{project}/{projectName}.csproj") { FactoryOwned = true };
   }
 
+  /// <summary>
+  /// Whether the step writer may return a file at <paramref name="path"/> besides its generated one (REQ-qj87 AC21): a C#
+  /// file in the step folder, not the generated file itself, without <c>..</c>.
+  /// </summary>
+  public bool HoldsStepFile(string path)
+  {
+    var clean = path.Replace('\\', '/');
+    return clean.StartsWith(Steps + "/", StringComparison.Ordinal)
+      && clean.EndsWith(".cs", StringComparison.Ordinal)
+      && clean != StepsFile
+      && !clean.Split('/').Any(p => p is ".." or "." or "");
+  }
+
   /// <summary><c>ACME-104</c> becomes <c>ACME104Steps</c>: a C# identifier.</summary>
   public static string ClassNameFor(string name)
   {
@@ -67,6 +80,14 @@ public static partial class CodeSeam
   public static IReadOnlyList<string> Types(IEnumerable<string> signatures) =>
     signatures.SelectMany(s => new[] { DeclaringType().Match(s), Constructor().Match(s) })
       .Where(m => m.Success).Select(m => m.Groups[1].Value).Distinct().ToList();
+
+  /// <summary>
+  /// The signatures that add to a type of the test project (REQ-qj87 AC20): code the agent's change cannot keep, as
+  /// verification puts the step folder back to the base commit.
+  /// </summary>
+  /// <param name="testTypes">The types the test project declares, at the base commit or in the stored files.</param>
+  public static IReadOnlyList<string> InTestCode(IEnumerable<string> signatures, IReadOnlySet<string> testTypes) =>
+    signatures.Where(s => Types([s]).Any(testTypes.Contains)).ToList();
 
   // The last identifier before the parameter list, or the last one of a property or type.
   [GeneratedRegex(@"(\w+)\s*(?:<[^>]*>)?\s*(?:\(|$|\s*\{)")]

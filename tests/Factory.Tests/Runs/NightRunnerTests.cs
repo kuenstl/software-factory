@@ -573,4 +573,14 @@ public sealed class NightRunnerTests
     Assert.Equal((1, 0), (verification.Reproducing.Count, verification.NotRunOnBase.Count));
     Assert.Null(NightRunner.FailToPassProblem(verification));
   }
+
+  [Fact]
+  public void AfterPatch_WhenAScenarioStillNeedsTheSeam_ShouldSayThePatchDoesNotProvideIt()
+  {
+    // REQ-qj87 AC22: after the patch the seam should exist; the run report says the patch is missing it.
+    var seam = new ScenarioOutcome("boost.feature", "Boost", false, ScenarioOutcome.NeedsTheSeam + "CurrentThermostat; CS1061: x", Ran: false, NeedsSeam: true);
+
+    Assert.Equal("the patch does not provide the code seam: CurrentThermostat; CS1061: x", seam.AfterPatch);
+    Assert.Equal("failed", (seam with { NeedsSeam = false, Message = "failed" }).AfterPatch);
+  }
 }

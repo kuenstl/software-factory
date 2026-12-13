@@ -20,6 +20,7 @@ public sealed class StepRepairTests : IDisposable
   private const string Error = "CS1002: ; expected";
   private const string Unbound = "// UNBOUND\nclass S { }";
   private const string UnboundStep = "a thermostat with a set target of 20 °C";
+  private const string TestSeam = "Thermostat ThermostatSteps.CurrentThermostat { get; }";
 
   private readonly ScriptedStepWriter _writer = new();
   private readonly DemoHarness _app;
@@ -171,6 +172,73 @@ public sealed class StepRepairTests : IDisposable
     Assert.StartsWith("#pragma warning disable\n", Assert.Single(checkedDraft.AcceptanceSteps!.Files).Content, StringComparison.Ordinal);
   }
 
+  [Fact]
+  public async Task CheckScenariosAsync_WhenTheFirstSeamNamesTestCode_ShouldGiveThoseEntriesBackOnce()
+  {
+    // REQ-qj87 AC20: THERMOSTATDEMO-45's seam asked the agent for a member of the repository's step class.
+    _writer.Seams.Enqueue([TestSeam, "void Thermostat.Boost(TimeOnly at)"]);
+    var draft = await DraftAsync();
+
+    var checkedDraft = await Service.CheckScenariosAsync(draft.Id, DemoHarness.User);
+
+    Assert.Equal(1, checkedDraft.AcceptanceSteps!.Repairs);
+    Assert.Equal([TestSeam], _writer.Prompts[1].Repair!.TestSeam!);
+    Assert.Equal(["void Thermostat.Boost(TimeOnly at)"], checkedDraft.AcceptanceSteps.Seam);
+    Assert.All(checkedDraft.ScenarioCheck!.Outcomes, o => Assert.True(o.NeedsSeam, o.Message));
+    Assert.DoesNotContain("ThermostatSteps", checkedDraft.Spec, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public async Task CheckScenariosAsync_WhenTheSeamKeepsNamingTestCode_ShouldSaySoAndBlockApproval()
+  {
+    for (var i = 0; i <= RefinementService.MaxStepRepairs; i++)
+    {
+      _writer.Seams.Enqueue([TestSeam]);
+    }
+
+    var draft = await DraftAsync();
+
+    var checkedDraft = await Service.CheckScenariosAsync(draft.Id, DemoHarness.User);
+
+    Assert.Equal(RefinementService.MaxStepRepairs + 1, _writer.Prompts.Count);
+    Assert.All(checkedDraft.ScenarioCheck!.Outcomes, o => Assert.Equal((false, false, ScenarioOutcome.SeamInTestCode + TestSeam), (o.Ran, o.NeedsSeam, o.Message)));
+    Assert.Contains(ScenarioChecks.Ready(checkedDraft), c => c.Label == ScenarioChecks.SomeScenarioRuns && !c.Met);
+  }
+
+  [Fact]
+  public async Task CheckScenariosAsync_WhenTheWriterReturnsOtherStepFiles_ShouldStoreOnlyThoseInTheStepFolder()
+  {
+    // REQ-qj87 AC21: the repository's binding, rewritten to share its state, is stored; a product file is not.
+    _writer.Files =
+    [
+      new StepFile("tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs", "class ThermostatSteps { }"),
+      new StepFile("src/Acme.Thermostat/Thermostat.cs", "class Thermostat { }"),
+    ];
+    var draft = await DraftAsync();
+
+    var checkedDraft = await Service.CheckScenariosAsync(draft.Id, DemoHarness.User);
+
+    var steps = checkedDraft.AcceptanceSteps!;
+    Assert.Equal(["tests/Acme.Thermostat.Tests/Steps/Generated/ACME101Steps.cs", "tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs"], steps.Files.Select(f => f.Path));
+    Assert.Contains(steps.Unwritten, u => u.Step == "(the file src/Acme.Thermostat/Thermostat.cs)");
+    Assert.Contains(AcceptanceSuites.GuardedPaths(checkedDraft, new Core.ScenarioOptions(), "ACME-101"), p => p == "tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs");
+  }
+
+  [Fact]
+  public async Task CheckScenariosAsync_WhenRepairingStepsWithOtherFiles_ShouldGiveThoseFilesBack()
+  {
+    _writer.Files = [new StepFile("tests/Acme.Thermostat.Tests/Steps/ThermostatContext.cs", "class ThermostatContext { }")];
+    _writer.Answers.Enqueue(Broken);
+    _writer.Answers.Enqueue(Builds);
+    var draft = await DraftAsync();
+
+    await Service.CheckScenariosAsync(draft.Id, DemoHarness.User);
+
+    var repair = _writer.Prompts[1].Repair!;
+    Assert.Contains("BROKEN", repair.PreviousSteps, StringComparison.Ordinal);
+    Assert.Equal("tests/Acme.Thermostat.Tests/Steps/ThermostatContext.cs", Assert.Single(repair.PreviousFiles!).Path);
+  }
+
   [Theory]
   [InlineData("class S { }", "#pragma warning disable\nclass S { }")]
   [InlineData("// x\n#pragma warning disable\nclass S { }", "// x\n#pragma warning disable\nclass S { }")]
@@ -178,17 +246,25 @@ public sealed class StepRepairTests : IDisposable
   public void WithoutWarnings_WhenGivenSteps_ShouldTurnEveryWarningOffOnce(string steps, string expected) =>
     Assert.Equal(expected, RefinementService.WithoutWarnings(steps));
 
-  /// <summary>Answers with the queued files, the seam <c>Boost</c>; records every prompt.</summary>
+  /// <summary>
+  /// Answers with the queued files and the queued seams (the seam <c>Boost</c> when none is queued) and the other step
+  /// files of <see cref="Files"/>; records every prompt.
+  /// </summary>
   private sealed class ScriptedStepWriter : IStepWriter
   {
     public Queue<string> Answers { get; } = new();
+
+    public Queue<IReadOnlyList<string>> Seams { get; } = new();
+
+    public IReadOnlyList<StepFile> Files { get; set; } = [];
 
     public List<StepPrompt> Prompts { get; } = [];
 
     public Task<StepProposal> WriteAsync(StepPrompt prompt, CancellationToken ct = default)
     {
       Prompts.Add(prompt);
-      return Task.FromResult(new StepProposal(Answers.Count > 0 ? Answers.Dequeue() : Builds, ["void Thermostat.Boost(TimeOnly at)"], []));
+      var seam = Seams.Count > 0 ? Seams.Dequeue() : ["void Thermostat.Boost(TimeOnly at)"];
+      return Task.FromResult(new StepProposal(Answers.Count > 0 ? Answers.Dequeue() : Builds, seam, [], Files: Files));
     }
   }
 

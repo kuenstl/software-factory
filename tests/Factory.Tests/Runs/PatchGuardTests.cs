@@ -242,4 +242,25 @@ public class PatchGuardTests
   [Fact]
   public void Check_WhenThePatchKeepsOutOfTheAcceptancePaths_ShouldFindNothing() =>
     Assert.Empty(PatchGuard.Check(FakeExecutor.LoadPatch("ACME-101")!, RunType(), ["tests/Acceptance/", "tests/Acme.Thermostat.Tests/Features/ACME-101/"]).Findings);
+
+  [Fact]
+  public void Check_WhenThePatchChangesTheStepFolderVerificationPutsBack_ShouldFlagIt()
+  {
+    // REQ-qj87 AC23: THERMOSTATDEMO-45's agent added the seam to ThermostatSteps; verification put the file back.
+    var result = PatchGuard.Check(Diff("tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs", ["public Thermostat CurrentThermostat => _thermostat;"]), RunType(), [], ["tests/Acme.Thermostat.Tests/Steps/"]);
+
+    var finding = Assert.Single(result.Findings);
+    Assert.Equal(GuardSeverity.Flag, finding.Severity);
+    Assert.Contains("verification puts back to the base commit", finding.Reason, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void Check_WhenThePatchChangesAStoredStepFileInTheStepFolder_ShouldRejectWithoutAlsoFlagging()
+  {
+    var result = PatchGuard.Check(
+      Diff("tests/Acme.Thermostat.Tests/Steps/Generated/ACME101Steps.cs", ["// mine"]), RunType(),
+      ["tests/Acme.Thermostat.Tests/Steps/Generated/ACME101Steps.cs"], ["tests/Acme.Thermostat.Tests/Steps/"]);
+
+    Assert.Equal(GuardSeverity.Reject, Assert.Single(result.Findings).Severity);
+  }
 }

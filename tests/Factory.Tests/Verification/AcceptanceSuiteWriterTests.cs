@@ -87,4 +87,40 @@ public sealed class AcceptanceSuiteWriterTests : IDisposable
 
     Assert.Equal("CS1002: ; expected\nCS0103: The name 'x' does not exist in the current context", AcceptanceSuiteWriter.CompilerErrors(output));
   }
+
+  [Fact]
+  public void MissingSeam_WhenErrorsNameSomeOfTheSeam_ShouldNameOnlyThose()
+  {
+    // REQ-qj87 AC22: the patch added Boost and EffectiveTarget; CurrentThermostat was put back with the step folder.
+    const string output = "Steps/Generated/X.cs(9,40): error CS1061: 'ThermostatSteps' does not contain a definition for 'CurrentThermostat' and no accessible extension method [/r/t.csproj]\n"
+      + "Steps/Generated/X.cs(12,5): error CS1729: 'Clock' does not contain a constructor that takes 1 arguments [/r/t.csproj]";
+
+    Assert.Equal(["CurrentThermostat", "Clock"], AcceptanceSuiteWriter.MissingSeam(output, ["Boost", "EffectiveTarget", "CurrentThermostat"], ["Thermostat", "ThermostatSteps", "Clock"]));
+  }
+
+  [Fact]
+  public void DeclaredTypes_WhenGivenSource_ShouldNameEveryDeclaredType() =>
+    Assert.Equal(
+      ["ThermostatSteps", "ThermostatContext", "Point", "IClock", "Mode"],
+      AcceptanceSuiteWriter.DeclaredTypes("public sealed class ThermostatSteps { }\ninternal record class ThermostatContext(int X);\nstruct Point { }\ninterface IClock { }\nenum Mode { On }\n// where T : class, new()"));
+
+  [Fact]
+  public void DeclaredTypes_WhenGivenAFolder_ShouldReadItsCSharpFilesOutsideBinAndObj()
+  {
+    var root = Directory.CreateTempSubdirectory("declared-types-").FullName;
+    try
+    {
+      Directory.CreateDirectory(Path.Combine(root, "tests", "T", "Steps"));
+      Directory.CreateDirectory(Path.Combine(root, "tests", "T", "obj"));
+      File.WriteAllText(Path.Combine(root, "tests", "T", "Steps", "ThermostatSteps.cs"), "public sealed class ThermostatSteps { }");
+      File.WriteAllText(Path.Combine(root, "tests", "T", "obj", "Generated.cs"), "class FromObj { }");
+
+      Assert.Equal(["ThermostatSteps"], AcceptanceSuiteWriter.DeclaredTypes(root, "tests/T"));
+      Assert.Empty(AcceptanceSuiteWriter.DeclaredTypes(root, "tests/None"));
+    }
+    finally
+    {
+      Directory.Delete(root, recursive: true);
+    }
+  }
 }

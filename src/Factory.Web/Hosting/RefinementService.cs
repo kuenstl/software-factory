@@ -565,18 +565,23 @@ public sealed partial class RefinementService(
     run.Step(ScenarioCheckStep.Scenarios, source.Commit);
     var directory = Path.Combine(Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath), "scenario-checks", $"refinement-{id}");
     var outcomes = await RunBaselineAsync(draft, source, directory, ct);
+    var testSeam = TestSeam(written, source.Path);
 
-    // REQ-qj87 AC15, AC18: steps written now that do not build on today's code for a reason other than the seam, or that
-    // leave a hidden step without a definition, go back to the step writer with the compiler's errors or those steps, at
-    // most MaxStepRepairs times. Stored steps are repaired only on Write again.
-    while (!reuse && written.Repairs < MaxStepRepairs && Repair(outcomes, written) is { } repair)
+    // REQ-qj87 AC15, AC18, AC20: steps written now whose seam names test code, that do not build on today's code for a
+    // reason other than the seam, or that leave a hidden step without a definition, go back to the step writer with
+    // those entries, the compiler's errors or those steps, at most MaxStepRepairs times. Stored steps are repaired only
+    // on Write again.
+    while (!reuse && written.Repairs < MaxStepRepairs && Repair(outcomes, written, testSeam) is { } repair)
     {
       var repairs = written.Repairs + 1;
       written = await WriteStepsAsync(draft, source.Path, repair, ct);
       written.Repairs = repairs;
       draft.AcceptanceSteps = written;
       outcomes = await RunBaselineAsync(draft, source, directory, ct);
+      testSeam = TestSeam(written, source.Path);
     }
+
+    outcomes = WithTestSeam(outcomes, testSeam);
 
     ct.ThrowIfCancellationRequested();
 
@@ -629,18 +634,60 @@ public sealed partial class RefinementService(
     return await baseline.RunAsync(source.Path, source.Commit, AcceptanceSuites.For(draft), directory, ct);
   }
 
-  /// <summary>What the step writer is asked to repair after this check (REQ-qj87 AC15, AC18); <c>null</c> when nothing.</summary>
-  internal static StepRepair? Repair(IReadOnlyList<ScenarioOutcome> outcomes, AcceptanceSteps written)
+  /// <summary>
+  /// What the step writer is asked to repair after this check (REQ-qj87 AC15, AC18, AC20); <c>null</c> when nothing. A
+  /// seam in test code comes first: repairing the build of steps that call it would keep it.
+  /// </summary>
+  internal static StepRepair? Repair(IReadOnlyList<ScenarioOutcome> outcomes, AcceptanceSteps written, IReadOnlyList<string>? testSeam = null)
   {
-    var previous = written.Files.FirstOrDefault(f => f.Path.EndsWith(".cs", StringComparison.Ordinal))?.Content;
+    var generated = GeneratedStepsFile(written);
+    var previous = generated?.Content;
+    var others = written.Files.Where(f => f != generated && f.Path.EndsWith(".cs", StringComparison.Ordinal)).Select(f => new StepFile(f.Path, f.Content)).ToList();
+    if (testSeam is { Count: > 0 })
+    {
+      return new StepRepair(previous ?? "", "", written.Seam, TestSeam: testSeam, PreviousFiles: others);
+    }
+
     if (BuildErrors(outcomes) is { } errors)
     {
-      return previous is null ? null : new StepRepair(previous, errors, written.Seam);
+      return previous is null ? null : new StepRepair(previous, errors, written.Seam, PreviousFiles: others);
     }
 
     var unbound = UnboundSteps(outcomes);
-    return unbound.Count > 0 ? new StepRepair(previous ?? "", "", written.Seam, unbound) : null;
+    return unbound.Count > 0 ? new StepRepair(previous ?? "", "", written.Seam, unbound, PreviousFiles: others) : null;
   }
+
+  /// <summary>The step writer's own file: <c>&lt;steps&gt;/Generated/&lt;Name&gt;Steps.cs</c> (REQ-qj87 AC2).</summary>
+  private static GeneratedFile? GeneratedStepsFile(AcceptanceSteps written) =>
+    written.Files.FirstOrDefault(f => f.Path.EndsWith(".cs", StringComparison.Ordinal) && f.Path.Contains("/Generated/", StringComparison.Ordinal))
+    ?? written.Files.FirstOrDefault(f => f.Path.EndsWith(".cs", StringComparison.Ordinal) && !f.Path.StartsWith(written.Steps + "/", StringComparison.Ordinal));
+
+  /// <summary>
+  /// The seam entries that add to a type of the test project, as the base commit and the stored files declare it
+  /// (REQ-qj87 AC20).
+  /// </summary>
+  internal static IReadOnlyList<string> TestSeam(AcceptanceSteps written, string repository)
+  {
+    if (written.Seam.Count == 0)
+    {
+      return [];
+    }
+
+    var types = new HashSet<string>(AcceptanceSuiteWriter.DeclaredTypes(repository, written.Project), StringComparer.Ordinal);
+    types.UnionWith(written.Files.Where(f => f.Path.EndsWith(".cs", StringComparison.Ordinal)).SelectMany(f => AcceptanceSuiteWriter.DeclaredTypes(f.Content)));
+    return CodeSeam.InTestCode(written.Seam, types);
+  }
+
+  /// <summary>
+  /// The outcomes once the repairs are done (REQ-qj87 AC20): while the seam names test code, a scenario that needed the
+  /// seam says so and does not count as running on today's code.
+  /// </summary>
+  internal static IReadOnlyList<ScenarioOutcome> WithTestSeam(IReadOnlyList<ScenarioOutcome> outcomes, IReadOnlyList<string> testSeam) =>
+    testSeam.Count == 0
+      ? outcomes
+      : outcomes.Select(o => o.NeedsSeam && !o.Unbound
+        ? new ScenarioOutcome(o.Feature, o.Scenario, false, ScenarioOutcome.SeamInTestCode + string.Join("; ", testSeam), Ran: false)
+        : o).ToList();
 
   /// <summary>The steps the check found without a step definition, each once.</summary>
   internal static IReadOnlyList<string> UnboundSteps(IReadOnlyList<ScenarioOutcome> outcomes) =>
@@ -675,6 +722,20 @@ public sealed partial class RefinementService(
     if (proposal.Steps.Trim().Length > 0)
     {
       files.Add(new GeneratedFile { Path = layout.StepsFile, Content = WithoutWarnings(proposal.Steps.ReplaceLineEndings("\n")) });
+    }
+
+    // REQ-qj87 AC21: other files of the step folder, stored and shipped like the generated one; nothing outside it.
+    foreach (var file in proposal.Files ?? [])
+    {
+      var path = file.Path.Replace('\\', '/').Trim('/');
+      if (layout.HoldsStepFile(path) && files.All(f => f.Path != path))
+      {
+        files.Add(new GeneratedFile { Path = path, Content = file.Content.ReplaceLineEndings("\n") });
+      }
+      else
+      {
+        unwritten.Add(new UnwrittenStep { Step = $"(the file {path})", Reason = $"Only C# files in the step folder {layout.Steps}, other than {layout.StepsFile}, are stored with the steps." });
+      }
     }
 
     if (layout.GenerateProject)

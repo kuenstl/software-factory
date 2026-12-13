@@ -30,7 +30,11 @@ public static partial class PatchGuard
   /// The paths that grade the run (REQ-qj87 AC9): files, or folders ending in <c>/</c>. A patch that changes one is
   /// rejected, as the agent must not grade itself.
   /// </param>
-  public static GuardResult Check(string patch, RunTypeConfig runType, IReadOnlyCollection<string>? acceptancePaths = null)
+  /// <param name="restoredFolders">
+  /// The step folders verification puts back to the base commit before the hidden scenarios run (REQ-qj87 AC23), each
+  /// ending in <c>/</c>. A change there is flagged: the hidden scenarios do not see it.
+  /// </param>
+  public static GuardResult Check(string patch, RunTypeConfig runType, IReadOnlyCollection<string>? acceptancePaths = null, IReadOnlyCollection<string>? restoredFolders = null)
   {
     var findings = new List<GuardFinding>();
     var diff = UnifiedDiff.Read(patch);
@@ -51,6 +55,10 @@ public static partial class PatchGuard
         if (acceptancePaths?.FirstOrDefault(a => a.EndsWith('/') ? path.StartsWith(a, StringComparison.Ordinal) : path == a) is { } graded)
         {
           findings.Add(new(GuardSeverity.Reject, $"changes {path}, which grades the run ({graded}); the factory writes it (REQ-qj87)"));
+        }
+        else if (restoredFolders?.FirstOrDefault(f => path.StartsWith(f, StringComparison.Ordinal)) is { } restored)
+        {
+          findings.Add(new(GuardSeverity.Flag, $"changes {path} in {restored}, which verification puts back to the base commit; the hidden scenarios do not see the change (REQ-qj87)"));
         }
 
         if (ProtectedPaths.IsGitMetadata(path))

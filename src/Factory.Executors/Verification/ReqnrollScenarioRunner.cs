@@ -76,7 +76,7 @@ public sealed partial class ReqnrollScenarioRunner(ReqnrollScenarios repository,
       var seam = AcceptanceSuiteWriter.OnlySeamMissing(run.Output, suite.SeamMembers ?? [], suite.SeamTypes);
       var errors = AcceptanceSuiteWriter.CompilerErrors(run.Output);
       var reason = seam
-        ? "needs the code seam: " + string.Join(", ", suite.SeamMembers is { Count: > 0 } members ? members : suite.SeamTypes ?? [])
+        ? SeamReason(run.Output, suite)
         : ScenarioOutcome.DidNotBuild + (errors.Length > 0 ? errors : LastLines(run.Output, 3));
       if (!seam)
       {
@@ -93,6 +93,19 @@ public sealed partial class ReqnrollScenarioRunner(ReqnrollScenarios repository,
     }
 
     return Outcomes(trx, features);
+  }
+
+  /// <summary>
+  /// Why the scenarios need the seam (REQ-qj87 AC22): the members and types the compiler's errors name, else the whole
+  /// seam, then at most three of those errors.
+  /// </summary>
+  internal static string SeamReason(string buildOutput, AcceptanceSuite suite)
+  {
+    var members = suite.SeamMembers ?? [];
+    var missing = AcceptanceSuiteWriter.MissingSeam(buildOutput, members, suite.SeamTypes);
+    var named = missing.Count > 0 ? missing : members.Count > 0 ? members : suite.SeamTypes ?? [];
+    var errors = AcceptanceSuiteWriter.CompilerErrors(buildOutput, 3).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+    return ScenarioOutcome.NeedsTheSeam + string.Join(", ", named) + string.Concat(errors.Select(e => "; " + e));
   }
 
   /// <summary>A hidden feature and the folder of the test project it is written to.</summary>
