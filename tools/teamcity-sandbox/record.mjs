@@ -136,8 +136,11 @@ note(`buildQueue/id:${queuedId} after the cancel`, await call(svc, "GET", `/app/
 // A password parameter: what the queue answers (the value must not come back).
 const withPassword = await queue([{ name: "env.COPILOT_GITHUB_TOKEN", value: "t0k-sandbox", type: { rawValue: "password" } }]);
 expect(withPassword, "queue with a password", 200);
-note("queue with a password parameter, the value echoed", { ...withPassword, text: String(withPassword.text.includes("t0k-sandbox")) });
-expect(await call(svc, "POST", `/app/rest/buildQueue/id:${withPassword.json.id}`, { comment: "not needed", readdIntoQueue: false }), "cancel", 200);
+// Only whether the value came back is logged, never the answer itself.
+const echoed = withPassword.text.includes("t0k-sandbox");
+recorded.push(`(not written) queue with a password parameter: the value ${echoed ? "comes back in the answer" : "does not come back"}`);
+const withPasswordId = Number(withPassword.json.id);
+expect(await call(svc, "POST", `/app/rest/buildQueue/id:${withPasswordId}`, { comment: "not needed", readdIntoQueue: false }), "cancel", 200);
 
 // An unknown build configuration (UNVERIFIED in docs/api-notes/teamcity.md).
 note("queue an unknown build configuration", await call(svc, "POST", "/app/rest/buildQueue", { buildType: { id: "Missing" }, branchName: branch, properties: { property: [] } }));

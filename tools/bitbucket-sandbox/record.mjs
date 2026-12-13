@@ -6,7 +6,7 @@
 // base URL (-> https://bitbucket.example.test) is changed; the user has an example.test address.
 // Deletes and recreates the repository. Settings: BITBUCKET_URL, BITBUCKET_USER, BITBUCKET_PASSWORD.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,7 +71,7 @@ function git(...args) {
 }
 function edit(path, from, to) {
   const full = join(work, path);
-  const text = execFileSync("cat", [full], { encoding: "utf8" });
+  const text = readFileSync(full, "utf8");
   if (!text.includes(from)) throw new Error(`${path} has no "${from.trim()}"`);
   writeFileSync(full, text.replace(from, to));
 }
