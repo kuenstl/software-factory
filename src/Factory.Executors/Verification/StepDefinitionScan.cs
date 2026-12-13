@@ -12,12 +12,22 @@ namespace Factory.Executors.Verification;
 /// </summary>
 public static partial class StepDefinitionScan
 {
-  /// <summary>The step definitions' patterns in the C# files below <paramref name="folder"/>, without <c>bin</c> and <c>obj</c>.</summary>
+  /// <summary>
+  /// The step definitions' patterns in the C# files below <paramref name="folder"/>, without <c>bin</c> and <c>obj</c>.
+  /// A project whose <c>reqnroll.json</c> lists <c>bindingAssemblies</c> has step definitions elsewhere: one pattern then
+  /// matches every step.
+  /// </summary>
   public static IReadOnlyList<Regex?> Read(string folder)
   {
     if (!Directory.Exists(folder))
     {
       return [];
+    }
+
+    var config = Path.Combine(folder, "reqnroll.json");
+    if (File.Exists(config) && File.ReadAllText(config).Contains("\"bindingAssemblies\"", StringComparison.Ordinal))
+    {
+      return [null];
     }
 
     var skip = new[] { "bin", "obj" };

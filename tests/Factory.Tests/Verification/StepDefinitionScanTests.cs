@@ -67,6 +67,19 @@ public sealed class StepDefinitionScanTests
     Assert.True(Bound(code, "anything at all"));
 
   [Fact]
+  public void Read_WhenTheProjectBindsStepsFromAnotherAssembly_ShouldMatchEveryStep()
+  {
+    using var project = new TempDirectory();
+    File.WriteAllText(Path.Combine(project.Path, "reqnroll.json"), """{ "bindingAssemblies": [ { "assembly": "SharedStepDefinitions" } ] }""");
+
+    Assert.True(StepDefinitionScan.IsBound(StepDefinitionScan.Read(project.Path), "anything at all"));
+  }
+
+  [Fact]
+  public void Read_WhenTheFolderIsMissing_ShouldBindNothing() =>
+    Assert.False(StepDefinitionScan.IsBound(StepDefinitionScan.Read("/no/such/folder"), "x"));
+
+  [Fact]
   public void Parse_WhenThereAreNoStepDefinitions_ShouldBindNothing() =>
     Assert.False(Bound("[Fact]\npublic void Test() { Given(\"x\"); }", "x"));
 }
