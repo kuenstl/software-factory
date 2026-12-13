@@ -36,6 +36,13 @@ public sealed class DemoModeSteps(DemoContext demo)
     ExtraServices = services => services.AddSingleton<Core.Refinement.IRefinementAgent>(new CountingRefinementAgent()),
   };
 
+  // REQ-002 AC35: the background loop waits an hour, so only "the factory looks for drafts to check" starts a check.
+  [Given("the factory runs in demo mode with the automatic check against today's code")]
+  public void GivenDemoModeWithTheAutomaticCheck() => demo.App = new DemoApp
+  {
+    Settings = { ["Factory:Scenarios:AutoCheck"] = "true", ["Factory:Scenarios:AutoCheckQuietSeconds"] = "3600" },
+  };
+
   [Given("the factory runs in demo mode with the real check against today's code")]
   public void GivenDemoModeWithTheRealCheck() => demo.App = new DemoApp { RealScenarioCheck = true };
 

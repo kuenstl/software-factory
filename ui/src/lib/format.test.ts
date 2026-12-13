@@ -12,6 +12,8 @@ import {
   plural,
   ratioText,
   readyCheckTarget,
+  checkStartedBy,
+  checkStepText,
   REFINEMENT_STEPS,
   SCENARIOS_CHECKED,
   refinementAction,
@@ -32,7 +34,7 @@ import {
   tierText,
   utcMinute
 } from './format';
-import type { Hunk, RefinementState, ReportRow, RunStatus, ScenarioCheckOutcome } from './types';
+import type { Hunk, RefinementState, ReportRow, RunStatus, ScenarioCheckOutcome, ScenarioCheckRun } from './types';
 
 function row(status: RunStatus, extra: Partial<ReportRow> = {}): ReportRow {
   return {
@@ -320,6 +322,22 @@ describe('check against today\'s code (REQ-002 AC22)', () => {
 
   it('researchNote_WhenNothingCouldBeRead_ShouldWarnAboutQuestions', () => {
     expect(researchNote(research(null, true, false))).toContain('Could not read the code, so the agent may ask');
+  });
+});
+
+describe('check in progress (REQ-002 AC35)', () => {
+  const run = (over: Partial<ScenarioCheckRun>): ScenarioCheckRun => ({ step: 'Waiting', startedAt: '2026-12-13T10:00:00Z', startedBy: 'dev', automatic: false, commit: null, ...over });
+
+  it('names each step, with the commit once it is known', () => {
+    expect(checkStepText(run({}))).toBe('Waiting for another check to finish');
+    expect(checkStepText(run({ step: 'Steps' }))).toBe('Step 1 of 2: Writing the step definitions');
+    expect(checkStepText(run({ step: 'Scenarios' }))).toBe('Step 2 of 2: Running the hidden scenarios');
+    expect(checkStepText(run({ step: 'Scenarios', commit: '0123456789abcdef' }))).toBe('Step 2 of 2: Running the hidden scenarios on 0123456789');
+  });
+
+  it('says whether the factory started it on its own', () => {
+    expect(checkStartedBy(run({ automatic: true, startedBy: 'factory' }))).toBe('started by the factory');
+    expect(checkStartedBy(run({ startedBy: 'anna' }))).toBe('started by anna');
   });
 });
 

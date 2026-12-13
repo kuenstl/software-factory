@@ -35,3 +35,30 @@ public static class RefinementApproval
     return await refinements.ApproveAsync(id, user);
   }
 }
+
+/// <summary>
+/// The check against today's code that holds on in its second step until the test lets it go, so a test sees it
+/// running, cancels it or changes the draft meanwhile (REQ-002 AC35). It then fails every scenario, as <see cref="FailingScenarioBaseline"/>.
+/// </summary>
+public sealed class GatedScenarioBaseline : IScenarioBaseline
+{
+  /// <summary>Set once the scenarios run.</summary>
+  public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+  /// <summary>Set by the test to let the run end.</summary>
+  public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+  public async Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, AcceptanceSuite scenarios, string directory, CancellationToken ct = default)
+  {
+    Started.TrySetResult();
+    await Release.Task.WaitAsync(ct);
+    return scenarios.Features.Select(s => new ScenarioOutcome(s.FileName, s.FileName, Passed: false, "fails today")).ToList();
+  }
+}
+
+/// <summary>The check against today's code where the test run itself breaks, e.g. a disk that is full (REQ-002 AC35).</summary>
+public sealed class ThrowingScenarioBaseline : IScenarioBaseline
+{
+  public Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, AcceptanceSuite scenarios, string directory, CancellationToken ct = default) =>
+    throw new IOException("No space left on device");
+}

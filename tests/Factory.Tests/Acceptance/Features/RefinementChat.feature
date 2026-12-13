@@ -96,6 +96,20 @@ Feature: Refinement chat
     Then approving is refused because "The hidden scenarios are checked against today's code" is missing
     And Jira has no new comment on ACME-101
 
+  # AC35, ADR-mj3n: with the automatic check on, the factory checks a ready draft once per version of its hidden scenarios.
+  Scenario: The factory checks a ready draft against today's code on its own
+    Given the factory runs in demo mode with the automatic check against today's code
+    When I start refining ACME-101
+    And I accept every proposal until the draft is ready
+    And the factory looks for drafts to check
+    Then the Definition of Ready holds
+    And the audit log records the scenario check by "factory"
+    When the factory looks for drafts to check
+    Then the factory starts no check
+    When I show the hidden example of the first rule
+    And the factory looks for drafts to check
+    Then the Definition of Ready holds
+
   Scenario: A draft is not sent back without a reason
     Given the factory runs in demo mode
     When I start refining ACME-101

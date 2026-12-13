@@ -55,6 +55,9 @@ public sealed record RefinementViewDto(TicketDto Ticket, RefinementDto? Refineme
 /// <summary>A refinement with what the page needs to show and edit it (REQ-002).</summary>
 /// <param name="FeatureName">A new feature's name, empty until the agent names it (REQ-037 AC14); empty for a ticket.</param>
 /// <param name="FeatureIssueType">The issue type a new feature is created as; empty for the tracker's default (REQ-jby9 AC4).</param>
+/// <param name="Checking">The check against today's code in progress (REQ-002 AC35), or <c>null</c>.</param>
+/// <param name="CheckFailure">Why the last check failed, until the next check starts (AC35).</param>
+/// <param name="AutoCheck">The factory checks the draft on its own (AC35, ADR-mj3n).</param>
 public sealed record RefinementDto(
   int Id,
   string TicketKey,
@@ -82,7 +85,10 @@ public sealed record RefinementDto(
   string Why,
   CodeResearchDto CodeResearch,
   AcceptanceStepsDto? AcceptanceSteps,
-  string FeatureIssueType)
+  string FeatureIssueType,
+  ScenarioCheckRunDto? Checking = null,
+  string? CheckFailure = null,
+  bool AutoCheck = false)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
@@ -134,6 +140,16 @@ public sealed record ScenarioCheckDto(string Commit, DateTimeOffset At, bool Cur
   public static ScenarioCheckDto? From(Refinement r) => r.ScenarioCheck is { } c
     ? new(c.Commit, c.At, ScenarioChecks.Current(r) is not null, c.Outcomes.Select(o => new ScenarioCheckOutcomeDto(o.Feature, o.Scenario, o.Unbound ? "unbound" : o.NeedsSeam ? "needs-seam" : !o.Ran ? "not-run" : o.Passed ? "passes" : "fails", o.Message)).ToList())
     : null;
+}
+
+/// <summary>A check against today's code in progress (REQ-002 AC35): its step, when and by whom it started.</summary>
+/// <param name="Step"><c>Waiting</c>, <c>Steps</c> (step 1 of 2) or <c>Scenarios</c> (step 2 of 2).</param>
+/// <param name="Automatic">The factory started it on its own.</param>
+/// <param name="Commit">The commit it runs on, once known.</param>
+public sealed record ScenarioCheckRunDto(ScenarioCheckStep Step, DateTimeOffset StartedAt, string StartedBy, bool Automatic, string? Commit)
+{
+  public static ScenarioCheckRunDto? From(ScenarioCheckRunState? state) =>
+    state is null ? null : new(state.Step, state.StartedAt, state.StartedBy, state.Automatic, state.Commit);
 }
 
 /// <param name="Result">fails, unbound, needs-seam (REQ-qj87 AC6), not-run or passes.</param>

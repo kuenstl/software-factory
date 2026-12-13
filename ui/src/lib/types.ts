@@ -422,6 +422,26 @@ export interface Refinement {
   featureIssueType: string;
   /** The step definitions the check wrote for the scenarios; approving the draft approves them (REQ-qj87 AC5). */
   acceptanceSteps: AcceptanceSteps | null;
+  /** The check against today's code in progress (REQ-002 AC35, ADR-mj3n). */
+  checking?: ScenarioCheckRun | null;
+  /** Why the last check failed, until the next check starts (REQ-002 AC35). */
+  checkFailure?: string | null;
+  /** The factory starts the check on its own once the draft settles (REQ-002 AC35). */
+  autoCheck?: boolean;
+}
+
+/** The step a check against today's code is on (REQ-002 AC35). */
+export type ScenarioCheckStep = 'Waiting' | 'Steps' | 'Scenarios';
+
+/** A check against today's code in progress (REQ-002 AC35). */
+export interface ScenarioCheckRun {
+  step: ScenarioCheckStep;
+  startedAt: string;
+  startedBy: string;
+  /** The factory started it on its own. */
+  automatic: boolean;
+  /** The commit it runs on, once the mirror is refreshed. */
+  commit: string | null;
 }
 
 /** Step definitions the factory wrote, and the code they call that does not exist yet (REQ-qj87, ADR-phw6). */

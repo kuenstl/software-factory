@@ -15,7 +15,8 @@
   import TicketText from '#lib/components/TicketText.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import IssueKey from '#lib/components/IssueKey.svelte';
-  import { checkResultText, readyCheckTarget, refinementLabel, SCENARIOS_CHECKED, researchNote, REFINEMENT_STEPS, stepDone, stepName, stepsRepairedText } from '#lib/format.ts';
+  import { elapsedText } from '#lib/plan.ts';
+  import { checkResultText, checkStartedBy, checkStepText, readyCheckTarget, refinementLabel, SCENARIOS_CHECKED, researchNote, REFINEMENT_STEPS, stepDone, stepName, stepsRepairedText } from '#lib/format.ts';
   import {
     type Choice,
     type RoundPick,
@@ -59,8 +60,12 @@
   let subTasks = $state<string[]>([]);
   /** Behaviour must not change (REQ-002 AC22). */
   let refactoring = $state(false);
-  /** The hidden scenarios are running on today's code (ADR-0050). */
+  /** This page asked for a check against today's code and waits for its answer (ADR-0050). */
   let checking = $state(false);
+  /** This page cancelled the check: its refusal says nothing new (REQ-002 AC35). */
+  let cancelledHere = false;
+  /** The clock of the check's elapsed time, once a second while a check runs (REQ-002 AC35). */
+  let now = $state(Date.now());
   /** Approve was clicked: the draft says what is written to the tracker until it is done (REQ-002 AC27). */
   let approving = $state(false);
   /** The developer's choice for each question of the open round, by its position (REQ-002 AC16). */
@@ -109,10 +114,18 @@
   let shownRound = '[]';
   $effect.pre(() => {
     const loaded = view.refinement;
-    const json = JSON.stringify([view.ticket.key, loaded]);
+    // The check's progress alone changes nothing typed (REQ-002 AC35, REQ-030 AC6).
+    const json = JSON.stringify([view.ticket.key, loaded && { ...loaded, checking: null, checkFailure: null }]);
     if (json !== shown) {
       shown = json;
       untrack(() => show(loaded));
+    } else if (loaded) {
+      untrack(() => {
+        if (refinement) {
+          refinement.checking = loaded.checking ?? null;
+          refinement.checkFailure = loaded.checkFailure ?? null;
+        }
+      });
     }
   });
 
@@ -520,24 +533,41 @@
       await send('PUT', `/refinements/${id()}/rules/${rule}/examples/${example}`, { hidden });
     });
 
-  /** Runs the hidden scenarios on today's code; the draft is saved first (REQ-002 AC22, ADR-0050). */
-  async function checkScenarios() {
+  /**
+   * Runs the hidden scenarios on today's code; the draft is saved first (REQ-002 AC22, ADR-0050). The check runs in the
+   * background: the page stays usable and shows its progress from live updates (AC35, ADR-mj3n).
+   * `rewrite` asks the step writer again first (REQ-qj87 AC1, ADR-phw6).
+   */
+  async function checkScenarios(rewrite = false) {
     checking = true;
-    await write(async () => {
-      await send('PUT', `/refinements/${id()}/draft`, draft());
-      await send('POST', `/refinements/${id()}/scenario-check`);
-    });
+    cancelledHere = false;
+    await write(() => send('PUT', `/refinements/${id()}/draft`, draft()));
+    if (problem !== null) {
+      checking = false;
+      return;
+    }
+
+    const refused = await attempt(() => send('POST', `/refinements/${id()}/${rewrite ? 'steps/rewrite' : 'scenario-check'}`));
     checking = false;
+    if (refused === null || cancelledHere) {
+      await invalidateAll();
+    }
+
+    problem = cancelledHere ? null : refused;
   }
 
-  /** Asks the step writer again, then checks against today's code (REQ-qj87 AC1, ADR-phw6). */
-  async function writeStepsAgain() {
-    checking = true;
-    await write(async () => {
-      await send('PUT', `/refinements/${id()}/draft`, draft());
-      await send('POST', `/refinements/${id()}/steps/rewrite`);
-    });
-    checking = false;
+  const writeStepsAgain = () => checkScenarios(true);
+
+  /** Stops the check in progress; it stores nothing (REQ-002 AC35). */
+  async function cancelCheck() {
+    cancelledHere = true;
+    const refused = await attempt(() => send('POST', `/refinements/${id()}/scenario-check/cancel`));
+    if (refused !== null) {
+      cancelledHere = false;
+      problem = refused;
+    }
+
+    await invalidateAll();
   }
   /** Approves; each sub-task created reaches the page through live updates, so the progress follows (REQ-002 AC27). */
   async function approve() {
@@ -689,10 +719,33 @@
   /** A checked hidden scenario has a step without a binding: the draft says what to do about it (ADR-0081). */
   const unbound = $derived(refinement?.scenarioCheck?.outcomes.filter((o) => o.result === 'unbound') ?? []);
 
-  /** What the approval bar says about the Definition of Ready (REQ-002 AC30). */
+  /** The check against today's code in progress, from this page or another, or the factory's own (REQ-002 AC35). */
+  const run = $derived(refinement?.checking ?? null);
+  const checkRunning = $derived(checking || run !== null);
+  const checkElapsed = $derived(run ? elapsedText(now - Date.parse(run.startedAt)) : '');
+  /** After a check, or one that failed, the button checks again (REQ-002 AC35). */
+  const checkLabel = $derived(refinement?.scenarioCheck || refinement?.checkFailure ? 'Check again' : "Check against today's code");
+
+  // The check's elapsed time, once a second while it runs.
+  $effect(() => {
+    if (run === null) {
+      return;
+    }
+
+    now = Date.now();
+    const timer = setInterval(() => (now = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+
+  /** What the approval bar says about the Definition of Ready (REQ-002 AC30); while a check runs, that it runs (AC35). */
   const readiness = $derived.by(() => {
     const checks = refinement?.definitionOfReady ?? [];
     const met = checks.filter((c) => c.met).length;
+    // Approve waits for the check, so the line says it runs even when the draft was ready before it.
+    if (checkRunning) {
+      return `${met} of ${checks.length} checks met. Checking against today's code…`;
+    }
+
     return missing ? `${met} of ${checks.length} checks met. Not yet: ${missing.label}` : `Ready to approve: ${met} of ${checks.length} checks met`;
   });
 
@@ -1313,8 +1366,14 @@
             {:else}
               <p class="hint">
                 Approval needs this check. It writes the step definitions the hidden scenarios still need, then runs them on a clean copy of today's code, which takes as long as the tests;
-                a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.
+                a draft that would change nothing, or whose scenario has a step without a binding, cannot be approved.{refinement.autoCheck
+                  ? ' The factory starts it on its own once the draft has not changed for a moment.'
+                  : ''}
               </p>
+            {/if}
+            {#if refinement.checkFailure && !checkRunning}
+              <!-- REQ-002 AC35: a check nobody pressed for still says why it stopped. -->
+              <p class="field-problem" id="check-failure">The last check stopped: {refinement.checkFailure}</p>
             {/if}
             {#if refinement.acceptanceSteps}
               {@const steps = refinement.acceptanceSteps}
@@ -1357,11 +1416,11 @@
               </div>
             {/if}
             <div class="check-actions">
-              <button class="button quiet" id="check-scenarios" type="button" disabled={busy} onclick={checkScenarios}>
-                {checking ? 'Running the hidden scenarios…' : "Check against today's code"}
+              <button class="button quiet" id="check-scenarios" type="button" disabled={busy || checkRunning} onclick={() => checkScenarios()}>
+                {checkRunning ? 'Checking…' : checkLabel}
               </button>
               {#if refinement.acceptanceSteps}
-                <button class="button quiet" id="write-steps-again" type="button" disabled={busy} onclick={writeStepsAgain}>Write again</button>
+                <button class="button quiet" id="write-steps-again" type="button" disabled={busy || checkRunning} onclick={writeStepsAgain}>Write again</button>
               {/if}
             </div>
           </section>
@@ -1400,30 +1459,41 @@
             </p>
             {#if problem}
               <p class="field-problem" role="alert">{problem}</p>
+            {:else if refinement.checkFailure && !checkRunning}
+              <p class="field-problem">The last check stopped: {refinement.checkFailure}</p>
             {/if}
-            <div class="approval-progress" id="approval-progress" role="status" aria-live="polite" hidden={approval === null}>
+            <div class="approval-progress" id="approval-progress" role="status" aria-live="polite" hidden={approval === null && !checkRunning}>
               {#if approval}
                 <span class="spinner" aria-hidden="true"></span>
                 <span class="approval-text">{approval.text}…</span>
                 {#if approval.total > 0}
                   <progress max={approval.total} value={approval.done} aria-label="{subTaskWord(tracker)}s created">{approval.done} of {approval.total}</progress>
                 {/if}
+              {:else if checkRunning}
+                <!-- The check against today's code in progress, from any page or the factory itself (REQ-002 AC35, ADR-mj3n). -->
+                <span class="spinner" aria-hidden="true"></span>
+                <span class="approval-text" id="check-step"
+                  >{run ? `${checkStepText(run)}…` : "Starting the check against today's code…"}{#if run}<span class="check-by">{` · ${checkStartedBy(run)}`}</span>{/if}</span
+                >
+                {#if run}
+                  <span class="tally" id="check-elapsed" aria-label="Time since the check started">{checkElapsed}</span>
+                  <button class="button quiet" id="cancel-check" type="button" onclick={cancelCheck}>Cancel</button>
+                {/if}
               {/if}
             </div>
             <div class="actions">
-              {#if checkDue}
-                <!-- The step in front of approval, where the eye already is (REQ-002 AC22, ADR-k99k). -->
+              {#if checkDue && !checkRunning}
+                <!-- The step in front of approval, where the eye already is (REQ-002 AC22, ADR-k99k); while it runs, the row above shows it (AC35). -->
                 <button
                   class="button primary"
                   id="check-scenarios-bar"
                   type="button"
                   title="Runs the hidden scenarios on a clean copy of today's code; it takes as long as the tests"
                   disabled={busy}
-                  onclick={checkScenarios}
-                  >{checking ? 'Running the hidden scenarios…' : "Check against today's code"}</button
+                  onclick={() => checkScenarios()}>{checkLabel}</button
                 >
               {/if}
-              <button class="button {checkDue ? 'quiet' : 'primary'}" id="approve" disabled={!ready || busy} onclick={approve} aria-describedby="approval-summary"
+              <button class="button {checkDue ? 'quiet' : 'primary'}" id="approve" disabled={!ready || busy || checkRunning} onclick={approve} aria-describedby="approval-summary"
                 >{approving ? 'Approving…' : newFeature ? `Approve and create in ${tracker}` : `Approve and write to ${tracker}`}</button
               >
               <button class="button quiet" id="save" disabled={busy} onclick={save}>Save draft</button>

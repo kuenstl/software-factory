@@ -1,4 +1,4 @@
-import type { CodeResearch, Hunk, PlanRow, Ratio, RefinementState, RefinementStep, ReportRow, RunStatus, ScenarioCheckOutcome, TicketSyncStatus } from './types';
+import type { CodeResearch, Hunk, PlanRow, Ratio, RefinementState, RefinementStep, ReportRow, RunStatus, ScenarioCheckOutcome, ScenarioCheckRun, TicketSyncStatus } from './types';
 
 /** "1 open", "3 open"; "1 ticket", "4 tickets". */
 export function tally(count: number, one: string, many: string): string {
@@ -277,6 +277,23 @@ export function stepsRepairedText(repairs: number): string {
 
 /** The ready check met by running the check against today's code (REQ-002 AC22, ADR-k99k); the approval bar offers the check for it. */
 export const SCENARIOS_CHECKED = "The hidden scenarios are checked against today's code";
+
+/** What a check against today's code in progress is doing, as a sentence without the ellipsis (REQ-002 AC35). */
+export function checkStepText(run: ScenarioCheckRun): string {
+  switch (run.step) {
+    case 'Waiting':
+      return 'Waiting for another check to finish';
+    case 'Steps':
+      return 'Step 1 of 2: Writing the step definitions';
+    case 'Scenarios':
+      return run.commit ? `Step 2 of 2: Running the hidden scenarios on ${run.commit.slice(0, 10)}` : 'Step 2 of 2: Running the hidden scenarios';
+  }
+}
+
+/** Who started a check in progress (REQ-002 AC35): the factory on its own, or a person. */
+export function checkStartedBy(run: ScenarioCheckRun): string {
+  return run.automatic ? 'started by the factory' : `started by ${run.startedBy}`;
+}
 
 /** The ready checks the check against today's code decides (ScenarioChecks in Core). */
 const SCENARIO_CHECK_LABELS = [
