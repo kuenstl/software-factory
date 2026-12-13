@@ -23,3 +23,8 @@ Feature: Diff review view
     When the client reads /api/review
     Then every pull request in the response names ACME-101 and the prompt version and night of its run
     And the response has a pull request for implement-ticket v1 and one for v2
+
+  Scenario: The review list and each pull request's review are separate pages
+    Then ui/src/routes has the page review
+    And ui/src/routes has the page review/[id]
+    And every page under ui/src/routes below a list page shows a breadcrumb to it

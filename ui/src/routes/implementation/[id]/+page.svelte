@@ -162,7 +162,7 @@
             <th>Published</th>
             <td>
               {#if row.pullRequestId !== null}
-                <a href="{pageHref('review', base())}?pr={row.pullRequestId}">Pull request #{row.pullRequestId}</a>
+                <a href={pageHref(`review/${row.pullRequestId}`, base())}>Pull request #{row.pullRequestId}</a>
               {:else if row.branch !== null}
                 Branch <span class="mono">{row.branch}</span>, no pull request
               {:else}

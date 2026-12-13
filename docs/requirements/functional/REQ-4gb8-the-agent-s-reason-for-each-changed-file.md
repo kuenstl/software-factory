@@ -5,7 +5,7 @@
 - **Rationale:** On the review board the only AI text is the reviewers' findings; nothing says why the implementing agent touched a file. A reviewer reads an unfamiliar change faster with the author's intent beside it, the way a human author's PR description explains each file. The reviewer passes must still not see it (REQ-007 AC10), so the note is for the person only.
 - **Gherkin:** `Acceptance/Features/AgentChangeNotes.feature`
 - **Tests:** `Runs/ChangeNotesTests`, `Executors/RunReportFileTests`, `Executors/FakeExecutorTests`, Vitest `ui/src/lib/review-notes.test.ts`
-- **Implementation:** `Factory.Core/Execution/ExecutionResult.cs`, `Factory.Core/Runs/ChangeNotes.cs`, `Factory.Core/Domain/RunResult.cs`, `Factory.Executors/Copilot/RunReportFile.cs`, `Factory.Executors/Fake/FakeExecutor.cs`, `Factory.Web/Hosting/NightRunner.cs`, `Factory.Web/Hosting/ReviewService.cs`, `Factory.Web/Api/ApiContracts.cs`, `ui/src/lib/review-notes.ts`, `ui/src/routes/review/+page.svelte`
+- **Implementation:** `Factory.Core/Execution/ExecutionResult.cs`, `Factory.Core/Runs/ChangeNotes.cs`, `Factory.Core/Domain/RunResult.cs`, `Factory.Executors/Copilot/RunReportFile.cs`, `Factory.Executors/Fake/FakeExecutor.cs`, `Factory.Web/Hosting/NightRunner.cs`, `Factory.Web/Hosting/ReviewService.cs`, `Factory.Web/Api/ApiContracts.cs`, `ui/src/lib/review-notes.ts`, `ui/src/routes/review/[id]/+page.svelte`
 
 ### User story
 

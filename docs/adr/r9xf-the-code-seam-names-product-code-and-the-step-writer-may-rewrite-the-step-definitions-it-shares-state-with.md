@@ -31,8 +31,10 @@ member of the seam, not the one the compiler missed, and nothing said why it was
 - **The message names what is missing.** A hidden scenario that needs the seam names only the seam members the compiler
   errors name, followed by those errors. After a run's patch, the same outcome reads "the patch does not provide the code
   seam", because the patch should have added it.
-- **The guard says when a change does not count.** A patch that changes a file in the step folder that verification
-  puts back gets a flag: "verification puts it back to the base commit; the hidden scenarios do not see the change".
+- **The failure says when a change did not count.** When a hidden scenario still needs the seam after the patch and the
+  patch changed files in the step folder verification puts back, the failure names those files. The patch guard does
+  not flag such a change: the implement-ticket prompt asks the agent to turn the visible scenarios into acceptance
+  tests, whose bindings belong in that folder, so a flag fired on every run that followed it (THERMOSTATDEMO-49).
 
 This amends ADR-phw6, which put the generated steps into one file and did not say where the seam may live.
 
@@ -49,5 +51,5 @@ This amends ADR-phw6, which put the generated steps into one file and did not sa
 - A draft whose seam names test code cannot be approved; **Write again** fixes it, usually without anyone reading code.
 - The pull request's second commit may change an existing step definition file of the repository. Reviewers read it with
   the generated steps; both are a high-risk zone.
-- A run that fails for want of the seam says which member the patch did not provide and why, and the run report shows
-  when the agent changed steps that verification ignores.
+- A run that fails for want of the seam says which member the patch did not provide and, where the patch changed the
+  step folder, which of its files verification put back.
