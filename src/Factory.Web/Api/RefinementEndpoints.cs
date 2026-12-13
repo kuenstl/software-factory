@@ -99,6 +99,13 @@ internal static class RefinementEndpoints
     group.MapPost("/{id:int}/restart", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.RestartAsync(id, FactoryApi.UserOf(context), ct)));
 
+    // Discard (REQ-002 AC34, ADR-gzq6): deletes a refinement nothing was written to the tracker for.
+    group.MapDelete("/{id:int}", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+    {
+      await refinements.DiscardAsync(id, FactoryApi.UserOf(context), ct);
+      return Results.NoContent();
+    });
+
     group.MapPut("/{id:int}/draft", async (int id, DraftRequest request, RefinementService refinements, CancellationToken ct) =>
     {
       var subTasks = request.SubTasks.Select(s => new SubTask { Summary = s.Summary, Description = s.Description }).ToList();

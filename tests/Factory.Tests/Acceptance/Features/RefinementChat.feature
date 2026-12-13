@@ -198,3 +198,36 @@ Feature: Refinement chat
     Given the factory runs in demo mode
     When I start refining ACME-101 while the chat follows the agent
     Then the chat says "Thinking about the next question" after 2 tool uses
+
+  # AC33 (ADR-gzq6): starting over takes the first read of the code again while nothing it read has changed.
+  Scenario: Starting over reads the code again only when something it read has changed
+    Given the factory runs in demo mode with an agent that counts its reads of the code
+    When I start refining ACME-101
+    And I accept every proposal until the rules
+    And I start over
+    Then the agent read the code 2 times
+    And the side column lists what is already there and what is to change
+    And the code was read before the first question
+    When I add the file "notes.md" with "Holidays count as weekends." as context
+    And I start over
+    Then the agent read the code 3 times
+
+  # AC34 (ADR-gzq6): a refinement can be discarded until an approval writes to the tracker.
+  Scenario: A ticket's refinement is discarded and can be started afresh
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the draft is ready
+    And I discard the refinement
+    Then ACME-101 has no refinement
+    And Jira has no new comment on ACME-101
+    And the audit log records discarding "ACME-101" by "demo.developer"
+    When I start refining ACME-101
+    Then the agent asks what the ticket changes and proposes an answer
+
+  Scenario: An approved refinement cannot be discarded
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    And I approve the draft
+    Then discarding the refinement is refused because "An approved refinement is read-only"

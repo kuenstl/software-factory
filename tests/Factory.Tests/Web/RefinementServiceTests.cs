@@ -1,9 +1,12 @@
 using Factory.Core.Domain;
+using Factory.Core.Ports;
 using Factory.Core.Refinement;
 using Factory.Executors.Fake;
+using Factory.Persistence;
 using Factory.Tests.Support;
 using Factory.Web.Api;
 using Factory.Web.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Factory.Tests.Web;
@@ -356,7 +359,7 @@ public sealed class RefinementServiceTests : IDisposable
   }
 
   [Fact]
-  public async Task RestartAsync_WhenStartedOver_ShouldReadTheCodeAgain()
+  public async Task RestartAsync_WhenNothingItReadChanged_ShouldTakeTheFirstReadAgain()
   {
     var agent = new ResearchingAgent(existing: ["Targets can be set"]);
     using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
@@ -365,8 +368,110 @@ public sealed class RefinementServiceTests : IDisposable
 
     var restarted = await service.RestartAsync(started.Id, "dev");
 
+    Assert.Equal(1, agent.Researched);
+    Assert.Equal(["Targets can be set"], restarted.Answers.Existing);
+    Assert.Equal((RefinementStep.Idea, false), (restarted.Answers.ResearchedAt, restarted.Answers.ResearchFailed));
+  }
+
+  [Fact]
+  public async Task RestartAsync_WhenTheBaseBranchMovedOn_ShouldReadTheCodeAgain()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"]);
+    var mirror = new MovingMirror();
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent).AddSingleton<ISourceMirror>(mirror) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var started = await service.StartAsync("ACME-102", "dev");
+    mirror.Commit = "b2";
+
+    await service.RestartAsync(started.Id, "dev");
+
+    Assert.Equal(2, agent.Researched);
+  }
+
+  [Fact]
+  public async Task RestartAsync_WhenTheFirstReadFailed_ShouldReadTheCodeAgain()
+  {
+    var agent = new ResearchingAgent(fail: true);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var started = await service.StartAsync("ACME-102", "dev");
+
+    var restarted = await service.RestartAsync(started.Id, "dev");
+
+    Assert.Equal((2, true), (agent.Researched, restarted.Answers.ResearchFailed));
+  }
+
+  [Fact]
+  public async Task RestartAsync_WhenTheRulesWereReadSince_ShouldTakeTheListsOfTheFirstRead()
+  {
+    var agent = new ResearchingAgent(existing: ["Targets can be set"]);
+    using var app = new DemoApp { ExtraServices = s => s.AddSingleton<IRefinementAgent>(agent) };
+    var service = app.Services.GetRequiredService<RefinementService>();
+    var refinement = await service.StartAsync("ACME-102", "dev");
+    agent.Existing = ["Read for the rules"];
+    while (refinement.Step != RefinementStep.Rules)
+    {
+      (refinement, _) = await service.ReplyAsync(refinement.Id, refinement.Suggestion);
+    }
+
+    var restarted = await service.RestartAsync(refinement.Id, "dev");
+
     Assert.Equal(2, agent.Researched);
     Assert.Equal(["Targets can be set"], restarted.Answers.Existing);
+  }
+
+  [Fact]
+  public void FirstReadKey_WhenTheCommitTicketOrContextDiffer_ShouldDiffer()
+  {
+    var ticket = new Ticket { Summary = "Boost", Description = "Heat for 30 minutes." };
+    var file = new ContextItem { Kind = ContextKind.File, Reference = "notes.md", Content = "a" };
+    var key = RefinementService.FirstReadKey("c1", ticket, [file]);
+
+    Assert.Equal(key, RefinementService.FirstReadKey("c1", ticket, [new ContextItem { Kind = ContextKind.File, Reference = "notes.md", Content = "a" }]));
+    Assert.NotEqual(key, RefinementService.FirstReadKey("c2", ticket, [file]));
+    Assert.NotEqual(key, RefinementService.FirstReadKey("c1", new Ticket { Summary = "Boost", Description = "Heat for 60 minutes." }, [file]));
+    Assert.NotEqual(key, RefinementService.FirstReadKey("c1", ticket, [new ContextItem { Kind = ContextKind.File, Reference = "notes.md", Content = "b" }]));
+    Assert.NotEqual(key, RefinementService.FirstReadKey("c1", ticket, []));
+  }
+
+  [Fact]
+  public async Task DiscardAsync_WhenADraftIsDiscarded_ShouldDeleteItAndWriteNothingToJira()
+  {
+    var draft = await DraftAsync("ACME-101");
+    var comments = (await _app.Service<IIssueTracker>().GetIssueAsync("ACME-101"))!.Comments.Count;
+
+    await Service.DiscardAsync(draft.Id, DemoHarness.User);
+
+    Assert.Null(await Service.FindByIdAsync(draft.Id));
+    Assert.Equal(comments, (await _app.Service<IIssueTracker>().GetIssueAsync("ACME-101"))!.Comments.Count);
+  }
+
+  [Fact]
+  public async Task DiscardAsync_WhenAnApprovalAlreadyWroteToJira_ShouldRefuse()
+  {
+    var draft = await DraftAsync("ACME-101");
+    await using (var db = await _app.Service<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync())
+    {
+      (await db.Refinements.SingleAsync(r => r.Id == draft.Id)).SpecCommentId = "10001";
+      await db.SaveChangesAsync();
+    }
+
+    var refused = await Assert.ThrowsAsync<RefinementRefusedException>(() => Service.DiscardAsync(draft.Id, DemoHarness.User));
+
+    Assert.StartsWith("An approval already wrote to Jira", refused.Message);
+    Assert.NotNull(await Service.FindByIdAsync(draft.Id));
+  }
+
+  [Fact]
+  public async Task DiscardAsync_WhenTheRefinementDoesNotExist_ShouldThrowNotFound() =>
+    await Assert.ThrowsAsync<KeyNotFoundException>(() => Service.DiscardAsync(404, DemoHarness.User));
+
+  /// <summary>A mirror whose base branch head the test moves on (REQ-002 AC33).</summary>
+  private sealed class MovingMirror : ISourceMirror
+  {
+    public string Commit { get; set; } = "a1";
+
+    public Task<SourceSnapshot> RefreshAsync(string branch, CancellationToken ct = default) => Task.FromResult(new SourceSnapshot("", Commit));
   }
 
   [Fact]
@@ -383,6 +488,9 @@ public sealed class RefinementServiceTests : IDisposable
 
   private sealed class ResearchingAgent(bool fail = false, IReadOnlyList<string>? existing = null, RefinementStep? failAt = null) : IRefinementAgent
   {
+    /// <summary>What the next reads find; the lists given at the start until a test changes them.</summary>
+    public IReadOnlyList<string> Existing { get; set; } = existing ?? [];
+
     private readonly DemoRefinementAgent _demo = new();
 
     public List<RefinementPrompt> Asked { get; } = [];
@@ -403,7 +511,7 @@ public sealed class RefinementServiceTests : IDisposable
       Researches.Add(prompt);
       return fail || failAt == prompt.Step
         ? throw new InvalidOperationException("The agent runtime is not signed in")
-        : Task.FromResult(new CodeResearch(existing ?? [], []));
+        : Task.FromResult(new CodeResearch(Existing, []));
     }
   }
 }

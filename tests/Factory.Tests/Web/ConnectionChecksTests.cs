@@ -5,6 +5,7 @@ using Factory.Core.Ports;
 using Factory.Core.Secrets;
 using Factory.Tests.Support;
 using Factory.Web.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -72,6 +73,30 @@ public class ConnectionChecksTests
   {
     Assert.Equal("Copilot CLI 1.0.34 at /usr/bin/copilot", FactoryServiceCollectionExtensions.AgentCheck(new AgentTool("copilot-sdk", "Copilot CLI", true, "/usr/bin/copilot", "1.0.34", null)));
     Assert.Equal("Claude CLI 2.1.0 at /usr/bin/claude, signed in", FactoryServiceCollectionExtensions.AgentCheck(new AgentTool("claude", "Claude CLI", true, "/usr/bin/claude", "2.1.0", true)));
+  }
+
+  [Theory]
+  [InlineData("TeamCity", false, new string[] { "Jira", "Bitbucket" })]
+  [InlineData("TeamCity", true, new[] { "Jira", "Bitbucket", "TeamCity" })]
+  [InlineData("GitHubActions", false, new string[] { "Jira", "Bitbucket" })]
+  [InlineData("GitHubActions", true, new[] { "Jira", "Bitbucket", "GitHub Actions" })]
+  public void AddFactoryConnectors_WhenTheBuildAgentIsOnOrOff_ShouldCheckTheBuildServerOnlyWhenOn(string buildServer, bool buildAgent, string[] systems)
+  {
+    var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+    {
+      ["Factory:BuildServer"] = buildServer,
+      ["Factory:Repository:Owner"] = "acme",
+      ["Factory:Repository:Name"] = "thermostat",
+      ["Factory:Jira:BaseUrl"] = "https://jira.example.test",
+      ["Factory:Bitbucket:BaseUrl"] = "https://bitbucket.example.test",
+      ["Factory:TeamCity:BaseUrl"] = "https://teamcity.example.test",
+      ["Factory:Executors:BuildAgent:Enabled"] = buildAgent ? "true" : "false",
+      ["Factory:Executors:BuildAgent:OrchestratorUrl"] = "https://factory.example.test",
+    }).Build();
+
+    using var services = new ServiceCollection().AddFactoryConnectors(configuration).BuildServiceProvider();
+
+    Assert.Equal(systems, services.GetServices<ConnectionCheck>().Select(c => c.System));
   }
 
   [Fact]

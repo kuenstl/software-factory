@@ -14,8 +14,15 @@ Feature: Health and settings
     When the connectivity checks run
     Then the "Jira" check fails because "Secret 'jira-token' is not configured"
     And the "Bitbucket" check fails because "Secret 'bitbucket-token' is not configured"
-    And the "TeamCity" check fails because "Secret 'teamcity-token' is not configured"
     And there is a "Copilot" check
+    And there is no "TeamCity" check
+
+  Scenario: Without the build agent the GitHub Actions workflow is not checked
+    The check asks for the workflow the build-agent executor starts; with the executor off nothing starts it.
+    Given real mode is configured with Factory:BuildServer set to "GitHubActions"
+    And the factory starts in real mode as a desktop backend
+    When the connectivity checks run
+    Then there is no "GitHub Actions" check
 
   @REQ-016
   Scenario: A token that expires within 14 days is a warning on the health page and in Needs you

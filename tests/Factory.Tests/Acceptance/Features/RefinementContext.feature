@@ -67,6 +67,16 @@ Feature: Context for the refinement chat, and new features
     And the hidden scenarios are named after the new Story
     And the audit log records creating the Jira issue by "demo.developer"
 
+  # REQ-002 AC34 (ADR-gzq6): a new feature given up leaves the Refine page and Needs you.
+  @REQ-002
+  Scenario: A new feature that was given up is discarded
+    Given the factory runs in demo mode
+    When I start a new feature with "Frost protection"
+    Then the new feature waits in Needs you
+    When I discard the refinement
+    Then the new feature is no longer listed or waiting in Needs you
+    And the audit log records discarding "new feature" by "demo.developer"
+
   # AC12: issues named in the chat or in a new feature's first message join the context by themselves.
   Scenario: Issues named in the chat are added to the context
     Given the factory runs in demo mode

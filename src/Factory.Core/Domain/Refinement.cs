@@ -124,6 +124,17 @@ public class Refinement
   public List<ContextItem> Context { get; set; } = [];
 }
 
+/// <summary>What the agent found in the code before its first question, and what it read it from (REQ-002 AC33).</summary>
+public class FirstCodeRead
+{
+  /// <summary>A hash of the base branch's head, the ticket's text and the context the read saw.</summary>
+  public string Key { get; set; } = "";
+
+  public List<string> Existing { get; set; } = [];
+
+  public List<string> Changes { get; set; } = [];
+}
+
 /// <summary>Where an item of refinement context comes from (REQ-037 AC1).</summary>
 public enum ContextKind
 {
@@ -332,6 +343,12 @@ public class RefinementAnswers
   /// <see cref="RefinementStep.Rules"/> once the idea, the why and their decisions were known; <c>null</c> before any research (ADR-0073).
   /// </summary>
   public RefinementStep? ResearchedAt { get; set; }
+
+  /// <summary>
+  /// The read of the code before the first question, kept across starting over so that it can be taken again while
+  /// the code, the ticket and the context are as they were (REQ-002 AC33, ADR-gzq6); <c>null</c> until a first read succeeded.
+  /// </summary>
+  public FirstCodeRead? FirstRead { get; set; }
 }
 
 /// <summary>
