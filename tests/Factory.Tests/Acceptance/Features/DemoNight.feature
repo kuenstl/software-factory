@@ -13,6 +13,11 @@ Feature: A night of the factory
     And each run records the commit of factory/
 
   @REQ-003
+  Scenario: A Prompt lab run that names no executor runs on the first configured one
+    When I start ACME-101 with implement-ticket v1 and v2 without naming an executor
+    Then 2 runs are planned on the fake executor
+
+  @REQ-003
   Scenario: A ticket without an approved plan cannot be started
     When I try to start ACME-103 with implement-ticket v2
     Then starting is refused because "ACME-103 has no approved plan"

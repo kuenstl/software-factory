@@ -281,7 +281,8 @@ public sealed record RunDto(int Id, string TicketKey, string RunType, string Pro
 }
 
 /// <summary>New runs; they start now and the server picks the night they count toward (ADR-0040).</summary>
-public sealed record PlanRunsRequest(IReadOnlyList<string> TicketKeys, string RunType, IReadOnlyList<string> PromptVersions, string Executor);
+/// <param name="Executor">Left out by the Prompt lab: the runs use the first configured executor (REQ-003 AC2).</param>
+public sealed record PlanRunsRequest(IReadOnlyList<string> TicketKeys, string RunType, IReadOnlyList<string> PromptVersions, string? Executor = null);
 
 public sealed record PlanRunsResponse(bool Accepted, IReadOnlyList<string> Problems, IReadOnlyList<RunDto> Runs);
 

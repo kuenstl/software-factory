@@ -14,11 +14,11 @@ As a developer, I want approving a plan to start its run, with the run type that
 ### Acceptance criteria
 
 1. Approving a plan (REQ-034 AC5) starts one run for it: the plan's run type (REQ-034 AC11), that run type's `defaultPromptVersion` and the first configured executor. The run starts as soon as a slot is free; there is no schedule to choose (ADR-0040, ADR-0051). A start that is refused (AC6) leaves the plan approved; the plan page shows the reason and a "Start run" button that tries again.
-2. A/B: the Prompt lab page, linked from the metrics page, starts runs by hand for experiments: tickets with an approved plan, a run type, one or more prompt versions and an executor. The same ticket with two prompt versions becomes two runs that are compared on the metrics page (REQ-035 AC6).
+2. A/B: the Prompt lab page, linked from the metrics page, starts runs by hand for experiments: tickets with an approved plan, a run type and one or more prompt versions, the run type's default version marked. It offers no executor: the runs use the first configured executor, as approval does (AC1), so an A/B pair compares prompt versions and nothing else. Next to the start button the page says how many tickets and versions make how many runs. The same ticket with two prompt versions becomes two runs that are compared on the metrics page (REQ-035 AC6).
 3. The page shows the expected budget against the nightly limit from `factory/budgets.yaml`.
 4. Only tickets with an approved plan can be started, except for run types at autonomy `report` (REQ-024 AC4). A run records the approved plan it was started with.
 5. A run counts toward the night it is started in: the window from `budgets.yaml` that is running, or the next one. The night holds the limit `maxRunsPerNight`.
-6. Starting is refused, with the reason, when a ticket has no approved plan, a prompt version does not exist for the run type, the executor is not configured, the night would exceed `maxRunsPerNight`, or a ticket or prompt version is chosen more than once. Runs are started one request at a time, so two people starting at once cannot pass the limit together (ADR-0018).
+6. Starting is refused, with the reason, when a ticket has no approved plan, a prompt version does not exist for the run type, the request names an executor that is not configured (a request that names none gets the first configured executor; with none configured it is refused), the night would exceed `maxRunsPerNight`, or a ticket or prompt version is chosen more than once. Runs are started one request at a time, so two people starting at once cannot pass the limit together (ADR-0018).
 7. The page shows, for the current night, how many runs are planned against `maxRunsPerNight` and the sum of the planned runs' token budgets.
 8. Each run records the commit of `factory/` it was started with; the bundle is built when the run starts (REQ-011).
 9. Starting a run is recorded in the audit log.
@@ -34,7 +34,7 @@ As a developer, I want approving a plan to start its run, with the run type that
 ### Out of scope
 
 - Starting runs for tickets without an approved plan, except report-level runs (REQ-024).
-- Choosing the run type, prompt version or executor on the way to an ordinary run; only the Prompt lab offers that.
+- Choosing the run type or prompt version on the way to an ordinary run; only the Prompt lab offers that. Choosing the executor of a run on any page.
 - Scheduling a run for later; every run starts now (ADR-0040).
 
 ### Open questions
