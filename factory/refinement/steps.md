@@ -10,7 +10,10 @@ the network.
 1. Find the repository's existing step definitions (`[Binding]` classes with
    `[Given]`, `[When]`, `[Then]` or `[StepDefinition]`). In the repository's own
    project, write a definition only for a step none of them matches. In the
-   factory's own project, define every step.
+   factory's own project, define every step. An existing definition matches a
+   step only if its pattern matches the whole step text, word for word: a step
+   that says the same in other words ("a thermostat with a set target of 20 °C"
+   against `^a (?:thermostat with a )?target of (\d+) °C$`) needs its own.
 2. Use `[StepDefinition]` with an anchored regular expression (`^…$`); take
    numbers and quoted values as parameters, parsed with the invariant culture.
 3. Drive the product through its existing code where it can. Where the behaviour

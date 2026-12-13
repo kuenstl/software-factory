@@ -49,3 +49,19 @@ When `Factory:Scenarios:Project` does not reference Reqnroll, `AcceptanceSuiteWr
 repository with `Directory.Packages.props` (NuGet's documented per-project opt-out of central
 package management; checked by building the generated project inside a copy of the demo
 repository, which uses central package management, on 2026-12-12).
+
+## Step matching, read without a build (REQ-qj87 AC17, ADR-38wx)
+
+Checked against Reqnroll's source on GitHub (`reqnroll/Reqnroll`, branch `main`) on 2026-12-13:
+
+- `Reqnroll/Bindings/BindingFactory.cs`: an attribute without an expression binds by method name; with
+  `ExpressionType.Unspecified`, `CucumberExpressionDetector.IsCucumberExpression` decides.
+- `Reqnroll/Bindings/CucumberExpressions/CucumberExpressionDetector.cs`: not a cucumber expression if it
+  starts with `^` or ends with `$`; a cucumber expression if it has a placeholder `{\w*}`; otherwise a
+  regular expression if it matches `(\([^\)]+[\*\+]\)|\.\*)` or `(\\\.|\\d\+)`; else a cucumber expression.
+- `Reqnroll/Bindings/RegexFactory.cs`: a regular expression gets `^` and `$` where missing and is
+  compiled with `RegexOptions.CultureInvariant` only, so it is case-sensitive.
+
+`StepDefinitionScan` follows these rules. For cucumber expressions it knows `{int}`, `{word}`, `{string}`,
+optional text `(…)` and `\` escapes; any other parameter matches any text, and an expression with an
+alternative (`/`) matches every step.

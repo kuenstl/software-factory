@@ -24,6 +24,9 @@ public sealed partial class ReqnrollScenarioRunner(ReqnrollScenarios repository,
 
   private const string Folder = "FactoryHidden";
 
+  /// <summary>How the message of a scenario with a step without a step definition starts; the step follows.</summary>
+  public const string NoBinding = "No binding for the step: ";
+
   /// <summary>Where the repository keeps its step definitions.</summary>
   public ReqnrollScenarios Repository => repository;
 
@@ -75,7 +78,18 @@ public sealed partial class ReqnrollScenarioRunner(ReqnrollScenarios repository,
       var reason = seam
         ? "needs the code seam: " + string.Join(", ", suite.SeamMembers is { Count: > 0 } members ? members : suite.SeamTypes ?? [])
         : ScenarioOutcome.DidNotBuild + (errors.Length > 0 ? errors : LastLines(run.Output, 3));
-      return features.SelectMany(f => f.Scenarios.Select(s => new ScenarioOutcome(f.File.FileName, s.Title, false, reason, Ran: false, NeedsSeam: seam))).ToList();
+      if (!seam)
+      {
+        return features.SelectMany(f => f.Scenarios.Select(s => new ScenarioOutcome(f.File.FileName, s.Title, false, reason, Ran: false))).ToList();
+      }
+
+      // REQ-qj87 AC17: once the seam exists the scenarios build, and a step without a definition would only show then.
+      // Its scenario is unbound now, read from the step definitions' expressions.
+      var patterns = StepDefinitionScan.Read(project);
+      return features.SelectMany(f => f.Scenarios.Select(s =>
+        s.Steps.FirstOrDefault(step => !StepDefinitionScan.IsBound(patterns, step)) is { } unbound
+          ? new ScenarioOutcome(f.File.FileName, s.Title, false, NoBinding + unbound, Ran: false, Unbound: true, NeedsSeam: true)
+          : new ScenarioOutcome(f.File.FileName, s.Title, false, reason, Ran: false, NeedsSeam: true))).ToList();
     }
 
     return Outcomes(trx, features);
@@ -118,7 +132,7 @@ public sealed partial class ReqnrollScenarioRunner(ReqnrollScenarios repository,
     if (result.Message.Contains("No matching step definition found", StringComparison.Ordinal))
     {
       var step = UndefinedStep(result.Output);
-      return new ScenarioOutcome(feature, title, false, "No binding for the step" + (step is null ? "" : ": " + step), Ran: false, Unbound: true);
+      return new ScenarioOutcome(feature, title, false, step is null ? "No binding for the step" : NoBinding + step, Ran: false, Unbound: true);
     }
 
     return new ScenarioOutcome(feature, title, result.Passed, result.Passed ? "passed" : FirstLine(result.Message));

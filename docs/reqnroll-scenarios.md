@@ -108,6 +108,13 @@ commit, "Acceptance scenarios for <key>", with the visible and hidden feature fi
 `<project>/Features/<key>/`, the steps and, the first time, the generated project. Once merged
 they are your repository's own; add the project to your solution if your test command should run it.
 
+While the seam is missing, the hidden scenarios cannot build, so Reqnroll cannot say which steps it
+would leave undefined. The check then matches each step against the expressions of the test
+project's step definitions itself (ADR-38wx). A step that none of them matches word for word, such as "a
+thermostat with a set target of 20 °C" against `^a (?:thermostat with a )?target of (\d+) °C$`, reads
+"No binding for the step" and blocks approval. The step writer gets those steps back and writes them,
+at most twice.
+
 When the generated steps do not build on today's code for a reason other than the seam, the
 check gives the step writer the compiler's errors and runs again, at most twice (ADR-5qcp); the
 draft says when it did. Warnings in the generated steps are turned off, so a repository that
