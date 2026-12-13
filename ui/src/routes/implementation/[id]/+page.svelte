@@ -8,7 +8,7 @@
   import PatchView from '#lib/components/PatchView.svelte';
   import TestOutput from '#lib/components/TestOutput.svelte';
   import Trajectory from '#lib/components/Trajectory.svelte';
-  import { outsidePlan, plural, runStateClass, scenarioScore, sentenceCase, testResult, thousands } from '#lib/format.ts';
+  import { mutationScore, outsidePlan, plural, runStateClass, scenarioScore, sentenceCase, testResult, thousands } from '#lib/format.ts';
   import { parseInline, parseMarkdown } from '#lib/markdown.ts';
   import { base } from '#lib/paths.ts';
   import { elapsedText } from '#lib/plan.ts';
@@ -113,7 +113,9 @@
 {:else if !detail.ended}
   <p class="empty" id="not-ended">
     <Icon name="info" /><span>{run.status === 'Planned'
-        ? 'The run has not started: it is waiting for a free slot. This page follows it once it starts.'
+        ? detail.waits
+          ? `The run has not started. ${detail.waits} This page follows it once it starts.`
+          : 'The run has not started: it is waiting for a free slot. This page follows it once it starts.'
         : "The run is running, but this factory has no progress of it: the backend restarted while it ran. This page shows what it did once it ends."}</span>
   </p>
 {:else}
@@ -135,6 +137,9 @@
           {/if}
           <tr><th>Hidden scenarios</th><td>{row.scenariosTotal ? `${scenarioScore(row)} passed` : '–'}</td></tr>
           <tr><th>Verified tests</th><td>{testResult(row)}</td></tr>
+          {#if detail.mutation !== null}
+            <tr><th>Mutation testing</th><td id="mutation">{row.mutantsCounted ? mutationScore(row) : sentenceCase(detail.mutation)}</td></tr>
+          {/if}
           <tr>
             <th>Published</th>
             <td>
@@ -167,7 +172,7 @@
     {/if}
   </section>
 
-  {#if row.guardFindings.length > 0 || row.scenarioFailures.length > 0 || row.unplannedFiles.length > 0}
+  {#if row.guardFindings.length > 0 || row.scenarioFailures.length > 0 || row.unplannedFiles.length > 0 || row.mutationFlag || detail.survivors.length > 0}
     <section aria-labelledby="checks-heading">
       <h2 id="checks-heading">Checks</h2>
       <ul class="panel run-list" id="checks">
@@ -176,6 +181,12 @@
         {/each}
         {#each row.scenarioFailures as failure, i (i)}
           <li class="missing">Hidden scenario failed: {failure}</li>
+        {/each}
+        {#if row.mutationFlag}
+          <li class="missing" id="mutation-flag">{row.mutationFlag}</li>
+        {/if}
+        {#each detail.survivors as survivor, i (i)}
+          <li>Mutation testing: <span class="mono">{survivor}</span></li>
         {/each}
         {#if row.unplannedFiles.length > 0}
           <li>{sentenceCase(outsidePlan(row))}: {#each row.unplannedFiles as file, i (file)}{#if i > 0},{' '}{/if}<span class="mono">{file}</span>{/each}</li>

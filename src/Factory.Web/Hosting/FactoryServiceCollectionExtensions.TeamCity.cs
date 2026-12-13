@@ -18,6 +18,10 @@ public static partial class FactoryServiceCollectionExtensions
       .AddHttpMessageHandler(sp => new BearerTokenHandler(sp.GetRequiredService<ISecretProvider>(), teamCity.TokenSecret))
       .RedactLoggedHeaders(_ => true);
     services.AddTransient<IBuildServer>(sp => sp.GetRequiredService<TeamCityClient>());
-    AddConnectionCheck(services, TeamCityClient.SystemName, (sp, ct) => sp.GetRequiredService<TeamCityClient>().CheckBuildTypeAsync(executor.BuildTypeId, ct));
+    if (executor.Enabled)
+    {
+      // REQ-008 AC1: the check asks for the AI build configuration the build-agent executor starts; without it nothing does.
+      AddConnectionCheck(services, TeamCityClient.SystemName, (sp, ct) => sp.GetRequiredService<TeamCityClient>().CheckBuildTypeAsync(executor.BuildTypeId, ct));
+    }
   }
 }

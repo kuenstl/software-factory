@@ -16,6 +16,9 @@
 # verifyPassToPass:  verification runs the hidden scenarios and the patch's test files on the base commit first;
 #                    all must pass there, and the scenarios must still pass with the patch (REQ-022, ADR-yg8h).
 #                    Default false; excludes verifyFailToPass.
+# mutationTesting:   verification mutation-tests the source files the patch changed with Stryker.NET from the
+#                    repository's tool manifest (REQ-bgg8, ADR-9x4h). It never fails a run. Default false.
+# mutationThreshold: a percentage 1-100: a run whose mutation score is below it is flagged for the reviewer.
 # model:             the model id the executor asks for (REQ-010 AC9); without it the executor's own
 #                    setting applies. E.g. a cheaper model for report-only runs.
 # issueTypes:        the Jira issue types whose approved plan starts this run type (REQ-010 AC10, ADR-0051).
@@ -34,6 +37,8 @@ runTypes:
     prompt: implement-ticket
     defaultPromptVersion: v3
     testCommand: dotnet test
+    mutationTesting: true
+    mutationThreshold: 60
     definitionOfDone:
       - Every acceptance criterion in spec.md is covered by at least one new or changed test.
       - No existing test is deleted, skipped or weakened.
@@ -42,7 +47,7 @@ runTypes:
     deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
     protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
     maxPatchLines: 600
-    skills: [skills/csharp-conventions.md]
+    skills: [skills/csharp-conventions.md, skills/property-tests.md]
     budget:
       maxPremiumRequests: 30
       timeoutMinutes: 45
@@ -59,7 +64,7 @@ runTypes:
     deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
     protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, src/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
     maxPatchLines: 400
-    skills: [skills/csharp-conventions.md]
+    skills: [skills/csharp-conventions.md, skills/property-tests.md]
   fix-flaky-test:
     issueTypes: [Flaky Test]
     description: Make one flaky test deterministic without weakening it.
@@ -82,6 +87,8 @@ runTypes:
     prompt: refactor
     defaultPromptVersion: v1
     testCommand: dotnet test
+    mutationTesting: true
+    mutationThreshold: 60
     definitionOfDone:
       - Behaviour is unchanged; every existing test passes without being changed.
       - Code without tests gets characterisation tests before it is restructured.
@@ -118,6 +125,8 @@ runTypes:
     prompt: fix-bug
     defaultPromptVersion: v1
     testCommand: dotnet test
+    mutationTesting: true
+    mutationThreshold: 60
     verifyFailToPass: true
     definitionOfDone:
       - A new test reproduces the bug; it fails without the fix and passes with it.
@@ -128,7 +137,7 @@ runTypes:
     deniedTools: ["shell(git push)", "shell(curl)", "shell(wget)", url]
     protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
     maxPatchLines: 300
-    skills: [skills/csharp-conventions.md, skills/reproduce-bug.md]
+    skills: [skills/csharp-conventions.md, skills/reproduce-bug.md, skills/property-tests.md]
     budget:
       timeoutMinutes: 40
   triage:

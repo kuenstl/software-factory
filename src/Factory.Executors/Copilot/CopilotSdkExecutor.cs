@@ -49,7 +49,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
     {
       status = host.BudgetExceeded ? ExecutionStatus.BudgetExceeded : ExecutionStatus.TimedOut;
-      host.Record("stopped", status.ToString());
+      host.Record("stopped", host.StopReason is { } why ? $"{status}: {why}" : status.ToString());
     }
     catch (Exception e) when (e is not OperationCanceledException)
     {
@@ -63,6 +63,8 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     var report = RunReportFile.Read(workspace.Path);
     // The error stands in the summary too, so the run's page says why it failed (REQ-006 AC10).
     report = error is null ? report : report with { Summary = FailureReasons.Append(report.Summary, $"The agent failed: {error}") };
+    // A stop by the tool-call budget or a stall says why, as a token stop's status does (REQ-9p94 AC3).
+    report = status == ExecutionStatus.BudgetExceeded && host.StopReason is { } stopReason ? report with { Summary = FailureReasons.Append(report.Summary, $"The factory stopped the agent: {stopReason}") } : report;
     var tests = new TestResults(manifest.TestCommand, 0, 0, 0, "Not run");
     if (status == ExecutionStatus.Succeeded)
     {
@@ -159,7 +161,11 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
   {
     private readonly object _gate = new();
     private readonly List<string> _trajectory = [];
+    private readonly ToolCallBudget _calls = new(budget.MaxToolCalls, budget.RepeatsWithoutChange);
     private double _premiumRequests;
+
+    /// <summary>Why the tool-call budget or a stall stopped the session (REQ-9p94); <c>null</c> otherwise.</summary>
+    public string? StopReason { get; private set; }
 
     public event Action? OverBudget;
 
@@ -181,6 +187,19 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     public ToolDecision Decide(ToolRequest request)
     {
       var decision = policy.Decide(request);
+      string? stop;
+      lock (_gate)
+      {
+        stop = _calls.Count(request, decision.Allowed);
+        if (stop is not null && StopReason is null)
+        {
+          StopReason = stop;
+          BudgetExceeded = true;
+        }
+      }
+
+      // The call that crosses the limit does not run (REQ-9p94 AC1, AC2).
+      decision = stop is null ? decision : ToolDecision.Deny($"The factory stopped the run: {stop}");
       Append(new
       {
         kind = "tool",
@@ -191,6 +210,11 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
         allowed = decision.Allowed,
         reason = decision.Reason,
       });
+      if (stop is not null)
+      {
+        OverBudget?.Invoke();
+      }
+
       return decision;
     }
 

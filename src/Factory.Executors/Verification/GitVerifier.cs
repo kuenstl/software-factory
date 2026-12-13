@@ -12,6 +12,7 @@ namespace Factory.Executors.Verification;
 /// unpatched checkout first (REQ-027): a bug fix must turn at least one of them from red to green.
 /// With <see cref="VerificationRequest.PassToPass"/> they run there too, and so does the test command with only
 /// the patch's test files applied (REQ-022, ADR-yg8h): a refactoring's tests must hold on the old code.
+/// With <see cref="VerificationRequest.Mutation"/> the changed source files are mutation-tested last (REQ-bgg8).
 /// </summary>
 public sealed class GitVerifier(IScenarioRunner scenarios, IMutationTester mutation, TimeSpan testTimeout) : IVerifier
 {
@@ -43,13 +44,17 @@ public sealed class GitVerifier(IScenarioRunner scenarios, IMutationTester mutat
     var apply = await ProcessRunner.RunGitAsync(request.Directory, ["apply", "--whitespace=nowarn", patchFile], TimeSpan.FromMinutes(2), ct);
     if (apply.ExitCode != 0)
     {
-      return new VerificationResult(false, notRun with { Output = "git apply: " + apply.Output.Trim() }, [], NoMutationTesting.NotRun, before, baseTests);
+      return new VerificationResult(false, notRun with { Output = "git apply: " + apply.Output.Trim() }, [], MutationResult.NotRun("the patch did not apply"), before, baseTests);
     }
 
     var tests = await TestCommand.RunAsync(request.Directory, request.TestCommand, testTimeout, ct);
     var outcomes = await scenarios.RunAsync(request.Directory, request.HiddenScenarios, ct);
-    var mutationSummary = await mutation.RunAsync(request.Directory, request.Patch, ct);
-    return new VerificationResult(true, tests, outcomes, mutationSummary, before, baseTests);
+    // Mutation testing last: it builds and tests the checkout again for every mutant (REQ-bgg8, ADR-9x4h).
+    // Stryker needs green tests to start from, so failing tests leave nothing to mutation-test.
+    var mutants = request.Mutation is not { } settings ? MutationResult.NotRun("the run type does not ask for it")
+      : tests.Failed > 0 ? MutationResult.NotRun("the tests failed")
+      : await mutation.RunAsync(request.Directory, request.Patch, settings, ct);
+    return new VerificationResult(true, tests, outcomes, mutants, before, baseTests);
   }
 
   // Only the test files of the patch on the old code (REQ-022 AC10): git apply --include takes a pattern per path.

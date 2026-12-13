@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Factory.Core.Bundles;
+using Factory.Core.Verification;
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
@@ -136,7 +137,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var defaults = Budget(file.DefaultRunBudget, null, "defaultRunBudget", BudgetsFile, problems);
     return problems.Count > count || defaults is null
       ? null
-      : new BudgetsConfig(new NightWindow(start, end, maxRuns!.Value, maxParallel!.Value), defaults);
+      : new BudgetsConfig(new NightWindow(start, end, maxRuns!.Value, maxParallel!.Value, night?.WaitForSharedFiles ?? false), defaults);
   }
 
   private static IReadOnlyDictionary<string, RunTypeConfig>? ReadRunTypes(string directory, RunTypesFile? file, RunBudget? defaults, List<ConfigProblem> problems)
@@ -254,6 +255,18 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       Problem("verifyPassToPass and verifyFailToPass exclude each other: a change either keeps the behaviour or changes it");
     }
 
+    if (entry.MutationTesting == true && autonomy == Autonomy.Report)
+    {
+      Problem("mutationTesting needs a verified run; autonomy report verifies nothing");
+    }
+
+    if (entry.MutationThreshold is { } threshold && (threshold is < 1 or > 100 || entry.MutationTesting != true))
+    {
+      Problem(entry.MutationTesting == true
+        ? $"mutationThreshold {threshold} must be a percentage from 1 to 100"
+        : "mutationThreshold needs mutationTesting: true");
+    }
+
     var budget = defaults is null ? null : Budget(entry.Budget, defaults, $"run type {name}: budget", RunTypesFile, problems);
     if (problems.Count > count || budget is null)
     {
@@ -278,7 +291,8 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       entry.VerifyFailToPass ?? false,
       entry.Model,
       entry.IssueTypes ?? [],
-      entry.VerifyPassToPass ?? false);
+      entry.VerifyPassToPass ?? false,
+      entry.MutationTesting == true ? new MutationSettings(entry.MutationThreshold) : null);
   }
 
   /// <summary>
@@ -433,12 +447,19 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var tokens = Positive(entry?.MaxTokens, $"{what}.maxTokens", file, problems, required: false) ?? defaults?.MaxTokens;
     var requests = Positive(entry?.MaxPremiumRequests, $"{what}.maxPremiumRequests", file, problems, required: false) ?? defaults?.MaxPremiumRequests;
     var timeout = Positive(entry?.TimeoutMinutes, $"{what}.timeoutMinutes", file, problems, required: defaults is null);
+    var toolCalls = Positive(entry?.MaxToolCalls, $"{what}.maxToolCalls", file, problems, required: false) ?? defaults?.MaxToolCalls;
+    var repeats = Positive(entry?.RepeatsWithoutChange, $"{what}.repeatsWithoutChange", file, problems, required: false) ?? defaults?.RepeatsWithoutChange;
+    if (repeats is 1)
+    {
+      problems.Add(new ConfigProblem(file, null, $"{what}.repeatsWithoutChange must be at least 2 (is 1): the first call of a command is never a repeat"));
+    }
+
     if (problems.Count > count)
     {
       return null;
     }
 
-    return new RunBudget(tokens, requests, timeout is { } minutes ? TimeSpan.FromMinutes(minutes) : defaults!.Timeout);
+    return new RunBudget(tokens, requests, timeout is { } minutes ? TimeSpan.FromMinutes(minutes) : defaults!.Timeout, toolCalls, repeats);
   }
 
   private static int? Positive(int? value, string what, string file, List<ConfigProblem> problems, bool required)

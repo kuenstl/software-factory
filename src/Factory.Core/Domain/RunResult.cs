@@ -89,6 +89,24 @@ public class RunResult
   /// </summary>
   public int? BaseTestsPassed { get; set; }
 
+  /// <summary>Mutants of the changed code the tests killed (REQ-bgg8 AC5); <c>null</c> when mutation testing did not run.</summary>
+  public int? MutantsKilled { get; set; }
+
+  /// <summary>Mutants that count for the score: killed or timed out, survived or uncovered; <c>null</c> when it did not run.</summary>
+  public int? MutantsCounted { get; set; }
+
+  /// <summary>
+  /// The surviving mutants, one per line, or "not run: …" (REQ-bgg8 AC4, AC5); empty for a run type
+  /// without mutation testing.
+  /// </summary>
+  public string MutationSummary { get; set; } = "";
+
+  /// <summary>Why the mutation score flags the run (REQ-bgg8 AC6); <c>null</c> when it does not.</summary>
+  public string? MutationFlag { get; set; }
+
+  /// <summary>The mutation score in percent; <c>null</c> without counted mutants.</summary>
+  public double? MutationScore => MutantsCounted is > 0 ? 100.0 * (MutantsKilled ?? 0) / MutantsCounted.Value : null;
+
   public FailureCategory? FailureCategory { get; set; }
 
   /// <summary>Reasons the patch guard rejected or flagged the patch.</summary>

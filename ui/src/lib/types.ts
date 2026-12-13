@@ -180,6 +180,12 @@ export interface ReportRow {
   unplannedFiles: string[];
   /** The diff size: lines the patch adds and removes (REQ-035 AC6); null without a result. */
   changedLines: number | null;
+  /** Mutants of the changed code the tests killed (REQ-bgg8 AC5); null when mutation testing did not run. */
+  mutantsKilled: number | null;
+  /** Mutants that count for the score; null when mutation testing did not run. */
+  mutantsCounted: number | null;
+  /** Why the mutation score flags the run (REQ-bgg8 AC6); null when it does not. */
+  mutationFlag: string | null;
 }
 
 /** One run: its row of the Implementation page and what it did and why it stopped (REQ-006 AC9). */
@@ -204,6 +210,12 @@ export interface RunDetail {
   trajectoryLines: number;
   /** While the run runs: what it is doing now (REQ-006 AC11); null once it ended, while planned, or after a restart of the backend. */
   progress: RunProgress | null;
+  /** Mutation testing in words, e.g. "10 of 12 mutants killed (83%)" or "not run: …" (REQ-bgg8 AC5); null for a run type without it. */
+  mutation: string | null;
+  /** The surviving mutants by file, line and mutator. */
+  survivors: string[];
+  /** While the run is planned: why it waits for a run that changes the same files (REQ-bzw6 AC6); null otherwise. */
+  waits?: string | null;
 }
 
 /** What a running run is doing (REQ-006 AC11, ADR-0084). */
@@ -694,6 +706,16 @@ export interface BoardEntry {
   changeNotes?: ChangeNote[] | null;
   /** The review fix of the pull request (REQ-nj7d); null when the configuration offers none. */
   fix?: ReviewFix | null;
+}
+
+/** A factory pull request checked against the base branch's head (REQ-s7r2 AC3). */
+export interface MainCheck {
+  state: 'UpToDate' | 'BehindClean' | 'BehindConflicts' | 'NotChecked';
+  mainCommit: string;
+  commitsBehind: number;
+  conflicts: string[];
+  /** Why the check could not answer; null otherwise. */
+  reason: string | null;
 }
 
 /** Why the agent changed one file (REQ-4gb8 AC3). */

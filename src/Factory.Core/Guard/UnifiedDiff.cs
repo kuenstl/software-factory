@@ -42,6 +42,16 @@ public static partial class UnifiedDiff
       .Distinct(StringComparer.Ordinal)
       .ToList();
 
+  /// <summary>
+  /// The C# source files <paramref name="patch"/> adds or changes, new path of a rename, without test files
+  /// (<see cref="PatchGuard.IsTestFile"/>): what mutation testing mutates (REQ-bgg8 AC1). Deleted files are left out.
+  /// </summary>
+  public static IReadOnlyList<string> SourceFiles(string patch) =>
+    Parse(patch).Where(f => !f.IsDeleted && !f.Binary && f.Path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && !PatchGuard.IsTestFile(f.Path))
+      .Select(f => f.Path)
+      .Distinct(StringComparer.Ordinal)
+      .ToList();
+
   /// <summary>The files of <paramref name="patch"/>; see <see cref="Read"/> for the problems.</summary>
   public static IReadOnlyList<DiffFile> Parse(string patch) => Read(patch).Files;
 

@@ -65,6 +65,9 @@ public sealed class HealthSteps(DemoContext demo, RealModeSteps real)
   [Then("there is a {string} check")]
   public void ThenThereIsACheck(string system) => Assert.Contains(_connections!.Checks, c => c.System == system);
 
+  [Then("there is no {string} check")]
+  public void ThenThereIsNoCheck(string system) => Assert.DoesNotContain(_connections!.Checks, c => c.System == system);
+
   [Then(@"^the health page shows ""([\w-]+)"" as (\w+) with (\d+) days left$")]
   public async Task ThenTheTokenIs(string secret, TokenState state, int days)
   {

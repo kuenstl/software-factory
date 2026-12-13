@@ -52,7 +52,12 @@ public static partial class FactoryServiceCollectionExtensions
   private static void AddGitHubActions(IServiceCollection services, GitHubOptions github, RepositoryRef repo, BuildAgentExecutorOptions executor)
   {
     services.AddTransient<IBuildServer>(sp => new GitHubActionsClient(GitHubHttp(sp), github, repo));
-    AddConnectionCheck(services, "GitHub Actions", (sp, ct) => new GitHubConnection(GitHubHttp(sp), github).CheckWorkflowAsync(repo, executor.BuildTypeId, ct));
+    if (executor.Enabled)
+    {
+      // REQ-008 AC1: the check asks for the workflow the build-agent executor dispatches; without it nothing does.
+      AddConnectionCheck(services, "GitHub Actions", (sp, ct) => new GitHubConnection(GitHubHttp(sp), github).CheckWorkflowAsync(repo, executor.BuildTypeId, ct));
+    }
+
     // Dispatch inputs are not secret: the workflow reads the Copilot token from a repository secret.
     executor.SendCopilotToken = false;
     if (executor.BuildTypeId == new BuildAgentExecutorOptions().BuildTypeId)

@@ -29,6 +29,12 @@ public sealed class DemoModeSteps(DemoContext demo)
   [Given("the factory runs in demo mode")]
   public void GivenTheFactoryRunsInDemoMode() => demo.App = new DemoApp();
 
+  [Given("the factory runs in demo mode with an agent that counts its reads of the code")]
+  public void GivenDemoModeWithACountingAgent() => demo.App = new DemoApp
+  {
+    ExtraServices = services => services.AddSingleton<Core.Refinement.IRefinementAgent>(new CountingRefinementAgent()),
+  };
+
   [Given("the factory runs in demo mode with the real check against today's code")]
   public void GivenDemoModeWithTheRealCheck() => demo.App = new DemoApp { RealScenarioCheck = true };
 
@@ -73,6 +79,12 @@ public sealed class DemoModeSteps(DemoContext demo)
   {
     demo.Config = new FactoryConfigCopy();
     demo.Config.Replace("run-types.yaml", $"  {runType}:\n", $"  {runType}:\n    autonomy: {autonomy}\n");
+    if (autonomy == "report")
+    {
+      // A report verifies nothing, so it cannot ask for mutation testing (REQ-bgg8 AC7); no run type of the scenario needs it.
+      demo.Config.Replace("run-types.yaml", "    mutationTesting: true\n    mutationThreshold: 60\n", "");
+    }
+
     demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
   }
 

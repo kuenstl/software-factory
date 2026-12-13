@@ -39,6 +39,16 @@ public static class RunHistory
       parts.Add($"scenarios {result.ScenariosPassed ?? 0} of {result.ScenariosTotal}");
     }
 
+    if (result.MutantsCounted is > 0)
+    {
+      parts.Add($"mutants killed {result.MutantsKilled ?? 0} of {result.MutantsCounted}");
+    }
+
+    if (result.MutationFlag is { } flag)
+    {
+      parts.Add($"flag: {flag}");
+    }
+
     parts.AddRange(result.GuardFindings.Select(f => $"guard: {f}"));
     parts.AddRange(result.OpenQuestions.Select(q => $"question: {q}"));
     return string.Join("; ", parts.Select(OneLine));

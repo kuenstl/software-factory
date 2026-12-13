@@ -184,6 +184,21 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   }
 
   [Fact]
+  public async Task Discard_WhenANewFeatureIsDiscarded_ShouldBeNoContentAndNoLongerListed()
+  {
+    var started = await SendAsync(HttpMethod.Post, "/api/refinements/new", new { idea = "Keep pipes from freezing." });
+    var refinement = (await started.Content.ReadFromJsonAsync<RefinementDto>(WebApiSteps.Json))!;
+
+    var response = await SendAsync(HttpMethod.Delete, $"/api/refinements/{refinement.Id}");
+    var listed = await GetAsync<List<NewFeatureRowDto>>("/api/refinements/new");
+    var again = await SendAsync(HttpMethod.Delete, $"/api/refinements/{refinement.Id}");
+
+    Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    Assert.DoesNotContain(listed, f => f.Id == refinement.Id);
+    Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+  }
+
+  [Fact]
   public async Task NewFeature_WhenStartedAndGivenContext_ShouldBeListedAndShowTheContextWithoutItsContent()
   {
     var started = await SendAsync(HttpMethod.Post, "/api/refinements/new", new { idea = "Keep pipes from freezing." });

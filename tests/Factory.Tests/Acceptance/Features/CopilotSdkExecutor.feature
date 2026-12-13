@@ -9,7 +9,7 @@ Feature: Copilot SDK executor
     And an agent that applies the ACME-101 change and writes a run report
     When the Copilot SDK executor runs the bundle
     Then the run succeeds with a patch that changes src/Acme.Thermostat/Thermostat.cs
-    And the test command ran with 10 passed and 0 failed
+    And the test command ran with 11 passed and 0 failed
     And the report's summary is "Implemented night mode."
     And the patch does not contain the bundle or the run report
 
@@ -38,6 +38,26 @@ Feature: Copilot SDK executor
     And an agent that reports 500000 tokens
     When the Copilot SDK executor runs the bundle
     Then the run ends "BudgetExceeded"
+
+  @REQ-9p94
+  Scenario: An agent that reruns the same command without changing a file is stopped
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that runs "dotnet test" again and again without changing a file
+    And at most 3 repeats without a change
+    When the Copilot SDK executor runs the bundle
+    Then the run ends "BudgetExceeded"
+    And "dotnet test" was allowed 2 times
+    And the report's summary contains "the agent asked for `dotnet test` 3 times without changing a file"
+
+  @REQ-9p94
+  Scenario: An agent that makes too many tool calls is stopped
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that reads files again and again
+    And a budget of 5 tool calls
+    When the Copilot SDK executor runs the bundle
+    Then the run ends "BudgetExceeded"
+    And 5 tool calls were allowed
+    And the report's summary contains "more than 5 tool calls"
 
   Scenario: An agent that only asks questions is blocked
     Given a bundle for demo ticket ACME-103 and a clean workspace of the demo repository

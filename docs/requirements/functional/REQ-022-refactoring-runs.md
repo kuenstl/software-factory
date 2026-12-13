@@ -27,7 +27,7 @@ As a team, I want a run type for refactorings that pins today's behaviour before
 
 ### Out of scope
 
-- Proving equivalence beyond tests (mutation testing stays an extension point, REQ-013).
+- Proving equivalence beyond tests (mutation testing measures the tests, it proves no equivalence; REQ-bgg8).
 - A snapshot or approval-testing library: characterisation tests are plain tests; the factory itself runs them before and after (ADR-yg8h).
 
 ### Open questions
