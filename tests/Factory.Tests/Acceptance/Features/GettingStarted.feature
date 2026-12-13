@@ -21,4 +21,4 @@ Feature: Getting started
     Given the factory runs in demo mode
     When the client reads /api/overview
     Then the response names the four stages I to IV in workflow order
-    And the first ticket to refine in the response is ACME-101 with the page refinement/ACME-101
+    And the first ticket to refine in the response is ACME-101

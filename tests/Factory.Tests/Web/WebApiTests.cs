@@ -25,7 +25,7 @@ public sealed class WebApiTests(DemoApp app) : IClassFixture<DemoApp>
   {
     var json = await app.CreateClient().GetStringAsync("/api/overview");
 
-    Assert.Contains("\"kind\":\"Refine\"", json);
+    Assert.Contains("\"kind\":\"ChooseTicket\"", json);
   }
 
   [Fact]

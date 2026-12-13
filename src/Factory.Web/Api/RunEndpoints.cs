@@ -45,6 +45,13 @@ internal static class RunEndpoints
       return new PlanRunsResponse(outcome.Accepted, outcome.Problems, outcome.Runs.Select(RunDto.From).ToList());
     });
 
+    // A failed, rejected, cancelled or blocked run's report, read: it leaves the overview (REQ-016 AC7).
+    api.MapPost("/runs/{id:int}/read", async (int id, HttpContext context, RunPlanningService planning, CancellationToken ct) =>
+    {
+      await planning.MarkReportReadAsync(id, FactoryApi.UserOf(context), ct);
+      return Results.NoContent();
+    });
+
     api.MapGet("/runs", async (int? from, RunQueries runs, CancellationToken ct) => RunListDto.From(await runs.LatestAsync(from, ct)));
 
     // One run: what it did and why it stopped (REQ-006 AC9), and while it runs what it is doing (AC11).

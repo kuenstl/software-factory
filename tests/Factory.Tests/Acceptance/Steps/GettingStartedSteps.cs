@@ -59,12 +59,13 @@ public sealed class GettingStartedSteps(DemoContext demo)
     Assert.Equal([1, 2, 3, 4], stages.Select(s => s.Stage));
   }
 
-  [Then(@"^the first ticket to refine in the response is (ACME-\d+) with the page (\S+)$")]
-  public async Task ThenTheFirstTicketToRefineIs(string key, string page)
+  // One waiting ticket has its own item, several fold into one that names the first (REQ-016 AC2); the page links
+  // refinement/<key> either way (ui/src/lib/onboarding.ts).
+  [Then(@"^the first ticket to refine in the response is (ACME-\d+)$")]
+  public async Task ThenTheFirstTicketToRefineIs(string key)
   {
-    var first = (await ReadAsync<OverviewDto>()).Items.First(i => i.Kind == AttentionKind.Refine);
+    var first = (await ReadAsync<OverviewDto>()).Items.First(i => i.Kind is AttentionKind.Refine or AttentionKind.ChooseTicket && i.TicketKey is not null);
     Assert.Equal(key, first.TicketKey);
-    Assert.Equal(page, first.Page);
   }
 
   // The body is buffered, so several Then steps can read one response.

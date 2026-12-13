@@ -75,5 +75,14 @@ public class Run
 
   public DateTimeOffset? FinishedAt { get; set; }
 
+  /// <summary>
+  /// When a person marked the report of a failed, rejected, cancelled or blocked run as read (REQ-016 AC7);
+  /// <c>null</c> while it is unread. A read report no longer waits on the overview.
+  /// </summary>
+  public DateTimeOffset? ReportReadAt { get; set; }
+
+  /// <summary>Who marked the report as read; <c>null</c> while it is unread.</summary>
+  public string? ReportReadBy { get; set; }
+
   public RunResult? Result { get; set; }
 }

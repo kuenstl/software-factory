@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
+  import { goto, invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
   import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -57,6 +57,24 @@
     }
 
     again = false;
+  }
+
+  const canRunAgain = $derived(run.status === 'Failed' || run.status === 'Cancelled');
+
+  // A read report no longer waits on the overview (REQ-016 AC7); the navigation's counts follow.
+  let reading = $state(false);
+
+  async function markRead() {
+    reading = true;
+    againProblems = [];
+    const refused = await attempt(() => send('POST', `/runs/${run.id}/read`));
+    if (refused !== null) {
+      againProblems = [refused];
+    } else {
+      await invalidateAll();
+    }
+
+    reading = false;
   }
 </script>
 
@@ -153,7 +171,7 @@
         </tbody>
       </table>
     </div>
-    {#if run.status === 'Failed' || run.status === 'Cancelled'}
+    {#if canRunAgain || detail.reportUnread}
       <div class="run-again" id="run-again">
         {#if againProblems.length > 0}
           <ul class="problems" role="alert">
@@ -163,8 +181,17 @@
           </ul>
         {/if}
         <div class="actions">
-          <button class="button primary" id="run-again-button" disabled={again} onclick={runAgain}>{again ? 'Starting…' : 'Run again'}</button>
-          <span class="hint">A new run of {run.ticketKey} with {run.runType} <span class="mono">{run.promptVersion}</span> on {run.executor}, from the start.</span>
+          {#if canRunAgain}
+            <button class="button primary" id="run-again-button" disabled={again || reading} onclick={runAgain}>{again ? 'Starting…' : 'Run again'}</button>
+          {/if}
+          {#if detail.reportUnread}
+            <!-- REQ-016 AC7: the report leaves Needs you once a person has read it. -->
+            <button class="button" id="mark-read-button" disabled={again || reading} onclick={markRead}>{reading ? 'Marking…' : 'Mark as read'}</button>
+          {/if}
+          <span class="hint">
+            {#if canRunAgain}A new run of {run.ticketKey} with {run.runType} <span class="mono">{run.promptVersion}</span> on {run.executor}, from the start.{/if}
+            {#if detail.reportUnread}{canRunAgain ? ' Either one' : 'Marking it as read'} takes the report off Needs you.{/if}
+          </span>
         </div>
       </div>
     {/if}

@@ -20,6 +20,9 @@ public enum AttentionKind
   /// <summary>A token that expires within 14 days or has expired (REQ-008 AC2).</summary>
   RenewToken,
   Refine,
+
+  /// <summary>Two or more tickets without a refinement, folded into one item (REQ-016 AC2).</summary>
+  ChooseTicket,
   ApproveSpec,
 
   /// <summary>An approved spec without a plan (REQ-034).</summary>
@@ -30,6 +33,8 @@ public enum AttentionKind
 
   /// <summary>An approved plan whose ticket has no run yet.</summary>
   PlanRun,
+
+  /// <summary>A failed, rejected, cancelled or blocked run whose report nobody has read (REQ-016 AC7).</summary>
   ReadReport,
   DecideFindings,
 }
@@ -39,7 +44,7 @@ public enum AttentionKind
 /// <param name="Subject">What it is about: a ticket key, <c>run 7</c>, <c>PR #12</c> or <c>factory/</c>.</param>
 /// <param name="Detail">One line of context, e.g. the ticket summary.</param>
 /// <param name="Action">The action that clears it, e.g. <c>Approve spec</c>.</param>
-/// <param name="TicketKey">The ticket it belongs to, when there is one.</param>
+/// <param name="TicketKey">The ticket it belongs to, when there is one; for <see cref="AttentionKind.ChooseTicket"/> the first of the folded tickets.</param>
 /// <param name="RunId">The run it belongs to, when there is one.</param>
 /// <param name="RefinementId">The refinement of a new feature without a ticket yet (REQ-037 AC10).</param>
 public sealed record AttentionItem(
@@ -106,11 +111,12 @@ public static class Attention
       .GroupBy(r => r.TicketKey)
       .ToDictionary(g => g.Key, g => g.MaxBy(r => r.Id)!);
 
+    var unrefined = new List<Ticket>();
     foreach (var ticket in tickets.OrderBy(t => t.Key, TicketKeyOrder.Instance))
     {
       if (!latest.TryGetValue(ticket.Key, out var refinement))
       {
-        items.Add(new AttentionItem(AttentionKind.Refine, Stage.Refine, ticket.Key, ticket.Summary, "Refine", ticket.Key));
+        unrefined.Add(ticket);
       }
       else if (refinement.State == RefinementState.Drafted)
       {
@@ -142,10 +148,22 @@ public static class Attention
         : new AttentionItem(AttentionKind.Refine, Stage.Refine, "New", feature.FeatureLabel, "Refine", RefinementId: feature.Id));
     }
 
-    foreach (var run in runList.Where(NeedsReading).OrderBy(r => r.Id))
+    // The backlog is not a decision (REQ-016 AC2): one ticket keeps its own item, two or more fold into one,
+    // after the refinements a person has started.
+    if (unrefined.Count == 1)
     {
-      var why = run.Result?.Status == ExecutionStatus.Blocked ? "Blocked with open questions" : $"Ended {run.Status.ToString().ToLowerInvariant()}";
-      items.Add(new AttentionItem(AttentionKind.ReadReport, Stage.Implement, $"run {run.Id}", $"{run.TicketKey} · {why}", "Read the report", run.TicketKey, run.Id));
+      var ticket = unrefined[0];
+      items.Add(new AttentionItem(AttentionKind.Refine, Stage.Refine, ticket.Key, ticket.Summary, "Refine", ticket.Key));
+    }
+    else if (unrefined.Count > 1)
+    {
+      items.Add(new AttentionItem(AttentionKind.ChooseTicket, Stage.Refine, $"{unrefined.Count} tickets", BacklogText(unrefined), "Choose one", unrefined[0].Key));
+    }
+
+    foreach (var run in runList.Where(r => ReportWaits(r, runList)).OrderBy(r => r.Id))
+    {
+      var subject = run.TicketKey.Length > 0 ? run.TicketKey : $"run {run.Id}";
+      items.Add(new AttentionItem(AttentionKind.ReadReport, Stage.Implement, subject, ReportText(run), "Read the report", run.TicketKey, run.Id));
     }
 
     foreach (var pullRequest in findings
@@ -192,8 +210,32 @@ public static class Attention
     return $"{token.For} · {when}";
   }
 
-  private static bool NeedsReading(Run run) =>
-    run.Status is RunStatus.Failed or RunStatus.Rejected or RunStatus.Cancelled || run.Result?.Status == ExecutionStatus.Blocked;
+  /// <summary>
+  /// Whether the run's report has something a person should read (it failed, was rejected or cancelled, or is
+  /// blocked with open questions) and nobody has marked it as read yet (REQ-016 AC7).
+  /// </summary>
+  public static bool ReportUnread(Run run) =>
+    run.ReportReadAt is null
+    && (run.Status is RunStatus.Failed or RunStatus.Rejected or RunStatus.Cancelled || run.Result?.Status == ExecutionStatus.Blocked);
+
+  /// <summary>An unread report waits unless a later run of the same ticket and run type replaced it (REQ-016 AC7).</summary>
+  private static bool ReportWaits(Run run, IReadOnlyList<Run> runs) =>
+    ReportUnread(run) && !runs.Any(r => r.Id > run.Id && r.TicketKey == run.TicketKey && r.RunType == run.RunType);
+
+  /// <summary>E.g. "Run 7 failed" or "Run 7 is blocked with open questions".</summary>
+  private static string ReportText(Run run) =>
+    run.Result?.Status == ExecutionStatus.Blocked ? $"Run {run.Id} is blocked with open questions"
+    : run.Status == RunStatus.Cancelled ? $"Run {run.Id} was cancelled"
+    : run.Status == RunStatus.Rejected ? $"Run {run.Id} was rejected by the patch guard"
+    : $"Run {run.Id} failed";
+
+  /// <summary>E.g. "Not refined yet: ACME-101, ACME-102, ACME-103 and 5 more".</summary>
+  private static string BacklogText(IReadOnlyList<Ticket> tickets)
+  {
+    const int shown = 3;
+    var keys = string.Join(", ", tickets.Take(shown).Select(t => t.Key));
+    return tickets.Count > shown ? $"Not refined yet: {keys} and {tickets.Count - shown} more" : $"Not refined yet: {keys}";
+  }
 
   // ACME-9 before ACME-10: project, then number.
   private sealed class TicketKeyOrder : IComparer<string>

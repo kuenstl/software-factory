@@ -429,6 +429,7 @@ public sealed record ReportRowDto(
 /// <param name="Mutation">Mutation testing in words (REQ-bgg8 AC5): "10 of 12 mutants killed (83%)" or "not run: …"; <c>null</c> for a run type without it.</param>
 /// <param name="Survivors">The surviving mutants by file, line and mutator; empty when none survived or it did not run.</param>
 /// <param name="Progress">While the run runs: what it is doing now (REQ-006 AC11); <c>null</c> once it ended, while it is planned, or when this backend does not follow it.</param>
+/// <param name="ReportUnread">The run failed, was rejected or cancelled, or is blocked, and nobody marked its report as read (REQ-016 AC7).</param>
 public sealed record RunDetailDto(
   ReportRowDto Row,
   bool Ended,
@@ -444,7 +445,8 @@ public sealed record RunDetailDto(
   int TrajectoryLines,
   RunProgressDto? Progress,
   string? Mutation,
-  IReadOnlyList<string> Survivors)
+  IReadOnlyList<string> Survivors,
+  bool ReportUnread = false)
 {
   public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory, RunProgressState? progress = null)
   {
@@ -464,7 +466,8 @@ public sealed record RunDetailDto(
       trajectory.Total,
       result is null && progress is not null ? RunProgressDto.From(progress) : null,
       result is null ? null : NightRunner.MutationLine(result),
-      result is { MutantsCounted: not null, MutationSummary.Length: > 0 } ? result.MutationSummary.Split('\n') : []);
+      result is { MutantsCounted: not null, MutationSummary.Length: > 0 } ? result.MutationSummary.Split('\n') : [],
+      Attention.ReportUnread(row.Run));
   }
 }
 
