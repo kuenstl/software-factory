@@ -46,6 +46,15 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   }
 
   [Fact]
+  public async Task LoadAsync_WhenWaitForSharedFilesIsTrue_ShouldTurnTheFileLanesOn()
+  {
+    Assert.False((await _copy.LoadAsync()).RequireValid().Budgets.Night.WaitForSharedFiles);
+    _copy.Replace("budgets.yaml", "waitForSharedFiles: false", "waitForSharedFiles: true");
+
+    Assert.True((await _copy.LoadAsync()).RequireValid().Budgets.Night.WaitForSharedFiles);
+  }
+
+  [Fact]
   public async Task LoadAsync_WhenValid_ShouldRecordTheConfigurationVersion()
   {
     Assert.Equal(FixedVersion.Commit, (await _copy.LoadAsync()).RequireValid().Version);

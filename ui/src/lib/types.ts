@@ -204,6 +204,8 @@ export interface RunDetail {
   trajectoryLines: number;
   /** While the run runs: what it is doing now (REQ-006 AC11); null once it ended, while planned, or after a restart of the backend. */
   progress: RunProgress | null;
+  /** While the run is planned: why it waits for a run that changes the same files (REQ-bzw6 AC6); null otherwise. */
+  waits?: string | null;
 }
 
 /** What a running run is doing (REQ-006 AC11, ADR-0084). */

@@ -11,7 +11,7 @@
 
 ## The night (REQ-003 – REQ-006, REQ-011 – REQ-013, ADR-0013)
 
-1. `NightScheduler` (a `BackgroundService`, 30-second timer) calls `NightRunner.TickAsync`; a tick starts at most `maxParallelRuns` due runs.
+1. `NightScheduler` (a `BackgroundService`, 30-second timer) calls `NightRunner.TickAsync`; a tick starts at most `maxParallelRuns` due runs; with `night.waitForSharedFiles` it skips a run whose plan shares a file with another ticket's running run, open factory pull request or earlier waiting run (REQ-bzw6, ADR-c4wf).
 2. Per run: `BundleStore` builds and validates the bundle → the executor returns a patch → `PatchGuard` checks it (a rejected patch is never built) → `GitVerifier` applies it to a clean clone, runs the tests and the hidden scenarios (for a run type with `verifyFailToPass`, the hidden scenarios first run on the unpatched clone and must fail there, REQ-027; for one with `verifyPassToPass`, the hidden scenarios and the patch's test files alone first run on the unpatched clone and must pass there, and the scenarios must still pass with the patch, REQ-022, ADR-yg8h) → a failure category is assigned. A prompt that uses `{{runHistory}}` gets the last finished runs (REQ-029).
 3. Publishing (branch, pull request, Jira comment, review request) goes through `OutboundWriter` as actor `factory`.
 4. The Implementation page lists the latest runs with their status and failure cause; each run's own page shows its summary (with the factory's reason when it failed), steps, test output, patch and trajectory (REQ-006 AC9, AC10). The metrics page rates all runs and compares A/B pairs (REQ-035, ADR-0043).

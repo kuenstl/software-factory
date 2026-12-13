@@ -52,6 +52,7 @@ internal sealed class NightEntry
   public string? End { get; set; }
   public int? MaxRunsPerNight { get; set; }
   public int? MaxParallelRuns { get; set; }
+  public bool? WaitForSharedFiles { get; set; }
 }
 
 internal sealed class RiskZonesFile

@@ -418,6 +418,7 @@ public sealed record ReportRowDto(
 /// <param name="Trajectory">The last lines of the agent's trajectory (JSON lines), as text.</param>
 /// <param name="TrajectoryLines">How many lines the stored trajectory holds.</param>
 /// <param name="Progress">While the run runs: what it is doing now (REQ-006 AC11); <c>null</c> once it ended, while it is planned, or when this backend does not follow it.</param>
+/// <param name="Waits">While the run is planned: why it waits for a run that changes the same files (REQ-bzw6 AC6); <c>null</c> otherwise.</param>
 public sealed record RunDetailDto(
   ReportRowDto Row,
   bool Ended,
@@ -431,9 +432,10 @@ public sealed record RunDetailDto(
   string BaseCommit,
   IReadOnlyList<string> Trajectory,
   int TrajectoryLines,
-  RunProgressDto? Progress)
+  RunProgressDto? Progress,
+  string? Waits = null)
 {
-  public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory, RunProgressState? progress = null)
+  public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory, RunProgressState? progress = null, string? waits = null)
   {
     var result = row.Result;
     return new(
@@ -449,7 +451,8 @@ public sealed record RunDetailDto(
       result?.BaseCommit ?? "",
       trajectory.Lines,
       trajectory.Total,
-      result is null && progress is not null ? RunProgressDto.From(progress) : null);
+      result is null && progress is not null ? RunProgressDto.From(progress) : null,
+      row.Run.Status == RunStatus.Planned ? waits : null);
   }
 }
 

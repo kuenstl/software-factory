@@ -136,7 +136,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var defaults = Budget(file.DefaultRunBudget, null, "defaultRunBudget", BudgetsFile, problems);
     return problems.Count > count || defaults is null
       ? null
-      : new BudgetsConfig(new NightWindow(start, end, maxRuns!.Value, maxParallel!.Value), defaults);
+      : new BudgetsConfig(new NightWindow(start, end, maxRuns!.Value, maxParallel!.Value, night?.WaitForSharedFiles ?? false), defaults);
   }
 
   private static IReadOnlyDictionary<string, RunTypeConfig>? ReadRunTypes(string directory, RunTypesFile? file, RunBudget? defaults, List<ConfigProblem> problems)
