@@ -17,6 +17,8 @@ accepts it; the scripts do not.
 
 ## Steps
 
+The scripts look commands up only in the system directories (`/usr/local/sbin`, `/usr/local/bin`, `/usr/sbin`, `/usr/bin`, `/sbin`, `/bin`), never in one the user can write, and take Java from `JAVA_HOME`: install the tools there (apt packages are).
+
 1. Install JDK 17 or 21, git, curl, unzip and python3, and [Caddy](https://caddyserver.com/docs/install)
    for the HTTPS the factory requires (QUAL-010).
 2. `tools/teamcity-sandbox/start-teamcity.sh` downloads TeamCity once into

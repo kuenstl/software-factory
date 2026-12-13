@@ -11,6 +11,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Child processes find git and tar only in fixed system directories, never in one the user can write.
+const PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+const run = (command, args, options = {}) => execFileSync(command, args, { ...options, env: { ...(options.env ?? process.env), PATH } });
+
 let base = process.env.BITBUCKET_URL ?? "http://localhost:7990/bitbucket";
 while (base.endsWith("/")) base = base.slice(0, -1);
 const host = new URL(base).hostname;
@@ -63,7 +67,7 @@ let tick = 0;
 function git(...args) {
   tick += 60;
   const date = `${1797120000 + tick} +0000`; // 2026-12-13
-  return execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], {
+  return run("git", ["-c", "core.hooksPath=/dev/null", ...args], {
     cwd: work,
     encoding: "utf8",
     env: { ...process.env, GIT_AUTHOR_NAME: svc.displayName, GIT_AUTHOR_EMAIL: `${svc.name}@example.test`, GIT_COMMITTER_NAME: svc.displayName, GIT_COMMITTER_EMAIL: `${svc.name}@example.test`, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date, GIT_TERMINAL_PROMPT: "0" },
@@ -107,7 +111,7 @@ try {
   // main: the demo repository as committed; Release; and the factory's first branch for ACME-101.
   git("init", "-q", "-b", "main");
   // The demo repository as committed, without a shell: git archive into tar.
-  execFileSync("tar", ["-x", "-C", work], { input: execFileSync("git", ["-C", root, "archive", "HEAD:samples/demo-repo"], { maxBuffer: 64 * 1024 * 1024 }) });
+  run("tar", ["-x", "-C", work], { input: run("git", ["-C", root, "archive", "HEAD:samples/demo-repo"], { maxBuffer: 64 * 1024 * 1024 }) });
   git("add", "-A");
   git("commit", "-q", "-m", "Acme thermostat");
   git("branch", "Release");

@@ -4,20 +4,24 @@
 # See docs/teamcity-sandbox.md.
 set -euo pipefail
 cd "$(dirname "$0")"
+# Commands are looked up only in fixed system directories, never in a directory the user can write:
+# install the tools there (apt does), and Java through JAVA_HOME.
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+java="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 
 # The connector notes (docs/api-notes/teamcity.md) are written against the 2026.2 REST reference.
 version="${TEAMCITY_VERSION:-2026.2.3}"
 for tool in curl tar unzip python3; do
   command -v "$tool" >/dev/null || { echo "$tool is needed" >&2; exit 1; }
 done
-if command -v java >/dev/null; then
-  major=$(java -version 2>&1 | sed -n '1s/.*"\([0-9]*\)[."].*/\1/p')
+if command -v "$java" >/dev/null; then
+  major=$("$java" -version 2>&1 | sed -n '1s/.*"\([0-9]*\)[."].*/\1/p')
   case "${major:-}" in 17|21) ;; *) echo "warning: Java ${major:-?} found, TeamCity $version runs on 17 or 21 (set JAVA_HOME)" >&2 ;; esac
 fi
 
 mkdir -p work
 server="work/TeamCity-$version"
-if [ ! -x "$server/bin/teamcity-server.sh" ]; then
+if [[ ! -x "$server/bin/teamcity-server.sh" ]]; then
   mkdir -p "$server.part"
   # The distribution JetBrains publishes for Linux and macOS.
   if ! curl -fsSL "https://download.jetbrains.com/teamcity/TeamCity-$version.tar.gz" | tar -xz -C "$server.part" --strip-components=1; then
@@ -51,7 +55,7 @@ fi
 export TEAMCITY_DATA_PATH="$PWD/work/data" TEAMCITY_SERVER_MEM_OPTS="${TEAMCITY_SERVER_MEM_OPTS:--Xmx2g}"
 "$server/bin/teamcity-server.sh" run > work/server.log 2>&1 &
 tc=$!
-trap 'kill "$tc" ${proxy:-} 2>/dev/null || true; [ -x work/agent/bin/agent.sh ] && work/agent/bin/agent.sh stop force >/dev/null 2>&1 || true' EXIT
+trap 'kill "$tc" ${proxy:-} 2>/dev/null || true; [[ -x work/agent/bin/agent.sh ]] && work/agent/bin/agent.sh stop force >/dev/null 2>&1 || true' EXIT
 echo "TeamCity $version starts on http://localhost:8111 (log: work/server.log)."
 echo "The first start asks in the browser to confirm the data directory, choose the database and accept the licence agreement (docs/teamcity-sandbox.md)."
 
@@ -60,7 +64,7 @@ until curl -fsS -o /dev/null http://localhost:8111/update/buildAgent.zip 2>/dev/
   kill -0 "$tc" 2>/dev/null || { echo "TeamCity stopped, see work/server.log" >&2; exit 1; }
   sleep 10
 done
-if [ ! -x work/agent/bin/agent.sh ]; then
+if [[ ! -x work/agent/bin/agent.sh ]]; then
   curl -fsSL -o work/buildAgent.zip http://localhost:8111/update/buildAgent.zip
   unzip -q -o work/buildAgent.zip -d work/agent && rm work/buildAgent.zip
   chmod +x work/agent/bin/*.sh

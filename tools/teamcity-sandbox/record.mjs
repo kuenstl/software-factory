@@ -11,6 +11,10 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Child processes find git and tar only in fixed system directories, never in one the user can write.
+const PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+const run = (command, args, options = {}) => execFileSync(command, args, { ...options, env: { ...(options.env ?? process.env), PATH } });
+
 let base = process.env.TEAMCITY_URL ?? "http://localhost:8111";
 while (base.endsWith("/")) base = base.slice(0, -1);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -65,15 +69,15 @@ rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 
 // A local repository with main and the factory's branch; TeamCity reads it over file://.
-const git = (...args) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-C", join(work, "src"), ...args], { encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "Sandbox", GIT_AUTHOR_EMAIL: "sandbox@example.test", GIT_COMMITTER_NAME: "Sandbox", GIT_COMMITTER_EMAIL: "sandbox@example.test" } });
+const git = (...args) => run("git", ["-c", "core.hooksPath=/dev/null", "-C", join(work, "src"), ...args], { encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "Sandbox", GIT_AUTHOR_EMAIL: "sandbox@example.test", GIT_COMMITTER_NAME: "Sandbox", GIT_COMMITTER_EMAIL: "sandbox@example.test" } });
 mkdirSync(join(work, "src"));
 git("init", "-q", "-b", "main");
 // The demo repository as committed, without a shell: git archive into tar.
-execFileSync("tar", ["-x", "-C", join(work, "src")], { input: execFileSync("git", ["-C", root, "archive", "HEAD:samples/demo-repo"], { maxBuffer: 64 * 1024 * 1024 }) });
+run("tar", ["-x", "-C", join(work, "src")], { input: run("git", ["-C", root, "archive", "HEAD:samples/demo-repo"], { maxBuffer: 64 * 1024 * 1024 }) });
 git("add", "-A");
 git("commit", "-q", "-m", "Acme thermostat");
 git("branch", branch);
-execFileSync("git", ["clone", "-q", "--bare", join(work, "src"), join(work, "repo.git")]);
+run("git", ["clone", "-q", "--bare", join(work, "src"), join(work, "repo.git")]);
 
 // The factory's user: project administrator of SoftwareFactory (it queues, cancels and reads builds), with its own token.
 // UNVERIFIED in the docs (manage-users): the role id PROJECT_ADMIN with scope p:<project>, the method of the token call

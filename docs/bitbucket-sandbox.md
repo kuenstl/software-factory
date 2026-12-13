@@ -6,6 +6,8 @@ against a real server (REQ-015, ADR-92wy). Not part of the product: the scripts 
 
 ## Steps
 
+The scripts look commands up only in the system directories (`/usr/local/sbin`, `/usr/local/bin`, `/usr/sbin`, `/usr/bin`, `/sbin`, `/bin`), never in one the user can write, and take Java from `JAVA_HOME`: install the tools there (apt packages are).
+
 1. Install JDK 21, git and the [Atlassian Plugin SDK](https://developer.atlassian.com/server/framework/atlassian-sdk/install-the-atlassian-sdk-on-a-linux-or-mac-system/)
    (on Ubuntu the signed apt repository `https://packages.atlassian.com/debian/atlassian-sdk-deb/ stable contrib`).
    Bitbucket 10.5 needs Java 21: on 17 it stops at start-up with `UnsupportedClassVersionError …

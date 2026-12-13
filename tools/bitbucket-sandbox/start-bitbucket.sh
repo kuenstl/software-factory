@@ -3,11 +3,15 @@
 # is installed, an HTTPS proxy in front of it. See docs/bitbucket-sandbox.md.
 set -euo pipefail
 cd "$(dirname "$0")"
+# Commands are looked up only in fixed system directories, never in a directory the user can write:
+# install the tools there (apt does), and Java through JAVA_HOME.
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+java="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 
 command -v atlas-run-standalone >/dev/null || { echo "Install the Atlassian Plugin SDK first (docs/bitbucket-sandbox.md)." >&2; exit 1; }
 command -v git >/dev/null || { echo "Bitbucket needs git on the path." >&2; exit 1; }
-if command -v java >/dev/null; then
-  major=$(java -version 2>&1 | sed -n '1s/.*"\([0-9]*\)[."].*/\1/p')
+if command -v "$java" >/dev/null; then
+  major=$("$java" -version 2>&1 | sed -n '1s/.*"\([0-9]*\)[."].*/\1/p')
   case "${major:-}" in 21) ;; *) echo "warning: Java ${major:-?} found, Bitbucket 10.5 needs 21 (set JAVA_HOME)" >&2 ;; esac
 fi
 
