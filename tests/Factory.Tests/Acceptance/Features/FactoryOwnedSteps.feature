@@ -101,3 +101,16 @@ Feature: Factory-owned step definitions
     And the branch factory/ACME-101-1 has a second commit "Acceptance scenarios for ACME-101"
     And that commit adds the visible and the hidden feature files of ACME-101 under tests/Acme.Thermostat.Tests/Features/ACME-101
     And the pull request description says what the acceptance commit adds
+
+  # AC19: approval renames a new feature's hidden scenarios to the new issue's key; its steps must still grade them.
+  @REQ-qj87 @REQ-037
+  Scenario: The generated steps of a new feature still grade its runs after approval
+    Given the factory runs in demo mode with the real check against today's code
+    When I start a new feature with "Show the firmware version"
+    And I accept every proposal until the examples of the first rule
+    And I answer "Given firmware 2.5.1 is installed, when the status screen opens, then it shows the version 2.5.1\nGiven firmware 3.0.0 is installed, when the status screen opens, then it shows the version 3.0.0"
+    And I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    And I approve the draft
+    Then the hidden scenarios are named after the new Story
+    And the steps generated for the draft grade the approved feature's hidden scenarios

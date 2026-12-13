@@ -961,7 +961,21 @@ public sealed partial class RefinementService(
     ticket.IssueType = issue.IssueType;
     ticket.Status = issue.Status;
     ticket.SyncedAt = time.GetUtcNow();
+    // REQ-qj87 AC19: the scenarios take the key, their steps do not change; what was checked and written for them stays theirs.
+    var steps = AcceptanceSuites.Current(refinement);
+    var check = ScenarioChecks.Current(refinement);
     (refinement.VisibleScenarios, refinement.HiddenScenarios) = RefinementDraft.Scenarios(ticket, refinement.Answers);
+    var hash = ScenarioChecks.Hash(refinement.HiddenScenarios);
+    if (steps is not null)
+    {
+      steps.ScenariosHash = hash;
+    }
+
+    if (check is not null)
+    {
+      check.ScenariosHash = hash;
+    }
+
     // The spec and the sub-tasks name the visible feature files (REQ-038): they take the key too.
     var named = $"features/{issue.Key.ToLowerInvariant()}-";
     refinement.Spec = refinement.Spec.Replace("features/new-", named, StringComparison.Ordinal);
