@@ -62,7 +62,7 @@ Feature: Context for the refinement chat, and new features
     When I accept every proposal until the draft is ready
     And I approve the draft
     Then Jira has a new Story "Frost protection" with the idea and why
-    And the new Story has the spec comment and 1 sub-task
+    And the new Story has the spec comment and no sub-task
     And the new Story is synced as a ticket with an approved refinement
     And the hidden scenarios are named after the new Story
     And the audit log records creating the Jira issue by "demo.developer"
@@ -123,4 +123,4 @@ Feature: Context for the refinement chat, and new features
     And I rename the new feature to "Frost guard" in the draft
     And I approve the draft
     Then Jira has a new Story "Frost guard" with the idea and why
-    And the new Story has the spec comment and 1 sub-task
+    And the new Story has the spec comment and no sub-task

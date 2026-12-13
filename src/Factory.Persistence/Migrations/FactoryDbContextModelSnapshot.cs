@@ -97,6 +97,10 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SubIssues")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Tasks")
                         .IsRequired()
                         .HasColumnType("TEXT");

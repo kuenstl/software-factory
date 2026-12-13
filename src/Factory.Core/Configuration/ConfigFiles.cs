@@ -50,6 +50,12 @@ internal sealed class BudgetEntry
   public int? RepeatsWithoutChange { get; set; }
 }
 
+internal sealed class SubIssuesFile
+{
+  public string? From { get; set; }
+  public int? MinTasks { get; set; }
+}
+
 internal sealed class BudgetsFile
 {
   public NightEntry? Night { get; set; }

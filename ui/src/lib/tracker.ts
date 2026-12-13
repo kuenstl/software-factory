@@ -13,30 +13,39 @@ export function subTaskWord(tracker: IssueTracker): string {
   return tracker === 'GitHub' ? 'sub-issue' : 'sub-task';
 }
 
-/** What an approval is writing to the tracker now (REQ-002 AC27): a sentence and, while sub-tasks are created, how many are done. */
+/** What an approval is writing to the tracker now (REQ-002 AC27). */
 export interface ApprovalProgress {
   text: string;
-  done: number;
-  total: number;
 }
 
 /**
- * The approval's step, read from the refinement as live updates bring it: each created sub-task is
- * saved with its key at once, so the keys say how far it got. A new feature gets its issue first.
+ * The approval's step, read from the refinement as live updates bring it: a new feature gets its issue first,
+ * then the spec is written as a comment. Sub-tasks follow when the plan is approved (REQ-034 AC16, ADR-d6mj).
  */
-export function approvalProgress(
-  refinement: { ticketKey: string; newFeature: boolean; subTasks: readonly { jiraKey: string | null }[] },
-  tracker: IssueTracker
-): ApprovalProgress {
-  const total = refinement.subTasks.length;
-  const done = refinement.subTasks.filter((s) => s.jiraKey !== null).length;
+export function approvalProgress(refinement: { ticketKey: string; newFeature: boolean }, tracker: IssueTracker): ApprovalProgress {
   if (refinement.newFeature && refinement.ticketKey === '') {
-    return { text: `Creating the issue in ${tracker}`, done: 0, total };
+    return { text: `Creating the issue in ${tracker}` };
   }
 
-  if (done < total) {
-    return { text: `Creating ${subTaskWord(tracker)}s in ${tracker}: ${done} of ${total} done`, done, total };
+  return { text: `Writing the spec as a comment on ${refinement.ticketKey}` };
+}
+
+/** What a plan's approval writes to the tracker, or wrote (REQ-034 AC16). */
+export interface PlanSubIssues {
+  /** `plan-tasks`, `rules` or `none`, as `sub-issues.yaml` spells it. */
+  from: string;
+  items: readonly { summary: string; key: string | null }[];
+  /** Why approval writes none; `null` when it writes some. */
+  reason: string | null;
+}
+
+/** What approving a plan writes, as its approval bar says it (REQ-034 AC16): "Creates 2 sub-tasks in Jira, one per task". */
+export function subIssuesText(subIssues: PlanSubIssues, tracker: IssueTracker): string {
+  const count = subIssues.items.length;
+  if (count === 0) {
+    return `No ${subTaskWord(tracker)}s: ${(subIssues.reason ?? '').replace(/\.$/, '')}`;
   }
 
-  return { text: `Writing the spec as a comment on ${refinement.ticketKey}`, done, total };
+  const per = subIssues.from === 'rules' ? 'rule' : 'task';
+  return `Creates ${count} ${subTaskWord(tracker)}${count === 1 ? '' : 's'} in ${tracker}, one per ${per}`;
 }

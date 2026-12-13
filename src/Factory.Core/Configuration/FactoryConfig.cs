@@ -22,8 +22,12 @@ public sealed record FactoryConfig(
   IReadOnlyList<RiskZone> RiskZones,
   IReadOnlyList<ZoneTier>? AutoPost = null,
   string? DefaultRunType = null,
-  string? ReviewFixRunType = null)
+  string? ReviewFixRunType = null,
+  SubIssuesConfig? SubIssues = null)
 {
+  /// <summary>The sub-issues a plan's approval writes (REQ-034 AC16): <c>sub-issues.yaml</c>, or its defaults without the file.</summary>
+  public SubIssuesConfig SubIssueRules => SubIssues ?? SubIssuesConfig.Default;
+
   /// <summary>Tiers whose kept review findings are posted without a click (REQ-007 AC13); empty by default.</summary>
   public IReadOnlyList<ZoneTier> AutoPostTiers => AutoPost ?? [];
 
@@ -92,6 +96,36 @@ public sealed record RunTypeConfig(
     Autonomy.Report => "report",
     Autonomy.Branch => "branch",
     _ => "pull-request",
+  };
+}
+
+/// <summary>What the sub-issues a plan's approval writes come from (REQ-034 AC16, ADR-d6mj).</summary>
+public enum SubIssueSource
+{
+  /// <summary>One per task of the plan (<c>plan-tasks</c>, the default).</summary>
+  PlanTasks,
+
+  /// <summary>One per rule of the spec: the refinement draft's sub-tasks (<c>rules</c>).</summary>
+  Rules,
+
+  /// <summary>No sub-issues (<c>none</c>).</summary>
+  None,
+}
+
+/// <summary>The optional <c>sub-issues.yaml</c> (REQ-010 AC11, ADR-d6mj).</summary>
+/// <param name="From"><c>from</c>: what the sub-issues come from.</param>
+/// <param name="MinTasks"><c>minTasks</c>: the fewest tasks a plan needs to get sub-issues.</param>
+public sealed record SubIssuesConfig(SubIssueSource From, int MinTasks)
+{
+  /// <summary>Without <c>sub-issues.yaml</c>: one per task, for a plan of at least 2 tasks.</summary>
+  public static SubIssuesConfig Default { get; } = new(SubIssueSource.PlanTasks, 2);
+
+  /// <summary>The YAML spelling of a source: <c>plan-tasks</c>, <c>rules</c> or <c>none</c>.</summary>
+  public static string Spelling(SubIssueSource source) => source switch
+  {
+    SubIssueSource.PlanTasks => "plan-tasks",
+    SubIssueSource.Rules => "rules",
+    _ => "none",
   };
 }
 

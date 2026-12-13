@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { trackerName } from '#lib/tracker.ts';
+  import { subIssuesText, subTaskWord, trackerName } from '#lib/tracker.ts';
   // Jira or GitHub Issues (REQ-039 AC10).
   const tracker = $derived(trackerName(page.data.me));
   import { invalidateAll } from '$app/navigation';
@@ -269,6 +269,9 @@
   const approvalStarts = $derived(
     `Starts ${plan?.runType ?? ''} · ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} · ${highest ?? 'Low'} risk`
   );
+  // What approval writes to the tracker first (REQ-034 AC16, ADR-d6mj); of the saved plan, like the checks.
+  const approvalWrites = $derived(plan ? subIssuesText(plan.subIssues, tracker) : '');
+  const writtenSubIssues = $derived(plan?.subIssues.items.filter((s) => s.key !== null) ?? []);
 
   // The run type in words: what it does, and the Jira issue type that picked it.
   const runType = $derived(view.runTypes.find((t) => t.name === plan?.runType));
@@ -694,6 +697,19 @@
             <button class="button primary" id="start-run" disabled={locked} onclick={startRun}>{busy === 'start' ? 'Starting…' : 'Start run'}</button>
           </div>
         {/if}
+        {#if approved}
+          <!-- The sub-issues approval wrote under the ticket, or why none (REQ-034 AC16, ADR-d6mj). -->
+          {#if writtenSubIssues.length > 0}
+            <h3 class="sub-issues-heading" id="sub-issues-heading">{subTaskWord(tracker)[0].toUpperCase() + subTaskWord(tracker).slice(1)}s in {tracker}</h3>
+            <ul class="sub-issues" id="sub-issues" aria-labelledby="sub-issues-heading">
+              {#each writtenSubIssues as issue (issue.key)}
+                <li><span class="mono">{issue.key}</span> <span>{issue.summary}</span></li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="hint" id="sub-issues">{subIssuesText(plan.subIssues, tracker)}.</p>
+          {/if}
+        {/if}
       </section>
 
       {#if !approved}
@@ -702,6 +718,7 @@
           <p class="approval-summary" id="approval-summary">
             <span class="approval-ready" class:met={passes && !edited}>{readiness}</span>
             <span class="approval-writes">{approvalStarts}</span>
+            <span class="approval-writes" id="approval-sub-issues">{approvalWrites}</span>
           </p>
           <div class="actions">
             <button class={edited ? 'button quiet' : 'button primary'} id="approve" disabled={!passes || edited || locked} onclick={approve} aria-describedby="approval-summary"

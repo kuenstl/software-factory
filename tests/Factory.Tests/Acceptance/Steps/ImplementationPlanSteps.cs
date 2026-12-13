@@ -5,6 +5,7 @@ using Factory.Core.Audit;
 using Factory.Core.Bundles;
 using Factory.Core.Domain;
 using Factory.Core.Planning;
+using Factory.Core.Ports;
 using Factory.Persistence;
 using Factory.Tests.Support;
 using Factory.Web.Api;
@@ -85,6 +86,58 @@ public sealed class ImplementationPlanSteps(DemoContext demo)
   {
     var task = (await PlanPageAsync(key)).Plan!.Tasks[number - 1];
     Assert.Equal((Enum.Parse<RiskTier>(tier), reason, file), (task.Risk, task.RiskReason, task.RiskFile));
+  }
+
+  [Given("the factory runs in demo mode where a plan needs {int} tasks for sub-issues")]
+  public void GivenAPlanNeedsTasksForSubIssues(int minTasks) => WithSubIssues("minTasks: 2", $"minTasks: {minTasks}");
+
+  [Given("the factory runs in demo mode where sub-issues come from rules")]
+  public void GivenSubIssuesComeFromRules() => WithSubIssues("from: plan-tasks", "from: rules");
+
+  [Then("the plan says approving creates {int} sub-tasks, one per task")]
+  public async Task ThenThePlanSaysApprovingCreates(int count)
+  {
+    var subIssues = (await PlanPageAsync(Plan.TicketKey)).Plan!.SubIssues;
+    Assert.Equal(("plan-tasks", count, null), (subIssues.From, subIssues.Items.Count, subIssues.Reason));
+    Assert.Equal(Plan.Tasks.Select(t => t.Title), subIssues.Items.Select(i => i.Summary));
+    Assert.All(subIssues.Items, i => Assert.Null(i.Key));
+  }
+
+  [Then("the plan says approving creates no sub-task because it has {int} tasks, fewer than {int}")]
+  public async Task ThenThePlanSaysApprovingCreatesNone(int tasks, int minTasks)
+  {
+    var subIssues = (await PlanPageAsync(Plan.TicketKey)).Plan!.SubIssues;
+    Assert.Empty(subIssues.Items);
+    Assert.Contains($"The plan has {tasks} tasks, fewer than {minTasks}", subIssues.Reason);
+  }
+
+  [Then(@"^each sub-task under (ACME-\d+) is titled with a task of the plan and names its rules, files and check$")]
+  public async Task ThenEachSubTaskIsATask(string parent)
+  {
+    var subTasks = (await Services.GetRequiredService<IIssueTracker>().ListIssuesAsync("ACME")).Where(i => i.ParentKey == parent).ToList();
+    Assert.Equal(Plan.Tasks.Select(t => t.Title), subTasks.Select(s => s.Summary));
+    foreach (var (task, subTask) in Plan.Tasks.Zip(subTasks))
+    {
+      Assert.All(task.Rules, r => Assert.Contains($"- Rule {r}: ", subTask.Description));
+      Assert.All(task.Files, f => Assert.Contains($"- File: {f}", subTask.Description));
+      Assert.Contains($"- Check: {task.Check}", subTask.Description);
+    }
+  }
+
+  [Then("the plan lists the keys of its {int} sub-tasks")]
+  public async Task ThenThePlanListsItsKeys(int count)
+  {
+    var items = (await PlanPageAsync(Plan.TicketKey)).Plan!.SubIssues.Items;
+    var keys = (await Services.GetRequiredService<IIssueTracker>().ListIssuesAsync("ACME")).Where(i => i.ParentKey == Plan.TicketKey).Select(i => i.Key);
+    Assert.Equal(count, items.Count);
+    Assert.Equal(keys, items.Select(i => i.Key));
+  }
+
+  [Then(@"^the audit log records (\d+) ""(.+)"" writes for (ACME-\d+)$")]
+  public async Task ThenTheAuditLogRecordsWrites(int count, string action, string key)
+  {
+    var entries = await Services.GetRequiredService<IAuditLog>().ListAsync(100);
+    Assert.Equal(count, entries.Count(e => e.Action == action && e.Target == key && e.Actor == User));
   }
 
   [When(@"^I write the plan of (ACME-\d+)$")]
@@ -190,6 +243,14 @@ public sealed class ImplementationPlanSteps(DemoContext demo)
     }
 
     Assert.Equal(PlanState.Drafted, (await Planning.FindAsync(Plan.TicketKey))!.Plan!.State);
+  }
+
+  private void WithSubIssues(string oldText, string newText)
+  {
+    demo.Config = new FactoryConfigCopy();
+    demo.Config.Replace("sub-issues.yaml", oldText, newText);
+    demo.App?.Dispose();
+    demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
   }
 
   private ImplementationPlan Plan => _plan ?? throw new InvalidOperationException("Write a plan first");

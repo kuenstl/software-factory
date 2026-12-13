@@ -129,9 +129,9 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   await page.locator('#open-questions').getByRole('button', { name: 'Accept recommendation' }).click();
   await expect(page.locator('#open-questions')).toHaveCount(0);
   await expect(page.locator('#decisions li')).toHaveCount(2);
-  // Neither the spec nor the sub-tasks are repeated: each sub-task is its rule, and the approval bar counts them (REQ-002 AC9, AC30).
+  // Neither the spec nor the sub-tasks are repeated (REQ-002 AC9); sub-tasks follow with the plan (AC30, REQ-034 AC16).
   await expect(page.locator('#spec, #spec-text, #edit-spec, #subtasks')).toHaveCount(0);
-  await expect(page.locator('#approval-summary')).toContainText('Creates 2 sub-tasks in Jira, one per rule');
+  await expect(page.locator('#approval-summary')).toContainText('sub-tasks follow when the plan is approved');
   // Approval needs a check of the hidden scenarios against today's code (ADR-k99k).
   await expect(approve).toBeDisabled();
   await page.locator('#check-scenarios').click();
@@ -146,8 +146,7 @@ test('Refinement_WhenEveryProposalIsAccepted_ShouldApproveTheSpec', async () => 
   });
   await approve.click();
   await expect(page.locator('#approve')).toHaveText('Approving…');
-  await expect(page.locator('#approval-progress')).toContainText('Creating sub-tasks in Jira: 0 of 2 done…');
-  await expect(page.locator('#approval-progress progress')).toHaveAttribute('max', '2');
+  await expect(page.locator('#approval-progress')).toContainText('Writing the spec as a comment on ACME-101…');
   if (process.env.SHOT) {
     await page.locator('.draft-side, #approval-progress').last().scrollIntoViewIfNeeded();
     await page.screenshot({ path: process.env.SHOT });
@@ -209,6 +208,8 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await expect(page.locator('#tasks > li')).toHaveCount(2);
   // The approval bar keeps the next step in the window; all five checks met fold to one row (REQ-034 AC15, ADR-b25v).
   await expect(page.locator('#approval-summary')).toContainText('Ready to approve: 5 of 5 checks met');
+  // Approving writes one sub-task per task first (REQ-034 AC16, ADR-d6mj).
+  await expect(page.locator('#approval-sub-issues')).toHaveText('Creates 2 sub-tasks in Jira, one per task');
   await expect(page.locator('#approval-summary')).toContainText('Starts implement-ticket · 2 tasks · Medium risk');
   await expect(page.locator('#approve')).toHaveClass(/primary/);
   await page.locator('#tasks').scrollIntoViewIfNeeded();
@@ -253,6 +254,7 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await expect(page.locator('#plan-state')).toHaveText('Approved');
   await expect(page.getByText('Approved by demo.developer')).toBeVisible();
   await expect(page.locator('#run-state')).toContainText('Run 1');
+  await expect(page.locator('#sub-issues li')).toHaveCount(2);
 });
 
 test('PromptLab_WhenAnotherVersionIsStarted_ShouldPairItWithTheApprovedRun', async () => {

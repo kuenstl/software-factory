@@ -182,13 +182,15 @@ public class RefinementDraftTests
   }
 
   [Fact]
-  public void JiraComment_WhenBuilt_ShouldHoldTheSpecVisibleScenariosAndSubTasksButNoHiddenScenario()
+  public void JiraComment_WhenBuilt_ShouldHoldTheSpecAndVisibleScenariosButNoHiddenScenarioNorSubTasks()
   {
     var r = Drafted();
 
-    var comment = RefinementDraft.JiraComment(r, ["ACME-105", "ACME-106"], "demo.developer");
+    var comment = RefinementDraft.JiraComment(r, "demo.developer");
 
-    Assert.Contains("- ACME-105 The target is lowered at night", comment);
+    // REQ-002 AC10 (ADR-d6mj): sub-tasks follow with the plan.
+    Assert.Contains(RefinementDraft.SubTasksFollow, comment);
+    Assert.DoesNotContain("Sub-tasks:", comment);
     Assert.Contains("### Rule 1", comment);
     Assert.Contains("features/acme-101-the-target-is-lowered-at-night.feature:\n{code}\n@ACME-101\nFeature:", comment);
     Assert.Contains("When it is 23:00", comment);
@@ -200,7 +202,7 @@ public class RefinementDraftTests
   public void JiraComment_WhenTheTicketIsAGitHubIssue_ShouldWriteTheFeatureFilesAsMarkdownCodeBlocks()
   {
     // REQ-039 AC9: GitHub renders Markdown, not Jira's {code} blocks.
-    var comment = RefinementDraft.JiraComment(Drafted(), ["WEBSHOP-109"], "demo.developer", markdown: true);
+    var comment = RefinementDraft.JiraComment(Drafted(), "demo.developer", markdown: true);
 
     Assert.Contains("features/acme-101-the-target-is-lowered-at-night.feature:\n```gherkin\n@ACME-101\nFeature:", comment);
     Assert.DoesNotContain("{code}", comment);

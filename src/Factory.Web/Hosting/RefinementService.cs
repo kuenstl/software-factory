@@ -27,7 +27,7 @@ public sealed record AttachedFile(string Name, string? Content, byte[]? Data);
 
 /// <summary>
 /// Runs refinement conversations (REQ-002): asks the agent, records answers,
-/// builds the draft, and on approval writes sub-tasks and the spec comment to
+/// builds the draft, and on approval writes the spec comment to
 /// Jira through the one outbound write path. Hidden scenarios stay in the database. Takes extra
 /// context and refines new features that get their Jira issue on approval (REQ-037).
 /// </summary>
@@ -828,7 +828,7 @@ public sealed partial class RefinementService(
 
   /// <summary>
   /// Approves the draft (REQ-002 AC5, AC6, AC10, AC11): checks the Definition of Ready,
-  /// creates one Jira sub-task per rule, comments the spec, and marks it approved.
+  /// comments the spec, and marks it approved. Sub-tasks follow with the plan (REQ-034 AC16).
   /// </summary>
   public async Task<Refinement> ApproveAsync(int id, string user, CancellationToken ct = default)
   {
@@ -870,19 +870,10 @@ public sealed partial class RefinementService(
       await CreateFeatureIssueAsync(db, refinement, user);
     }
 
-    foreach (var subTask in refinement.SubTasks.Where(s => s.JiraKey is null))
-    {
-      var created = await outbound.CreateJiraSubTaskAsync(user, refinement.TicketKey, subTask.Summary, subTask.Description, ct);
-      subTask.JiraKey = created.Key;
-      // A new list, so EF Core sees the JSON column change.
-      refinement.SubTasks = refinement.SubTasks.ToList();
-      await db.SaveChangesAsync(CancellationToken.None);
-    }
-
-    var keys = refinement.SubTasks.Select(s => s.JiraKey!).ToList();
+    // Sub-tasks are written when the plan is approved (REQ-034 AC16, ADR-d6mj), not here.
     if (refinement.SpecCommentId is null)
     {
-      var comment = await outbound.AddJiraCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, keys, user, markdown: options.Value.IssueTracker == IssueTrackerSystem.GitHubIssues), ct);
+      var comment = await outbound.AddJiraCommentAsync(user, refinement.TicketKey, RefinementDraft.JiraComment(refinement, user, markdown: options.Value.IssueTracker == IssueTrackerSystem.GitHubIssues), ct);
       refinement.SpecCommentId = comment.Id;
       await db.SaveChangesAsync(CancellationToken.None);
     }
@@ -891,7 +882,7 @@ public sealed partial class RefinementService(
     refinement.ApprovedBy = user;
     refinement.ApprovedAt = time.GetUtcNow();
     await db.SaveChangesAsync(ct);
-    await audit.RecordAsync(user, "refinement.approve", refinement.TicketKey, $"refinement {refinement.Id}, sub-tasks {string.Join(", ", keys)}", ct);
+    await audit.RecordAsync(user, "refinement.approve", refinement.TicketKey, $"refinement {refinement.Id}", ct);
     if (workflow is not null)
     {
       await workflow.MoveAsync(user, refinement.TicketKey, WorkflowStep.SpecApproved, CancellationToken.None);

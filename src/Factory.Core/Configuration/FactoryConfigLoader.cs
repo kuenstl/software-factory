@@ -28,6 +28,9 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
   public const string BudgetsFile = "budgets.yaml";
   public const string RiskZonesFile = "risk-zones.yaml";
 
+  /// <summary>Optional (REQ-010 AC11): without it, <see cref="SubIssuesConfig.Default"/>.</summary>
+  public const string SubIssuesFile = "sub-issues.yaml";
+
   /// <summary>Files that must exist besides the three YAML files (used from milestones 5 and 7).</summary>
   public static readonly IReadOnlyList<string> RequiredDocuments = ["refinement/system.md", "refinement/spec-template.md", "refinement/steps.md", "review/reviewer.md"];
 
@@ -56,6 +59,9 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var zonesFile = Parse<Configuration.RiskZonesFile>(directory, RiskZonesFile, problems);
     var zones = ReadRiskZones(zonesFile, problems);
     var autoPost = ReadAutoPost(zonesFile, problems);
+    var subIssues = File.Exists(Path.Combine(directory, SubIssuesFile))
+      ? ReadSubIssues(Parse<Configuration.SubIssuesFile>(directory, SubIssuesFile, problems), problems)
+      : SubIssuesConfig.Default;
 
     if (problems.Count > 0 || budgets is null || runTypes is null || zones is null)
     {
@@ -63,7 +69,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     }
 
     var version = await versions.GetVersionAsync(directory, ct);
-    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, defaultRunType, reviewFixRunType), []);
+    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, defaultRunType, reviewFixRunType, subIssues), []);
   }
 
   private static T? Parse<T>(string directory, string file, List<ConfigProblem> problems)
@@ -384,6 +390,43 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     }
 
     return problems.Count == before ? name : null;
+  }
+
+  private static SubIssuesConfig? ReadSubIssues(SubIssuesFile? file, List<ConfigProblem> problems)
+  {
+    if (file is null)
+    {
+      return null;
+    }
+
+    var from = SubIssuesConfig.Default.From;
+    if (file.From is { } spelled)
+    {
+      var known = Enum.GetValues<SubIssueSource>().Where(s => SubIssuesConfig.Spelling(s) == spelled.Trim()).ToList();
+      if (known.Count == 1)
+      {
+        from = known[0];
+      }
+      else
+      {
+        problems.Add(new ConfigProblem(SubIssuesFile, null, $"from: \"{spelled}\" must be plan-tasks, rules or none"));
+      }
+    }
+
+    var minTasks = SubIssuesConfig.Default.MinTasks;
+    if (file.MinTasks is { } min)
+    {
+      if (min > 0)
+      {
+        minTasks = min;
+      }
+      else
+      {
+        problems.Add(new ConfigProblem(SubIssuesFile, null, $"minTasks must be positive, not {min}"));
+      }
+    }
+
+    return new SubIssuesConfig(from, minTasks);
   }
 
   private static IReadOnlyList<ZoneTier> ReadAutoPost(RiskZonesFile? file, List<ConfigProblem> problems)

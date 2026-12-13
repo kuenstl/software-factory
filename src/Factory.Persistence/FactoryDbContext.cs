@@ -84,6 +84,15 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
           (a, b) => JsonSerializer.Serialize(a, TaskJson) == JsonSerializer.Serialize(b, TaskJson),
           tasks => JsonSerializer.Serialize(tasks, TaskJson).GetHashCode(),
           tasks => JsonSerializer.Deserialize<List<PlanTask>>(JsonSerializer.Serialize(tasks, TaskJson), TaskJson)!));
+      // The same for the sub-issues approval writes (REQ-034 AC16): a key is set by replacing the list.
+      plan.Property(p => p.SubIssues).HasConversion(
+        issues => JsonSerializer.Serialize(issues, TaskJson),
+        json => JsonSerializer.Deserialize<List<PlanSubIssue>>(json, TaskJson) ?? new List<PlanSubIssue>(),
+        new ValueComparer<List<PlanSubIssue>>(
+          (a, b) => JsonSerializer.Serialize(a, TaskJson) == JsonSerializer.Serialize(b, TaskJson),
+          issues => JsonSerializer.Serialize(issues, TaskJson).GetHashCode(),
+          issues => JsonSerializer.Deserialize<List<PlanSubIssue>>(JsonSerializer.Serialize(issues, TaskJson), TaskJson)!));
+      plan.Ignore(p => p.WroteToTracker);
     });
 
     modelBuilder.Entity<Run>(run =>

@@ -66,3 +66,33 @@ Feature: Implementation plan and plan review
     Given ACME-101 is refined and approved
     When I write the plan of ACME-101
     Then the plan page of ACME-101 shows task 1 at Medium risk because of "Production code." in "src/Acme.Thermostat/Thermostat.cs"
+
+  # REQ-034 AC16 (ADR-d6mj): sub-issues are written when the plan is approved, from its tasks.
+  Scenario: Approving a plan creates one sub-task per task
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    Then Jira has 0 sub-tasks under ACME-101
+    And the plan says approving creates 2 sub-tasks, one per task
+    When I approve the plan
+    Then Jira has 2 sub-tasks under ACME-101
+    And each sub-task under ACME-101 is titled with a task of the plan and names its rules, files and check
+    And the plan lists the keys of its 2 sub-tasks
+    And the audit log records 2 "jira.subtask" writes for ACME-101
+
+  Scenario: A plan with fewer tasks than minTasks creates no sub-task
+    Given the factory runs in demo mode where a plan needs 3 tasks for sub-issues
+    And ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    Then the plan says approving creates no sub-task because it has 2 tasks, fewer than 3
+    When I approve the plan
+    Then Jira has 0 sub-tasks under ACME-101
+    And the plan is approved by "demo.developer"
+
+  Scenario: Sub-issues from rules are the draft's sub-tasks, one per rule
+    Given the factory runs in demo mode where sub-issues come from rules
+    And ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve the plan
+    Then Jira has 2 sub-tasks under ACME-101
+    And each sub-task under ACME-101 is titled with its rule's name and what the rule requires
+

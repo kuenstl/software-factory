@@ -39,7 +39,7 @@ Artifactory and the deterministic agent mocks stay behind.
 | `src/lib/domain/gherkin.ts`: `parseExample`, `featureFileNames`, slugify, scenario titles | `Factory.Core/Refinement/GherkinExamples.cs` | C#, same rules (Given, then When, then Then; and/but become And). Feature files carry the ticket tag, the rule in the title and the "why" as description; `ß` becomes `ss` in slugs. |
 | `src/lib/application/refinement-chat.ts`: steps idea → benefit → rules → examples per rule → plan, prefilled proposals | `Factory.Core/Refinement/RefinementConversation.cs`, `RefinementDraft.cs` | Pure state machine as before; no persona or estimate step; the plan step collects impact files. Proposals come from `IRefinementAgent` instead of canned suggestions (demo agent keeps curated ones). |
 | `src/lib/domain/rules.ts`: `definitionOfReady` | `RefinementDraft.DefinitionOfReady` | The product owner's Definition of Ready (why, at least one rule, every rule an example, at least one impact file); no estimate. |
-| `buildStories` (one story per rule) | One Jira sub-task per rule on approval | Sub-tasks under the ticket instead of new stories under an epic. |
+| `buildStories` (one story per rule) | One Jira sub-task per plan task on plan approval (ADR-d6mj; per rule until then) | Sub-tasks under the ticket instead of new stories under an epic. |
 
 ## Planned for later milestones
 

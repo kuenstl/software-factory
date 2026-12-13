@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvalProgress, subTaskWord, trackerName } from './tracker';
+import { approvalProgress, subIssuesText, subTaskWord, trackerName } from './tracker';
 
 describe('trackerName (REQ-039 AC10)', () => {
   it('trackerName_WhenTheTicketsAreGitHubIssues_ShouldNameGitHub', () => {
@@ -20,21 +20,30 @@ describe('subTaskWord', () => {
 });
 
 describe('approvalProgress (REQ-002 AC27)', () => {
-  const sub = (jiraKey: string | null) => ({ jiraKey });
-
   it('approvalProgress_WhenANewFeatureHasNoIssueYet_ShouldSayItCreatesTheIssue', () => {
-    expect(approvalProgress({ ticketKey: '', newFeature: true, subTasks: [sub(null)] }, 'GitHub').text).toBe('Creating the issue in GitHub');
+    expect(approvalProgress({ ticketKey: '', newFeature: true }, 'GitHub').text).toBe('Creating the issue in GitHub');
   });
 
-  it('approvalProgress_WhenSomeSubTasksAreCreated_ShouldCountThem', () => {
-    expect(approvalProgress({ ticketKey: 'X-1', newFeature: false, subTasks: [sub('#12'), sub(null), sub(null)] }, 'GitHub')).toEqual({
-      text: 'Creating sub-issues in GitHub: 1 of 3 done',
-      done: 1,
-      total: 3
-    });
+  it('approvalProgress_WhenTheTicketHasAKey_ShouldSayItWritesTheComment', () => {
+    // Sub-tasks follow with the plan (REQ-034 AC16, ADR-d6mj).
+    expect(approvalProgress({ ticketKey: 'ACME-1', newFeature: false }, 'Jira').text).toBe('Writing the spec as a comment on ACME-1');
+  });
+});
+
+describe('subIssuesText (REQ-034 AC16)', () => {
+  const item = (summary: string) => ({ summary, key: null });
+
+  it('subIssuesText_WhenThePlanHasTasksToWrite_ShouldCountThemPerTask', () => {
+    expect(subIssuesText({ from: 'plan-tasks', items: [item('A'), item('B')], reason: null }, 'GitHub')).toBe('Creates 2 sub-issues in GitHub, one per task');
   });
 
-  it('approvalProgress_WhenEverySubTaskIsCreated_ShouldSayItWritesTheComment', () => {
-    expect(approvalProgress({ ticketKey: 'ACME-1', newFeature: false, subTasks: [sub('ACME-2')] }, 'Jira').text).toBe('Writing the spec as a comment on ACME-1');
+  it('subIssuesText_WhenTheyComeFromRules_ShouldSayOnePerRule', () => {
+    expect(subIssuesText({ from: 'rules', items: [item('A')], reason: null }, 'Jira')).toBe('Creates 1 sub-task in Jira, one per rule');
+  });
+
+  it('subIssuesText_WhenNoneAreWritten_ShouldSayWhy', () => {
+    expect(subIssuesText({ from: 'plan-tasks', items: [], reason: 'The plan has 1 task, fewer than 2: a small change needs none.' }, 'Jira')).toBe(
+      'No sub-tasks: The plan has 1 task, fewer than 2: a small change needs none'
+    );
   });
 });

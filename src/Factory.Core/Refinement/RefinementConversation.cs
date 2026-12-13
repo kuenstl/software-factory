@@ -221,7 +221,7 @@ public static partial class RefinementConversation
   {
     RefinementStep.Idea => "What does this ticket change?",
     RefinementStep.Why => "Who benefits from it, and what do they gain?",
-    RefinementStep.Rules => "These are the rules I propose; each becomes a feature file and a sub-task. Do they look right, or what should change?",
+    RefinementStep.Rules => "These are the rules I propose; each becomes a feature file. Do they look right, or what should change?",
     RefinementStep.Examples => $"These are the examples I propose for \"{CurrentRule(refinement)}\". Do they look right, or what should change?",
     _ => "Which files should the agent start with? One repository path per line.",
   };

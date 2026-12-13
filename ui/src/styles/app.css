@@ -1148,6 +1148,11 @@ details.checks-fold[open] > summary { border-bottom: 1px solid var(--border); }
 /* The run type is one line with Change at its right edge. */
 .run-type-line { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
 .run-type-line p { margin: 0; }
+/* The sub-issues a plan's approval wrote (REQ-034 AC16): one hairline row each, the mono key before the title. */
+.sub-issues-heading { margin: 0.75rem 0 0.375rem; font-size: 1rem; font-weight: 600; }
+.sub-issues { list-style: none; margin: 0; padding: 0; }
+.sub-issues li { display: flex; gap: 0.75rem; padding: 0.5rem 0; border-top: 1px solid var(--border); }
+.sub-issues li:first-child { border-top: 0; }
 /* One marker per check: its number at the left, the state (dot and word) at the right edge, as in the setup checks. */
 .check-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
 .check-label { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); }

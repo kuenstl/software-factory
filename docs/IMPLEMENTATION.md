@@ -145,7 +145,7 @@ Review tiers are advisory in the tool; merge policy is enforced by Bitbucket mer
 
 ## Features and UI pages
 
-1. **Refinement chat.** Pick a Jira ticket. The agent first asks clarifying questions (grilling), then drafts a small spec from `spec-template.md`, hidden acceptance scenarios, an impact file list, and agent-sized sub-tasks. The user edits and approves. On approval: spec and sub-tasks are written back to Jira as a comment (and optionally sub-tasks), scenarios are stored in the orchestrator only. The agent can read the repository (read-only tools) for the impact analysis.
+1. **Refinement chat.** Pick a Jira ticket. The agent first asks clarifying questions (grilling), then drafts a small spec from `spec-template.md`, hidden acceptance scenarios, an impact file list, and agent-sized sub-tasks. The user edits and approves. On approval: the spec is written back to Jira as a comment; sub-tasks follow when the plan is approved, from the plan's tasks and only for a plan of some size (ADR-d6mj); scenarios are stored in the orchestrator only. The agent can read the repository (read-only tools) for the impact analysis.
 2. **Run planner.** Select approved specs, run type, prompt version(s) and executor, and schedule for tonight or start now. Support A/B: the same ticket with two prompt versions as two runs. Show the expected budget against the nightly limit.
 3. **Scheduler.** Background service that starts planned runs in the configured night window, respects max parallel runs and budgets, and records everything. Because it runs on a laptop:
    - Keep the laptop awake for the duration of the night window (`SetThreadExecutionState` with `ES_SYSTEM_REQUIRED`), and release it when the last run ends.
