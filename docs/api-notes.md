@@ -35,7 +35,7 @@ provided". A run with a Copilot login is the manual check in
 
 UNVERIFIED (need a logged-in run):
 - that every built-in tool that touches files or the shell raises a permission request (tools that do not are not covered by the policy);
-- that `AssistantUsageData.Cost` is the premium-request multiplier the budget should count;
+- that `Data.CopilotUsage.TotalNanoAiu` is filled on every billed call (the AI Credits budget, ADR-2ksp; see api-notes/copilot-sdk.md);
 - the built-in tool names (the docs name `bash`, `grep`, `str_replace_editor`, `apply_patch`); the factory does not depend on them;
 - that the runtime passes its (replaced) environment on to the agent's shell commands unchanged.
 

@@ -44,7 +44,7 @@ public sealed class ClaudeCliRuntimeTests
     Assert.Equal(("success", "r-t1", "allow"), ((string?)answer["subtype"], (string?)answer["request_id"], (string?)answer["response"]!["behavior"]));
     Assert.Equal("dotnet test", (string?)answer["response"]!["updatedInput"]!["command"]);
     Assert.Equal(new ToolRequest(ToolKind.Shell, "Bash", Command: "dotnet test"), host.Decided.Single());
-    Assert.Equal((120L, 30L, 0d), host.Usage.Single());
+    Assert.Equal((120L, 30L, 0m), host.Usage.Single());
     Assert.Contains(("assistant", "Looking."), host.Records);
   }
 
@@ -298,7 +298,7 @@ public sealed class ClaudeCliRuntimeTests
   {
     public List<ToolRequest> Decided { get; } = [];
 
-    public List<(long Input, long Output, double Premium)> Usage { get; } = [];
+    public List<(long Input, long Output, decimal AiCredits)> Usage { get; } = [];
 
     public List<(string Kind, string Text)> Records { get; } = [];
 
@@ -308,7 +308,7 @@ public sealed class ClaudeCliRuntimeTests
       return decide(request);
     }
 
-    public void ReportUsage(long inputTokens, long outputTokens, double premiumRequests) => Usage.Add((inputTokens, outputTokens, premiumRequests));
+    public void ReportUsage(long inputTokens, long outputTokens, decimal aiCredits) => Usage.Add((inputTokens, outputTokens, aiCredits));
 
     public void Record(string kind, string text) => Records.Add((kind, text));
   }

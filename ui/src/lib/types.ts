@@ -108,8 +108,9 @@ export interface Token {
 /** One run budget; null means no limit of that kind. */
 export interface RunBudget {
   runType: string;
+  /** GitHub AI Credits (ADR-2ksp); 1 AIC is USD 0.01. */
+  maxAiCredits: number | null;
   maxTokens: number | null;
-  maxPremiumRequests: number | null;
   timeoutMinutes: number;
 }
 

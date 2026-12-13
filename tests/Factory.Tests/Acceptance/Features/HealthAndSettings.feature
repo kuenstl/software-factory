@@ -44,9 +44,32 @@ Feature: Health and settings
     Then the health page shows "jira-token" as Missing
     And the health page shows no token value
 
+  Scenario: An optional token that is not stored is not listed
+    Given the factory starts in real mode as a desktop backend
+    Then the health page does not list "copilot-token"
+
+  Scenario: A token is replaced from the health page and audited without its value
+    Given today is 2027-02-15
+    And real mode has "teamcity-token" stored, expiring on 2027-02-25
+    When the factory starts
+    And I replace "teamcity-token" on the health page, valid until 2027-08-31
+    Then the health page shows "teamcity-token" as Valid with 197 days left
+    And the protected store holds the new "teamcity-token"
+    And the audit log records "token.replace" of "teamcity-token" until 2027-08-31, without the value
+
+  Scenario: Only a token the health page lists can be replaced
+    Given the factory starts in real mode as a desktop backend
+    When I replace "some-other-token" on the health page, valid until 2027-08-31
+    Then the token is refused with status 404
+
+  Scenario: Demo mode stores no tokens
+    Given the factory runs in demo mode
+    When I replace "jira-token" on the health page, valid until 2027-08-31
+    Then the token is refused with status 409
+
   Scenario: The health page shows the configuration commit and the budgets
     Given the factory runs in demo mode
     When I open the health page
     Then it names the commit of factory/
-    And the "default" run budget is 400000 tokens, 20 premium requests and 40 minutes
+    And the "default" run budget is 200 AI credits, 400000 tokens and 40 minutes
     And every run type has a run budget

@@ -16,7 +16,7 @@ public sealed class CopilotStepWriter(IAgentRuntime runtime, AgentOptions option
 {
   private static readonly RunManifest ReadOnly = new(
     0, "", "steps", "", AllowedTools: ["read"], DeniedTools: [], ProtectedPaths: [], TestCommand: "",
-    Budget: new RunBudget(120_000, 3, TimeSpan.FromMinutes(5)), FactoryConfigVersion: "");
+    Budget: new RunBudget(120_000, 30, TimeSpan.FromMinutes(5)), FactoryConfigVersion: "");
 
   public async Task<StepProposal> WriteAsync(StepPrompt prompt, CancellationToken ct = default)
   {

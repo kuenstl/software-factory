@@ -58,8 +58,9 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
       switch (evt)
       {
         case AssistantUsageEvent usage:
-          // UNVERIFIED: treating Cost (the model multiplier) as premium requests used by this call.
-          host.ReportUsage((long)(usage.Data.InputTokens ?? 0), (long)(usage.Data.OutputTokens ?? 0), usage.Data.Cost ?? 0);
+          // The call's charge in nano-AIU; 1,000,000,000 nano-AIU are one AI Credit (docs/api-notes/copilot-sdk.md, ADR-2ksp).
+          // A call without a reported amount counts as zero: the token cap and the timeout still hold.
+          host.ReportUsage((long)(usage.Data.InputTokens ?? 0), (long)(usage.Data.OutputTokens ?? 0), AiCredits(usage.Data.CopilotUsage?.TotalNanoAiu));
           break;
         case AssistantMessageEvent message:
           host.Record("assistant", message.Data.Content ?? "");
@@ -102,6 +103,9 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
     PermissionRequestMcp => new ToolRequest(ToolKind.Mcp, "mcp"),
     _ => new ToolRequest(ToolKind.Other, permission.GetType().Name),
   };
+
+  /// <summary>AI Credits from the SDK's nano-AIU: "divide by 1,000,000,000 to get AI Credits" (ADR-2ksp). Nothing reported is 0.</summary>
+  internal static decimal AiCredits(double? nanoAiu) => nanoAiu is { } nano ? (decimal)nano / 1_000_000_000m : 0m;
 
   private async Task<string?> TryGetTokenAsync(CancellationToken ct)
   {

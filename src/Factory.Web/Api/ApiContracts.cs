@@ -592,11 +592,15 @@ public sealed record TokenDto(string Secret, string For, bool Stored, bool Requi
     new(token.Secret, token.For, token.Stored, token.Required, token.ExpiresOn, token.DaysLeft(today), token.StateOn(today));
 }
 
+/// <summary>A new token from the health page (REQ-008 AC5): its value and last valid day. The value is never sent back.</summary>
+public sealed record TokenRequest(string? Value, DateOnly? ExpiresOn);
+
 /// <summary>The budget of one run (REQ-008 AC3): <c>default</c> from <c>budgets.yaml</c>, or a run type's own. <c>null</c> means no limit.</summary>
-public sealed record RunBudgetDto(string RunType, int? MaxTokens, int? MaxPremiumRequests, int TimeoutMinutes)
+/// <param name="MaxAiCredits">GitHub AI Credits (ADR-2ksp).</param>
+public sealed record RunBudgetDto(string RunType, decimal? MaxAiCredits, int? MaxTokens, int TimeoutMinutes)
 {
   public static RunBudgetDto From(string runType, RunBudget budget) =>
-    new(runType, budget.MaxTokens, budget.MaxPremiumRequests, (int)Math.Round(budget.Timeout.TotalMinutes));
+    new(runType, budget.MaxAiCredits, budget.MaxTokens, (int)Math.Round(budget.Timeout.TotalMinutes));
 }
 
 /// <summary>The connectivity checks of the health page (REQ-008 AC1), run when asked.</summary>

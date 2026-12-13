@@ -17,6 +17,7 @@ public static partial class FactoryServiceCollectionExtensions
   {
     services.AddSingleton<ConnectionChecks>();
     services.AddSingleton<TokenExpirySource>();
+    services.AddSingleton<TokenReplacement>();
   }
 
   /// <summary>Adds one connectivity check; <paramref name="probe"/> resolves the client it calls when the check runs.</summary>

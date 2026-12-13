@@ -49,7 +49,7 @@ runTypes:
     maxPatchLines: 600
     skills: [skills/csharp-conventions.md, skills/property-tests.md]
     budget:
-      maxPremiumRequests: 30
+      maxAiCredits: 300
       timeoutMinutes: 45
   add-tests:
     issueTypes: [Test]
@@ -156,7 +156,7 @@ runTypes:
     maxPatchLines: 1
     skills: [skills/csharp-conventions.md]
     budget:
-      maxPremiumRequests: 5
+      maxAiCredits: 50
       timeoutMinutes: 15
   factory-retrospective:
     description: Read the factory's recent runs and propose changes to prompts, skills and run types; change nothing.
@@ -172,7 +172,7 @@ runTypes:
     protectedPaths: [.teamcity/, .github/, AGENTS.md, CLAUDE.md, factory/, skills/, Directory.Build.props, Directory.Build.targets, Directory.Build.rsp, Directory.Packages.props, nuget.config, global.json, dotnet-tools.json, xunit.runner.json, "*.runsettings", .gitattributes, .gitmodules]
     maxPatchLines: 1
     budget:
-      maxPremiumRequests: 5
+      maxAiCredits: 50
       timeoutMinutes: 15
   fix-review:
     description: Address the review findings a person accepted on a factory pull request, as one more commit on its branch.
@@ -190,5 +190,5 @@ runTypes:
     maxPatchLines: 300
     skills: [skills/csharp-conventions.md]
     budget:
-      maxPremiumRequests: 15
+      maxAiCredits: 150
       timeoutMinutes: 30

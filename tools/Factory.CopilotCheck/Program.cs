@@ -113,8 +113,8 @@ sealed class PrintingHost(ToolPolicy policy) : IAgentHost
     return decision;
   }
 
-  public void ReportUsage(long inputTokens, long outputTokens, double premiumRequests) =>
-    Console.WriteLine($"[usage] in {inputTokens}, out {outputTokens}, premium {premiumRequests}");
+  public void ReportUsage(long inputTokens, long outputTokens, decimal aiCredits) =>
+    Console.WriteLine($"[usage] in {inputTokens}, out {outputTokens}, AI Credits {aiCredits}");
 
   public void Record(string kind, string text) => Console.WriteLine($"[{kind}] {text}");
 }

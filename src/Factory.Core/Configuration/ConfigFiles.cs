@@ -38,6 +38,12 @@ internal sealed class RunTypeEntry
 internal sealed class BudgetEntry
 {
   public int? MaxTokens { get; set; }
+  public decimal? MaxAiCredits { get; set; }
+
+  /// <summary>
+  /// Read and ignored (ADR-2ksp): GitHub bills Copilot in AI Credits since June 2026. A team's copy of
+  /// <c>factory/</c> from before keeps loading; its runs are limited by tokens and the timeout.
+  /// </summary>
   public int? MaxPremiumRequests { get; set; }
   public int? TimeoutMinutes { get; set; }
   public int? MaxToolCalls { get; set; }

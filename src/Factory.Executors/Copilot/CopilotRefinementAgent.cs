@@ -17,10 +17,10 @@ public sealed class CopilotRefinementAgent(IAgentRuntime runtime, AgentOptions o
 {
   private static readonly RunManifest ReadOnly = new(
     0, "", "refinement", "", AllowedTools: ["read"], DeniedTools: [], ProtectedPaths: [], TestCommand: "",
-    Budget: new RunBudget(60_000, 2, TimeSpan.FromMinutes(3)), FactoryConfigVersion: "");
+    Budget: new RunBudget(60_000, 20, TimeSpan.FromMinutes(3)), FactoryConfigVersion: "");
 
   // ADR-0073: reading the code for a whole ticket takes longer than one question.
-  private static readonly RunManifest Research = ReadOnly with { Budget = new RunBudget(120_000, 2, TimeSpan.FromMinutes(5)) };
+  private static readonly RunManifest Research = ReadOnly with { Budget = new RunBudget(120_000, 20, TimeSpan.FromMinutes(5)) };
 
   public async Task<AgentTurn> NextAsync(RefinementPrompt prompt, CancellationToken ct = default) =>
     Parse(await RunAsync(ReadOnly, Prompt(prompt), prompt.Activity, ct), prompt);

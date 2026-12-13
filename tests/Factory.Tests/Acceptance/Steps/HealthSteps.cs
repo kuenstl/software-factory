@@ -20,8 +20,12 @@ public sealed class HealthSteps(DemoContext demo, RealModeSteps real)
   /// <summary>Stands in for a token; the health page must never show it.</summary>
   private const string StoredValue = "stored-token-value-never-shown";
 
+  /// <summary>Stands in for a replaced token; neither the page nor the audit log may show it.</summary>
+  private const string NewValue = "replaced-token-value-never-shown";
+
   private ConnectionsDto? _connections;
   private HealthDto? _health;
+  private HttpResponseMessage? _replaced;
 
   [Given(@"^today is (\d{4}-\d{2}-\d{2})$")]
   public void GivenToday(string date)
@@ -104,16 +108,46 @@ public sealed class HealthSteps(DemoContext demo, RealModeSteps real)
   public async Task ThenNeedsYouListsNoRenewal() =>
     Assert.DoesNotContain((await GetAsync<OverviewDto>("/api/overview")).Items, i => i.Kind == AttentionKind.RenewToken);
 
+  [When(@"^I replace ""([\w-]+)"" on the health page, valid until (\d{4}-\d{2}-\d{2})$")]
+  public async Task WhenIReplaceAToken(string secret, string date)
+  {
+    var client = Client();
+    client.DefaultRequestHeaders.Add(FactoryApi.RequestHeader, "1");
+    _replaced = await client.PutAsJsonAsync($"/api/health/tokens/{secret}", new TokenRequest(NewValue, Day(date)));
+  }
+
+  [Then(@"^the health page does not list ""([\w-]+)""$")]
+  public async Task ThenTheTokenIsNotListed(string secret) => Assert.DoesNotContain((await HealthAsync()).Tokens!, t => t.Secret == secret);
+
+  [Then(@"^the protected store holds the new ""([\w-]+)""$")]
+  public async Task ThenTheStoreHoldsTheNewToken(string secret) =>
+    Assert.Equal(NewValue, await ProtectedSecretStore.Open(real.App.DataDirectory).GetSecretAsync(secret));
+
+  [Then(@"^the audit log records ""([\w.]+)"" of ""([\w-]+)"" until (\d{4}-\d{2}-\d{2}), without the value$")]
+  public async Task ThenTheAuditLogRecordsTheReplacement(string action, string secret, string date)
+  {
+    Assert.Equal(System.Net.HttpStatusCode.NoContent, _replaced!.StatusCode);
+    var log = await GetAsync<AuditLogDto>("/api/audit");
+    var entry = Assert.Single(log.Entries, e => e.Action == action);
+    Assert.Equal((secret, $"valid until {date}"), (entry.Target, entry.Details));
+    Assert.DoesNotContain(log.Entries, e => e.Details.Contains(NewValue, StringComparison.Ordinal));
+  }
+
+  [Then("the token is refused with status {int}")]
+  public void ThenTheTokenIsRefused(int status) => Assert.Equal(status, (int)_replaced!.StatusCode);
+
   [Then(@"^it names the commit of factory/$")]
   public void ThenItNamesTheCommit() => Assert.False(string.IsNullOrWhiteSpace(_health!.ConfigCommit));
 
-  [Then(@"^the ""(\w+)"" run budget is (\d+) tokens, (\d+) premium requests and (\d+) minutes$")]
-  public void ThenTheRunBudgetIs(string runType, int tokens, int premium, int minutes) =>
-    Assert.Equal(new RunBudgetDto(runType, tokens, premium, minutes), _health!.Budgets!.Single(b => b.RunType == runType));
+  [Then(@"^the ""(\w+)"" run budget is (\d+) AI credits, (\d+) tokens and (\d+) minutes$")]
+  public void ThenTheRunBudgetIs(string runType, decimal credits, int tokens, int minutes) =>
+    Assert.Equal(new RunBudgetDto(runType, credits, tokens, minutes), _health!.Budgets!.Single(b => b.RunType == runType));
 
   [Then("every run type has a run budget")]
   public void ThenEveryRunTypeHasABudget() =>
     Assert.Equal(_health!.RunTypes.Prepend("default"), _health.Budgets!.Select(b => b.RunType));
+
+  private static DateOnly Day(string date) => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 
   private async Task<HealthDto> HealthAsync() => await GetAsync<HealthDto>("/api/health");
 

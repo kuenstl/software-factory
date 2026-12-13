@@ -19,7 +19,7 @@ As a team, I want to run agents on the orchestrator VM or on a TeamCity agent, o
 4. The CopilotSdkExecutor clones the run's workspace from a local source repository the orchestrator provides and checks out the run's base commit; it never contacts Bitbucket and holds no Jira, Bitbucket or TeamCity token (QUAL-001).
 5. The bundle is copied into the workspace under `.factory/bundle/`; the agent writes its run report to `.factory/run-report.md`. Neither is part of the patch.
 6. Every tool request is decided by the run's tool policy before it runs: a request is allowed only when it matches an allowed tool of the run type and no denied tool; URL fetches, MCP and other unknown kinds, shell commands that chain or pipe other commands, shell commands that name a network tool or `git push`, and reads or writes outside the workspace (also through a symbolic link that points outside) are always denied; writes under a protected path (matched in any folder and regardless of case, as by the patch guard), under `.factory/bundle/` or in a `.git` folder are denied. Every decision is recorded in the trajectory.
-7. The run stops with status `TimedOut` when it exceeds the budget's timeout and `BudgetExceeded` when it exceeds the token budget; the patch collected so far is still returned.
+7. The run stops with status `TimedOut` when it exceeds the budget's timeout and `BudgetExceeded` when it exceeds the token budget or, for Copilot, the AI Credits budget (the SDK's `TotalNanoAiu` per call, ADR-2ksp); the patch collected so far is still returned.
 8. When the agent finishes normally, the executor collects the patch and then runs the run type's test command in the workspace, recording passed, failed and skipped tests and the output; a command that exits with an error counts at least one failure. After a timeout or budget stop the patch is collected but the tests are not run (the orchestrator's verification runs them, REQ-013).
 9. A run with no change and at least one open question ends `Blocked`; a run whose test command fails ends `Failed`; otherwise `Succeeded`.
 10. BuildAgentExecutor: the bundle link is `<OrchestratorUrl>/factory/bundles/<token>` with 32 random bytes as token; it works once and for 30 minutes (configurable, never shorter than the queue allowance, because a build downloads it only when an agent starts it), needs no sign-in, sends `Cache-Control: no-store`, answers 404 to a used, expired or unknown token, and every download or refusal is audited. `OrchestratorUrl` must be `https://` unless it is the local machine.
@@ -40,7 +40,7 @@ As a team, I want to run agents on the orchestrator VM or on a TeamCity agent, o
 ### Business rules
 
 - Tool patterns in `run-types.yaml`: `read`, `write`, `shell(<command prefix>)`, `url`, `mcp`. Deny wins over allow.
-- Token usage is reported per context source where the agent's runtime tells them apart; the Copilot SDK and Claude report per model call, so the executor reports one source, `model`. Claude counts input, cache-write and output tokens, not cache reads (the resent conversation, ADR-0039); it has no premium requests, so only the token budget and the timeout stop it.
+- Token usage is reported per context source where the agent's runtime tells them apart; the Copilot SDK and Claude report per model call, so the executor reports one source, `model`. Claude counts input, cache-write and output tokens, not cache reads (the resent conversation, ADR-0039); it is not billed in GitHub AI Credits, so only the token budget and the timeout stop it.
 
 ### Open questions
 

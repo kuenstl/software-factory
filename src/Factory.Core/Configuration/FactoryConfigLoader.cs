@@ -445,7 +445,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
 
     var count = problems.Count;
     var tokens = Positive(entry?.MaxTokens, $"{what}.maxTokens", file, problems, required: false) ?? defaults?.MaxTokens;
-    var requests = Positive(entry?.MaxPremiumRequests, $"{what}.maxPremiumRequests", file, problems, required: false) ?? defaults?.MaxPremiumRequests;
+    var credits = Positive(entry?.MaxAiCredits, $"{what}.maxAiCredits", file, problems) ?? defaults?.MaxAiCredits;
     var timeout = Positive(entry?.TimeoutMinutes, $"{what}.timeoutMinutes", file, problems, required: defaults is null);
     var toolCalls = Positive(entry?.MaxToolCalls, $"{what}.maxToolCalls", file, problems, required: false) ?? defaults?.MaxToolCalls;
     var repeats = Positive(entry?.RepeatsWithoutChange, $"{what}.repeatsWithoutChange", file, problems, required: false) ?? defaults?.RepeatsWithoutChange;
@@ -459,7 +459,17 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       return null;
     }
 
-    return new RunBudget(tokens, requests, timeout is { } minutes ? TimeSpan.FromMinutes(minutes) : defaults!.Timeout, toolCalls, repeats);
+    return new RunBudget(tokens, credits, timeout is { } minutes ? TimeSpan.FromMinutes(minutes) : defaults!.Timeout, toolCalls, repeats);
+  }
+
+  private static decimal? Positive(decimal? value, string what, string file, List<ConfigProblem> problems)
+  {
+    if (value <= 0)
+    {
+      problems.Add(new ConfigProblem(file, null, $"{what} must be greater than 0 (is {value.Value.ToString(CultureInfo.InvariantCulture)})"));
+    }
+
+    return value;
   }
 
   private static int? Positive(int? value, string what, string file, List<ConfigProblem> problems, bool required)

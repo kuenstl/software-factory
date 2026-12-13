@@ -18,7 +18,7 @@ public sealed class CopilotPlanningAgent(IAgentRuntime runtime, AgentOptions opt
 {
   private static readonly RunManifest ReadOnly = new(
     0, "", "planning", "", AllowedTools: ["read"], DeniedTools: [], ProtectedPaths: [], TestCommand: "",
-    Budget: new RunBudget(120_000, 3, TimeSpan.FromMinutes(5)), FactoryConfigVersion: "");
+    Budget: new RunBudget(120_000, 30, TimeSpan.FromMinutes(5)), FactoryConfigVersion: "");
 
   public async Task<string> ResearchAsync(PlanningPrompt prompt, CancellationToken ct = default)
   {

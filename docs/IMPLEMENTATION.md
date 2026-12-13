@@ -78,7 +78,7 @@ factory/
     skills/                           e.g. cpp-review.md, wpf-review.md
   risk-zones.yaml                     path globs -> tier (high, medium, low)
   run-types.yaml                      per run type: prompt, allowed tools, protected paths, budgets
-  budgets.yaml                        max runs per night, token or premium-request budget per run, timeout
+  budgets.yaml                        max runs per night, AI Credits or token budget per run, timeout
 ```
 
 Prompt templates use simple placeholders (`{{ticket.key}}`, `{{spec}}`, `{{definitionOfDone}}`, `{{impactFiles}}`). Each template must state goal, constraints, definition of done, and what to do when blocked: write an open question into the run report, do not guess.

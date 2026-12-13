@@ -7,7 +7,7 @@ night:
   waitForSharedFiles: false # true: a run waits while another ticket's run that changes the same planned files runs or has an open pull request (REQ-bzw6)
 defaultRunBudget:          # per run; a run type's budget overrides it field by field
   maxTokens: 400000
-  maxPremiumRequests: 20
+  maxAiCredits: 200        # GitHub AI Credits (1 AIC = USD 0.01, ADR-2ksp)
   timeoutMinutes: 40
   maxToolCalls: 400        # the next tool call stops the run as BudgetExceeded (REQ-9p94)
   repeatsWithoutChange: 3  # the same command asked for this often with no file written in between stops the run (REQ-9p94)
