@@ -30,13 +30,12 @@ Feature: Patch guard
     Then the patch is flagged because it "adds a wait in tests/Acme.Thermostat.Tests/ThermostatTests.cs"
     And the patch is not rejected
 
-  # REQ-qj87 AC23: the agent's change to the step folder is put back before the hidden scenarios run.
+  # REQ-qj87 AC23: the agent binds its own acceptance tests in the step folder, as its prompt asks; no finding.
   @REQ-qj87
-  Scenario: A change to the step definitions verification puts back is flagged
-    Given a patch that changes tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs
-    When the patch guard checks it for the implement-ticket run type with hidden scenarios graded in tests/Acme.Thermostat.Tests/Steps
-    Then the patch is flagged because it "changes tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs in tests/Acme.Thermostat.Tests/Steps/, which verification puts back to the base commit"
-    And the patch is not rejected
+  Scenario: Step definitions the agent adds for its own scenarios are no finding
+    Given a patch that changes tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs
+    When the patch guard checks it for the implement-ticket run type
+    Then the patch guard finds nothing
 
   Scenario: A clean patch passes
     Given a patch that changes src/Acme.Thermostat/Thermostat.cs
