@@ -125,6 +125,47 @@ public static partial class AcceptanceSuiteWriter
   }
 
   /// <summary>
+  /// The seam members and types the compiler's errors name (REQ-qj87 AC22): a member any error names, and a type a
+  /// missing constructor or overload error names. Empty when no error names one.
+  /// </summary>
+  public static IReadOnlyList<string> MissingSeam(string buildOutput, IReadOnlyList<string> seamMembers, IReadOnlyList<string>? seamTypes = null)
+  {
+    var errors = CompilerError().Matches(buildOutput).Select(m => (Code: m.Groups[1].Value, Text: m.Groups[2].Value)).ToList();
+    var members = seamMembers.Where(m => errors.Any(e => e.Text.Contains($"'{m}'", StringComparison.Ordinal))).ToList();
+    var types = (seamTypes ?? []).Where(t => errors.Any(e => MissingOverload.Contains(e.Code)
+      && (e.Text.Contains($"'{t}'", StringComparison.Ordinal) || e.Text.Contains($"'{t}.", StringComparison.Ordinal))));
+    return members.Concat(types.Where(t => !members.Contains(t, StringComparer.Ordinal))).ToList();
+  }
+
+  /// <summary>
+  /// The types the C# files of a folder declare (classes, records, structs, interfaces, enums), outside <c>bin</c> and
+  /// <c>obj</c>; empty for a folder that does not exist (REQ-qj87 AC20).
+  /// </summary>
+  public static IReadOnlySet<string> DeclaredTypes(string repository, string folder)
+  {
+    var root = Path.Combine(repository, folder);
+    var types = new HashSet<string>(StringComparer.Ordinal);
+    if (!Directory.Exists(root))
+    {
+      return types;
+    }
+
+    foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+    {
+      var parts = Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar);
+      if (!parts.Contains("bin") && !parts.Contains("obj"))
+      {
+        types.UnionWith(DeclaredTypes(File.ReadAllText(file)));
+      }
+    }
+
+    return types;
+  }
+
+  /// <summary>The types a C# source declares.</summary>
+  public static IEnumerable<string> DeclaredTypes(string source) => TypeDeclaration().Matches(source).Select(m => m.Groups[1].Value);
+
+  /// <summary>
   /// The distinct compiler errors of a failed build, one per line as <c>CS1002: ; expected</c>, at most
   /// <paramref name="max"/>; empty when the output has none (REQ-qj87 AC16).
   /// </summary>
@@ -172,4 +213,7 @@ public static partial class AcceptanceSuiteWriter
 
   [GeneratedRegex(@"error (CS\d+): ([^\r\n\[]+)")]
   private static partial Regex CompilerError();
+
+  [GeneratedRegex(@"\b(?:class|record|struct|interface|enum)\s+(?!class\b|struct\b)([A-Za-z_]\w*)")]
+  private static partial Regex TypeDeclaration();
 }

@@ -42,6 +42,10 @@ public sealed class PatchGuardSteps : IDisposable
   public async Task WhenTheGuardChecks() =>
     _result = PatchGuard.Check(_patch, (await _config.LoadAsync()).RequireValid().RunType("implement-ticket"));
 
+  [When(@"^the patch guard checks it for the implement-ticket run type with hidden scenarios graded in (\S+)$")]
+  public async Task WhenTheGuardChecksWithAStepFolder(string steps) =>
+    _result = PatchGuard.Check(_patch, (await _config.LoadAsync()).RequireValid().RunType("implement-ticket"), [], [steps + "/"]);
+
   [Then("the patch is rejected because it {string}")]
   public void ThenRejected(string reason)
   {

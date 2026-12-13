@@ -351,7 +351,8 @@ public sealed class NightRunner(
 
     tracker.Phase(RunProgress.Phases.Guard);
     result.UnplannedFiles = UnplannedFiles.Of(execution.Patch, impactFiles);
-    var guard = PatchGuard.Check(execution.Patch, fix is null ? runType : ReviewFix.GuardRules(runType, fix.OpenerRunType), refinement is null ? null : AcceptanceSuites.GuardedPaths(refinement, options.Value.Scenarios, run.TicketKey));
+    var guard = PatchGuard.Check(execution.Patch, fix is null ? runType : ReviewFix.GuardRules(runType, fix.OpenerRunType), refinement is null ? null : AcceptanceSuites.GuardedPaths(refinement, options.Value.Scenarios, run.TicketKey),
+      refinement is null ? null : AcceptanceSuites.RestoredFolders(refinement, options.Value.Scenarios));
     result.GuardFindings = guard.Findings.Select(f => f.ToString()).ToList();
     if (guard.Rejected)
     {
@@ -380,7 +381,8 @@ public sealed class NightRunner(
 
     result.ScenariosTotal = verification.Scenarios.Count;
     result.ScenariosPassed = verification.ScenariosPassed;
-    result.ScenarioFailures = verification.Scenarios.Where(s => !s.Passed).Select(s => $"{s.Feature}: {s.Scenario}: {s.Message}").ToList();
+    // REQ-qj87 AC22: after the patch, a seam that is still missing is the patch's to provide.
+    result.ScenarioFailures = verification.Scenarios.Where(s => !s.Passed).Select(s => $"{s.Feature}: {s.Scenario}: {s.AfterPatch}").ToList();
     if (runType.Mutation is { } mutation)
     {
       Record(result, verification.Mutation, mutation);

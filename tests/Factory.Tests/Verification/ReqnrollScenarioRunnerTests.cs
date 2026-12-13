@@ -199,8 +199,27 @@ public sealed class ReqnrollScenarioRunnerTests : IAsyncLifetime
 
     var outcome = Assert.Single(await Runner().RunAsync(await CheckoutAsync(), suite));
 
-    Assert.Equal((false, false, true, "needs the code seam: PressBoost"), (outcome.Ran, outcome.Unbound, outcome.NeedsSeam, outcome.Message));
+    Assert.Equal((false, false, true), (outcome.Ran, outcome.Unbound, outcome.NeedsSeam));
+    Assert.StartsWith(Seam("PressBoost"), outcome.Message, StringComparison.Ordinal);
   }
+
+  [Fact]
+  public async Task RunAsync_WhenTheBuildMissesOnlyPartOfTheSeam_ShouldNameOnlyThatPartAndItsError()
+  {
+    // REQ-qj87 AC22: as in THERMOSTATDEMO-45, the patch provided some of the seam; the message names what is missing.
+    var steps = BoostSteps.Replace("public void BoostIsPressed() { }", "public void BoostIsPressed() => new Thermostat(20.0).PressBoost();", StringComparison.Ordinal);
+    var suite = new AcceptanceSuite(BoostFeature(), [new GeneratedFile { Path = $"{Steps}/Generated/ACME1Steps.cs", Content = steps }], SeamMembers: ["SetTarget", "PressBoost"]);
+
+    var outcome = Assert.Single(await Runner().RunAsync(await CheckoutAsync(), suite));
+
+    Assert.True(outcome.NeedsSeam, outcome.Message);
+    Assert.StartsWith(Seam("PressBoost"), outcome.Message, StringComparison.Ordinal);
+    Assert.DoesNotContain("SetTarget", outcome.Message, StringComparison.Ordinal);
+  }
+
+  // The message of a scenario that needs the seam: the missing member, then the compiler's error naming it (REQ-qj87 AC22).
+  private static string Seam(string member) =>
+    $"{ScenarioOutcome.NeedsTheSeam}{member}; CS1061: 'Thermostat' does not contain a definition for '{member}'";
 
   [Fact]
   public async Task RunAsync_WhenTheBuildFailsOnlyForTheSeamAndAStepHasNoDefinition_ShouldMarkThatScenarioUnbound()
@@ -217,7 +236,8 @@ public sealed class ReqnrollScenarioRunnerTests : IAsyncLifetime
     var outcomes = await Runner().RunAsync(await CheckoutAsync(), suite);
 
     Assert.Equal(2, outcomes.Count);
-    Assert.Equal((false, true, "needs the code seam: PressBoost"), (outcomes[0].Unbound, outcomes[0].NeedsSeam, outcomes[0].Message));
+    Assert.Equal((false, true), (outcomes[0].Unbound, outcomes[0].NeedsSeam));
+    Assert.StartsWith(Seam("PressBoost"), outcomes[0].Message, StringComparison.Ordinal);
     Assert.Equal((false, true, true, "No binding for the step: a thermostat with a set target of 20 °C"), (outcomes[1].Ran, outcomes[1].Unbound, outcomes[1].NeedsSeam, outcomes[1].Message));
   }
 

@@ -129,4 +129,41 @@ public class StepWriterTests
   [Fact]
   public void Prompt_WhenNotRepairing_ShouldNotMentionAPreviousFile() =>
     Assert.DoesNotContain("previous-steps", CopilotStepWriter.Prompt(Prompt(FactoryProject, GitVerifierTests.Feature("ACME-101", "Rule", "Given a target of 20 °C"))), StringComparison.Ordinal);
+
+  [Fact]
+  public void Prompt_WhenTheSeamNamesTestCode_ShouldGiveThoseEntriesAndThePreviousFilesAsData()
+  {
+    // REQ-qj87 AC20, AC21: the seam is product code; the writer shares a binding's state by changing that file.
+    var feature = GitVerifierTests.Feature("ACME-101", "Rule", "Given a target of 20 °C, when Boost is pressed, then the effective target is 22 °C");
+    var repair = new StepRepair(
+      "class PreviousSteps { }", "", ["Thermostat ThermostatSteps.CurrentThermostat { get; }", "void Thermostat.Boost(TimeOnly at)"],
+      TestSeam: ["Thermostat ThermostatSteps.CurrentThermostat { get; }"],
+      PreviousFiles: [new StepFile("tests/Acceptance/Steps/Shared.cs", "class Shared { }")]);
+
+    var prompt = CopilotStepWriter.Prompt(Prompt(FactoryProject, feature) with { Repair = repair });
+
+    Assert.Contains("names test code", prompt, StringComparison.Ordinal);
+    Assert.DoesNotContain("did not build on today's code", prompt, StringComparison.Ordinal);
+    Assert.Contains(UntrustedData.Wrap("test-seam", "Thermostat ThermostatSteps.CurrentThermostat { get; }"), prompt, StringComparison.Ordinal);
+    Assert.Contains(UntrustedData.Wrap("previous-steps", "class PreviousSteps { }"), prompt, StringComparison.Ordinal);
+    Assert.Contains(UntrustedData.Wrap("previous-files", "# tests/Acceptance/Steps/Shared.cs\nclass Shared { }"), prompt, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void Prompt_WhenScenariosAreGiven_ShouldOfferFilesInTheStepFolder() =>
+    Assert.Contains("\"files\": [{\"path\": \"<a .cs file in tests/Acceptance/Steps>\"", CopilotStepWriter.Prompt(Prompt(FactoryProject, GitVerifierTests.Feature("ACME-101", "Rule", "Given a target of 20 °C"))), StringComparison.Ordinal);
+
+  [Fact]
+  public void Parse_WhenTheAnswerHasFiles_ShouldReadEveryFileWithAPathAndContent()
+  {
+    var proposal = CopilotStepWriter.Parse("""
+      {"steps": "class S { }", "seam": [], "unwritten": [], "files": [
+        {"path": "tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs", "content": "class ThermostatSteps { }"},
+        {"path": "", "content": "class Nameless { }"},
+        {"path": "tests/Acme.Thermostat.Tests/Steps/Empty.cs", "content": " "}]}
+      """);
+
+    var file = Assert.Single(proposal.Files!);
+    Assert.Equal(new StepFile("tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs", "class ThermostatSteps { }"), file);
+  }
 }
