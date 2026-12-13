@@ -166,5 +166,14 @@ export function toolGroupTitle(item: Extract<TrajectoryItem, { kind: 'tools' }>)
  * The page lets a long path wrap only between these pieces, never inside a name such as "run-9".
  */
 export function pathSegments(path: string): string[] {
-  return path.match(/[^/\\]*[/\\]|[^/\\]+$/g) ?? [path];
+  const segments: string[] = [];
+  let start = 0;
+  for (let i = 0; i < path.length; i++) {
+    if (path[i] === '/' || path[i] === '\\') {
+      segments.push(path.slice(start, i + 1));
+      start = i + 1;
+    }
+  }
+  if (start < path.length) segments.push(path.slice(start));
+  return segments.length > 0 ? segments : [path];
 }
