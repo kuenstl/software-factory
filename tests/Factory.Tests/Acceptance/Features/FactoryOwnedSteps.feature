@@ -27,6 +27,30 @@ Feature: Factory-owned step definitions
     And the audit log records the generated steps by "demo.developer"
 
   @REQ-qj87
+  Scenario: Steps that do not build on today's code are repaired by the factory
+    Given the factory runs in demo mode with the real check against today's code and a step writer whose first steps do not build
+    When I start refining ACME-104
+    And I accept every proposal until the examples of the first rule
+    And I answer "Given firmware 2.5.1 is installed, when the status screen opens, then it shows the version 2.5.1\nGiven firmware 3.0.0 is installed, when the status screen opens, then it shows the version 3.0.0"
+    And I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    Then the step definitions were repaired once
+    And the check lists every hidden scenario as needing the code seam
+    And the Definition of Ready holds
+
+  @REQ-qj87
+  Scenario: A warning in generated steps does not stop them from building
+    Given the factory runs in demo mode with the real check against today's code and a step writer whose steps cause a warning
+    When I start refining ACME-104
+    And I accept every proposal until the examples of the first rule
+    And I answer "Given firmware 2.5.1 is installed, when the status screen opens, then it shows the version 2.5.1\nGiven firmware 3.0.0 is installed, when the status screen opens, then it shows the version 3.0.0"
+    And I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    Then the step definitions were repaired 0 times
+    And the check lists every hidden scenario as needing the code seam
+    And the Definition of Ready holds
+
+  @REQ-qj87
   Scenario: A repository without Reqnroll gets the factory's acceptance project
     Given the factory runs in demo mode with the real check against today's code and without a Reqnroll project
     When I start refining ACME-101

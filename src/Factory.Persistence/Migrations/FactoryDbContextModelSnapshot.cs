@@ -618,6 +618,8 @@ namespace Factory.Persistence.Migrations
 
                             b1.Property<bool>("ProjectGenerated");
 
+                            b1.Property<int>("Repairs");
+
                             b1.Property<string>("ScenariosHash")
                                 .IsRequired();
 

@@ -36,6 +36,10 @@ public class AcceptanceLayoutTests
     Assert.Equal(["Boost", "IsBoosting", "Now"], CodeSeam.Members(["Thermostat.Boost(TimeOnly at)", "bool Thermostat.IsBoosting { get; }", "TimeOnly Clock.Now"]));
 
   [Fact]
+  public void Types_WhenSignaturesAreGiven_ShouldNameTheDeclaringTypesAndConstructors() =>
+    Assert.Equal(["Thermostat", "Clock"], CodeSeam.Types(["void Thermostat.Boost(TimeOnly at)", "Thermostat(double target, TimeOnly until)", "TimeOnly Clock.Now", "class BoostState"]));
+
+  [Fact]
   public void WithCodeSeam_WhenASeamIsGiven_ShouldAddItsSectionBeforeOutOfScope()
   {
     var spec = "# Spec\n\n## Rules\n\n- a\n\n## Out of scope\n\n- b\n";
