@@ -17,7 +17,7 @@
   import { neighbours, pullRequestHref } from '#lib/review-select.ts';
   import { fixOffer } from '#lib/review-fix.ts';
   import { mainCheckText, type MainCheckText } from '#lib/main-check.ts';
-  import { NO_NOTE, noteLabel, notesFor } from '#lib/review-notes.ts';
+  import { noteLabel, noteParts, notesFor } from '#lib/review-notes.ts';
   import type { BoardEntry, Finding, MainCheck } from '#lib/types.ts';
   import type { PageData } from './$types';
 
@@ -426,13 +426,10 @@
               </label>
             </div>
             <!-- REQ-4gb8 AC3: why the agent changed the file, in its own words: untrusted text, shown as text only. -->
-            {#if entry.changeNotes}
-              {@const notes = notesFor(entry, file.path)}
+            {#if notesFor(entry, file.path).length > 0}
               <div class="agent-notes">
-                {#each notes as note, i (i)}
-                  <p class="agent-note"><span class="agent-note-label">{noteLabel(note)}</span> {note.why}</p>
-                {:else}
-                  <p class="agent-note none">{NO_NOTE}</p>
+                {#each notesFor(entry, file.path) as note, i (i)}
+                  <p class="agent-note"><span class="agent-note-label">{noteLabel(note)}</span> {#each noteParts(note.why, file.path) as part, p (p)}{#if part.kind === 'text'}{part.text}{:else}<code>{#each part.tokens as token, t (t)}{#if token.kind === 'plain'}{token.text}{:else}<span class="tok-{token.kind}">{token.text}</span>{/if}{/each}</code>{/if}{/each}</p>
                 {/each}
               </div>
             {/if}
