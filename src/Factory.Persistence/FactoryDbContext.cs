@@ -68,6 +68,7 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
         b.OwnsMany(a => a.Rules);
         b.OwnsMany(a => a.Clarifications, c => c.OwnsMany(q => q.Alternatives));
         b.OwnsMany(a => a.Round, c => c.OwnsMany(q => q.Alternatives));
+        b.OwnsOne(a => a.FirstRead);
       });
     });
 

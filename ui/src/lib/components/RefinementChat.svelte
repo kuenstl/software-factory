@@ -3,7 +3,7 @@
   its context, and the draft. Used by /refinement/[key] and /refinement/new/[id].
 -->
 <script lang="ts">
-  import { afterNavigate, invalidateAll } from '$app/navigation';
+  import { afterNavigate, goto, invalidateAll } from '$app/navigation';
   import { activityHeader, newActivityKey } from '#lib/activity.ts';
   import { attempt, send } from '#lib/api.ts';
   import { CONTEXT_FILE_TYPES, MAX_CONTEXT_ITEMS, characterCount, fileSize, mentions, readContextFile } from '#lib/context.ts';
@@ -84,6 +84,15 @@
   let starting = $state(false);
   let answerBox = $state<HTMLTextAreaElement>();
   let confirmRestart = $state<HTMLDialogElement>();
+  /** Starting over: the conversation and the draft have left the page, the agent's activity shows (REQ-002 AC32). */
+  let restarting = $state(false);
+  /** Where the focus goes while the agent starts over. */
+  let restartProgress = $state<HTMLElement>();
+  /** Why starting over was refused, under the step row. */
+  let restartProblem = $state<string | null>(null);
+  /** Discarding asks first, and says there why it was refused (REQ-002 AC34). */
+  let confirmDiscard = $state<HTMLDialogElement>();
+  let discardProblem = $state<string | null>(null);
   /** Sending the draft back asks for a reason first (REQ-002 AC21). */
   let sendBackDialog = $state<HTMLDialogElement>();
   let sendBackReason = $state('');
@@ -406,9 +415,48 @@
     busy = false;
   }
   const askRestart = () => confirmRestart?.showModal();
-  function restart() {
+
+  /**
+   * Starts over (REQ-002 AC32, ADR-gzq6): the conversation and the draft leave the page at once, and the
+   * agent's activity shows in their place until its first question is there. A refusal brings them back.
+   */
+  async function restart() {
     confirmRestart?.close();
-    return write(() => send('POST', `/refinements/${id()}/restart`));
+    busy = true;
+    problem = null;
+    restartProblem = null;
+    activityKey = newActivityKey();
+    restarting = true;
+    await tick();
+    restartProgress?.focus();
+    const refused = await attempt(() => send('POST', `/refinements/${id()}/restart`, undefined, fetch, activityHeader(activityKey)));
+    if (refused === null) {
+      await invalidateAll();
+    }
+
+    restarting = false;
+    busy = false;
+    restartProblem = refused;
+  }
+
+  function askDiscard() {
+    discardProblem = null;
+    confirmDiscard?.showModal();
+  }
+
+  /** Deletes the refinement and goes to the Refine list (REQ-002 AC34); a refusal stays in the dialog. */
+  async function discard() {
+    busy = true;
+    discardProblem = null;
+    const refused = await attempt(() => send('DELETE', `/refinements/${id()}`));
+    busy = false;
+    if (refused !== null) {
+      discardProblem = refused;
+      return;
+    }
+
+    confirmDiscard?.close();
+    await goto(`${base()}/refinement`, { invalidateAll: true });
   }
 
   function askSendBack() {
@@ -900,9 +948,15 @@
           <li class="state" id="approve-step" class:filled={approved} class:current={awaitingApproval} aria-current={awaitingApproval ? 'step' : undefined}>Approve</li>
         </ol>
         {#if !approved}
-          <button class="button quiet" type="button" disabled={busy} onclick={askRestart}>Start over</button>
+          <div class="chat-bar-actions">
+            <button class="button quiet" type="button" id="start-over" disabled={busy} onclick={askRestart}>{restarting ? 'Starting over…' : 'Start over'}</button>
+            <button class="button quiet" type="button" id="discard" disabled={busy} onclick={askDiscard}>Discard</button>
+          </div>
         {/if}
       </div>
+      {#if restartProblem}
+        <p class="field-problem" id="restart-problem" role="alert">{restartProblem}</p>
+      {/if}
     {/if}
   </div>
 
@@ -932,6 +986,15 @@
       {#if triaged}
         <p class="hint" id="triaged" role="status">{triaged}</p>
       {/if}
+    </section>
+  {:else if restarting}
+    <!-- Starting over: the old conversation and draft are gone at once; the agent's work shows until its first question (REQ-002 AC32). -->
+    <section class="chat restarting" id="restarting" aria-labelledby="restarting-heading" tabindex="-1" bind:this={restartProgress}>
+      <h2 id="restarting-heading" class="restarting-heading">Starting over</h2>
+      <p class="restarting-note">The conversation and the draft are cleared; the context stays. The agent asks again from the first step.</p>
+      <div class="thread">
+        <AgentActivity key={activityKey} />
+      </div>
     </section>
   {:else}
     <div class="refine-body">
@@ -1481,9 +1544,28 @@
     <dialog class="confirm" bind:this={confirmRestart} aria-labelledby="restart-heading">
       <h2 id="restart-heading">Start over?</h2>
       <p>The conversation and the draft of {subject} are cleared, and the agent asks again from the first step. The context stays.</p>
+      <p class="dialog-note">If the code, the ticket or the context changed, the agent reads the code again first, which can take a few minutes.</p>
       <div class="actions">
         <button class="button primary" type="button" onclick={restart}>Start over</button>
         <button class="button quiet" type="button" onclick={() => confirmRestart?.close()}>Keep the conversation</button>
+      </div>
+    </dialog>
+
+    <dialog class="confirm" bind:this={confirmDiscard} aria-labelledby="discard-heading" aria-describedby="discard-text">
+      <h2 id="discard-heading">Discard this refinement?</h2>
+      <p id="discard-text">
+        {#if newFeature}
+          The new feature, its conversation, its draft and its context are deleted. Nothing is written to {tracker}. This cannot be undone.
+        {:else}
+          The conversation, the draft and the context of {subject} are deleted, and {subject} shows as not refined again. Nothing is written to {tracker}. This cannot be undone.
+        {/if}
+      </p>
+      {#if discardProblem}
+        <p class="field-problem" id="discard-problem" role="alert">{discardProblem}</p>
+      {/if}
+      <div class="actions">
+        <button class="button destructive" type="button" id="confirm-discard" disabled={busy} onclick={discard}>{busy ? 'Discarding…' : 'Discard'}</button>
+        <button class="button quiet" type="button" onclick={() => confirmDiscard?.close()}>Keep it</button>
       </div>
     </dialog>
 
