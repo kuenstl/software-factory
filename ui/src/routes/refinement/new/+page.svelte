@@ -133,7 +133,6 @@
               bind:value={answer}
               onkeydown={keydown}
               disabled={busy}
-              placeholder="For example: keep the pipes from freezing while the residents are away"
               aria-describedby="composer-hint"
             ></textarea>
             <button class="send" type="submit" id="send" aria-label="Send" title="Send" disabled={!canSend}><Icon name="arrow-up" /></button>
