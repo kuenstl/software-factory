@@ -244,22 +244,17 @@ public class PatchGuardTests
     Assert.Empty(PatchGuard.Check(FakeExecutor.LoadPatch("ACME-101")!, RunType(), ["tests/Acceptance/", "tests/Acme.Thermostat.Tests/Features/ACME-101/"]).Findings);
 
   [Fact]
-  public void Check_WhenThePatchChangesTheStepFolderVerificationPutsBack_ShouldFlagIt()
-  {
-    // REQ-qj87 AC23: THERMOSTATDEMO-45's agent added the seam to ThermostatSteps; verification put the file back.
-    var result = PatchGuard.Check(Diff("tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs", ["public Thermostat CurrentThermostat => _thermostat;"]), RunType(), [], ["tests/Acme.Thermostat.Tests/Steps/"]);
-
-    var finding = Assert.Single(result.Findings);
-    Assert.Equal(GuardSeverity.Flag, finding.Severity);
-    Assert.Contains("verification puts back to the base commit", finding.Reason, StringComparison.Ordinal);
-  }
+  public void Check_WhenThePatchAddsStepDefinitionsForItsOwnScenarios_ShouldFindNothing() =>
+    // REQ-qj87 AC23: the prompt asks the agent to turn the visible scenarios into acceptance tests; their bindings go
+    // into the step folder. That is no finding, though verification puts the folder back for the hidden scenarios.
+    Assert.Empty(PatchGuard.Check(Diff("tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs", ["[StepDefinition(@\"^Boost is pressed$\")]"]), RunType(), ["tests/Acme.Thermostat.Tests/Steps/Generated/ACME101Steps.cs"]).Findings);
 
   [Fact]
-  public void Check_WhenThePatchChangesAStoredStepFileInTheStepFolder_ShouldRejectWithoutAlsoFlagging()
+  public void Check_WhenThePatchChangesAStoredStepFileInTheStepFolder_ShouldReject()
   {
     var result = PatchGuard.Check(
       Diff("tests/Acme.Thermostat.Tests/Steps/Generated/ACME101Steps.cs", ["// mine"]), RunType(),
-      ["tests/Acme.Thermostat.Tests/Steps/Generated/ACME101Steps.cs"], ["tests/Acme.Thermostat.Tests/Steps/"]);
+      ["tests/Acme.Thermostat.Tests/Steps/Generated/ACME101Steps.cs"]);
 
     Assert.Equal(GuardSeverity.Reject, Assert.Single(result.Findings).Severity);
   }

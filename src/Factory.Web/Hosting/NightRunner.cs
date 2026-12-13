@@ -354,8 +354,7 @@ public sealed class NightRunner(
 
     tracker.Phase(RunProgress.Phases.Guard);
     result.UnplannedFiles = UnplannedFiles.Of(execution.Patch, impactFiles);
-    var guard = PatchGuard.Check(execution.Patch, fix is null ? runType : ReviewFix.GuardRules(runType, fix.OpenerRunType), graded is null ? null : AcceptanceSuites.GuardedPaths(graded, options.Value.Scenarios, run.TicketKey),
-      graded is null ? null : AcceptanceSuites.RestoredFolders(graded, options.Value.Scenarios));
+    var guard = PatchGuard.Check(execution.Patch, fix is null ? runType : ReviewFix.GuardRules(runType, fix.OpenerRunType), graded is null ? null : AcceptanceSuites.GuardedPaths(graded, options.Value.Scenarios, run.TicketKey));
     result.GuardFindings = guard.Findings.Select(f => f.ToString()).ToList();
     if (guard.Rejected)
     {
@@ -392,8 +391,7 @@ public sealed class NightRunner(
 
     result.ScenariosTotal = verification.Scenarios.Count;
     result.ScenariosPassed = verification.ScenariosPassed;
-    // REQ-qj87 AC22: after the patch, a seam that is still missing is the patch's to provide.
-    result.ScenarioFailures = verification.Scenarios.Where(s => !s.Passed).Select(s => $"{s.Feature}: {s.Scenario}: {s.AfterPatch}").ToList();
+    result.ScenarioFailures = ScenarioFailures(verification.Scenarios, execution.Patch, graded is null ? [] : AcceptanceSuites.RestoredFolders(graded, options.Value.Scenarios));
     if (runType.Mutation is { } mutation)
     {
       Record(result, verification.Mutation, mutation);
@@ -805,6 +803,22 @@ public sealed class NightRunner(
     }
 
     return text.ToString();
+  }
+
+  /// <summary>
+  /// The failed hidden scenarios as the run report lists them (REQ-qj87 AC22, AC23): after the patch, a seam that is
+  /// still missing is the patch's to provide; when the patch changed the step folder verification puts back, that
+  /// failure also names those files, as they may hold the missing code.
+  /// </summary>
+  internal static List<string> ScenarioFailures(IReadOnlyList<ScenarioOutcome> scenarios, string patch, IReadOnlyCollection<string> restoredFolders)
+  {
+    var putBack = restoredFolders.Count == 0 || !scenarios.Any(s => s.NeedsSeam)
+      ? []
+      : UnifiedDiff.Parse(patch).Select(f => f.Path).Where(p => restoredFolders.Any(f => p.StartsWith(f, StringComparison.Ordinal))).Distinct(StringComparer.Ordinal).ToList();
+    var note = putBack.Count == 0
+      ? ""
+      : $" (the patch changed {string.Join(", ", putBack)}, which verification puts back to the base commit)";
+    return scenarios.Where(s => !s.Passed).Select(s => $"{s.Feature}: {s.Scenario}: {s.AfterPatch}{(s.NeedsSeam ? note : "")}").ToList();
   }
 
   private async Task FinishAsync(int runId, RunStatus status, RunResult result, CancellationToken ct)
