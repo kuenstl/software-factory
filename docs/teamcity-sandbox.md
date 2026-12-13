@@ -41,7 +41,7 @@ The scripts look commands up only in the system directories (`/usr/local/sbin`, 
 `node tools/teamcity-sandbox/record.mjs` (TeamCity running, agent connected) creates project
 `SoftwareFactory` with build configuration `SoftwareFactory_AiRun` ("AI run") over a local git
 repository made from `samples/demo-repo` with branches `main` and `factory/ACME-101-1`, and the user
-`svc-software-factory` (password = name) with an access token, which every recorded call uses. A
+`svc-software-factory` (a new random password each run) with an access token, which every recorded call uses. A
 new TeamCity has per-project permissions off, so every user may queue, cancel and read builds and
 TeamCity refuses the project administrator role; where they are on, the script gives that role.
 TeamCity refuses `file://` repositories, so the script serves the repository with `git daemon` on

@@ -24,6 +24,8 @@ responses in `tests/Factory.Tests/Connectors/Recorded/teamcity` come from it, ca
   fallback to `buildQueue/id:{id}` is only taken on a 404. After a cancel through the queue the build reads
   `state: finished`, `status: UNKNOWN`, `statusText: Canceled`.
 - A password parameter's value does not come back in the queue's answer.
+- `PUT /app/rest/users/username:{name}/password` with the new password as `text/plain` answers 204 (the recorder sets the
+  service user's password so).
 - Artifact listings carry `name`, `size`, `modificationTime`, `href` and `content` or `children`, but no
   `fullName`; the client builds the path from the folder and the name.
 - A missing artifact answers 404 with an XML body; an unknown build, queue item or build configuration 404 with JSON.

@@ -24,18 +24,18 @@ server="work/TeamCity-$version"
 if [[ ! -x "$server/bin/teamcity-server.sh" ]]; then
   mkdir -p "$server.part"
   # The distribution JetBrains publishes for Linux and macOS.
-  if ! curl -fsSL "https://download.jetbrains.com/teamcity/TeamCity-$version.tar.gz" | tar -xz -C "$server.part" --strip-components=1; then
+  if ! curl --proto =https --proto-redir =https --tlsv1.2 -fsSL "https://download.jetbrains.com/teamcity/TeamCity-$version.tar.gz" | tar -xz -C "$server.part" --strip-components=1; then
     # Where download.jetbrains.com is not reachable: the same server from the official Docker image
     # jetbrains/teamcity-server, read from Docker Hub's registry API without Docker. The layer that
     # holds /opt/teamcity is the largest one; its sha256 is checked against the image manifest.
     echo "download.jetbrains.com failed, taking TeamCity from the Docker image jetbrains/teamcity-server:$version" >&2
     rm -rf "$server.part" && mkdir -p "$server.part"
     image=jetbrains/teamcity-server
-    token=$(curl -fsS "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$image:pull" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
-    manifest() { curl -fsS -H "Authorization: Bearer $token" -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json" "https://registry-1.docker.io/v2/$image/manifests/$1"; }
+    token=$(curl --proto =https --tlsv1.2 -fsS "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$image:pull" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+    manifest() { curl --proto =https --tlsv1.2 -fsS -H "Authorization: Bearer $token" -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json" "https://registry-1.docker.io/v2/$image/manifests/$1"; }
     linux=$(manifest "$version" | python3 -c 'import json,sys; print(next(m["digest"] for m in json.load(sys.stdin)["manifests"] if m["platform"]["os"] == "linux" and m["platform"]["architecture"] == "amd64"))')
     layer=$(manifest "$linux" | python3 -c 'import json,sys; print(max(json.load(sys.stdin)["layers"], key=lambda l: l["size"])["digest"])')
-    curl -fsSL -o work/layer.tgz -H "Authorization: Bearer $token" "https://registry-1.docker.io/v2/$image/blobs/$layer"
+    curl --proto =https --proto-redir =https --tlsv1.2 -fsSL -o work/layer.tgz -H "Authorization: Bearer $token" "https://registry-1.docker.io/v2/$image/blobs/$layer"
     echo "${layer#sha256:}  work/layer.tgz" | sha256sum -c --quiet
     tar -xzf work/layer.tgz -C "$server.part" --strip-components=2 opt/teamcity
     rm work/layer.tgz

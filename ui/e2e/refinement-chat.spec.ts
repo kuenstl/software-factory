@@ -293,18 +293,33 @@ test('ApprovalBar_WhenTheCheckAgainstTodaysCodeIsDue_ShouldOfferItBesideApprove'
   await expect(page.locator('#ready')).not.toContainText("The hidden scenarios are checked against today's code");
 });
 
+/**
+ * Changes ACME-107's view on its way to the page from the next load on. The page may still be refetching
+ * the view when the route goes in; the reload that follows throws that request away, so a request the
+ * page no longer wants is let through instead of failing the test (the flake of "Response has been disposed").
+ */
+async function changeTheView(page: Page, change: (view: any) => void) {
+  await page.route('**/api/refinements/ACME-107', async (route) => {
+    try {
+      const response = await route.fetch();
+      const view = await response.json();
+      change(view);
+      await route.fulfill({ response, json: view });
+    } catch (error) {
+      if (page.isClosed() || !String(error).includes('disposed')) throw error;
+    }
+  });
+}
+
 test('ScenarioCheck_WhenAStepHasNoBinding_ShouldNameTheStepAndSayWhatToDo', async ({ page }) => {
   // REQ-002 AC22, ADR-0081: the demo's bindings know every step, so the stored check is changed on its way to the page.
   await draftThroughTheApi(page);
   await page.goto('/refinement/ACME-107');
   await page.locator('#check-scenarios').click();
   await expect(page.locator('#scenario-check li')).not.toHaveCount(0, { timeout: 120_000 });
-  await page.route('**/api/refinements/ACME-107', async (route) => {
-    const response = await route.fetch();
-    const view = await response.json();
+  await changeTheView(page, (view) => {
     view.refinement.scenarioCheck.outcomes[0] = { ...view.refinement.scenarioCheck.outcomes[0], result: 'unbound', message: 'No binding for the step: Boost is pressed at 18:00' };
     view.refinement.definitionOfReady = view.refinement.definitionOfReady.map((c: { label: string }) => ({ ...c, met: c.label !== 'Every hidden scenario step has a binding' }));
-    await route.fulfill({ response, json: view });
   });
   await page.reload();
   const check = page.locator('#scenario-check');
@@ -327,15 +342,12 @@ test('ScenarioCheck_WhenTheFactoryWroteSteps_ShouldShowThemWithTheSeamAndWriteAg
   expect((await rewrite).ok()).toBe(true);
 
   // Steps for a new phrase, as the step writer gives them, are changed into the page's view.
-  await page.route('**/api/refinements/ACME-107', async (route) => {
-    const response = await route.fetch();
-    const view = await response.json();
+  await changeTheView(page, (view) => {
     view.refinement.acceptanceSteps = {
       ...view.refinement.acceptanceSteps,
       seam: ['void Thermostat.PressBoost(TimeOnly at)'],
       files: [{ fileName: 'tests/Acme.Thermostat.Tests/Steps/Generated/ACME107Steps.cs', content: '[Binding]\npublic sealed class ACME107Steps { }\n' }],
     };
-    await route.fulfill({ response, json: view });
   });
   await page.reload();
   const steps = page.locator('#generated-steps');

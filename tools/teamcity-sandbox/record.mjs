@@ -7,6 +7,7 @@
 // URL (-> https://teamcity.example.test) is changed. Settings: TEAMCITY_URL, TEAMCITY_USER, TEAMCITY_PASSWORD
 // (the administrator made in the first-start wizard; default admin/admin).
 import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +22,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "../..");
 const out = join(root, "tests/Factory.Tests/Connectors/Recorded/teamcity");
 const admin = { basic: Buffer.from(`${process.env.TEAMCITY_USER ?? "admin"}:${process.env.TEAMCITY_PASSWORD ?? "admin"}`).toString("base64") };
-const svc = { name: "svc-software-factory", password: "svc-software-factory" };
+// A new random password each run, set below also on a user an earlier run created.
+const svc = { name: "svc-software-factory", password: randomUUID() };
 const projectId = "SoftwareFactory";
 const buildType = "SoftwareFactory_AiRun";
 const branch = "factory/ACME-101-1";
@@ -80,7 +82,7 @@ git("branch", branch);
 run("git", ["clone", "-q", "--bare", join(work, "src"), join(work, "repo.git")]);
 // TeamCity refuses file:// URLs ("Local file URLs are forbidden for security reasons", 2026.2.3), so git
 // daemon serves the repository read-only on the loopback interface while the script runs.
-const daemon = spawn("git", ["daemon", "--reuseaddr", "--export-all", `--base-path=${work}`, "--listen=127.0.0.1", "--port=9419", work], { env: { ...process.env, PATH }, stdio: "ignore" });
+const daemon = spawn("git", ["daemon", "--reuseaddr", "--export-all", `--base-path=${work}`, "--listen=127.0.0.1", "--port=9419", work], { env: { PATH, HOME: process.env.HOME }, stdio: "ignore" });
 process.on("exit", () => daemon.kill());
 await until("git daemon", async () => { try { run("git", ["ls-remote", "git://127.0.0.1:9419/repo.git"], { stdio: "ignore" }); return true; } catch { return false; } }, 30);
 
@@ -88,6 +90,8 @@ await until("git daemon", async () => { try { run("git", ["ls-remote", "git://12
 // "value") worked on 2026.2.3 though the docs do not show it. UNVERIFIED: the role id PROJECT_ADMIN with scope
 // p:<project>, since that server refused role assignments (per-project permissions off).
 expect(await call(admin, "POST", "/app/rest/users", { username: svc.name, password: svc.password, name: "Software Factory", email: `${svc.name}@example.test` }), `create ${svc.name}`, 200, 400, 409, 500);
+// PUT .../password with the password as text/plain: 204 on 2026.2.3.
+expect(await call(admin, "PUT", `/app/rest/users/username:${svc.name}/password`, svc.password, { type: "text/plain" }), "set the password", 204, 200);
 if ((await call(admin, "GET", `/app/rest/projects/id:${projectId}`)).status === 200) {
   expect(await call(admin, "DELETE", `/app/rest/projects/id:${projectId}`), "delete old project", 204, 200);
 }
