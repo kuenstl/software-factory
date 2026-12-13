@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { APIResponse, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 // The refinement chat as a conversation (REQ-002 AC13-AC15).
@@ -6,6 +6,9 @@ import { expect, test } from './fixtures.ts';
 test.describe.configure({ mode: 'serial' });
 
 const messages = '#messages > li';
+
+/** The refinement view as JSON, which the tests below change on its way to the page. */
+type RefinementViewJson = any;
 
 const write = { 'X-Factory-Request': '1' };
 
@@ -299,12 +302,9 @@ test('ScenarioCheck_WhenAStepHasNoBinding_ShouldNameTheStepAndSayWhatToDo', asyn
   await page.goto('/refinement/ACME-107');
   await page.locator('#check-scenarios').click();
   await expect(page.locator('#scenario-check li')).not.toHaveCount(0, { timeout: 120_000 });
-  await page.route('**/api/refinements/ACME-107', async (route) => {
-    const response = await route.fetch();
-    const view = await response.json();
+  await changeTheView(page, (view) => {
     view.refinement.scenarioCheck.outcomes[0] = { ...view.refinement.scenarioCheck.outcomes[0], result: 'unbound', message: 'No binding for the step: Boost is pressed at 18:00' };
     view.refinement.definitionOfReady = view.refinement.definitionOfReady.map((c: { label: string }) => ({ ...c, met: c.label !== 'Every hidden scenario step has a binding' }));
-    await route.fulfill({ response, json: view });
   });
   await page.reload();
   const check = page.locator('#scenario-check');
@@ -327,15 +327,12 @@ test('ScenarioCheck_WhenTheFactoryWroteSteps_ShouldShowThemWithTheSeamAndWriteAg
   expect((await rewrite).ok()).toBe(true);
 
   // Steps for a new phrase, as the step writer gives them, are changed into the page's view.
-  await page.route('**/api/refinements/ACME-107', async (route) => {
-    const response = await route.fetch();
-    const view = await response.json();
+  await changeTheView(page, (view) => {
     view.refinement.acceptanceSteps = {
       ...view.refinement.acceptanceSteps,
       seam: ['void Thermostat.PressBoost(TimeOnly at)'],
       files: [{ fileName: 'tests/Acme.Thermostat.Tests/Steps/Generated/ACME107Steps.cs', content: '[Binding]\npublic sealed class ACME107Steps { }\n' }],
     };
-    await route.fulfill({ response, json: view });
   });
   await page.reload();
   const steps = page.locator('#generated-steps');
@@ -382,3 +379,23 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', a
   await page.locator('#agreed-rules summary').click();
   await expect(page.locator('#agreed-rules')).toContainText('The thermostat shall warn when the window is open');
 });
+
+/**
+ * Changes ACME-107's stored view on its way to the page. A refetch the old page started (a change announced on
+ * the live feed) is aborted by the reload that follows; its response is gone then and it is left alone, since
+ * only the reloaded page's own request needs the changed view.
+ */
+async function changeTheView(page: Page, change: (view: RefinementViewJson) => void) {
+  await page.route('**/api/refinements/ACME-107', async (route) => {
+    let response: APIResponse;
+    let view: RefinementViewJson;
+    try {
+      response = await route.fetch();
+      view = await response.json();
+    } catch {
+      return;
+    }
+    change(view);
+    await route.fulfill({ response, json: view });
+  });
+}
