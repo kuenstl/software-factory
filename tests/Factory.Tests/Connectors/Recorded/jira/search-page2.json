@@ -1,18 +1,41 @@
 {
-  "expand": "schema,names",
+  "expand": "names,schema",
   "startAt": 2,
   "maxResults": 2,
   "total": 3,
   "issues": [
     {
-      "id": "10103",
-      "self": "https://jira.example.test/rest/api/2/issue/10103",
+      "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+      "id": "10502",
+      "self": "https://jira.example.test/rest/api/2/issue/10502",
       "key": "ACME-103",
       "fields": {
         "summary": "Warn when the battery is low",
+        "issuetype": {
+          "self": "https://jira.example.test/rest/api/2/issuetype/10100",
+          "id": "10100",
+          "description": "",
+          "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10300&avatarType=issuetype",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10300
+        },
         "description": "The display should warn when the battery is low.",
-        "status": { "id": "3", "name": "In Progress" },
-        "issuetype": { "id": "10001", "name": "Story", "subtask": false }
+        "customfield_10200": null,
+        "status": {
+          "self": "https://jira.example.test/rest/api/2/status/3",
+          "description": "This issue is being actively worked on at the moment by the assignee.",
+          "iconUrl": "https://jira.example.test/images/icons/statuses/inprogress.png",
+          "name": "In Progress",
+          "id": "3",
+          "statusCategory": {
+            "self": "https://jira.example.test/rest/api/2/statuscategory/4",
+            "id": 4,
+            "key": "indeterminate",
+            "colorName": "inprogress",
+            "name": "In Progress"
+          }
+        }
       }
     }
   ]

@@ -1,12 +1,48 @@
 {
-  "total": 4,
-  "last": true,
-  "size": 4,
-  "start": 0,
+  "maxResults": 50,
+  "startAt": 0,
+  "total": 5,
+  "isLast": true,
   "values": [
-    { "self": "https://jira.example.test/rest/api/2/issuetype/10001", "id": "10001", "description": "A user story.", "iconUrl": "https://jira.example.test/images/icons/issuetypes/story.svg", "name": "Story", "subtask": false },
-    { "self": "https://jira.example.test/rest/api/2/issuetype/1", "id": "1", "description": "A problem which impairs or prevents the functions of the product.", "iconUrl": "https://jira.example.test/images/icons/issuetypes/bug.svg", "name": "Bug", "subtask": false },
-    { "self": "https://jira.example.test/rest/api/2/issuetype/10000", "id": "10000", "description": "A big user story.", "iconUrl": "https://jira.example.test/images/icons/issuetypes/epic.svg", "name": "Epic", "subtask": false },
-    { "self": "https://jira.example.test/rest/api/2/issuetype/10003", "id": "10003", "description": "A small piece of work that is part of a larger task.", "iconUrl": "https://jira.example.test/images/icons/issuetypes/subtask.svg", "name": "Sub-task", "subtask": true }
+    {
+      "self": "https://jira.example.test/rest/api/2/issuetype/10001",
+      "id": "10001",
+      "description": "A task that needs to be done.",
+      "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10318&avatarType=issuetype",
+      "name": "Task",
+      "subtask": false
+    },
+    {
+      "self": "https://jira.example.test/rest/api/2/issuetype/10002",
+      "id": "10002",
+      "description": "The sub-task of the issue",
+      "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10316&avatarType=issuetype",
+      "name": "Sub-task",
+      "subtask": true
+    },
+    {
+      "self": "https://jira.example.test/rest/api/2/issuetype/10100",
+      "id": "10100",
+      "description": "",
+      "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10300&avatarType=issuetype",
+      "name": "Story",
+      "subtask": false
+    },
+    {
+      "self": "https://jira.example.test/rest/api/2/issuetype/10101",
+      "id": "10101",
+      "description": "",
+      "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10300&avatarType=issuetype",
+      "name": "Bug",
+      "subtask": false
+    },
+    {
+      "self": "https://jira.example.test/rest/api/2/issuetype/10102",
+      "id": "10102",
+      "description": "",
+      "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10300&avatarType=issuetype",
+      "name": "Epic",
+      "subtask": false
+    }
   ]
 }

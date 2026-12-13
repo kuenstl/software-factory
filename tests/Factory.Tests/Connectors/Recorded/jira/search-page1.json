@@ -5,27 +5,71 @@
   "total": 3,
   "issues": [
     {
-      "id": "10101",
-      "self": "https://jira.example.test/rest/api/2/issue/10101",
+      "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+      "id": "10500",
+      "self": "https://jira.example.test/rest/api/2/issue/10500",
       "key": "ACME-101",
       "fields": {
         "summary": "Night mode lowers the target temperature",
+        "issuetype": {
+          "self": "https://jira.example.test/rest/api/2/issuetype/10100",
+          "id": "10100",
+          "description": "",
+          "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10300&avatarType=issuetype",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10300
+        },
         "description": "At night the thermostat should save energy by heating less.",
-        "status": { "id": "10000", "name": "To Do" },
-        "issuetype": { "id": "10001", "name": "Story", "subtask": false },
-        "customfield_10200": "* Between 22:00 and 06:00 the effective target is 3 °C below the set target\n* Outside those hours the set target applies"
+        "customfield_10200": "* Between 22:00 and 06:00 the effective target is 3 °C below the set target\n* Outside those hours the set target applies",
+        "status": {
+          "self": "https://jira.example.test/rest/api/2/status/10000",
+          "description": "",
+          "iconUrl": "https://jira.example.test/images/icons/status_generic.gif",
+          "name": "To Do",
+          "id": "10000",
+          "statusCategory": {
+            "self": "https://jira.example.test/rest/api/2/statuscategory/2",
+            "id": 2,
+            "key": "new",
+            "colorName": "default",
+            "name": "To Do"
+          }
+        }
       }
     },
     {
-      "id": "10102",
-      "self": "https://jira.example.test/rest/api/2/issue/10102",
+      "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+      "id": "10501",
+      "self": "https://jira.example.test/rest/api/2/issue/10501",
       "key": "ACME-102",
       "fields": {
         "summary": "Reject target temperatures outside the safe range",
+        "issuetype": {
+          "self": "https://jira.example.test/rest/api/2/issuetype/10100",
+          "id": "10100",
+          "description": "",
+          "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10300&avatarType=issuetype",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10300
+        },
         "description": null,
-        "status": { "id": "10000", "name": "To Do" },
-        "issuetype": { "id": "10001", "name": "Story", "subtask": false },
-        "customfield_10200": null
+        "customfield_10200": null,
+        "status": {
+          "self": "https://jira.example.test/rest/api/2/status/10000",
+          "description": "",
+          "iconUrl": "https://jira.example.test/images/icons/status_generic.gif",
+          "name": "To Do",
+          "id": "10000",
+          "statusCategory": {
+            "self": "https://jira.example.test/rest/api/2/statuscategory/2",
+            "id": 2,
+            "key": "new",
+            "colorName": "default",
+            "name": "To Do"
+          }
+        }
       }
     }
   ]

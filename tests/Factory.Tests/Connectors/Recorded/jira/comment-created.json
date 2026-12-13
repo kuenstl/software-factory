@@ -1,8 +1,37 @@
 {
-  "self": "https://jira.example.test/rest/api/2/issue/10101/comment/10001",
-  "id": "10001",
-  "author": { "self": "https://jira.example.test/rest/api/2/user?username=svc-software-factory", "name": "svc-software-factory", "displayName": "Software Factory", "active": true },
+  "self": "https://jira.example.test/rest/api/2/issue/10500/comment/10105",
+  "id": "10105",
+  "author": {
+    "self": "https://jira.example.test/rest/api/2/user?username=svc-software-factory",
+    "name": "svc-software-factory",
+    "key": "JIRAUSER10102",
+    "emailAddress": "svc-software-factory@example.test",
+    "avatarUrls": {
+      "48x48": "https://www.gravatar.com/avatar/7811a50370fa3c53dc4048e9658c7a50?d=mm&s=48",
+      "24x24": "https://www.gravatar.com/avatar/7811a50370fa3c53dc4048e9658c7a50?d=mm&s=24",
+      "16x16": "https://www.gravatar.com/avatar/7811a50370fa3c53dc4048e9658c7a50?d=mm&s=16",
+      "32x32": "https://www.gravatar.com/avatar/7811a50370fa3c53dc4048e9658c7a50?d=mm&s=32"
+    },
+    "displayName": "Software Factory",
+    "active": true,
+    "timeZone": "Etc/UTC"
+  },
   "body": "Spec approved",
-  "created": "2026-11-19T21:00:00.000+0000",
-  "updated": "2026-11-19T21:00:00.000+0000"
+  "updateAuthor": {
+    "self": "https://jira.example.test/rest/api/2/user?username=svc-software-factory",
+    "name": "svc-software-factory",
+    "key": "JIRAUSER10102",
+    "emailAddress": "svc-software-factory@example.test",
+    "avatarUrls": {
+      "48x48": "https://www.gravatar.com/avatar/7811a50370fa3c53dc4048e9658c7a50?d=mm&s=48",
+      "24x24": "https://www.gravatar.com/avatar/7811a50370fa3c53dc4048e9658c7a50?d=mm&s=24",
+      "16x16": "https://www.gravatar.com/avatar/7811a50370fa3c53dc4048e9658c7a50?d=mm&s=16",
+      "32x32": "https://www.gravatar.com/avatar/7811a50370fa3c53dc4048e9658c7a50?d=mm&s=32"
+    },
+    "displayName": "Software Factory",
+    "active": true,
+    "timeZone": "Etc/UTC"
+  },
+  "created": "2026-12-12T23:22:34.033+0000",
+  "updated": "2026-12-12T23:22:34.033+0000"
 }

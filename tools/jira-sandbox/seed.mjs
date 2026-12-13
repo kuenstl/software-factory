@@ -55,7 +55,8 @@ if (!fieldId) {
     searcherKey: "com.atlassian.jira.plugin.system.customfieldtypes:textsearcher",
   }), "create custom field", 201);
   fieldId = String(created.id).startsWith("customfield_") ? String(created.id) : `customfield_${created.id}`;
-  expect(await call("POST", `/rest/api/2/screens/addToDefault/${fieldId}`), "add field to default screen", 204);
+  // The 11.2.1 spec says 204, the 9.12 reference 201; Jira 9.12.42 answers 200 with the body "CREATED".
+  expect(await call("POST", `/rest/api/2/screens/addToDefault/${fieldId}`), "add field to default screen", 200, 201, 204);
 }
 console.log(`custom field "${fieldName}" id ${fieldId}`);
 
@@ -74,7 +75,38 @@ if (existing.status === 404) {
 }
 console.log(`project ${projectKey}`);
 
-// 4. Personal access token, the factory's bearer token. UNVERIFIED: request and response shape
+// 4. A project made from a template gets its own issue type scheme and screens, not the defaults
+// that steps 1 and 2 changed. Add the issue type to the project's scheme (found by its associations)...
+// The list leaves out the issue types even with expand=issueTypes (Jira 9.12.42); the single scheme has them.
+const schemes = expect(await call("GET", "/rest/api/2/issuetypescheme"), "list issue type schemes", 200).schemes;
+for (const { id: schemeId } of schemes) {
+  const projects = expect(await call("GET", `/rest/api/2/issuetypescheme/${schemeId}/associations`), "read scheme associations", 200);
+  if (!projects.some((p) => p.key === projectKey)) continue;
+  const scheme = expect(await call("GET", `/rest/api/2/issuetypescheme/${schemeId}?expand=issueTypes,defaultIssueType`), "read issue type scheme", 200);
+  const ids = (scheme.issueTypes ?? []).map((t) => t.id);
+  if (!ids.includes(issueType.id)) {
+    expect(await call("PUT", `/rest/api/2/issuetypescheme/${scheme.id}`, {
+      name: scheme.name,
+      ...(scheme.defaultIssueType ? { defaultIssueTypeId: scheme.defaultIssueType.id } : {}),
+      issueTypeIds: [...ids, issueType.id],
+    }), "add issue type to the project's scheme", 200);
+  }
+  console.log(`issue type scheme "${scheme.name}" has "${issueTypeName}"`);
+}
+// ...and the field to the project's screens. The REST API does not say which screens a project uses;
+// the templates name them "<KEY>: …", so this goes by name.
+for (const screen of expect(await call("GET", "/rest/api/2/screens"), "list screens", 200)) {
+  if (!screen.name.startsWith(`${projectKey}:`)) continue;
+  const tabs = expect(await call("GET", `/rest/api/2/screens/${screen.id}/tabs`), "list screen tabs", 200);
+  const onScreen = (await Promise.all(tabs.map((t) => call("GET", `/rest/api/2/screens/${screen.id}/tabs/${t.id}/fields`))))
+    .some((r) => (r.json ?? []).some((f) => f.id === fieldId));
+  if (!onScreen && tabs.length > 0) {
+    expect(await call("POST", `/rest/api/2/screens/${screen.id}/tabs/${tabs[0].id}/fields`, { fieldId }), "add field to project screen", 200);
+  }
+  console.log(`screen "${screen.name}" has "${fieldName}"`);
+}
+
+// 5. Personal access token, the factory's bearer token. UNVERIFIED: request and response shape
 // follow Atlassian's PAT documentation and the plugin's own page, not the REST spec.
 const pat = await call("POST", "/rest/pat/latest/tokens", { name: `factory-${Date.now()}`, expirationDuration: 90 });
 const token = pat.status === 201 || pat.status === 200 ? pat.json?.rawToken : null;

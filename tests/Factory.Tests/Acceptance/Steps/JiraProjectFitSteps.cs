@@ -35,7 +35,7 @@ public sealed class JiraProjectFitSteps : IDisposable
   private JsonElement SentIssueFields() =>
     JsonDocument.Parse(_http.Requests.Single(r => r.Method == HttpMethod.Post).Body!).RootElement.GetProperty("fields").Clone();
 
-  [Given(@"^Jira lists ACME-101 as a Story and ACME-105 as an ""Unteraufgabe"" of a sub-task type$")]
+  [Given(@"^Jira lists ACME-101 as a Story and ACME-105 as a ""Sub-Task"" of a sub-task type, as a German Jira does$")]
   public void GivenATranslatedSubTaskType() =>
     _http.Expect(HttpMethod.Get, Search("project = \"ACME\" ORDER BY key ASC"), HttpStatusCode.OK, "jira/search-translated-subtask.json");
 
@@ -111,11 +111,15 @@ public sealed class JiraProjectFitSteps : IDisposable
   }
 
   [Given("project {word} requires Component\\/s on a Story and the factory gives it no value")]
-  public void GivenAProjectWithARequiredField(string project) =>
+  public void GivenAProjectWithARequiredField(string project)
+  {
+    // Recorded with pages of 50 (tools/jira-sandbox/record.mjs); Jira lists Sub-task (10002) before Story (10100).
+    _options.PageSize = 50;
     _http.Expect(HttpMethod.Get, "/rest/api/2/myself", HttpStatusCode.OK, "jira/myself.json")
-      .Expect(HttpMethod.Get, $"/rest/api/2/issue/createmeta/{project}/issuetypes?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/createmeta-issuetypes.json")
-      .Expect(HttpMethod.Get, $"/rest/api/2/issue/createmeta/{project}/issuetypes/10001?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/createmeta-story.json")
-      .Expect(HttpMethod.Get, $"/rest/api/2/issue/createmeta/{project}/issuetypes/10003?startAt=0&maxResults=2", HttpStatusCode.OK, "jira/createmeta-subtask.json");
+      .Expect(HttpMethod.Get, $"/rest/api/2/issue/createmeta/{project}/issuetypes?startAt=0&maxResults=50", HttpStatusCode.OK, "jira/createmeta-issuetypes.json")
+      .Expect(HttpMethod.Get, $"/rest/api/2/issue/createmeta/{project}/issuetypes/10002?startAt=0&maxResults=50", HttpStatusCode.OK, "jira/createmeta-subtask.json")
+      .Expect(HttpMethod.Get, $"/rest/api/2/issue/createmeta/{project}/issuetypes/10100?startAt=0&maxResults=50", HttpStatusCode.OK, "jira/createmeta-story.json");
+  }
 
   [When("the health page checks the Jira project {word}")]
   public async Task WhenTheHealthPageChecks(string project) => _error = await Record.ExceptionAsync(() => Client.CheckProjectAsync(project));
