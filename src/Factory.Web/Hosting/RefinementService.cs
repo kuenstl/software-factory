@@ -53,6 +53,9 @@ public sealed partial class RefinementService(
   WorkflowTransitions? workflow = null,
   ScenarioCheckRuns? checks = null)
 {
+  /// <summary>Whether drafts keep hidden scenarios (<c>Factory:Scenarios:Hidden</c>, REQ-038 AC10).</summary>
+  private bool HiddenOn => options.Value.Scenarios.Hidden;
+
   /// <summary>The checks against today's code in progress (REQ-002 AC35).</summary>
   private readonly ScenarioCheckRuns _checks = checks ?? new ScenarioCheckRuns(new ChangeFeed(), time);
 
@@ -459,7 +462,7 @@ public sealed partial class RefinementService(
     {
       if (refinement.Step == RefinementStep.Done)
       {
-        RefinementDraft.Build(refinement, ticket);
+        RefinementDraft.Build(refinement, ticket, HiddenOn);
         refinement.Suggestion = "";
         refinement.Messages.Add(new ChatMessage { From = ChatAuthor.Agent, Text = "The draft is ready below. Edit it if needed, then approve.", At = time.GetUtcNow() });
       }
@@ -522,6 +525,11 @@ public sealed partial class RefinementService(
     await using (var db = await contexts.CreateDbContextAsync(ct))
     {
       draft = await RequireAsync(db, id, ct);
+      if (!HiddenOn)
+      {
+        throw new RefinementRefusedException(RefinementDraft.HiddenOff);
+      }
+
       if (draft.State != RefinementState.Drafted || draft.HiddenScenarios.Count == 0)
       {
         throw new RefinementRefusedException("Only a draft with hidden scenarios can be checked against today's code.");
@@ -865,7 +873,7 @@ public sealed partial class RefinementService(
         refinement.Spec = $"# Spec: {refinement.FeatureSummary}" + refinement.Spec[title.Length..];
       }
 
-      (refinement.VisibleScenarios, refinement.HiddenScenarios) = RefinementDraft.Scenarios(TicketOf(refinement), refinement.Answers);
+      (refinement.VisibleScenarios, refinement.HiddenScenarios) = RefinementDraft.Scenarios(TicketOf(refinement), refinement.Answers, HiddenOn);
     }
 
     refinement.Refactoring = refactoring ?? refinement.Refactoring;
@@ -889,7 +897,12 @@ public sealed partial class RefinementService(
       throw new KeyNotFoundException($"Refinement {id} has no example {example + 1} of rule {rule + 1}");
     }
 
-    RefinementDraft.SetHidden(refinement, await TicketOfAsync(db, refinement, ct), rule, example, hidden);
+    if (hidden && !HiddenOn)
+    {
+      throw new RefinementRefusedException(RefinementDraft.HiddenOff);
+    }
+
+    RefinementDraft.SetHidden(refinement, await TicketOfAsync(db, refinement, ct), rule, example, hidden, HiddenOn);
     await db.SaveChangesAsync(ct);
     return refinement;
   }
@@ -937,7 +950,13 @@ public sealed partial class RefinementService(
       throw new RefinementRefusedException("Only a draft can be approved.");
     }
 
-    var missing = RefinementDraft.DefinitionOfReady(refinement).Where(c => !c.Met).Select(c => c.Label).ToList();
+    // REQ-038 AC10: a draft built while hidden scenarios were on shows every example once they are off.
+    if (!HiddenOn && refinement.HiddenScenarios.Count > 0 && refinement.SpecCommentId is null)
+    {
+      RefinementDraft.ShowAll(refinement, await TicketOfAsync(db, refinement, ct));
+    }
+
+    var missing = RefinementDraft.DefinitionOfReady(refinement, HiddenOn).Where(c => !c.Met).Select(c => c.Label).ToList();
     if (missing.Count > 0)
     {
       throw new RefinementRefusedException("The Definition of Ready is not met: " + string.Join(", ", missing) + ".");
@@ -1025,7 +1044,7 @@ public sealed partial class RefinementService(
     // REQ-qj87 AC19: the scenarios take the key, their steps do not change; what was checked and written for them stays theirs.
     var steps = AcceptanceSuites.Current(refinement);
     var check = ScenarioChecks.Current(refinement);
-    (refinement.VisibleScenarios, refinement.HiddenScenarios) = RefinementDraft.Scenarios(ticket, refinement.Answers);
+    (refinement.VisibleScenarios, refinement.HiddenScenarios) = RefinementDraft.Scenarios(ticket, refinement.Answers, HiddenOn);
     var hash = ScenarioChecks.Hash(refinement.HiddenScenarios);
     if (steps is not null)
     {

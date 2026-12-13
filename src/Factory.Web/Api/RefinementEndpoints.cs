@@ -1,6 +1,7 @@
 using Factory.Core;
 using Factory.Core.Domain;
 using Factory.Core.Ports;
+using Factory.Core.Refinement;
 using Factory.Web.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -37,7 +38,16 @@ internal static class RefinementEndpoints
     var runs = services.GetRequiredService<ScenarioCheckRuns>();
     var options = services.GetRequiredService<IOptions<FactoryOptions>>().Value;
     var auto = options.Scenarios.AutoCheckIn(options.Mode);
-    RefinementDto With(RefinementDto r) => r with { Checking = ScenarioCheckRunDto.From(runs.Of(r.Id)), CheckFailure = runs.FailureOf(r.Id), AutoCheck = auto };
+    RefinementDto With(RefinementDto r) => r with
+    {
+      Checking = ScenarioCheckRunDto.From(runs.Of(r.Id)),
+      CheckFailure = runs.FailureOf(r.Id),
+      AutoCheck = auto,
+      HiddenScenariosOn = options.Scenarios.Hidden,
+      // REQ-038 AC10: with hidden scenarios off, approval shows every example and needs no check against today's code.
+      DefinitionOfReady = options.Scenarios.Hidden ? r.DefinitionOfReady
+        : RefinementDraft.WithHiddenOff(r.DefinitionOfReady.Select(c => new ReadyCheck(c.Label, c.Met))).Select(c => new ReadyCheckDto(c.Label, c.Met)).ToList(),
+    };
     return result switch
     {
       RefinementDto r => With(r),

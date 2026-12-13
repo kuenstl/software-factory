@@ -87,6 +87,66 @@ public class RefinementDraftTests
   }
 
   [Fact]
+  public void Build_WhenHiddenScenariosAreOff_ShouldKeepEveryExampleVisible()
+  {
+    var r = Drafted();
+
+    RefinementDraft.Build(r, DemoSpecs.TicketOf("ACME-101"), hide: false);
+
+    Assert.Equal([[], []], r.Answers.Rules.Select(rule => rule.Hidden));
+    Assert.Empty(r.HiddenScenarios);
+    Assert.Contains("When it is 23:00", r.VisibleScenarios[0].Content);
+    Assert.Contains("When it is 05:59", r.VisibleScenarios[0].Content);
+  }
+
+  [Fact]
+  public void Scenarios_WhenHiddenScenariosAreOff_ShouldIgnoreTheHiddenMarks()
+  {
+    var r = Drafted();
+
+    var (visible, hidden) = RefinementDraft.Scenarios(DemoSpecs.TicketOf("ACME-101"), r.Answers, hide: false);
+
+    Assert.Empty(hidden);
+    Assert.Contains("When it is 05:59", visible[0].Content);
+  }
+
+  [Fact]
+  public void SetHidden_WhenHiddenScenariosAreOff_ShouldRefuseToHide()
+  {
+    var r = Drafted();
+
+    var refused = Assert.Throws<InvalidOperationException>(() => RefinementDraft.SetHidden(r, DemoSpecs.TicketOf("ACME-101"), 0, 0, true, hide: false));
+
+    Assert.Equal(RefinementDraft.HiddenOff, refused.Message);
+  }
+
+  [Fact]
+  public void ShowAll_WhenADraftHasHiddenExamples_ShouldLeaveNoHiddenScenario()
+  {
+    var r = Drafted();
+
+    RefinementDraft.ShowAll(r, DemoSpecs.TicketOf("ACME-101"));
+
+    Assert.Empty(r.HiddenScenarios);
+    Assert.All(r.Answers.Rules, rule => Assert.Empty(rule.Hidden));
+    Assert.Contains("When it is 05:59", r.VisibleScenarios[0].Content);
+  }
+
+  [Fact]
+  public void DefinitionOfReady_WhenHiddenScenariosAreOff_ShouldNotAskForTheCheckAgainstTodaysCode()
+  {
+    var r = Drafted();
+    r.ScenarioCheck = null;
+    r.Answers.Rules[1].Hidden = [0];
+
+    var checks = RefinementDraft.DefinitionOfReady(r, hide: false);
+
+    Assert.DoesNotContain(checks, c => ScenarioChecks.Labels.Contains(c.Label));
+    Assert.All(checks, c => Assert.True(c.Met, c.Label));
+    Assert.Contains(RefinementDraft.DefinitionOfReady(r), c => c.Label == ScenarioChecks.Checked && !c.Met);
+  }
+
+  [Fact]
   public void Build_WhenARuleIsInEars_ShouldStateItInItsFeatureFiles()
   {
     var r = Drafted();
