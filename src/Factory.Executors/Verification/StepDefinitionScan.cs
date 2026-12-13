@@ -76,9 +76,24 @@ public static partial class StepDefinitionScan
     return patterns;
   }
 
-  /// <summary>Whether a step definition matches the step's text (without its keyword).</summary>
+  /// <summary>How long one pattern may take on one step; the patterns come from the repository (QUAL-004).</summary>
+  private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
+
+  /// <summary>Whether a step definition matches the step's text (without its keyword); one that times out counts as matching.</summary>
   public static bool IsBound(IReadOnlyList<Regex?> patterns, string step) =>
-    patterns.Any(p => p is null || p.IsMatch(step));
+    patterns.Any(p => p is null || Matches(p, step));
+
+  private static bool Matches(Regex pattern, string step)
+  {
+    try
+    {
+      return pattern.IsMatch(step);
+    }
+    catch (RegexMatchTimeoutException)
+    {
+      return true;
+    }
+  }
 
   /// <summary>
   /// Reqnroll's choice and matching: a regular expression is anchored at both ends and matched culture-invariantly;
@@ -93,10 +108,10 @@ public static partial class StepDefinitionScan
       if (!cucumber)
       {
         var source = (expression.StartsWith('^') ? "" : "^") + expression + (expression.EndsWith('$') ? "" : "$");
-        return new Regex(source, RegexOptions.CultureInvariant);
+        return new Regex(source, RegexOptions.CultureInvariant, MatchTimeout);
       }
 
-      return Cucumber(expression) is { } regex ? new Regex(regex, RegexOptions.CultureInvariant) : null;
+      return Cucumber(expression) is { } regex ? new Regex(regex, RegexOptions.CultureInvariant, MatchTimeout) : null;
     }
     catch (ArgumentException)
     {

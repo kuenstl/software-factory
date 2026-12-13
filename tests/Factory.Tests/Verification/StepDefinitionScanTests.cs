@@ -80,6 +80,10 @@ public sealed class StepDefinitionScanTests
     Assert.False(StepDefinitionScan.IsBound(StepDefinitionScan.Read("/no/such/folder"), "x"));
 
   [Fact]
+  public void IsBound_WhenAPatternBacktracksForever_ShouldTimeOutAndCountAsBound() =>
+    Assert.True(Bound("""[Given("^(a+)+$")]""", new string('a', 64) + "b"));
+
+  [Fact]
   public void Parse_WhenThereAreNoStepDefinitions_ShouldBindNothing() =>
     Assert.False(Bound("[Fact]\npublic void Test() { Given(\"x\"); }", "x"));
 }
