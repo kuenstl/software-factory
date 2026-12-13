@@ -231,6 +231,13 @@ public sealed class ScenarioOptions
   public string FactoryProject { get; set; } = "tests/Acceptance";
 
   /// <summary>
+  /// Whether drafts keep examples back as hidden scenarios (REQ-038 AC10, ADR-xj9m); on by default. Off: every
+  /// example is visible, no check against today's code and no step definitions are written, runs are graded by
+  /// their tests alone, and a run's pull request gets no commit of feature files.
+  /// </summary>
+  public bool Hidden { get; set; } = true;
+
+  /// <summary>
   /// Whether the factory checks a draft against today's code on its own (REQ-002 AC35, ADR-mj3n).
   /// <c>null</c>: on in real mode, off in demo mode.
   /// </summary>
@@ -240,7 +247,7 @@ public sealed class ScenarioOptions
   public int AutoCheckQuietSeconds { get; set; } = 20;
 
   /// <summary>Whether the automatic check is on in <paramref name="mode"/>.</summary>
-  public bool AutoCheckIn(FactoryMode mode) => AutoCheck ?? mode == FactoryMode.Production;
+  public bool AutoCheckIn(FactoryMode mode) => Hidden && (AutoCheck ?? mode == FactoryMode.Production);
 }
 
 /// <summary>What mutation-tests a run's changed code (<c>Factory:Mutation:Tester</c>, REQ-bgg8).</summary>

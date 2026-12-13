@@ -716,6 +716,8 @@
   const checkDue = $derived(refinement?.definitionOfReady.some((c) => !c.met && c.label === SCENARIOS_CHECKED) ?? false);
   /** The section of the draft that puts the missing check right; the approval bar links there, unless its own button does it. */
   const missingTarget = $derived(missing === null || missing.label === SCENARIOS_CHECKED ? null : readyCheckTarget(missing.label));
+  // REQ-038 AC10: with hidden scenarios off there is nothing to hide and nothing to check against today's code.
+  const hiddenOn = $derived(refinement?.hiddenScenariosOn ?? true);
   /** A checked hidden scenario has a step without a binding: the draft says what to do about it (ADR-0081). */
   const unbound = $derived(refinement?.scenarioCheck?.outcomes.filter((o) => o.result === 'unbound') ?? []);
 
@@ -1296,19 +1298,23 @@
                   {/if}
                   <ul class="examples">
                     {#each rule.examples as example, e (e)}
-                      <li class:hidden-example={example.hidden}>
-                        <label>
-                          <input
-                            type="checkbox"
-                            id="hide-{r}-{e}"
-                            checked={example.hidden}
-                            disabled={approved || busy}
-                            onchange={(event) => setHidden(r, e, event.currentTarget.checked)}
-                          />
-                          <span class="sr-only">Hide example {e + 1} of rule {r + 1}:</span>
+                      <li class:hidden-example={hiddenOn && example.hidden}>
+                        {#if hiddenOn}
+                          <label>
+                            <input
+                              type="checkbox"
+                              id="hide-{r}-{e}"
+                              checked={example.hidden}
+                              disabled={approved || busy}
+                              onchange={(event) => setHidden(r, e, event.currentTarget.checked)}
+                            />
+                            <span class="sr-only">Hide example {e + 1} of rule {r + 1}:</span>
+                            <Sentence text={example.text} />
+                            <span class="example-state">{example.hidden ? 'Hidden' : 'Visible'}</span>
+                          </label>
+                        {:else}
                           <Sentence text={example.text} />
-                          <span class="example-state">{example.hidden ? 'Hidden' : 'Visible'}</span>
-                        </label>
+                        {/if}
                       </li>
                     {/each}
                   </ul>
@@ -1331,7 +1337,12 @@
               <input type="checkbox" bind:checked={refactoring} disabled={busy} onchange={save} />
               Behaviour must not change (refactoring)
             </label>
-            {#if refinement.scenarioCheck}
+            {#if !hiddenOn}
+              <p class="hint" id="hidden-off">
+                Hidden scenarios are off on this factory: every example is visible, nothing is checked against today's code, no step definitions are written, and the tests
+                alone grade the run.
+              </p>
+            {:else if refinement.scenarioCheck}
               {@const check = refinement.scenarioCheck}
               <p class="hint">
                 Checked on <span class="mono">{check.commit.slice(0, 10)}</span>{check.current ? '' : ': the hidden scenarios changed since, so it no longer counts. Check again before approving'}.
@@ -1369,11 +1380,11 @@
                   : ''}
               </p>
             {/if}
-            {#if refinement.checkFailure && !checkRunning}
+            {#if hiddenOn && refinement.checkFailure && !checkRunning}
               <!-- REQ-002 AC35: a check nobody pressed for still says why it stopped. -->
               <p class="field-problem" id="check-failure">The last check stopped: {refinement.checkFailure}</p>
             {/if}
-            {#if refinement.acceptanceSteps}
+            {#if hiddenOn && refinement.acceptanceSteps}
               {@const steps = refinement.acceptanceSteps}
               <!-- Read-only: approving the draft approves them; the pull request adds them with the feature files (REQ-qj87 AC5, AC10). -->
               <div class="generated-steps" id="generated-steps">
@@ -1413,14 +1424,16 @@
                 {/if}
               </div>
             {/if}
-            <div class="check-actions">
-              <button class="button quiet" id="check-scenarios" type="button" disabled={busy || checkRunning} onclick={() => checkScenarios()}>
-                {checkRunning ? 'Checking…' : checkLabel}
-              </button>
-              {#if refinement.acceptanceSteps}
-                <button class="button quiet" id="write-steps-again" type="button" disabled={busy || checkRunning} onclick={writeStepsAgain}>Write again</button>
-              {/if}
-            </div>
+            {#if hiddenOn}
+              <div class="check-actions">
+                <button class="button quiet" id="check-scenarios" type="button" disabled={busy || checkRunning} onclick={() => checkScenarios()}>
+                  {checkRunning ? 'Checking…' : checkLabel}
+                </button>
+                {#if refinement.acceptanceSteps}
+                  <button class="button quiet" id="write-steps-again" type="button" disabled={busy || checkRunning} onclick={writeStepsAgain}>Write again</button>
+                {/if}
+              </div>
+            {/if}
           </section>
         {/if}
 
@@ -1438,13 +1451,15 @@
           </section>
         {/if}
 
-        <details class="panel scenarios">
-          <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to {tracker} or an agent</summary>
-          {#each refinement.hiddenScenarios as scenario (scenario.fileName)}
-            <h3 class="mono">{scenario.fileName}</h3>
-            <CodeBlock path={scenario.fileName} text={scenario.content} />
-          {/each}
-        </details>
+        {#if hiddenOn}
+          <details class="panel scenarios">
+            <summary>Hidden scenarios ({refinement.hiddenScenarios.length}), never sent to {tracker} or an agent</summary>
+            {#each refinement.hiddenScenarios as scenario (scenario.fileName)}
+              <h3 class="mono">{scenario.fileName}</h3>
+              <CodeBlock path={scenario.fileName} text={scenario.content} />
+            {/each}
+          </details>
+        {/if}
 
         {#if !approved}
           <!-- Stays at the bottom of the window while the draft scrolls, where the answer box was (REQ-002 AC30, ADR-0083). -->

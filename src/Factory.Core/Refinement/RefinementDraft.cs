@@ -12,12 +12,13 @@ public sealed record ReadyCheck(string Label, bool Met);
 public static class RefinementDraft
 {
   /// <summary>Fills spec, feature files and sub-tasks from the answers; marks the refinement Drafted.</summary>
-  public static void Build(Domain.Refinement refinement, Ticket ticket)
+  /// <param name="hide">Whether hidden scenarios are on (REQ-038 AC10): off, no example is hidden.</param>
+  public static void Build(Domain.Refinement refinement, Ticket ticket, bool hide = true)
   {
     var answers = refinement.Answers;
     foreach (var rule in answers.Rules)
     {
-      rule.Hidden = DefaultHidden(rule);
+      rule.Hidden = hide ? DefaultHidden(rule) : [];
     }
 
     (refinement.VisibleScenarios, refinement.HiddenScenarios) = Scenarios(ticket, answers);
@@ -75,7 +76,8 @@ public static class RefinementDraft
   /// named after the ticket (REQ-002 AC9, REQ-038 AC3). A new feature without a key yet uses
   /// <c>new</c>; its approval names them again after the created issue (REQ-037 AC8).
   /// </summary>
-  public static (List<FeatureFile> Visible, List<FeatureFile> Hidden) Scenarios(Ticket ticket, RefinementAnswers answers)
+  /// <param name="hide">Whether hidden scenarios are on (REQ-038 AC10): off, every example is visible and there is no hidden file.</param>
+  public static (List<FeatureFile> Visible, List<FeatureFile> Hidden) Scenarios(Ticket ticket, RefinementAnswers answers, bool hide = true)
   {
     var key = KeyOf(ticket);
     var names = FeatureFileNames(ticket, answers);
@@ -85,8 +87,8 @@ public static class RefinementDraft
     {
       var rule = answers.Rules[i];
       var examples = rule.Examples.Select((text, n) => (text, n)).ToList();
-      var shown = examples.Where(e => !rule.Hidden.Contains(e.n)).Select(e => e.text).ToList();
-      var kept = examples.Where(e => rule.Hidden.Contains(e.n)).Select(e => e.text).ToList();
+      var shown = examples.Where(e => !hide || !rule.Hidden.Contains(e.n)).Select(e => e.text).ToList();
+      var kept = examples.Where(e => hide && rule.Hidden.Contains(e.n)).Select(e => e.text).ToList();
       visible.Add(new FeatureFile { FileName = names[i], Content = GherkinExamples.Feature(key, ticket.Summary, answers.Why, rule.Name, shown, rule.Requirement) });
       if (kept.Count > 0)
       {
@@ -101,8 +103,14 @@ public static class RefinementDraft
   /// Hides or shows one example of a draft (REQ-038 AC4) and rebuilds the feature files. Spec and
   /// sub-tasks name only the files, so they stay as edited.
   /// </summary>
-  public static void SetHidden(Domain.Refinement refinement, Ticket ticket, int rule, int example, bool hidden)
+  /// <param name="hide">Whether hidden scenarios are on (REQ-038 AC10): off, hiding an example is refused.</param>
+  public static void SetHidden(Domain.Refinement refinement, Ticket ticket, int rule, int example, bool hidden, bool hide = true)
   {
+    if (hidden && !hide)
+    {
+      throw new InvalidOperationException(HiddenOff);
+    }
+
     var rules = refinement.Answers.Rules;
     if (rule < 0 || rule >= rules.Count || example < 0 || example >= rules[rule].Examples.Count)
     {
@@ -118,6 +126,25 @@ public static class RefinementDraft
     // New lists, so EF Core sees the JSON columns change.
     rules[rule].Hidden = marks.Order().ToList();
     refinement.Answers.Rules = rules.ToList();
+    (refinement.VisibleScenarios, refinement.HiddenScenarios) = Scenarios(ticket, refinement.Answers, hide);
+  }
+
+  /// <summary>Why an example cannot be hidden while hidden scenarios are off (REQ-038 AC10).</summary>
+  public const string HiddenOff = "Hidden scenarios are turned off on this factory (Factory:Scenarios:Hidden).";
+
+  /// <summary>
+  /// Shows every example of a draft built while hidden scenarios were on (REQ-038 AC10): the marks are cleared and the
+  /// feature files rebuilt, so the draft has no hidden scenario left. Spec and sub-tasks name only the files and stay.
+  /// </summary>
+  public static void ShowAll(Domain.Refinement refinement, Ticket ticket)
+  {
+    foreach (var rule in refinement.Answers.Rules)
+    {
+      rule.Hidden = [];
+    }
+
+    // New lists, so EF Core sees the JSON columns change.
+    refinement.Answers.Rules = refinement.Answers.Rules.ToList();
     (refinement.VisibleScenarios, refinement.HiddenScenarios) = Scenarios(ticket, refinement.Answers);
   }
 
@@ -291,8 +318,14 @@ public static class RefinementDraft
   private static string Label(Clarification c) => c.Rule is { Length: > 0 } rule ? $"{c.Title} ({rule})" : c.Title;
 
   /// <summary>The Definition of Ready, decided by the product owner on 2026-11-20; open questions added and impact files left to the Plan station on 2026-12-10 (ADR-0048).</summary>
-  public static IReadOnlyList<ReadyCheck> DefinitionOfReady(Domain.Refinement refinement)
+  /// <param name="hide">Whether hidden scenarios are on (REQ-038 AC10): off, see <see cref="WithHiddenOff"/>.</param>
+  public static IReadOnlyList<ReadyCheck> DefinitionOfReady(Domain.Refinement refinement, bool hide = true)
   {
+    if (!hide)
+    {
+      return WithHiddenOff(DefinitionOfReady(refinement));
+    }
+
     var rules = refinement.Answers.Rules;
     List<ReadyCheck> checks =
     [
@@ -301,13 +334,25 @@ public static class RefinementDraft
             new ReadyCheck("Every rule has an example", rules.Count > 0 && rules.All(r => r.Examples.Count > 0 && r.Examples.All(e => GherkinExamples.ParseExample(e) is not null))),
             new ReadyCheck("Every open question is answered", refinement.Answers.Clarifications.All(c => !c.IsOpen)),
             new ReadyCheck("Every rule is written in EARS", rules.Count > 0 && rules.All(r => EarsRequirement.Parse(r.Requirement) is not null)),
-            new ReadyCheck("Every rule keeps a visible example", rules.Count > 0 && rules.All(r => r.Examples.Where((_, i) => !r.Hidden.Contains(i)).Any())),
+            new ReadyCheck(KeepsVisibleExample, rules.Count > 0 && rules.All(r => r.Examples.Where((_, i) => !r.Hidden.Contains(i)).Any())),
         ];
     // The check against today's code (REQ-002 AC22, ADR-0050, ADR-0081, ADR-k99k).
     checks.AddRange(ScenarioChecks.Ready(refinement));
 
     return checks;
   }
+
+  /// <summary>The ready check that every rule keeps a visible example (REQ-038 AC5).</summary>
+  public const string KeepsVisibleExample = "Every rule keeps a visible example";
+
+  /// <summary>
+  /// The Definition of Ready while hidden scenarios are off (REQ-038 AC10): without the check against today's code, and
+  /// every rule keeps a visible example, since every example is visible ("Every rule has an example" still counts).
+  /// </summary>
+  public static IReadOnlyList<ReadyCheck> WithHiddenOff(IEnumerable<ReadyCheck> checks) =>
+    checks.Where(c => !ScenarioChecks.Labels.Contains(c.Label))
+      .Select(c => c.Label == KeepsVisibleExample ? c with { Met = true } : c)
+      .ToList();
 
   /// <summary>
   /// The comment written to the ticket on approval: the spec and the visible feature files, never a hidden scenario.

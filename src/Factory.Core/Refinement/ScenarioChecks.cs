@@ -19,6 +19,12 @@ public static class ScenarioChecks
   public const string Checked = "The hidden scenarios are checked against today's code";
   public const string SomeScenarioRuns = "The hidden scenarios run on today's code";
 
+  /// <summary>Every label <see cref="Ready"/> can give; none counts while hidden scenarios are off (REQ-038 AC10).</summary>
+  public static readonly IReadOnlySet<string> Labels = new HashSet<string>(StringComparer.Ordinal)
+  {
+    SomeScenarioFails, EveryScenarioPasses, EveryStepBound, Checked, SomeScenarioRuns,
+  };
+
   /// <summary>Identifies a set of hidden scenarios by their file names and contents.</summary>
   public static string Hash(IEnumerable<FeatureFile> scenarios)
   {

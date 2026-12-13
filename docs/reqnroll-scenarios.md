@@ -128,6 +128,12 @@ to `false` to keep the button only, or to `true` to have it in demo mode as well
 Writing steps yourself still works, and the draft lists what to do for a step the writer could not
 write: commit the step and a stub of the API it calls to the base branch, then check again.
 
+To turn hidden scenarios off altogether, for a workshop or while the step definitions keep failing,
+set `Factory:Scenarios:Hidden` to `false` (`Factory__Scenarios__Hidden=false` as an environment
+variable). Every example is then visible to the agent, nothing is checked against today's code, no
+step definitions are written, runs are graded by their test command alone, and the pull request
+carries only the agent's change (REQ-038 AC10, ADR-xj9m).
+
 ## 4. Tell the factory where they are
 
 ```json

@@ -43,6 +43,10 @@ public sealed class DemoModeSteps(DemoContext demo)
     Settings = { ["Factory:Scenarios:AutoCheck"] = "true", ["Factory:Scenarios:AutoCheckQuietSeconds"] = "3600" },
   };
 
+  // REQ-038 AC10, ADR-xj9m.
+  [Given("the factory runs in demo mode with hidden scenarios turned off")]
+  public void GivenDemoModeWithHiddenScenariosOff() => demo.App = new DemoApp { Settings = { ["Factory:Scenarios:Hidden"] = "false" } };
+
   [Given("the factory runs in demo mode with the real check against today's code")]
   public void GivenDemoModeWithTheRealCheck() => demo.App = new DemoApp { RealScenarioCheck = true };
 

@@ -266,6 +266,10 @@ public sealed class DemoNightSteps(DemoContext demo)
     Assert.Equal(message, _acceptance.Message);
   }
 
+  // REQ-038 AC10: with hidden scenarios off, no feature files and no step definitions follow the agent's change.
+  [Then(@"^the branch (factory/[\w-]+) has no second commit$")]
+  public void ThenTheBranchHasNoSecondCommit(string branch) => Assert.Null(Assert.IsType<InMemoryBitbucket>(Bitbucket).FilesOf(branch));
+
   [Then(@"^that commit adds the visible and the hidden feature files of (ACME-\d+) under ([\w./-]+)$")]
   public async Task ThenThatCommitAddsTheFeatures(string key, string folder)
   {

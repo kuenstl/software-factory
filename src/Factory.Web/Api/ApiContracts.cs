@@ -58,6 +58,7 @@ public sealed record RefinementViewDto(TicketDto Ticket, RefinementDto? Refineme
 /// <param name="Checking">The check against today's code in progress (REQ-002 AC35), or <c>null</c>.</param>
 /// <param name="CheckFailure">Why the last check failed, until the next check starts (AC35).</param>
 /// <param name="AutoCheck">The factory checks the draft on its own (AC35, ADR-mj3n).</param>
+/// <param name="HiddenScenariosOn">Drafts keep examples back as hidden scenarios (<c>Factory:Scenarios:Hidden</c>, REQ-038 AC10).</param>
 public sealed record RefinementDto(
   int Id,
   string TicketKey,
@@ -88,7 +89,8 @@ public sealed record RefinementDto(
   string FeatureIssueType,
   ScenarioCheckRunDto? Checking = null,
   string? CheckFailure = null,
-  bool AutoCheck = false)
+  bool AutoCheck = false,
+  bool HiddenScenariosOn = true)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
