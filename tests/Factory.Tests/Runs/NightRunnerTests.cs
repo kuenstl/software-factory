@@ -583,4 +583,29 @@ public sealed class NightRunnerTests
     Assert.Equal("the patch does not provide the code seam: CurrentThermostat; CS1061: x", seam.AfterPatch);
     Assert.Equal("failed", (seam with { NeedsSeam = false, Message = "failed" }).AfterPatch);
   }
+
+  [Fact]
+  public void ScenarioFailures_WhenTheSeamIsMissingAndThePatchChangedTheStepFolder_ShouldNameThoseFiles()
+  {
+    // REQ-qj87 AC23: as in THERMOSTATDEMO-45, the missing member may be in a file verification put back.
+    var seam = new ScenarioOutcome("boost.feature", "Boost", false, ScenarioOutcome.NeedsTheSeam + "CurrentThermostat; CS1061: x", Ran: false, NeedsSeam: true);
+    var patch = NightTestData.Diff("tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs", ["public Thermostat CurrentThermostat => _thermostat;"]) + NightTestData.Diff("src/Acme.Thermostat/Thermostat.cs", ["// boost"]);
+
+    var failure = Assert.Single(NightRunner.ScenarioFailures([seam], patch, ["tests/Acme.Thermostat.Tests/Steps/"]));
+
+    Assert.Equal(
+      "boost.feature: Boost: the patch does not provide the code seam: CurrentThermostat; CS1061: x (the patch changed tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs, which verification puts back to the base commit)",
+      failure);
+  }
+
+  [Fact]
+  public void ScenarioFailures_WhenNoScenarioNeedsTheSeam_ShouldNotMentionTheStepFolder()
+  {
+    // REQ-qj87 AC23: the agent's own bindings in the step folder are normal; they explain only a missing seam.
+    var patch = NightTestData.Diff("tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs", ["// mine"]);
+
+    var failures = NightRunner.ScenarioFailures([Outcome("weekday", false), Outcome("weekend", true)], patch, ["tests/Acme.Thermostat.Tests/Steps/"]);
+
+    Assert.DoesNotContain("verification puts back", Assert.Single(failures), StringComparison.Ordinal);
+  }
 }
