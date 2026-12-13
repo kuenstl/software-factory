@@ -40,6 +40,8 @@ internal sealed class BudgetEntry
   public int? MaxTokens { get; set; }
   public int? MaxPremiumRequests { get; set; }
   public int? TimeoutMinutes { get; set; }
+  public int? MaxToolCalls { get; set; }
+  public int? RepeatsWithoutChange { get; set; }
 }
 
 internal sealed class BudgetsFile
@@ -54,6 +56,7 @@ internal sealed class NightEntry
   public string? End { get; set; }
   public int? MaxRunsPerNight { get; set; }
   public int? MaxParallelRuns { get; set; }
+  public bool? WaitForSharedFiles { get; set; }
 }
 
 internal sealed class RiskZonesFile

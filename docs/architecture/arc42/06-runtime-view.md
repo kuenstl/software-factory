@@ -11,7 +11,7 @@
 
 ## The night (REQ-003 – REQ-006, REQ-011 – REQ-013, ADR-0013)
 
-1. `NightScheduler` (a `BackgroundService`, 30-second timer) calls `NightRunner.TickAsync`; a tick starts at most `maxParallelRuns` due runs.
+1. `NightScheduler` (a `BackgroundService`, 30-second timer) calls `NightRunner.TickAsync`; a tick starts at most `maxParallelRuns` due runs; with `night.waitForSharedFiles` it skips a run whose plan shares a file with another ticket's running run, open factory pull request or earlier waiting run (REQ-bzw6, ADR-c4wf).
 2. Per run: `BundleStore` builds and validates the bundle → the executor returns a patch → `PatchGuard` checks it (a rejected patch is never built) → `GitVerifier` applies it to a clean clone, runs the tests and the hidden scenarios (for a run type with `verifyFailToPass`, the hidden scenarios first run on the unpatched clone and must fail there, REQ-027; for one with `verifyPassToPass`, the hidden scenarios and the patch's test files alone first run on the unpatched clone and must pass there, and the scenarios must still pass with the patch, REQ-022, ADR-yg8h); for one with `mutationTesting`, `StrykerMutationTester` then runs Stryker.NET on the changed source files and a score below `mutationThreshold` flags the run without failing it (REQ-bgg8, ADR-9x4h) → a failure category is assigned. A prompt that uses `{{runHistory}}` gets the last finished runs (REQ-029).
 3. Publishing (branch, pull request, Jira comment, review request) goes through `OutboundWriter` as actor `factory`.
 4. The Implementation page lists the latest runs with their status and failure cause; each run's own page shows its summary (with the factory's reason when it failed), steps, test output, patch and trajectory (REQ-006 AC9, AC10). The metrics page rates all runs and compares A/B pairs (REQ-035, ADR-0043).
@@ -25,6 +25,7 @@
 4. Accepted findings are posted as Bitbucket line comments through `OutboundWriter` on request, or automatically for the tiers named in `autoPost`.
 5. "Fix N accepted findings" (`POST /api/review/pull-requests/{id}/fix`, REQ-nj7d, ADR-wkm7) plans a run of `reviewFixRunType` linked to the run that opened the pull request and records the branch's head. The night runner builds its bundle with the pull request's diff and the findings as untrusted data, starts from that head, guards the patch with both run types' protected paths, verifies it and pushes it as one commit on the pull request's branch (`ISourceControl.PushCommitAsync`, no force) only while the branch is still at that head. Then it reviews the pull request again; the findings the run took become Fixed.
 6. The board shows each file's notes from the agent's run report (`## Changes`, REQ-4gb8) as the agent's own account; the reviewer passes never get them.
+7. Choosing a pull request on the board checks it against the current main (`GET /api/review/pull-requests/{id}/main`, REQ-s7r2): `GitMainCheck` clones the refreshed source mirror, applies the pull request's diff to its run's base commit, commits it and runs `git merge-tree --write-tree` against the base branch's head. The board shows up to date, behind and merging cleanly, behind with the conflicting files, or why it could not check. Nothing is pushed.
 
 ## TeamCity agent run (REQ-014, ADR-0015, ADR-0016)
 

@@ -1384,6 +1384,9 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .review { gap: 0.75rem; }
 .review-meta { color: var(--muted); font-size: var(--text-sm); display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 .review-how { font-size: var(--text-sm); }
+/* The pull request against the current main (REQ-s7r2): one line, the alert colour only when it needs attention. */
+.main-check { font-size: var(--text-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0.25rem 0 0; }
+.main-check.attention { color: var(--warning); }
 .muted { color: var(--muted); font-size: var(--text-sm); }
 
 /* The open pull requests, one shown at a time (REQ-026 AC14, ADR-0047): rows divided by hairlines, the chosen one in Green Wash. */

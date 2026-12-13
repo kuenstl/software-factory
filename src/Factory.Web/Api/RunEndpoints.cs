@@ -48,10 +48,10 @@ internal static class RunEndpoints
     api.MapGet("/runs", async (int? from, RunQueries runs, CancellationToken ct) => RunListDto.From(await runs.LatestAsync(from, ct)));
 
     // One run: what it did and why it stopped (REQ-006 AC9), and while it runs what it is doing (AC11).
-    api.MapGet("/runs/{id:int}", async (int id, RunQueries runs, TrajectoryStore trajectories, RunProgress progress, CancellationToken ct) =>
+    api.MapGet("/runs/{id:int}", async (int id, RunQueries runs, TrajectoryStore trajectories, RunProgress progress, RunWaits waits, CancellationToken ct) =>
     {
       var row = await runs.OneAsync(id, ct);
-      return RunDetailDto.From(row, trajectories.ReadTail(row.Result?.TrajectoryPath), progress.Of(id));
+      return RunDetailDto.From(row, trajectories.ReadTail(row.Result?.TrajectoryPath), progress.Of(id), waits.Of(id));
     });
 
     api.MapGet("/stations", async (RunQueries runs, CancellationToken ct) => StationReportDto.From(await runs.StationTimesAsync(ct)));

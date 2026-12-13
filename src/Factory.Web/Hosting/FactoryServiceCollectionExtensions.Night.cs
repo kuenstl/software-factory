@@ -30,6 +30,7 @@ public static partial class FactoryServiceCollectionExtensions
     // The risk-based review (REQ-007): the Copilot reviewer when enabled, else the demo reviewer.
     services.AddSingleton<ReviewService>();
     services.AddSingleton<IPatchedFiles, GitPatchedFiles>();
+    services.AddSingleton<IMainCheck, GitMainCheck>(); // REQ-s7r2
     // The demo mirror builds a factory branch from the in-memory source control's commits (REQ-nj7d AC9, ADR-wkm7).
     services.TryAddSingleton<ISourceMirror>(sp => new DemoSourceMirror(
       sourceRepository,

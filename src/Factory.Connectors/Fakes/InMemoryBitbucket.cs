@@ -163,6 +163,21 @@ public sealed class InMemoryBitbucket : ISourceControl
     }
   }
 
+  /// <summary>Merges or declines a pull request, as a person does in Bitbucket (demo mode and tests, REQ-bzw6).</summary>
+  public void SetState(int id, PullRequestState state)
+  {
+    lock (_gate)
+    {
+      var index = _pullRequests.FindIndex(p => p.Id == id);
+      if (index < 0)
+      {
+        throw new InvalidOperationException($"Pull request #{id} does not exist");
+      }
+
+      _pullRequests[index] = _pullRequests[index] with { State = state };
+    }
+  }
+
   public Task<PullRequest?> GetPullRequestAsync(RepositoryRef repo, int id, CancellationToken ct = default)
   {
     lock (_gate)

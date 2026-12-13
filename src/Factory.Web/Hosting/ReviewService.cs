@@ -49,6 +49,7 @@ public sealed class ReviewService(
   ISourceControl bitbucket,
   IHunkReviewer reviewer,
   IPatchedFiles patchedFiles,
+  IMainCheck mainCheck,
   ISourceMirror mirror,
   FactoryConfigSource config,
   OutboundWriter outbound,
@@ -96,6 +97,38 @@ public sealed class ReviewService(
   /// <summary>One open factory pull request of the board, or <c>null</c> (REQ-nj7d AC2).</summary>
   public async Task<BoardEntry?> LoadEntryAsync(int pullRequestId, CancellationToken ct = default) =>
     (await LoadBoardAsync(ct)).FirstOrDefault(e => e.PullRequest.Id == pullRequestId);
+
+  /// <summary>
+  /// Checks an open factory pull request against the base branch's head (REQ-s7r2 AC2), or returns <c>null</c>
+  /// when it is not an open factory pull request (AC5). Writes nothing outside the data directory.
+  /// </summary>
+  public async Task<MainCheck?> CheckMainAsync(int pullRequestId, CancellationToken ct = default)
+  {
+    var pullRequest = await bitbucket.GetPullRequestAsync(Repo, pullRequestId, ct);
+    if (pullRequest is not { State: PullRequestState.Open } || !pullRequest.FromBranch.StartsWith(BranchPrefix, StringComparison.Ordinal))
+    {
+      return null;
+    }
+
+    var diff = await bitbucket.GetPullRequestDiffAsync(Repo, pullRequestId, ct);
+    Run? run;
+    await using (var db = await contexts.CreateDbContextAsync(ct))
+    {
+      run = await db.Runs.AsNoTracking().Include(r => r.Result).FirstOrDefaultAsync(r => r.FixOfRunId == null && r.Result!.PullRequestId == pullRequestId && r.Result.Branch == pullRequest.FromBranch, ct);
+    }
+
+    var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
+    var baseCommit = run?.Result?.BaseCommit is { Length: > 0 } commit ? commit : source.Commit;
+    var checkout = FreshDirectory(pullRequestId, "main-check");
+    try
+    {
+      return await mainCheck.CheckAsync(source.Path, baseCommit, source.Commit, diff, checkout, ct);
+    }
+    finally
+    {
+      NightRunner.DeleteQuietly(checkout);
+    }
+  }
 
   /// <summary>Reviews a pull request (REQ-007 AC1–AC4, AC11) and auto-posts per tier (AC13).</summary>
   public async Task<PullRequestReview> ReviewAsync(int pullRequestId, string actor, CancellationToken ct = default)
@@ -321,9 +354,9 @@ public sealed class ReviewService(
     return string.Join("\n\n", parts);
   }
 
-  private string FreshDirectory(int pullRequestId)
+  private string FreshDirectory(int pullRequestId, string folder = "review")
   {
-    var path = Path.Combine(Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath), "review", $"pr-{pullRequestId}");
+    var path = Path.Combine(Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath), folder, $"pr-{pullRequestId}");
     if (Directory.Exists(path))
     {
       Directory.Delete(path, recursive: true);

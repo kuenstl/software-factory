@@ -33,6 +33,7 @@ public sealed class NightRunner(
   BundleStore bundles,
   TrajectoryStore trajectories,
   RunProgress progress,
+  RunWaits waits,
   ISourceMirror mirror,
   IEnumerable<IExecutor> executors,
   IVerifier verifier,
@@ -107,7 +108,9 @@ public sealed class NightRunner(
       var now = time.GetLocalNow();
       await using var db = await contexts.CreateDbContextAsync(ct);
       var planned = await db.Runs.Where(r => r.Status == RunStatus.Planned).OrderBy(r => r.Id).ToListAsync(ct);
-      var due = planned.Where(r => IsDue(r, now, window)).Take(free).ToList();
+      waits.KeepOnly(planned.Select(r => r.Id).ToList());
+      var dueNow = planned.Where(r => IsDue(r, now, window)).ToList();
+      var due = window.WaitForSharedFiles ? await OutOfTheWayAsync(db, dueNow, free, ct) : dueNow.Take(free).ToList();
       // Followed before the runs are saved as running, so a run's page never shows a running run without progress (REQ-006 AC11).
       var trackers = due.ToDictionary(r => r.Id, r => progress.Start(r.Id, RunProgress.Phases.Bundle));
       foreach (var run in due)
@@ -148,6 +151,93 @@ public sealed class NightRunner(
     }
 
     return ids;
+  }
+
+  /// <summary>
+  /// The first <paramref name="free"/> of the due runs that wait for no run changing the same files (REQ-bzw6,
+  /// ADR-c4wf), in planned order. A run that waits gets its reason in <see cref="RunWaits"/> and holds its own
+  /// files for the runs planned after it (AC3).
+  /// </summary>
+  private async Task<List<Run>> OutOfTheWayAsync(FactoryDbContext db, List<Run> due, int free, CancellationToken ct)
+  {
+    var chosen = new List<Run>();
+    if (free == 0 || due.Count == 0)
+    {
+      return chosen;
+    }
+
+    var laned = due.Where(InLane).ToList();
+    if (laned.Count == 0)
+    {
+      return due.Take(free).ToList();
+    }
+
+    var running = await db.Runs.AsNoTracking().Where(r => r.Status == RunStatus.Running && r.PlanId != null && r.FixOfRunId == null).ToListAsync(ct);
+    var reviewing = await OpenPullRequestRunsAsync(db, ct);
+    var planIds = laned.Concat(running).Concat(reviewing.Select(r => r.Run)).Select(r => r.PlanId!.Value).Distinct().ToList();
+    var files = (await db.Plans.AsNoTracking().Where(p => planIds.Contains(p.Id)).ToListAsync(ct))
+      .ToDictionary(p => p.Id, p => FileLanes.FilesOf(p.Tasks.SelectMany(t => t.Files)));
+    IReadOnlyCollection<string> FilesOf(Run run) => files.GetValueOrDefault(run.PlanId!.Value) ?? [];
+
+    var holders = running.Select(r => new LaneHolder(r.Id, r.TicketKey, FilesOf(r), LaneHold.Running))
+      .Concat(reviewing.Select(r => new LaneHolder(r.Run.Id, r.Run.TicketKey, FilesOf(r.Run), LaneHold.OpenPullRequest, r.PullRequestId)))
+      .ToList();
+    foreach (var run in due)
+    {
+      if (chosen.Count == free)
+      {
+        break;
+      }
+
+      if (!InLane(run))
+      {
+        chosen.Add(run);
+        continue;
+      }
+
+      var wait = FileLanes.WaitsFor(run.TicketKey, FilesOf(run), holders);
+      if (wait is not null)
+      {
+        waits.Set(run.Id, wait.Reason);
+        holders.Add(new LaneHolder(run.Id, run.TicketKey, FilesOf(run), LaneHold.PlannedBefore));
+        continue;
+      }
+
+      waits.Clear(run.Id);
+      chosen.Add(run);
+      holders.Add(new LaneHolder(run.Id, run.TicketKey, FilesOf(run), LaneHold.Running));
+    }
+
+    return chosen;
+  }
+
+  // Review fix runs and runs without a plan never wait and hold no file back (REQ-bzw6 AC4).
+  private static bool InLane(Run run) => run.PlanId is not null && run.FixOfRunId is null;
+
+  // Runs whose factory pull request is open (REQ-bzw6 AC2); none when the pull requests cannot be listed (ADR-c4wf).
+  private async Task<List<(Run Run, int PullRequestId)>> OpenPullRequestRunsAsync(FactoryDbContext db, CancellationToken ct)
+  {
+    IReadOnlyList<PullRequest> open;
+    try
+    {
+      open = await sourceControl.ListPullRequestsAsync(new RepositoryRef(options.Value.Repository.Owner, options.Value.Repository.Name), ct);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      log.LogWarning(e, "The open pull requests could not be listed; runs do not wait for them this tick");
+      return [];
+    }
+
+    var ids = open.Where(p => p.FromBranch.StartsWith(ReviewService.BranchPrefix, StringComparison.Ordinal)).Select(p => p.Id).ToList();
+    if (ids.Count == 0)
+    {
+      return [];
+    }
+
+    var runs = await db.Runs.AsNoTracking().Include(r => r.Result)
+      .Where(r => r.FixOfRunId == null && r.PlanId != null && r.Result!.PullRequestId != null && ids.Contains(r.Result.PullRequestId!.Value))
+      .ToListAsync(ct);
+    return runs.Select(r => (r, r.Result!.PullRequestId!.Value)).ToList();
   }
 
   /// <summary>Waits until every started run has ended, e.g. when the factory shuts down.</summary>
