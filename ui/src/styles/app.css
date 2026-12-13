@@ -1484,8 +1484,8 @@ li.chosen > .pr-row .pr-id { color: var(--accent-text); font-weight: 600; }
 /* REQ-4gb8 AC3: the agent's own account of a file, apart from the reviewers' findings. */
 .agent-notes { padding: 0 1.125rem 0.875rem; display: grid; gap: 0.375rem; }
 .agent-note { margin: 0; padding: 0.5rem 0.75rem; border-left: 3px solid var(--border-strong); background: var(--sidebar); color: var(--text); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.agent-note.none { color: var(--muted); }
 .agent-note-label { color: var(--muted); font-weight: 500; }
+.agent-note code { padding: 0.0625rem 0.3125rem; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
 .post-bar.ready { position: sticky; bottom: 0.75rem; z-index: 1; color: var(--text); font-size: var(--text-md); border-color: transparent; background: transparent; }
 /* A finding is a callout that stands apart from the diff lines (REQ-026 AC3, ADR-28zk): severity and state each a dot and
    a word; an open Critical or Major finding takes Problem Wash, an accepted or posted one Green Wash, a dismissed one fades. */
@@ -1588,12 +1588,12 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 .diff mark { color: inherit; border-radius: 2px; }
 .diff .line-added mark { background: var(--diff-added-word); }
 .diff .line-removed mark { background: var(--diff-removed-word); }
-:is(.diff, .code-block) .tok-keyword { color: var(--syntax-keyword); }
-:is(.diff, .code-block) .tok-type, :is(.diff, .code-block) .tok-tag { color: var(--syntax-type); }
-:is(.diff, .code-block) .tok-string { color: var(--syntax-string); }
-:is(.diff, .code-block) .tok-number { color: var(--syntax-number); }
-:is(.diff, .code-block) .tok-comment { color: var(--syntax-comment); font-style: italic; }
-:is(.diff, .code-block) .tok-key { color: var(--syntax-key); }
+:is(.diff, .code-block, .agent-note) .tok-keyword { color: var(--syntax-keyword); }
+:is(.diff, .code-block, .agent-note) .tok-type, :is(.diff, .code-block, .agent-note) .tok-tag { color: var(--syntax-type); }
+:is(.diff, .code-block, .agent-note) .tok-string { color: var(--syntax-string); }
+:is(.diff, .code-block, .agent-note) .tok-number { color: var(--syntax-number); }
+:is(.diff, .code-block, .agent-note) .tok-comment { color: var(--syntax-comment); font-style: italic; }
+:is(.diff, .code-block, .agent-note) .tok-key { color: var(--syntax-key); }
 .code-block .ln { color: var(--faint); user-select: none; }
 .diff-raw { margin: 0; padding: 0.75rem 1.125rem; border-top: 1px solid var(--border); overflow-x: auto; font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; }
 .diff-findings { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface-hover); font-family: var(--font-sans); font-size: var(--text-md); line-height: 1.5; }
