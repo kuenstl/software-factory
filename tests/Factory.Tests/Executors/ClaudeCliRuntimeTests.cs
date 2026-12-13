@@ -75,6 +75,17 @@ public sealed class ClaudeCliRuntimeTests
   }
 
   [Theory]
+  [InlineData("Grep", """{"pattern":"Night|Day"}""", "Night|Day")]
+  [InlineData("Glob", """{"pattern":"**/*.cs","path":"src"}""", "**/*.cs")]
+  [InlineData("Read", """{"file_path":"src/A.cs"}""", null)]
+  public void ToRequest_WhenASearch_ShouldKeepItsPatternForTheTrajectory(string tool, string input, string? pattern)
+  {
+    var (request, _) = ClaudeCliRuntime.ToRequest(tool, JsonNode.Parse(input)!.AsObject());
+
+    Assert.Equal(pattern, request!.Pattern);
+  }
+
+  [Theory]
   [InlineData("Read", "{}")]
   [InlineData("Write", "{}")]
   [InlineData("Bash", "{}")]

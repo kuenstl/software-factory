@@ -20,6 +20,14 @@ Feature: Copilot SDK executor
     Then only "dotnet test" was allowed
     And every denial is in the trajectory
 
+  @REQ-006
+  Scenario: The trajectory names files relative to the repository and keeps a search's pattern
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that reads src/Acme.Thermostat/Thermostat.cs by its full path and searches for "Night|Day"
+    When the Copilot SDK executor runs the bundle
+    Then the trajectory records the read as "src/Acme.Thermostat/Thermostat.cs"
+    And the trajectory records the search for "Night|Day"
+
   Scenario: The prompt tells the agent to explore with its read and search tools
     Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
     And an agent that applies the ACME-101 change and writes a run report

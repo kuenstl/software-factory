@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countTrajectory, groupTrajectory, readEntry, toolGroupTitle } from './trajectory';
+import { countTrajectory, groupTrajectory, pathSegments, readEntry, toolGroupTitle } from './trajectory';
 
 const tool = (name: string, extra: Record<string, unknown> = {}) => JSON.stringify({ kind: 'tool', tool: name, command: null, path: null, allowed: true, reason: null, ...extra });
 
@@ -11,8 +11,23 @@ describe('trajectory', () => {
   it('readEntry_WhenTheLineIsAToolRequest_ShouldReadTheCall', () => {
     expect(readEntry(tool('bash', { command: 'dotnet test', allowed: false, reason: 'no network' }))).toEqual({
       kind: 'tool',
-      call: { tool: 'bash', command: 'dotnet test', path: null, allowed: false, reason: 'no network' }
+      call: { tool: 'bash', command: 'dotnet test', path: null, pattern: null, allowed: false, reason: 'no network' }
     });
+  });
+
+  it('readEntry_WhenTheLineIsASearch_ShouldReadItsPatternAndFolder', () => {
+    expect(readEntry(tool('Glob', { path: '.', pattern: '**/*.cs' }))).toEqual({
+      kind: 'tool',
+      call: { tool: 'Glob', command: null, path: '.', pattern: '**/*.cs', allowed: true, reason: null }
+    });
+  });
+
+  it('pathSegments_WhenThePathHasFolders_ShouldKeepEachFolderWithItsSlash', () => {
+    expect(pathSegments('/home/a/run-9/.factory/task.md')).toEqual(['/', 'home/', 'a/', 'run-9/', '.factory/', 'task.md']);
+    expect(pathSegments('src/A.cs')).toEqual(['src/', 'A.cs']);
+    expect(pathSegments('README.md')).toEqual(['README.md']);
+    expect(pathSegments('src/Folder/')).toEqual(['src/', 'Folder/']);
+    expect(pathSegments('.')).toEqual(['.']);
   });
 
   it('readEntry_WhenTheLineIsAnErrorStopUsageOrNote_ShouldReadItsKind', () => {
