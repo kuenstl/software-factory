@@ -4,6 +4,7 @@ obj/
 .vs/
 .idea/
 TestResults/
+StrykerOutput/
 # Runtime data of a local orchestrator (database, bundles, workspaces, keys)
 App_Data/
 *.db

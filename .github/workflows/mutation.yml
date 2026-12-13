@@ -1,0 +1,44 @@
+# Mutation testing of the factory's own checks (QUAL-013, ADR-9x4h): Stryker.NET on the patch guard,
+# verification and run code of Factory.Core (tests/Factory.Tests/stryker-config.json), with the unit
+# tests. Too slow for every pull request, so it runs weekly and by hand. The break threshold only goes up.
+name: Mutation testing
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stryker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Some tests create git commits in temporary repositories.
+      - name: Git identity for test repositories
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@localhost"
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: Mutation testing (QUAL-013)
+        working-directory: tests/Factory.Tests
+        run: dotnet stryker --output ../../StrykerOutput
+
+      - name: Mutation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: StrykerOutput/reports/
+          retention-days: 14

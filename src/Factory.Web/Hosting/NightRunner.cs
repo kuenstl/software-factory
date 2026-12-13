@@ -278,7 +278,7 @@ public sealed class NightRunner(
 
     tracker.Phase(RunProgress.Phases.Verify);
     var verification = await verifier.VerifyAsync(
-      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, suite, Fresh("verify", run.Id), runType.VerifyFailToPass, runType.VerifyPassToPass), ct);
+      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, suite, Fresh("verify", run.Id), runType.VerifyFailToPass, runType.VerifyPassToPass, runType.Mutation), ct);
     result.Verified = verification.PatchApplied;
     result.TestsPassed = verification.Tests.Passed;
     result.TestsFailed = verification.Tests.Failed;
@@ -291,6 +291,11 @@ public sealed class NightRunner(
     result.ScenariosTotal = verification.Scenarios.Count;
     result.ScenariosPassed = verification.ScenariosPassed;
     result.ScenarioFailures = verification.Scenarios.Where(s => !s.Passed).Select(s => $"{s.Feature}: {s.Scenario}: {s.Message}").ToList();
+    if (runType.Mutation is { } mutation)
+    {
+      Record(result, verification.Mutation, mutation);
+    }
+
     if (runType.VerifyFailToPass)
     {
       result.ScenariosReproducing = verification.Reproducing.Count;
@@ -591,6 +596,31 @@ public sealed class NightRunner(
     }
   }
 
+  /// <summary>
+  /// Stores what mutation testing found (REQ-bgg8 AC5) and flags a score below the run type's threshold (AC6). The flag
+  /// never changes the run's status: a weak score is for the reviewer to judge (ADR-9x4h).
+  /// </summary>
+  internal static void Record(RunResult result, MutationResult mutation, MutationSettings settings)
+  {
+    result.MutationSummary = mutation.Summary;
+    if (!mutation.Ran)
+    {
+      return;
+    }
+
+    result.MutantsKilled = mutation.Detected;
+    result.MutantsCounted = mutation.Counted;
+    if (settings.Threshold is { } threshold && mutation.Score is { } score && score < threshold)
+    {
+      result.MutationFlag = $"Mutation score {MutationResult.Percent(score)}% is below the run type's threshold of {threshold}%";
+    }
+  }
+
+  /// <summary>"10 of 12 mutants killed (83%)", or the reason it did not run; <c>null</c> for a run type without mutation testing.</summary>
+  public static string? MutationLine(RunResult result) => result.MutantsCounted is { } counted
+    ? MutationResult.Describe(result.MutantsKilled ?? 0, counted)
+    : result.MutationSummary.Length > 0 ? result.MutationSummary : null;
+
   /// <summary>The pull request description (REQ-005 AC6).</summary>
   /// <summary>The run report's model line when no model was named: the agent's runtime chose it (REQ-005 AC10).</summary>
   public const string RuntimeDefaultModel = "chosen by the agent's runtime (no model was named)";
@@ -614,6 +644,16 @@ public sealed class NightRunner(
       text.AppendLine(result.BaseTestsPassed is { } passed
         ? $"- Pass-to-pass: {kept} hidden scenarios and {passed} tests passed on {result.BaseCommit} and pass with the patch"
         : $"- Pass-to-pass: {kept} hidden scenarios passed on {result.BaseCommit} and pass with the patch; the patch changes no test file");
+    }
+
+    if (MutationLine(result) is { } mutationLine)
+    {
+      text.AppendLine(CultureInfo.InvariantCulture, $"- Mutation testing: {mutationLine}");
+    }
+
+    if (result.MutationFlag is { } flag)
+    {
+      text.AppendLine(CultureInfo.InvariantCulture, $"- Mutation flag: {flag}");
     }
 
     if (acceptance is { Files.Count: > 0 })

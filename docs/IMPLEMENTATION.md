@@ -130,7 +130,7 @@ Rejections appear in the morning report with the reason.
 
 ### Verification
 
-After a run, the orchestrator applies the patch to a clean checkout, runs the test command, and runs the hidden scenarios for that ticket. It stores a scenario score per run (passed / total). Mutation testing on changed code is a later extension point: define the interface and a no-op implementation, nothing more.
+After a run, the orchestrator applies the patch to a clean checkout, runs the test command, and runs the hidden scenarios for that ticket. It stores a scenario score per run (passed / total). Mutation testing on changed code started as an extension point with a no-op implementation; REQ-bgg8 and ADR-9x4h run Stryker.NET through it.
 
 ### Risk-based review
 
@@ -183,7 +183,7 @@ Each milestone ends with green tests and a commit.
 
 ## Out of scope
 
-Auto-merge, hosting on a server or VM, running agents on TeamCity build agents, multi-user access over the network, GitHub-hosted repositories, multi-tenant use, a plugin system, mutation testing beyond the interface, digital twins of external systems beyond the fakes.
+Auto-merge, hosting on a server or VM, running agents on TeamCity build agents, multi-user access over the network, GitHub-hosted repositories, multi-tenant use, a plugin system, digital twins of external systems beyond the fakes.
 
 ## When you are unsure
 

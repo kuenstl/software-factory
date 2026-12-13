@@ -129,6 +129,8 @@ These are not checked in; NuGet and npm download them. Versions are pinned in
 | DocumentFormat.OpenXml, DocumentFormat.OpenXml.Framework | Text of Word context files (REQ-037, ADR-0046) | MIT |
 | Reqnroll.xUnit | Acceptance tests; the demo repository's steps for hidden scenarios (ADR-0085) | BSD-3-Clause |
 | coverlet.collector | Coverage gate | MIT |
+| FsCheck.Xunit, FsCheck, FSharp.Core | Property tests; the demo repository's property tests (REQ-bgg8) | BSD-3-Clause; FSharp.Core MIT |
+| dotnet-stryker (.NET tool, `dotnet-tools.json`) | Mutation testing of the factory's checks and of the demo repository's runs (dev only, REQ-bgg8) | Apache-2.0 |
 | YamlDotNet | Factory configuration | MIT |
 | Microsoft.Copilot.SDK | Copilot executor | MIT |
 | Microsoft.AspNetCore.Authentication.Negotiate, Microsoft.Extensions.Hosting.WindowsServices | Server hosting (REQ-018) | MIT |

@@ -376,6 +376,9 @@ public sealed record StationSpanDto(Station Station, string Wait, string Work, s
 /// <param name="TokenBudget">The run type's token limit as <c>factory/</c> sets it now; <c>null</c> without one.</param>
 /// <param name="UnplannedFiles">Files the patch changed that the approved plan does not list (REQ-006 AC8).</param>
 /// <param name="ChangedLines">The diff size: lines the patch adds and removes (REQ-035 AC6); <c>null</c> without a result.</param>
+/// <param name="MutantsKilled">Mutants of the changed code the tests killed (REQ-bgg8 AC5); <c>null</c> when mutation testing did not run.</param>
+/// <param name="MutantsCounted">Mutants that count for the score; <c>null</c> when mutation testing did not run.</param>
+/// <param name="MutationFlag">Why the mutation score flags the run (REQ-bgg8 AC6); <c>null</c> when it does not.</param>
 public sealed record ReportRowDto(
   RunDto Run,
   string? FailureCategory,
@@ -394,7 +397,10 @@ public sealed record ReportRowDto(
   string? Duration,
   int? TokenBudget,
   IReadOnlyList<string> UnplannedFiles,
-  int? ChangedLines)
+  int? ChangedLines,
+  int? MutantsKilled = null,
+  int? MutantsCounted = null,
+  string? MutationFlag = null)
 {
   public static ReportRowDto From(ReportRow row) => new(
     RunDto.From(row.Run),
@@ -408,7 +414,10 @@ public sealed record ReportRowDto(
     row.Result is { } result ? StationTimes.Format(result.Duration) : null,
     row.TokenBudget,
     row.Result?.UnplannedFiles ?? [],
-    row.ChangedLines);
+    row.ChangedLines,
+    row.Result?.MutantsKilled,
+    row.Result?.MutantsCounted,
+    row.Result?.MutationFlag);
 }
 
 /// <summary>One run: its row of the Implementation page and what it did and why it stopped (REQ-006 AC9).</summary>
@@ -417,6 +426,8 @@ public sealed record ReportRowDto(
 /// <param name="TestOutput">The end of the test command's output; the verification's when it ran.</param>
 /// <param name="Trajectory">The last lines of the agent's trajectory (JSON lines), as text.</param>
 /// <param name="TrajectoryLines">How many lines the stored trajectory holds.</param>
+/// <param name="Mutation">Mutation testing in words (REQ-bgg8 AC5): "10 of 12 mutants killed (83%)" or "not run: …"; <c>null</c> for a run type without it.</param>
+/// <param name="Survivors">The surviving mutants by file, line and mutator; empty when none survived or it did not run.</param>
 /// <param name="Progress">While the run runs: what it is doing now (REQ-006 AC11); <c>null</c> once it ended, while it is planned, or when this backend does not follow it.</param>
 public sealed record RunDetailDto(
   ReportRowDto Row,
@@ -431,7 +442,9 @@ public sealed record RunDetailDto(
   string BaseCommit,
   IReadOnlyList<string> Trajectory,
   int TrajectoryLines,
-  RunProgressDto? Progress)
+  RunProgressDto? Progress,
+  string? Mutation,
+  IReadOnlyList<string> Survivors)
 {
   public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory, RunProgressState? progress = null)
   {
@@ -449,7 +462,9 @@ public sealed record RunDetailDto(
       result?.BaseCommit ?? "",
       trajectory.Lines,
       trajectory.Total,
-      result is null && progress is not null ? RunProgressDto.From(progress) : null);
+      result is null && progress is not null ? RunProgressDto.From(progress) : null,
+      result is null ? null : NightRunner.MutationLine(result),
+      result is { MutantsCounted: not null, MutationSummary.Length: > 0 } ? result.MutationSummary.Split('\n') : []);
   }
 }
 
