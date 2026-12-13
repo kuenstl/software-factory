@@ -137,7 +137,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var defaults = Budget(file.DefaultRunBudget, null, "defaultRunBudget", BudgetsFile, problems);
     return problems.Count > count || defaults is null
       ? null
-      : new BudgetsConfig(new NightWindow(start, end, maxRuns!.Value, maxParallel!.Value), defaults);
+      : new BudgetsConfig(new NightWindow(start, end, maxRuns!.Value, maxParallel!.Value, night?.WaitForSharedFiles ?? false), defaults);
   }
 
   private static IReadOnlyDictionary<string, RunTypeConfig>? ReadRunTypes(string directory, RunTypesFile? file, RunBudget? defaults, List<ConfigProblem> problems)
@@ -447,12 +447,19 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var tokens = Positive(entry?.MaxTokens, $"{what}.maxTokens", file, problems, required: false) ?? defaults?.MaxTokens;
     var requests = Positive(entry?.MaxPremiumRequests, $"{what}.maxPremiumRequests", file, problems, required: false) ?? defaults?.MaxPremiumRequests;
     var timeout = Positive(entry?.TimeoutMinutes, $"{what}.timeoutMinutes", file, problems, required: defaults is null);
+    var toolCalls = Positive(entry?.MaxToolCalls, $"{what}.maxToolCalls", file, problems, required: false) ?? defaults?.MaxToolCalls;
+    var repeats = Positive(entry?.RepeatsWithoutChange, $"{what}.repeatsWithoutChange", file, problems, required: false) ?? defaults?.RepeatsWithoutChange;
+    if (repeats is 1)
+    {
+      problems.Add(new ConfigProblem(file, null, $"{what}.repeatsWithoutChange must be at least 2 (is 1): the first call of a command is never a repeat"));
+    }
+
     if (problems.Count > count)
     {
       return null;
     }
 
-    return new RunBudget(tokens, requests, timeout is { } minutes ? TimeSpan.FromMinutes(minutes) : defaults!.Timeout);
+    return new RunBudget(tokens, requests, timeout is { } minutes ? TimeSpan.FromMinutes(minutes) : defaults!.Timeout, toolCalls, repeats);
   }
 
   private static int? Positive(int? value, string what, string file, List<ConfigProblem> problems, bool required)

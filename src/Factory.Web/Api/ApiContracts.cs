@@ -429,6 +429,7 @@ public sealed record ReportRowDto(
 /// <param name="Mutation">Mutation testing in words (REQ-bgg8 AC5): "10 of 12 mutants killed (83%)" or "not run: …"; <c>null</c> for a run type without it.</param>
 /// <param name="Survivors">The surviving mutants by file, line and mutator; empty when none survived or it did not run.</param>
 /// <param name="Progress">While the run runs: what it is doing now (REQ-006 AC11); <c>null</c> once it ended, while it is planned, or when this backend does not follow it.</param>
+/// <param name="Waits">While the run is planned: why it waits for a run that changes the same files (REQ-bzw6 AC6); <c>null</c> otherwise.</param>
 /// <param name="ReportUnread">The run failed, was rejected or cancelled, or is blocked, and nobody marked its report as read (REQ-016 AC7).</param>
 public sealed record RunDetailDto(
   ReportRowDto Row,
@@ -446,9 +447,10 @@ public sealed record RunDetailDto(
   RunProgressDto? Progress,
   string? Mutation,
   IReadOnlyList<string> Survivors,
+  string? Waits = null,
   bool ReportUnread = false)
 {
-  public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory, RunProgressState? progress = null)
+  public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory, RunProgressState? progress = null, string? waits = null)
   {
     var result = row.Result;
     return new(
@@ -467,6 +469,7 @@ public sealed record RunDetailDto(
       result is null && progress is not null ? RunProgressDto.From(progress) : null,
       result is null ? null : NightRunner.MutationLine(result),
       result is { MutantsCounted: not null, MutationSummary.Length: > 0 } ? result.MutationSummary.Split('\n') : [],
+      row.Run.Status == RunStatus.Planned ? waits : null,
       Attention.ReportUnread(row.Run));
   }
 }
@@ -503,6 +506,14 @@ public sealed record BoardEntryDto(int PullRequestId, string Title, string FromB
     entry.Run?.Night,
     ChangeNoteDto.Of(entry),
     entry.FixOffered ? ReviewFixDto.From(entry) : null);
+}
+
+/// <summary>A factory pull request checked against the base branch's head (REQ-s7r2 AC3, AC5).</summary>
+/// <param name="State"><c>UpToDate</c>, <c>BehindClean</c>, <c>BehindConflicts</c> or <c>NotChecked</c>.</param>
+/// <param name="Reason">Why the check could not answer; <c>null</c> otherwise.</param>
+public sealed record MainCheckDto(Factory.Core.Review.MainState State, string MainCommit, int CommitsBehind, IReadOnlyList<string> Conflicts, string? Reason)
+{
+  public static MainCheckDto From(Factory.Core.Review.MainCheck check) => new(check.State, check.MainCommit, check.CommitsBehind, check.Conflicts, check.Reason);
 }
 
 /// <summary>Why the agent changed a file (REQ-4gb8): its own account, untrusted text, shown as text only.</summary>

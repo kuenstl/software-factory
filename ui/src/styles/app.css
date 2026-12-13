@@ -917,6 +917,18 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 .confirm p { margin: 0.5rem 0 1rem; color: var(--muted); }
 .confirm label { display: block; margin-bottom: 0.375rem; font-weight: 600; }
 .confirm textarea { width: 100%; margin-bottom: 1rem; }
+.confirm .dialog-note { margin-top: -0.5rem; font-size: 0.8125rem; }
+/* The one destructive button (ADR-gzq6): only in a dialog that deletes work, never on the page itself. */
+.button.destructive { color: var(--critical); border-color: var(--critical-border); }
+.button.destructive:hover { background: var(--critical-soft); border-color: var(--critical); }
+.button.destructive::after { display: none; }
+
+/* Start over and Discard share the right end of the step row (REQ-002 AC32, AC34). */
+.chat-bar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* While the agent starts over, its activity stands where the conversation was (REQ-002 AC32). */
+.restarting { outline: none; }
+.restarting-heading { font-size: 1rem; font-weight: 600; margin: 0; }
+.restarting-note { margin: -0.5rem 0 0.25rem; color: var(--muted); font-size: 0.875rem; }
 
 /* The refinement beside its context (REQ-037): the conversation and the draft in the wide column,
    the context in a narrow one on the right that stays in view; stacked above the chat on narrow screens. */
@@ -1411,6 +1423,9 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .review { gap: 0.75rem; }
 .review-meta { color: var(--muted); font-size: var(--text-sm); display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 .review-how { font-size: var(--text-sm); }
+/* The pull request against the current main (REQ-s7r2): one line, the alert colour only when it needs attention. */
+.main-check { font-size: var(--text-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0.25rem 0 0; }
+.main-check.attention { color: var(--warning); }
 .muted { color: var(--muted); font-size: var(--text-sm); }
 
 /* The open pull requests, one shown at a time (REQ-026 AC14, ADR-0047): rows divided by hairlines, the chosen one in Green Wash. */

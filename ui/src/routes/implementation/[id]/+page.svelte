@@ -131,7 +131,9 @@
 {:else if !detail.ended}
   <p class="empty" id="not-ended">
     <Icon name="info" /><span>{run.status === 'Planned'
-        ? 'The run has not started: it is waiting for a free slot. This page follows it once it starts.'
+        ? detail.waits
+          ? `The run has not started. ${detail.waits} This page follows it once it starts.`
+          : 'The run has not started: it is waiting for a free slot. This page follows it once it starts.'
         : "The run is running, but this factory has no progress of it: the backend restarted while it ran. This page shows what it did once it ends."}</span>
   </p>
 {:else}

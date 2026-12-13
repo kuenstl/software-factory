@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { APIResponse, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 // The refinement chat as a conversation (REQ-002 AC13-AC15).
@@ -6,6 +6,9 @@ import { expect, test } from './fixtures.ts';
 test.describe.configure({ mode: 'serial' });
 
 const messages = '#messages > li';
+
+/** The refinement view as JSON, which the tests below change on its way to the page. */
+type RefinementViewJson = any;
 
 const write = { 'X-Factory-Request': '1' };
 
@@ -166,6 +169,74 @@ test('StartOver_WhenConfirmed_ShouldBeginAgain', async ({ page }) => {
   await expect(page.locator(messages)).toHaveCount(1);
 });
 
+// REQ-002 AC32 (ADR-gzq6): once confirmed, the old turns leave at once and the agent's work shows until its first question.
+test('StartOver_WhileTheAgentStartsOver_ShouldShowItsActivityInsteadOfTheOldConversation', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  await page.locator('#send-suggestion').click();
+  await expect(page.locator(messages)).toHaveCount(3);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/refinements/*/restart', async (route: Route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.locator('#start-over').click();
+  await page.getByRole('dialog', { name: 'Start over?' }).getByRole('button', { name: 'Start over' }).click();
+
+  await expect(page.locator('#restarting')).toBeVisible();
+  await expect(page.locator('#restarting')).toBeFocused();
+  await expect(page.locator('#restarting #agent-activity [role="status"]')).toBeVisible();
+  await expect(page.locator(messages)).toHaveCount(0);
+  await expect(page.locator('#start-over')).toHaveText('Starting over…');
+  await expect(page.locator('#start-over')).toBeDisabled();
+  await expect(page.locator('#discard')).toBeDisabled();
+  release();
+  await expect(page.locator('#restarting')).toHaveCount(0);
+  await expect(page.locator(messages)).toHaveCount(1);
+  await expect(page.locator('#start-over')).toHaveText('Start over');
+});
+
+// REQ-002 AC32: a refused restart brings the conversation back and says why.
+test('StartOver_WhenRefused_ShouldBringTheConversationBackWithTheReason', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  await page.route('**/api/refinements/*/restart', (route: Route) =>
+    route.fulfill({ status: 409, json: { title: 'Refused', detail: 'An approved refinement is read-only' } })
+  );
+
+  await page.locator('#start-over').click();
+  await page.getByRole('dialog', { name: 'Start over?' }).getByRole('button', { name: 'Start over' }).click();
+
+  await expect(page.locator('#restart-problem')).toContainText('An approved refinement is read-only');
+  await expect(page.locator(messages)).toHaveCount(1);
+});
+
+// REQ-002 AC34 (ADR-gzq6): Discard asks first; cancelling keeps everything.
+test('Discard_WhenCancelled_ShouldKeepTheRefinement', async ({ page }) => {
+  await page.goto('/refinement/ACME-107');
+  await page.locator('#discard').click();
+  const dialog = page.getByRole('dialog', { name: 'Discard this refinement?' });
+  await expect(dialog).toContainText('Nothing is written to Jira');
+  await dialog.getByRole('button', { name: 'Keep it' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(messages)).toHaveCount(1);
+});
+
+// REQ-002 AC34: a new feature given up leaves the Refine page.
+test('Discard_WhenANewFeatureIsDiscarded_ShouldGoToTheRefineListWithoutIt', async ({ page }) => {
+  const started = await (await page.request.post('/api/refinements/new', { headers: write, data: { idea: 'Show the outside temperature.' } })).json();
+  await page.goto(`/refinement/new/${started.id}`);
+
+  await page.locator('#discard').click();
+  const dialog = page.getByRole('dialog', { name: 'Discard this refinement?' });
+  await expect(dialog).toContainText('The new feature, its conversation, its draft and its context are deleted.');
+  await dialog.locator('#confirm-discard').click();
+
+  await expect(page).toHaveURL(/\/refinement$/);
+  await expect(page.locator('#new-features')).toHaveCount(0);
+  expect((await page.request.get(`/api/refinements/new/${started.id}`)).status()).toBe(404);
+});
+
 test('RefinementChat_WhenTheConversationIsShort_ShouldShowTheAnswerBoxAtTheBottomOfTheWindow', async ({ page }) => {
   await page.goto('/refinement/ACME-107');
   await expect(page.locator(messages)).toHaveCount(1);
@@ -299,12 +370,9 @@ test('ScenarioCheck_WhenAStepHasNoBinding_ShouldNameTheStepAndSayWhatToDo', asyn
   await page.goto('/refinement/ACME-107');
   await page.locator('#check-scenarios').click();
   await expect(page.locator('#scenario-check li')).not.toHaveCount(0, { timeout: 120_000 });
-  await page.route('**/api/refinements/ACME-107', async (route) => {
-    const response = await route.fetch();
-    const view = await response.json();
+  await changeTheView(page, (view) => {
     view.refinement.scenarioCheck.outcomes[0] = { ...view.refinement.scenarioCheck.outcomes[0], result: 'unbound', message: 'No binding for the step: Boost is pressed at 18:00' };
     view.refinement.definitionOfReady = view.refinement.definitionOfReady.map((c: { label: string }) => ({ ...c, met: c.label !== 'Every hidden scenario step has a binding' }));
-    await route.fulfill({ response, json: view });
   });
   await page.reload();
   const check = page.locator('#scenario-check');
@@ -327,15 +395,12 @@ test('ScenarioCheck_WhenTheFactoryWroteSteps_ShouldShowThemWithTheSeamAndWriteAg
   expect((await rewrite).ok()).toBe(true);
 
   // Steps for a new phrase, as the step writer gives them, are changed into the page's view.
-  await page.route('**/api/refinements/ACME-107', async (route) => {
-    const response = await route.fetch();
-    const view = await response.json();
+  await changeTheView(page, (view) => {
     view.refinement.acceptanceSteps = {
       ...view.refinement.acceptanceSteps,
       seam: ['void Thermostat.PressBoost(TimeOnly at)'],
       files: [{ fileName: 'tests/Acme.Thermostat.Tests/Steps/Generated/ACME107Steps.cs', content: '[Binding]\npublic sealed class ACME107Steps { }\n' }],
     };
-    await route.fulfill({ response, json: view });
   });
   await page.reload();
   const steps = page.locator('#generated-steps');
@@ -382,3 +447,23 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', a
   await page.locator('#agreed-rules summary').click();
   await expect(page.locator('#agreed-rules')).toContainText('The thermostat shall warn when the window is open');
 });
+
+/**
+ * Changes ACME-107's stored view on its way to the page. A refetch the old page started (a change announced on
+ * the live feed) is aborted by the reload that follows; its response is gone then and it is left alone, since
+ * only the reloaded page's own request needs the changed view.
+ */
+async function changeTheView(page: Page, change: (view: RefinementViewJson) => void) {
+  await page.route('**/api/refinements/ACME-107', async (route) => {
+    let response: APIResponse;
+    let view: RefinementViewJson;
+    try {
+      response = await route.fetch();
+      view = await response.json();
+    } catch {
+      return;
+    }
+    change(view);
+    await route.fulfill({ response, json: view });
+  });
+}

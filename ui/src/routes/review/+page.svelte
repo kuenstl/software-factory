@@ -2,7 +2,7 @@
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { tick } from 'svelte';
-  import { attempt, send } from '#lib/api.ts';
+  import { attempt, get, send } from '#lib/api.ts';
   import CodeBlock from '#lib/components/CodeBlock.svelte';
   import DiffView from '#lib/components/DiffView.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -16,8 +16,9 @@
   import { browserStore, loadLayout, loadMarks, saveLayout, saveMarks, type Layout } from '#lib/review-marks.ts';
   import { chosenPullRequest, pullRequestHref } from '#lib/review-select.ts';
   import { fixOffer } from '#lib/review-fix.ts';
+  import { mainCheckText, type MainCheckText } from '#lib/main-check.ts';
   import { NO_NOTE, noteLabel, notesFor } from '#lib/review-notes.ts';
-  import type { BoardEntry, Finding } from '#lib/types.ts';
+  import type { BoardEntry, Finding, MainCheck } from '#lib/types.ts';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -53,6 +54,24 @@
   const runReview = (pullRequest: number) => write(() => send('POST', `/review/pull-requests/${pullRequest}/review`));
   /** A review fix run for the accepted findings (REQ-nj7d AC2). */
   const fix = (pullRequest: number) => write(() => send('POST', `/review/pull-requests/${pullRequest}/fix`));
+
+  // ---- Against the current main (REQ-s7r2 AC1): checked when a pull request is chosen ----
+
+  let main = $state<{ pullRequest: number; text: MainCheckText | null } | null>(null);
+  $effect(() => {
+    const pullRequest = chosenId;
+    if (pullRequest === null) return;
+    main = { pullRequest, text: null };
+    get<MainCheck>(`/review/pull-requests/${pullRequest}/main`).then(
+      (check) => {
+        if (main?.pullRequest === pullRequest) main = { pullRequest, text: mainCheckText(check) };
+      },
+      (error: unknown) => {
+        if (main?.pullRequest === pullRequest)
+          main = { pullRequest, text: { text: `Not checked against main: ${error instanceof Error ? error.message : 'the check failed'}.`, attention: true, conflicts: [] } };
+      }
+    );
+  });
 
   // ---- Kept in the browser (REQ-026 AC2, AC6) ----
 
@@ -397,6 +416,18 @@
         {/if}
       {/if}
     </p>
+
+    {#if main?.pullRequest === id}
+      <p class="main-check" class:attention={main.text?.attention} aria-live="polite">
+        {#if main.text === null}
+          <span class="muted">Checking against main…</span>
+        {:else}
+          {#if main.text.attention}<Icon name="alert" />{/if}
+          <span>{main.text.text}</span>
+          {#each main.text.conflicts as path (path)}<span class="mono">{path}</span>{/each}
+        {/if}
+      </p>
+    {/if}
 
     <div class="review-tools">
       <div class="actions">

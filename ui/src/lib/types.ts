@@ -226,6 +226,8 @@ export interface RunDetail {
   mutation: string | null;
   /** The surviving mutants by file, line and mutator. */
   survivors: string[];
+  /** While the run is planned: why it waits for a run that changes the same files (REQ-bzw6 AC6); null otherwise. */
+  waits?: string | null;
 }
 
 /** What a running run is doing (REQ-006 AC11, ADR-0084). */
@@ -716,6 +718,16 @@ export interface BoardEntry {
   changeNotes?: ChangeNote[] | null;
   /** The review fix of the pull request (REQ-nj7d); null when the configuration offers none. */
   fix?: ReviewFix | null;
+}
+
+/** A factory pull request checked against the base branch's head (REQ-s7r2 AC3). */
+export interface MainCheck {
+  state: 'UpToDate' | 'BehindClean' | 'BehindConflicts' | 'NotChecked';
+  mainCommit: string;
+  commitsBehind: number;
+  conflicts: string[];
+  /** Why the check could not answer; null otherwise. */
+  reason: string | null;
 }
 
 /** Why the agent changed one file (REQ-4gb8 AC3). */

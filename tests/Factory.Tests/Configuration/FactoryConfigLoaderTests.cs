@@ -47,6 +47,33 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   }
 
   [Fact]
+  public async Task LoadAsync_WhenWaitForSharedFilesIsTrue_ShouldTurnTheFileLanesOn()
+  {
+    Assert.False((await _copy.LoadAsync()).RequireValid().Budgets.Night.WaitForSharedFiles);
+    _copy.Replace("budgets.yaml", "waitForSharedFiles: false", "waitForSharedFiles: true");
+
+    Assert.True((await _copy.LoadAsync()).RequireValid().Budgets.Night.WaitForSharedFiles);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenARunTypeSetsNoToolCallLimits_ShouldTakeThemFromTheDefaults()
+  {
+    var budget = (await _copy.LoadAsync()).RequireValid().RunType("implement-ticket").Budget;
+
+    Assert.Equal((400, 3), (budget.MaxToolCalls, budget.RepeatsWithoutChange));
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenRepeatsWithoutChangeIsOne_ShouldReportAProblem()
+  {
+    _copy.Replace("budgets.yaml", "repeatsWithoutChange: 3", "repeatsWithoutChange: 1");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Contains("defaultRunBudget.repeatsWithoutChange must be at least 2", problem.Message);
+  }
+
+  [Fact]
   public async Task LoadAsync_WhenValid_ShouldRecordTheConfigurationVersion()
   {
     Assert.Equal(FixedVersion.Commit, (await _copy.LoadAsync()).RequireValid().Version);
