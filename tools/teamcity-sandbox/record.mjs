@@ -82,7 +82,9 @@ git("branch", branch);
 run("git", ["clone", "-q", "--bare", join(work, "src"), join(work, "repo.git")]);
 // TeamCity refuses file:// URLs ("Local file URLs are forbidden for security reasons", 2026.2.3), so git
 // daemon serves the repository read-only on the loopback interface while the script runs.
-const daemon = spawn("git", ["daemon", "--reuseaddr", "--export-all", `--base-path=${work}`, "--listen=127.0.0.1", "--port=9419", work], { env: { PATH, HOME: process.env.HOME }, stdio: "ignore" });
+// git found in the fixed directories, by its absolute path.
+const gitBinary = PATH.split(":").map((dir) => join(dir, "git")).find((file) => existsSync(file)) ?? "/usr/bin/git";
+const daemon = spawn(gitBinary, ["daemon", "--reuseaddr", "--export-all", `--base-path=${work}`, "--listen=127.0.0.1", "--port=9419", work], { env: { PATH, HOME: process.env.HOME }, stdio: "ignore" });
 process.on("exit", () => daemon.kill());
 await until("git daemon", async () => { try { run("git", ["ls-remote", "git://127.0.0.1:9419/repo.git"], { stdio: "ignore" }); return true; } catch { return false; } }, 30);
 
