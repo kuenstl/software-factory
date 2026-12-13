@@ -835,6 +835,27 @@ namespace Factory.Persistence.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("RefinementId");
 
+                            b1.OwnsOne("Factory.Core.Domain.FirstCodeRead", "FirstRead", b2 =>
+                                {
+                                    b2.Property<int>("RefinementAnswersRefinementId");
+
+                                    b2.PrimitiveCollection<string>("Changes")
+                                        .IsRequired();
+
+                                    b2.PrimitiveCollection<string>("Existing")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Key")
+                                        .IsRequired();
+
+                                    b2.HasKey("RefinementAnswersRefinementId");
+
+                                    b2.ToTable("Refinements");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("RefinementAnswersRefinementId");
+                                });
+
                             b1.OwnsMany("Factory.Core.Domain.Clarification", "Clarifications", b2 =>
                                 {
                                     b2.Property<int>("RefinementAnswersRefinementId");
@@ -977,6 +998,8 @@ namespace Factory.Persistence.Migrations
                                 });
 
                             b1.Navigation("Clarifications");
+
+                            b1.Navigation("FirstRead");
 
                             b1.Navigation("Round");
 

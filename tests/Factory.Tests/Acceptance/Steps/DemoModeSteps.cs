@@ -29,6 +29,12 @@ public sealed class DemoModeSteps(DemoContext demo)
   [Given("the factory runs in demo mode")]
   public void GivenTheFactoryRunsInDemoMode() => demo.App = new DemoApp();
 
+  [Given("the factory runs in demo mode with an agent that counts its reads of the code")]
+  public void GivenDemoModeWithACountingAgent() => demo.App = new DemoApp
+  {
+    ExtraServices = services => services.AddSingleton<Core.Refinement.IRefinementAgent>(new CountingRefinementAgent()),
+  };
+
   [Given("the factory runs in demo mode with the real check against today's code")]
   public void GivenDemoModeWithTheRealCheck() => demo.App = new DemoApp { RealScenarioCheck = true };
 

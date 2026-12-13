@@ -432,7 +432,8 @@ public static partial class RefinementConversation
 
     refinement.State = RefinementState.Grilling;
     refinement.Step = RefinementStep.Idea;
-    refinement.Answers = new RefinementAnswers();
+    // The first read of the code stays: starting over may take it again (REQ-002 AC33, ADR-gzq6).
+    refinement.Answers = new RefinementAnswers { FirstRead = refinement.Answers.FirstRead };
     refinement.Messages = [];
     refinement.Suggestion = "";
     refinement.Spec = "";

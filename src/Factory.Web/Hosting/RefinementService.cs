@@ -480,7 +480,7 @@ public sealed class RefinementService(
       throw new RefinementRefusedException("Only a draft can be sent back.");
     }
 
-    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0))
+    if (WroteToTracker(refinement))
     {
       throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
     }
@@ -621,13 +621,43 @@ public sealed class RefinementService(
     {
       // The name comes from the idea, which starts over too (REQ-037 AC14).
       refinement.FeatureSummary = "";
+      ticket = TicketOf(refinement);
     }
 
-    await ResearchAsync(refinement, ticket, ct);
+    // REQ-002 AC33, ADR-gzq6: the first read is taken again while nothing it read has changed.
+    if (!await ReuseFirstReadAsync(refinement, ticket, ct))
+    {
+      await ResearchAsync(refinement, ticket, ct);
+    }
+
     RefinementConversation.Ask(refinement, await AskAsync(refinement, ticket, ct), time.GetUtcNow());
     await db.SaveChangesAsync(ct);
     await audit.RecordAsync(user, "refinement.restart", Subject(refinement), $"refinement {refinement.Id}", ct);
     return refinement;
+  }
+
+  /// <summary>
+  /// Deletes a refinement that is not approved and that no approval wrote to the tracker yet (REQ-002 AC34,
+  /// ADR-gzq6): a ticket goes back to not refined, a new feature is gone. Nothing is written to the tracker.
+  /// </summary>
+  public async Task DiscardAsync(int id, string user, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var refinement = await RequireAsync(db, id, ct);
+    if (refinement.State == RefinementState.Approved)
+    {
+      throw new RefinementRefusedException("An approved refinement is read-only; it cannot be discarded.");
+    }
+
+    if (WroteToTracker(refinement))
+    {
+      throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
+    }
+
+    db.Refinements.Remove(refinement);
+    await db.SaveChangesAsync(ct);
+    var detail = refinement.NewFeature ? $"refinement {refinement.Id}: {refinement.FeatureLabel}" : $"refinement {refinement.Id}";
+    await audit.RecordAsync(user, "refinement.discard", Subject(refinement), detail, ct);
   }
 
   /// <summary>Saves the user's edits to the draft (REQ-002 AC9), and a new feature's name (REQ-037 AC14).</summary>
@@ -858,12 +888,17 @@ public sealed class RefinementService(
     {
       activities?.Step("Reading the code");
       var prompt = new RefinementPrompt(ticket, refinement.Step, answers, null, await ReadInstructionsAsync(ct), refinement.Context, Activity: activities?.Details);
-      await mirror.RefreshAsync(options.Value.BaseBranch, ct);
+      var head = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
       var research = await agent.ResearchAsync(prompt, ct);
       answers.Existing = Clean(research.Existing);
       answers.Changes = Clean(research.Changes);
       answers.ResearchFailed = false;
       answers.ResearchedAt = refinement.Step;
+      if (refinement.Step == RefinementStep.Idea)
+      {
+        // Kept for starting over (REQ-002 AC33, ADR-gzq6).
+        answers.FirstRead = new FirstCodeRead { Key = FirstReadKey(head.Commit, ticket, refinement.Context), Existing = [.. answers.Existing], Changes = [.. answers.Changes] };
+      }
     }
     catch (Exception e) when (!ct.IsCancellationRequested)
     {
@@ -871,6 +906,51 @@ public sealed class RefinementService(
       logger.LogWarning(e, "The refinement agent could not read the code for refinement {Id}", refinement.Id);
       answers.ResearchFailed = true;
     }
+  }
+
+  /// <summary>
+  /// Takes the kept first read when the base branch's head, the ticket and the context are as they were
+  /// (REQ-002 AC33, ADR-gzq6). Whether it was taken; a failing mirror leaves it to a new read.
+  /// </summary>
+  private async Task<bool> ReuseFirstReadAsync(Refinement refinement, Ticket ticket, CancellationToken ct)
+  {
+    if (refinement.Answers.FirstRead is not { } kept)
+    {
+      return false;
+    }
+
+    try
+    {
+      activities?.Step("Checking whether the code changed");
+      var head = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
+      if (kept.Key != FirstReadKey(head.Commit, ticket, refinement.Context))
+      {
+        return false;
+      }
+    }
+    catch (Exception e) when (!ct.IsCancellationRequested)
+    {
+      logger.LogWarning(e, "The mirror could not be refreshed before starting refinement {Id} over", refinement.Id);
+      return false;
+    }
+
+    var answers = refinement.Answers;
+    answers.Existing = [.. kept.Existing];
+    answers.Changes = [.. kept.Changes];
+    answers.ResearchFailed = false;
+    answers.ResearchedAt = RefinementStep.Idea;
+    return true;
+  }
+
+  /// <summary>What the first read depends on (ADR-gzq6): the base branch's head, the ticket's text and the context.</summary>
+  internal static string FirstReadKey(string commit, Ticket ticket, IEnumerable<ContextItem> context)
+  {
+    var parts = new List<string> { commit, ticket.Summary, ticket.Description };
+    parts.AddRange(ticket.AcceptanceCriteria);
+    parts.AddRange(context.SelectMany(c => new[] { c.Kind.ToString(), c.Reference, c.Content }));
+    // Each part with its length, so that no two different lists give the same text.
+    var text = string.Concat(parts.Select(p => $"{p.Length}:{p}"));
+    return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
   }
 
   /// <summary>At most this many lines per list of the code research (ADR-0073): a rough guide, not a plan.</summary>
@@ -920,6 +1000,10 @@ public sealed class RefinementService(
 
   private static async Task<Ticket> TicketOfAsync(FactoryDbContext db, Refinement refinement, CancellationToken ct) =>
     refinement.NewFeature && refinement.TicketKey.Length == 0 ? TicketOf(refinement) : await RequireTicketAsync(db, refinement.TicketKey, ct);
+
+  /// <summary>Whether an approval already wrote to the tracker: the spec comment, a sub-task or a new feature's issue.</summary>
+  private static bool WroteToTracker(Refinement refinement) =>
+    refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0);
 
   /// <summary>What the audit log names: the ticket key, or the new feature.</summary>
   private static string Subject(Refinement refinement) =>
