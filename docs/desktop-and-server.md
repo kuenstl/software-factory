@@ -108,7 +108,10 @@ cd src-tauri && cargo test
 
 The installers are in `desktop/src-tauri/target/release/bundle/`: `nsis/*-setup.exe` on
 Windows (per user, no admin rights), `deb/*.deb` and `appimage/*.AppImage` on Ubuntu. CI
-builds them on both systems (job `desktop`).
+builds them on both systems (job `desktop`). On Windows it then installs the installer silently,
+runs the installed backend and app, and uninstalls it again (`scripts/smoke-windows.ps1`); on a
+Windows PC without the app installed, the same check is
+`pwsh desktop/scripts/smoke-windows.ps1 -Installer <the setup.exe>`.
 
 | | Windows | Ubuntu |
 | --- | --- | --- |
