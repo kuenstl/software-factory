@@ -46,4 +46,8 @@ public sealed record RunManifest(
   int? FixesPullRequest = null);
 
 /// <summary>Limits for one run. <c>null</c> means "no limit of this kind".</summary>
-public sealed record RunBudget(int? MaxTokens, int? MaxPremiumRequests, TimeSpan Timeout);
+/// <param name="MaxToolCalls">The most tool calls the agent may ask for; the next one stops the run (REQ-9p94 AC1).</param>
+/// <param name="RepeatsWithoutChange">
+/// The run stops when the agent asks for the same command this many times with no file written in between (REQ-9p94 AC2).
+/// </param>
+public sealed record RunBudget(int? MaxTokens, int? MaxPremiumRequests, TimeSpan Timeout, int? MaxToolCalls = null, int? RepeatsWithoutChange = null);

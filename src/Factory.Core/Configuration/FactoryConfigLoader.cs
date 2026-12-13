@@ -433,12 +433,19 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var tokens = Positive(entry?.MaxTokens, $"{what}.maxTokens", file, problems, required: false) ?? defaults?.MaxTokens;
     var requests = Positive(entry?.MaxPremiumRequests, $"{what}.maxPremiumRequests", file, problems, required: false) ?? defaults?.MaxPremiumRequests;
     var timeout = Positive(entry?.TimeoutMinutes, $"{what}.timeoutMinutes", file, problems, required: defaults is null);
+    var toolCalls = Positive(entry?.MaxToolCalls, $"{what}.maxToolCalls", file, problems, required: false) ?? defaults?.MaxToolCalls;
+    var repeats = Positive(entry?.RepeatsWithoutChange, $"{what}.repeatsWithoutChange", file, problems, required: false) ?? defaults?.RepeatsWithoutChange;
+    if (repeats is 1)
+    {
+      problems.Add(new ConfigProblem(file, null, $"{what}.repeatsWithoutChange must be at least 2 (is 1): the first call of a command is never a repeat"));
+    }
+
     if (problems.Count > count)
     {
       return null;
     }
 
-    return new RunBudget(tokens, requests, timeout is { } minutes ? TimeSpan.FromMinutes(minutes) : defaults!.Timeout);
+    return new RunBudget(tokens, requests, timeout is { } minutes ? TimeSpan.FromMinutes(minutes) : defaults!.Timeout, toolCalls, repeats);
   }
 
   private static int? Positive(int? value, string what, string file, List<ConfigProblem> problems, bool required)

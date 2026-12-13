@@ -22,6 +22,8 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
   private IReadOnlyList<string>? _cliArguments;
   private ExecutionResult? _result;
   private TimeSpan? _timeout;
+  private int? _maxToolCalls;
+  private int? _repeatsWithoutChange;
   private bool _quickTests;
   private string? _testCommand;
   private string? _secretVariable;
@@ -103,6 +105,46 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
       }
     });
   }
+
+  // REQ-9p94: the agent keeps asking until the executor stops it.
+  [Given("an agent that runs {string} again and again without changing a file")]
+  public void GivenAnAgentThatRepeatsACommand(string command) => _agent = new ScriptedAgent(async (_, h, ct) =>
+  {
+    for (var i = 0; i < 20 && !ct.IsCancellationRequested; i++)
+    {
+      h.Decide(new ToolRequest(ToolKind.Read, "read", Path: "README.md"));
+      h.Decide(new ToolRequest(ToolKind.Shell, "shell", command));
+    }
+
+    await Task.Delay(Timeout.Infinite, ct);
+  });
+
+  [Given("an agent that reads files again and again")]
+  public void GivenAnAgentThatKeepsReading() => _agent = new ScriptedAgent(async (_, h, ct) =>
+  {
+    for (var i = 0; i < 50 && !ct.IsCancellationRequested; i++)
+    {
+      h.Decide(new ToolRequest(ToolKind.Read, "read", Path: "README.md"));
+    }
+
+    await Task.Delay(Timeout.Infinite, ct);
+  });
+
+  [Given("at most {int} repeats without a change")]
+  public void GivenRepeatsWithoutChange(int repeats) => _repeatsWithoutChange = repeats;
+
+  [Given("a budget of {int} tool calls")]
+  public void GivenABudgetOfToolCalls(int calls) => _maxToolCalls = calls;
+
+  [Then("{string} was allowed {int} times")]
+  public void ThenTheCommandWasAllowed(string command, int times) =>
+    Assert.Equal(times, _agent!.Decisions.Count(d => d.Decision.Allowed && d.Request.Command == command));
+
+  [Then("{int} tool calls were allowed")]
+  public void ThenToolCallsWereAllowed(int calls) => Assert.Equal(calls, _agent!.Decisions.Count(d => d.Decision.Allowed));
+
+  [Then("the report's summary contains {string}")]
+  public void ThenTheSummaryContains(string text) => Assert.Contains(text, _result!.Report.Summary);
 
   [Given("an agent that never finishes")]
   public void GivenAnAgentThatNeverFinishes() => _agent = new ScriptedAgent((_, _, ct) => Task.Delay(Timeout.Infinite, ct));
@@ -264,7 +306,11 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
     var manifest = bundle.Manifest with
     {
       TestCommand = _testCommand ?? (_quickTests ? "git --version" : bundle.Manifest.TestCommand),
-      Budget = _timeout is { } timeout ? bundle.Manifest.Budget with { Timeout = timeout } : bundle.Manifest.Budget,
+      Budget = (_timeout is { } timeout ? bundle.Manifest.Budget with { Timeout = timeout } : bundle.Manifest.Budget) with
+      {
+        MaxToolCalls = _maxToolCalls ?? bundle.Manifest.Budget.MaxToolCalls,
+        RepeatsWithoutChange = _repeatsWithoutChange ?? bundle.Manifest.Budget.RepeatsWithoutChange,
+      },
     };
     _result = await executor.ExecuteAsync(bundle with { Manifest = manifest }, new WorkspaceInfo(_source!.Workspace(), "main", _source.BaseCommit, _source.Path), CancellationToken.None);
   }

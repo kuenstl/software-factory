@@ -9,3 +9,5 @@ defaultRunBudget:          # per run; a run type's budget overrides it field by 
   maxTokens: 400000
   maxPremiumRequests: 20
   timeoutMinutes: 40
+  maxToolCalls: 400        # the next tool call stops the run as BudgetExceeded (REQ-9p94)
+  repeatsWithoutChange: 3  # the same command asked for this often with no file written in between stops the run (REQ-9p94)
