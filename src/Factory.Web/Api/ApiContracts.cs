@@ -430,6 +430,7 @@ public sealed record ReportRowDto(
 /// <param name="Survivors">The surviving mutants by file, line and mutator; empty when none survived or it did not run.</param>
 /// <param name="Progress">While the run runs: what it is doing now (REQ-006 AC11); <c>null</c> once it ended, while it is planned, or when this backend does not follow it.</param>
 /// <param name="Waits">While the run is planned: why it waits for a run that changes the same files (REQ-bzw6 AC6); <c>null</c> otherwise.</param>
+/// <param name="ReportUnread">The run failed, was rejected or cancelled, or is blocked, and nobody marked its report as read (REQ-016 AC7).</param>
 public sealed record RunDetailDto(
   ReportRowDto Row,
   bool Ended,
@@ -446,7 +447,8 @@ public sealed record RunDetailDto(
   RunProgressDto? Progress,
   string? Mutation,
   IReadOnlyList<string> Survivors,
-  string? Waits = null)
+  string? Waits = null,
+  bool ReportUnread = false)
 {
   public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory, RunProgressState? progress = null, string? waits = null)
   {
@@ -467,7 +469,8 @@ public sealed record RunDetailDto(
       result is null && progress is not null ? RunProgressDto.From(progress) : null,
       result is null ? null : NightRunner.MutationLine(result),
       result is { MutantsCounted: not null, MutationSummary.Length: > 0 } ? result.MutationSummary.Split('\n') : [],
-      row.Run.Status == RunStatus.Planned ? waits : null);
+      row.Run.Status == RunStatus.Planned ? waits : null,
+      Attention.ReportUnread(row.Run));
   }
 }
 

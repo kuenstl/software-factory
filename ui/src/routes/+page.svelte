@@ -6,6 +6,7 @@
   import { base } from '#lib/paths.ts';
   import Icon from '#lib/components/Icon.svelte';
   import { refinementName, tally } from '#lib/format.ts';
+  import { inboxGroups, keyWidth } from '#lib/inbox.ts';
   import { hideNotice, noticeHidden } from '#lib/onboarding.ts';
   import { browserStore } from '#lib/review-marks.ts';
   import { pageHref } from '#lib/routes.ts';
@@ -14,6 +15,7 @@
   let { data }: { data: PageData } = $props();
   const items = $derived(data.overview.items);
   const tickets = $derived(data.overview.tickets);
+  const groups = $derived(inboxGroups(items, data.overview.stages));
 
   // After the setup the overview points to the getting-started page until the person hides it (REQ-036 AC4).
   const store = browserStore();
@@ -31,7 +33,7 @@
     <h1>Needs you</h1>
     <span class="tally">{tally(items.length, 'open', 'open')}</span>
   </div>
-  <p class="lead">What waits for a person, in the order of the factory's work: refine, plan, implement (read the runs), review.</p>
+  <p class="lead">What waits for a person, by stage in the order of the factory's work: refine, plan, implement (read the runs), review.</p>
 </header>
 
 {#if showStart}
@@ -45,18 +47,31 @@
 {#if items.length === 0}
   <p class="empty"><Icon name="check" /><span>Nothing needs you right now.</span></p>
 {:else}
-  <ol class="inbox" id="inbox">
-    {#each items as item, i (i)}
-      <li class:config={item.stage === null} data-kind={item.kind}>
-        <span class="stage" title={item.kind === 'RenewToken' ? 'Token' : item.stage === null ? 'Factory configuration' : `Stage ${item.stageNumeral}`}>{item.stageNumeral}</span>
-        <span class="what">
-          <span class="subject">{item.subject}</span>
-          <span class="detail">{item.detail}</span>
-        </span>
-        <a class="button" class:primary={item.kind === 'FixConfiguration'} href={pageHref(item.page, base())}>{item.action}</a>
-      </li>
+  <!-- One group per stage with items, under a header with the stage's chip, name and count (REQ-016 AC8). -->
+  <div class="inbox grouped" id="inbox" style="--key: {keyWidth(items)}ch">
+    {#each groups as group (group.stage)}
+      {@const id = `inbox-${group.stage ?? 'factory'}`}
+      <section class="inbox-group" class:config={group.stage === null} aria-labelledby={id}>
+        <h2 class="inbox-head" {id}>
+          <span class="stage" aria-hidden="true">{group.numeral}</span>
+          <span>{group.name}</span>
+          <span class="count">{group.items.length}</span>
+        </h2>
+        <ol>
+          {#each group.items as item, i (i)}
+            <li class:config={item.stage === null} data-kind={item.kind}>
+              <span class="what">
+                <!-- The column keeps the mono font, so its width in ch matches the keys; a folded row names its count in sans. -->
+                <span class="subject">{#if item.kind === 'ChooseTicket'}<span class="summary">{item.subject}</span>{:else}{item.subject}{/if}</span>
+                <span class="detail">{item.detail}</span>
+              </span>
+              <a class="button" class:primary={item.kind === 'FixConfiguration'} href={pageHref(item.page, base())}>{item.action}</a>
+            </li>
+          {/each}
+        </ol>
+      </section>
     {/each}
-  </ol>
+  </div>
 {/if}
 
 <section aria-labelledby="tickets-heading">

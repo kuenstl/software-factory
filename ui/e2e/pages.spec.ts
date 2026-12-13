@@ -45,8 +45,11 @@ test('Breadcrumb_WhenAPlanIsOpened_ShouldLeadBackToThePlanList', async ({ page }
 });
 
 test('Overview_WhenATicketIsOpened_ShouldGoToItsRefinement', async ({ page }) => {
+  // REQ-016 AC2: the demo's unrefined tickets fold into one item that opens the Refine list.
   await page.goto('/');
-  await page.getByRole('listitem').filter({ hasText: 'ACME-104' }).getByRole('link', { name: 'Refine' }).click();
+  await page.getByRole('listitem').filter({ hasText: 'Not refined yet' }).getByRole('link', { name: 'Choose one' }).click();
+  await expect(page).toHaveURL(/\/refinement$/);
+  await page.getByRole('row').filter({ hasText: 'ACME-104' }).getByRole('link', { name: 'Refine' }).click();
   await expect(page).toHaveURL(/\/refinement\/ACME-104$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Refine ACME-104' })).toBeVisible();
 });

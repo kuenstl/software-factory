@@ -353,6 +353,12 @@ namespace Factory.Persistence.Migrations
                     b.Property<int?>("RefinementId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTimeOffset?>("ReportReadAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReportReadBy")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("RunType")
                         .IsRequired()
                         .HasColumnType("TEXT");

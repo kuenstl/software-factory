@@ -116,6 +116,33 @@ public sealed class RunPlanningService(
   }
 
   /// <summary>
+  /// Marks the report of a failed, rejected, cancelled or blocked run as read, so it no longer waits on the
+  /// overview (REQ-016 AC7). Marking a read report again changes nothing.
+  /// </summary>
+  /// <exception cref="KeyNotFoundException">No run has <paramref name="runId"/>.</exception>
+  /// <exception cref="InvalidOperationException">The run has no report that needs reading.</exception>
+  public async Task MarkReportReadAsync(int runId, string user, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var run = await db.Runs.Include(r => r.Result).SingleOrDefaultAsync(r => r.Id == runId, ct)
+      ?? throw new KeyNotFoundException($"Run {runId} does not exist");
+    if (run.ReportReadAt is not null)
+    {
+      return;
+    }
+
+    if (!Attention.ReportUnread(run))
+    {
+      throw new InvalidOperationException($"Run {runId} is {run.Status}: its report does not wait for a person");
+    }
+
+    run.ReportReadAt = time.GetUtcNow();
+    run.ReportReadBy = user;
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "run.read", $"run {run.Id}", $"marked the report of {run.TicketKey} as read", ct);
+  }
+
+  /// <summary>
   /// Runs a failed or cancelled run again (REQ-003 AC11): a new run of the same ticket, run type, prompt version and
   /// executor, started like any other (the approved plan as it is now, the night's limit, a new bundle).
   /// Refused when the run did not fail and was not cancelled, or while a run of its ticket and run type is planned or running.

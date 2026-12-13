@@ -146,6 +146,12 @@ describe('firstTicketSteps', () => {
     expect(steps.every((s) => s.task.length > 0)).toBe(true);
   });
 
+  it('firstTicketSteps_WhenSeveralTicketsAreFolded_ShouldLinkTheFirstOfThem', () => {
+    const folded = { kind: 'ChooseTicket' as const, stage: 1, stageNumeral: 'I', subject: '8 tickets', detail: '', action: 'Choose one', ticketKey: 'ACME-101', runId: null, page: 'refinement' };
+    const steps = firstTicketSteps({ ...overview, items: [folded] }, stagePage);
+    expect(steps[0].link).toEqual({ page: 'refinement/ACME-101', action: 'Refine ACME-101' });
+  });
+
   it('firstTicketSteps_WhenTheTicketIsFurther_ShouldMakeTheFirstStageWithItemsCurrent', () => {
     const stages = overview.stages.map((s) => ({ ...s, count: s.stage === 3 || s.stage === 4 ? 1 : 0 }));
     const steps = firstTicketSteps({ ...overview, items: [], stages }, stagePage);

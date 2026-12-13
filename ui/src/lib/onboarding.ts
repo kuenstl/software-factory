@@ -147,7 +147,8 @@ export interface FirstTicketStep {
  * links to the refinement list.
  */
 export function firstTicketSteps(overview: Overview, stagePage: (stage: number) => string): FirstTicketStep[] {
-  const first = overview.items.find((i) => i.kind === 'Refine' && i.ticketKey !== null);
+  // A single waiting ticket has its own item; several fold into one that names the first (REQ-016 AC2).
+  const first = overview.items.find((i) => (i.kind === 'Refine' || i.kind === 'ChooseTicket') && i.ticketKey !== null);
   const stages = [...overview.stages].sort((a, b) => a.stage - b.stage);
   const current = stages.find((s) => s.count > 0)?.stage ?? stages[0]?.stage;
   return stages.map((s) => {
@@ -155,7 +156,7 @@ export function firstTicketSteps(overview: Overview, stagePage: (stage: number) 
     const link = !open
       ? null
       : s.stage === 1 && first
-        ? { page: first.page, action: `Refine ${first.ticketKey}` }
+        ? { page: `refinement/${first.ticketKey}`, action: `Refine ${first.ticketKey}` }
         : { page: stagePage(s.stage), action: `Open ${s.name}` };
     return {
       stage: s.stage,

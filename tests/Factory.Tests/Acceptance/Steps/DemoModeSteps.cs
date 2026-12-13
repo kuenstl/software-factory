@@ -20,6 +20,7 @@ namespace Factory.Tests.Acceptance.Steps;
 public sealed class DemoModeSteps(DemoContext demo)
 {
   private OverviewDto? _overview;
+  private AttentionDto? _item;
   private MeDto? _me;
   private IReadOnlyList<AuditEntryDto>? _audit;
   private int _status;
@@ -96,14 +97,21 @@ public sealed class DemoModeSteps(DemoContext demo)
     demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };
   }
 
-  [Then(@"^""Refine"" is listed for (.+) and (ACME-\d+) in stage I$")]
-  public void ThenRefineIsListedFor(string list, string last)
+  [Then(@"^""([^""]+)"" is listed for ([^""]+?) in stage (I|II|III|IV)$")]
+  public void ThenIsListedFor(string action, string subject, string numeral)
   {
-    var subjects = Overview.Items.Where(i => i is { Kind: AttentionKind.Refine, StageNumeral: "I", Action: "Refine" }).Select(i => i.Subject);
-    Assert.Equal(list.Split(", ").Append(last), subjects);
+    _item = Assert.Single(Overview.Items, i => i.Subject == subject && i.StageNumeral == numeral);
+    Assert.Equal(action, _item.Action);
   }
 
-  [Then("the navigation shows {int} items for I Refine")]
+  [Then("its detail is {string}")]
+  public void ThenItsDetailIs(string detail) =>
+    Assert.Equal(detail, (_item ?? throw new InvalidOperationException("Find an item first.")).Detail);
+
+  [Then(@"^nothing is listed in stage (I|II|III|IV)$")]
+  public void ThenNothingIsListedInStage(string numeral) => Assert.DoesNotContain(Overview.Items, i => i.StageNumeral == numeral);
+
+  [Then(@"^the navigation shows (\d+) items? for I Refine$")]
   public void ThenTheNavigationShowsTheCount(int count) =>
     Assert.Equal(count, Overview.Stages.Single(s => (s.Numeral, s.Name) == ("I", "Refine")).Count);
 

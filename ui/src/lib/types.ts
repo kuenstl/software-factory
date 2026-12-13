@@ -3,7 +3,17 @@
 // Names are camelCase, enums are their names. Ticket, PR and repository text is untrusted:
 // show it as text only (QUAL-004).
 
-export type AttentionKind = 'FixConfiguration' | 'RenewToken' | 'Refine' | 'ApproveSpec' | 'PlanRun' | 'ReadReport' | 'DecideFindings';
+export type AttentionKind =
+  | 'FixConfiguration'
+  | 'RenewToken'
+  | 'Refine'
+  | 'ChooseTicket'
+  | 'ApproveSpec'
+  | 'WritePlan'
+  | 'ReviewPlan'
+  | 'PlanRun'
+  | 'ReadReport'
+  | 'DecideFindings';
 export type RefinementState = 'Grilling' | 'Drafted' | 'Approved';
 export type RunStatus = 'Planned' | 'Running' | 'Succeeded' | 'Failed' | 'Rejected' | 'Cancelled';
 
@@ -210,6 +220,8 @@ export interface RunDetail {
   trajectoryLines: number;
   /** While the run runs: what it is doing now (REQ-006 AC11); null once it ended, while planned, or after a restart of the backend. */
   progress: RunProgress | null;
+  /** The run failed, was rejected or cancelled, or is blocked, and nobody marked its report as read (REQ-016 AC7). */
+  reportUnread: boolean;
   /** Mutation testing in words, e.g. "10 of 12 mutants killed (83%)" or "not run: …" (REQ-bgg8 AC5); null for a run type without it. */
   mutation: string | null;
   /** The surviving mutants by file, line and mutator. */

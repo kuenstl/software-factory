@@ -506,6 +506,29 @@ section { display: flex; flex-direction: column; gap: 0.875rem; min-width: 0; }
 .inbox li.config .stage { background: var(--critical); color: var(--surface); }
 .inbox li.config .detail { color: var(--critical); }
 
+/* The overview's inbox, grouped by stage (REQ-016 AC8): the chip moves into the group's header and the rows
+   indent to its name. The key column is as wide as the longest key (--key, set by the page), so no key wraps
+   and every detail starts at the same place. */
+.inbox.grouped ol { list-style: none; margin: 0; padding: 0; }
+.inbox-group + .inbox-group { border-top: 1px solid var(--border); }
+.inbox-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem 0.25rem 1.125rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text);
+}
+.inbox-head .count { margin-left: -0.25rem; }
+.inbox-group.config .inbox-head .stage { background: var(--critical); color: var(--surface); }
+.inbox.grouped li { grid-template-columns: minmax(0, 1fr) auto; padding: 0.625rem 1rem 0.625rem 3.625rem; }
+.inbox.grouped li + li { border-top: 1px solid var(--border); }
+.inbox.grouped .subject { flex: 0 0 var(--key, 6.5rem); white-space: nowrap; }
+.inbox.grouped .subject .summary { font-family: var(--font-sans); font-weight: 600; }
+
 .empty {
   display: flex;
   gap: 0.75rem;
@@ -1345,6 +1368,10 @@ input, textarea { caret-color: var(--accent-text); }
   .inbox .subject, .inbox .detail { flex: none; }
   .inbox .subject { line-height: 1.75rem; }
   .inbox li .button { grid-column: 2; justify-self: start; min-height: 2.5rem; }
+  .inbox.grouped li { grid-template-columns: minmax(0, 1fr); padding: 0.75rem 1rem 0.75rem 3.5rem; }
+  .inbox.grouped li .button { grid-column: 1; }
+  .inbox.grouped .subject { flex: none; line-height: 1.5; }
+  .inbox-head { padding-left: 1rem; }
 
   /* Tables marked "stack" become one block per row: key on the left, the rest beneath each other. */
   .table.stack thead { display: none; }

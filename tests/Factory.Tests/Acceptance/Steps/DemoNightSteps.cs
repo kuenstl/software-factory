@@ -222,6 +222,24 @@ public sealed class DemoNightSteps(DemoContext demo)
     }
   }
 
+  [When("I mark the report of the latest run as read")]
+  public async Task WhenIMarkTheReportAsRead()
+  {
+    var id = (await RunsAsync())[^1].Id;
+    using var client = demo.RequireApp().CreateClient();
+    client.DefaultRequestHeaders.Add(FactoryApi.RequestHeader, "1");
+    var response = await client.PostAsync($"/api/runs/{id}/read", null);
+    Assert.Equal(System.Net.HttpStatusCode.NoContent, response.StatusCode);
+  }
+
+  [Then("the audit log records {string} for the latest run")]
+  public async Task ThenTheAuditLogRecordsForTheLatestRun(string action)
+  {
+    var id = (await RunsAsync())[^1].Id;
+    var entries = await Services.GetRequiredService<IAuditLog>().ListAsync(100);
+    Assert.Contains(entries, e => e.Action == action && e.Target == $"run {id}");
+  }
+
   [Then("the run is rejected because it {string}")]
   public async Task ThenTheRunIsRejected(string reason)
   {

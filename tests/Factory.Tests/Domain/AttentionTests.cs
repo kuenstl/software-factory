@@ -80,16 +80,90 @@ public class AttentionTests
   }
 
   [Theory]
-  [InlineData(RunStatus.Failed, null, "Ended failed")]
-  [InlineData(RunStatus.Rejected, null, "Ended rejected")]
-  [InlineData(RunStatus.Succeeded, ExecutionStatus.Blocked, "Blocked with open questions")]
-  public void Collect_WhenARunNeedsReading_ShouldAskToReadTheReport(RunStatus status, ExecutionStatus? result, string why)
+  [InlineData(RunStatus.Failed, null, "Run 7 failed")]
+  [InlineData(RunStatus.Rejected, null, "Run 7 was rejected by the patch guard")]
+  [InlineData(RunStatus.Cancelled, null, "Run 7 was cancelled")]
+  [InlineData(RunStatus.Succeeded, ExecutionStatus.Blocked, "Run 7 is blocked with open questions")]
+  public void Collect_WhenARunNeedsReading_ShouldAskToReadTheReportUnderItsTicket(RunStatus status, ExecutionStatus? result, string detail)
   {
     var run = new Run { Id = 7, TicketKey = "ACME-101", Status = status, Result = result is null ? null : new RunResult { Status = result.Value } };
 
     var item = Assert.Single(Collect(runs: [run]));
 
-    Assert.Equal((Stage.Implement, "run 7", $"ACME-101 · {why}", 7), (item.Stage!.Value, item.Subject, item.Detail, item.RunId!.Value));
+    Assert.Equal((Stage.Implement, "ACME-101", detail, 7), (item.Stage!.Value, item.Subject, item.Detail, item.RunId!.Value));
+  }
+
+  [Fact]
+  public void Collect_WhenTheReportWasMarkedAsRead_ShouldListNothing()
+  {
+    var run = new Run { Id = 7, TicketKey = "ACME-101", Status = RunStatus.Failed, ReportReadAt = DateTimeOffset.UnixEpoch, ReportReadBy = "dev" };
+
+    Assert.Empty(Collect(runs: [run]));
+  }
+
+  [Theory]
+  [InlineData(RunStatus.Running)]
+  [InlineData(RunStatus.Succeeded)]
+  [InlineData(RunStatus.Failed)]
+  public void Collect_WhenALaterRunOfTheSameTicketAndRunTypeExists_ShouldDropTheEarlierReport(RunStatus later)
+  {
+    var runs = new[]
+    {
+      new Run { Id = 3, TicketKey = "ACME-101", RunType = "implement-ticket", Status = RunStatus.Failed },
+      new Run { Id = 5, TicketKey = "ACME-101", RunType = "implement-ticket", Status = later },
+    };
+
+    var items = Collect(runs: runs);
+
+    Assert.DoesNotContain(items, i => i.RunId == 3);
+  }
+
+  [Fact]
+  public void Collect_WhenTheLaterRunHasAnotherRunType_ShouldKeepTheEarlierReport()
+  {
+    var runs = new[]
+    {
+      new Run { Id = 3, TicketKey = "ACME-101", RunType = "implement-ticket", Status = RunStatus.Failed },
+      new Run { Id = 5, TicketKey = "ACME-101", RunType = "triage", Status = RunStatus.Succeeded },
+    };
+
+    var item = Assert.Single(Collect(runs: runs));
+
+    Assert.Equal(3, item.RunId);
+  }
+
+  [Fact]
+  public void Collect_WhenARunHasNoTicket_ShouldNameTheRun()
+  {
+    var item = Assert.Single(Collect(runs: [new Run { Id = 4, Status = RunStatus.Failed }]));
+
+    Assert.Equal("run 4", item.Subject);
+  }
+
+  [Fact]
+  public void Collect_WhenTwoOrMoreTicketsHaveNoRefinement_ShouldFoldThemIntoOneItem()
+  {
+    var item = Assert.Single(Collect([T("ACME-5"), T("ACME-2"), T("ACME-10"), T("ACME-3"), T("ACME-4")]));
+
+    Assert.Equal(
+      (AttentionKind.ChooseTicket, Stage.Refine, "5 tickets", "Not refined yet: ACME-2, ACME-3, ACME-4 and 2 more", "Choose one", "ACME-2"),
+      (item.Kind, item.Stage!.Value, item.Subject, item.Detail, item.Action, item.TicketKey));
+  }
+
+  [Fact]
+  public void Collect_WhenThreeTicketsHaveNoRefinement_ShouldNameThemAll()
+  {
+    var item = Assert.Single(Collect([T("ACME-1"), T("ACME-2"), T("ACME-3")]));
+
+    Assert.Equal("Not refined yet: ACME-1, ACME-2, ACME-3", item.Detail);
+  }
+
+  [Fact]
+  public void Collect_WhenTheBacklogIsFolded_ShouldListStartedRefinementsBeforeIt()
+  {
+    var items = Collect([T("ACME-1"), T("ACME-2"), T("ACME-3")], [R(1, "ACME-3", RefinementState.Drafted)]);
+
+    Assert.Equal([(AttentionKind.ApproveSpec, "ACME-3"), (AttentionKind.ChooseTicket, "2 tickets")], items.Select(i => (i.Kind, i.Subject)));
   }
 
   [Fact]
@@ -124,15 +198,15 @@ public class AttentionTests
       [R(1, "ACME-2", RefinementState.Approved)],
       [new Run { Id = 3, TicketKey = "ACME-1", Status = RunStatus.Failed }]);
 
-    Assert.Equal(["ACME-9", "ACME-10", "ACME-2", "run 3"], items.Select(i => i.Subject));
+    Assert.Equal(["2 tickets", "ACME-2", "ACME-1"], items.Select(i => i.Subject));
   }
 
   [Fact]
-  public void CountByStage_WhenSomeStagesAreEmpty_ShouldStillListEveryStage()
+  public void CountByStage_WhenSomeStagesAreEmpty_ShouldStillListEveryStageAndCountAFoldedItemOnce()
   {
     var counts = Attention.CountByStage(Collect([T("ACME-1"), T("ACME-2")], problems: 1));
 
-    Assert.Equal([2, 0, 0, 0], counts.OrderBy(c => c.Key).Select(c => c.Value));
+    Assert.Equal([1, 0, 0, 0], counts.OrderBy(c => c.Key).Select(c => c.Value));
   }
 
   [Fact]
