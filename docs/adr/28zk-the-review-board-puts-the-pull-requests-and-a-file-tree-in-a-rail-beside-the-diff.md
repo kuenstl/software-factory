@@ -1,6 +1,6 @@
 # ADR-28zk: The review board puts the pull requests and a file tree in a rail beside the diff
 
-- **Status:** Accepted
+- **Status:** Accepted; the pull request list in the rail superseded by ADR-jy5y
 - **Date:** 2026-12-12
 - **Requirements:** REQ-026, REQ-020
 - **Supersedes:** the list of pull requests "above" the shown pull request in [ADR-0047](0047-review-board-files-viewed-one-pull-request.md)

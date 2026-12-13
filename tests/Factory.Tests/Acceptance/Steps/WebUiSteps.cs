@@ -85,6 +85,10 @@ public sealed class WebUiSteps(DemoContext demo)
     Assert.Empty(expected.Except(UiSource.RouteSections()));
   }
 
+  [Then(@"^ui/src/routes has the page (\S+)$")]
+  public void ThenTheUiHasThePage(string route) =>
+    Assert.True(File.Exists(RepositoryRoot.Combine(["ui", "src", "routes", .. route.Split('/'), "+page.svelte"])), $"ui/src/routes/{route} has no +page.svelte");
+
   [Then("^every page under ui/src/routes is opened by a spec under ui/e2e$")]
   public void ThenEveryPageHasAnEndToEndTest() =>
     Assert.Empty(UiSource.RouteSections().Except(UiSource.EndToEndPages()));
