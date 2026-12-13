@@ -4,10 +4,9 @@ A TeamCity server and one build agent on your machine, to run the TeamCity conne
 server (REQ-015, ADR-92wy). Not part of the product: the scripts are in `tools/teamcity-sandbox/`.
 For setting up the factory's real AI run build configuration, see [teamcity.md](teamcity.md).
 
-**Status:** the server start was tried on 2026-12-13 (TeamCity 2026.2.3 from the Docker image, on
-OpenJDK 17). It stopped at the first-start screens. `record.mjs` and the agent part of
-`start-teamcity.sh` have not run yet, and the TeamCity recordings are still built from the
-documentation. Calls the REST reference does not show are marked UNVERIFIED in `record.mjs`.
+Tried on 2026-12-13: TeamCity 2026.2.3 from the Docker image, on OpenJDK 17, with its agent and
+`record.mjs`; the TeamCity test responses come from that run. The server and agent were started by
+hand as the script does, not by `start-teamcity.sh` end to end.
 
 ## Licence
 
@@ -29,7 +28,9 @@ The scripts look commands up only in the system directories (`/usr/local/sbin`, 
    internal database and logs are in `work/data` and `work/server.log`; delete `work/` to start over.
 3. Open `http://localhost:8111` and go through the first start: confirm the data directory, keep the
    internal database (HSQLDB), accept the licence agreement, and create the administrator
-   `admin`/`admin` (or set `TEAMCITY_USER` and `TEAMCITY_PASSWORD` for the scripts).
+   `admin`/`admin` (or set `TEAMCITY_USER` and `TEAMCITY_PASSWORD` for the scripts). The only
+   checkbox on the licence page is the opt-in to send anonymous usage statistics, ticked by
+   default; untick it if you do not want that. **Accept** accepts the agreement.
 4. The script then downloads the agent from the server (`/update/buildAgent.zip`), sets its server
    URL and name (`sandbox-agent`) and starts it. `record.mjs` authorizes it.
 5. Trust Caddy's local CA as for the [Jira sandbox](jira-sandbox.md) before pointing the factory at
@@ -40,8 +41,11 @@ The scripts look commands up only in the system directories (`/usr/local/sbin`, 
 `node tools/teamcity-sandbox/record.mjs` (TeamCity running, agent connected) creates project
 `SoftwareFactory` with build configuration `SoftwareFactory_AiRun` ("AI run") over a local git
 repository made from `samples/demo-repo` with branches `main` and `factory/ACME-101-1`, and the user
-`svc-software-factory` (password = name, project administrator of SoftwareFactory) with an access
-token, which every recorded call uses. The build step waits for a file, so a running build can be
+`svc-software-factory` (password = name) with an access token, which every recorded call uses. A
+new TeamCity has per-project permissions off, so every user may queue, cancel and read builds and
+TeamCity refuses the project administrator role; where they are on, the script gives that role.
+TeamCity refuses `file://` repositories, so the script serves the repository with `git daemon` on
+`git://127.0.0.1:9419` while it runs. The build step waits for a file, so a running build can be
 recorded, writes `patch.diff` and `reports/run-report.json`, and reports nine passed tests.
 
 It records into `tests/Factory.Tests/Connectors/Recorded/teamcity`: a queued build (agent disabled),

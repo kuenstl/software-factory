@@ -43,7 +43,9 @@ the product and no test or CI job runs them.
 - The Bitbucket recordings are real: the first run found that Bitbucket's raw pull request diff
   names files `src://…` and `dst://…`, not git's `a/…` and `b/…` (REQ-015 AC9), and settled the
   UNVERIFIED description limit (32768) and `createdDate` unit (epoch milliseconds).
-- The TeamCity scripts are unverified until someone runs them past the first-start screens; its
-  recordings stay documentation-built until then.
+- The TeamCity recordings are real too (2026.2.3): an unknown build configuration answers 404, a
+  password parameter's value does not come back, a queued build is read through `builds/id:N`, and
+  artifact listings carry no `fullName`. TeamCity refuses `file://` repositories, so the recorder
+  serves its repository with `git daemon` on the loopback interface.
 - Recording again can change values the tests assert (ids, times, commit ids), as with Jira.
 - The SDK's and JetBrains' licence terms bind whoever runs them.

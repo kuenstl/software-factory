@@ -6,7 +6,7 @@
 // builds as the tests do, with an access token as the factory would, and writes the answers. Only the base
 // URL (-> https://teamcity.example.test) is changed. Settings: TEAMCITY_URL, TEAMCITY_USER, TEAMCITY_PASSWORD
 // (the administrator made in the first-start wizard; default admin/admin).
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,26 +78,35 @@ git("add", "-A");
 git("commit", "-q", "-m", "Acme thermostat");
 git("branch", branch);
 run("git", ["clone", "-q", "--bare", join(work, "src"), join(work, "repo.git")]);
+// TeamCity refuses file:// URLs ("Local file URLs are forbidden for security reasons", 2026.2.3), so git
+// daemon serves the repository read-only on the loopback interface while the script runs.
+const daemon = spawn("git", ["daemon", "--reuseaddr", "--export-all", `--base-path=${work}`, "--listen=127.0.0.1", "--port=9419", work], { env: { ...process.env, PATH }, stdio: "ignore" });
+process.on("exit", () => daemon.kill());
+await until("git daemon", async () => { try { run("git", ["ls-remote", "git://127.0.0.1:9419/repo.git"], { stdio: "ignore" }); return true; } catch { return false; } }, 30);
 
-// The factory's user: project administrator of SoftwareFactory (it queues, cancels and reads builds), with its own token.
-// UNVERIFIED in the docs (manage-users): the role id PROJECT_ADMIN with scope p:<project>, the method of the token call
-// (POST) and the response field "value".
+// The factory's user (it queues, cancels and reads builds), with its own token. The token call (POST, the token in
+// "value") worked on 2026.2.3 though the docs do not show it. UNVERIFIED: the role id PROJECT_ADMIN with scope
+// p:<project>, since that server refused role assignments (per-project permissions off).
 expect(await call(admin, "POST", "/app/rest/users", { username: svc.name, password: svc.password, name: "Software Factory", email: `${svc.name}@example.test` }), `create ${svc.name}`, 200, 400, 409, 500);
 if ((await call(admin, "GET", `/app/rest/projects/id:${projectId}`)).status === 200) {
   expect(await call(admin, "DELETE", `/app/rest/projects/id:${projectId}`), "delete old project", 204, 200);
 }
 expect(await call(admin, "POST", "/app/rest/projects", { parentProject: { locator: "id:_Root" }, name: "Software Factory", id: projectId }), "create project", 200);
-expect(await call(admin, "PUT", `/app/rest/users/username:${svc.name}/roles/PROJECT_ADMIN/p:${projectId}`), "project role", 200);
+// A new TeamCity has per-project permissions off: then it refuses role assignments (400), and every user
+// may queue, cancel and read builds, so the role is only needed where they are on.
+const role = await call(admin, "PUT", `/app/rest/users/username:${svc.name}/roles/PROJECT_ADMIN/p:${projectId}`);
+if (!(role.status === 200 || (role.status === 400 && role.text.includes("per-project permissions are disabled")))) expect(role, "project role", 200);
 const self = { basic: Buffer.from(`${svc.name}:${svc.password}`).toString("base64") };
 await call(self, "DELETE", `/app/rest/users/username:${svc.name}/tokens/record`);
 svc.token = expect(await call(self, "POST", `/app/rest/users/username:${svc.name}/tokens/record`), "create token", 200).value;
 
 // VCS root, build configuration, one command line step, artifact rules.
-// UNVERIFIED in the docs: the property teamcity:branchSpec, the POST to …/steps and …/settings/artifactRules.
+// Not shown in the docs, but they worked on 2026.2.3: the property teamcity:branchSpec, the POST to …/steps and the
+// PUT to …/settings/artifactRules.
 expect(await call(admin, "POST", "/app/rest/vcs-roots", {
   id: `${projectId}_Repo`, name: "thermostat", vcsName: "jetbrains.git", project: { id: projectId },
   properties: { property: [
-    { name: "url", value: `file://${join(work, "repo.git")}` },
+    { name: "url", value: "git://127.0.0.1:9419/repo.git" },
     { name: "branch", value: "refs/heads/main" },
     { name: "teamcity:branchSpec", value: "+:refs/heads/*" },
     { name: "authMethod", value: "ANONYMOUS" },
@@ -147,7 +156,7 @@ recorded.push(`(not written) queue with a password parameter: the value ${echoed
 const withPasswordId = Number(withPassword.json.id);
 expect(await call(svc, "POST", `/app/rest/buildQueue/id:${withPasswordId}`, { comment: "not needed", readdIntoQueue: false }), "cancel", 200);
 
-// An unknown build configuration (UNVERIFIED in docs/api-notes/teamcity.md).
+// An unknown build configuration (404 on 2026.2.3, docs/api-notes/teamcity.md).
 note("queue an unknown build configuration", await call(svc, "POST", "/app/rest/buildQueue", { buildType: { id: "Missing" }, branchName: branch, properties: { property: [] } }));
 
 // A build that runs, then finishes with its artifacts.
@@ -177,4 +186,5 @@ note("buildTypes/id:Missing", await call(svc, "GET", "/app/rest/buildTypes/id:Mi
 
 const server = expect(await call(admin, "GET", "/app/rest/server"), "server", 200);
 console.log(`Recorded from TeamCity ${server.version} into ${out} (builds ${queuedId} queued, ${ran} finished):\n  ${recorded.join("\n  ")}`);
+daemon.kill(); // else the running child keeps Node from exiting
 if (existsSync(work)) rmSync(work, { recursive: true, force: true });

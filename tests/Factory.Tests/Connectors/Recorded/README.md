@@ -27,5 +27,10 @@ access token and writes the answers. Only the base URL (`https://bitbucket.examp
 replaced; the user is the sandbox user `svc-software-factory` with an `example.test` address.
 Commit ids are fixed by the script; times and comment ids are Bitbucket's.
 
-GitHub and TeamCity are still built from documentation; TeamCity has a sandbox and a recorder
-that have not run yet (docs/teamcity-sandbox.md).
+**TeamCity** (`teamcity/`) is recorded from a real TeamCity 2026.2.3:
+`tools/teamcity-sandbox/record.mjs` creates the AI run build configuration in the local sandbox
+(docs/teamcity-sandbox.md), queues, runs, cancels and pauses builds as the tests do with an
+access token and writes the answers. Only the base URL (`https://teamcity.example.test`) is
+replaced. Build ids are TeamCity's (4 queued, 6 finished in this recording).
+
+GitHub is still built from documentation.

@@ -49,8 +49,8 @@ Feature: Real connectors
     And factory/ACME-101-1 still holds the ACME-101 patch
 
   Scenario: Artifacts in folders are found
-    Given TeamCity build 2001 published patch.diff and reports/run-report.json
-    When the factory lists the artifacts of build 2001
+    Given TeamCity build 6 published patch.diff and reports/run-report.json
+    When the factory lists the artifacts of build 6
     Then it gets patch.diff and reports/run-report.json
 
   Scenario: Every REST call carries the token as bearer header and nowhere else

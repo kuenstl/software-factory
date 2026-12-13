@@ -1,11 +1,86 @@
 {
-  "id": 2001,
+  "id": 6,
   "buildTypeId": "SoftwareFactory_AiRun",
-  "number": "17",
+  "number": "1",
   "status": "SUCCESS",
   "state": "finished",
   "branchName": "factory/ACME-101-1",
-  "href": "/app/rest/builds/id:2001",
-  "webUrl": "https://teamcity.example.test/viewLog.html?buildId=2001",
-  "statusText": "Tests passed: 9"
+  "href": "/app/rest/builds/id:6",
+  "webUrl": "https://teamcity.example.test/buildConfiguration/SoftwareFactory_AiRun/6",
+  "statusText": "Tests passed: 9",
+  "buildType": {
+    "id": "SoftwareFactory_AiRun",
+    "name": "AI run",
+    "projectName": "Software Factory",
+    "projectId": "SoftwareFactory",
+    "href": "/app/rest/buildTypes/id:SoftwareFactory_AiRun",
+    "webUrl": "https://teamcity.example.test/buildConfiguration/SoftwareFactory_AiRun?mode=builds"
+  },
+  "queuedDate": "20261213T071310+0000",
+  "startDate": "20261213T071317+0000",
+  "finishDate": "20261213T071329+0000",
+  "triggered": {
+    "type": "user",
+    "date": "20261213T071310+0000",
+    "user": {
+      "username": "svc-software-factory",
+      "name": "Software Factory",
+      "id": 2,
+      "href": "/app/rest/users/id:2"
+    }
+  },
+  "changes": {
+    "href": "/app/rest/changes?locator=build:(id:6)"
+  },
+  "revisions": {
+    "count": 1,
+    "revision": [
+      {
+        "version": "a49a7eafc5ebe479d17f47f8503f1f38c9284d47",
+        "vcsBranchName": "refs/heads/factory/ACME-101-1",
+        "vcs-root-instance": {
+          "id": "2",
+          "vcs-root-id": "SoftwareFactory_Repo",
+          "name": "thermostat",
+          "href": "/app/rest/vcs-root-instances/id:2"
+        }
+      }
+    ]
+  },
+  "agent": {
+    "id": 1,
+    "name": "sandbox-agent",
+    "typeId": 1,
+    "href": "/app/rest/agents/id:1",
+    "webUrl": "https://teamcity.example.test/agentDetails.html?id=1&agentTypeId=1&realAgentName=sandbox-agent"
+  },
+  "testOccurrences": {
+    "count": 9,
+    "href": "/app/rest/testOccurrences?locator=build:(id:6)",
+    "passed": 9
+  },
+  "artifacts": {
+    "href": "/app/rest/builds/id:6/artifacts/children/"
+  },
+  "relatedIssues": {
+    "href": "/app/rest/builds/id:6/relatedIssues"
+  },
+  "properties": {
+    "count": 1,
+    "property": [
+      {
+        "name": "factory.bundleUrl",
+        "value": "https://factory.example.test/b/once"
+      }
+    ]
+  },
+  "statistics": {
+    "href": "/app/rest/builds/id:6/statistics"
+  },
+  "vcsLabels": [],
+  "finishOnAgentDate": "20261213T071329+0000",
+  "customized": true,
+  "customization": {
+    "parameters": {}
+  }
 }

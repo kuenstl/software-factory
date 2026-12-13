@@ -1,11 +1,75 @@
 {
-  "id": 2001,
+  "id": 6,
   "buildTypeId": "SoftwareFactory_AiRun",
-  "number": "17",
+  "number": "1",
   "status": "SUCCESS",
   "state": "running",
+  "percentageComplete": -1,
   "branchName": "factory/ACME-101-1",
-  "href": "/app/rest/builds/id:2001",
-  "webUrl": "https://teamcity.example.test/viewLog.html?buildId=2001",
-  "statusText": "Step 1/1"
+  "href": "/app/rest/builds/id:6",
+  "webUrl": "https://teamcity.example.test/buildConfiguration/SoftwareFactory_AiRun/6",
+  "statusText": "Running",
+  "buildType": {
+    "id": "SoftwareFactory_AiRun",
+    "name": "AI run",
+    "projectName": "Software Factory",
+    "projectId": "SoftwareFactory",
+    "href": "/app/rest/buildTypes/id:SoftwareFactory_AiRun",
+    "webUrl": "https://teamcity.example.test/buildConfiguration/SoftwareFactory_AiRun?mode=builds"
+  },
+  "running-info": {
+    "elapsedSeconds": 1,
+    "currentStageText": "",
+    "outdated": false,
+    "probablyHanging": false
+  },
+  "queuedDate": "20261213T071310+0000",
+  "startDate": "20261213T071310+0000",
+  "triggered": {
+    "type": "user",
+    "date": "20261213T071310+0000",
+    "user": {
+      "username": "svc-software-factory",
+      "name": "Software Factory",
+      "id": 2,
+      "href": "/app/rest/users/id:2"
+    }
+  },
+  "changes": {
+    "href": "/app/rest/changes?locator=build:(id:6)"
+  },
+  "revisions": {
+    "count": 0
+  },
+  "agent": {
+    "id": 1,
+    "name": "sandbox-agent",
+    "typeId": 1,
+    "href": "/app/rest/agents/id:1",
+    "webUrl": "https://teamcity.example.test/agentDetails.html?id=1&agentTypeId=1&realAgentName=sandbox-agent"
+  },
+  "artifacts": {
+    "count": 0,
+    "href": "/app/rest/builds/id:6/artifacts/children/"
+  },
+  "relatedIssues": {
+    "href": "/app/rest/builds/id:6/relatedIssues"
+  },
+  "properties": {
+    "count": 1,
+    "property": [
+      {
+        "name": "factory.bundleUrl",
+        "value": "https://factory.example.test/b/once"
+      }
+    ]
+  },
+  "statistics": {
+    "href": "/app/rest/builds/id:6/statistics"
+  },
+  "vcsLabels": [],
+  "customized": true,
+  "customization": {
+    "parameters": {}
+  }
 }

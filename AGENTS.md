@@ -40,7 +40,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `teamcity/` | The TeamCity AI build configuration (Kotlin DSL); setup in `docs/teamcity.md`. |
 | `github-actions/` | The GitHub Actions AI workflow to copy into the product repository; setup in `docs/github-actions.md` (REQ-033). |
 | `tools/jira-sandbox/` | A local Jira on the Atlassian Plugin SDK, an HTTPS proxy, a seed script and the recorder of the Jira test responses (`record.mjs`), to try the Jira connector on a real server; guide in `docs/jira-sandbox.md` (ADR-jch7). |
-| `tools/bitbucket-sandbox/`, `tools/teamcity-sandbox/` | The same for Bitbucket DC (SDK) and TeamCity (server and agent, the TeamCity recorder not yet run); guides in `docs/bitbucket-sandbox.md`, `docs/teamcity-sandbox.md` (ADR-92wy). |
+| `tools/bitbucket-sandbox/`, `tools/teamcity-sandbox/` | The same for Bitbucket DC (SDK) and TeamCity (server and agent); guides in `docs/bitbucket-sandbox.md`, `docs/teamcity-sandbox.md` (ADR-92wy). |
 | `deploy/windows-server/` | `install.ps1` and `uninstall.ps1` of server hosting (REQ-018, ADR-0037); guide in `docs/setup-windows-server.md`. Server hosting code: `src/Factory.Web/Hosting/Server/`. |
 | `.github/workflows/` | CI: format check, tests with the coverage gate, demo repository tests (ADR-0024). |
 | `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
