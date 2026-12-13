@@ -11,7 +11,7 @@ Errors: `{"errors": [{"message", "exceptionName", "context"}]}`.
 | `ListPullRequestsAsync` | `GET …/pull-requests?state=OPEN&order=NEWEST&start&limit` | `getPage` | `state` defaults to OPEN, `order` to NEWEST; sent explicitly |
 | `GetPullRequestAsync` | `GET …/pull-requests/{id}` → 404 → `null` | `get_2` | |
 | `CreatePullRequestAsync` | `POST …/pull-requests` body `{title, description, fromRef:{id, repository:{slug, project:{key}}}, toRef:{…}}` → 201 | `create` | state enum `OPEN`, `MERGED`, `DECLINED` |
-| `GetPullRequestDiffAsync` | `GET …/pull-requests/{id}.diff` → `text/plain` raw diff; 404 if missing | `streamRawDiff_2` | |
+| `GetPullRequestDiffAsync` | `GET …/pull-requests/{id}.diff` → `text/plain` raw diff; 404 if missing | `streamRawDiff_2` | the files are named `src://path` / `dst://path`, rewritten to `a/` / `b/` (see below) |
 | `AddPullRequestCommentAsync` | `POST …/pull-requests/{id}/comments` body `{text}` or `{text, anchor:{path, line, lineType: ADDED\|CONTEXT, fileType: TO}}` → 201 `{id, text, author, createdDate}` | `createComment_2` | "if no diffType is provided and no fromHash/toHash pair is provided the diffType will be resolved to 'EFFECTIVE'"; `path` is a string in the documented example; `lineType` enum `ADDED`, `REMOVED`, `CONTEXT` ("a line that was unmodified but is in the vicinity of the diff", `RestCommentThreadDiffAnchor`). A line the diff does not show is not anchored: the review posts a general comment naming it (REQ-007 AC12) |
 
 Rate limiting: "When a user is rate limited, they'll know immediately as they'll receive an
@@ -20,13 +20,28 @@ example refills 5 tokens per second), so a short wait is enough. `RateLimitRetry
 the request again up to 3 times, after `Retry-After` (capped at 30 s) or 1, 2, 4 s. A 429 comes
 from the limiter before the request is handled, so a write sent again is done once.
 
+Seen on a real Bitbucket 10.5.4 (the local sandbox, `docs/bitbucket-sandbox.md`, 2026-12-13); the
+recorded responses in `tests/Factory.Tests/Connectors/Recorded/bitbucket` come from it:
+- The raw diff names files `diff --git src://path dst://path`, `--- src://path`, `+++ dst://path`,
+  not git's `a/` and `b/`. The spec's only options are `contextLines` and `whitespace`, so
+  `BitbucketClient` rewrites the header lines before a file's first hunk (REQ-015 AC9). Without
+  `contextLines` the diff carries more context than git's 3 lines (a change at line 9 gave one hunk
+  from line 1).
+- A missing pull request's `.diff` answers 404 with the JSON error body, even with `Accept: text/plain`.
+- `createdDate` is epoch milliseconds (it matched the clock of the recording).
+- A description of 32768 characters is accepted; 32769 is refused with 400
+  `{"errors":[{"context":"description","message":"Please enter a value between 1 and 32768 characters"}]}`.
+- The 409 for a second open pull request of the same branches carries the open one as `existingPullRequest`.
+- A `CONTEXT` anchor on a line the diff shows unchanged is accepted (201); the answer's `anchor` adds
+  `fromHash`, `toHash`, `diffType: EFFECTIVE` and `orphaned`.
+- A personal HTTP access token works as `Authorization: Bearer` for REST, and a repository access
+  token for git over HTTP (`seed.mjs`).
+
 Gaps:
-- **UNVERIFIED:** `createdDate` is typed int64 without a unit in the spec;
-  epoch milliseconds are assumed (Bitbucket documents its other timestamps that way).
 - The returned comment's `anchor` is not parsed; the client returns the anchor it sent.
 - **UNVERIFIED:** whether the 429 carries `Retry-After`; the rate-limiting page does not say. Without it the handler backs off 1, 2, 4 s.
-- **UNVERIFIED:** the length limit of a pull request description. The spec gives no `maxLength`;
-  Atlassian's feature request BSERV-14135 names 32768 characters, fixed in the database. The client
+- The length limit of a pull request description: the spec gives no `maxLength`; Atlassian's
+  feature request BSERV-14135 names 32768 characters, and the sandbox confirms it (above). The client
   cuts a longer description to `Factory:Bitbucket:MaxDescriptionLength` (32000) with a note.
 
 ## Pushing a branch (git over HTTPS, `GitCliPusher`)
@@ -69,4 +84,5 @@ mirror) adds `-c core.hooksPath=/dev/null -c core.fsmonitor=false --no-replace-o
 | Bitbucket DC | REST intro 10.5 | https://developer.atlassian.com/server/bitbucket/rest/v1005/intro/ |
 | Bitbucket DC | HTTP access tokens (REST and git over HTTPS) | https://confluence.atlassian.com/bitbucketserver/http-access-tokens-939515499.html |
 | Bitbucket DC | Improving instance stability with rate limiting (11.0) | https://confluence.atlassian.com/bitbucketserver/improving-instance-stability-with-rate-limiting-976171954.html |
+| Bitbucket DC | Local sandbox (Atlassian Plugin SDK 8.2.8, Bitbucket 10.5.4), ADR-92wy | docs/bitbucket-sandbox.md |
 | Bitbucket DC | BSERV-14135 "Ability to increase pull request description field character limit" | https://jira.atlassian.com/browse/BSERV-14135 |

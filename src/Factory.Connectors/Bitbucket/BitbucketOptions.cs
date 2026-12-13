@@ -17,7 +17,7 @@ public sealed class BitbucketOptions : GitConnectorOptions
 
   /// <summary>
   /// The longest pull request description the factory sends; a longer run report is cut (REQ-015 AC8).
-  /// UNVERIFIED: the spec gives no limit; Atlassian's BSERV-14135 names 32768 characters, so the default stays below it.
+  /// The spec gives no limit; Bitbucket 10.5.4 refuses more than 32768 characters (BSERV-14135, seen in the sandbox), so the default stays below it.
   /// </summary>
   public int MaxDescriptionLength { get; set; } = 32000;
 

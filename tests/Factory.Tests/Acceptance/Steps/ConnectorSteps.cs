@@ -30,6 +30,7 @@ public sealed class ConnectorSteps : IDisposable
   private IReadOnlyList<BuildArtifact> _artifacts = [];
   private Exception? _error;
   private PullRequestComment? _comment;
+  private string _diff = "";
   private string _jiraUrl = "https://jira.example.test";
 
   [Given("Jira answers the project search with two pages of recorded results")]
@@ -60,6 +61,24 @@ public sealed class ConnectorSteps : IDisposable
        .Expect(HttpMethod.Post, path, HttpStatusCode.Created, "bitbucket/comment-created.json");
   }
 
+  [Given(@"^Bitbucket answers the diff of pull request (\d+) with its src:// and dst:// file names$")]
+  public void GivenBitbucketAnswersTheDiff(int id) =>
+    _http.Expect(HttpMethod.Get, $"/rest/api/latest/projects/ACME/repos/thermostat/pull-requests/{id}.diff", HttpStatusCode.OK, "bitbucket/pull-request-7.diff", "text/plain");
+
+  [When("the factory reads the diff of pull request {int}")]
+  public async Task WhenTheFactoryReadsTheDiff(int id) => _diff = await Bitbucket().GetPullRequestDiffAsync(Acme, id);
+
+  [Then(@"^the diff names (\S+) with git's a/ and b/ prefixes$")]
+  public void ThenTheDiffNamesTheFileWithGitPrefixes(string path) =>
+    Assert.Equal([$"diff --git a/{path} b/{path}", $"--- a/{path}", $"+++ b/{path}"], _diff.Split('\n').Where(l => l.StartsWith("diff ", StringComparison.Ordinal) || l.StartsWith("--- ", StringComparison.Ordinal) || l.StartsWith("+++ ", StringComparison.Ordinal)));
+
+  [Then("the lines of its hunk are as Bitbucket sent them")]
+  public void ThenTheHunkIsUnchanged()
+  {
+    static string Hunk(string diff) => diff[diff.IndexOf("\n@@", StringComparison.Ordinal)..];
+    Assert.Equal(Hunk(File.ReadAllText(RepositoryRoot.Combine("tests", "Factory.Tests", "Connectors", "Recorded", "bitbucket", "pull-request-7.diff"))), Hunk(_diff));
+  }
+
   [Given("Bitbucket accepts a pull request")]
   public void GivenBitbucketAcceptsAPullRequest() =>
     _http.Expect(HttpMethod.Post, "/rest/api/latest/projects/ACME/repos/thermostat/pull-requests", HttpStatusCode.Created, "bitbucket/pull-request-created.json");
@@ -88,7 +107,7 @@ public sealed class ConnectorSteps : IDisposable
     Assert.Equal(2, _http.Requests.Count);
     Assert.Equal(_http.Requests[0].Body, _http.Requests[1].Body);
     Assert.True(_http.AllUsed);
-    Assert.Equal(42L, _comment!.Id);
+    Assert.Equal(1L, _comment!.Id); // the id Bitbucket gave the recorded comment
   }
 
   [Then("Bitbucket receives a description of {int} characters that ends with a note that it was cut")]

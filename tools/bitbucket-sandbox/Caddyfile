@@ -1,0 +1,10 @@
+# HTTPS in front of the SDK's Bitbucket: https://localhost:7991/bitbucket -> http://localhost:7990/bitbucket.
+# `tls internal` makes Caddy sign the certificate with its own local CA; trust it (docs/bitbucket-sandbox.md).
+{
+	auto_https disable_redirects
+}
+
+https://localhost:7991 {
+	tls internal
+	reverse_proxy localhost:7990
+}

@@ -1,0 +1,10 @@
+# HTTPS in front of the local TeamCity: https://localhost:8112 -> http://localhost:8111.
+# `tls internal` makes Caddy sign the certificate with its own local CA; trust it (docs/teamcity-sandbox.md).
+{
+	auto_https disable_redirects
+}
+
+https://localhost:8112 {
+	tls internal
+	reverse_proxy localhost:8111
+}

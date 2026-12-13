@@ -1,19 +1,43 @@
 {
   "slug": "thermostat",
-  "id": 1,
+  "id": 3,
   "name": "Thermostat",
-  "hierarchyId": "e3c939f9ef4a7fae272e",
+  "hierarchyId": "35e963d1543f8331af5f",
   "scmId": "git",
   "state": "AVAILABLE",
   "statusMessage": "Available",
   "forkable": true,
   "project": {
     "key": "ACME",
-    "id": 1,
+    "id": 3,
     "name": "Acme",
     "public": false,
-    "type": "NORMAL"
+    "type": "NORMAL",
+    "links": {
+      "self": [
+        {
+          "href": "https://bitbucket.example.test/projects/ACME"
+        }
+      ]
+    }
   },
   "public": false,
-  "archived": false
+  "archived": false,
+  "links": {
+    "clone": [
+      {
+        "href": "ssh://git@bitbucket.example.test:7999/acme/thermostat.git",
+        "name": "ssh"
+      },
+      {
+        "href": "https://bitbucket.example.test/scm/acme/thermostat.git",
+        "name": "http"
+      }
+    ],
+    "self": [
+      {
+        "href": "https://bitbucket.example.test/projects/ACME/repos/thermostat/browse"
+      }
+    ]
+  }
 }

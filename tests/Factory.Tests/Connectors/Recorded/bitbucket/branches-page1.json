@@ -2,10 +2,24 @@
   "size": 2,
   "limit": 2,
   "isLastPage": false,
-  "start": 0,
-  "nextPageStart": 2,
   "values": [
-    { "id": "refs/heads/factory/ACME-101-1", "displayId": "factory/ACME-101-1", "type": "BRANCH", "latestCommit": "babecafebabecafebabecafebabecafebabecafe", "latestChangeset": "babecafebabecafebabecafebabecafebabecafe", "isDefault": false },
-    { "id": "refs/heads/main", "displayId": "main", "type": "BRANCH", "latestCommit": "8d51122def5632836d1cb1026e879069e10a1e13", "latestChangeset": "8d51122def5632836d1cb1026e879069e10a1e13", "isDefault": true }
-  ]
+    {
+      "id": "refs/heads/Release",
+      "displayId": "Release",
+      "type": "BRANCH",
+      "latestCommit": "bc782cd576ddcc5b382f8c9fab354d31644b987b",
+      "latestChangeset": "bc782cd576ddcc5b382f8c9fab354d31644b987b",
+      "isDefault": false
+    },
+    {
+      "id": "refs/heads/factory/ACME-101-1",
+      "displayId": "factory/ACME-101-1",
+      "type": "BRANCH",
+      "latestCommit": "6b11743c36b052c7457f1a365dd190207cc3acc1",
+      "latestChangeset": "6b11743c36b052c7457f1a365dd190207cc3acc1",
+      "isDefault": false
+    }
+  ],
+  "start": 0,
+  "nextPageStart": 2
 }

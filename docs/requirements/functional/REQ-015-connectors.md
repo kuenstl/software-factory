@@ -21,6 +21,7 @@ As a team, I want real Jira DC, Bitbucket DC and TeamCity clients behind the sam
 5. Base URLs must be absolute HTTPS URLs, checked at startup; tokens are read by secret name from the secrets provider, never from configuration.
 7. A Bitbucket request refused by Bitbucket's rate limit (`429 Too Many Requests`) is sent again, at most 3 times, after the wait `Retry-After` names (at most 30 seconds) or else after 1, 2 and 4 seconds; after that the 429 is reported as a connector error.
 8. A pull request description longer than `Factory:Bitbucket:MaxDescriptionLength` (32000 characters by default) is cut to that length and ends with a note that it was cut and where the full run report is.
+9. `ISourceControl.GetPullRequestDiffAsync` returns a git-style unified diff: Bitbucket's raw diff names the files `src://<path>` and `dst://<path>`, and the client gives them git's `a/` and `b/` prefixes in the file header lines (`diff --git`, `---`, `+++`), so that the review reads the same paths as from GitHub and the executor's patch. Lines of a hunk are never changed.
 
 ### Business rules
 
@@ -35,5 +36,5 @@ As a team, I want real Jira DC, Bitbucket DC and TeamCity clients behind the sam
 ### Open questions
 
 - How the customer stores acceptance criteria in Jira: the client supports one custom text field (`Factory:Jira:AcceptanceCriteriaField`); confirm with the team. Issue types, required fields, epics and the workflow of a customised project: REQ-jby9.
-- Unverified against a live server (marked `UNVERIFIED` in code): the read shape of Jira's `parent` field, the unit of Bitbucket's `createdDate` (epoch milliseconds assumed), Bitbucket's limit on a pull request description (32768 characters per Atlassian's BSERV-14135; not in the spec), whether Bitbucket's 429 carries `Retry-After`, TeamCity's status code for an unknown build configuration.
-- AC2 is met for the fakes (contract tests) and for the clients (recorded-response tests). The clients do not run the contract tests, because that needs a stateful Jira/Bitbucket/TeamCity; replacing the documentation-built recordings with real ones is the next step.
+- Unverified against a live server (marked `UNVERIFIED` in code): the read shape of Jira's `parent` field, whether Bitbucket's 429 carries `Retry-After`, TeamCity's status code for an unknown build configuration. Verified on a sandbox Bitbucket 10.5.4 (docs/bitbucket-sandbox.md): `createdDate` is epoch milliseconds, and a description of 32769 characters is refused ("between 1 and 32768 characters").
+- AC2 is met for the fakes (contract tests) and for the clients (recorded-response tests). The clients do not run the contract tests, because that needs a stateful Jira/Bitbucket/TeamCity. The Jira and Bitbucket recordings are real responses from the local sandboxes (ADR-jch7); TeamCity's are still built from the documentation until its sandbox has been run (docs/teamcity-sandbox.md).
