@@ -187,6 +187,8 @@
       return;
     }
 
+    // In the desktop window the column scrolls, not the window (REQ-017 AC10).
+    document.querySelector('.shell.framed .main')?.scrollTo({ top: 0, behavior });
     window.scrollTo({ top: 0, behavior });
   }
 

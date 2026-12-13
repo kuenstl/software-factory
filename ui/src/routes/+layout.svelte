@@ -1,7 +1,7 @@
 <script lang="ts">
   import '../styles/app.css';
   import { base } from '#lib/paths.ts';
-  import { invalidate, invalidateAll } from '$app/navigation';
+  import { afterNavigate, invalidate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import FactoryMark from '#lib/components/FactoryMark.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -34,6 +34,12 @@
       const [link, row] = [active.getBoundingClientRect(), nav.getBoundingClientRect()];
       nav.scrollLeft += link.left - row.left - (row.width - link.width) / 2;
     }
+  });
+  // In the desktop window the column scrolls, not the window (REQ-017 AC10), so the router's scroll to the
+  // top of a new page has to be done here; a link to an anchor is already scrolled into view.
+  let column = $state<HTMLElement>();
+  afterNavigate(({ to }) => {
+    if (frame && column && !to?.url.hash) column.scrollTop = 0;
   });
   onMount(() =>
     follow({
@@ -87,7 +93,7 @@
       {/if}
     </div>
   </aside>
-  <div class="main">
+  <div class="main" bind:this={column}>
     <main class="content">
       {#if data.problem}
         <header class="page-head">
