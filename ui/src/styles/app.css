@@ -1678,11 +1678,17 @@ details.section-fold > summary .detail { color: var(--muted); font-size: var(--t
 .trajectory .t-tools.has-denied summary .t-title { color: var(--critical); }
 .trajectory .t-tools details[open] summary .t-title { white-space: normal; }
 .trajectory .t-usage { margin: 0; padding: 0.5rem 1.125rem 0.5rem 7.375rem; color: var(--faint); font-size: var(--text-xs); }
-.t-calls { margin: 0; padding: 0 1.125rem 0.625rem 7.375rem; list-style: none; display: flex; flex-direction: column; gap: 0.25rem; }
-.t-calls li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.625rem; font-size: var(--text-sm); }
-.t-calls .t-tool { flex: none; min-width: 4rem; font-weight: 500; }
-.t-calls .code-block { flex: 1 1 18rem; min-width: 0; margin: 0; padding: 0.125rem 0.5rem; border-radius: var(--radius-sm); background: var(--surface-hover); border: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
-.t-calls .t-path { color: var(--text); }
+/* Each call is one row: the tool in a column of its own, then what it ran, searched or touched (REQ-006 AC12). */
+.t-calls { margin: 0; padding: 0 1.125rem 0.625rem 7.375rem; list-style: none; display: grid; grid-template-columns: minmax(3.5rem, max-content) minmax(0, 1fr); gap: 0.25rem 0.75rem; }
+.t-calls li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; font-size: var(--text-sm); line-height: 1.5; }
+.t-calls .t-tool { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.t-calls .t-what { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.5rem; }
+.t-calls .code-block { flex: 1 1 100%; min-width: 0; margin: 0; padding: 0.125rem 0.5rem; border-radius: var(--radius-sm); background: var(--surface-hover); border: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.t-calls .t-path { min-width: 0; color: var(--text); }
+/* A folder or name breaks inside itself only when it is wider than the whole column. */
+.t-calls .t-seg { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.t-calls .t-pattern { padding: 0 0.25rem; border-radius: var(--radius-sm); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.t-calls .t-in { color: var(--muted); }
 .t-calls .denied-call .t-tool { color: var(--critical); }
 .raw-fold { margin-top: 0.5rem; }
 .raw-fold > .run-text { margin-top: 0.5rem; }

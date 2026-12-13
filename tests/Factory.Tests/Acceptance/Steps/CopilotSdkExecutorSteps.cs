@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Factory.Core.Bundles;
 using Factory.Core.Execution;
@@ -92,6 +93,27 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
       return Task.CompletedTask;
     });
   }
+
+  // REQ-006 AC12: what the run's page shows of each call.
+  [Given(@"^an agent that reads (\S+) by its full path and searches for ""(.+)""$")]
+  public void GivenAnAgentThatReadsAndSearches(string path, string pattern)
+  {
+    _quickTests = true;
+    _agent = new ScriptedAgent((r, h, _) =>
+    {
+      h.Decide(new ToolRequest(ToolKind.Read, "Read", Path: Path.Combine(r.WorkspacePath, path)));
+      h.Decide(new ToolRequest(ToolKind.Read, "Grep", Path: ".", Pattern: pattern));
+      return Task.CompletedTask;
+    });
+  }
+
+  [Then("the trajectory records the read as {string}")]
+  public void ThenTheTrajectoryRecordsTheRead(string path) =>
+    Assert.Contains(_result!.Trajectory, l => l.Contains("\"tool\":\"Read\"") && l.Contains($"\"path\":\"{path}\""));
+
+  [Then("the trajectory records the search for {string}")]
+  public void ThenTheTrajectoryRecordsTheSearch(string pattern) =>
+    Assert.Contains(_result!.Trajectory, l => l.Contains("\"tool\":\"Grep\"") && l.Contains($"\"pattern\":{JsonSerializer.Serialize(pattern)}"));
 
   [Given(@"^an agent that tries to write (\S+), (\S+) and (\S+)$")]
   public void GivenAnAgentThatTriesToWrite(string a, string b, string c)

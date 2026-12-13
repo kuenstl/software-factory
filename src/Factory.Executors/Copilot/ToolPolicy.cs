@@ -19,7 +19,8 @@ public enum ToolKind
 /// <param name="Command">Full command text for <see cref="ToolKind.Shell"/>.</param>
 /// <param name="Path">File or folder for <see cref="ToolKind.Read"/> and <see cref="ToolKind.Write"/>; relative to the workspace or absolute.</param>
 /// <param name="Urls">URLs the request may contact.</param>
-public sealed record ToolRequest(ToolKind Kind, string Name, string? Command = null, string? Path = null, IReadOnlyList<string>? Urls = null);
+/// <param name="Pattern">What a search looks for (a glob or a regular expression), for the trajectory only; the policy does not decide on it.</param>
+public sealed record ToolRequest(ToolKind Kind, string Name, string? Command = null, string? Path = null, IReadOnlyList<string>? Urls = null, string? Pattern = null);
 
 public sealed record ToolDecision(bool Allowed, string Reason)
 {

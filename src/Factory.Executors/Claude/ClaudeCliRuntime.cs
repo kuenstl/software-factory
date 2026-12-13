@@ -273,7 +273,7 @@ public sealed class ClaudeCliRuntime : IAgentRuntime
         var pattern = Text("pattern") ?? "";
         return name == "Glob" && (pattern.StartsWith('/') || pattern.StartsWith('\\') || pattern.Contains("..") || pattern.Contains(':'))
           ? (null, "a pattern must stay inside the repository")
-          : (new ToolRequest(ToolKind.Read, name, Path: Text("path") ?? "."), null);
+          : (new ToolRequest(ToolKind.Read, name, Path: Text("path") ?? ".", Pattern: Text("pattern")), null);
       case "Write" or "Edit" or "MultiEdit":
         return Text("file_path") is { } write ? (new ToolRequest(ToolKind.Write, name, Path: write), null) : (null, "file_path is required");
       case "Bash":

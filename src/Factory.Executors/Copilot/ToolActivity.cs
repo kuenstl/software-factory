@@ -22,6 +22,22 @@ public static class ToolActivity
   };
 
   /// <summary>
+  /// A path as the trajectory records it (REQ-006 AC12): relative to the workspace with forward slashes, <c>.</c> for
+  /// its root, so the reader sees the repository's own paths; a path outside the workspace stays as the agent gave it.
+  /// </summary>
+  public static string? Relative(string? path, string workspace)
+  {
+    if (string.IsNullOrWhiteSpace(path))
+    {
+      return path;
+    }
+
+    var root = Path.GetFullPath(workspace);
+    var relative = Path.GetRelativePath(root, Path.GetFullPath(path, root));
+    return relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? path : relative.Replace('\\', '/');
+  }
+
+  /// <summary>
   /// The path relative to the workspace with forward slashes; the repository itself for its root;
   /// only the file name for a path outside it.
   /// </summary>

@@ -6,7 +6,7 @@
 <script lang="ts">
   import { parseMarkdown } from '#lib/markdown.ts';
   import { languageOf } from '#lib/syntax.ts';
-  import { countTrajectory, groupTrajectory, readEntry, toolGroupTitle } from '#lib/trajectory.ts';
+  import { countTrajectory, groupTrajectory, pathSegments, readEntry, toolGroupTitle } from '#lib/trajectory.ts';
   import { trajectoryLine } from '#lib/format.ts';
   import CodeBlock from './CodeBlock.svelte';
   import MarkdownBlocks from './markdown/MarkdownBlocks.svelte';
@@ -65,13 +65,20 @@
             <ul class="t-calls">
               {#each item.calls as call, c (c)}
                 <li class:denied-call={!call.allowed}>
-                  <span class="t-tool mono">{call.tool}</span>
-                  {#if call.command}
-                    <CodeBlock language={shell} text={call.command} />
-                  {:else if call.path}
-                    <span class="mono t-path">{call.path}</span>
-                  {/if}
-                  {#if !call.allowed}<span class="state bad">denied{call.reason ? `: ${call.reason}` : ''}</span>{/if}
+                  <span class="t-tool mono" title={call.tool}>{call.tool}</span>
+                  <div class="t-what">
+                    {#if call.command}
+                      <CodeBlock language={shell} text={call.command} />
+                    {:else}
+                      {#if call.pattern}<code class="t-pattern">{call.pattern}</code>{/if}
+                      {#if call.path && !(call.pattern && call.path === '.')}
+                        {#if call.pattern}<span class="t-in">in</span>{/if}
+                        <!-- A path wraps only between its folders, never inside a name. -->
+                        <span class="mono t-path">{#each pathSegments(call.path) as segment, s (s)}<span class="t-seg">{segment}</span>{/each}</span>
+                      {/if}
+                    {/if}
+                    {#if !call.allowed}<span class="state bad">denied{call.reason ? `: ${call.reason}` : ''}</span>{/if}
+                  </div>
                 </li>
               {/each}
             </ul>

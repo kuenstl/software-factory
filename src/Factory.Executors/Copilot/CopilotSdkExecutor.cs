@@ -33,7 +33,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     await PrepareWorkspaceAsync(bundle, workspace, ct);
 
     var policy = new ToolPolicy(workspace.Path, manifest);
-    var host = new Host(policy, manifest.Budget, time, progress);
+    var host = new Host(policy, workspace.Path, manifest.Budget, time, progress);
     using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
     stop.CancelAfter(manifest.Budget.Timeout);
     host.OverBudget += stop.Cancel;
@@ -157,7 +157,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
   }
 
   /// <summary>The executor's side of one session: policy, budget, trajectory.</summary>
-  private sealed class Host(ToolPolicy policy, RunBudget budget, TimeProvider time, IExecutionProgress progress) : IAgentHost
+  private sealed class Host(ToolPolicy policy, string workspace, RunBudget budget, TimeProvider time, IExecutionProgress progress) : IAgentHost
   {
     private readonly object _gate = new();
     private readonly List<string> _trajectory = [];
@@ -206,7 +206,8 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
         tool = request.Name,
         request = request.Kind.ToString().ToLowerInvariant(),
         command = request.Command,
-        path = request.Path,
+        path = ToolActivity.Relative(request.Path, workspace),
+        pattern = request.Pattern,
         allowed = decision.Allowed,
         reason = decision.Reason,
       });

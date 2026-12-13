@@ -25,6 +25,25 @@ public sealed class ToolActivityTests : IDisposable
   public void Describe_WhenAPathOutsideTheWorkspaceIsRead_ShouldNameOnlyTheFile() =>
     Assert.Equal("Reading hosts", Describe(ToolKind.Read, "read", Path.Combine(Path.GetTempPath(), "elsewhere", "hosts")));
 
+  [Fact]
+  public void Relative_WhenThePathIsInsideTheWorkspace_ShouldGiveItRelativeWithForwardSlashes() =>
+    Assert.Equal("src/Acme/Thermostat.cs", ToolActivity.Relative(Path.Combine(_workspace.Path, "src", "Acme", "Thermostat.cs"), _workspace.Path));
+
+  [Theory]
+  [InlineData("README.md", "README.md")]
+  [InlineData(".", ".")]
+  [InlineData(null, null)]
+  public void Relative_WhenThePathIsRelativeOrMissing_ShouldKeepIt(string? path, string? expected) =>
+    Assert.Equal(expected, ToolActivity.Relative(path, _workspace.Path));
+
+  [Fact]
+  public void Relative_WhenThePathIsOutsideTheWorkspace_ShouldKeepItWhole()
+  {
+    var outside = Path.Combine(Path.GetTempPath(), "elsewhere", "hosts");
+
+    Assert.Equal(outside, ToolActivity.Relative(outside, _workspace.Path));
+  }
+
   [Theory]
   [InlineData("Grep", "Searching the code")]
   [InlineData("Glob", "Looking for files")]

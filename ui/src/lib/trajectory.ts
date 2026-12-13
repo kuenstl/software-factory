@@ -8,8 +8,10 @@ export interface ToolCall {
   tool: string;
   /** The shell command, if the tool ran one. */
   command: string | null;
-  /** The file or folder it read or wrote, if any. */
+  /** The file or folder it read, searched or wrote, if any; relative to the repository when the executor could say. */
   path: string | null;
+  /** What a search looked for (a glob or a regular expression), if it was one. */
+  pattern: string | null;
   allowed: boolean;
   reason: string | null;
 }
@@ -50,7 +52,7 @@ export function readEntry(line: string): TrajectoryEntry {
   if (kind === 'tool' && typeof entry.tool === 'string') {
     return {
       kind: 'tool',
-      call: { tool: entry.tool, command: text(entry.command), path: text(entry.path), allowed: entry.allowed !== false, reason: text(entry.reason) }
+      call: { tool: entry.tool, command: text(entry.command), path: text(entry.path), pattern: text(entry.pattern), allowed: entry.allowed !== false, reason: text(entry.reason) }
     };
   }
 
@@ -92,7 +94,7 @@ export function groupTrajectory(entries: TrajectoryEntry[]): TrajectoryItem[] {
   let tokens: number | null = null;
 
   const flush = () => {
-    const all = [...calls, ...pendingStarts.map((tool): ToolCall => ({ tool, command: null, path: null, allowed: true, reason: null }))];
+    const all = [...calls, ...pendingStarts.map((tool): ToolCall => ({ tool, command: null, path: null, pattern: null, allowed: true, reason: null }))];
     if (all.length > 0 || tokens !== null) {
       items.push({ kind: 'tools', calls: all, denied: all.filter((c) => !c.allowed).length, tokens });
     }
@@ -157,4 +159,21 @@ export function toolGroupTitle(item: Extract<TrajectoryItem, { kind: 'tools' }>)
   if (item.denied > 0) parts.push(`${item.denied} denied`);
   if (item.tokens !== null) parts.push(`${thousands(item.tokens)} tokens so far`);
   return parts.join(' · ');
+}
+
+/**
+ * A path cut into its folders and its name, each folder keeping its slash: "src/A/B.cs" gives "src/", "A/", "B.cs".
+ * The page lets a long path wrap only between these pieces, never inside a name such as "run-9".
+ */
+export function pathSegments(path: string): string[] {
+  const segments: string[] = [];
+  let start = 0;
+  for (let i = 0; i < path.length; i++) {
+    if (path[i] === '/' || path[i] === '\\') {
+      segments.push(path.slice(start, i + 1));
+      start = i + 1;
+    }
+  }
+  if (start < path.length) segments.push(path.slice(start));
+  return segments.length > 0 ? segments : [path];
 }
