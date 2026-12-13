@@ -25,6 +25,7 @@
 4. Accepted findings are posted as Bitbucket line comments through `OutboundWriter` on request, or automatically for the tiers named in `autoPost`.
 5. "Fix N accepted findings" (`POST /api/review/pull-requests/{id}/fix`, REQ-nj7d, ADR-wkm7) plans a run of `reviewFixRunType` linked to the run that opened the pull request and records the branch's head. The night runner builds its bundle with the pull request's diff and the findings as untrusted data, starts from that head, guards the patch with both run types' protected paths, verifies it and pushes it as one commit on the pull request's branch (`ISourceControl.PushCommitAsync`, no force) only while the branch is still at that head. Then it reviews the pull request again; the findings the run took become Fixed.
 6. The board shows each file's notes from the agent's run report (`## Changes`, REQ-4gb8) as the agent's own account; the reviewer passes never get them.
+7. Choosing a pull request on the board checks it against the current main (`GET /api/review/pull-requests/{id}/main`, REQ-s7r2): `GitMainCheck` clones the refreshed source mirror, applies the pull request's diff to its run's base commit, commits it and runs `git merge-tree --write-tree` against the base branch's head. The board shows up to date, behind and merging cleanly, behind with the conflicting files, or why it could not check. Nothing is pushed.
 
 ## TeamCity agent run (REQ-014, ADR-0015, ADR-0016)
 

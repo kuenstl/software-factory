@@ -696,6 +696,16 @@ export interface BoardEntry {
   fix?: ReviewFix | null;
 }
 
+/** A factory pull request checked against the base branch's head (REQ-s7r2 AC3). */
+export interface MainCheck {
+  state: 'UpToDate' | 'BehindClean' | 'BehindConflicts' | 'NotChecked';
+  mainCommit: string;
+  commitsBehind: number;
+  conflicts: string[];
+  /** Why the check could not answer; null otherwise. */
+  reason: string | null;
+}
+
 /** Why the agent changed one file (REQ-4gb8 AC3). */
 export interface ChangeNote {
   path: string;

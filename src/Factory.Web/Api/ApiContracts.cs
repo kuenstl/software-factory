@@ -487,6 +487,14 @@ public sealed record BoardEntryDto(int PullRequestId, string Title, string FromB
     entry.FixOffered ? ReviewFixDto.From(entry) : null);
 }
 
+/// <summary>A factory pull request checked against the base branch's head (REQ-s7r2 AC3, AC5).</summary>
+/// <param name="State"><c>UpToDate</c>, <c>BehindClean</c>, <c>BehindConflicts</c> or <c>NotChecked</c>.</param>
+/// <param name="Reason">Why the check could not answer; <c>null</c> otherwise.</param>
+public sealed record MainCheckDto(Factory.Core.Review.MainState State, string MainCommit, int CommitsBehind, IReadOnlyList<string> Conflicts, string? Reason)
+{
+  public static MainCheckDto From(Factory.Core.Review.MainCheck check) => new(check.State, check.MainCommit, check.CommitsBehind, check.Conflicts, check.Reason);
+}
+
 /// <summary>Why the agent changed a file (REQ-4gb8): its own account, untrusted text, shown as text only.</summary>
 /// <param name="FixRun">Whether a review fix run wrote it (REQ-nj7d).</param>
 public sealed record ChangeNoteDto(string Path, string Why, int RunId, bool FixRun)
