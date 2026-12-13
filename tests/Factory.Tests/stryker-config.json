@@ -1,0 +1,13 @@
+{
+  "stryker-config": {
+    "project": "Factory.Core.csproj",
+    "mutate": [
+      "**/Guard/*.cs",
+      "**/Verification/*.cs",
+      "**/Runs/*.cs"
+    ],
+    "test-case-filter": "FullyQualifiedName!~Factory.Tests.Acceptance&FullyQualifiedName!~Factory.Tests.Web&FullyQualifiedName!~Factory.Tests.Documentation",
+    "reporters": ["html", "json", "progress"],
+    "thresholds": { "high": 90, "low": 85, "break": 85 }
+  }
+}

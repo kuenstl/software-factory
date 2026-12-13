@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Factory.Core.Bundles;
+using Factory.Core.Verification;
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
@@ -254,6 +255,18 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       Problem("verifyPassToPass and verifyFailToPass exclude each other: a change either keeps the behaviour or changes it");
     }
 
+    if (entry.MutationTesting == true && autonomy == Autonomy.Report)
+    {
+      Problem("mutationTesting needs a verified run; autonomy report verifies nothing");
+    }
+
+    if (entry.MutationThreshold is { } threshold && (threshold is < 1 or > 100 || entry.MutationTesting != true))
+    {
+      Problem(entry.MutationTesting == true
+        ? $"mutationThreshold {threshold} must be a percentage from 1 to 100"
+        : "mutationThreshold needs mutationTesting: true");
+    }
+
     var budget = defaults is null ? null : Budget(entry.Budget, defaults, $"run type {name}: budget", RunTypesFile, problems);
     if (problems.Count > count || budget is null)
     {
@@ -278,7 +291,8 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       entry.VerifyFailToPass ?? false,
       entry.Model,
       entry.IssueTypes ?? [],
-      entry.VerifyPassToPass ?? false);
+      entry.VerifyPassToPass ?? false,
+      entry.MutationTesting == true ? new MutationSettings(entry.MutationThreshold) : null);
   }
 
   /// <summary>

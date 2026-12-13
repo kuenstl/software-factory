@@ -55,6 +55,11 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   /// </summary>
   public bool RealScenarioCheck { get; init; }
 
+  /// <summary>
+  /// What mutation-tests a run in this app (REQ-bgg8 AC9): nothing by default, so no test needs Stryker or the network.
+  /// </summary>
+  public IMutationTester MutationTester { get; init; } = new NoMutationTesting();
+
   /// <summary>Last changes to the services, e.g. a connector that fails on purpose.</summary>
   public Action<IServiceCollection>? ExtraServices { get; init; }
 
@@ -70,6 +75,7 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     {
       services.AddSingleton<TimeProvider>(Time);
       services.AddSingleton<IHunkReviewer>(new RecordingHunkReviewer(new DemoHunkReviewer(), ReviewerRequests));
+      services.AddSingleton(MutationTester);
       if (!RealScenarioCheck)
       {
         services.AddSingleton<IScenarioBaseline, FailingScenarioBaseline>();

@@ -59,10 +59,45 @@ Decisions and gaps:
 Verified in the 11.2.1 spec: `POST /rest/api/2/issuetype` (`name`, `description`, `type`; adds the type to
 the default scheme), `POST /rest/api/2/field` (createCustomField: `name`, `description`, `type`,
 `searcherKey`; 201), `POST /rest/api/2/screens/addToDefault/{fieldId}` (204), `POST /rest/api/2/project`
-(`key`, `name`, `projectTypeKey`, `projectTemplateKey`, `lead`; 201). **UNVERIFIED:** the custom field type
-key `…customfieldtypes:textarea` with searcher `…:textsearcher` (not in the spec), `POST /rest/pat/latest/tokens`
-(`name`, `expirationDuration` in days; response `rawToken`). No REST resource creates a workflow or a field
+(`key`, `name`, `projectTypeKey`, `projectTemplateKey`, `lead`; 201). No REST resource creates a workflow or a field
 configuration, so the script leaves those to the admin UI.
+
+Run against Jira 9.12.42 (SDK sandbox, 2026-12-12):
+
+- `addToDefault` answers **200** with the body `"CREATED"`, not 204 (11.2.1 spec) or 201 (9.12 reference).
+- The custom field type `…customfieldtypes:textarea` with searcher `…:textsearcher` is accepted (201), and
+  `POST /rest/pat/latest/tokens` (`name`, `expirationDuration` in days) returns `rawToken`, which works as a
+  bearer token. Both were UNVERIFIED before.
+- A project from a template gets its own issue type scheme and screens. `GET /rest/api/2/issuetypescheme`
+  lists schemes without their issue types, even with `expand=issueTypes`; `GET /rest/api/2/issuetypescheme/{id}?expand=issueTypes`
+  has them, `GET …/{id}/associations` lists the projects, and `PUT …/{id}` (`name`, `defaultIssueTypeId`,
+  `issueTypeIds`; 200) **replaces** the list of types. `GET /rest/api/2/screens`, `GET /rest/api/2/screens/{id}/tabs`,
+  `GET …/tabs/{tabId}/fields` and `POST …/tabs/{tabId}/fields` (`{"fieldId"}`; 200) put a field on a screen
+  ([9.12 reference](https://docs.atlassian.com/software/jira/docs/api/REST/9.12.0/#api/2/screens-addField)).
+  No resource says which screens a project uses; the templates name them `<KEY>: …`.
+- Right after `POST /rest/api/2/field`, `GET /rest/api/2/field` can still leave the new field out, so a rerun
+  just after a failed run may create a second field of the same name.
+- `JiraClient` itself, through every `IIssueTracker` call and `CheckProjectAsync`, behaved as this table says.
+
+## Recorded responses (`tools/jira-sandbox/record.mjs`, Jira 9.12.42)
+
+The test files in `tests/Factory.Tests/Connectors/Recorded/jira` are real answers. What they showed
+against the earlier files written from the documentation:
+
+- `GET …/createmeta/{project}/issuetypes` for an unknown project: **400 with an empty body**
+  (`Content-Type: application/json`, `Content-Length: 0`), not an `errorMessages` object.
+- createmeta pages carry `isLast`, not `last`; the client reads either.
+- A required field (field configuration) holds for every issue type the configuration covers, sub-tasks
+  included, and createmeta lists a field only when it is on the type's create screen.
+- JQL field names ignore case: `statuscategory != Done` is valid. An unknown field gives 400
+  `Field '…' does not exist or you do not have permission to view it.`
+- For a user with German as language, the system sub-task type reads **`Sub-Task`** and the status
+  "To Do" **`Zu erledigen`**; types an admin created keep their name.
+- A sub-task created with `"description": ""` reads back with `"description": null`.
+- A sub-task whose type is not in the project's issue type scheme: 400
+  `{"errors":{"issuetype":"The issue type selected is invalid."}}`; a type name that does not exist at all
+  gives `issue type is required`, and a non-sub-task type with a parent `Issue type … is not a sub-task but a parent is specified.`
+- Timestamps carry the server's offset (`+0000` in the sandbox).
 
 ## Jira PAT expiry
 

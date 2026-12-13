@@ -1,4 +1,5 @@
 using Factory.Core.Configuration;
+using Factory.Core.Verification;
 using Factory.Tests.Support;
 
 namespace Factory.Tests.Configuration;
@@ -245,6 +246,51 @@ public sealed class FactoryConfigLoaderTests : IDisposable
     var problem = Assert.Single((await _copy.LoadAsync()).Problems);
 
     Assert.StartsWith("run type refactor: verifyPassToPass and verifyFailToPass exclude each other", problem.Message);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenRunTypesAskForMutationTesting_ShouldReadItsThreshold()
+  {
+    // REQ-bgg8 AC6, AC7: the team's run types ask for it; the others do not.
+    var config = (await _copy.LoadAsync()).RequireValid();
+
+    Assert.Equal(new MutationSettings(60), config.RunType("implement-ticket").Mutation);
+    Assert.Equal(new MutationSettings(60), config.RunType("fix-bug").Mutation);
+    Assert.Null(config.RunType("add-tests").Mutation);
+    Assert.Contains("skills/property-tests.md", config.RunType("implement-ticket").Skills);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenMutationTestingHasNoThreshold_ShouldRunItWithoutAFlag()
+  {
+    _copy.Replace("run-types.yaml", "    mutationTesting: true\n    mutationThreshold: 60\n", "    mutationTesting: true\n");
+
+    var config = (await _copy.LoadAsync()).RequireValid();
+
+    Assert.Equal(new MutationSettings(null), config.RunType("implement-ticket").Mutation);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenAReportRunTypeAsksForMutationTesting_ShouldReportIt()
+  {
+    _copy.Replace("run-types.yaml", "  triage:\n", "  triage:\n    mutationTesting: true\n");
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal("run type triage: mutationTesting needs a verified run; autonomy report verifies nothing", problem.Message);
+  }
+
+  [Theory]
+  [InlineData("    mutationTesting: true\n    mutationThreshold: 0\n", "mutationThreshold 0 must be a percentage from 1 to 100")]
+  [InlineData("    mutationTesting: true\n    mutationThreshold: 101\n", "mutationThreshold 101 must be a percentage from 1 to 100")]
+  [InlineData("    mutationThreshold: 60\n", "mutationThreshold needs mutationTesting: true")]
+  public async Task LoadAsync_WhenTheMutationThresholdIsWrong_ShouldReportIt(string keys, string message)
+  {
+    _copy.Replace("run-types.yaml", "  add-tests:\n", "  add-tests:\n" + keys);
+
+    var problem = Assert.Single((await _copy.LoadAsync()).Problems);
+
+    Assert.Equal("run type add-tests: " + message, problem.Message);
   }
 
   [Fact]

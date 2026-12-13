@@ -17,6 +17,7 @@ How well the factory must work. The security properties come from the
 | [QUAL-010](#qual-010-transport-and-sensitive-data) | Transport and sensitive data | Accepted | HTTPS only outside demo mode. Trajectories and run reports are stored with restricted file permissions and are never exposed without authentication. |
 | [QUAL-011](#qual-011-coverage-gate) | Coverage gate | Implemented | Total line and branch coverage of `src/` stays at or above the thresholds in `Factory.Tests.csproj` (94% line, 85% branch since ADR-0025); `dotnet test -p:CollectCoverage=true` fails below them. Thresholds only go up. |
 | [QUAL-012](#qual-012-licensing-and-third-party-notices) | Licensing and third-party notices | Implemented | The repository is MIT-licensed (`LICENSE`). Every third-party asset checked in and every package compiled into the built UI is listed with its license text in `THIRD-PARTY-NOTICES.md`, and the UI build ships `LICENSE` and the notices next to the bundle. |
+| [QUAL-013](#qual-013-mutation-score-of-the-factorys-checks) | Mutation score of the factory's checks | Implemented | The mutation score of the patch guard, verification and run code of `Factory.Core` (`tests/Factory.Tests/stryker-config.json`) stays at or above the break threshold there (85%); the weekly `mutation.yml` workflow fails below it. The threshold only goes up. |
 
 ## QUAL-001: Executors never hold tokens
 
@@ -136,3 +137,13 @@ built UI (found from the build's source maps) and keep the MIT License.
 new package in the bundle gets its notice in the same change; a runtime dependency under
 a copyleft license needs an ADR first. The desktop app's Rust crates are listed by license,
 and a copyleft one by name (ADR-0038).
+
+## QUAL-013: Mutation score of the factory's checks
+
+Source: ADR-9x4h (REQ-bgg8). Coverage (QUAL-011) says which lines the tests run; the mutation score
+says whether they would notice those lines being wrong. Stryker.NET mutates `Factory.Core/Guard`,
+`Factory.Core/Verification` and `Factory.Core/Runs`, the code that decides whether an agent's patch
+is rejected, verified and counted, and runs the unit tests against each mutant (the acceptance, web
+and documentation tests are filtered out to keep a run under two hours). The first measurement on
+2026-12-13 was 85.09% (742 mutants, 1 h 54 min); `thresholds.break` was set to 85%. The workflow runs weekly and by hand,
+not on every pull request. A change may raise the threshold, never lower it.

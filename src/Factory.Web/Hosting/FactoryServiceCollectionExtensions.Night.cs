@@ -23,7 +23,8 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<NightRunner>();
     services.AddHostedService<NightScheduler>();
     services.AddSingleton<IScenarioRunner>(sp => ScenarioRunner(sp.GetRequiredService<IOptions<FactoryOptions>>().Value.Scenarios));
-    services.AddSingleton<IVerifier>(sp => new GitVerifier(sp.GetRequiredService<IScenarioRunner>(), new NoMutationTesting(), TimeSpan.FromMinutes(10)));
+    services.AddSingleton<IMutationTester>(sp => MutationTester(sp.GetRequiredService<IOptions<FactoryOptions>>().Value.Mutation));
+    services.AddSingleton<IVerifier>(sp => new GitVerifier(sp.GetRequiredService<IScenarioRunner>(), sp.GetRequiredService<IMutationTester>(), TimeSpan.FromMinutes(10)));
     // The draft's check against today's code runs the same scenarios without a patch (REQ-002 AC22, ADR-0050).
     services.AddSingleton<IScenarioBaseline>(sp => new GitScenarioBaseline(sp.GetRequiredService<IScenarioRunner>()));
     // The risk-based review (REQ-007): the Copilot reviewer when enabled, else the demo reviewer.
@@ -36,6 +37,11 @@ public static partial class FactoryServiceCollectionExtensions
       mirrorFolder.Path,
       branch => (sp.GetRequiredService<ISourceControl>() as InMemoryBitbucket)?.CommitsOf(branch)));
   }
+
+  /// <summary>Stryker.NET by default, nothing with <c>Factory:Mutation:Tester=Off</c> (REQ-bgg8 AC2, ADR-9x4h).</summary>
+  internal static IMutationTester MutationTester(MutationOptions options) => options.Tester == MutationTesterKind.Off
+    ? new NoMutationTesting()
+    : new StrykerMutationTester(options);
 
   /// <summary>The repository's Reqnroll step definitions by default, the demo step bindings on request (REQ-013 AC5, ADR-0085).</summary>
   internal static IScenarioRunner ScenarioRunner(ScenarioOptions options) => options.Runner == ScenarioRunnerKind.StepBindings

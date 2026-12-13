@@ -58,6 +58,9 @@ export function runProblems(row: ReportRow): string {
   if (row.guardFindings.length > 0) {
     parts.push(plural(row.guardFindings.length, 'patch guard finding'));
   }
+  if (row.mutationFlag) {
+    parts.push('mutation score below threshold');
+  }
   return parts.join(' · ');
 }
 
@@ -116,6 +119,15 @@ export function thousands(n: number): string {
 /** "4 of 5", or "–" when the run has no hidden-scenario score. */
 export function scenarioScore(row: ReportRow): string {
   return row.scenariosTotal ? `${row.scenariosPassed} of ${row.scenariosTotal}` : '–';
+}
+
+/** "10 of 12 killed (83%)", or "–" when no mutant was counted (REQ-bgg8 AC5); rounded down, as the run report does. */
+export function mutationScore(row: ReportRow): string {
+  if (!row.mutantsCounted) {
+    return '–';
+  }
+  const killed = row.mutantsKilled ?? 0;
+  return `${killed} of ${row.mutantsCounted} killed (${Math.floor((100 * killed) / row.mutantsCounted)}%)`;
 }
 
 /** "12 passed, 0 failed", or "–" when the run was not verified. */

@@ -1,12 +1,71 @@
 {
-  "id": "10105",
-  "self": "https://jira.example.test/rest/api/2/issue/10105",
+  "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+  "id": "10504",
+  "self": "https://jira.example.test/rest/api/2/issue/10504",
   "key": "ACME-105",
   "fields": {
     "summary": "Add the setback constant",
-    "description": "",
-    "status": { "id": "10000", "name": "To Do" },
-    "issuetype": { "id": "10003", "name": "Sub-task", "subtask": true },
-    "parent": { "id": "10101", "key": "ACME-101" }
+    "issuetype": {
+      "self": "https://jira.example.test/rest/api/2/issuetype/10002",
+      "id": "10002",
+      "description": "The sub-task of the issue",
+      "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10316&avatarType=issuetype",
+      "name": "Sub-task",
+      "subtask": true,
+      "avatarId": 10316
+    },
+    "description": null,
+    "parent": {
+      "id": "10500",
+      "key": "ACME-101",
+      "self": "https://jira.example.test/rest/api/2/issue/10500",
+      "fields": {
+        "summary": "Night mode lowers the target temperature",
+        "status": {
+          "self": "https://jira.example.test/rest/api/2/status/10000",
+          "description": "",
+          "iconUrl": "https://jira.example.test/images/icons/status_generic.gif",
+          "name": "To Do",
+          "id": "10000",
+          "statusCategory": {
+            "self": "https://jira.example.test/rest/api/2/statuscategory/2",
+            "id": 2,
+            "key": "new",
+            "colorName": "default",
+            "name": "To Do"
+          }
+        },
+        "priority": {
+          "self": "https://jira.example.test/rest/api/2/priority/3",
+          "iconUrl": "https://jira.example.test/images/icons/priorities/medium.svg",
+          "name": "Medium",
+          "id": "3"
+        },
+        "issuetype": {
+          "self": "https://jira.example.test/rest/api/2/issuetype/10100",
+          "id": "10100",
+          "description": "",
+          "iconUrl": "https://jira.example.test/secure/viewavatar?size=xsmall&avatarId=10300&avatarType=issuetype",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10300
+        }
+      }
+    },
+    "customfield_10200": null,
+    "status": {
+      "self": "https://jira.example.test/rest/api/2/status/10000",
+      "description": "",
+      "iconUrl": "https://jira.example.test/images/icons/status_generic.gif",
+      "name": "To Do",
+      "id": "10000",
+      "statusCategory": {
+        "self": "https://jira.example.test/rest/api/2/statuscategory/2",
+        "id": 2,
+        "key": "new",
+        "colorName": "default",
+        "name": "To Do"
+      }
+    }
   }
 }

@@ -412,6 +412,19 @@ namespace Factory.Persistence.Migrations
                     b.Property<string>("Model")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("MutantsCounted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MutantsKilled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MutationFlag")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MutationSummary")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.PrimitiveCollection<string>("OpenQuestions")
                         .IsRequired()
                         .HasColumnType("TEXT");

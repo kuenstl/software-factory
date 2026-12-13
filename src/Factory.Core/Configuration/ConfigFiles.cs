@@ -27,6 +27,8 @@ internal sealed class RunTypeEntry
   public string? Autonomy { get; set; }
   public bool? VerifyFailToPass { get; set; }
   public bool? VerifyPassToPass { get; set; }
+  public bool? MutationTesting { get; set; }
+  public int? MutationThreshold { get; set; }
   public string? Model { get; set; }
   public List<string>? IssueTypes { get; set; }
   public List<string>? Skills { get; set; }
