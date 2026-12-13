@@ -299,7 +299,7 @@ test('Implementation_WhenARunIsFollowed_ShouldOpenItsTicketAndPullRequest', asyn
   // REQ-006 AC6.
   const row = page.locator('#report tbody tr').first();
   await expect(row.getByRole('link', { name: 'ACME-101' })).toHaveAttribute('href', '/refinement/ACME-101');
-  await expect(row.getByRole('link', { name: /^Pull request #\d+$/ })).toHaveAttribute('href', /^\/review\?pr=\d+$/);
+  await expect(row.getByRole('link', { name: /^Pull request #\d+$/ })).toHaveAttribute('href', /^\/review\/\d+$/);
   await expect(page.locator('#next-step')).toContainText('findings to decide on');
   await expect(page.locator('#next-step').getByRole('link', { name: 'Open the review board' })).toHaveAttribute('href', '/review');
 });
@@ -337,13 +337,13 @@ test('Metrics_WhenTheRunsHaveFinished_ShouldRateThemAndCompareTheAbPair', async 
 });
 
 test('ReviewBoard_WhenAFindingIsAccepted_ShouldPostItToThePullRequest', async () => {
-  // REQ-026 AC14: the A/B pair is listed together and one pull request is shown at a time.
+  // REQ-026 AC14: the A/B pair is listed together; each pull request opens on its own page.
   await page.goto('/review');
-  const rows = page.locator('.pr-list .pr-row');
+  const rows = page.locator('.review-list .pr-row');
   await expect(rows).toHaveCount(2);
-  await expect(page.locator('section.review')).toHaveCount(1);
+  await expect(page.locator('section.review')).toHaveCount(0);
   await rows.filter({ hasText: /[1-9]\d* open findings?/ }).click();
-  await expect(page).toHaveURL(/\/review\?pr=\d+$/);
+  await expect(page).toHaveURL(/\/review\/\d+$/);
   const review = page.locator('section.review');
   await expect(review.locator('.finding-row').first()).toBeVisible();
   await expect(review.getByRole('button', { name: 'Run AI review again' })).toBeVisible();
@@ -377,7 +377,7 @@ test('ReviewBoard_WhenAFileIsMarkedViewed_ShouldFoldItAndCountIt', async () => {
   await expect(file.getByRole('checkbox', { name: 'Viewed' })).toBeChecked();
   await expect(file.locator('.hunk')).toHaveCount(0);
   await expect(review.locator('.tally')).toHaveText(/^1 of \d+ files? viewed$/);
-  await expect(page.locator('.pr-list li.chosen')).toContainText(/1 of \d+ files? viewed/);
+
   // REQ-026 AC4: the file tree on the left marks the file viewed with a filled dot.
   await expect(page.locator('.files .file-row.viewed .file-dot.filled')).toHaveCount(1);
 });
