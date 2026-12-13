@@ -12,6 +12,12 @@ internal static class ReviewEndpoints
     group.MapGet("/", async (ReviewService reviews, CancellationToken ct) =>
       (await reviews.LoadBoardAsync(ct)).Select(BoardEntryDto.From).ToList());
 
+    // REQ-s7r2: whether the pull request is behind main and still merges; reads only.
+    group.MapGet("/pull-requests/{id:int}/main", async (int id, ReviewService reviews, CancellationToken ct) =>
+      await reviews.CheckMainAsync(id, ct) is { } check
+        ? Results.Ok(MainCheckDto.From(check))
+        : Results.Problem($"Pull request #{id} is not an open factory pull request", statusCode: StatusCodes.Status404NotFound));
+
     group.MapPost("/pull-requests/{id:int}/review", async (int id, HttpContext context, ReviewService reviews, CancellationToken ct) =>
     {
       await reviews.ReviewAsync(id, FactoryApi.UserOf(context), ct);

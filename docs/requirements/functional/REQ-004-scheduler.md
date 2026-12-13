@@ -16,7 +16,7 @@ As a team, I want started runs to run by themselves within the limits, so that n
 1. A background service starts planned runs at its next tick, inside or outside the night window (ADR-0040).
 2. It respects the maximum number of parallel runs and the budgets (max runs per night, AI Credits or token budget per run, timeout).
 3. Every start, finish and failure is recorded (run history and audit log).
-4. Every run starts at the first tick with a free slot. The night window only decides which night a run counts toward (REQ-003 AC5).
+4. Every run starts at the first tick with a free slot, unless `night.waitForSharedFiles` is on and it waits for a run that changes the same files (REQ-bzw6, ADR-c4wf). The night window only decides which night a run counts toward (REQ-003 AC5).
 5. At most `maxParallelRuns` runs are running at once; runs start in the order they were planned. The scheduler does not wait for the runs it started: each tick fills the slots that are free, so a slot is used again as soon as its run ended (ADR-0018).
 6. A run that throws is marked Failed with category infrastructure; the scheduler carries on with the next run.
 7. Each run gets its own bundle, workspace and verification checkout under the data directory. The workspace and the verification checkout are removed when the run ends; the bundle and the results stay.

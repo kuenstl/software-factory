@@ -48,4 +48,8 @@ public sealed record RunManifest(
 /// <summary>Limits for one run. <c>null</c> means "no limit of this kind".</summary>
 /// <param name="MaxTokens">Input and output tokens; the only spend limit of the Claude runtimes.</param>
 /// <param name="MaxAiCredits">GitHub AI Credits the Copilot runtime may spend (ADR-2ksp); 1 AIC is USD 0.01.</param>
-public sealed record RunBudget(int? MaxTokens, decimal? MaxAiCredits, TimeSpan Timeout);
+/// <param name="MaxToolCalls">The most tool calls the agent may ask for; the next one stops the run (REQ-9p94 AC1).</param>
+/// <param name="RepeatsWithoutChange">
+/// The run stops when the agent asks for the same command this many times with no file written in between (REQ-9p94 AC2).
+/// </param>
+public sealed record RunBudget(int? MaxTokens, decimal? MaxAiCredits, TimeSpan Timeout, int? MaxToolCalls = null, int? RepeatsWithoutChange = null);

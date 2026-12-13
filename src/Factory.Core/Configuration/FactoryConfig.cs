@@ -99,7 +99,8 @@ public sealed record RunTypeConfig(
 public sealed record BudgetsConfig(NightWindow Night, RunBudget DefaultRunBudget);
 
 /// <summary>When planned runs may start, and how many.</summary>
-public sealed record NightWindow(TimeOnly Start, TimeOnly End, int MaxRunsPerNight, int MaxParallelRuns);
+/// <param name="WaitForSharedFiles">Whether a run waits for another ticket's run that changes the same files (REQ-bzw6 AC7, ADR-c4wf); off unless <c>night.waitForSharedFiles</c> is true.</param>
+public sealed record NightWindow(TimeOnly Start, TimeOnly End, int MaxRunsPerNight, int MaxParallelRuns, bool WaitForSharedFiles = false);
 
 /// <summary>Risk tiers of <c>risk-zones.yaml</c>.</summary>
 public enum ZoneTier
