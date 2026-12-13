@@ -1,10 +1,54 @@
 {
-  "id": 2001,
+  "id": 4,
   "buildTypeId": "SoftwareFactory_AiRun",
   "state": "queued",
   "branchName": "factory/ACME-101-1",
-  "href": "/app/rest/buildQueue/id:2001",
-  "webUrl": "https://teamcity.example.test/viewQueued.html?itemId=2001",
-  "buildType": { "id": "SoftwareFactory_AiRun", "name": "AI run", "projectId": "SoftwareFactory" },
-  "waitReason": "Waiting for a compatible agent"
+  "href": "/app/rest/buildQueue/id:4",
+  "webUrl": "https://teamcity.example.test/build/4",
+  "buildType": {
+    "id": "SoftwareFactory_AiRun",
+    "name": "AI run",
+    "projectName": "Software Factory",
+    "projectId": "SoftwareFactory",
+    "href": "/app/rest/buildTypes/id:SoftwareFactory_AiRun",
+    "webUrl": "https://teamcity.example.test/buildConfiguration/SoftwareFactory_AiRun?mode=builds"
+  },
+  "waitReason": "Waiting for the build queue distribution process",
+  "queuedDate": "20261213T071310+0000",
+  "triggered": {
+    "type": "user",
+    "date": "20261213T071310+0000",
+    "user": {
+      "username": "svc-software-factory",
+      "name": "Software Factory",
+      "id": 2,
+      "href": "/app/rest/users/id:2"
+    }
+  },
+  "changes": {
+    "href": "/app/rest/changes?locator=build:(id:4)"
+  },
+  "revisions": {
+    "count": 0
+  },
+  "compatibleAgents": {
+    "href": "/app/rest/agents?locator=compatible:(build:(id:4))"
+  },
+  "artifacts": {
+    "href": "/app/rest/builds/id:4/artifacts/children/"
+  },
+  "properties": {
+    "count": 1,
+    "property": [
+      {
+        "name": "factory.bundleUrl",
+        "value": "https://factory.example.test/b/once"
+      }
+    ]
+  },
+  "vcsLabels": [],
+  "customized": true,
+  "customization": {
+    "parameters": {}
+  }
 }

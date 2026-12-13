@@ -15,8 +15,26 @@ access REST API is by using the token-based HTTP authentication"). JSON needs
 Notes for milestone 8:
 - A queued build can carry a **password parameter**: `{"name": "env.password", "value": "…", "type": {"rawValue": "password"}}` (start-and-cancel-builds). This is how the Copilot token will be passed.
 - No recursive artifact locator is documented; `ListArtifactsAsync` walks folders.
-- **UNVERIFIED:** the status code for an unknown build configuration on `POST /app/rest/buildQueue`; 404 is mapped to `KeyNotFoundException`, anything else to `ConnectorException`.
+- An unknown build configuration on `POST /app/rest/buildQueue` answers 404 (seen on 2026.2.3, below); 404 is mapped to `KeyNotFoundException`, anything else to `ConnectorException`.
 - CSRF: the docs say CSRF tokens only affect integrations that enabled `rest.cors.origins`; the orchestrator does not use CORS.
+
+Seen on a real TeamCity 2026.2.3 (the local sandbox, `docs/teamcity-sandbox.md`, 2026-12-13); the recorded
+responses in `tests/Factory.Tests/Connectors/Recorded/teamcity` come from it, called with a user's access token:
+- `GET /app/rest/builds/id:{id}` answers 200 for a build that is still queued (`state: queued`), so the
+  fallback to `buildQueue/id:{id}` is only taken on a 404. After a cancel through the queue the build reads
+  `state: finished`, `status: UNKNOWN`, `statusText: Canceled`.
+- A password parameter's value does not come back in the queue's answer.
+- `PUT /app/rest/users/username:{name}/password` with the new password as `text/plain` answers 204 (the recorder sets the
+  service user's password so).
+- Artifact listings carry `name`, `size`, `modificationTime`, `href` and `content` or `children`, but no
+  `fullName`; the client builds the path from the folder and the name.
+- A missing artifact answers 404 with an XML body; an unknown build, queue item or build configuration 404 with JSON.
+- Nine `##teamcity[testFinished]` service messages give `statusText: Tests passed: 9`.
+- Setup the REST reference does not show, as it worked: `POST /app/rest/users/username:{u}/tokens/{name}` as the
+  user itself returns the token in `value`; `POST …/buildTypes/{id}/steps` with type `simpleRunner` and
+  `script.content`; `PUT …/buildTypes/{id}/settings/artifactRules` as text/plain; the git VCS root property
+  `teamcity:branchSpec`. A new server has per-project permissions off and refuses role assignments (400);
+  git roots with `file://` URLs are refused ("Local file URLs are forbidden").
 
 Approval comment (milestone 5): the body is sent as plain text with Markdown
 headings and bullets. Jira DC renders comments with its wiki renderer, so `#`
@@ -47,4 +65,5 @@ parameter with an empty default. They are on the checklist in `docs/teamcity.md`
 
 | System | Document (version) | Link |
 | --- | --- | --- |
+| TeamCity | Local sandbox (TeamCity 2026.2.3), ADR-92wy | docs/teamcity-sandbox.md |
 | TeamCity | REST API reference 2026.2: start builds, build details, finished builds (artifacts), authentication, Build/Files/File entities | https://www.jetbrains.com/help/teamcity/rest/start-and-cancel-builds.html, …/get-build-details.html, …/manage-finished-builds.html, …/teamcity-rest-api-documentation.html, …/build.html, …/files.html, …/file.html |

@@ -2,7 +2,8 @@
 Feature: Real connectors
   The orchestrator talks to the team's Jira Data Center, Bitbucket Data
   Center and TeamCity through the same ports as the demo fakes. The calls
-  are checked against recorded responses built from the vendors' docs.
+  are checked against responses recorded from sandbox servers or, where
+  none has run yet, built from the vendors' docs.
 
   Scenario: The Jira client reads every ticket of a project across result pages
     Given Jira answers the project search with two pages of recorded results
@@ -18,6 +19,12 @@ Feature: Real connectors
     Given Bitbucket accepts a comment on pull request 7
     When the factory comments "Minor: the guard above is not tested" on context line 13 of src/Acme.Thermostat/Thermostat.cs
     Then Bitbucket receives an anchor on context line 13 of the new file
+
+  Scenario: A Bitbucket pull request diff reads like a git diff
+    Given Bitbucket answers the diff of pull request 7 with its src:// and dst:// file names
+    When the factory reads the diff of pull request 7
+    Then the diff names src/Acme.Thermostat/Thermostat.cs with git's a/ and b/ prefixes
+    And the lines of its hunk are as Bitbucket sent them
 
   Scenario: A request refused by Bitbucket's rate limit is sent again
     Given Bitbucket refuses a comment on pull request 7 with 429 and then accepts it
@@ -42,8 +49,8 @@ Feature: Real connectors
     And factory/ACME-101-1 still holds the ACME-101 patch
 
   Scenario: Artifacts in folders are found
-    Given TeamCity build 2001 published patch.diff and reports/run-report.json
-    When the factory lists the artifacts of build 2001
+    Given TeamCity build 6 published patch.diff and reports/run-report.json
+    When the factory lists the artifacts of build 6
     Then it gets patch.diff and reports/run-report.json
 
   Scenario: Every REST call carries the token as bearer header and nowhere else

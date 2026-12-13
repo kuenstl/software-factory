@@ -51,7 +51,7 @@ public class BitbucketClientTests
 
     var pullRequest = await _bitbucket.GetPullRequestAsync(Acme, 7);
 
-    Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1763582400000), pullRequest!.Created);
+    Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1797143468527), pullRequest!.Created);
   }
 
   [Fact]
@@ -120,13 +120,33 @@ public class BitbucketClientTests
 
     var diff = await _bitbucket.GetPullRequestDiffAsync(Acme, 7);
 
-    Assert.StartsWith("diff --git a/src/Acme.Thermostat/Thermostat.cs", diff);
+    Assert.StartsWith("diff --git a/src/Acme.Thermostat/Thermostat.cs b/src/Acme.Thermostat/Thermostat.cs\nindex ", diff);
+  }
+
+  [Fact]
+  public async Task GetPullRequestDiffAsync_WhenBitbucketNamesTheFilesSrcAndDst_ShouldGiveThemGitPrefixes()
+  {
+    _http.Expect(HttpMethod.Get, $"{Repo}/pull-requests/7.diff", HttpStatusCode.OK, "bitbucket/pull-request-7.diff", "text/plain");
+
+    var diff = await _bitbucket.GetPullRequestDiffAsync(Acme, 7);
+
+    Assert.Contains("\n--- a/src/Acme.Thermostat/Thermostat.cs\n+++ b/src/Acme.Thermostat/Thermostat.cs\n@@ ", diff);
+    Assert.DoesNotContain("://", diff);
+  }
+
+  [Fact]
+  public async Task GetPullRequestDiffAsync_WhenAHunkLineLooksLikeAFileHeader_ShouldLeaveItAlone()
+  {
+    const string diff = "diff --git src://a.txt dst://a.txt\n--- src://a.txt\n+++ dst://a.txt\n@@ -1 +1 @@\n--- src://x\n+++ dst://x\n";
+    _http.ExpectBytes(HttpMethod.Get, $"{Repo}/pull-requests/7.diff", HttpStatusCode.OK, System.Text.Encoding.UTF8.GetBytes(diff), "text/plain");
+
+    Assert.Equal("diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n--- src://x\n+++ dst://x\n", await _bitbucket.GetPullRequestDiffAsync(Acme, 7));
   }
 
   [Fact]
   public async Task GetPullRequestDiffAsync_WhenItDoesNotExist_ShouldThrowKeyNotFound()
   {
-    _http.Expect(HttpMethod.Get, $"{Repo}/pull-requests/99.diff", HttpStatusCode.NotFound, contentType: "text/html");
+    _http.Expect(HttpMethod.Get, $"{Repo}/pull-requests/99.diff", HttpStatusCode.NotFound, "bitbucket/error-404.json");
 
     await Assert.ThrowsAsync<KeyNotFoundException>(() => _bitbucket.GetPullRequestDiffAsync(Acme, 99));
   }
@@ -141,13 +161,13 @@ public class BitbucketClientTests
     Assert.Equal(
       """{"text":"Major: night window is not tested at 06:00","anchor":{"path":"src/Acme.Thermostat/Thermostat.cs","line":10,"lineType":"ADDED","fileType":"TO"}}""",
       _http.Requests.Single().Body);
-    Assert.Equal((42L, new CommentAnchor("src/Acme.Thermostat/Thermostat.cs", 10)), (comment.Id, comment.Anchor));
+    Assert.Equal((1L, new CommentAnchor("src/Acme.Thermostat/Thermostat.cs", 10)), (comment.Id, comment.Anchor));
   }
 
   [Fact]
   public async Task AddPullRequestCommentAsync_WhenAnchoredOnAContextLine_ShouldPostAContextLineOfTheNewFile()
   {
-    _http.Expect(HttpMethod.Post, $"{Repo}/pull-requests/7/comments", HttpStatusCode.Created, "bitbucket/comment-created.json");
+    _http.Expect(HttpMethod.Post, $"{Repo}/pull-requests/7/comments", HttpStatusCode.Created, "bitbucket/comment-context-created.json");
 
     await _bitbucket.AddPullRequestCommentAsync(Acme, 7, "Minor: unchanged guard", new CommentAnchor("src/Acme.Thermostat/Thermostat.cs", 8, CommentLineKind.Context));
 
@@ -159,11 +179,12 @@ public class BitbucketClientTests
   [Fact]
   public async Task AddPullRequestCommentAsync_WhenNotAnchored_ShouldPostOnlyTheText()
   {
-    _http.Expect(HttpMethod.Post, $"{Repo}/pull-requests/7/comments", HttpStatusCode.Created, "bitbucket/comment-created.json");
+    _http.Expect(HttpMethod.Post, $"{Repo}/pull-requests/7/comments", HttpStatusCode.Created, "bitbucket/comment-general-created.json");
 
-    await _bitbucket.AddPullRequestCommentAsync(Acme, 7, "General remark", null);
+    var comment = await _bitbucket.AddPullRequestCommentAsync(Acme, 7, "General remark", null);
 
     Assert.Equal("""{"text":"General remark"}""", _http.Requests.Single().Body);
+    Assert.Equal((3L, "General remark"), (comment.Id, comment.Text));
   }
 
   [Fact]
@@ -208,7 +229,7 @@ public class BitbucketClientTests
   [Fact]
   public async Task CheckRepositoryAsync_WhenTheRepositoryDoesNotExist_ShouldSayWhich()
   {
-    _http.Expect(HttpMethod.Get, "/rest/api/latest/projects/ACME/repos/thermostat", HttpStatusCode.NotFound, "bitbucket/error-404.json");
+    _http.Expect(HttpMethod.Get, "/rest/api/latest/projects/ACME/repos/thermostat", HttpStatusCode.NotFound, "bitbucket/error-404-repository.json");
 
     var error = await Assert.ThrowsAsync<KeyNotFoundException>(() => _bitbucket.CheckRepositoryAsync(Acme));
 

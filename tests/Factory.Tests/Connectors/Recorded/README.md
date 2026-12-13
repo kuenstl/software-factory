@@ -18,5 +18,19 @@ make and writes the answers. Only the base URL (`https://jira.example.test`) and
 acceptance criteria field id (`customfield_10200`) are replaced; the users are sandbox users
 with `example.test` addresses. Ids, times and type ids are Jira's, so a new recording can
 change values the tests assert (comment ids, the comment time, createmeta type ids).
-`sso-login-page.html` is not Jira's and stays hand-written. Bitbucket, GitHub and TeamCity
-are still built from documentation.
+`sso-login-page.html` is not Jira's and stays hand-written.
+
+**Bitbucket** (`bitbucket/`) is recorded from a real Bitbucket 10.5.4:
+`tools/bitbucket-sandbox/record.mjs` builds repository ACME/thermostat from `samples/demo-repo`
+in the local sandbox (docs/bitbucket-sandbox.md), makes each call the tests make with an HTTP
+access token and writes the answers. Only the base URL (`https://bitbucket.example.test`) is
+replaced; the user is the sandbox user `svc-software-factory` with an `example.test` address.
+Commit ids are fixed by the script; times and comment ids are Bitbucket's.
+
+**TeamCity** (`teamcity/`) is recorded from a real TeamCity 2026.2.3:
+`tools/teamcity-sandbox/record.mjs` creates the AI run build configuration in the local sandbox
+(docs/teamcity-sandbox.md), queues, runs, cancels and pauses builds as the tests do with an
+access token and writes the answers. Only the base URL (`https://teamcity.example.test`) is
+replaced. Build ids are TeamCity's (4 queued, 6 finished in this recording).
+
+GitHub is still built from documentation.

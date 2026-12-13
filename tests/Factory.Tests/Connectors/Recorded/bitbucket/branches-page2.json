@@ -2,8 +2,15 @@
   "size": 1,
   "limit": 2,
   "isLastPage": true,
-  "start": 2,
   "values": [
-    { "id": "refs/heads/Release", "displayId": "Release", "type": "BRANCH", "latestCommit": "04c7c5c931b9418ca7b66f51fe934d0bd9b2ba4b", "latestChangeset": "04c7c5c931b9418ca7b66f51fe934d0bd9b2ba4b", "isDefault": false }
-  ]
+    {
+      "id": "refs/heads/main",
+      "displayId": "main",
+      "type": "BRANCH",
+      "latestCommit": "bc782cd576ddcc5b382f8c9fab354d31644b987b",
+      "latestChangeset": "bc782cd576ddcc5b382f8c9fab354d31644b987b",
+      "isDefault": true
+    }
+  ],
+  "start": 2
 }

@@ -27,15 +27,15 @@ public class TeamCityClientTests
     Assert.Equal(
       """{"buildType":{"id":"SoftwareFactory_AiRun"},"branchName":"factory/ACME-101-1","properties":{"property":[{"name":"factory.bundleUrl","value":"https://factory.example.test/b/once"}]}}""",
       _http.Requests.Single().Body);
-    Assert.Equal((2001L, BuildState.Queued), (build.Id, build.State));
+    Assert.Equal((4L, BuildState.Queued), (build.Id, build.State));
   }
 
   [Fact]
   public async Task GetBuildAsync_WhenFinished_ShouldMapStateAndStatus()
   {
-    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001", HttpStatusCode.OK, "teamcity/build-finished.json");
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:6", HttpStatusCode.OK, "teamcity/build-finished.json");
 
-    var build = await _teamCity.GetBuildAsync(2001);
+    var build = await _teamCity.GetBuildAsync(6);
 
     Assert.Equal((BuildState.Finished, true, "Tests passed: 9"), (build!.State, build.Succeeded, build.StatusText));
   }
@@ -43,10 +43,10 @@ public class TeamCityClientTests
   [Fact]
   public async Task GetBuildAsync_WhenOnlyTheQueueKnowsTheBuild_ShouldAskTheQueue()
   {
-    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001", HttpStatusCode.NotFound)
-       .Expect(HttpMethod.Get, "/app/rest/buildQueue/id:2001", HttpStatusCode.OK, "teamcity/build-queued.json");
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:4", HttpStatusCode.NotFound)
+       .Expect(HttpMethod.Get, "/app/rest/buildQueue/id:4", HttpStatusCode.OK, "teamcity/build-queued-read.json");
 
-    var build = await _teamCity.GetBuildAsync(2001);
+    var build = await _teamCity.GetBuildAsync(4);
 
     Assert.Equal((BuildState.Queued, false), (build!.State, build.Succeeded));
   }
@@ -54,22 +54,40 @@ public class TeamCityClientTests
   [Fact]
   public async Task CancelBuildAsync_WhenTheBuildIsQueued_ShouldCancelItThroughTheQueueWithoutRequeueing()
   {
-    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001", HttpStatusCode.NotFound)
-       .Expect(HttpMethod.Get, "/app/rest/buildQueue/id:2001", HttpStatusCode.OK, "teamcity/build-queued.json")
-       .Expect(HttpMethod.Post, "/app/rest/buildQueue/id:2001", HttpStatusCode.OK, "teamcity/build-queued.json");
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:4", HttpStatusCode.OK, "teamcity/build-queued-read.json")
+       .Expect(HttpMethod.Post, "/app/rest/buildQueue/id:4", HttpStatusCode.OK, "teamcity/build-queued-cancelled.json");
 
-    await _teamCity.CancelBuildAsync(2001, "run stopped");
+    await _teamCity.CancelBuildAsync(4, "run stopped");
 
     Assert.Equal("""{"comment":"run stopped","readdIntoQueue":false}""", _http.Requests[^1].Body);
   }
 
   [Fact]
+  public async Task GetBuildAsync_WhenTheBuildIsQueued_ShouldReadItThroughBuilds()
+  {
+    // TeamCity 2026.2.3 answers builds/id:N for a queued build too; the queue is asked only on 404.
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:4", HttpStatusCode.OK, "teamcity/build-queued-read.json");
+
+    var build = await _teamCity.GetBuildAsync(4);
+
+    Assert.Equal((BuildState.Queued, 1), (build!.State, _http.Requests.Count));
+  }
+
+  [Fact]
+  public async Task TriggerBuildAsync_WhenTheBuildConfigurationDoesNotExist_ShouldThrowKeyNotFound()
+  {
+    _http.Expect(HttpMethod.Post, "/app/rest/buildQueue", HttpStatusCode.NotFound);
+
+    await Assert.ThrowsAsync<KeyNotFoundException>(() => _teamCity.TriggerBuildAsync("Missing", "main", new Dictionary<string, string>()));
+  }
+
+  [Fact]
   public async Task CancelBuildAsync_WhenTheBuildIsRunning_ShouldStopItThroughBuilds()
   {
-    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001", HttpStatusCode.OK, "teamcity/build-running.json")
-       .Expect(HttpMethod.Post, "/app/rest/builds/id:2001", HttpStatusCode.OK, "teamcity/build-running.json");
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:6", HttpStatusCode.OK, "teamcity/build-running.json")
+       .Expect(HttpMethod.Post, "/app/rest/builds/id:6", HttpStatusCode.OK, "teamcity/build-running.json");
 
-    await _teamCity.CancelBuildAsync(2001, "run stopped");
+    await _teamCity.CancelBuildAsync(6, "run stopped");
 
     Assert.Equal(2, _http.Requests.Count);
   }
@@ -77,9 +95,9 @@ public class TeamCityClientTests
   [Fact]
   public async Task CancelBuildAsync_WhenTheBuildIsFinished_ShouldSendNothing()
   {
-    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001", HttpStatusCode.OK, "teamcity/build-finished.json");
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:6", HttpStatusCode.OK, "teamcity/build-finished.json");
 
-    await _teamCity.CancelBuildAsync(2001, "run stopped");
+    await _teamCity.CancelBuildAsync(6, "run stopped");
 
     Assert.Single(_http.Requests);
   }
@@ -96,38 +114,39 @@ public class TeamCityClientTests
   [Fact]
   public async Task ListArtifactsAsync_WhenArtifactsHaveFolders_ShouldWalkThemAndListFilesByPath()
   {
-    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001/artifacts/children/", HttpStatusCode.OK, "teamcity/artifacts-root.json")
-       .Expect(HttpMethod.Get, "/app/rest/builds/id:2001/artifacts/children/reports", HttpStatusCode.OK, "teamcity/artifacts-reports.json");
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:6/artifacts/children/", HttpStatusCode.OK, "teamcity/artifacts-root.json")
+       .Expect(HttpMethod.Get, "/app/rest/builds/id:6/artifacts/children/reports", HttpStatusCode.OK, "teamcity/artifacts-reports.json");
 
-    var artifacts = await _teamCity.ListArtifactsAsync(2001);
+    var artifacts = await _teamCity.ListArtifactsAsync(6);
 
-    Assert.Equal([new BuildArtifact("patch.diff", 1834), new BuildArtifact("reports/run-report.json", 512)], artifacts);
+    // TeamCity 2026.2.3 sends no fullName: the path is the folder and the name.
+    Assert.Equal([new BuildArtifact("patch.diff", 83), new BuildArtifact("reports/run-report.json", 64)], artifacts);
   }
 
   [Fact]
   public async Task DownloadArtifactAsync_WhenItExists_ShouldReturnTheContent()
   {
-    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001/artifacts/content/reports/run-report.json", HttpStatusCode.OK, "teamcity/artifacts-reports.json");
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:6/artifacts/content/reports/run-report.json", HttpStatusCode.OK, "teamcity/run-report.json");
 
-    var bytes = await _teamCity.DownloadArtifactAsync(2001, "reports/run-report.json");
+    var bytes = await _teamCity.DownloadArtifactAsync(6, "reports/run-report.json");
 
-    Assert.Equal(1, JsonDocument.Parse(bytes).RootElement.GetProperty("count").GetInt32());
+    Assert.Equal("succeeded", JsonDocument.Parse(bytes).RootElement.GetProperty("status").GetString());
   }
 
   [Fact]
   public async Task DownloadArtifactAsync_WhenItDoesNotExist_ShouldThrowKeyNotFound()
   {
-    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001/artifacts/content/missing.txt", HttpStatusCode.NotFound);
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:6/artifacts/content/missing.txt", HttpStatusCode.NotFound, contentType: "application/xml");
 
-    await Assert.ThrowsAsync<KeyNotFoundException>(() => _teamCity.DownloadArtifactAsync(2001, "missing.txt"));
+    await Assert.ThrowsAsync<KeyNotFoundException>(() => _teamCity.DownloadArtifactAsync(6, "missing.txt"));
   }
 
   [Fact]
   public async Task AnyCall_WhenSent_ShouldCarryTheTokenAsBearerHeaderAndAskForJson()
   {
-    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:2001", HttpStatusCode.OK, "teamcity/build-finished.json");
+    _http.Expect(HttpMethod.Get, "/app/rest/builds/id:6", HttpStatusCode.OK, "teamcity/build-finished.json");
 
-    await _teamCity.GetBuildAsync(2001);
+    await _teamCity.GetBuildAsync(6);
 
     Assert.Equal(($"Bearer {RecordedHttp.Token}", "application/json"), (_http.Requests.Single().Authorization, _http.Requests.Single().Accept));
   }

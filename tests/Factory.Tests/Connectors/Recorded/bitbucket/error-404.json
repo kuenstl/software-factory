@@ -1,1 +1,8 @@
-{ "errors": [ { "context": null, "message": "Pull request 99 does not exist in ACME/thermostat.", "exceptionName": "com.atlassian.bitbucket.pull.NoSuchPullRequestException" } ] }
+{
+  "errors": [
+    {
+      "message": "Pull request 99 does not exist in ACME/thermostat.",
+      "exceptionName": "com.atlassian.bitbucket.pull.NoSuchPullRequestException"
+    }
+  ]
+}

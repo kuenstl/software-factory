@@ -1,0 +1,35 @@
+{
+  "properties": {
+    "repositoryId": 3
+  },
+  "id": 3,
+  "version": 0,
+  "text": "General remark",
+  "author": {
+    "name": "svc-software-factory",
+    "emailAddress": "svc-software-factory@example.test",
+    "active": true,
+    "displayName": "Software Factory",
+    "id": 53,
+    "slug": "svc-software-factory",
+    "type": "NORMAL",
+    "links": {
+      "self": [
+        {
+          "href": "https://bitbucket.example.test/users/svc-software-factory"
+        }
+      ]
+    }
+  },
+  "createdDate": 1797143469197,
+  "updatedDate": 1797143469197,
+  "comments": [],
+  "threadResolved": false,
+  "severity": "NORMAL",
+  "state": "OPEN",
+  "permittedOperations": {
+    "editable": true,
+    "transitionable": true,
+    "deletable": true
+  }
+}

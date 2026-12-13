@@ -45,7 +45,7 @@ public interface ISourceControl
   /// <summary>Outbound write.</summary>
   Task<PullRequest> CreatePullRequestAsync(RepositoryRef repo, NewPullRequest pullRequest, CancellationToken ct = default);
 
-  /// <summary>The pull request's changes as a unified diff.</summary>
+  /// <summary>The pull request's changes as a git-style unified diff (files named <c>a/path</c> and <c>b/path</c>).</summary>
   /// <exception cref="KeyNotFoundException">The pull request does not exist.</exception>
   Task<string> GetPullRequestDiffAsync(RepositoryRef repo, int id, CancellationToken ct = default);
 

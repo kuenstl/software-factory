@@ -7,29 +7,156 @@
   "open": true,
   "closed": false,
   "draft": false,
-  "createdDate": 1763589600000,
-  "updatedDate": 1763589600000,
+  "createdDate": 1797143469575,
+  "updatedDate": 1797143469575,
   "fromRef": {
     "id": "refs/heads/factory/ACME-101-3",
     "displayId": "factory/ACME-101-3",
-    "latestCommit": "babecafebabecafebabecafebabecafebabecafe",
+    "latestCommit": "f7c3f1e803e51fecf0ecac0c7753a991339f4aab",
     "type": "BRANCH",
-    "repository": { "slug": "thermostat", "name": "thermostat", "project": { "key": "ACME", "name": "Acme Devices", "type": "NORMAL" } }
+    "repository": {
+      "slug": "thermostat",
+      "id": 3,
+      "name": "Thermostat",
+      "hierarchyId": "35e963d1543f8331af5f",
+      "scmId": "git",
+      "state": "AVAILABLE",
+      "statusMessage": "Available",
+      "forkable": true,
+      "project": {
+        "key": "ACME",
+        "id": 3,
+        "name": "Acme",
+        "public": false,
+        "type": "NORMAL",
+        "links": {
+          "self": [
+            {
+              "href": "https://bitbucket.example.test/projects/ACME"
+            }
+          ]
+        }
+      },
+      "public": false,
+      "archived": false,
+      "links": {
+        "clone": [
+          {
+            "href": "ssh://git@bitbucket.example.test:7999/acme/thermostat.git",
+            "name": "ssh"
+          },
+          {
+            "href": "https://bitbucket.example.test/scm/acme/thermostat.git",
+            "name": "http"
+          }
+        ],
+        "self": [
+          {
+            "href": "https://bitbucket.example.test/projects/ACME/repos/thermostat/browse"
+          }
+        ]
+      }
+    }
   },
   "toRef": {
     "id": "refs/heads/main",
     "displayId": "main",
-    "latestCommit": "8d51122def5632836d1cb1026e879069e10a1e13",
+    "latestCommit": "bc782cd576ddcc5b382f8c9fab354d31644b987b",
     "type": "BRANCH",
-    "repository": { "slug": "thermostat", "name": "thermostat", "project": { "key": "ACME", "name": "Acme Devices", "type": "NORMAL" } }
+    "repository": {
+      "slug": "thermostat",
+      "id": 3,
+      "name": "Thermostat",
+      "hierarchyId": "35e963d1543f8331af5f",
+      "scmId": "git",
+      "state": "AVAILABLE",
+      "statusMessage": "Available",
+      "forkable": true,
+      "project": {
+        "key": "ACME",
+        "id": 3,
+        "name": "Acme",
+        "public": false,
+        "type": "NORMAL",
+        "links": {
+          "self": [
+            {
+              "href": "https://bitbucket.example.test/projects/ACME"
+            }
+          ]
+        }
+      },
+      "public": false,
+      "archived": false,
+      "links": {
+        "clone": [
+          {
+            "href": "ssh://git@bitbucket.example.test:7999/acme/thermostat.git",
+            "name": "ssh"
+          },
+          {
+            "href": "https://bitbucket.example.test/scm/acme/thermostat.git",
+            "name": "http"
+          }
+        ],
+        "self": [
+          {
+            "href": "https://bitbucket.example.test/projects/ACME/repos/thermostat/browse"
+          }
+        ]
+      }
+    }
   },
   "locked": false,
   "author": {
-    "user": { "name": "svc-software-factory", "displayName": "Software Factory", "slug": "svc-software-factory", "type": "SERVICE", "active": true },
+    "user": {
+      "name": "svc-software-factory",
+      "emailAddress": "svc-software-factory@example.test",
+      "active": true,
+      "displayName": "Software Factory",
+      "id": 53,
+      "slug": "svc-software-factory",
+      "type": "NORMAL",
+      "links": {
+        "self": [
+          {
+            "href": "https://bitbucket.example.test/users/svc-software-factory"
+          }
+        ]
+      }
+    },
     "role": "AUTHOR",
     "approved": false,
     "status": "UNAPPROVED"
   },
+  "creator": {
+    "user": {
+      "name": "svc-software-factory",
+      "emailAddress": "svc-software-factory@example.test",
+      "active": true,
+      "displayName": "Software Factory",
+      "id": 53,
+      "slug": "svc-software-factory",
+      "type": "NORMAL",
+      "links": {
+        "self": [
+          {
+            "href": "https://bitbucket.example.test/users/svc-software-factory"
+          }
+        ]
+      }
+    },
+    "role": "CREATOR",
+    "approved": false,
+    "status": "UNAPPROVED"
+  },
   "reviewers": [],
-  "participants": []
+  "participants": [],
+  "links": {
+    "self": [
+      {
+        "href": "https://bitbucket.example.test/projects/ACME/repos/thermostat/pull-requests/9"
+      }
+    ]
+  }
 }

@@ -78,7 +78,41 @@ public sealed class BitbucketClient(HttpClient http, BitbucketOptions options, I
   {
     var request = RestCalls.Request(HttpMethod.Get, $"{RepoPath(repo)}/pull-requests/{id}.diff", accept: "text/plain");
     using var response = await RestCalls.SendAsync(http, request, SystemName, $"Pull request {id}", ct);
-    return await response.Content.ReadAsStringAsync(ct);
+    return GitPrefixes(await response.Content.ReadAsStringAsync(ct));
+  }
+
+  /// <summary>
+  /// Bitbucket's raw diff names the files <c>src://path</c> and <c>dst://path</c> (seen on Bitbucket 10.5.4,
+  /// docs/api-notes/bitbucket.md); the factory reads git's <c>a/path</c> and <c>b/path</c> (REQ-015 AC9).
+  /// Only the file header lines before a file's first hunk change, never a line of a hunk.
+  /// </summary>
+  private static string GitPrefixes(string diff)
+  {
+    var lines = diff.Split('\n');
+    var inHeader = false;
+    for (var i = 0; i < lines.Length; i++)
+    {
+      var line = lines[i];
+      if (line.StartsWith("diff --git ", StringComparison.Ordinal))
+      {
+        inHeader = true;
+        lines[i] = line.Replace("diff --git src://", "diff --git a/", StringComparison.Ordinal).Replace(" dst://", " b/", StringComparison.Ordinal);
+      }
+      else if (line.StartsWith("@@", StringComparison.Ordinal))
+      {
+        inHeader = false;
+      }
+      else if (inHeader && line.StartsWith("--- src://", StringComparison.Ordinal))
+      {
+        lines[i] = "--- a/" + line["--- src://".Length..];
+      }
+      else if (inHeader && line.StartsWith("+++ dst://", StringComparison.Ordinal))
+      {
+        lines[i] = "+++ b/" + line["+++ dst://".Length..];
+      }
+    }
+
+    return string.Join('\n', lines);
   }
 
   public async Task<PullRequestComment> AddPullRequestCommentAsync(RepositoryRef repo, int id, string text, CommentAnchor? anchor, CancellationToken ct = default)
@@ -151,7 +185,7 @@ public sealed class BitbucketClient(HttpClient http, BitbucketOptions options, I
     pr.Author?.User?.Name ?? "",
     FromEpoch(pr.CreatedDate));
 
-  // UNVERIFIED: the 10.5 spec types createdDate as int64 without a unit; Bitbucket's
-  // other timestamps are documented as epoch milliseconds, so milliseconds are assumed.
+  // The 10.5 spec types createdDate as int64 without a unit; Bitbucket 10.5.4 sends epoch
+  // milliseconds (seen in the sandbox, docs/api-notes/bitbucket.md).
   private static DateTimeOffset FromEpoch(long value) => DateTimeOffset.FromUnixTimeMilliseconds(value);
 }

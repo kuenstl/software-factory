@@ -1,12 +1,45 @@
 {
-  "id": 42,
+  "properties": {
+    "repositoryId": 3
+  },
+  "id": 1,
   "version": 0,
   "text": "Major: night window is not tested at 06:00",
-  "author": { "name": "svc-software-factory", "displayName": "Software Factory", "slug": "svc-software-factory", "type": "SERVICE", "active": true },
-  "createdDate": 1763593200000,
-  "updatedDate": 1763593200000,
+  "author": {
+    "name": "svc-software-factory",
+    "emailAddress": "svc-software-factory@example.test",
+    "active": true,
+    "displayName": "Software Factory",
+    "id": 53,
+    "slug": "svc-software-factory",
+    "type": "NORMAL",
+    "links": {
+      "self": [
+        {
+          "href": "https://bitbucket.example.test/users/svc-software-factory"
+        }
+      ]
+    }
+  },
+  "createdDate": 1797143469075,
+  "updatedDate": 1797143469075,
   "comments": [],
-  "anchor": { "line": 10, "lineType": "ADDED", "fileType": "TO", "path": "src/Acme.Thermostat/Thermostat.cs", "diffType": "EFFECTIVE" },
+  "anchor": {
+    "fromHash": "bc782cd576ddcc5b382f8c9fab354d31644b987b",
+    "toHash": "6b11743c36b052c7457f1a365dd190207cc3acc1",
+    "line": 10,
+    "lineType": "ADDED",
+    "fileType": "TO",
+    "path": "src/Acme.Thermostat/Thermostat.cs",
+    "diffType": "EFFECTIVE",
+    "orphaned": false
+  },
+  "threadResolved": false,
   "severity": "NORMAL",
-  "state": "OPEN"
+  "state": "OPEN",
+  "permittedOperations": {
+    "editable": true,
+    "transitionable": true,
+    "deletable": true
+  }
 }

@@ -1,8 +1,13 @@
-diff --git a/src/Acme.Thermostat/Thermostat.cs b/src/Acme.Thermostat/Thermostat.cs
-index 59702bb..7153a6b 100644
---- a/src/Acme.Thermostat/Thermostat.cs
-+++ b/src/Acme.Thermostat/Thermostat.cs
-@@ -6,6 +6,9 @@ public sealed class Thermostat
+diff --git src://src/Acme.Thermostat/Thermostat.cs dst://src/Acme.Thermostat/Thermostat.cs
+index 59702bb..882c367 100644
+--- src://src/Acme.Thermostat/Thermostat.cs
++++ dst://src/Acme.Thermostat/Thermostat.cs
+@@ -1,18 +1,21 @@
+ namespace Acme.Thermostat;
+ 
+ /// <summary>A room thermostat with a target temperature in degrees Celsius.</summary>
+ public sealed class Thermostat
+ {
      /// <summary>The band around the target in which the thermostat holds.</summary>
      public const double Hysteresis = 0.5;
  
@@ -12,3 +17,10 @@ index 59702bb..7153a6b 100644
      public Thermostat(double targetTemperature = 20.0)
      {
          TargetTemperature = targetTemperature;
+     }
+ 
+     public double TargetTemperature { get; private set; }
+ 
+     public void SetTarget(double celsius)
+     {
+         TargetTemperature = celsius;
