@@ -241,6 +241,11 @@ code {
 }
 
 .shell.framed { --titlebar: 2.25rem; --page-top: 0.5rem; padding-top: var(--titlebar); }
+/* Under the title bar the column scrolls, not the window: the window's scrollbar would run up beside
+   and over Close (REQ-017 AC10). The shell is the window's height and the column scrolls within it. */
+.shell.framed { height: 100vh; height: 100dvh; min-height: 0; }
+.shell.framed .main { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.shell.framed .main:has(.approval-bar) { scroll-padding-bottom: 7rem; }
 /* The bar above already leaves room: the brand and the breadcrumb start just under it, level with each other. */
 .shell.framed .sidebar { padding-top: 0.25rem; }
 
@@ -940,7 +945,7 @@ input[type="checkbox"]:disabled:hover { border-color: var(--faint); }
 
 /* Context of a refinement: one hairline row per item, the kind in Slate before the reference in mono,
    the issue's summary and the size beneath. Files come in by the paperclip or by dropping them. */
-.context { position: sticky; top: calc(var(--titlebar) + 1.5rem); display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.context { position: sticky; top: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
 .context .section-head h2 { font-size: var(--text-md); }
 .context-list { list-style: none; margin: 0; padding: 0; }
 .context-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: start; padding: 0.625rem 0.5rem 0.625rem 0.875rem; }
@@ -1549,7 +1554,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); padding: 0 0.375
 /* The rail (ADR-28zk, ADR-jy5y): the shown pull request's file tree, sticky beside the review. */
 .review-page { display: grid; grid-template-columns: clamp(15rem, 18vw, 20rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .review-page > .review { display: flex; flex-direction: column; min-width: 0; }
-.review-rail { position: sticky; top: calc(var(--titlebar) + 1rem); max-height: calc(100vh - var(--titlebar) - 2rem); overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+.review-rail { position: sticky; top: 1rem; max-height: calc(100vh - var(--titlebar) - 2rem); overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; }
 /* ADR-jy5y: the pull requests have their own page; the file tree has the rail and scrolls on its own. */
 .review-page.no-rail { grid-template-columns: minmax(0, 1fr); }
 .review-rail > .files { flex: 0 1 auto; min-height: 10rem; overflow-y: auto; overscroll-behavior: contain; }
