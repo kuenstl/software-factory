@@ -1,6 +1,7 @@
 using Factory.Core.Domain;
 using Factory.Core.Refinement;
 using Factory.Core.Verification;
+using Factory.Executors.Verification;
 using Factory.Tests.Support;
 using Factory.Web.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,14 +9,17 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Factory.Tests.Refinements;
 
 /// <summary>
-/// REQ-qj87 AC13, AC15: the check against today's code gives steps that do not build back to the step writer with the
-/// compiler's errors, and turns warnings off in every steps file it stores.
+/// REQ-qj87 AC13, AC15, AC18: the check against today's code gives steps that do not build back to the step writer with
+/// the compiler's errors, and steps that leave a hidden step unbound with those steps; it turns warnings off in every
+/// steps file it stores.
 /// </summary>
 public sealed class StepRepairTests : IDisposable
 {
   private const string Broken = "// BROKEN\nclass S { void M() { x } }";
   private const string Builds = "class S { }";
   private const string Error = "CS1002: ; expected";
+  private const string Unbound = "// UNBOUND\nclass S { }";
+  private const string UnboundStep = "a thermostat with a set target of 20 °C";
 
   private readonly ScriptedStepWriter _writer = new();
   private readonly DemoHarness _app;
@@ -94,6 +98,54 @@ public sealed class StepRepairTests : IDisposable
   }
 
   [Fact]
+  public async Task CheckScenariosAsync_WhenTheFirstStepsLeaveAStepUnbound_ShouldGiveTheWriterThatStepOnce()
+  {
+    _writer.Answers.Enqueue(Unbound);
+    _writer.Answers.Enqueue(Builds);
+    var draft = await DraftAsync();
+
+    var checkedDraft = await Service.CheckScenariosAsync(draft.Id, DemoHarness.User);
+
+    Assert.Equal(1, checkedDraft.AcceptanceSteps!.Repairs);
+    var repair = _writer.Prompts[1].Repair!;
+    Assert.Equal([UnboundStep], repair.UnboundSteps!);
+    Assert.Equal("", repair.BuildErrors);
+    Assert.Contains("UNBOUND", repair.PreviousSteps, StringComparison.Ordinal);
+    Assert.All(checkedDraft.ScenarioCheck!.Outcomes, o => Assert.True(o.NeedsSeam && !o.Unbound, o.Message));
+    Assert.Contains(ScenarioChecks.Ready(checkedDraft), c => c.Label == ScenarioChecks.EveryStepBound && c.Met);
+  }
+
+  [Fact]
+  public async Task CheckScenariosAsync_WhenTheWriterWroteNoStepsAndOneIsUnbound_ShouldAskForItWithoutAPreviousFile()
+  {
+    _writer.Answers.Enqueue("");
+    _writer.Answers.Enqueue(Builds);
+    var draft = await DraftAsync();
+
+    await Service.CheckScenariosAsync(draft.Id, DemoHarness.User);
+
+    var repair = _writer.Prompts[1].Repair!;
+    Assert.Equal("", repair.PreviousSteps);
+    Assert.Equal([UnboundStep], repair.UnboundSteps!);
+  }
+
+  [Fact]
+  public async Task CheckScenariosAsync_WhenRepairsLeaveAStepUnbound_ShouldStopAfterTheMaximumAndBlockApproval()
+  {
+    for (var i = 0; i <= RefinementService.MaxStepRepairs + 1; i++)
+    {
+      _writer.Answers.Enqueue(Unbound);
+    }
+
+    var draft = await DraftAsync();
+
+    var checkedDraft = await Service.CheckScenariosAsync(draft.Id, DemoHarness.User);
+
+    Assert.Equal(RefinementService.MaxStepRepairs + 1, _writer.Prompts.Count);
+    Assert.Contains(ScenarioChecks.Ready(checkedDraft), c => c.Label == ScenarioChecks.EveryStepBound && !c.Met);
+  }
+
+  [Fact]
   public async Task CheckScenariosAsync_WhenStepsAreStored_ShouldNotRepairThemWithoutWriteAgain()
   {
     _writer.Answers.Enqueue(Broken);
@@ -140,15 +192,21 @@ public sealed class StepRepairTests : IDisposable
     }
   }
 
-  /// <summary>Steps marked BROKEN do not build; others build but for the seam, as new behaviour does.</summary>
+  /// <summary>
+  /// Steps marked BROKEN do not build; steps marked UNBOUND, or none, leave <see cref="UnboundStep"/> without a
+  /// definition; others build but for the seam, as new behaviour does.
+  /// </summary>
   private sealed class BuildingBaseline : IScenarioBaseline
   {
     public Task<IReadOnlyList<ScenarioOutcome>> RunAsync(string sourceRepository, string commit, AcceptanceSuite suite, string directory, CancellationToken ct = default)
     {
       var broken = suite.Files.Any(f => f.Content.Contains("BROKEN", StringComparison.Ordinal));
+      var unbound = suite.Files.Count == 0 || suite.Files.Any(f => f.Content.Contains("UNBOUND", StringComparison.Ordinal));
       return Task.FromResult<IReadOnlyList<ScenarioOutcome>>(suite.Features.Select(f => broken
         ? new ScenarioOutcome(f.FileName, f.FileName, false, ScenarioOutcome.DidNotBuild + Error, Ran: false)
-        : new ScenarioOutcome(f.FileName, f.FileName, false, "needs the code seam: Boost", Ran: false, NeedsSeam: true)).ToList());
+        : unbound
+          ? new ScenarioOutcome(f.FileName, f.FileName, false, ReqnrollScenarioRunner.NoBinding + UnboundStep, Ran: false, Unbound: true, NeedsSeam: true)
+          : new ScenarioOutcome(f.FileName, f.FileName, false, "needs the code seam: Boost", Ran: false, NeedsSeam: true)).ToList());
     }
   }
 }

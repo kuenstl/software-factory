@@ -566,13 +566,13 @@ public sealed partial class RefinementService(
     var directory = Path.Combine(Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath), "scenario-checks", $"refinement-{id}");
     var outcomes = await RunBaselineAsync(draft, source, directory, ct);
 
-    // REQ-qj87 AC15: steps written now that do not build on today's code for a reason other than the seam go back to the
-    // step writer with the compiler's errors, at most MaxStepRepairs times. Stored steps are repaired only on Write again.
-    while (!reuse && written.Repairs < MaxStepRepairs && BuildErrors(outcomes) is { } errors
-      && written.Files.FirstOrDefault(f => f.Path.EndsWith(".cs", StringComparison.Ordinal)) is { } previous)
+    // REQ-qj87 AC15, AC18: steps written now that do not build on today's code for a reason other than the seam, or that
+    // leave a hidden step without a definition, go back to the step writer with the compiler's errors or those steps, at
+    // most MaxStepRepairs times. Stored steps are repaired only on Write again.
+    while (!reuse && written.Repairs < MaxStepRepairs && Repair(outcomes, written) is { } repair)
     {
       var repairs = written.Repairs + 1;
-      written = await WriteStepsAsync(draft, source.Path, new StepRepair(previous.Content, errors, written.Seam), ct);
+      written = await WriteStepsAsync(draft, source.Path, repair, ct);
       written.Repairs = repairs;
       draft.AcceptanceSteps = written;
       outcomes = await RunBaselineAsync(draft, source, directory, ct);
@@ -628,6 +628,26 @@ public sealed partial class RefinementService(
 
     return await baseline.RunAsync(source.Path, source.Commit, AcceptanceSuites.For(draft), directory, ct);
   }
+
+  /// <summary>What the step writer is asked to repair after this check (REQ-qj87 AC15, AC18); <c>null</c> when nothing.</summary>
+  internal static StepRepair? Repair(IReadOnlyList<ScenarioOutcome> outcomes, AcceptanceSteps written)
+  {
+    var previous = written.Files.FirstOrDefault(f => f.Path.EndsWith(".cs", StringComparison.Ordinal))?.Content;
+    if (BuildErrors(outcomes) is { } errors)
+    {
+      return previous is null ? null : new StepRepair(previous, errors, written.Seam);
+    }
+
+    var unbound = UnboundSteps(outcomes);
+    return unbound.Count > 0 ? new StepRepair(previous ?? "", "", written.Seam, unbound) : null;
+  }
+
+  /// <summary>The steps the check found without a step definition, each once.</summary>
+  internal static IReadOnlyList<string> UnboundSteps(IReadOnlyList<ScenarioOutcome> outcomes) =>
+    outcomes.Where(o => o.Unbound && o.Message.StartsWith(ReqnrollScenarioRunner.NoBinding, StringComparison.Ordinal))
+      .Select(o => o.Message[ReqnrollScenarioRunner.NoBinding.Length..])
+      .Distinct(StringComparer.Ordinal)
+      .ToList();
 
   /// <summary>The compiler's errors when no hidden scenario built for a reason other than the seam; else <c>null</c>.</summary>
   private static string? BuildErrors(IReadOnlyList<ScenarioOutcome> outcomes) =>

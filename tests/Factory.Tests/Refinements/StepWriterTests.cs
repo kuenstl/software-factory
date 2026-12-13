@@ -112,6 +112,21 @@ public class StepWriterTests
   }
 
   [Fact]
+  public void Prompt_WhenRepairingUnboundSteps_ShouldGiveThoseStepsThePreviousFileAndSeamAsData()
+  {
+    var feature = GitVerifierTests.Feature("ACME-101", "Rule", "Given a thermostat with a set target of 20 °C, when it is 23:00, then the effective target is 17 °C");
+    var repair = new StepRepair("", "", ["void Thermostat.Boost(TimeOnly at)"], ["a thermostat with a set target of 20 °C"]);
+
+    var prompt = CopilotStepWriter.Prompt(Prompt(FactoryProject, feature) with { Repair = repair });
+
+    Assert.Contains("without a step definition", prompt, StringComparison.Ordinal);
+    Assert.DoesNotContain("did not build on today's code", prompt, StringComparison.Ordinal);
+    Assert.Contains(UntrustedData.Wrap("unbound-steps", "a thermostat with a set target of 20 °C"), prompt, StringComparison.Ordinal);
+    Assert.Contains(UntrustedData.Wrap("previous-steps", "(none)"), prompt, StringComparison.Ordinal);
+    Assert.Contains(UntrustedData.Wrap("previous-seam", "void Thermostat.Boost(TimeOnly at)"), prompt, StringComparison.Ordinal);
+  }
+
+  [Fact]
   public void Prompt_WhenNotRepairing_ShouldNotMentionAPreviousFile() =>
     Assert.DoesNotContain("previous-steps", CopilotStepWriter.Prompt(Prompt(FactoryProject, GitVerifierTests.Feature("ACME-101", "Rule", "Given a target of 20 °C"))), StringComparison.Ordinal);
 }

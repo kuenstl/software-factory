@@ -203,6 +203,25 @@ public sealed class ReqnrollScenarioRunnerTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task RunAsync_WhenTheBuildFailsOnlyForTheSeamAndAStepHasNoDefinition_ShouldMarkThatScenarioUnbound()
+  {
+    // REQ-qj87 AC17: a near miss of the repository's "a (thermostat with a )target of" step, as a real writer left it.
+    var steps = BoostSteps.Replace("public void BoostIsPressed() { }", "public void BoostIsPressed() => new Thermostat(20.0).PressBoost();", StringComparison.Ordinal);
+    FeatureFile[] hidden =
+    [
+      .. BoostFeature(),
+      GitVerifierTests.Feature("ACME-1", "Set", "Given a thermostat with a set target of 20 °C, when Boost is pressed, then the effective target is 20 °C"),
+    ];
+    var suite = new AcceptanceSuite(hidden, [new GeneratedFile { Path = $"{Steps}/Generated/ACME1Steps.cs", Content = steps }], SeamMembers: ["PressBoost"]);
+
+    var outcomes = await Runner().RunAsync(await CheckoutAsync(), suite);
+
+    Assert.Equal(2, outcomes.Count);
+    Assert.Equal((false, true, "needs the code seam: PressBoost"), (outcomes[0].Unbound, outcomes[0].NeedsSeam, outcomes[0].Message));
+    Assert.Equal((false, true, true, "No binding for the step: a thermostat with a set target of 20 °C"), (outcomes[1].Ran, outcomes[1].Unbound, outcomes[1].NeedsSeam, outcomes[1].Message));
+  }
+
+  [Fact]
   public async Task RunAsync_WhenTheRepositoryHasNoReqnrollProject_ShouldRunInTheGeneratedProject()
   {
     const string Project = "tests/Acceptance";

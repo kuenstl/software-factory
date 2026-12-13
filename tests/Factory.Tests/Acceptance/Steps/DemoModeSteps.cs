@@ -76,6 +76,16 @@ public sealed class DemoModeSteps(DemoContext demo)
     ExtraServices = services => services.AddSingleton<Core.Refinement.IStepWriter>(new DemoWriterWith(first => first + "\ninternal static class Broken { public static int M() => missing; }\n")),
   };
 
+  [Given(@"^the factory runs in demo mode with the real check against today's code and a step writer whose (first|every) steps? leaves? a step unbound$")]
+  public void GivenDemoModeWithAStepWriterThatLeavesAStepUnbound(string which) => demo.App = new DemoApp
+  {
+    RealScenarioCheck = true,
+    // REQ-qj87 AC17, AC18: a near miss, as a real writer made it; the build still fails only for the seam.
+    ExtraServices = services => services.AddSingleton<Core.Refinement.IStepWriter>(new DemoWriterWith(
+      code => code.Replace(@"status\ screen", @"status\ page", StringComparison.Ordinal),
+      always: which == "every")),
+  };
+
   [Given("the factory runs in demo mode with the real check against today's code and a step writer whose steps cause a warning")]
   public void GivenDemoModeWithAStepWriterThatCausesAWarning() => demo.App = new DemoApp
   {

@@ -19,11 +19,15 @@ public sealed record StepPrompt(
   IProgress<string>? Activity = null,
   StepRepair? Repair = null);
 
-/// <summary>Steps that did not build on today's code for a reason other than the code seam (REQ-qj87 AC15).</summary>
-/// <param name="PreviousSteps">The file the writer wrote last time.</param>
-/// <param name="BuildErrors">The compiler's errors, one per line; text from a build, passed as delimited data.</param>
+/// <summary>
+/// Steps that did not build on today's code for a reason other than the code seam (REQ-qj87 AC15), or that left hidden
+/// steps without a step definition (AC18).
+/// </summary>
+/// <param name="PreviousSteps">The file the writer wrote last time; empty when it wrote none.</param>
+/// <param name="BuildErrors">The compiler's errors, one per line; text from a build, passed as delimited data. Empty for unbound steps.</param>
 /// <param name="PreviousSeam">The seam the writer named last time.</param>
-public sealed record StepRepair(string PreviousSteps, string BuildErrors, IReadOnlyList<string> PreviousSeam);
+/// <param name="UnboundSteps">The hidden steps no step definition matches, neither the repository's nor the writer's.</param>
+public sealed record StepRepair(string PreviousSteps, string BuildErrors, IReadOnlyList<string> PreviousSeam, IReadOnlyList<string>? UnboundSteps = null);
 
 /// <summary>What the step writer wrote (REQ-qj87 AC1, AC4).</summary>
 /// <param name="Steps">One C# file with a <c>[Binding]</c> class for every hidden step the repository cannot bind yet;
