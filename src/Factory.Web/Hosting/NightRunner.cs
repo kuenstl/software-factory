@@ -311,9 +311,12 @@ public sealed class NightRunner(
       ticket = await db.Tickets.AsNoTracking().SingleAsync(t => t.Key == run.TicketKey, ct);
     }
 
-    var hidden = refinement?.HiddenScenarios ?? [];
+    // With hidden scenarios off, nothing of the refinement grades the run or goes into its pull request (REQ-038 AC10, ADR-xj9m).
+    var hiddenOn = options.Value.Scenarios.Hidden;
+    var graded = hiddenOn ? refinement : null;
+    var hidden = graded?.HiddenScenarios ?? [];
     // The hidden features and the step definitions the factory wrote for them grade the run (REQ-qj87, ADR-phw6).
-    var suite = refinement is null ? AcceptanceSuite.Of([]) : AcceptanceSuites.For(refinement);
+    var suite = graded is null ? AcceptanceSuite.Of([]) : AcceptanceSuites.For(graded);
 
     await audit.RecordAsync(Actor, "run.start", $"run {run.Id}", $"{run.TicketKey} {run.RunType} {run.PromptVersion} on {run.Executor}", ct);
     var runType = factory.RunType(run.RunType);
@@ -329,7 +332,7 @@ public sealed class NightRunner(
     var planText = plan is null ? "" : PlanReview.Markdown(plan, refinement?.Answers.Rules.Select(r => r.Name).ToList() ?? [], factory.RiskZones);
     // The plan's files; a run without a plan keeps an older refinement's impact files (ADR-0048).
     var impactFiles = plan is null ? refinement?.ImpactFiles ?? [] : PlanReview.Files(plan);
-    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", impactFiles, run.RunType, run.PromptVersion, history, planText, refinement?.VisibleScenarios ?? [], fix?.Input, refinement is null ? null : [.. AcceptanceSuites.GuardedPaths(refinement, options.Value.Scenarios, run.TicketKey)]), factory, hidden.Select(h => h.Content));
+    var stored = bundles.Create(new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", impactFiles, run.RunType, run.PromptVersion, history, planText, refinement?.VisibleScenarios ?? [], fix?.Input, graded is null ? null : [.. AcceptanceSuites.GuardedPaths(graded, options.Value.Scenarios, run.TicketKey)]), factory, hidden.Select(h => h.Content));
     await UpdateAsync(run.Id, r => r.BundlePath = stored.ZipPath, ct);
 
     tracker.Phase(RunProgress.Phases.Source);
@@ -354,7 +357,7 @@ public sealed class NightRunner(
     var guard = PatchGuard.Check(
       execution.Patch,
       fix is null ? runType : ReviewFix.GuardRules(runType, fix.OpenerRunType),
-      refinement is null ? null : AcceptanceSuites.GuardedPaths(refinement, options.Value.Scenarios, run.TicketKey),
+      graded is null ? null : AcceptanceSuites.GuardedPaths(graded, options.Value.Scenarios, run.TicketKey),
       fix is null ? null : ReviewFix.AddedFiles(fix.Input.Diff));
     result.GuardFindings = guard.Findings.Select(f => f.ToString()).ToList();
     if (guard.Rejected)
@@ -371,8 +374,16 @@ public sealed class NightRunner(
     }
 
     tracker.Phase(RunProgress.Phases.Verify);
+    // Fail-to-pass and pass-to-pass need hidden scenarios; with them off the tests alone grade the run (ADR-xj9m).
+    var failToPass = hiddenOn && runType.VerifyFailToPass;
+    var passToPass = hiddenOn && runType.VerifyPassToPass;
+    if (!hiddenOn && (runType.VerifyFailToPass || runType.VerifyPassToPass))
+    {
+      result.Summary = FailureReasons.Append(result.Summary, HiddenOffNote(runType.VerifyFailToPass));
+    }
+
     var verification = await verifier.VerifyAsync(
-      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, suite, Fresh("verify", run.Id), runType.VerifyFailToPass, runType.VerifyPassToPass, runType.Mutation), ct);
+      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, suite, Fresh("verify", run.Id), failToPass, passToPass, runType.Mutation), ct);
     result.Verified = verification.PatchApplied;
     result.TestsPassed = verification.Tests.Passed;
     result.TestsFailed = verification.Tests.Failed;
@@ -384,26 +395,26 @@ public sealed class NightRunner(
 
     result.ScenariosTotal = verification.Scenarios.Count;
     result.ScenariosPassed = verification.ScenariosPassed;
-    result.ScenarioFailures = ScenarioFailures(verification.Scenarios, execution.Patch, refinement is null ? [] : AcceptanceSuites.RestoredFolders(refinement, options.Value.Scenarios));
+    result.ScenarioFailures = ScenarioFailures(verification.Scenarios, execution.Patch, graded is null ? [] : AcceptanceSuites.RestoredFolders(graded, options.Value.Scenarios));
     if (runType.Mutation is { } mutation)
     {
       Record(result, verification.Mutation, mutation);
     }
 
-    if (runType.VerifyFailToPass)
+    if (failToPass)
     {
       result.ScenariosReproducing = verification.Reproducing.Count;
     }
 
-    if (runType.VerifyPassToPass)
+    if (passToPass)
     {
       result.ScenariosKept = (verification.BaseScenarios ?? []).Count(s => s.Passed);
       result.BaseTestsPassed = verification.BaseTests?.Passed;
     }
 
     // A fail-to-pass or pass-to-pass reason is the more specific one; nothing ran is the last resort (REQ-qj87 AC11).
-    var problem = (runType.VerifyFailToPass ? FailToPassProblem(verification)
-      : runType.VerifyPassToPass ? PassToPassProblem(verification)
+    var problem = (failToPass ? FailToPassProblem(verification)
+      : passToPass ? PassToPassProblem(verification)
       : null) ?? NothingRanProblem(hidden.Count, verification);
     if (problem is { } found)
     {
@@ -434,7 +445,7 @@ public sealed class NightRunner(
     {
       if (fix is null)
       {
-        await PublishAsync(run, ticket, result, runType.Autonomy, refinement is null ? null : AcceptanceSuites.PullRequestFiles(refinement, options.Value.Scenarios, run.TicketKey), ct);
+        await PublishAsync(run, ticket, result, runType.Autonomy, graded is null ? null : AcceptanceSuites.PullRequestFiles(graded, options.Value.Scenarios, run.TicketKey), ct);
       }
       else
       {
@@ -546,6 +557,10 @@ public sealed class NightRunner(
   /// A run with hidden scenarios of which none ran with the patch checked nothing and fails (REQ-qj87 AC11): unbound
   /// steps or a missing test project must not read as a success. Pure.
   /// </summary>
+  /// <summary>What a run's summary says when its run type asks for fail-to-pass or pass-to-pass while hidden scenarios are off (ADR-xj9m).</summary>
+  internal static string HiddenOffNote(bool failToPass) =>
+    $"Hidden scenarios are off: {(failToPass ? "fail-to-pass" : "pass-to-pass")} was not checked, the tests alone graded the run.";
+
   internal static (string Reason, FailureCategory Category)? NothingRanProblem(int hiddenFeatures, VerificationResult verification)
   {
     if (hiddenFeatures == 0 || !verification.PatchApplied || verification.Scenarios.Any(s => s.Ran))

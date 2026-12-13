@@ -429,6 +429,8 @@ export interface Refinement {
   checkFailure?: string | null;
   /** The factory starts the check on its own once the draft settles (REQ-002 AC35). */
   autoCheck?: boolean;
+  /** Drafts keep examples back as hidden scenarios (Factory:Scenarios:Hidden, REQ-038 AC10). */
+  hiddenScenariosOn?: boolean;
 }
 
 /** The step a check against today's code is on (REQ-002 AC35). */

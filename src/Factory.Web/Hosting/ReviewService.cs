@@ -104,7 +104,8 @@ public sealed class ReviewService(
           opener,
           opener is null ? [] : fixRuns.Where(r => r.FixOfRunId == opener.Id).ToList(),
           offered,
-          opener?.RefinementId is { } refinementId && refinements.TryGetValue(refinementId, out var refinement)
+          // With hidden scenarios off, nothing of the refinement grades the fix (REQ-038 AC10), so every finding is the agent's.
+          options.Value.Scenarios.Hidden && opener?.RefinementId is { } refinementId && refinements.TryGetValue(refinementId, out var refinement)
             ? AcceptanceSuites.GuardedPaths(refinement, options.Value.Scenarios, opener.TicketKey)
             : null);
       })

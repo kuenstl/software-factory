@@ -51,6 +51,13 @@ public sealed partial class RefinementSteps
   [When("I hide example {int} of rule {int}")]
   public async Task WhenIHideAnExample(int example, int rule) => _refinement = await Service.SetHiddenAsync(_refinement!.Id, rule - 1, example - 1, true);
 
+  [Then("hiding example {int} of rule {int} is refused because {string}")]
+  public async Task ThenHidingIsRefused(int example, int rule, string reason)
+  {
+    var refused = await Assert.ThrowsAsync<Factory.Web.Hosting.RefinementRefusedException>(() => Service.SetHiddenAsync(_refinement!.Id, rule - 1, example - 1, true));
+    Assert.Equal(reason, refused.Message);
+  }
+
   [Then("there is no hidden feature file")]
   public void ThenThereIsNoHiddenFile() => Assert.Empty(_refinement!.HiddenScenarios);
 
