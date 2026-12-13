@@ -59,4 +59,15 @@ public sealed partial class RefinementSteps
     var entries = await demo.RequireApp().Services.GetRequiredService<IAuditLog>().ListAsync(50);
     Assert.Contains(entries, e => e.Actor == user && e.Action == "refinement.steps");
   }
+
+  // REQ-qj87 AC19: the stored steps and check still belong to the hidden scenarios after they took the issue's key.
+  [Then("the steps generated for the draft grade the approved feature's hidden scenarios")]
+  public async Task ThenTheStepsGradeTheApprovedScenarios()
+  {
+    var stored = (await Service.FindByIdAsync(_refinement!.Id))!;
+    Assert.NotEmpty(stored.HiddenScenarios);
+    var steps = Assert.IsType<Core.Domain.AcceptanceSteps>(AcceptanceSuites.Current(stored));
+    Assert.Contains(steps.Files, f => f.Content.Contains("[Binding]", StringComparison.Ordinal));
+    Assert.NotNull(ScenarioChecks.Current(stored));
+  }
 }
