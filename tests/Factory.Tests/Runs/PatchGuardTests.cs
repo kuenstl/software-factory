@@ -258,4 +258,18 @@ public class PatchGuardTests
 
     Assert.Equal(GuardSeverity.Reject, Assert.Single(result.Findings).Severity);
   }
+
+  [Fact]
+  public void Check_WhenAReviewFixRemovesAnAssertionFromATestThePullRequestAdded_ShouldFlagIt()
+  {
+    // REQ-nj7d AC12: a reviewer may ask to drop a wrong check in the pull request's own test.
+    var result = PatchGuard.Check(Diff("tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs", ["var x = 1;"], ["Assert.Equal(22.0, target);"]), RunType(), [], new HashSet<string> { "tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs" });
+
+    var finding = Assert.Single(result.Findings);
+    Assert.Equal((GuardSeverity.Flag, "removes 1 assertion line(s) from tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs, a test this pull request added"), (finding.Severity, finding.Reason));
+  }
+
+  [Fact]
+  public void Check_WhenAReviewFixRemovesAnAssertionFromATestTheBaseBranchHas_ShouldStillReject() =>
+    Assert.True(PatchGuard.Check(Diff(TestFile, ["var x = 1;"], ["Assert.Equal(1, x);"]), RunType(), [], new HashSet<string> { "tests/Acme.Thermostat.Tests/Steps/BoostSteps.cs" }).Rejected);
 }

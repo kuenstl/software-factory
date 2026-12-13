@@ -72,6 +72,7 @@ public static partial class BundleBuilder
       ["pullRequest"] = request.Fix is { } fix ? $"#{fix.PullRequestId}" : "",
       ["findings"] = request.Fix?.Findings ?? "",
       ["pullRequestDiff"] = request.Fix?.Diff ?? "",
+      ["acceptanceFiles"] = request.AcceptanceFiles is { Count: > 0 } files ? string.Join('\n', files.Select(f => $"- `{f}`")) : "- (none)",
     });
     var spec = UntrustedData.Wrap("spec", request.Spec) + "\n";
     var plan = request.Plan.Length == 0 ? "" : UntrustedData.Wrap("plan", request.Plan) + "\n";

@@ -38,6 +38,13 @@ public sealed class PatchGuardSteps : IDisposable
   [Given(@"^a patch that changes (\S+)$")]
   public void GivenAChange(string path) => _patch = Diff(path, ["// changed"]);
 
+  [Given(@"^a patch that removes an assertion from (\S+)$")]
+  public void GivenARemovedAssertion(string path) => _patch = Diff(path, ["var target = 22.0;"], ["Assert.Equal(22.0, target);"]);
+
+  [When(@"^the patch guard checks it for a review fix of a pull request that added (\S+)$")]
+  public async Task WhenTheGuardChecksAReviewFix(string added) =>
+    _result = PatchGuard.Check(_patch, (await _config.LoadAsync()).RequireValid().RunType("fix-review"), [], new HashSet<string> { added });
+
   [When("the patch guard checks it for the implement-ticket run type")]
   public async Task WhenTheGuardChecks() =>
     _result = PatchGuard.Check(_patch, (await _config.LoadAsync()).RequireValid().RunType("implement-ticket"));

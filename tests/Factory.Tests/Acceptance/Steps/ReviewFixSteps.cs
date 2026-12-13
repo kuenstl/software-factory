@@ -87,6 +87,46 @@ public sealed class ReviewFixSteps(DemoContext demo)
     Assert.Equal((count, (string?)null, (RunDto?)null), (fix.LeftToFix, fix.Refusal, fix.Latest));
   }
 
+  [When(@"^a reviewer accepts a finding on the (v\d) pull request's feature file ([\w./-]+)$")]
+  public async Task WhenAReviewerAcceptsAFindingOnAFeatureFile(string version, string path)
+  {
+    var (_, entry) = await OpenerAsync(version);
+    await using var db = await Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    db.ReviewFindings.Add(new ReviewFinding
+    {
+      ProjectKey = Repo.ProjectKey,
+      RepositorySlug = Repo.Slug,
+      PullRequestId = entry.PullRequest.Id,
+      FilePath = path,
+      Line = 3,
+      Severity = FindingSeverity.Minor,
+      Category = "test quality",
+      Reason = "The example should use a target of 21 °C.",
+      Status = FindingStatus.Accepted,
+      DecidedBy = User,
+      CreatedAt = demo.RequireApp().Time.GetUtcNow(),
+    });
+    await db.SaveChangesAsync();
+  }
+
+  [Then(@"^the review board says (\d+) accepted findings? of the (v\d) pull request (?:is|are) about the factory's acceptance files$")]
+  public async Task ThenTheBoardSaysFindingsAreAboutAcceptanceFiles(int count, string version)
+  {
+    var (_, entry) = await OpenerAsync(version);
+    var fix = (await BoardAsync()).Single(e => e.PullRequestId == entry.PullRequest.Id).Fix!;
+    Assert.Equal(count, fix.OnAcceptanceFiles);
+  }
+
+  [Then(@"^the review fix bundle's prompt names ([\w./-]+) as a file never to change$")]
+  public async Task ThenTheBundleNamesTheAcceptanceFile(string path)
+  {
+    var run = await FixRunAsync();
+    using var zip = ZipFile.OpenRead(run.BundlePath!);
+    var prompt = new StreamReader(zip.GetEntry("prompt.md")!.Open()).ReadToEnd();
+    Assert.Contains("never change them:", prompt, StringComparison.Ordinal);
+    Assert.Contains($"- `{path}`", prompt, StringComparison.Ordinal);
+  }
+
   [When(@"^I fix the accepted findings of the (v\d) pull request$")]
   public async Task WhenIFix(string version)
   {

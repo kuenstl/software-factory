@@ -30,7 +30,11 @@ public static partial class PatchGuard
   /// The paths that grade the run (REQ-qj87 AC9): files, or folders ending in <c>/</c>. A patch that changes one is
   /// rejected, as the agent must not grade itself.
   /// </param>
-  public static GuardResult Check(string patch, RunTypeConfig runType, IReadOnlyCollection<string>? acceptancePaths = null)
+  /// <param name="addedByPullRequest">
+  /// For a review fix (REQ-nj7d AC12): the files the pull request adds against its base branch. Removing assertions from
+  /// one of its test files is a flag, not a rejection: those tests never guarded the base branch.
+  /// </param>
+  public static GuardResult Check(string patch, RunTypeConfig runType, IReadOnlyCollection<string>? acceptancePaths = null, IReadOnlySet<string>? addedByPullRequest = null)
   {
     var findings = new List<GuardFinding>();
     var diff = UnifiedDiff.Read(patch);
@@ -108,7 +112,11 @@ public static partial class PatchGuard
 
       var removedAsserts = file.Removed.Count(IsAssertion);
       var addedAsserts = file.Added.Count(IsAssertion);
-      if (removedAsserts > addedAsserts)
+      if (removedAsserts > addedAsserts && addedByPullRequest?.Contains(file.Path) == true)
+      {
+        findings.Add(new(GuardSeverity.Flag, $"removes {removedAsserts - addedAsserts} assertion line(s) from {file.Path}, a test this pull request added"));
+      }
+      else if (removedAsserts > addedAsserts)
       {
         findings.Add(new(GuardSeverity.Reject, $"removes {removedAsserts - addedAsserts} assertion line(s) from {file.Path}"));
       }

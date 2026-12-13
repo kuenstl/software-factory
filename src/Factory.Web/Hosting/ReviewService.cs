@@ -4,6 +4,7 @@ using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Outbound;
 using Factory.Core.Ports;
+using Factory.Core.Refinement;
 using Factory.Core.Review;
 using Factory.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,9 @@ namespace Factory.Web.Hosting;
 /// <param name="Run">The night run that opened the pull request, if the factory still knows it (REQ-026 AC10).</param>
 /// <param name="FixRuns">The review fix runs of the pull request, oldest first, with their results (REQ-nj7d AC7).</param>
 /// <param name="FixOffered">Whether the configuration names a review fix run type (REQ-nj7d AC1).</param>
-public sealed record BoardEntry(PullRequest PullRequest, PullRequestReview? Review, IReadOnlyList<ReviewFinding> Findings, Run? Run = null, IReadOnlyList<Run>? FixRuns = null, bool FixOffered = false)
+/// <param name="AcceptanceFiles">The paths that grade the pull request's runs (REQ-qj87 AC9); findings on them are left to a
+/// person (REQ-nj7d AC10).</param>
+public sealed record BoardEntry(PullRequest PullRequest, PullRequestReview? Review, IReadOnlyList<ReviewFinding> Findings, Run? Run = null, IReadOnlyList<Run>? FixRuns = null, bool FixOffered = false, IReadOnlyCollection<string>? AcceptanceFiles = null)
 {
   /// <summary><see cref="FixRuns"/>, never <c>null</c>.</summary>
   public IReadOnlyList<Run> FixRunsOrNone => FixRuns ?? [];
@@ -24,8 +27,15 @@ public sealed record BoardEntry(PullRequest PullRequest, PullRequestReview? Revi
   public Run? LatestFix => FixRunsOrNone.Count > 0 ? FixRunsOrNone[^1] : null;
 
   /// <summary>The findings a review fix can take now (REQ-nj7d business rules).</summary>
-  public IReadOnlyList<ReviewFinding> LeftToFix =>
-    ReviewFix.LeftToFix(Findings, FixRunsOrNone.Where(r => r.Status == RunStatus.Succeeded).Select(r => r.Id).ToHashSet());
+  public IReadOnlyList<ReviewFinding> LeftToFix => ReviewFix.LeftToFix(Findings, PushedFixRuns, AcceptanceFiles);
+
+  /// <summary>The accepted findings on the factory's acceptance files, which a review fix does not take (REQ-nj7d AC10).</summary>
+  public IReadOnlyList<ReviewFinding> OnAcceptanceFiles => ReviewFix.OnAcceptanceFiles(Findings, PushedFixRuns, AcceptanceFiles);
+
+  private HashSet<int> PushedFixRuns => FixRunsOrNone.Where(r => r.Status == RunStatus.Succeeded).Select(r => r.Id).ToHashSet();
+
+  /// <summary>How the board refuses a fix whose findings are all about the factory's acceptance files (REQ-nj7d AC10).</summary>
+  public const string OnlyAcceptanceFiles = "about the factory's acceptance files";
 
   /// <summary>
   /// Why a review fix cannot start now, or <c>null</c> when it can (REQ-nj7d AC2). The board shows the button only
@@ -35,6 +45,8 @@ public sealed record BoardEntry(PullRequest PullRequest, PullRequestReview? Revi
     !FixOffered ? "run-types.yaml names no reviewFixRunType"
     : Run is null ? $"The factory has no run of pull request #{PullRequest.Id}"
     : LatestFix is { Status: RunStatus.Planned or RunStatus.Running } busy ? $"Review fix run {busy.Id} of pull request #{PullRequest.Id} is still {busy.Status.ToString().ToLowerInvariant()}"
+    : LeftToFix.Count == 0 && OnAcceptanceFiles.Count > 0
+      ? $"Every accepted finding of pull request #{PullRequest.Id} is {OnlyAcceptanceFiles}, which grade its runs; change them by hand on the branch"
     : LeftToFix.Count == 0 ? $"Pull request #{PullRequest.Id} has no accepted finding left to fix"
     : null;
 }
@@ -79,6 +91,8 @@ public sealed class ReviewService(
     var openerIds = openers.Select(r => r.Id).ToList();
     var fixRuns = await db.Runs.AsNoTracking().Include(r => r.Result).Where(r => r.FixOfRunId != null && openerIds.Contains(r.FixOfRunId!.Value)).OrderBy(r => r.Id).ToListAsync(ct);
     var offered = (await config.LoadAsync(ct)).Config?.ReviewFixRunType is not null;
+    var refinementIds = openers.Where(r => r.RefinementId is not null).Select(r => r.RefinementId!.Value).ToList();
+    var refinements = await db.Refinements.AsNoTracking().Where(r => refinementIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
     return pullRequests
       .Select(p =>
       {
@@ -89,7 +103,10 @@ public sealed class ReviewService(
           findings.Where(f => f.PullRequestId == p.Id).OrderBy(f => f.HunkIndex).ThenBy(f => f.Line).ToList(),
           opener,
           opener is null ? [] : fixRuns.Where(r => r.FixOfRunId == opener.Id).ToList(),
-          offered);
+          offered,
+          opener?.RefinementId is { } refinementId && refinements.TryGetValue(refinementId, out var refinement)
+            ? AcceptanceSuites.GuardedPaths(refinement, options.Value.Scenarios, opener.TicketKey)
+            : null);
       })
       .ToList();
   }

@@ -30,4 +30,5 @@ Every prompt template needs the sections `## Goal`, `## Constraints`,
 | `{{definitionOfDone}}` | the run type's test command and `definitionOfDone` items |
 | `{{testCommand}}`, `{{runType}}`, `{{promptVersion}}` | from the run type |
 | `{{runTypes}}` | every run type of `run-types.yaml` as `- name: description` lines (REQ-028) |
+| `{{acceptanceFiles}}` | the paths the factory writes and that grade the run: the feature files the pull request carries and the stored step definitions, one `- path` per line (REQ-nj7d AC11, REQ-qj87 AC9); folders end in `/` |
 | `{{runHistory}}` | the factory's last finished runs, one line each, as untrusted data (REQ-029) |

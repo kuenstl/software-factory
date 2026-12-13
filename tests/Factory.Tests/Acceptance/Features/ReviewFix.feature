@@ -51,6 +51,26 @@ Feature: Fix accepted review findings
   Scenario: Without accepted findings there is nothing to fix
     Then fixing the accepted findings of the v1 pull request is refused with "no accepted finding left to fix"
 
+  # AC10, AC11: the factory's feature files and step definitions grade the fix; their findings stay with people.
+  @REQ-nj7d
+  Scenario: A finding on the factory's acceptance files is left to a person
+    When I accept every finding of the v1 pull request
+    And a reviewer accepts a finding on the v1 pull request's feature file tests/Acme.Thermostat.Tests/Features/ACME-101/acme-101-night-setback.feature
+    Then the review board offers to fix 2 accepted findings of the v1 pull request
+    And the review board says 1 accepted finding of the v1 pull request is about the factory's acceptance files
+
+  @REQ-nj7d
+  Scenario: Only findings on the factory's acceptance files cannot be fixed by the factory
+    When a reviewer accepts a finding on the v1 pull request's feature file tests/Acme.Thermostat.Tests/Features/ACME-101/acme-101-night-setback.feature
+    Then fixing the accepted findings of the v1 pull request is refused with "about the factory's acceptance files"
+
+  @REQ-nj7d
+  Scenario: The review fix prompt names the factory's acceptance files
+    When I accept every finding of the v1 pull request
+    And I fix the accepted findings of the v1 pull request
+    And the scheduler ticks
+    Then the review fix bundle's prompt names tests/Acme.Thermostat.Tests/Features/ACME-101/ as a file never to change
+
   @REQ-nj7d
   Scenario: A plan never starts a review fix run
     Then planning ACME-101 with fix-review is refused with "starts only from the review board"

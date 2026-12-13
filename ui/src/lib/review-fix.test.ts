@@ -48,7 +48,22 @@ describe('fixOffer', () => {
   it('fixOffer_WhenFindingsAreLeftAndNothingRuns_ShouldOfferAnEnabledButton', () => {
     const offer = fixOffer(entry({ leftToFix: 2, refusal: null, latest: null }));
 
-    expect(offer).toEqual({ button: 'Fix 2 accepted findings', enabled: true, refusal: null, latest: null });
+    expect(offer).toEqual({ button: 'Fix 2 accepted findings', enabled: true, refusal: null, latest: null, forPeople: null });
+  });
+
+  it('fixOffer_WhenFindingsAreAboutTheAcceptanceFiles_ShouldLeaveThemToAPerson', () => {
+    // REQ-nj7d AC10: the factory's feature files and step definitions grade the runs; a fix does not take their findings.
+    const offer = fixOffer(entry({ leftToFix: 1, refusal: null, latest: null, onAcceptanceFiles: 2 }));
+
+    expect(offer.button).toBe('Fix 1 accepted finding');
+    expect(offer.forPeople).toBe("2 accepted findings are about the factory's acceptance files, which grade the runs: a review fix leaves them to you.");
+  });
+
+  it('fixOffer_WhenOnlyAcceptanceFileFindingsAreLeft_ShouldShowNoButtonButTheNote', () => {
+    const offer = fixOffer(entry({ leftToFix: 0, refusal: "Every accepted finding of pull request #1 is about the factory's acceptance files", latest: null, onAcceptanceFiles: 1 }));
+
+    expect(offer.button).toBeNull();
+    expect(offer.forPeople).toBe("1 accepted finding is about the factory's acceptance files, which grade the runs: a review fix leaves it to you.");
   });
 
   it('fixOffer_WhenAFixRuns_ShouldSwitchTheButtonOffAndNameTheRun', () => {

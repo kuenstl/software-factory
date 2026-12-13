@@ -587,6 +587,7 @@
             <span class="fix-run">Review fix <a href={pageHref(`implementation/${offer.latest.runId}`, base())}>run {offer.latest.runId}</a>: {offer.latest.state}.</span>
           {/if}
           {#if offer.button && offer.refusal}<span class="muted">{offer.refusal}.</span>{/if}
+          {#if offer.forPeople}<span class="muted">{offer.forPeople}</span>{/if}
         </span>
         {#if offer.button || accepted > 0}
           <span class="post-actions">
