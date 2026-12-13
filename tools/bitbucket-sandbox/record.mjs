@@ -106,7 +106,8 @@ try {
 
   // main: the demo repository as committed; Release; and the factory's first branch for ACME-101.
   git("init", "-q", "-b", "main");
-  execFileSync("sh", ["-c", `git -C "${root}" archive HEAD:samples/demo-repo | tar -x -C "${work}"`]);
+  // The demo repository as committed, without a shell: git archive into tar.
+  execFileSync("tar", ["-x", "-C", work], { input: execFileSync("git", ["-C", root, "archive", "HEAD:samples/demo-repo"], { maxBuffer: 64 * 1024 * 1024 }) });
   git("add", "-A");
   git("commit", "-q", "-m", "Acme thermostat");
   git("branch", "Release");

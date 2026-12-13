@@ -68,7 +68,8 @@ mkdirSync(work, { recursive: true });
 const git = (...args) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-C", join(work, "src"), ...args], { encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "Sandbox", GIT_AUTHOR_EMAIL: "sandbox@example.test", GIT_COMMITTER_NAME: "Sandbox", GIT_COMMITTER_EMAIL: "sandbox@example.test" } });
 mkdirSync(join(work, "src"));
 git("init", "-q", "-b", "main");
-execFileSync("sh", ["-c", `git -C "${root}" archive HEAD:samples/demo-repo | tar -x -C "${join(work, "src")}"`]);
+// The demo repository as committed, without a shell: git archive into tar.
+execFileSync("tar", ["-x", "-C", join(work, "src")], { input: execFileSync("git", ["-C", root, "archive", "HEAD:samples/demo-repo"], { maxBuffer: 64 * 1024 * 1024 }) });
 git("add", "-A");
 git("commit", "-q", "-m", "Acme thermostat");
 git("branch", branch);

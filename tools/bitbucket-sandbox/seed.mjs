@@ -60,7 +60,8 @@ if (fresh) {
   try {
     const git = (...args) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-C", work, ...args], { encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "Sandbox", GIT_AUTHOR_EMAIL: "sandbox@example.test", GIT_COMMITTER_NAME: "Sandbox", GIT_COMMITTER_EMAIL: "sandbox@example.test", GIT_TERMINAL_PROMPT: "0" } });
     git("init", "-q", "-b", "main");
-    execFileSync("sh", ["-c", `git -C "${root}" archive HEAD:samples/demo-repo | tar -x -C "${work}"`]);
+    // The demo repository as committed, without a shell: git archive into tar.
+    execFileSync("tar", ["-x", "-C", work], { input: execFileSync("git", ["-C", root, "archive", "HEAD:samples/demo-repo"], { maxBuffer: 64 * 1024 * 1024 }) });
     git("add", "-A");
     git("commit", "-q", "-m", "Acme thermostat");
     git("-c", `http.extraHeader=Authorization: Bearer ${created.token}`, "push", "-q", `${base}/scm/${projectKey.toLowerCase()}/${slug}.git`, "main");
