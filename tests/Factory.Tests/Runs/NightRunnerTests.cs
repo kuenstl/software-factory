@@ -330,6 +330,73 @@ public sealed class NightRunnerTests
     Assert.DoesNotContain("outside the plan", NightRunner.RunReportOf(run, new RunResult()));
   }
 
+  [Fact]
+  public void Record_WhenTheScoreIsBelowTheThreshold_ShouldStoreTheMutantsAndFlagTheRun()
+  {
+    // REQ-bgg8 AC5, AC6: 9 detected of 20 is 45%, below 60%; the status is not Record's to change.
+    var result = new RunResult();
+
+    NightRunner.Record(result, new MutationResult(true, 8, 10, 1, 1, "a.cs:3 Equality mutation survived"), new MutationSettings(60));
+
+    Assert.Equal((9, 20), (result.MutantsKilled, result.MutantsCounted));
+    Assert.Equal("a.cs:3 Equality mutation survived", result.MutationSummary);
+    Assert.Equal("Mutation score 45% is below the run type's threshold of 60%", result.MutationFlag);
+    Assert.Equal(45.0, result.MutationScore);
+  }
+
+  [Theory]
+  [InlineData(60)]
+  [InlineData(null)]
+  public void Record_WhenTheScoreReachesTheThresholdOrThereIsNone_ShouldNotFlag(int? threshold)
+  {
+    var result = new RunResult();
+
+    NightRunner.Record(result, new MutationResult(true, 3, 2, 0, 0, ""), new MutationSettings(threshold));
+
+    Assert.Null(result.MutationFlag);
+  }
+
+  [Fact]
+  public void Record_WhenMutationTestingDidNotRun_ShouldKeepTheReasonAndNotFlag()
+  {
+    // REQ-bgg8 AC4, AC6.
+    var result = new RunResult();
+
+    NightRunner.Record(result, MutationResult.NotRun("no source file changed"), new MutationSettings(90));
+
+    Assert.Equal("not run: no source file changed", result.MutationSummary);
+    Assert.Null(result.MutantsCounted);
+    Assert.Null(result.MutationFlag);
+    Assert.Null(result.MutationScore);
+  }
+
+  [Fact]
+  public void RunReportOf_WhenMutationTestingRan_ShouldGiveTheScoreAndTheFlag()
+  {
+    var run = new Run { Id = 7, TicketKey = "ACME-101", RunType = "implement-ticket", PromptVersion = "v1", Executor = "fake", FactoryConfigCommit = "abc" };
+    var result = new RunResult { MutantsKilled = 10, MutantsCounted = 12, MutationFlag = "Mutation score 83% is below the run type's threshold of 90%" };
+
+    var report = NightRunner.RunReportOf(run, result);
+
+    Assert.Contains("- Mutation testing: 10 of 12 mutants killed (83%)", report);
+    Assert.Contains("- Mutation flag: Mutation score 83% is below the run type's threshold of 90%", report);
+  }
+
+  [Fact]
+  public void RunReportOf_WhenMutationTestingDidNotRun_ShouldSayWhy()
+  {
+    var run = new Run { Id = 7, TicketKey = "ACME-101", RunType = "implement-ticket", PromptVersion = "v1", Executor = "fake", FactoryConfigCommit = "abc" };
+
+    Assert.Contains("- Mutation testing: not run: no source file changed", NightRunner.RunReportOf(run, new RunResult { MutationSummary = "not run: no source file changed" }));
+    Assert.DoesNotContain("Mutation", NightRunner.RunReportOf(run, new RunResult()));
+  }
+
+  [Fact]
+  public void MutationLine_WhenNoMutantCounted_ShouldSaySo()
+  {
+    Assert.Equal("no mutant to test", NightRunner.MutationLine(new RunResult { MutantsKilled = 0, MutantsCounted = 0 }));
+  }
+
   private static ScenarioOutcome Outcome(string scenario, bool passed, bool ran = true) => new("acme-107.feature", scenario, passed, ran ? "" : "No binding for the step: the screen shows 0 h", ran);
 
   private static VerificationResult FailToPass(IReadOnlyList<ScenarioOutcome> before, IReadOnlyList<ScenarioOutcome> after, bool applied = true) =>

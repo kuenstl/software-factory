@@ -60,6 +60,8 @@ public enum Autonomy
 /// on the base commit first; all must pass there, and the scenarios with the patch (REQ-022 AC8, ADR-yg8h).</param>
 /// <param name="Model"><c>model</c>: the model id the executor asks for; <c>null</c> keeps the executor's own setting (REQ-010 AC9).</param>
 /// <param name="IssueTypes"><c>issueTypes</c>: Jira issue types that pick this run type (REQ-010 AC10).</param>
+/// <param name="Mutation"><c>mutationTesting</c> and <c>mutationThreshold</c>: verification mutation-tests the changed
+/// source files (REQ-bgg8); <c>null</c> without <c>mutationTesting: true</c>.</param>
 public sealed record RunTypeConfig(
   string Name,
   string Description,
@@ -78,7 +80,8 @@ public sealed record RunTypeConfig(
   bool VerifyFailToPass = false,
   string? Model = null,
   IReadOnlyList<string>? IssueTypes = null,
-  bool VerifyPassToPass = false)
+  bool VerifyPassToPass = false,
+  Verification.MutationSettings? Mutation = null)
 {
   /// <summary><c>issueTypes</c>: the Jira issue types whose approved plans start a run of this type (REQ-010 AC10).</summary>
   public IReadOnlyList<string> IssueTypeNames => IssueTypes ?? [];

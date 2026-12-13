@@ -59,12 +59,12 @@ public sealed class GitVerifierTests : IAsyncLifetime
   [Fact]
   public async Task VerifyAsync_WhenPassToPassIsAskedForARefactoring_ShouldRunItsTestsAndTheScenariosOnTheBaseCommitToo()
   {
-    // REQ-022 AC9, AC10: the characterisation tests of ACME-105 hold on the old HeatingSchedule (5 demo tests + 18 cases).
+    // REQ-022 AC9, AC10: the characterisation tests of ACME-105 hold on the old HeatingSchedule (5 demo tests, 1 property + 18 cases).
     var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-105")!, "ACME-105", passToPass: true);
 
-    Assert.Equal((23, 0), (result.BaseTests!.Passed, result.BaseTests.Failed));
+    Assert.Equal((24, 0), (result.BaseTests!.Passed, result.BaseTests.Failed));
     Assert.Equal(6, result.BaseScenarios!.Count(s => s.Passed));
-    Assert.Equal((23, 0), (result.Tests.Passed, result.Tests.Failed));
+    Assert.Equal((24, 0), (result.Tests.Passed, result.Tests.Failed));
     Assert.Empty(result.NotPassingOnBase);
     Assert.Empty(result.Broken);
   }
@@ -155,17 +155,17 @@ public sealed class GitVerifierTests : IAsyncLifetime
     var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-101")!, "ACME-101");
 
     Assert.True(result.PatchApplied);
-    Assert.Equal((10, 0), (result.Tests.Passed, result.Tests.Failed));
+    Assert.Equal((11, 0), (result.Tests.Passed, result.Tests.Failed));
     Assert.Equal((3, 3), (result.ScenariosPassed, result.Scenarios.Count));
   }
 
   [Fact]
   public async Task VerifyAsync_WhenTheRefactoringKeepsTheBehaviour_ShouldPassTestsAndEveryHiddenScenario()
   {
-    // REQ-022: 5 demo tests, 15 + 1 + 2 characterisation test cases.
+    // REQ-022: 5 demo tests, 1 property (REQ-bgg8), 15 + 1 + 2 characterisation test cases.
     var result = await VerifyAsync(FakeExecutor.LoadPatch("ACME-105")!, "ACME-105");
 
-    Assert.Equal((23, 0), (result.Tests.Passed, result.Tests.Failed));
+    Assert.Equal((24, 0), (result.Tests.Passed, result.Tests.Failed));
     Assert.Equal((6, 6), (result.ScenariosPassed, result.Scenarios.Count));
   }
 
@@ -207,5 +207,73 @@ public sealed class GitVerifierTests : IAsyncLifetime
     var result = await new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), new NoMutationTesting(), TimeSpan.FromMinutes(5)).VerifyAsync(request);
 
     Assert.Contains("No binding for the step: a cloud", Assert.Single(result.Scenarios).Message);
+  }
+
+  /// <summary>Records what it was asked to mutation-test and answers with a fixed result (REQ-bgg8).</summary>
+  private sealed class RecordingMutationTester : IMutationTester
+  {
+    public static readonly MutationResult Found = new(true, 4, 1, 0, 0, "src/Acme.Thermostat/Thermostat.cs:27 Equality mutation survived");
+
+    public List<(string Checkout, string Patch, MutationSettings Settings, bool PatchApplied)> Calls { get; } = [];
+
+    public Task<MutationResult> RunAsync(string checkout, string patch, MutationSettings settings, CancellationToken ct = default)
+    {
+      Calls.Add((checkout, patch, settings, File.ReadAllText(Path.Combine(checkout, "src", "Acme.Thermostat", "Thermostat.cs")).Contains("NightSetback", StringComparison.Ordinal)));
+      return Task.FromResult(Found);
+    }
+  }
+
+  private Task<VerificationResult> VerifyWithMutationAsync(RecordingMutationTester tester, string patch, MutationSettings? settings) =>
+    new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), tester, TimeSpan.FromMinutes(5))
+      .VerifyAsync(new VerificationRequest(_source.Path, _source.BaseCommit, patch, "git --version", AcceptanceSuite.Of([]), Path.Combine(_work.Path, "verify"), Mutation: settings));
+
+  [Fact]
+  public async Task VerifyAsync_WhenTheRunTypeAsksForMutationTesting_ShouldMutationTestThePatchedCheckout()
+  {
+    // REQ-bgg8 AC1: after the tests, on the checkout with the patch applied.
+    var tester = new RecordingMutationTester();
+    var patch = FakeExecutor.LoadPatch("ACME-101")!;
+
+    var result = await VerifyWithMutationAsync(tester, patch, new MutationSettings(60));
+
+    Assert.Same(RecordingMutationTester.Found, result.Mutation);
+    var call = Assert.Single(tester.Calls);
+    Assert.Equal((Path.Combine(_work.Path, "verify"), patch, new MutationSettings(60), true), call);
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenTheRunTypeDoesNotAskForMutationTesting_ShouldNotRunIt()
+  {
+    var tester = new RecordingMutationTester();
+
+    var result = await VerifyWithMutationAsync(tester, FakeExecutor.LoadPatch("ACME-101")!, settings: null);
+
+    Assert.Empty(tester.Calls);
+    Assert.Equal("not run: the run type does not ask for it", result.Mutation.Summary);
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenThePatchDoesNotApply_ShouldNotMutationTest()
+  {
+    var tester = new RecordingMutationTester();
+
+    var result = await VerifyWithMutationAsync(tester, "diff --git a/nope.cs b/nope.cs\n--- a/nope.cs\n+++ b/nope.cs\n@@ -1 +1 @@\n-a\n+b\n", new MutationSettings());
+
+    Assert.Empty(tester.Calls);
+    Assert.Equal("not run: the patch did not apply", result.Mutation.Summary);
+  }
+
+  [Fact]
+  public async Task VerifyAsync_WhenTheTestsFail_ShouldNotMutationTest()
+  {
+    // REQ-bgg8 AC1: Stryker starts from green tests.
+    var tester = new RecordingMutationTester();
+    var request = new VerificationRequest(_source.Path, _source.BaseCommit, FakeExecutor.LoadPatch("ACME-101")!, "git no-such-command",
+      AcceptanceSuite.Of([]), Path.Combine(_work.Path, "verify"), Mutation: new MutationSettings());
+
+    var result = await new GitVerifier(new StepBindingScenarioRunner(DemoThermostatBindings.Create(), TimeSpan.FromMinutes(5)), tester, TimeSpan.FromMinutes(5)).VerifyAsync(request);
+
+    Assert.Empty(tester.Calls);
+    Assert.Equal("not run: the tests failed", result.Mutation.Summary);
   }
 }

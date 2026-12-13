@@ -16,6 +16,7 @@ import {
   refinementAction,
   refinementLabel,
   refinementName,
+  mutationScore,
   researchNote,
   runProblems,
   runStateClass,
@@ -48,6 +49,9 @@ function row(status: RunStatus, extra: Partial<ReportRow> = {}): ReportRow {
     scenarioFailures: [],
     unplannedFiles: [],
     changedLines: null,
+    mutantsKilled: null,
+    mutantsCounted: null,
+    mutationFlag: null,
     stopReason: null,
     steps: null,
     duration: null,
@@ -232,6 +236,20 @@ describe('Implementation page helpers (REQ-006 AC8-AC10)', () => {
   it('runProblems_WhenChecksFailed_ShouldCountEachKind', () => {
     expect(runProblems(row('Succeeded', { scenarioFailures: ['a'] }))).toBe('1 hidden scenario failed');
     expect(runProblems(row('Succeeded', { scenarioFailures: ['a', 'b'], guardFindings: ['c'] }))).toBe('2 hidden scenarios failed · 1 patch guard finding');
+  });
+
+  it('runProblems_WhenTheMutationScoreIsFlagged_ShouldSaySo', () => {
+    expect(runProblems(row('Succeeded', { mutationFlag: "Mutation score 45% is below the run type's threshold of 60%" }))).toBe('mutation score below threshold');
+  });
+
+  it('mutationScore_WhenMutantsWereCounted_ShouldGiveKilledOfCountedRoundedDown', () => {
+    expect(mutationScore(row('Succeeded', { mutantsKilled: 10, mutantsCounted: 12 }))).toBe('10 of 12 killed (83%)');
+    expect(mutationScore(row('Succeeded', { mutantsKilled: 2, mutantsCounted: 3 }))).toBe('2 of 3 killed (66%)');
+  });
+
+  it('mutationScore_WhenNoMutantWasCounted_ShouldBeADash', () => {
+    expect(mutationScore(row('Succeeded'))).toBe('–');
+    expect(mutationScore(row('Succeeded', { mutantsKilled: 0, mutantsCounted: 0 }))).toBe('–');
   });
 
   it('runProblems_WhenEveryCheckPassed_ShouldBeEmpty', () => {

@@ -9,6 +9,7 @@ dotnet test SoftwareFactory.slnx                               # unit, architect
 dotnet test SoftwareFactory.slnx -p:CollectCoverage=true       # the same plus the coverage gate (QUAL-011), as CI runs it
 dotnet test SoftwareFactory.slnx --filter Category=REQ-001     # acceptance scenarios of one requirement
 dotnet test samples/demo-repo/Acme.Thermostat.sln             # the demo repository's own tests
+dotnet tool restore && cd tests/Factory.Tests && dotnet stryker   # mutation testing of Factory.Core's checks (QUAL-013; slow, CI runs it weekly)
 dotnet run --project src/Factory.Web                          # demo mode: http://localhost:5114 (build ui/ first)
 dotnet run --project src/Factory.Web -- --Factory:Hosting=Desktop   # desktop backend: free loopback port, address and token in backend.json (ADR-0030)
 dotnet run --project src/Factory.Web -- secrets set jira-token 2027-03-01  # store a token from stdin (Factory:Secrets=Protected), with its last valid day (ADR-0078)
@@ -41,11 +42,11 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `github-actions/` | The GitHub Actions AI workflow to copy into the product repository; setup in `docs/github-actions.md` (REQ-033). |
 | `tools/jira-sandbox/` | A local Jira on the Atlassian Plugin SDK, an HTTPS proxy, a seed script and the recorder of the Jira test responses (`record.mjs`), to try the Jira connector on a real server; guide in `docs/jira-sandbox.md` (ADR-jch7). |
 | `deploy/windows-server/` | `install.ps1` and `uninstall.ps1` of server hosting (REQ-018, ADR-0037); guide in `docs/setup-windows-server.md`. Server hosting code: `src/Factory.Web/Hosting/Server/`. |
-| `.github/workflows/` | CI: format check, tests with the coverage gate, demo repository tests (ADR-0024). |
+| `.github/workflows/` | CI: format check, tests with the coverage gate, demo repository tests (ADR-0024); weekly mutation testing (`mutation.yml`, QUAL-013). |
 | `factory/` | The team's factory configuration (prompts, run types, risk zones, budgets); see `factory/README.md`. Validated by `Configuration/FactoryConfigLoaderTests`. |
 | `PRODUCT.md`, `DESIGN.md` | Product truth and the UI's design system (light UI, Künstl green; ADR-0011). Read `DESIGN.md` before changing a page. |
 | `LICENSE`, `THIRD-PARTY-NOTICES.md` | MIT License (ADR-0036); every bundled third-party asset is listed with its license. `CONTRIBUTING.md`, `SECURITY.md` for contributors and reporters. |
-| `docs/` | [Brief](docs/IMPLEMENTATION.md), [desktop app and server hosting](docs/desktop-and-server.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture (arc42)](docs/architecture/arc42/), [API notes](docs/api-notes.md) (one file per system in `docs/api-notes/`), [risks](docs/architecture/arc42/11-risks-and-technical-debt.md). |
+| `docs/` | [Brief](docs/IMPLEMENTATION.md), [desktop app and server hosting](docs/desktop-and-server.md), [requirements](docs/requirements/), [ADRs](docs/adr/), [architecture (arc42)](docs/architecture/arc42/), [API notes](docs/api-notes.md) (one file per system in `docs/api-notes/`), [mutation and property testing](docs/mutation-and-property-testing.md), [risks](docs/architecture/arc42/11-risks-and-technical-debt.md). |
 
 ## Rules
 
@@ -56,6 +57,6 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 5. **Untrusted input.** Ticket text, PR comments and repository content enter prompts only as delimited data. Agents get no network or push tools.
 6. **One audited write path** for every outbound write (Jira comment, push, PR, Bitbucket comment).
 7. **Readable code.** Small classes, plain DI, no clever abstractions, XML doc comments on extension points.
-8. **Tests:** xUnit only; name tests `Method_WhenCondition_ShouldResult`; no sleeps or order dependence; never delete or weaken a test to go green; never lower the coverage thresholds (QUAL-011).
+8. **Tests:** xUnit only (FsCheck `[Property]` for rules over many inputs); name tests `Method_WhenCondition_ShouldResult`; no sleeps or order dependence; never delete or weaken a test to go green; never lower the coverage thresholds (QUAL-011).
 9. **Decisions:** when unsure, take the simpler option and write an ADR (`node tools/docs/docs.mjs new adr "Title"`; the index and arc42 §9 log are generated, not committed). Update the affected arc42 section. Never edit an accepted ADR's decision; supersede it.
 10. Never commit secrets, `bin/`, `obj/`, `App_Data/` or generated `*.feature.cs`.

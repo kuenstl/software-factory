@@ -4,5 +4,7 @@
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageVersion Include="Reqnroll.xUnit" Version="3.3.4" />
+    <!-- Property tests (the Software Factory's REQ-bgg8): agents cannot add packages, so it is here before a run. BSD-3-Clause. -->
+    <PackageVersion Include="FsCheck.Xunit" Version="3.6.0" />
   </ItemGroup>
 </Project>

@@ -41,6 +41,8 @@ export default defineConfig({
       Factory__Mode: 'Demo',
       // Runs end at once, as the tests expect; the live progress has its own unit tests (REQ-006 AC11).
       Factory__DemoRunStepDelay: '00:00:00',
+      // No Stryker in the end-to-end tests: it would need the network and minutes per run (REQ-bgg8 AC9).
+      Factory__Mutation__Tester: 'Off',
       Factory__DataDirectory: process.env.FACTORY_E2E_DATA
     }
   }
