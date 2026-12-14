@@ -26,9 +26,10 @@ function session(target) {
   let next = 0;
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
-    if (message.id !== undefined) {
-      pending.get(message.id)?.(message);
+    if (typeof message.id === 'number') {
+      const done = pending.get(message.id);
       pending.delete(message.id);
+      if (typeof done === 'function') done(message);
     } else {
       events.push(message);
     }
@@ -68,7 +69,7 @@ async function waitFor(what, find) {
 
 // 1. The first-run wizard: finish it with "Demo", as a person would.
 const wizard = await waitFor('the first-run wizard', async () => (await targets()).find((t) => t.url.endsWith('/setup.html')));
-console.log(`Wizard: ${wizard.url}`);
+console.log('Wizard: %s', wizard.url);
 const setup = session(wizard);
 await waitFor('the wizard to load', async () => (await evaluate(setup, 'document.readyState')) === 'complete');
 console.log('finish_setup:', JSON.stringify(await evaluate(setup, "window.__TAURI_INTERNALS__.invoke('finish_setup', { mode: 'Demo' }).then(() => 'ok', (e) => 'refused: ' + e)")));
@@ -82,12 +83,12 @@ try {
   // Show what the other windows hold, then fail.
   for (const target of await targets()) {
     const other = session(target);
-    console.log(target.url, JSON.stringify(await evaluate(other, 'document.documentElement.outerHTML.slice(0, 1500)').catch((e) => e.message)));
+    console.log('%s %s', target.url, JSON.stringify(await evaluate(other, 'document.documentElement.outerHTML.slice(0, 1500)').catch((e) => e.message)));
     other.close();
   }
   throw problem;
 }
-console.log(`Factory window: ${ui.url}`);
+console.log('Factory window: %s', ui.url);
 const page = session(ui);
 await page.send('Runtime.enable');
 await page.send('Log.enable');
@@ -103,9 +104,9 @@ try {
   console.log('Page:', JSON.stringify(await evaluate(page, '({ url: location.href, ready: document.readyState, html: document.documentElement.outerHTML.slice(0, 1500) })'), null, 2));
   for (const event of page.events) {
     if (event.method === 'Runtime.exceptionThrown' || event.method === 'Log.entryAdded' || event.method === 'Runtime.consoleAPICalled') {
-      console.log(event.method, JSON.stringify(event.params).slice(0, 800));
+      console.log('%s %s', event.method, JSON.stringify(event.params).slice(0, 800));
     }
   }
   page.close();
 }
-console.log(`The factory window shows the UI:\n${text.slice(0, 300)}`);
+console.log('The factory window shows the UI:\n%s', text.slice(0, 300));
