@@ -8,7 +8,8 @@ built UI, the packages compiled into the built UI, and the licenses of the packa
 
 ### Geist and Geist Mono fonts
 
-- Files: `ui/src/styles/fonts/*.woff2`
+- Files: `ui/src/styles/fonts/*.woff2`; drawn into the Windows installer's sidebar
+  (`desktop/src-tauri/nsis/sidebar.bmp`)
 - License: SIL Open Font License 1.1, full text in
   [`ui/src/styles/fonts/OFL-Geist.txt`](ui/src/styles/fonts/OFL-Geist.txt)
 - Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)

@@ -19,6 +19,7 @@
     "category": "DeveloperTool",
     "shortDescription": "Software Factory: AI runs at night, review in the morning",
     "license": "MIT",
+    "copyright": "Copyright © 2026 Michael Künstl",
     "icon": ["icons/32x32.png", "icons/64x64.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/256x256.png", "icons/512x512.png", "icons/icon.icns", "icons/icon.ico"],
     "externalBin": ["binaries/factory-backend"],
     "resources": {
@@ -27,7 +28,11 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "startMenuFolder": "Software Factory"
+        "startMenuFolder": "Software Factory",
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "nsis/sidebar.bmp",
+        "headerImage": "nsis/header.bmp",
+        "installerHooks": "nsis/hooks.nsh"
       }
     },
     "linux": {
