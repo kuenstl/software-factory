@@ -13,7 +13,8 @@
      src-tauri/src/backend.rs) and without .NET or Node on the PATH, writes backend.json, answers
      /healthz, refuses /api without the token, answers it with the token, and stops on
      POST /api/backend/stop.
-  4. The installed app starts and keeps running (it shows the first-run wizard).
+  4. The installed app starts, its first-run wizard finishes with "Demo" and its window then shows
+     the UI (window-check.mjs, over WebView2's DevTools port).
   5. The uninstaller removes the folder and the registration.
 
 .EXAMPLE
@@ -141,15 +142,43 @@ try {
 }
 Done
 
-Step '4. The installed app starts'
-$desktop = Start-Process -FilePath $app -PassThru
+Step '4. The installed app starts and its window shows the UI'
+# WebView2 opens its DevTools port for this start only, so window-check.mjs can look into the
+# windows: it finishes the first-run wizard with "Demo" and waits for the UI (not a white page).
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9229'
+try {
+  $desktop = Start-Process -FilePath $app -PassThru
+} finally {
+  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $null
+}
+$appState = Join-Path $env:LOCALAPPDATA 'SoftwareFactory'
+$shots = Join-Path $PSScriptRoot '..' 'smoke-screens'
+New-Item -ItemType Directory -Force -Path $shots | Out-Null
 try {
   # A missing WebView2 or DLL ends the process at once; give it time to fail before calling it running.
   $settled = (Get-Date).AddSeconds(15)
   while ((Get-Date) -lt $settled -and -not $desktop.HasExited) { Start-Sleep -Milliseconds 500 }
   if ($desktop.HasExited) { throw "The app exited with $($desktop.ExitCode) right after it started." }
   Write-Host 'The app is running.'
+  node (Join-Path $PSScriptRoot 'window-check.mjs') 9229 (Join-Path $shots 'window.png')
+  if ($LASTEXITCODE -ne 0) { throw "The factory's window does not show the UI (window-check.mjs exited with $LASTEXITCODE)." }
+} catch {
+  Write-Host '--- app backend log ---'
+  Get-Content (Join-Path $appState 'backend.log') -ErrorAction SilentlyContinue | Write-Host
+  throw
 } finally {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+  try {
+    [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+    $bitmap.Save((Join-Path $shots 'desktop.png'))
+  } catch { Write-Host "No desktop screenshot: $_" } finally { $bitmap.Dispose() }
+  $info = Join-Path $appState 'backend.json'
+  if (Test-Path $info) {
+    $running = Get-Content $info -Raw | ConvertFrom-Json
+    Stop-Process -Id $running.processId -Force -ErrorAction SilentlyContinue
+  }
   if (-not $desktop.HasExited) { Stop-Process -Id $desktop.Id -Force }
   Wait-Until { $desktop.HasExited } 'the app to end'
 }

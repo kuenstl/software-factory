@@ -266,6 +266,16 @@ jobs:
           $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
           ./scripts/smoke-windows.ps1 -Installer $installer.FullName
 
+      # What the smoke test saw of the app's window, also when it failed.
+      - name: Upload smoke test screenshots
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screens-windows
+          path: desktop/smoke-screens/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:
