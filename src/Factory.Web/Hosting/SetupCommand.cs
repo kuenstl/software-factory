@@ -14,13 +14,15 @@ namespace Factory.Web.Hosting;
 /// <see cref="UserSettings"/>' file. Tokens never pass through here: they go through
 /// <c>secrets set &lt;name&gt;</c>, and <c>save</c> refuses any field it does not know. <c>reach</c>
 /// reads a repository address from standard input and prints whether git finds a repository there
-/// (<see cref="RepositoryLookup"/>, AC5.2, ADR-nqp9).
+/// (<see cref="RepositoryLookup"/>, AC5.2, ADR-nqp9). <c>tokens</c> prints only the tokens the saved
+/// systems need and whether each is stored, without looking for the agent tools, so the wizard can
+/// check a token's name before it stores it without waiting for them (AC5.3).
 /// </summary>
 public static class SetupCommand
 {
   public const string Name = "setup";
 
-  public const string Usage = "usage: setup check | setup save (settings as JSON on standard input) | setup reach (a repository address on standard input)";
+  public const string Usage = "usage: setup check | setup tokens | setup save (settings as JSON on standard input) | setup reach (a repository address on standard input)";
 
   /// <summary>camelCase JSON, as the wizard's page reads and writes it.</summary>
   public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -46,6 +48,9 @@ public static class SetupCommand
       case ["check"]:
         var report = Check(configuration, dataDirectory, settingsFile, keyProtectionDescriptor, detection);
         await output.WriteLineAsync(JsonSerializer.Serialize(report, Json));
+        return 0;
+      case ["tokens"]:
+        await output.WriteLineAsync(JsonSerializer.Serialize(Tokens(configuration, dataDirectory, keyProtectionDescriptor), Json));
         return 0;
       case ["save"]:
         var problems = await SaveAsync(await input.ReadToEndAsync(), settingsFile);
@@ -74,13 +79,20 @@ public static class SetupCommand
   public static SetupReport Check(ConfigurationManager configuration, string dataDirectory, string settingsFile, string? keyProtectionDescriptor, AgentDetection? detection = null)
   {
     var mode = configuration.GetSection(FactoryOptions.Section).Get<FactoryOptions>()?.Mode ?? FactoryMode.Demo;
-    var stored = Directory.Exists(Path.Combine(dataDirectory, "secrets"))
-      ? ProtectedSecretStore.Open(dataDirectory, keyProtectionDescriptor).Names()
-      : [];
     return RealModeReadiness.Check(
-      UserSettings.WithoutBundledSettings(configuration), mode, dataDirectory, settingsFile, stored, UserSettings.Overridden(configuration),
+      UserSettings.WithoutBundledSettings(configuration), mode, dataDirectory, settingsFile, StoredNames(dataDirectory, keyProtectionDescriptor), UserSettings.Overridden(configuration),
       detection?.Detect(configuration["Factory:Executors:CopilotSdk:CliPath"], configuration["Factory:Executors:Claude:CliPath"]));
   }
+
+  /// <summary>The tokens of <see cref="Check"/>'s report alone: it runs no agent tool and creates nothing.</summary>
+  public static IReadOnlyList<SetupSecret> Tokens(ConfigurationManager configuration, string dataDirectory, string? keyProtectionDescriptor) =>
+    RealModeReadiness.SecretsOf(UserSettings.WithoutBundledSettings(configuration), StoredNames(dataDirectory, keyProtectionDescriptor));
+
+  // The secret store is only opened when its folder exists, so a check creates nothing.
+  private static IReadOnlyList<string> StoredNames(string dataDirectory, string? keyProtectionDescriptor) =>
+    Directory.Exists(Path.Combine(dataDirectory, "secrets"))
+      ? ProtectedSecretStore.Open(dataDirectory, keyProtectionDescriptor).Names()
+      : [];
 
   /// <summary>
   /// Validates <paramref name="json"/> and merges it into <paramref name="settingsFile"/>, keeping

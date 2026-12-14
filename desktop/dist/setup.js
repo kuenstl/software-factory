@@ -1,6 +1,7 @@
 // The first-run wizard (REQ-017 AC5, ADR-0054, ADR-0056). The app's commands do the work: setup_state
-// (git, the agents on this machine and `setup check`), save_settings (`setup save`), probe_repository
-// (`setup reach`, ADR-nqp9), store_secret (`secrets set`, value on standard input) and finish_setup
+// (git, the agents on this machine and `setup check`), save_settings (`setup save`, then `secrets set`
+// for the Jira and TeamCity tokens typed beside their addresses), probe_repository (`setup reach`,
+// ADR-nqp9), store_secret (`secrets set`, value on standard input) and finish_setup
 // (restart the backend with the new settings). The backend turns the repository address into systems
 // and addresses and finds the Copilot and Claude command-line tools; this page only asks. Text from
 // the backend is set as text, never as HTML.
@@ -32,14 +33,19 @@ function problem(text) {
   $('problem').hidden = !text;
 }
 
-async function busy(button, work) {
+// Runs `work` with the button disabled; `working` is the button's text meanwhile ("Storing…"), as
+// the app's commands run the backend and can take seconds.
+async function busy(button, work, working) {
+  const text = button.textContent;
   button.disabled = true;
+  if (working) button.textContent = working;
   try {
     await work();
   } catch (e) {
     problem(String(e));
   } finally {
     button.disabled = false;
+    if (working) button.textContent = text;
     if (button === $('repo-next')) checkRepository();
   }
 }
@@ -214,7 +220,28 @@ function renderAgents() {
   $('useTeamCity').checked = github && s.buildServer === 'TeamCity';
   $('other-systems').hidden = !github;
   $('other-systems').open = $('useJira').checked || $('useTeamCity').checked;
+  for (const [id, system] of SYSTEM_TOKENS) showTokenState(id, system);
   showSystemFields();
+}
+
+// The tokens asked for beside the systems' addresses (AC5.3): field id and the system the check
+// names it for. A typed value is kept until it is saved; the field never shows a stored one.
+const SYSTEM_TOKENS = [['jiraToken', 'Jira'], ['teamCityToken', 'TeamCity']];
+
+function showTokenState(id, system) {
+  const stored = !!report.secrets.find((s) => s.for === system)?.stored;
+  const state = $(`${id}-state`);
+  state.className = stored ? 'state done' : 'state';
+  state.textContent = stored ? 'Stored' : '';
+  $(id).placeholder = stored ? 'Stored; type a new one to replace it' : 'Paste the token';
+}
+
+function systemTokens() {
+  const w = wanted();
+  const tokens = {};
+  if (w.jira) tokens.Jira = $('jiraToken').value;
+  if (w.teamCity) tokens.TeamCity = $('teamCityToken').value;
+  return tokens;
 }
 
 // Bitbucket's tickets and builds are Jira and TeamCity; with GitHub they are asked for only when chosen.
@@ -317,12 +344,20 @@ function tokenEntry(secret) {
   entry.append(input, button);
   entry.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (!input.value.trim()) {
+      input.focus();
+      return;
+    }
+    // The value stays in the field until it is stored, so a failed store can be tried again as it is.
+    input.readOnly = true;
     busy(button, async () => {
-      const value = input.value;
-      input.value = '';
-      report = await invoke('store_secret', { name: secret.name, value });
+      try {
+        report = await invoke('store_secret', { name: secret.name, value: input.value });
+      } finally {
+        input.readOnly = false;
+      }
       renderStart();
-    });
+    }, 'Storing…');
   });
   return entry;
 }
@@ -392,9 +427,10 @@ $('agents-again').addEventListener('click', (e) =>
   }));
 $('agent-next').addEventListener('click', (e) =>
   busy(e.currentTarget, async () => {
-    report = await invoke('save_settings', { settings: { ...agentSettings(), ...systemSettings() } });
+    report = await invoke('save_settings', { settings: { ...agentSettings(), ...systemSettings() }, tokens: systemTokens() });
+    for (const [id] of SYSTEM_TOKENS) $(id).value = '';
     show('step-start');
-  }));
+  }, 'Saving…'));
 $('start-real').addEventListener('click', (e) => finish(e.currentTarget, 'Production'));
 $('start-demo').addEventListener('click', (e) => finish(e.currentTarget, 'Demo'));
 $('start-demo-first').addEventListener('click', (e) => finish(e.currentTarget, 'Demo'));

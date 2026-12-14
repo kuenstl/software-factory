@@ -64,6 +64,14 @@ public sealed class SetupMachine : IDisposable
     return JsonSerializer.Deserialize<SetupReport>(output, options)!;
   }
 
+  /// <summary><c>setup tokens</c>, read back as the wizard reads it.</summary>
+  public async Task<IReadOnlyList<SetupSecret>> TokensAsync()
+  {
+    var (exit, output, error) = await SetupAsync("", "tokens");
+    Assert.True(exit == 0, error);
+    return JsonSerializer.Deserialize<List<SetupSecret>>(output, SetupCommand.Json)!;
+  }
+
   /// <summary><c>secrets set &lt;name&gt;</c>, as the wizard runs it.</summary>
   public async Task StoreSecretAsync(string name, string value)
   {

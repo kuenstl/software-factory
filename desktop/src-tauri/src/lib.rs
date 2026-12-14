@@ -277,11 +277,30 @@ async fn setup_state(app: AppHandle, window: tauri::WebviewWindow) -> Result<Val
     Ok(json!({ "git": setup::git_version(), "report": report }))
 }
 
-/// Saves the wizard's settings (`setup save`) and answers the new check.
+/// Saves the wizard's settings (`setup save`), then stores the tokens typed beside the systems'
+/// addresses (`tokens`: system, such as "Jira", to value; AC5.3), and answers the new check. The
+/// settings are saved first, as they decide which token a system needs and under what name.
 #[tauri::command]
-async fn save_settings(app: AppHandle, window: tauri::WebviewWindow, settings: Value) -> Result<Value, String> {
+async fn save_settings(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    settings: Value,
+    tokens: Option<std::collections::BTreeMap<String, String>>,
+) -> Result<Value, String> {
     let layout = wizard_layout(&app, &window)?;
     setup::save(&layout, &settings)?;
+    let typed: Vec<(String, String)> = tokens
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(_, value)| !value.trim().is_empty())
+        .collect();
+    if !typed.is_empty() {
+        let needed = setup::tokens(&layout)?;
+        for (system, value) in typed {
+            let name = setup::token_of(&needed, &system).ok_or_else(|| format!("The systems saved here need no {system} token."))?;
+            setup::store_secret(&layout, &needed, &name, &value)?;
+        }
+    }
     setup::check(&layout)
 }
 
@@ -292,12 +311,14 @@ async fn probe_repository(app: AppHandle, window: tauri::WebviewWindow, url: Str
     setup::reach(&layout, &url)
 }
 
-/// Stores one token (`secrets set <name>`, value on standard input) and answers the new check.
+/// Stores one token (`secrets set <name>`, value on standard input) and answers the new check. The
+/// name is checked against `setup tokens`, which runs no agent tool, so only the check after the
+/// store waits for them.
 #[tauri::command]
 async fn store_secret(app: AppHandle, window: tauri::WebviewWindow, name: String, value: String) -> Result<Value, String> {
     let layout = wizard_layout(&app, &window)?;
-    let report = setup::check(&layout)?;
-    setup::store_secret(&layout, &report, &name, &value)?;
+    let needed = setup::tokens(&layout)?;
+    setup::store_secret(&layout, &needed, &name, &value)?;
     setup::check(&layout)
 }
 

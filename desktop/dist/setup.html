@@ -60,6 +60,8 @@
       .state.done { background: #e6f0ea; color: #1f4d3a; }
       .state.done::before { content: "✓ "; }
       .state.missing { background: #fdf1ef; color: #b42318; }
+      label .state { margin-left: 0.5rem; vertical-align: middle; }
+      label .state:empty { display: none; }
       .detail { grid-column: 1 / -1; color: #5a6560; font-size: 14px; }
       .detail.bad { color: #b42318; }
       .token-entry { grid-column: 1 / -1; display: flex; gap: 0.5rem; }
@@ -125,11 +127,16 @@
               <input type="url" id="jiraBaseUrl" placeholder="https://jira.example.com" autocomplete="off" />
               <label for="jiraProjectKey">Jira project key</label>
               <input type="text" id="jiraProjectKey" placeholder="SHOP" autocomplete="off" />
+              <label for="jiraToken">Jira token <span class="state" id="jiraToken-state"></span></label>
+              <input type="password" id="jiraToken" autocomplete="off" placeholder="Paste the token" />
             </div>
             <div id="teamcity-fields">
               <label for="teamCityBaseUrl">TeamCity address</label>
               <input type="url" id="teamCityBaseUrl" placeholder="https://teamcity.example.com" autocomplete="off" />
+              <label for="teamCityToken">TeamCity token <span class="state" id="teamCityToken-state"></span></label>
+              <input type="password" id="teamCityToken" autocomplete="off" placeholder="Paste the token" />
             </div>
+            <p class="note">Each token is stored encrypted for your user account when you save, never shown again and never written to a settings file.</p>
           </div>
           <details id="other-systems">
             <summary>Use other systems</summary>

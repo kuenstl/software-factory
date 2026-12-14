@@ -107,10 +107,17 @@ pub fn reach(layout: &Layout, address: &str) -> Result<Value, String> {
     serde_json::from_str(&output).map_err(|e| format!("setup reach: {e}"))
 }
 
-/// `secrets set <name>` with the value on standard input. Only a secret the check asks for is
+/// `setup tokens`: the tokens the saved systems need and whether each is stored, as a JSON array of
+/// `{ name, for, required, stored }`. Unlike `setup check` it runs no agent tool, so it answers fast.
+pub fn tokens(layout: &Layout) -> Result<Value, String> {
+    let output = run(layout, &["setup", "tokens"], "")?;
+    serde_json::from_str(&output).map_err(|e| format!("setup tokens: {e}"))
+}
+
+/// `secrets set <name>` with the value on standard input. Only a secret `setup tokens` lists is
 /// accepted, and only a one-line value, as `secrets set` reads the first line.
-pub fn store_secret(layout: &Layout, report: &Value, name: &str, value: &str) -> Result<(), String> {
-    if !asks_for(report, name) {
+pub fn store_secret(layout: &Layout, tokens: &Value, name: &str, value: &str) -> Result<(), String> {
+    if !asks_for(tokens, name) {
         return Err(format!("'{name}' is not a token this setup needs."));
     }
     let value = value.trim();
@@ -120,11 +127,22 @@ pub fn store_secret(layout: &Layout, report: &Value, name: &str, value: &str) ->
     run(layout, &["secrets", "set", name], &format!("{value}\n")).map(|_| ())
 }
 
-/// Whether `setup check`'s report names the secret.
-pub fn asks_for(report: &Value, name: &str) -> bool {
-    report["secrets"]
+/// Whether `setup tokens`' list names the secret.
+pub fn asks_for(tokens: &Value, name: &str) -> bool {
+    tokens
         .as_array()
-        .is_some_and(|secrets| secrets.iter().any(|s| s["name"].as_str() == Some(name)))
+        .is_some_and(|tokens| tokens.iter().any(|s| s["name"].as_str() == Some(name)))
+}
+
+/// The name of the token `setup tokens` lists for a system ("Jira", "TeamCity"), so the wizard can
+/// ask for it beside the system's address before it knows the name the settings give it.
+pub fn token_of(tokens: &Value, system: &str) -> Option<String> {
+    tokens
+        .as_array()?
+        .iter()
+        .find(|s| s["for"].as_str() == Some(system))
+        .and_then(|s| s["name"].as_str())
+        .map(str::to_string)
 }
 
 #[cfg(windows)]
@@ -198,12 +216,26 @@ mod tests {
     }
 
     #[test]
-    fn asks_for_when_the_report_names_the_secret_should_be_true_and_otherwise_false() {
-        let report = json!({ "secrets": [{ "name": "jira-token", "stored": false }] });
+    fn asks_for_when_the_list_names_the_secret_should_be_true_and_otherwise_false() {
+        let tokens = json!([{ "name": "jira-token", "stored": false }]);
 
-        assert!(asks_for(&report, "jira-token"));
-        assert!(!asks_for(&report, "ssh-key"));
+        assert!(asks_for(&tokens, "jira-token"));
+        assert!(!asks_for(&tokens, "ssh-key"));
         assert!(!asks_for(&json!({}), "jira-token"));
+    }
+
+    #[test]
+    fn token_of_when_the_list_has_the_system_should_name_its_token_and_otherwise_none() {
+        let tokens = json!([
+            { "name": "jira-token", "for": "Jira" },
+            { "name": "ci-token", "for": "TeamCity" },
+            { "name": "github-token", "for": "GitHub (repository)" }
+        ]);
+
+        assert_eq!(token_of(&tokens, "Jira").as_deref(), Some("jira-token"));
+        assert_eq!(token_of(&tokens, "TeamCity").as_deref(), Some("ci-token"));
+        assert_eq!(token_of(&tokens, "GitHub"), None);
+        assert_eq!(token_of(&json!({}), "Jira"), None);
     }
 
     #[test]
@@ -211,7 +243,7 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let layout = layout("/nonexistent/factory-backend".into(), data.path().into());
 
-        let error = store_secret(&layout, &json!({ "secrets": [] }), "jira-token", "t").unwrap_err();
+        let error = store_secret(&layout, &json!([]), "jira-token", "t").unwrap_err();
 
         assert!(error.contains("not a token this setup needs"));
     }
@@ -220,12 +252,12 @@ mod tests {
     fn store_secret_when_the_value_has_two_lines_should_refuse() {
         let data = tempfile::tempdir().unwrap();
         let layout = layout("/nonexistent/factory-backend".into(), data.path().into());
-        let report = json!({ "secrets": [{ "name": "jira-token" }] });
+        let tokens = json!([{ "name": "jira-token" }]);
 
-        assert!(store_secret(&layout, &report, "jira-token", "a\nb")
+        assert!(store_secret(&layout, &tokens, "jira-token", "a\nb")
             .unwrap_err()
             .contains("one line"));
-        assert!(store_secret(&layout, &report, "jira-token", "  ").unwrap_err().contains("one line"));
+        assert!(store_secret(&layout, &tokens, "jira-token", "  ").unwrap_err().contains("one line"));
     }
 
     #[cfg(unix)]
@@ -239,9 +271,9 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
         let layout = layout(script, data.path().into());
-        let report = json!({ "secrets": [{ "name": "jira-token" }] });
+        let tokens = json!([{ "name": "jira-token" }]);
 
-        store_secret(&layout, &report, "jira-token", " s3cr3t ").unwrap();
+        store_secret(&layout, &tokens, "jira-token", " s3cr3t ").unwrap();
 
         assert_eq!(std::fs::read_to_string(data.path().join("input.txt")).unwrap(), "s3cr3t\n");
         let args = std::fs::read_to_string(data.path().join("args.txt")).unwrap();

@@ -25,6 +25,8 @@ public sealed class FirstRunSetupSteps : IDisposable
   private string? _gitFinds;
   private string? _gitCannotReach;
   private readonly List<string> _gitAsked = [];
+  private readonly List<string> _agentToolsRun = [];
+  private IReadOnlyList<SetupSecret>? _tokens;
 
   [Then("the app gives its factory window the function the UI's \"Switch to real mode\" calls")]
   public void ThenTheWindowAndTheUiAgreeOnOpenSetup()
@@ -118,9 +120,13 @@ public sealed class FirstRunSetupSteps : IDisposable
   [Given("the Claude CLI is installed but not signed in")]
   public void GivenTheClaudeCliIsNotSignedIn() => _machine.Detection = FakeAgents(claudeSignedIn: false);
 
-  private static AgentDetection FakeAgents(bool claudeSignedIn) => new(
+  private AgentDetection FakeAgents(bool claudeSignedIn) => new(
     command => "/tools/" + command,
-    (_, args) => args is ["auth", "status"] ? $$"""{ "loggedIn": {{claudeSignedIn.ToString().ToLowerInvariant()}} }""" : "1.2.3\nmore");
+    (tool, args) =>
+    {
+      _agentToolsRun.Add(tool);
+      return args is ["auth", "status"] ? $$"""{ "loggedIn": {{claudeSignedIn.ToString().ToLowerInvariant()}} }""" : "1.2.3\nmore";
+    });
 
   [When("the setup is checked")]
   public async Task WhenTheSetupIsChecked() => _report = await _machine.CheckAsync();
@@ -143,6 +149,23 @@ public sealed class FirstRunSetupSteps : IDisposable
 
   [When("the wizard stores the token {string} as {string}")]
   public Task WhenTheWizardStoresTheToken(string name, string value) => _machine.StoreSecretAsync(name, value);
+
+  [When("the wizard lists the tokens")]
+  public async Task WhenTheWizardListsTheTokens()
+  {
+    _agentToolsRun.Clear();
+    _tokens = await _machine.TokensAsync();
+  }
+
+  [Then("the list holds {string} as stored and {string} as not stored")]
+  public void ThenTheListHolds(string stored, string missing)
+  {
+    Assert.Equal(stored.Split(", "), _tokens!.Where(t => t.Stored).Select(t => t.Name));
+    Assert.Equal(missing.Split(", "), _tokens!.Where(t => !t.Stored).Select(t => t.Name));
+  }
+
+  [Then("no agent tool was run")]
+  public void ThenNoAgentToolWasRun() => Assert.Empty(_agentToolsRun);
 
   [When("the desktop backend starts with that data folder")]
   public void WhenTheDesktopBackendStarts() => Start("00:00:00.05");

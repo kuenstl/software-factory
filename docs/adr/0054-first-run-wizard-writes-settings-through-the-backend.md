@@ -1,6 +1,6 @@
 # ADR-0054: The first-run wizard writes a settings file through the backend's `setup` command
 
-- **Status:** Accepted
+- **Status:** Accepted; the name check before a token is stored amended by ADR-r3vr
 - **Date:** 2026-12-11
 - **Requirements:** REQ-017 (AC5), REQ-031 (AC6), QUAL-005
 
