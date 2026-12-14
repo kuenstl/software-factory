@@ -53,13 +53,14 @@ function Show-Windows {
     Write-Host "Window '$($window.Current.Name)' ($($window.Current.ClassName))"
     $seen = 0
     foreach ($element in $window.FindAll($tree::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
-      $name = $element.Current.Name
-      if ($name) {
-        Write-Host "  $($element.Current.ControlType.ProgrammaticName): $name"
-        if (++$seen -ge 40) { break }
+      Write-Host "  $($element.Current.ControlType.ProgrammaticName): '$($element.Current.Name)'"
+      $text = $null
+      if ($element.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref] $text)) {
+        Write-Host "    text: $($text.DocumentRange.GetText(600))"
       }
+      if (++$seen -ge 60) { break }
     }
-    if ($seen -eq 0) { Write-Host '  (no named elements: the page shows nothing)' }
+    if ($seen -eq 0) { Write-Host '  (no elements)' }
   }
 }
 

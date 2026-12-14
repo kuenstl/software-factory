@@ -145,6 +145,11 @@ Done
 Step '4. The installed app starts and its window shows the UI'
 # window-check.ps1 finishes the first-run wizard with "Try the demo instead" and waits until the
 # factory's window shows the UI, not a white page.
+# The installed backend logs every request, so a failure shows what the window asked for.
+$settingsFile = Join-Path $resources 'appsettings.json'
+$backendSettings = Get-Content $settingsFile -Raw | ConvertFrom-Json -AsHashtable
+$backendSettings.Logging.LogLevel['Microsoft.AspNetCore.Hosting.Diagnostics'] = 'Information'
+$backendSettings | ConvertTo-Json -Depth 10 | Set-Content $settingsFile
 $desktop = Start-Process -FilePath $app -PassThru
 $appState = Join-Path $env:LOCALAPPDATA 'SoftwareFactory'
 $shots = Join-Path $PSScriptRoot '..' 'smoke-screens'
