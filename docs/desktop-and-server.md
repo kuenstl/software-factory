@@ -113,6 +113,12 @@ runs the installed backend and app, and uninstalls it again (`scripts/smoke-wind
 Windows PC without the app installed, the same check is
 `pwsh desktop/scripts/smoke-windows.ps1 -Installer <the setup.exe>`.
 
+The Windows installer's look lives in `desktop/src-tauri/nsis/`: `sidebar.bmp` (welcome and
+finish pages, 164×314), `header.bmp` (the other pages, 150×57) and `hooks.nsh` (MUI2 settings,
+such as the header's mark on the right). The bitmaps are drawn from the mark and the Geist font;
+after changing the look, run `node scripts/installer-art.mjs` in `desktop/` (it needs `npm ci` in
+`ui/` for Playwright) and commit the BMP files.
+
 | | Windows | Ubuntu |
 | --- | --- | --- |
 | State (`backend.json`, `backend.log`, `desktop.json`) | `%LOCALAPPDATA%\SoftwareFactory` | `~/.local/state/software-factory` |
