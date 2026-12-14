@@ -74,7 +74,7 @@ As a developer, I want to install the factory with one installer and open it as 
   uninstaller removes it (`desktop/scripts/smoke-windows.ps1`).
 
 - **AC11 is built** (ADR-w4gg): a tag `v1.2.3` runs `build.yml` in full; the `desktop` job
-  builds the installers with `tauri build --config release.conf.json` (version `1.2.3`, from
+  builds the installers with `npm run tauri -- build --config release.conf.json` (version `1.2.3`, from
   `desktop/scripts/release-version.mjs`), and the `release` job creates the GitHub release with
   them. The tag check is tested with `node --test`; the workflow itself runs only on GitHub and is
   not yet tried with a real tag.

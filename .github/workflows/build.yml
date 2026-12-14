@@ -242,9 +242,9 @@ jobs:
         shell: bash
         run: |
           if [ -f release.conf.json ]; then
-            npx tauri build --config release.conf.json
+            npm run tauri -- build --config release.conf.json
           else
-            npx tauri build
+            npm run tauri -- build
           fi
 
       # The installer is tried, not only built (REQ-017 AC1, AC3): silent per-user install,
