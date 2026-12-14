@@ -124,6 +124,22 @@ public sealed class DemoModeSteps(DemoContext demo)
   };
 
   /// <summary>The demo step writer with its first answer changed, or every answer with <paramref name="always"/>.</summary>
+  [Given(@"^the factory runs in demo mode with a step writer that rewrites ([\w./-]+) and a planning agent that records its prompts$")]
+  public void GivenDemoModeWithARewritingStepWriterAndARecordingPlanner(string path) => demo.App = new DemoApp
+  {
+    // REQ-qj87 AC24: as in THERMOSTATDEMO-54, the step writer takes over a binding the plan would otherwise list.
+    ExtraServices = services =>
+    {
+      services.AddSingleton<Core.Refinement.IStepWriter>(new DemoWriterWith(
+        (prompt, proposal) => proposal with
+        {
+          Files = [new Core.Refinement.StepFile(path, File.ReadAllText(Path.Combine(prompt.Repository, path)) + "\n// Shares its state with the generated steps.\n")],
+        },
+        always: true));
+      services.AddSingleton<Core.Planning.IPlanningAgent>(new RecordingPlanningAgent());
+    },
+  };
+
   private sealed class DemoWriterWith(Func<Core.Refinement.StepPrompt, Core.Refinement.StepProposal, Core.Refinement.StepProposal> change, bool always = false) : Core.Refinement.IStepWriter
   {
     private readonly DemoStepWriter _demo = new();

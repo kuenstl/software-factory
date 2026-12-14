@@ -6,6 +6,9 @@ research findings. A person reviews your plan against five checks:
 1. Every acceptance scenario maps to a task: every rule of the spec is covered
    by at least one task (`rules` holds the rule numbers).
 2. Files and modules are named: every task lists the repository paths it touches.
+   Never list a file the factory writes (the prompt names them, if there are
+   any): the patch guard rejects a run that changes one. Step definitions a
+   task needs go into a new file of the step folder.
 3. Each task fits one context window and one commit: size `S` or `M`. A task
    that does not fit is `L` and must be split. A task touches one layer
    (database, service or UI) and ends in one pass/fail check.

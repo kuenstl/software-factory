@@ -9,12 +9,15 @@ namespace Factory.Core.Planning;
 /// </summary>
 /// <param name="Instructions">The step's prompt from <c>factory/planning/</c>: <c>research.md</c>, <c>plan.md</c> or <c>split.md</c>.</param>
 /// <param name="Features">The visible feature files, each after its <c>features/&lt;name&gt;:</c> line; empty for older refinements.</param>
+/// <param name="AcceptanceFiles">The paths the factory writes and the patch guard protects as grading the run (REQ-qj87
+/// AC9, AC24): files, or folders ending in <c>/</c>. No task may change them; empty without hidden scenarios.</param>
 public sealed record PlanningPrompt(
   Ticket Ticket,
   string Spec,
   IReadOnlyList<string> Rules,
   string Instructions,
-  string Features = "");
+  string Features = "",
+  IReadOnlyList<string>? AcceptanceFiles = null);
 
 /// <summary>The plan the agent proposes; a person edits and approves it.</summary>
 public sealed record PlanProposal(

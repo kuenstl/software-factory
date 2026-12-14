@@ -56,10 +56,19 @@ public sealed class CopilotPlanningAgent(IAgentRuntime runtime, AgentOptions opt
       {UntrustedData.Wrap("spec", prompt.Spec)}
       {UntrustedData.Wrap("rules", rules)}
       {UntrustedData.Wrap("features", prompt.Features.Length > 0 ? prompt.Features : "(none)")}
-
+      {AcceptanceFiles(prompt.AcceptanceFiles)}
       {extra}
       """;
   }
+
+  // REQ-qj87 AC24: the factory writes these and the patch guard rejects a patch that changes them; a plan that lists
+  // them sends the run into a rejection. The paths come from the orchestrator, not the ticket.
+  internal static string AcceptanceFiles(IReadOnlyList<string>? files) =>
+    files is not { Count: > 0 }
+      ? ""
+      : "The factory writes these files and they grade the run: no task may change them (folders end in /). " +
+        "Step definitions the run's own tests need go into a new file of the step folder:\n" +
+        string.Join('\n', files.Select(f => $"- `{f}`")) + "\n";
 
   internal static string ParseFindings(string? message)
   {

@@ -154,3 +154,15 @@ Feature: Factory-owned step definitions
     And the draft has generated step definitions in tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs
     And the check lists every hidden scenario as needing the code seam
     And the Definition of Ready holds
+
+  # AC24: in THERMOSTATDEMO-54 the plan listed a step file the step writer had rewritten; the agent followed the plan
+  # and the patch guard rejected the run. Both are now told which files the factory writes.
+  @REQ-qj87 @REQ-034
+  Scenario: The planner and the agent are told which files the factory writes
+    Given the factory runs in demo mode with a step writer that rewrites tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs and a planning agent that records its prompts
+    And ACME-101 is refined and planned
+    When I start ACME-101 with implement-ticket v4
+    And the scheduler ticks
+    Then every prompt of the planning agent says never to change tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs
+    And the run prompt of ACME-101 says never to change tests/Acme.Thermostat.Tests/Steps/ThermostatSteps.cs
+    And the run prompt of ACME-101 says never to change tests/Acme.Thermostat.Tests/Features/ACME-101/
