@@ -38,7 +38,7 @@ export function updaterTarget(name) {
 export function updateManifest({ tag, repository, files, notes, date }) {
   const version = releaseVersion(tag);
   const platforms = {};
-  for (const name of Object.keys(files).sort()) {
+  for (const name of Object.keys(files).sort((a, b) => a.localeCompare(b))) {
     const target = updaterTarget(name);
     if (!target) continue;
     const signature = files[`${name}.sig`];
