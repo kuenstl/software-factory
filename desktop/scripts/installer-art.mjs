@@ -17,13 +17,19 @@ const font = readFileSync(join(repo, 'ui/src/styles/fonts/geist-latin-wght-norma
 // The mark from icons/icon.svg: a 16×16 box, white glyph on a green rounded square.
 const glyph = 'M3.25 12.75V3.75H5.25V8.25L9 6V8.25L12.75 6V12.75ZM4.5 9.75V11.25H6V9.75ZM7.25 9.75V11.25H8.75V9.75ZM10 9.75V11.25H11.5V9.75Z';
 
-/** One drawing per bitmap, run in the page: `ctx` is a 2D context of the bitmap's size. */
+/**
+ * One drawing per bitmap. Playwright runs each `draw` in the page, where it paints a canvas of
+ * the bitmap's size and returns its RGBA pixels.
+ */
 const drawings = {
   sidebar: {
     width: 164,
     height: 314,
-    draw: (ctx, glyph) => {
-      const { width: w, height: h } = ctx.canvas;
+    draw: ({ width: w, height: h, glyph }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
       const sky = ctx.createLinearGradient(0, 0, w * 0.4, h);
       sky.addColorStop(0, '#24573f');
       sky.addColorStop(1, '#163a2b');
@@ -63,13 +69,17 @@ const drawings = {
       ctx.font = '400 11.5px Geist';
       ctx.fillText('AI runs at night.', x, 162);
       ctx.fillText('You review in the morning.', x, 178);
+      return Array.from(ctx.getImageData(0, 0, w, h).data);
     },
   },
   header: {
     width: 150,
     height: 57,
-    draw: (ctx, glyph) => {
-      const { width: w, height: h } = ctx.canvas;
+    draw: ({ width: w, height: h, glyph }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, w, h);
       const s = 34;
@@ -85,6 +95,7 @@ const drawings = {
       ctx.fillStyle = '#ffffff';
       ctx.fill(new Path2D(glyph), 'evenodd');
       ctx.restore();
+      return Array.from(ctx.getImageData(0, 0, w, h).data);
     },
   },
 };
@@ -126,17 +137,7 @@ try {
     document.fonts.add(await face.load());
   }, font);
   for (const [name, { width, height, draw }] of Object.entries(drawings)) {
-    const pixels = await page.evaluate(
-      ({ width, height, draw, glyph }) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        new Function('ctx', 'glyph', `(${draw})(ctx, glyph)`)(ctx, glyph);
-        return Array.from(ctx.getImageData(0, 0, width, height).data);
-      },
-      { width, height, draw: draw.toString(), glyph },
-    );
+    const pixels = await page.evaluate(draw, { width, height, glyph });
     const file = join(out, `${name}.bmp`);
     writeFileSync(file, bmp(width, height, pixels));
     console.log(`${file} (${width}×${height})`);
