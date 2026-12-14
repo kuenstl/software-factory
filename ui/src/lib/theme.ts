@@ -7,12 +7,13 @@ import type { KeyValueStore } from './review-marks.ts';
 
 export type Theme = 'system' | 'light' | 'dark';
 
-/** The themes in the order the switch shows them, with their labels. */
-export const themes: readonly { value: Theme; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' }
-];
+/** How the theme button names each theme. */
+export const themeLabels: Readonly<Record<Theme, string>> = { system: 'System', light: 'Light', dark: 'Dark' };
+
+/** The theme one press of the theme button moves to: System, then Light, then Dark, then System again. */
+export function nextTheme(theme: Theme): Theme {
+  return theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system';
+}
 
 /** Where the choice is kept; app.html reads the same key. */
 export const THEME_KEY = 'factory.theme';

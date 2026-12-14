@@ -44,7 +44,7 @@ Feature: Web UI
     Then every page under ui/src/routes below a list page shows a breadcrumb to it
 
   Scenario: The user chooses the theme
-    Then the sidebar of the UI offers the themes System, Light and Dark
+    Then the sidebar of the UI has a theme button that goes through System, Light and Dark
     And the UI applies the saved theme before its first paint
 
   Scenario: The UI shows untrusted text as text only

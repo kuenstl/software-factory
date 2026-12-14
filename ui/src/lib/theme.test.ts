@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTheme, loadTheme, saveTheme, THEME_KEY } from './theme';
+import { applyTheme, loadTheme, nextTheme, saveTheme, THEME_KEY } from './theme';
 
 function memoryStore() {
   const memory = new Map<string, string>();
@@ -49,5 +49,13 @@ describe('applyTheme', () => {
     applyTheme(root, 'dark');
     applyTheme(root, 'system');
     expect(root.attributes.has('data-theme')).toBe(false);
+  });
+});
+
+describe('nextTheme', () => {
+  it('nextTheme_WhenPressedThreeTimes_ShouldGoThroughLightAndDarkBackToSystem', () => {
+    expect(nextTheme('system')).toBe('light');
+    expect(nextTheme('light')).toBe('dark');
+    expect(nextTheme('dark')).toBe('system');
   });
 });

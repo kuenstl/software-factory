@@ -74,15 +74,15 @@ public static partial class UiSource
   private static partial Regex ImportedComponent();
 
   /// <summary>
-  /// Whether the root layout renders the theme switch over the themes System, Light and Dark of
+  /// Whether the root layout renders the theme button over the themes System, Light and Dark of
   /// <c>ui/src/lib/theme.ts</c> (REQ-020 AC9).
   /// </summary>
   public static bool OffersThemeSwitch()
   {
     var layout = File.ReadAllText(RepositoryRoot.Combine("ui", "src", "routes", "+layout.svelte"));
     var theme = File.ReadAllText(RepositoryRoot.Combine("ui", "src", "lib", "theme.ts"));
-    return layout.Contains("aria-label=\"Theme\"", StringComparison.Ordinal)
-      && layout.Contains("chooseTheme", StringComparison.Ordinal)
+    return layout.Contains("class=\"theme-toggle\"", StringComparison.Ordinal)
+      && layout.Contains("chooseTheme(nextTheme(theme))", StringComparison.Ordinal)
       && new[] { "'System'", "'Light'", "'Dark'" }.All(label => theme.Contains(label, StringComparison.Ordinal));
   }
 

@@ -97,23 +97,25 @@ test('Health_WhenOpened_ShouldShowConnectionsBudgetsAndConfiguration', async ({ 
   await expect(page.getByText('Not built yet')).toHaveCount(0);
 });
 
-test('ThemeSwitch_WhenDarkIsChosen_ShouldApplyItAndKeepItAfterAReload', async ({ page }) => {
+test('ThemeButton_WhenPressedToDark_ShouldApplyItAndKeepItAfterAReload', async ({ page }) => {
   // REQ-020 AC9: the choice applies at once and is applied again before the first paint.
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
   const html = page.locator('html');
-  const themes = page.getByRole('group', { name: 'Theme' });
-  await expect(themes.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
+  const button = page.locator('#theme-toggle');
+  await expect(button).toHaveAccessibleName('Theme: System, switch to Light');
   await expect(html).not.toHaveAttribute('data-theme');
 
-  await themes.getByRole('button', { name: 'Dark' }).click();
+  await button.click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await button.click();
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  await expect(themes.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(button).toHaveAccessibleName('Theme: Dark, switch to System');
 
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  await expect(themes.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(button).toHaveAccessibleName('Theme: Dark, switch to System');
 
-  await themes.getByRole('button', { name: 'System' }).click();
+  await button.click();
   await expect(html).not.toHaveAttribute('data-theme');
 });
