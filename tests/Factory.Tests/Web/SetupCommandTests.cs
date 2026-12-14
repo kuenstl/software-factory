@@ -16,6 +16,7 @@ public sealed class SetupCommandTests : IDisposable
   [InlineData]
   [InlineData("save", "now")]
   [InlineData("remove")]
+  [InlineData("check", "--fast")]
   public async Task RunAsync_WhenTheArgumentsAreWrong_ShouldPrintTheUsage(params string[] words)
   {
     var (exit, _, error) = await _machine.SetupAsync("", words);
@@ -78,6 +79,22 @@ public sealed class SetupCommandTests : IDisposable
     var problems = SetupCommand.Validate(new SetupSettings(Mode: "Live", SourceControl: "GitLab", BuildServer: "Jenkins", Executor: "build-agent", TeamCityBaseUrl: "teamcity"));
 
     Assert.Equal(["mode", "sourceControl", "buildServer", "executor", "teamCityBaseUrl"], problems.Select(p => p.Split(' ')[0]));
+  }
+
+  [Fact]
+  public async Task RunAsync_WhenCheckedWithoutAgents_ShouldNotStartTheirTools()
+  {
+    var started = 0;
+    _machine.Detection = new AgentDetection(c => "/bin/" + c, (_, _) =>
+    {
+      Interlocked.Increment(ref started);
+      return "1.0";
+    });
+
+    var (exit, output, _) = await _machine.SetupAsync("", "check", SetupCommand.WithoutAgents);
+
+    Assert.Equal((0, 0), (exit, started));
+    Assert.Empty(JsonNode.Parse(output)!["agents"]!.AsArray());
   }
 
   [Fact]

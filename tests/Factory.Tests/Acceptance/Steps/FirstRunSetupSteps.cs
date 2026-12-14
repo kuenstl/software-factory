@@ -20,13 +20,12 @@ public sealed class FirstRunSetupSteps : IDisposable
   private readonly TempDirectory _state = new();
   private SetupReport? _report;
   private (int Exit, string Output, string Error) _save;
+  private int _agentToolsStarted;
   private WebApplicationFactory<Program>? _app;
   private RepositoryLookupResult? _lookup;
   private string? _gitFinds;
   private string? _gitCannotReach;
   private readonly List<string> _gitAsked = [];
-  private readonly List<string> _agentToolsRun = [];
-  private IReadOnlyList<SetupSecret>? _tokens;
 
   [Then("the app gives its factory window the function the UI's \"Switch to real mode\" calls")]
   public void ThenTheWindowAndTheUiAgreeOnOpenSetup()
@@ -122,11 +121,17 @@ public sealed class FirstRunSetupSteps : IDisposable
 
   private AgentDetection FakeAgents(bool claudeSignedIn) => new(
     command => "/tools/" + command,
-    (tool, args) =>
+    (_, args) =>
     {
-      _agentToolsRun.Add(tool);
+      Interlocked.Increment(ref _agentToolsStarted);
       return args is ["auth", "status"] ? $$"""{ "loggedIn": {{claudeSignedIn.ToString().ToLowerInvariant()}} }""" : "1.2.3\nmore";
     });
+
+  [When("the setup is checked without the agents")]
+  public async Task WhenTheSetupIsCheckedWithoutTheAgents() => _report = await _machine.CheckAsync(SetupCommand.WithoutAgents);
+
+  [Then("no agent tool was started")]
+  public void ThenNoAgentToolWasStarted() => Assert.Equal(0, _agentToolsStarted);
 
   [When("the setup is checked")]
   public async Task WhenTheSetupIsChecked() => _report = await _machine.CheckAsync();
@@ -149,23 +154,6 @@ public sealed class FirstRunSetupSteps : IDisposable
 
   [When("the wizard stores the token {string} as {string}")]
   public Task WhenTheWizardStoresTheToken(string name, string value) => _machine.StoreSecretAsync(name, value);
-
-  [When("the wizard lists the tokens")]
-  public async Task WhenTheWizardListsTheTokens()
-  {
-    _agentToolsRun.Clear();
-    _tokens = await _machine.TokensAsync();
-  }
-
-  [Then("the list holds {string} as stored and {string} as not stored")]
-  public void ThenTheListHolds(string stored, string missing)
-  {
-    Assert.Equal(stored.Split(", "), _tokens!.Where(t => t.Stored).Select(t => t.Name));
-    Assert.Equal(missing.Split(", "), _tokens!.Where(t => !t.Stored).Select(t => t.Name));
-  }
-
-  [Then("no agent tool was run")]
-  public void ThenNoAgentToolWasRun() => Assert.Empty(_agentToolsRun);
 
   [When("the desktop backend starts with that data folder")]
   public void WhenTheDesktopBackendStarts() => Start("00:00:00.05");
@@ -282,6 +270,10 @@ public sealed class FirstRunSetupSteps : IDisposable
   [Then("the check asks for the tokens {string}")]
   public void ThenTheCheckAsksForTheTokens(string names) =>
     Assert.Equal(names.Split(", "), _report!.Secrets.Select(s => s.Name));
+
+  [Then("the check shows only the token {string} as stored")]
+  public void ThenTheCheckShowsOnlyTheTokenAsStored(string name) =>
+    Assert.Equal([name], _report!.Secrets.Where(s => s.Stored).Select(s => s.Name));
 
   [Then("saving fails naming {string}")]
   public void ThenSavingFailsNaming(string named)

@@ -9,20 +9,22 @@ namespace Factory.Web.Hosting;
 /// <summary>
 /// <c>Factory.Web setup check|save</c>: the backend's half of the desktop app's first-run wizard
 /// (REQ-017 AC5, REQ-031 AC6, ADR-0054). <c>check</c> prints, as JSON, what real mode still needs on
-/// this machine (<see cref="RealModeReadiness"/>) without starting it. <c>save</c> reads
+/// this machine (<see cref="RealModeReadiness"/>) without starting it; with <see cref="WithoutAgents"/> it
+/// does not look for the agents' command-line tools. <c>save</c> reads
 /// <see cref="SetupSettings"/> as JSON from standard input and writes them into
 /// <see cref="UserSettings"/>' file. Tokens never pass through here: they go through
 /// <c>secrets set &lt;name&gt;</c>, and <c>save</c> refuses any field it does not know. <c>reach</c>
 /// reads a repository address from standard input and prints whether git finds a repository there
-/// (<see cref="RepositoryLookup"/>, AC5.2, ADR-nqp9). <c>tokens</c> prints only the tokens the saved
-/// systems need and whether each is stored, without looking for the agent tools, so the wizard can
-/// check a token's name before it stores it without waiting for them (AC5.3).
+/// (<see cref="RepositoryLookup"/>, AC5.2, ADR-nqp9).
 /// </summary>
 public static class SetupCommand
 {
   public const string Name = "setup";
 
-  public const string Usage = "usage: setup check | setup tokens | setup save (settings as JSON on standard input) | setup reach (a repository address on standard input)";
+  public const string Usage = "usage: setup check [--without-agents] | setup save (settings as JSON on standard input) | setup reach (a repository address on standard input)";
+
+  /// <summary><c>setup check --without-agents</c>: the report without starting the agents' command-line tools.</summary>
+  public const string WithoutAgents = "--without-agents";
 
   /// <summary>camelCase JSON, as the wizard's page reads and writes it.</summary>
   public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -45,12 +47,11 @@ public static class SetupCommand
     var settingsFile = UserSettings.PathOf(configuration, contentRoot);
     switch (args)
     {
-      case ["check"]:
-        var report = Check(configuration, dataDirectory, settingsFile, keyProtectionDescriptor, detection);
+      case ["check"] or ["check", WithoutAgents]:
+        // The wizard's repository step asks without the agents: it shows the ones it found when it
+        // opened, and starting the command-line tools again only made "Continue" slow (REQ-017 AC5.2).
+        var report = Check(configuration, dataDirectory, settingsFile, keyProtectionDescriptor, args.Count == 1 ? detection : null);
         await output.WriteLineAsync(JsonSerializer.Serialize(report, Json));
-        return 0;
-      case ["tokens"]:
-        await output.WriteLineAsync(JsonSerializer.Serialize(Tokens(configuration, dataDirectory, keyProtectionDescriptor), Json));
         return 0;
       case ["save"]:
         var problems = await SaveAsync(await input.ReadToEndAsync(), settingsFile);
@@ -79,20 +80,13 @@ public static class SetupCommand
   public static SetupReport Check(ConfigurationManager configuration, string dataDirectory, string settingsFile, string? keyProtectionDescriptor, AgentDetection? detection = null)
   {
     var mode = configuration.GetSection(FactoryOptions.Section).Get<FactoryOptions>()?.Mode ?? FactoryMode.Demo;
-    return RealModeReadiness.Check(
-      UserSettings.WithoutBundledSettings(configuration), mode, dataDirectory, settingsFile, StoredNames(dataDirectory, keyProtectionDescriptor), UserSettings.Overridden(configuration),
-      detection?.Detect(configuration["Factory:Executors:CopilotSdk:CliPath"], configuration["Factory:Executors:Claude:CliPath"]));
-  }
-
-  /// <summary>The tokens of <see cref="Check"/>'s report alone: it runs no agent tool and creates nothing.</summary>
-  public static IReadOnlyList<SetupSecret> Tokens(ConfigurationManager configuration, string dataDirectory, string? keyProtectionDescriptor) =>
-    RealModeReadiness.SecretsOf(UserSettings.WithoutBundledSettings(configuration), StoredNames(dataDirectory, keyProtectionDescriptor));
-
-  // The secret store is only opened when its folder exists, so a check creates nothing.
-  private static IReadOnlyList<string> StoredNames(string dataDirectory, string? keyProtectionDescriptor) =>
-    Directory.Exists(Path.Combine(dataDirectory, "secrets"))
+    var stored = Directory.Exists(Path.Combine(dataDirectory, "secrets"))
       ? ProtectedSecretStore.Open(dataDirectory, keyProtectionDescriptor).Names()
       : [];
+    return RealModeReadiness.Check(
+      UserSettings.WithoutBundledSettings(configuration), mode, dataDirectory, settingsFile, stored, UserSettings.Overridden(configuration),
+      detection?.Detect(configuration["Factory:Executors:CopilotSdk:CliPath"], configuration["Factory:Executors:Claude:CliPath"]));
+  }
 
   /// <summary>
   /// Validates <paramref name="json"/> and merges it into <paramref name="settingsFile"/>, keeping

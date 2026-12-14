@@ -277,14 +277,16 @@ async fn setup_state(app: AppHandle, window: tauri::WebviewWindow) -> Result<Val
     Ok(json!({ "git": setup::git_version(), "report": report }))
 }
 
-/// Saves the wizard's settings (`setup save`), then stores the tokens typed beside the systems'
-/// addresses (`tokens`: system, such as "Jira", to value; AC5.3), and answers the new check. The
-/// settings are saved first, as they decide which token a system needs and under what name.
+/// Saves the wizard's settings (`setup save`), stores the tokens typed beside the systems'
+/// addresses (`tokens`: system, such as "Jira", to value; AC5.3) and answers the new check; with
+/// `agents` false it does not look for the agents' command-line tools again (AC5.2). The settings
+/// are saved first, as they decide which token a system needs and under what name.
 #[tauri::command]
 async fn save_settings(
     app: AppHandle,
     window: tauri::WebviewWindow,
     settings: Value,
+    agents: Option<bool>,
     tokens: Option<std::collections::BTreeMap<String, String>>,
 ) -> Result<Value, String> {
     let layout = wizard_layout(&app, &window)?;
@@ -295,13 +297,17 @@ async fn save_settings(
         .filter(|(_, value)| !value.trim().is_empty())
         .collect();
     if !typed.is_empty() {
-        let needed = setup::tokens(&layout)?;
+        let report = setup::check_without_agents(&layout)?;
         for (system, value) in typed {
-            let name = setup::token_of(&needed, &system).ok_or_else(|| format!("The systems saved here need no {system} token."))?;
-            setup::store_secret(&layout, &needed, &name, &value)?;
+            let name = setup::token_of(&report, &system).ok_or_else(|| format!("The systems saved here need no {system} token."))?;
+            setup::store_secret(&layout, &report, &name, &value)?;
         }
     }
-    setup::check(&layout)
+    if agents.unwrap_or(true) {
+        setup::check(&layout)
+    } else {
+        setup::check_without_agents(&layout)
+    }
 }
 
 /// Whether git finds a repository at the address (`setup reach`, REQ-017 AC5.2, ADR-nqp9).
@@ -312,13 +318,13 @@ async fn probe_repository(app: AppHandle, window: tauri::WebviewWindow, url: Str
 }
 
 /// Stores one token (`secrets set <name>`, value on standard input) and answers the new check. The
-/// name is checked against `setup tokens`, which runs no agent tool, so only the check after the
-/// store waits for them.
+/// name is checked against `setup check --without-agents`, which runs no agent tool, so only the
+/// check after the store waits for them (ADR-r3vr).
 #[tauri::command]
 async fn store_secret(app: AppHandle, window: tauri::WebviewWindow, name: String, value: String) -> Result<Value, String> {
     let layout = wizard_layout(&app, &window)?;
-    let needed = setup::tokens(&layout)?;
-    setup::store_secret(&layout, &needed, &name, &value)?;
+    let report = setup::check_without_agents(&layout)?;
+    setup::store_secret(&layout, &report, &name, &value)?;
     setup::check(&layout)
 }
 

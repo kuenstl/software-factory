@@ -2,7 +2,7 @@
 Feature: First-run setup
   The desktop app's first-run wizard asks for the issue tracker, source control, build
   server, agent and tokens, and lists what real mode still needs before it starts it. The
-  backend executable does the work: `setup check`, `setup tokens`, `setup save` and `secrets set`.
+  backend executable does the work: `setup check`, `setup save` and `secrets set`.
 
   Scenario: On a fresh machine the check names everything real mode needs
     Given a desktop backend's data folder where nothing is set up
@@ -48,7 +48,7 @@ Feature: First-run setup
     And the setup is checked
     Then the check asks for the tokens "jira-token, github-token, anthropic-api-key"
 
-  Scenario: The tokens list answers without running the agent tools
+  Scenario: The check without the agents names the tokens and whether each is stored
     Given a desktop backend's data folder where nothing is set up
     And the Copilot CLI and a signed-in Claude CLI are installed
     When the wizard saves these settings:
@@ -58,9 +58,10 @@ Feature: First-run setup
       | buildServer    | TeamCity      |
       | executor       | copilot-sdk   |
     And the wizard stores the token "jira-token" as "jira-value"
-    And the wizard lists the tokens
-    Then the list holds "jira-token" as stored and "github-token, teamcity-token, copilot-token" as not stored
-    And no agent tool was run
+    And the setup is checked without the agents
+    Then the check asks for the tokens "jira-token, github-token, teamcity-token, copilot-token"
+    And the check shows only the token "jira-token" as stored
+    And no agent tool was started
 
   Scenario Outline: Saving refuses an address that is not https and a field it does not know
     Given a desktop backend's data folder where nothing is set up
@@ -207,6 +208,16 @@ Feature: First-run setup
       | buildServer   |                                                           |
       | executor      | a Claude CLI login (run `claude auth login`)              |
       | tokens        |                                                           |
+
+  Scenario: Continuing from the repository does not look for the agents again
+    Given a desktop backend's data folder where nothing is set up
+    And the Copilot CLI and a signed-in Claude CLI are installed
+    When the wizard saves these settings:
+      | setting       | value                                         |
+      | repositoryUrl | https://github.com/kuenstl/software-factory   |
+    And the setup is checked without the agents
+    Then the check shows the repository address "https://github.com/kuenstl/software-factory"
+    And no agent tool was started
 
   Scenario: The wizard says a repository is found only when git finds it there
     Given git finds a repository at "https://github.com/kuenstl/software-factory.git"

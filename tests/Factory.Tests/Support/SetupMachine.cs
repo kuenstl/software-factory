@@ -55,21 +55,13 @@ public sealed class SetupMachine : IDisposable
   }
 
   /// <summary><c>setup check</c>, read back as the wizard reads it.</summary>
-  public async Task<SetupReport> CheckAsync()
+  public async Task<SetupReport> CheckAsync(params string[] words)
   {
-    var (exit, output, error) = await SetupAsync("", "check");
+    var (exit, output, error) = await SetupAsync("", ["check", .. words]);
     Assert.True(exit == 0, error);
     // Ready and Done are computed: written, not read back.
     var options = new JsonSerializerOptions(SetupCommand.Json) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip };
     return JsonSerializer.Deserialize<SetupReport>(output, options)!;
-  }
-
-  /// <summary><c>setup tokens</c>, read back as the wizard reads it.</summary>
-  public async Task<IReadOnlyList<SetupSecret>> TokensAsync()
-  {
-    var (exit, output, error) = await SetupAsync("", "tokens");
-    Assert.True(exit == 0, error);
-    return JsonSerializer.Deserialize<List<SetupSecret>>(output, SetupCommand.Json)!;
   }
 
   /// <summary><c>secrets set &lt;name&gt;</c>, as the wizard runs it.</summary>
