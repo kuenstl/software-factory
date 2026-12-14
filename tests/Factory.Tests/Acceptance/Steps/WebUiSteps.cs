@@ -96,6 +96,12 @@ public sealed class WebUiSteps(DemoContext demo)
   [Then("^every page under ui/src/routes below a list page shows a breadcrumb to it$")]
   public void ThenEveryDetailPageShowsABreadcrumb() => Assert.Empty(UiSource.PagesWithoutBreadcrumb());
 
+  [Then("^the sidebar of the UI has a theme button that goes through System, Light and Dark$")]
+  public void ThenTheSidebarOffersTheThemes() => Assert.True(UiSource.OffersThemeSwitch(), "ui/src/routes/+layout.svelte renders no theme button over the themes of ui/src/lib/theme.ts");
+
+  [Then("^the UI applies the saved theme before its first paint$")]
+  public void ThenTheSavedThemeIsAppliedBeforePaint() => Assert.True(UiSource.AppliesThemeBeforePaint(), "ui/src/app.html does not set data-theme from the saved theme in its head");
+
   [Then("^no file under ui/src renders HTML from data$")]
   public void ThenNoFileRendersHtml() => Assert.Empty(UiSource.FilesRenderingHtml());
 }

@@ -1,4 +1,4 @@
-// REQ-017 AC11, AC12: a release tag gives the installers its version and the updater's settings.
+// REQ-017 AC11, AC13: a release tag gives the installers its version and the updater's settings.
 // Run with `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

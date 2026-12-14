@@ -1,6 +1,6 @@
 <!-- A line icon from Lucide (ISC licence, lucide-static 0.554.0). -->
 <script lang="ts">
-  type Name = 'inbox' | 'timer' | 'chart' | 'health' | 'audit' | 'info' | 'alert' | 'x' | 'check' | 'tick' | 'arrow-up' | 'chevron-left' | 'chevron-right' | 'flag' | 'paperclip' | 'minus' | 'square' | 'restore' | 'thumbs-up' | 'arrow-down' | 'columns';
+  type Name = 'inbox' | 'timer' | 'chart' | 'health' | 'audit' | 'info' | 'alert' | 'x' | 'check' | 'tick' | 'arrow-up' | 'chevron-left' | 'chevron-right' | 'flag' | 'paperclip' | 'minus' | 'square' | 'restore' | 'thumbs-up' | 'arrow-down' | 'columns' | 'sun' | 'moon' | 'monitor';
   let { name }: { name: Name } = $props();
 </script>
 
@@ -67,5 +67,21 @@
     <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
   {:else if name === 'chevron-right'}
     <path d="m9 18 6-6-6-6" />
+  {:else if name === 'sun'}
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2" />
+    <path d="M12 20v2" />
+    <path d="m4.93 4.93 1.41 1.41" />
+    <path d="m17.66 17.66 1.41 1.41" />
+    <path d="M2 12h2" />
+    <path d="M20 12h2" />
+    <path d="m6.34 17.66-1.41 1.41" />
+    <path d="m19.07 4.93-1.41 1.41" />
+  {:else if name === 'moon'}
+    <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+  {:else if name === 'monitor'}
+    <rect width="20" height="14" x="2" y="3" rx="2" />
+    <line x1="8" x2="16" y1="21" y2="21" />
+    <line x1="12" x2="12" y1="17" y2="21" />
   {/if}
 </svg>

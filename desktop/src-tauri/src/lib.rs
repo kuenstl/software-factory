@@ -6,7 +6,7 @@
 //! asking. On the first start, from "Set up…" and
 //! from the UI's "Switch to real mode", it shows the first-run wizard instead (REQ-017 AC5,
 //! ADR-0054, ADR-0057). A release build updates itself from the GitHub releases when the user
-//! agrees (AC12, ADR-42kt).
+//! agrees (AC13, ADR-42kt).
 
 pub mod backend;
 pub mod closing;
@@ -37,13 +37,13 @@ const SETUP_WINDOW: &str = "setup";
 /// The window that asks "Hide" or "Quit" when the factory's window closes (AC9, ADR-0069). Its page
 /// is the app's own too, and only it can call `close_choice`.
 const CLOSE_WINDOW: &str = "close";
-/// The window that offers a new version (AC12, ADR-42kt); its page is the app's own, and only it can
+/// The window that offers a new version (AC13, ADR-42kt); its page is the app's own, and only it can
 /// call `update_state`, `install_update` and `close_update`.
 const UPDATE_WINDOW: &str = "update";
 const TRAY: &str = "factory";
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// What the app knows about updates (AC12): the newer version found, ready to install, and the
+/// What the app knows about updates (AC13): the newer version found, ready to install, and the
 /// version whose window already opened by itself in this run.
 #[derive(Default)]
 struct Updates {
@@ -90,7 +90,7 @@ pub fn run() {
                 _ => None,
             };
             app.add_capability(frame::capability(WINDOW, server.as_deref()))?;
-            // Only a release build carries the updater's settings (AC12, ADR-42kt).
+            // Only a release build carries the updater's settings (AC13, ADR-42kt).
             let updates = update::configured(&app.config().plugins.0);
             if updates {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -431,7 +431,7 @@ async fn close_choice(app: AppHandle, window: tauri::WebviewWindow, choice: Stri
     Ok(())
 }
 
-/// Looks for a newer version a little after the start and then every few hours (AC12). A version
+/// Looks for a newer version a little after the start and then every few hours (AC13). A version
 /// found opens the update window once per run; after "Later" the tray keeps offering it.
 fn look_for_updates_now_and_then(app: &AppHandle) {
     let app = app.clone();
@@ -499,6 +499,21 @@ fn show_update(app: &AppHandle) {
         .maximizable(false)
         .center()
         .focused(true)
+        // A link in the release notes opens in the system's browser (ADR-0080); the window itself
+        // never leaves its page.
+        .on_new_window(|url, _features| {
+            if links::opens_outside(&url, None) {
+                links::open_in_browser(&url);
+            }
+            NewWindowResponse::Deny
+        })
+        .on_navigation(|url| {
+            if links::opens_outside(url, None) {
+                links::open_in_browser(url);
+                return false;
+            }
+            url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost")
+        })
         .build();
     if let Err(e) = built {
         eprintln!("The update window could not open: {e}");
@@ -533,7 +548,7 @@ async fn close_update(window: tauri::WebviewWindow) -> Result<(), String> {
     window.destroy().map_err(|e| e.to_string())
 }
 
-/// "Update and restart" (AC12): stops a local backend first, so its files can be replaced and the new
+/// "Update and restart" (AC13): stops a local backend first, so its files can be replaced and the new
 /// version's backend starts; then downloads the update, checks its signature, installs it and
 /// restarts the app. On Windows the installer takes over and starts the app again itself. When the
 /// backend does not stop, nothing is downloaded; when the download or the install fails, the

@@ -1,4 +1,4 @@
-//! The app updates itself from the repository's GitHub releases (REQ-017 AC12, ADR-42kt). A
+//! The app updates itself from the repository's GitHub releases (REQ-017 AC13, ADR-42kt). A
 //! release build carries the updater's settings (`plugins.updater` from `release.conf.json`); the
 //! app then asks the release's `latest.json` a little after it starts and every few hours. A newer,
 //! signed version is offered in a small window of the app's own (`dist/update.html`) and in the

@@ -1,4 +1,4 @@
-// REQ-017 AC12: the release's update manifest, which the installed app reads. Run with `npm test`.
+// REQ-017 AC13: the release's update manifest, which the installed app reads. Run with `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assetName, updateManifest, updaterTarget } from '../scripts/update-manifest.mjs';

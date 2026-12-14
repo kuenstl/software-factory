@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The update manifest of a release (REQ-017 AC12, ADR-42kt): `latest.json`, which the installed
+// The update manifest of a release (REQ-017 AC13, ADR-42kt): `latest.json`, which the installed
 // app reads from the repository's latest release to learn of a new version.
 //
 //   node scripts/update-manifest.mjs <installers folder> <tag> <owner/repo> [notes file] > latest.json

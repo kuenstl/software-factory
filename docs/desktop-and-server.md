@@ -167,7 +167,7 @@ then run or push again. Do not make the tag on GitHub's "Draft a new release" pa
 publishes a release without installers, and the run then fails because the release exists.
 The installers are not code-signed yet, so Windows SmartScreen asks before the first start.
 
-### Updates (REQ-017 AC12, ADR-42kt)
+### Updates (REQ-017 AC13, ADR-42kt)
 
 An app installed from a release looks for a newer release a little after it starts and every six
 hours. When there is one, a small window shows what is new, with **Update and restart** and

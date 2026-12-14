@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The configuration a release tag gives the installers (REQ-017 AC11, AC12; ADR-w4gg, ADR-42kt).
+// The configuration a release tag gives the installers (REQ-017 AC11, AC13; ADR-w4gg, ADR-42kt).
 //
 //   TAURI_UPDATER_PUBKEY=<public key> GITHUB_REPOSITORY=owner/repo \
 //     node scripts/release-version.mjs v1.2.3 [file]

@@ -241,7 +241,7 @@ jobs:
       # A release tag, pushed or given to a manual run, gives the installers its version
       # (REQ-017 AC11, ADR-w4gg, ADR-jk8h) and the updater's settings: the public key from the
       # repository variable TAURI_UPDATER_PUBKEY and this repository's latest release to ask
-      # (AC12, ADR-42kt). Any other run keeps the version in tauri.conf.json and does not update
+      # (AC13, ADR-42kt). Any other run keeps the version in tauri.conf.json and does not update
       # itself. A tag that is not vMAJOR.MINOR.PATCH, or a release without the key, fails here.
       - name: Release version
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
@@ -251,7 +251,7 @@ jobs:
           TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: node scripts/release-version.mjs "$TAG" release.conf.json
 
-      # A release build signs each installer for the updater (`<installer>.sig`, AC12) with the
+      # A release build signs each installer for the updater (`<installer>.sig`, AC13) with the
       # secret TAURI_SIGNING_PRIVATE_KEY; other runs neither get nor need the key.
       - name: Installers
         shell: bash
@@ -302,7 +302,7 @@ jobs:
   # built for this tag, once every check passed. A manual run on main with a version (ADR-jk8h)
   # creates the tag on the commit it built; the tag, made with the workflow's token, starts no
   # second run. The release also carries latest.json, the update manifest installed apps read
-  # (AC12, ADR-42kt). The only job that may write to the repository.
+  # (AC13, ADR-42kt). The only job that may write to the repository.
   release:
     needs: [docs, build, ui, desktop]
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''

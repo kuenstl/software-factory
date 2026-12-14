@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Update Software Factory</title>
     <style>
-      /* A new version of the app (REQ-017 AC12, ADR-42kt). DESIGN.md: canvas, surface, hairline,
+      /* A new version of the app (REQ-017 AC13, ADR-42kt). DESIGN.md: canvas, surface, hairline,
          ink, slate, Künstl green, green wash; 8px controls, 12px panels. */
       :root { color-scheme: light; }
       * { box-sizing: border-box; }
@@ -16,7 +16,17 @@
       h1 { margin: 0 0 0.25rem; font-size: 1.125rem; font-weight: 600; color: #1f4d3a; }
       .lead { margin: 0 0 0.75rem; color: #5a6560; font-size: 14px; }
       .notes { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0.75rem 0.875rem; background: #fff;
-        border: 1px solid #e1e6e3; border-radius: 12px; font: inherit; font-size: 13px; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+        border: 1px solid #e1e6e3; border-radius: 12px; font-size: 13px; user-select: text; -webkit-user-select: text; }
+      .notes > :first-child { margin-top: 0; }
+      .notes > :last-child { margin-bottom: 0; }
+      .notes h2, .notes h3, .notes h4 { margin: 0.75rem 0 0.25rem; font-size: 13px; font-weight: 600; color: #121a16; }
+      .notes h2 { font-size: 14px; }
+      .notes p { margin: 0.5rem 0; }
+      .notes ul { margin: 0.25rem 0 0.5rem; padding-left: 1.125rem; }
+      .notes li { margin: 0.125rem 0; }
+      .notes code { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; background: #f1f4f2; padding: 0 0.25rem; border-radius: 4px; }
+      .notes a { color: #2f7a58; text-decoration: underline; text-underline-offset: 2px; }
+      .notes .none { color: #5a6560; }
       .cost { margin: 0.75rem 0 0; font-size: 13px; color: #5a6560; }
       .problem-text { margin: 0; font-size: 13px; color: #b42318; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
       .bar { height: 8px; margin: 0.5rem 0 0; background: #e6f0ea; border-radius: 4px; overflow: hidden; }
@@ -42,7 +52,7 @@
       <h1 id="title">Looking for a new version…</h1>
       <p class="lead" id="lead"></p>
       <p class="problem-text" id="problem" hidden></p>
-      <pre class="notes" id="notes" hidden></pre>
+      <div class="notes" id="notes" hidden></div>
       <p class="cost" id="cost" hidden></p>
       <div class="bar" id="bar" hidden><span></span></div>
       <footer>
@@ -54,6 +64,7 @@
         </div>
       </footer>
     </main>
+    <script src="release-notes.js"></script>
     <script>
       // The app answers `update_state` with { state: available | latest | problem, current,
       // version, notes, problem, localBackend } and installs with `install_update`; while it
@@ -77,7 +88,14 @@
         if (s.state === 'available') {
           $('title').textContent = `Software Factory ${s.version} is out`;
           $('lead').textContent = `You have ${s.current}. The update is checked against the factory's signature before it is installed.`;
-          $('notes').textContent = s.notes || 'No release notes.';
+          // Markdown as elements, never as HTML (release-notes.js).
+          $('notes').replaceChildren(window.releaseNotesElements(s.notes || '', document));
+          if (!s.notes) {
+            const none = document.createElement('p');
+            none.className = 'none';
+            none.textContent = 'No release notes.';
+            $('notes').appendChild(none);
+          }
           show('notes', true);
           $('cost').textContent = s.localBackend
             ? 'Updating stops the backend for a moment; a run that is going on stops with it. The factory opens again when it is done.'

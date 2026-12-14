@@ -9,6 +9,8 @@
   import { areaKey, follow, type LiveState } from '#lib/live.ts';
   import { isCurrent, pageHref, stagePage } from '#lib/routes.ts';
   import { desktopApp, desktopWindow, offersRealMode } from '#lib/desktop.ts';
+  import { browserStore } from '#lib/review-marks.ts';
+  import { applyTheme, loadTheme, nextTheme, saveTheme, themeLabels, type Theme } from '#lib/theme.ts';
   import { onMount, type Snippet } from 'svelte';
   import type { LayoutData } from './$types';
 
@@ -24,6 +26,17 @@
   // opens, what changed before (while the page loaded, or while it was broken) is unknown, so
   // everything is read again.
   let live = $state<LiveState>('connecting');
+
+  // The colour theme (REQ-020 AC9): System, Light or Dark, kept in the browser. app.html already
+  // applied the saved one before the first paint; this only shows it and changes it.
+  let theme = $state<Theme>('system');
+  onMount(() => (theme = loadTheme(browserStore())));
+  const themeIcon = $derived(theme === 'light' ? 'sun' : theme === 'dark' ? 'moon' : 'monitor');
+  function chooseTheme(next: Theme) {
+    theme = next;
+    saveTheme(browserStore(), next);
+    applyTheme(document.documentElement, next);
+  }
 
   // On a phone the navigation is one scrolling row (DESIGN.md Layout): keep the current page's link in view.
   let nav = $state<HTMLElement>();
@@ -85,12 +98,15 @@
           {/if}
         </div>
       {/if}
-      {#if data.me}
-        <p class="presence">
-          <span class="user" title="Signed in as {data.me.user}"><span class="sr-only">Signed in as </span><strong>{data.me.user}</strong></span>
-          <span class="live state" class:filled={live === 'live'} id="live" role="status">{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</span>
-        </p>
-      {/if}
+      <div class="foot-line">
+        {#if data.me}
+          <p class="presence">
+            <span class="user" title="Signed in as {data.me.user}"><span class="sr-only">Signed in as </span><strong>{data.me.user}</strong></span>
+            <span class="live state" class:filled={live === 'live'} id="live" role="status">{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</span>
+          </p>
+        {/if}
+        <button type="button" class="theme-toggle" id="theme-toggle" title="Theme: {themeLabels[theme]}, switch to {themeLabels[nextTheme(theme)]}" aria-label="Theme: {themeLabels[theme]}, switch to {themeLabels[nextTheme(theme)]}" onclick={() => chooseTheme(nextTheme(theme))}><Icon name={themeIcon} /></button>
+      </div>
     </div>
   </aside>
   <div class="main" bind:this={column}>

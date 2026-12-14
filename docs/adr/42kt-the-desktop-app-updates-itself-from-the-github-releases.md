@@ -40,6 +40,10 @@ Installing an update replaces the backend's files. The backend runs detached fro
   itself. A backend that does not stop means nothing is installed; a failed download or install
   starts the backend again. "Later" closes the window. With a team server (AC7) only the app is
   updated.
+- **The notes as Markdown, never as HTML.** GitHub writes the notes in Markdown with pull request
+  titles that others wrote. `dist/release-notes.js` reads headings, lists, paragraphs, bold,
+  code and https links into a tree and builds elements with `textContent`; a pull request or
+  compare address reads as `#177` or `v0.2.1...v0.3.0`, and a link opens in the system's browser.
 - The update window's page is the app's own, and its commands answer only that window; the
   backend's UI cannot start an update (as ADR-0057 keeps the wizard from it).
 
