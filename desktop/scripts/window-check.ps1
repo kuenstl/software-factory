@@ -26,10 +26,13 @@ function AppWindows {
   @($automation::RootElement.FindAll($tree::Children, $condition))
 }
 
-function Find([string] $WindowName, [string] $ElementName) {
+# The first element of the window whose name contains $ElementName; with -Document only the page
+# itself, so a window title that changed before the page did does not count.
+function Find([string] $WindowName, [string] $ElementName, [switch] $Document) {
   foreach ($window in AppWindows) {
     if ($window.Current.Name -ne $WindowName) { continue }
     foreach ($element in $window.FindAll($tree::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+      if ($Document -and $element.Current.ControlType -ne [System.Windows.Automation.ControlType]::Document) { continue }
       if ($element.Current.Name -like "*$ElementName*") { return $element }
     }
   }
@@ -68,6 +71,8 @@ $demo = WaitFor 'the first-run wizard' { Find 'Set up Software Factory' 'Try the
 Write-Host 'The first-run wizard is open; choosing "Try the demo instead".'
 $demo.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 
-$null = WaitFor 'the factory window to show "Needs you"' { Find 'Software Factory' 'Needs you' }
+# The start page (desktop/dist/index.html) stays in the tree for a moment after the window's title
+# names the UI's page, so wait for the page itself.
+$null = WaitFor 'the factory window''s page to show "Needs you"' { Find 'Software Factory' 'Needs you' -Document }
 Show-Windows
 Write-Host 'The factory window shows the UI.'
