@@ -139,9 +139,12 @@ Closing the window asks (REQ-017 AC9, ADR-0065):
 
 The first-run wizard's window closes without asking.
 
-### Releasing (REQ-017 AC11, ADR-w4gg)
+### Releasing (REQ-017 AC11, ADR-w4gg, ADR-jk8h)
 
-Tag the commit on `main` with the version and push the tag:
+Without git, from any browser, a phone's included: open the repository's **Actions** tab, choose
+the **Build** workflow, then **Run workflow**, keep the branch `main`, enter the version, such as
+`v0.2.0`, under "Publish a release", and start it (ADR-jk8h). The run creates the tag on the commit
+it built. With git, tag the commit on `main` with the version and push the tag instead:
 
 ```bash
 git tag v0.2.0
@@ -151,13 +154,14 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-The `Build` workflow runs in full for the tag, builds the installers as version `0.2.0`, and,
+Either way the `Build` workflow runs in full, builds the installers as version `0.2.0`, and,
 once every job passed, creates the release `v0.2.0` on the repository's Releases page with
 `Software.Factory_0.2.0_x64-setup.exe`, the `.deb` and the `.AppImage`, and notes generated
 from the merged pull requests. Tags take the form `vMAJOR.MINOR.PATCH` only; any other `v…` tag
 fails the build. To redo a failed release, delete the tag (and a half-made release) on GitHub,
-then tag and push again. The installers are not signed yet, so Windows SmartScreen asks before
-the first start.
+then run or push again. Do not make the tag on GitHub's "Draft a new release" page: that
+publishes a release without installers, and the run then fails because the release exists.
+The installers are not signed yet, so Windows SmartScreen asks before the first start.
 
 ## Starting real mode (REQ-031)
 

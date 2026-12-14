@@ -47,4 +47,5 @@ repository's own tests (ADR-0024). A second job checks the Svelte UI: types,
 Vitest, and Playwright against the backend in demo mode (ADR-0027). A third job builds the
 desktop app on Windows and Ubuntu: the sidecar, `cargo fmt`, `clippy`, `cargo test` and the
 installers, kept as artifacts (ADR-0038). A tag `vMAJOR.MINOR.PATCH` builds everything with
-that version and publishes the installers as the tag's GitHub release (ADR-w4gg).
+that version and publishes the installers as the tag's GitHub release (ADR-w4gg); so does a manual run on `main` with the version as its input,
+which creates the tag (ADR-jk8h).
