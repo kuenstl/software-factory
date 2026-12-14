@@ -52,7 +52,9 @@ As a developer, I want to install the factory with one installer and open it as 
   backend detached when none answers and opens the overview; the tray has "Open", "Stop
   backend" (`POST /api/backend/stop`, `DesktopHosting.feature`) and "Quit"; `desktop.json` with
   `serverUrl` shows a team server. Tried on Ubuntu 24.04 from the .deb under Xvfb; on Windows CI
-  builds and tests it.
+  builds and tests it. On Windows Tauri's resource folder carries the `\\?\` prefix, with which
+  ASP.NET's static files served none of the UI's scripts (401, a white window): the app passes the
+  backend its folders without it (`paths::without_verbatim_prefix`).
 - **AC9 is built** (ADR-0065, ADR-0069): closing the factory's window opens a small window of
   the app's own (`desktop/dist/close.html`) with "Hide", "Quit" and "Cancel", each saying what it
   costs; "Quit" there and in the tray stops a local backend and exits. The choice is tested in
@@ -70,7 +72,9 @@ As a developer, I want to install the factory with one installer and open it as 
   On Windows, CI installs the installer silently after building it and checks that its manifest
   asks for no admin rights, that it registers for the current user only (HKCU) under
   `%LOCALAPPDATA%`, that the installed backend starts with the app's arguments without .NET or
-  Node on the PATH, answers with the token and stops, that the installed app starts, and that the
+  Node on the PATH, answers with the token and stops, that the installed app starts, that after
+  "Try the demo instead" in its wizard the factory's window shows the UI ("Needs you", read through
+  UI Automation by `desktop/scripts/window-check.ps1`), and that the
   uninstaller removes it (`desktop/scripts/smoke-windows.ps1`). The installer's look (icon, sidebar,
   header, copyright) is set in `tauri.conf.json` and `desktop/src-tauri/nsis/`; the bitmaps were
   compiled into an MUI2 test installer with makensis, not yet seen on Windows.

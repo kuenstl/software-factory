@@ -413,7 +413,8 @@ fn target(app: &AppHandle) -> Result<Target, String> {
     }
 
     let data = paths::data_dir(platform, env).ok_or("no home folder")?;
-    let resources = app.path().resource_dir().map_err(|e| e.to_string())?.join("backend");
+    let resources = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let resources = PathBuf::from(paths::without_verbatim_prefix(&resources.to_string_lossy())).join("backend");
     Ok(Target::Local(Layout {
         executable: sidecar()?,
         resources,

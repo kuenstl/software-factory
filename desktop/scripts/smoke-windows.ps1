@@ -13,7 +13,8 @@
      src-tauri/src/backend.rs) and without .NET or Node on the PATH, writes backend.json, answers
      /healthz, refuses /api without the token, answers it with the token, and stops on
      POST /api/backend/stop.
-  4. The installed app starts and keeps running (it shows the first-run wizard).
+  4. The installed app starts, its first-run wizard finishes with "Demo" and its window then shows
+     the UI (window-check.ps1, through UI Automation).
   5. The uninstaller removes the folder and the registration.
 
 .EXAMPLE
@@ -141,15 +142,51 @@ try {
 }
 Done
 
-Step '4. The installed app starts'
+Step '4. The installed app starts and its window shows the UI'
+# window-check.ps1 finishes the first-run wizard with "Try the demo instead" and waits until the
+# factory's window shows the UI, not a white page.
+# The installed backend logs every request, so a failure shows what the window asked for.
+$settingsFile = Join-Path $resources 'appsettings.json'
+$backendSettings = Get-Content $settingsFile -Raw | ConvertFrom-Json -AsHashtable
+$backendSettings.Logging.LogLevel['Microsoft.AspNetCore.Hosting.Diagnostics'] = 'Information'
+$backendSettings | ConvertTo-Json -Depth 10 | Set-Content $settingsFile
 $desktop = Start-Process -FilePath $app -PassThru
+$appState = Join-Path $env:LOCALAPPDATA 'SoftwareFactory'
+$shots = Join-Path $PSScriptRoot '..' 'smoke-screens'
+New-Item -ItemType Directory -Force -Path $shots | Out-Null
 try {
   # A missing WebView2 or DLL ends the process at once; give it time to fail before calling it running.
   $settled = (Get-Date).AddSeconds(15)
   while ((Get-Date) -lt $settled -and -not $desktop.HasExited) { Start-Sleep -Milliseconds 500 }
   if ($desktop.HasExited) { throw "The app exited with $($desktop.ExitCode) right after it started." }
   Write-Host 'The app is running.'
+  & (Join-Path $PSScriptRoot 'window-check.ps1') -ProcessId $desktop.Id
+} catch {
+  Write-Host '--- app backend log ---'
+  Get-Content (Join-Path $appState 'backend.log') -ErrorAction SilentlyContinue | Write-Host
+  Write-Host '--- app state ---'
+  Get-ChildItem $appState -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name }
+  Get-Content (Join-Path $appState 'desktop.json') -ErrorAction SilentlyContinue | Write-Host
+  Write-Host '--- WebView2 processes and their listening ports ---'
+  foreach ($process in Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'") {
+    Write-Host "$($process.ProcessId) (parent $($process.ParentProcessId)): $($process.CommandLine)"
+    Get-NetTCPConnection -State Listen -OwningProcess $process.ProcessId -ErrorAction SilentlyContinue |
+      ForEach-Object { Write-Host "  listens on $($_.LocalAddress):$($_.LocalPort)" }
+  }
+  throw
 } finally {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+  try {
+    [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+    $bitmap.Save((Join-Path $shots 'desktop.png'))
+  } catch { Write-Host "No desktop screenshot: $_" } finally { $bitmap.Dispose() }
+  $info = Join-Path $appState 'backend.json'
+  if (Test-Path $info) {
+    $running = Get-Content $info -Raw | ConvertFrom-Json
+    Stop-Process -Id $running.processId -Force -ErrorAction SilentlyContinue
+  }
   if (-not $desktop.HasExited) { Stop-Process -Id $desktop.Id -Force }
   Wait-Until { $desktop.HasExited } 'the app to end'
 }

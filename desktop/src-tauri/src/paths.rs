@@ -57,6 +57,21 @@ fn home(env: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     env("HOME").filter(|h| !h.is_empty()).map(PathBuf::from)
 }
 
+/// A Windows path without the `\\?\` extended-length prefix that Tauri's resource folder carries
+/// (`\\?\C:\…` becomes `C:\…`, `\\?\UNC\server\share` becomes `\\server\share`); any other path
+/// stays as it is. ASP.NET's static files refuse a root with the prefix, so the backend answered the
+/// UI's own scripts with 401 and the window stayed white (REQ-017 AC2).
+pub fn without_verbatim_prefix(path: &str) -> String {
+    match path.strip_prefix(r"\\?\") {
+        Some(rest) if rest.len() >= 2 && rest.as_bytes()[1] == b':' => rest.to_string(),
+        Some(rest) => match rest.strip_prefix(r"UNC\") {
+            Some(share) => format!(r"\\{share}"),
+            None => path.to_string(),
+        },
+        None => path.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,5 +113,25 @@ mod tests {
     #[test]
     fn state_dir_when_nothing_is_set_should_be_none() {
         assert_eq!(state_dir(Platform::Linux, env(&[])), None);
+    }
+
+    #[test]
+    fn without_verbatim_prefix_when_a_drive_path_should_drop_the_prefix() {
+        assert_eq!(
+            without_verbatim_prefix(r"\\?\C:\Users\ann\AppData\Local\Software Factory"),
+            r"C:\Users\ann\AppData\Local\Software Factory"
+        );
+    }
+
+    #[test]
+    fn without_verbatim_prefix_when_a_share_should_give_the_plain_share() {
+        assert_eq!(without_verbatim_prefix(r"\\?\UNC\server\share\app"), r"\\server\share\app");
+    }
+
+    #[test]
+    fn without_verbatim_prefix_when_no_prefix_should_keep_the_path() {
+        assert_eq!(without_verbatim_prefix(r"C:\Program Files\App"), r"C:\Program Files\App");
+        assert_eq!(without_verbatim_prefix("/usr/lib/software-factory"), "/usr/lib/software-factory");
+        assert_eq!(without_verbatim_prefix(r"\\?\Volume{1234}\App"), r"\\?\Volume{1234}\App");
     }
 }
