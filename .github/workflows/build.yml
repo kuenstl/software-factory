@@ -239,17 +239,25 @@ jobs:
         run: cargo test --locked
 
       # A release tag, pushed or given to a manual run, gives the installers its version
-      # (REQ-017 AC11, ADR-w4gg, ADR-jk8h); any other run keeps the version in tauri.conf.json.
-      # A tag that is not vMAJOR.MINOR.PATCH fails here.
+      # (REQ-017 AC11, ADR-w4gg, ADR-jk8h) and the updater's settings: the public key from the
+      # repository variable TAURI_UPDATER_PUBKEY and this repository's latest release to ask
+      # (AC12, ADR-42kt). Any other run keeps the version in tauri.conf.json and does not update
+      # itself. A tag that is not vMAJOR.MINOR.PATCH, or a release without the key, fails here.
       - name: Release version
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         shell: bash
         env:
           TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: node scripts/release-version.mjs "$TAG" release.conf.json
 
+      # A release build signs each installer for the updater (`<installer>.sig`, AC12) with the
+      # secret TAURI_SIGNING_PRIVATE_KEY; other runs neither get nor need the key.
       - name: Installers
         shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.release != '') && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.release != '') && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: |
           if [ -f release.conf.json ]; then
             npm run tauri -- build --config release.conf.json
@@ -282,15 +290,19 @@ jobs:
           name: desktop-${{ runner.os }}
           path: |
             desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/nsis/*.exe.sig
             desktop/src-tauri/target/release/bundle/deb/*.deb
+            desktop/src-tauri/target/release/bundle/deb/*.deb.sig
             desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            desktop/src-tauri/target/release/bundle/appimage/*.AppImage.sig
           if-no-files-found: error
           retention-days: 14
 
   # The GitHub release of a version tag (REQ-017 AC11, ADR-w4gg): the installers the desktop job
   # built for this tag, once every check passed. A manual run on main with a version (ADR-jk8h)
   # creates the tag on the commit it built; the tag, made with the workflow's token, starts no
-  # second run. The only job that may write to the repository.
+  # second run. The release also carries latest.json, the update manifest installed apps read
+  # (AC12, ADR-42kt). The only job that may write to the repository.
   release:
     needs: [docs, build, ui, desktop]
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
@@ -299,6 +311,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: desktop/scripts
+
       - uses: actions/download-artifact@v4
         with:
           pattern: desktop-*
@@ -324,8 +340,11 @@ jobs:
             fi
             where=(--target "$GITHUB_SHA")
           fi
-          # The artifacts keep the bundler's folders (nsis/, deb/, appimage/).
-          mapfile -t files < <(find installers -type f)
+          # The artifacts keep the bundler's folders (nsis/, deb/, appimage/). The manifest script
+          # gives the files their asset names (a space becomes a dot) and fails, before anything is
+          # published, when an installer has no signature.
+          node desktop/scripts/update-manifest.mjs installers "$TAG" "$GITHUB_REPOSITORY" > latest.json
+          mapfile -t files < <(find installers -type f ! -name '*.sig')
           printf '%s\n' "${files[@]}"
           [ "${#files[@]}" -gt 0 ] || { echo "No installers to release"; exit 1; }
           gh release create "$TAG" "${files[@]}" \
@@ -333,3 +352,7 @@ jobs:
             "${where[@]}" \
             --title "Software Factory ${TAG#v}" \
             --generate-notes
+          # The update window shows the release's own notes.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          node desktop/scripts/update-manifest.mjs installers "$TAG" "$GITHUB_REPOSITORY" notes.md > latest.json
+          gh release upload "$TAG" latest.json --repo "$GITHUB_REPOSITORY"

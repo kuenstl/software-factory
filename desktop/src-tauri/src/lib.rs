@@ -5,7 +5,8 @@
 //! ADR-0065) in a small window of the app's own (ADR-0069); the wizard's window closes without
 //! asking. On the first start, from "Set up…" and
 //! from the UI's "Switch to real mode", it shows the first-run wizard instead (REQ-017 AC5,
-//! ADR-0054, ADR-0057).
+//! ADR-0054, ADR-0057). A release build updates itself from the GitHub releases when the user
+//! agrees (AC12, ADR-42kt).
 
 pub mod backend;
 pub mod closing;
@@ -15,16 +16,19 @@ pub mod links;
 pub mod paths;
 pub mod settings;
 pub mod setup;
+pub mod update;
 
 use backend::Layout;
 use serde_json::{json, Value};
 use settings::DesktopSettings;
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::time::Duration;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{IsMenuItem, Menu, MenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri_plugin_updater::UpdaterExt;
 
 const WINDOW: &str = "main";
 /// The wizard's window. Its page is the app's own, so only it can call the wizard's commands: Tauri
@@ -33,8 +37,22 @@ const SETUP_WINDOW: &str = "setup";
 /// The window that asks "Hide" or "Quit" when the factory's window closes (AC9, ADR-0069). Its page
 /// is the app's own too, and only it can call `close_choice`.
 const CLOSE_WINDOW: &str = "close";
+/// The window that offers a new version (AC12, ADR-42kt); its page is the app's own, and only it can
+/// call `update_state`, `install_update` and `close_update`.
+const UPDATE_WINDOW: &str = "update";
 const TRAY: &str = "factory";
 const START_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// What the app knows about updates (AC12): the newer version found, ready to install, and the
+/// version whose window already opened by itself in this run.
+#[derive(Default)]
+struct Updates {
+    found: Mutex<Option<tauri_plugin_updater::Update>>,
+    offered: Mutex<Option<String>>,
+}
+
+/// The tray's update item, whose text says what it does now.
+struct UpdateItem(MenuItem<Wry>);
 
 /// Where the window goes: a team server, or the local backend.
 enum Target {
@@ -60,7 +78,10 @@ pub fn run() {
             probe_repository,
             store_secret,
             finish_setup,
-            close_choice
+            close_choice,
+            update_state,
+            install_update,
+            close_update
         ])
         .setup(|app| {
             // The UI's title bar (AC10): the factory's window may move and size itself, nothing more.
@@ -69,8 +90,17 @@ pub fn run() {
                 _ => None,
             };
             app.add_capability(frame::capability(WINDOW, server.as_deref()))?;
-            tray(app.handle())?;
+            // Only a release build carries the updater's settings (AC12, ADR-42kt).
+            let updates = update::configured(&app.config().plugins.0);
+            if updates {
+                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+                app.manage(Updates::default());
+            }
+            tray(app.handle(), updates)?;
             open(app.handle());
+            if updates {
+                look_for_updates_now_and_then(app.handle());
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -84,12 +114,19 @@ pub fn run() {
         });
 }
 
-fn tray(app: &AppHandle) -> tauri::Result<TrayIcon> {
+fn tray(app: &AppHandle, updates: bool) -> tauri::Result<TrayIcon> {
     let open_item = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
     let setup_item = MenuItem::with_id(app, "setup", "Set up…", true, None::<&str>)?;
     let stop_item = MenuItem::with_id(app, "stop", "Stop backend", true, None::<&str>)?;
+    let update_item = MenuItem::with_id(app, "update", update::menu_text(None), true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open_item, &setup_item, &stop_item, &quit_item])?;
+    let mut items: Vec<&dyn IsMenuItem<Wry>> = vec![&open_item, &setup_item, &stop_item];
+    if updates {
+        items.push(&update_item);
+        app.manage(UpdateItem(update_item.clone()));
+    }
+    items.push(&quit_item);
+    let menu = Menu::with_items(app, &items)?;
     let mut builder = TrayIconBuilder::with_id(TRAY)
         .menu(&menu)
         .tooltip("Software Factory")
@@ -97,6 +134,7 @@ fn tray(app: &AppHandle) -> tauri::Result<TrayIcon> {
             "open" => open(app),
             "setup" => show_setup(app),
             "stop" => stop(app),
+            "update" => show_update(app),
             "quit" => {
                 // Not on the event loop: stopping the backend waits for its answer.
                 let app = app.clone();
@@ -391,6 +429,155 @@ async fn close_choice(app: AppHandle, window: tauri::WebviewWindow, choice: Stri
         }
     }
     Ok(())
+}
+
+/// Looks for a newer version a little after the start and then every few hours (AC12). A version
+/// found opens the update window once per run; after "Later" the tray keeps offering it.
+fn look_for_updates_now_and_then(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(update::FIRST_CHECK_AFTER);
+        loop {
+            if let update::Offer::Available { version, .. } = tauri::async_runtime::block_on(look_for_update(&app)) {
+                let first = {
+                    let updates = app.state::<Updates>();
+                    let mut offered = updates.offered.lock().unwrap_or_else(|e| e.into_inner());
+                    let first = update::opens_window(&version, offered.as_deref());
+                    *offered = Some(version);
+                    first
+                };
+                if first {
+                    show_update(&app);
+                }
+            }
+            std::thread::sleep(update::CHECK_EVERY);
+        }
+    });
+}
+
+/// Asks the release's `latest.json` for a newer, signed version; remembers one and names it in the
+/// tray. A problem (offline, no release yet) is only reported to the caller.
+async fn look_for_update(app: &AppHandle) -> update::Offer {
+    let updater = match app.updater() {
+        Ok(updater) => updater,
+        Err(e) => return update::Offer::Problem(e.to_string()),
+    };
+    match updater.check().await {
+        Ok(Some(found)) => {
+            let offer = update::Offer::Available {
+                version: found.version.clone(),
+                notes: found.body.clone(),
+            };
+            if let Some(item) = app.try_state::<UpdateItem>() {
+                let _ = item.0.set_text(update::menu_text(Some(&found.version)));
+            }
+            *app.state::<Updates>().found.lock().unwrap_or_else(|e| e.into_inner()) = Some(found);
+            offer
+        }
+        Ok(None) => update::Offer::Latest,
+        Err(e) => update::Offer::Problem(e.to_string()),
+    }
+}
+
+/// The update window (`update.html`): what is new and "Update and restart", or, from the tray's
+/// "Check for updates…", whether there is anything new.
+fn show_update(app: &AppHandle) {
+    if app.try_state::<Updates>().is_none() {
+        return;
+    }
+    if let Some(window) = app.get_webview_window(UPDATE_WINDOW) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    let built = WebviewWindowBuilder::new(app, UPDATE_WINDOW, WebviewUrl::App("update.html".into()))
+        .title("Update Software Factory")
+        .inner_size(480.0, 400.0)
+        .resizable(false)
+        .minimizable(false)
+        .maximizable(false)
+        .center()
+        .focused(true)
+        .build();
+    if let Err(e) = built {
+        eprintln!("The update window could not open: {e}");
+    }
+}
+
+/// The update window's state: the version found, or a fresh look when none is known yet.
+#[tauri::command]
+async fn update_state(app: AppHandle, window: tauri::WebviewWindow) -> Result<Value, String> {
+    if window.label() != UPDATE_WINDOW {
+        return Err("Only the update window can ask.".into());
+    }
+    let updates = app.try_state::<Updates>().ok_or("This build does not update itself.")?;
+    let known = updates.found.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let offer = match known {
+        Some(found) => update::Offer::Available {
+            version: found.version,
+            notes: found.body,
+        },
+        None => look_for_update(&app).await,
+    };
+    let local = matches!(target(&app), Ok(Target::Local(_)));
+    Ok(update::state(&offer, &app.package_info().version.to_string(), local))
+}
+
+/// "Later" or "Close" in the update window; the tray keeps offering a version found.
+#[tauri::command]
+async fn close_update(window: tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() != UPDATE_WINDOW {
+        return Err("Only the update window can close itself.".into());
+    }
+    window.destroy().map_err(|e| e.to_string())
+}
+
+/// "Update and restart" (AC12): stops a local backend first, so its files can be replaced and the new
+/// version's backend starts; then downloads the update, checks its signature, installs it and
+/// restarts the app. On Windows the installer takes over and starts the app again itself. When the
+/// backend does not stop, nothing is downloaded; when the download or the install fails, the
+/// backend starts again.
+#[tauri::command]
+async fn install_update(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() != UPDATE_WINDOW {
+        return Err("Only the update window can install.".into());
+    }
+    let updates = app.try_state::<Updates>().ok_or("This build does not update itself.")?;
+    let found = updates.found.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let found = found.ok_or("No new version is known; check again.")?;
+    let local = match target(&app) {
+        Ok(Target::Local(layout)) => Some(layout),
+        _ => None,
+    };
+    if let Some(layout) = &local {
+        if !backend::stop_and_wait(&layout.state, START_TIMEOUT) {
+            return Err("The backend did not stop, so nothing was installed. Choose \"Stop backend\" in the tray, then try again.".into());
+        }
+    }
+    let progress = window.clone();
+    let installing = window.clone();
+    let mut downloaded: u64 = 0;
+    let installed = found
+        .download_and_install(
+            move |chunk, total| {
+                downloaded += chunk as u64;
+                let _ = progress.eval(update::progress_script(update::percent(downloaded, total), false));
+            },
+            move || {
+                let _ = installing.eval(update::progress_script(None, true));
+            },
+        )
+        .await;
+    if let Err(e) = installed {
+        if let Some(layout) = local {
+            std::thread::spawn(move || {
+                let _ = backend::ensure_running(&layout, START_TIMEOUT);
+            });
+        }
+        return Err(format!("The update could not be installed: {e}"));
+    }
+    app.restart();
 }
 
 /// "Quit" from the window or the tray (AC9): stops a local backend, then exits the app. With a team

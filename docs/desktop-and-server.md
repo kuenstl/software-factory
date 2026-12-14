@@ -113,11 +113,15 @@ runs the installed backend and app, and uninstalls it again (`scripts/smoke-wind
 Windows PC without the app installed, the same check is
 `pwsh desktop/scripts/smoke-windows.ps1 -Installer <the setup.exe>`.
 
-The Windows installer's look lives in `desktop/src-tauri/nsis/`: `sidebar.bmp` (welcome and
-finish pages, 164×314), `header.bmp` (the other pages, 150×57) and `hooks.nsh` (MUI2 settings,
-such as the header's mark on the right). The bitmaps are drawn from the mark and the Geist font;
-after changing the look, run `node scripts/installer-art.mjs` in `desktop/` (it needs `npm ci` in
-`ui/` for Playwright) and commit the BMP files.
+The Windows installer is a white one-click setup (ADR-4dkg): welcome with "Install", the files,
+finish with "Open Software Factory now". It lives in `desktop/src-tauri/nsis/`: `installer.nsi`
+(Tauri's NSIS template with the pages cut down; the changes are marked `SOFTWARE FACTORY`),
+`hooks.nsh` (the look: white pages, the font, the texts; and closing the app and the backend
+before files are replaced), `sidebar.bmp` (welcome and finish pages, 164×314) and `header.bmp`
+(the files page, 150×57). The bitmaps are drawn from the mark and the Geist font; after changing
+the look, run `node scripts/installer-art.mjs` in `desktop/` (it needs `npm ci` in `ui/` for
+Playwright) and commit the BMP files. After upgrading `@tauri-apps/cli`, copy the bundler's new
+`installer.nsi` and redo the marked changes.
 
 | | Windows | Ubuntu |
 | --- | --- | --- |
@@ -161,7 +165,37 @@ from the merged pull requests. Tags take the form `vMAJOR.MINOR.PATCH` only; any
 fails the build. To redo a failed release, delete the tag (and a half-made release) on GitHub,
 then run or push again. Do not make the tag on GitHub's "Draft a new release" page: that
 publishes a release without installers, and the run then fails because the release exists.
-The installers are not signed yet, so Windows SmartScreen asks before the first start.
+The installers are not code-signed yet, so Windows SmartScreen asks before the first start.
+
+### Updates (REQ-017 AC12, ADR-42kt)
+
+An app installed from a release looks for a newer release a little after it starts and every six
+hours. When there is one, a small window shows what is new, with **Update and restart** and
+**Later**; the tray then offers "Update to x.y.z…" (otherwise "Check for updates…"). Updating stops
+the backend for a moment (a run going on stops with it), installs the new version and opens the
+factory again. Nothing is installed without that click. On Windows the setup shows only its
+progress; on Ubuntu the .deb asks for your password, as installing it does, and the AppImage
+replaces itself.
+
+Updates are signed: the app installs only what was signed with the key whose public half it was
+built with. Set the key up once, before the first release with updates (a release without it
+fails, as its apps could never update):
+
+```bash
+cd desktop && npx tauri signer generate -w ~/.tauri/software-factory.key
+```
+
+Then, on GitHub, under the repository's **Settings → Secrets and variables → Actions**:
+
+- the secret `TAURI_SIGNING_PRIVATE_KEY`: the contents of `~/.tauri/software-factory.key`;
+- the secret `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: its password, if you gave one;
+- the variable (not secret) `TAURI_UPDATER_PUBKEY`: the contents of `~/.tauri/software-factory.key.pub`.
+
+Keep the private key somewhere safe besides GitHub: without it no release can update the apps
+already installed, and everyone must install the next version by hand. A release then also
+carries `latest.json`, which the apps read. Apps installed from releases before updates existed
+(0.2.x) do not update themselves; install the first release with updates by hand. Local and pull
+request builds never look for updates.
 
 ## Starting real mode (REQ-031)
 
