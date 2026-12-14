@@ -4,12 +4,14 @@
 # the pull request (ADR-0042). Each job runs only for changes it checks: documentation-only
 # changes skip the build, UI and desktop jobs, the desktop app builds only when `desktop/`
 # changed (ADR-0062, ADR-0066). A push to main and a manual run build everything, so main's
-# run always carries the installers (ADR-0067).
+# run always carries the installers (ADR-0067). A tag `vMAJOR.MINOR.PATCH` builds everything as
+# main does and publishes the installers as the tag's GitHub release (ADR-w4gg).
 name: Build
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -229,8 +231,21 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo test --locked
 
+      # A release tag gives the installers its version (REQ-017 AC11, ADR-w4gg); any other run
+      # keeps the version in tauri.conf.json. A tag that is not vMAJOR.MINOR.PATCH fails here.
+      - name: Release version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: node scripts/release-version.mjs "$GITHUB_REF_NAME" release.conf.json
+
       - name: Installers
-        run: npx tauri build
+        shell: bash
+        run: |
+          if [ -f release.conf.json ]; then
+            npx tauri build --config release.conf.json
+          else
+            npx tauri build
+          fi
 
       # The installer is tried, not only built (REQ-017 AC1, AC3): silent per-user install,
       # the installed backend answers and stops, the app starts, the uninstaller removes it.
@@ -251,3 +266,34 @@ jobs:
             desktop/src-tauri/target/release/bundle/appimage/*.AppImage
           if-no-files-found: error
           retention-days: 14
+
+  # The GitHub release of a version tag (REQ-017 AC11, ADR-w4gg): the installers the desktop job
+  # built for this tag, once every check passed. The only job that may write to the repository.
+  release:
+    needs: [docs, build, ui, desktop]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: installers
+          merge-multiple: true
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The artifacts keep the bundler's folders (nsis/, deb/, appimage/).
+          mapfile -t files < <(find installers -type f)
+          printf '%s\n' "${files[@]}"
+          [ "${#files[@]}" -gt 0 ] || { echo "No installers to release"; exit 1; }
+          gh release create "$TAG" "${files[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Software Factory ${TAG#v}" \
+            --generate-notes

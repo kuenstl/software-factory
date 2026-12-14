@@ -113,6 +113,26 @@ runs the installed backend and app, and uninstalls it again (`scripts/smoke-wind
 Windows PC without the app installed, the same check is
 `pwsh desktop/scripts/smoke-windows.ps1 -Installer <the setup.exe>`.
 
+### Releasing (REQ-017 AC11, ADR-w4gg)
+
+Tag the commit on `main` with the version and push the tag:
+
+```bash
+git tag v0.2.0
+```
+
+```bash
+git push origin v0.2.0
+```
+
+The `Build` workflow runs in full for the tag, builds the installers as version `0.2.0`, and,
+once every job passed, creates the release `v0.2.0` on the repository's Releases page with
+`Software.Factory_0.2.0_x64-setup.exe`, the `.deb` and the `.AppImage`, and notes generated
+from the merged pull requests. Tags take the form `vMAJOR.MINOR.PATCH` only; any other `v…` tag
+fails the build. To redo a failed release, delete the tag (and a half-made release) on GitHub,
+then tag and push again. The installers are not signed yet, so Windows SmartScreen asks before
+the first start.
+
 | | Windows | Ubuntu |
 | --- | --- | --- |
 | State (`backend.json`, `backend.log`, `desktop.json`) | `%LOCALAPPDATA%\SoftwareFactory` | `~/.local/state/software-factory` |
