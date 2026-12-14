@@ -87,7 +87,17 @@ pub fn run(layout: &Layout, words: &[&str], input: &str) -> Result<String, Strin
 
 /// `setup check`: what real mode still needs on this machine, as JSON.
 pub fn check(layout: &Layout) -> Result<Value, String> {
-    let output = run(layout, &["setup", "check"], "")?;
+    check_with(layout, &["setup", "check"])
+}
+
+/// `setup check --without-agents`: the same without starting the Copilot and Claude CLIs, which
+/// can take seconds each (REQ-017 AC5.2).
+pub fn check_without_agents(layout: &Layout) -> Result<Value, String> {
+    check_with(layout, &["setup", "check", "--without-agents"])
+}
+
+fn check_with(layout: &Layout, words: &[&str]) -> Result<Value, String> {
+    let output = run(layout, words, "")?;
     serde_json::from_str(&output).map_err(|e| format!("setup check: {e}"))
 }
 
@@ -247,6 +257,24 @@ mod tests {
         let args = std::fs::read_to_string(data.path().join("args.txt")).unwrap();
         assert!(args.starts_with("secrets set jira-token "));
         assert!(!args.contains("s3cr3t"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn check_without_agents_should_ask_the_backend_not_to_start_the_agent_tools() {
+        let _turn = STAND_IN_BACKENDS.lock().unwrap_or_else(|e| e.into_inner());
+        let data = tempfile::tempdir().unwrap();
+        let script = data.path().join("backend.sh");
+        std::fs::write(&script, "#!/bin/sh\necho \"$@\" > args.txt\necho '{ \"ready\": false }'\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let layout = layout(script, data.path().into());
+
+        let report = check_without_agents(&layout).unwrap();
+
+        assert_eq!(report["ready"], false);
+        let args = std::fs::read_to_string(data.path().join("args.txt")).unwrap();
+        assert!(args.starts_with("setup check --without-agents "), "{args}");
     }
 
     #[cfg(unix)]

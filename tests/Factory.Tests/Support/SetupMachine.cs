@@ -55,9 +55,9 @@ public sealed class SetupMachine : IDisposable
   }
 
   /// <summary><c>setup check</c>, read back as the wizard reads it.</summary>
-  public async Task<SetupReport> CheckAsync()
+  public async Task<SetupReport> CheckAsync(params string[] words)
   {
-    var (exit, output, error) = await SetupAsync("", "check");
+    var (exit, output, error) = await SetupAsync("", ["check", .. words]);
     Assert.True(exit == 0, error);
     // Ready and Done are computed: written, not read back.
     var options = new JsonSerializerOptions(SetupCommand.Json) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip };
