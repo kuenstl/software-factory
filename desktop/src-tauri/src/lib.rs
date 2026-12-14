@@ -140,10 +140,6 @@ fn open(app: &AppHandle) {
             return;
         }
     }
-    if let Some(setup) = app.get_webview_window(SETUP_WINDOW) {
-        let _ = setup.close();
-    }
-
     let window = match app.get_webview_window(WINDOW) {
         Some(window) => window,
         None => match factory_window(app).build() {
@@ -157,6 +153,12 @@ fn open(app: &AppHandle) {
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();
+    // The wizard closes only now that the factory's window exists. Closed first, it was the app's last
+    // webview: WebView2 then shut its browser process down while the factory's window started a new
+    // one on the same data folder, and the window stayed white on Windows (REQ-017 AC5).
+    if let Some(setup) = app.get_webview_window(SETUP_WINDOW) {
+        let _ = setup.close();
+    }
 
     let handle = app.clone();
     std::thread::spawn(move || {
