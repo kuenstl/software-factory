@@ -1,4 +1,4 @@
-# SignPath (REQ-017 AC11, ADR-pp6r)
+# SignPath (REQ-017 AC12, ADR-pp6r)
 
 Checked on 2026-12-14 against the source of the GitHub Action at tag `v3.2`
 (`a2c5b60d9c75f073142b653c354b632eedce097b`, the same commit as `v3`; `action.yml` and the

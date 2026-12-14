@@ -1,7 +1,7 @@
 # Code signing
 
 The Windows installer of the desktop app (`Software Factory_<version>_x64-setup.exe`) is signed
-through SignPath (REQ-017 AC11, ADR-pp6r).
+through SignPath (REQ-017 AC12, ADR-pp6r).
 
 ## Code signing policy
 
@@ -10,7 +10,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 - **What is signed:** only the NSIS installer that the `Build` workflow
   (`.github/workflows/build.yml`, job `desktop` on Windows) builds from this repository's
-  `main` branch. Nothing built elsewhere, and no third-party program, is signed with this
+  `main` branch or a version tag. Nothing built elsewhere, and no third-party program, is signed with this
   certificate.
 - **Committers and reviewers:** the members of this GitHub repository with write access.
   Changes reach `main` only through pull requests.
@@ -23,15 +23,20 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 ## How a signed release is made
 
-1. In GitHub, **Actions → Build → Run workflow**, branch `main`, tick **Sign the Windows
-   installer**.
-2. The Windows `desktop` job builds the installer, uploads it as `desktop-Windows-unsigned` and
-   submits it to SignPath. With a policy that needs approval, approve the request in SignPath
-   (the job waits up to an hour).
-3. The job checks the signature, runs the install smoke test on the signed installer and
-   uploads it as `desktop-Windows`.
+1. Push a version tag `vMAJOR.MINOR.PATCH` (ADR-w4gg, [desktop-and-server.md](desktop-and-server.md)).
+   Once the repository variable `SIGNPATH_ORGANIZATION_ID` is set, the Windows `desktop` job
+   builds the installer, uploads it as `unsigned-installer-Windows` and submits it to SignPath.
+   With a policy that needs approval, approve the request in SignPath (the job waits up to an
+   hour).
+2. The job checks the signature, runs the install smoke test on the signed installer and
+   uploads it as `desktop-Windows`; the release job publishes it with the Ubuntu packages.
 
-Pushes, pull requests and runs without the tick build an unsigned installer as before.
+To try the setup without a release: **Actions → Build → Run workflow**, branch `main`, tick
+**Sign the Windows installer**. That run must have all the settings below, or it fails at
+"Signing settings" and names what is missing.
+
+Pushes, pull requests and runs without the tick build an unsigned installer as before. Until
+SignPath is set up, a version tag releases an unsigned installer.
 
 ## One-time setup
 
@@ -59,8 +64,8 @@ Pushes, pull requests and runs without the tick build an unsigned installer as b
    certificate, so the check only asks for a signature; with `release-signing` it asks for a
    signature Windows trusts (`Valid`).
 
-A run with the tick but without these settings fails at "Signing settings" and names what is
-missing.
+Once `SIGNPATH_ORGANIZATION_ID` is set, a release tag without the other settings fails at
+"Signing settings" and releases nothing.
 
 ## Limits
 

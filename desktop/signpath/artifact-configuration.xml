@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  SignPath artifact configuration for the Windows installer (REQ-017 AC11, ADR-pp6r).
+  SignPath artifact configuration for the Windows installer (REQ-017 AC12, ADR-pp6r).
   Paste it into the SignPath project once (docs/code-signing.md); SignPath reads it from there,
   not from this file. The GitHub artifact SignPath fetches is a ZIP file with the NSIS
   installer at its root.

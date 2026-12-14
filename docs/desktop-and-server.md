@@ -119,9 +119,9 @@ such as the header's mark on the right). The bitmaps are drawn from the mark and
 after changing the look, run `node scripts/installer-art.mjs` in `desktop/` (it needs `npm ci` in
 `ui/` for Playwright) and commit the BMP files.
 
-A manual run of the `Build` workflow on `main` with "Sign the Windows installer" signs the
-Windows installer through SignPath before the smoke test (REQ-017 AC11, ADR-pp6r); setup and
-the code-signing policy in [code-signing.md](code-signing.md).
+A release tag (once SignPath is set up) and a manual run of the `Build` workflow on `main` with
+"Sign the Windows installer" sign the Windows installer through SignPath before the smoke test
+(REQ-017 AC12, ADR-pp6r); setup and the code-signing policy in [code-signing.md](code-signing.md).
 
 | | Windows | Ubuntu |
 | --- | --- | --- |
@@ -142,6 +142,26 @@ Closing the window asks (REQ-017 AC9, ADR-0065):
 - **Cancel** keeps the window open.
 
 The first-run wizard's window closes without asking.
+
+### Releasing (REQ-017 AC11, ADR-w4gg)
+
+Tag the commit on `main` with the version and push the tag:
+
+```bash
+git tag v0.2.0
+```
+
+```bash
+git push origin v0.2.0
+```
+
+The `Build` workflow runs in full for the tag, builds the installers as version `0.2.0`, and,
+once every job passed, creates the release `v0.2.0` on the repository's Releases page with
+`Software.Factory_0.2.0_x64-setup.exe`, the `.deb` and the `.AppImage`, and notes generated
+from the merged pull requests. Tags take the form `vMAJOR.MINOR.PATCH` only; any other `v…` tag
+fails the build. To redo a failed release, delete the tag (and a half-made release) on GitHub,
+then tag and push again. The installers are not signed yet, so Windows SmartScreen asks before
+the first start.
 
 ## Starting real mode (REQ-031)
 

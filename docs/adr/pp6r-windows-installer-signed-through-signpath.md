@@ -1,8 +1,8 @@
-# ADR-pp6r: Windows installer signed through SignPath on manual runs of main
+# ADR-pp6r: Windows installer signed through SignPath
 
 - **Status:** Accepted
 - **Date:** 2026-12-14
-- **Requirements:** REQ-017
+- **Requirements:** REQ-017 (AC12)
 
 ## Context
 
@@ -21,11 +21,16 @@ MIT License (ADR-0036) and CI builds its installers on GitHub Actions (ADR-0024)
   pinned by commit). The Windows `desktop` job uploads the unsigned installer as a workflow
   artifact. The action sends SignPath that artifact's ID, and SignPath fetches it from this run
   itself, so it signs only what this repository's workflow built. CI downloads the signed
-  installer, checks its Authenticode signature, and the smoke test and the uploaded installer
-  then use the signed file.
-- Signing runs only on a **manual run of `main`** with the input `sign-installer` set. Pushes,
-  pull requests and other branches never sign, so a release-signing policy that needs an
-  approver in SignPath is asked once per release, not once per commit to main.
+  installer, checks its Authenticode signature, and the smoke test, the uploaded installer and
+  the release (ADR-w4gg) then use the signed file. The unsigned upload is named
+  `unsigned-installer-Windows`, outside the release job's `desktop-*` pattern, so it is never
+  released.
+- Signing runs on a **release tag** (`vMAJOR.MINOR.PATCH`, ADR-w4gg) once the repository
+  variable `SIGNPATH_ORGANIZATION_ID` is set, and on a **manual run of `main`** with the input
+  `sign-installer` set, to try the setup without a release. Pushes to branches and pull
+  requests never sign, so a release-signing policy that needs an approver in SignPath is asked
+  once per release, not once per commit to main. Until SignPath is set up, a tag still releases,
+  unsigned, as ADR-w4gg built it.
 - Only the installer is signed, not the app and backend `.exe` files inside it. SmartScreen
   checks the file the user downloads and runs. Signing the inner files would need a second
   signing request between `tauri build --no-bundle` and bundling.
@@ -50,11 +55,13 @@ MIT License (ADR-0036) and CI builds its installers on GitHub Actions (ADR-0024)
 - **A self-signed certificate.** Free, but only machines that trust it see a publisher;
   downloads still warn.
 - **Signing every build of main.** Every commit would wait for an approver.
+- **Failing a release tag without SignPath settings.** Would stop releases until the
+  foundation accepts the project.
 
 ## Consequences
 
-- A release is: run the `Build` workflow on `main` by hand with "Sign the Windows installer",
-  approve the request in SignPath if the policy asks, and take `desktop-Windows` from that run.
+- A release is: push the version tag and approve the request in SignPath if the policy asks;
+  the release job publishes the signed installer once every job passed.
 - The publisher Windows shows is "SignPath Foundation", not the project's maintainer.
 - Until the foundation accepts the project, signing uses SignPath's test certificate, which
   Windows does not trust; the CI check then accepts any signature status but "NotSigned".
