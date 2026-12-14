@@ -134,7 +134,18 @@ pub fn store_secret(layout: &Layout, report: &Value, name: &str, value: &str) ->
 pub fn asks_for(report: &Value, name: &str) -> bool {
     report["secrets"]
         .as_array()
-        .is_some_and(|secrets| secrets.iter().any(|s| s["name"].as_str() == Some(name)))
+        .is_some_and(|tokens| tokens.iter().any(|s| s["name"].as_str() == Some(name)))
+}
+
+/// The name of the token `setup check`'s report asks for a system ("Jira", "TeamCity"), so the
+/// wizard can ask for it beside the system's address before it knows the name the settings give it.
+pub fn token_of(report: &Value, system: &str) -> Option<String> {
+    report["secrets"]
+        .as_array()?
+        .iter()
+        .find(|s| s["for"].as_str() == Some(system))
+        .and_then(|s| s["name"].as_str())
+        .map(str::to_string)
 }
 
 #[cfg(windows)]
@@ -214,6 +225,20 @@ mod tests {
         assert!(asks_for(&report, "jira-token"));
         assert!(!asks_for(&report, "ssh-key"));
         assert!(!asks_for(&json!({}), "jira-token"));
+    }
+
+    #[test]
+    fn token_of_when_the_report_has_the_system_should_name_its_token_and_otherwise_none() {
+        let report = json!({ "secrets": [
+            { "name": "jira-token", "for": "Jira" },
+            { "name": "ci-token", "for": "TeamCity" },
+            { "name": "github-token", "for": "GitHub (repository)" }
+        ] });
+
+        assert_eq!(token_of(&report, "Jira").as_deref(), Some("jira-token"));
+        assert_eq!(token_of(&report, "TeamCity").as_deref(), Some("ci-token"));
+        assert_eq!(token_of(&report, "GitHub"), None);
+        assert_eq!(token_of(&json!({}), "Jira"), None);
     }
 
     #[test]

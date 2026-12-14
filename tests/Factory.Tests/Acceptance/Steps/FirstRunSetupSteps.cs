@@ -271,6 +271,10 @@ public sealed class FirstRunSetupSteps : IDisposable
   public void ThenTheCheckAsksForTheTokens(string names) =>
     Assert.Equal(names.Split(", "), _report!.Secrets.Select(s => s.Name));
 
+  [Then("the check shows only the token {string} as stored")]
+  public void ThenTheCheckShowsOnlyTheTokenAsStored(string name) =>
+    Assert.Equal([name], _report!.Secrets.Where(s => s.Stored).Select(s => s.Name));
+
   [Then("saving fails naming {string}")]
   public void ThenSavingFailsNaming(string named)
   {

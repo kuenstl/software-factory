@@ -48,6 +48,21 @@ Feature: First-run setup
     And the setup is checked
     Then the check asks for the tokens "jira-token, github-token, anthropic-api-key"
 
+  Scenario: The check without the agents names the tokens and whether each is stored
+    Given a desktop backend's data folder where nothing is set up
+    And the Copilot CLI and a signed-in Claude CLI are installed
+    When the wizard saves these settings:
+      | setting        | value         |
+      | sourceControl  | GitHub        |
+      | issueTracker   | Jira          |
+      | buildServer    | TeamCity      |
+      | executor       | copilot-sdk   |
+    And the wizard stores the token "jira-token" as "jira-value"
+    And the setup is checked without the agents
+    Then the check asks for the tokens "jira-token, github-token, teamcity-token, copilot-token"
+    And the check shows only the token "jira-token" as stored
+    And no agent tool was started
+
   Scenario Outline: Saving refuses an address that is not https and a field it does not know
     Given a desktop backend's data folder where nothing is set up
     When the wizard saves <settings>
