@@ -201,6 +201,8 @@ A grey-green neutral family with a single deep green accent and a single red for
 
 **The Both Themes Rule.** Every colour is a role token with a light and a dark value; components reference roles, never hex. A new colour lands in both `:root` and both dark blocks or it does not land.
 
+The theme follows the operating system unless the user picks Light or Dark with the theme button in the sidebar's footer (REQ-020 AC9): a quiet icon button in `--faint` (monitor, sun or moon for System, Light, Dark), no border or fill until hover, and each press goes to the next theme. A pick sets `data-theme` on `<html>`, applied before the first paint.
+
 ## Typography
 
 **Display Font:** none; the largest step is the page headline.

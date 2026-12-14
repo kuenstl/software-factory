@@ -73,6 +73,31 @@ public static partial class UiSource
   [GeneratedRegex(@"from\s+'#lib/components/(?<name>[A-Za-z]+\.svelte)'")]
   private static partial Regex ImportedComponent();
 
+  /// <summary>
+  /// Whether the root layout renders the theme button over the themes System, Light and Dark of
+  /// <c>ui/src/lib/theme.ts</c> (REQ-020 AC9).
+  /// </summary>
+  public static bool OffersThemeSwitch()
+  {
+    var layout = File.ReadAllText(RepositoryRoot.Combine("ui", "src", "routes", "+layout.svelte"));
+    var theme = File.ReadAllText(RepositoryRoot.Combine("ui", "src", "lib", "theme.ts"));
+    return layout.Contains("class=\"theme-toggle\"", StringComparison.Ordinal)
+      && layout.Contains("chooseTheme(nextTheme(theme))", StringComparison.Ordinal)
+      && new[] { "'System'", "'Light'", "'Dark'" }.All(label => theme.Contains(label, StringComparison.Ordinal));
+  }
+
+  /// <summary>
+  /// Whether <c>ui/src/app.html</c> reads the saved theme (the key of <c>theme.ts</c>) and sets
+  /// <c>data-theme</c> in its head, before the page is painted (REQ-020 AC9).
+  /// </summary>
+  public static bool AppliesThemeBeforePaint()
+  {
+    var html = File.ReadAllText(RepositoryRoot.Combine("ui", "src", "app.html"));
+    var head = html[..Math.Max(0, html.IndexOf("</head>", StringComparison.Ordinal))];
+    return head.Contains("localStorage.getItem('factory.theme')", StringComparison.Ordinal)
+      && head.Contains("data-theme", StringComparison.Ordinal);
+  }
+
   /// <summary>The backend's project file, which decides how the built UI is served and published (ADR-0027).</summary>
   public static string WebProject() =>
     File.ReadAllText(RepositoryRoot.Combine("src", "Factory.Web", "Factory.Web.csproj"));
