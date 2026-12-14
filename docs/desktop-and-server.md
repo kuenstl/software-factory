@@ -113,6 +113,10 @@ runs the installed backend and app, and uninstalls it again (`scripts/smoke-wind
 Windows PC without the app installed, the same check is
 `pwsh desktop/scripts/smoke-windows.ps1 -Installer <the setup.exe>`.
 
+A manual run of the `Build` workflow on `main` with "Sign the Windows installer" signs the
+Windows installer through SignPath before the smoke test (REQ-017 AC11, ADR-pp6r); setup and
+the code-signing policy in [code-signing.md](code-signing.md).
+
 | | Windows | Ubuntu |
 | --- | --- | --- |
 | State (`backend.json`, `backend.log`, `desktop.json`) | `%LOCALAPPDATA%\SoftwareFactory` | `~/.local/state/software-factory` |

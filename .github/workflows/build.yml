@@ -12,6 +12,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      sign-installer:
+        description: Sign the Windows installer through SignPath (main only, ADR-pp6r)
+        type: boolean
+        default: false
 
 # A newer commit on the same pull request cancels the older run. On main a running build is
 # never cancelled, so it finishes with its installers; a newer commit waits for it, and of
@@ -183,6 +188,14 @@ jobs:
         os: [windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    # actions: read lets SignPath's action read this run's jobs and fetch the unsigned
+    # installer (ADR-pp6r); nothing here writes.
+    permissions:
+      contents: read
+      actions: read
+    env:
+      # A manual run of main with "Sign the Windows installer" (REQ-017 AC11, ADR-pp6r).
+      SIGN_INSTALLER: ${{ matrix.os == 'windows-latest' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign-installer }}
     defaults:
       run:
         working-directory: desktop
@@ -231,6 +244,73 @@ jobs:
 
       - name: Installers
         run: npx tauri build
+
+      # Signing (REQ-017 AC11, ADR-pp6r): the unsigned installer goes up as an artifact of
+      # this run, SignPath fetches it from there, signs it with the SignPath Foundation's
+      # certificate and hands it back; the signed file replaces the unsigned one, so the
+      # smoke test and the uploaded installers use it. The settings are repository variables
+      # and the token a secret (setup in docs/code-signing.md).
+      - name: Signing settings
+        if: env.SIGN_INSTALLER == 'true'
+        shell: pwsh
+        env:
+          ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        run: |
+          $missing = @()
+          if (-not $env:ORGANIZATION_ID) { $missing += 'variable SIGNPATH_ORGANIZATION_ID' }
+          if (-not $env:PROJECT_SLUG) { $missing += 'variable SIGNPATH_PROJECT_SLUG' }
+          if (-not $env:SIGNING_POLICY_SLUG) { $missing += 'variable SIGNPATH_SIGNING_POLICY_SLUG' }
+          if ($env:HAS_TOKEN -ne 'true') { $missing += 'secret SIGNPATH_API_TOKEN' }
+          if ($missing) { throw "Signing needs the repository's $($missing -join ', ') (docs/code-signing.md)." }
+
+      - name: Unsigned installer for SignPath
+        id: unsigned
+        if: env.SIGN_INSTALLER == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-Windows-unsigned
+          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the installer
+        if: env.SIGN_INSTALLER == 'true'
+        uses: SignPath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # A release-signing policy waits for an approver in SignPath.
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: desktop/signed
+
+      # The signed file replaces the unsigned one; it must carry an Authenticode signature,
+      # and a trusted one with a release-signing policy (SignPath's test certificate is not trusted).
+      - name: Check the signature
+        if: env.SIGN_INSTALLER == 'true'
+        shell: pwsh
+        env:
+          SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+        run: |
+          $unsigned = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
+          foreach ($file in $unsigned) {
+            $signed = Join-Path signed $file.Name
+            if (-not (Test-Path $signed)) { throw "SignPath returned no $($file.Name)." }
+            Move-Item -Force $signed $file.FullName
+            $signature = Get-AuthenticodeSignature $file.FullName
+            Write-Host "$($file.Name): $($signature.Status), $($signature.SignerCertificate.Subject)"
+            if ($signature.Status -eq 'NotSigned' -or -not $signature.SignerCertificate) { throw "$($file.Name) is not signed." }
+            if ($env:SIGNING_POLICY_SLUG -eq 'release-signing' -and $signature.Status -ne 'Valid') {
+              throw "$($file.Name): signature status $($signature.Status), expected Valid."
+            }
+          }
 
       # The installer is tried, not only built (REQ-017 AC1, AC3): silent per-user install,
       # the installed backend answers and stops, the app starts, the uninstaller removes it.

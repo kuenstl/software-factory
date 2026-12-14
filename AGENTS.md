@@ -35,7 +35,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Factory.Per
 | `src/Factory.Web` | JSON API (`Api/`, REQ-019), serves the built UI at `/` (`Hosting/WebUi.cs`, ADR-0028), no pages of its own; composition root (`Hosting/FactoryServiceCollectionExtensions.cs` and one partial file per part, ADR-0062). Writes need the `X-Factory-Request` header. |
 | `ui` | The factory's only UI (SvelteKit 3, TypeScript, REQ-020) over `/api`; styles and fonts in `src/styles`. Imports use `#lib/…`; text from tickets, PRs and diffs never through `{@html}`. |
 | `tests/Factory.Tests` | xUnit + Reqnroll (`Acceptance/Features/*.feature`). |
-| `desktop/` | The Tauri desktop app (REQ-017, ADR-0038): `src-tauri/` (Rust), the start page and the first-run wizard in `dist/` (`setup.html`, ADR-0054), `scripts/build-backend.mjs` (backend as sidecar). Installers for Windows (NSIS) and Ubuntu (.deb, AppImage). |
+| `desktop/` | The Tauri desktop app (REQ-017, ADR-0038): `src-tauri/` (Rust), the start page and the first-run wizard in `dist/` (`setup.html`, ADR-0054), `scripts/build-backend.mjs` (backend as sidecar). Installers for Windows (NSIS, signed through SignPath on a manual run of main: `signpath/`, `docs/code-signing.md`, ADR-pp6r) and Ubuntu (.deb, AppImage). |
 | `samples/demo-repo` | The repository agents change in demo mode; its Reqnroll step definitions for the hidden scenarios in `tests/Acme.Thermostat.Tests/Steps/` (ADR-0085, [setup for your repository](docs/reqnroll-scenarios.md)). |
 | `agent/` | The agent script the build-agent executor runs on TeamCity and GitHub Actions (`factory-ai-run.sh`). |
 | `teamcity/` | The TeamCity AI build configuration (Kotlin DSL); setup in `docs/teamcity.md`. |
