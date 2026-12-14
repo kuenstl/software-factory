@@ -165,6 +165,15 @@ try {
 } catch {
   Write-Host '--- app backend log ---'
   Get-Content (Join-Path $appState 'backend.log') -ErrorAction SilentlyContinue | Write-Host
+  Write-Host '--- app state ---'
+  Get-ChildItem $appState -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name }
+  Get-Content (Join-Path $appState 'desktop.json') -ErrorAction SilentlyContinue | Write-Host
+  Write-Host '--- WebView2 processes and their listening ports ---'
+  foreach ($process in Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'") {
+    Write-Host "$($process.ProcessId) (parent $($process.ParentProcessId)): $($process.CommandLine)"
+    Get-NetTCPConnection -State Listen -OwningProcess $process.ProcessId -ErrorAction SilentlyContinue |
+      ForEach-Object { Write-Host "  listens on $($_.LocalAddress):$($_.LocalPort)" }
+  }
   throw
 } finally {
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing
