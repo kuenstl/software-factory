@@ -96,3 +96,24 @@ test('Health_WhenOpened_ShouldShowConnectionsBudgetsAndConfiguration', async ({ 
   await expect(page.getByText('Premium requests')).toHaveCount(0);
   await expect(page.getByText('Not built yet')).toHaveCount(0);
 });
+
+test('ThemeSwitch_WhenDarkIsChosen_ShouldApplyItAndKeepItAfterAReload', async ({ page }) => {
+  // REQ-020 AC9: the choice applies at once and is applied again before the first paint.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const html = page.locator('html');
+  const themes = page.getByRole('group', { name: 'Theme' });
+  await expect(themes.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(html).not.toHaveAttribute('data-theme');
+
+  await themes.getByRole('button', { name: 'Dark' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(themes.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(themes.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+
+  await themes.getByRole('button', { name: 'System' }).click();
+  await expect(html).not.toHaveAttribute('data-theme');
+});

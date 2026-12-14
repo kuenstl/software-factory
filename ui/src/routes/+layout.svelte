@@ -9,6 +9,8 @@
   import { areaKey, follow, type LiveState } from '#lib/live.ts';
   import { isCurrent, pageHref, stagePage } from '#lib/routes.ts';
   import { desktopApp, desktopWindow, offersRealMode } from '#lib/desktop.ts';
+  import { browserStore } from '#lib/review-marks.ts';
+  import { applyTheme, loadTheme, saveTheme, themes, type Theme } from '#lib/theme.ts';
   import { onMount, type Snippet } from 'svelte';
   import type { LayoutData } from './$types';
 
@@ -24,6 +26,16 @@
   // opens, what changed before (while the page loaded, or while it was broken) is unknown, so
   // everything is read again.
   let live = $state<LiveState>('connecting');
+
+  // The colour theme (REQ-020 AC9): System, Light or Dark, kept in the browser. app.html already
+  // applied the saved one before the first paint; this only shows it and changes it.
+  let theme = $state<Theme>('system');
+  onMount(() => (theme = loadTheme(browserStore())));
+  function chooseTheme(next: Theme) {
+    theme = next;
+    saveTheme(browserStore(), next);
+    applyTheme(document.documentElement, next);
+  }
 
   // On a phone the navigation is one scrolling row (DESIGN.md Layout): keep the current page's link in view.
   let nav = $state<HTMLElement>();
@@ -85,6 +97,11 @@
           {/if}
         </div>
       {/if}
+      <div class="theme-switch" role="group" aria-label="Theme" id="theme-switch">
+        {#each themes as option (option.value)}
+          <button type="button" aria-pressed={theme === option.value} onclick={() => chooseTheme(option.value)}>{option.label}</button>
+        {/each}
+      </div>
       {#if data.me}
         <p class="presence">
           <span class="user" title="Signed in as {data.me.user}"><span class="sr-only">Signed in as </span><strong>{data.me.user}</strong></span>
