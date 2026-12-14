@@ -53,7 +53,13 @@
       list = null;
       paragraph = null;
     };
-    const text = String(markdown ?? '').replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n?/g, '\n');
+    // Comments are dropped until none is left, so that removing one cannot join a new one. The
+    // text never becomes HTML either way.
+    let text = String(markdown ?? '').replace(/\r\n?/g, '\n');
+    for (let before = ''; before !== text; ) {
+      before = text;
+      text = text.replace(/<!--[\s\S]*?-->/g, '');
+    }
     for (const raw of text.split('\n')) {
       const line = raw.trim();
       const heading = /^(#{1,6})\s+(.*)$/.exec(line);

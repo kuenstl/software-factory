@@ -68,3 +68,7 @@ test('readReleaseNotes_WhenAUrlEndsASentence_ShouldLeaveThePunctuationOut', () =
     { paragraph: [{ text: 'See ' }, { link: 'https://example.com/a', href: 'https://example.com/a' }, { text: '.' }] },
   ]);
 });
+
+test('readReleaseNotes_WhenRemovingACommentJoinsAnother_ShouldDropThatToo', () => {
+  assert.deepEqual(read('<!<!-- x -->-- hidden -->Shown'), [{ paragraph: [{ text: 'Shown' }] }]);
+});
