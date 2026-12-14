@@ -47,11 +47,13 @@ public sealed class AgentDetection
 
   /// <param name="copilotPath">A path the person chose, or <c>null</c> to search the PATH.</param>
   /// <param name="claudePath">A path the person chose, or <c>null</c> to search the PATH.</param>
-  public IReadOnlyList<AgentTool> Detect(string? copilotPath = null, string? claudePath = null) =>
-  [
-    Copilot(copilotPath),
-    Claude(claudePath),
-  ];
+  /// <remarks>The tools are asked side by side: each may take seconds to answer (REQ-017 AC5.3).</remarks>
+  public IReadOnlyList<AgentTool> Detect(string? copilotPath = null, string? claudePath = null)
+  {
+    var copilot = Task.Run(() => Copilot(copilotPath));
+    var claude = Task.Run(() => Claude(claudePath));
+    return [copilot.GetAwaiter().GetResult(), claude.GetAwaiter().GetResult()];
+  }
 
   private AgentTool Copilot(string? configured)
   {
@@ -69,7 +71,9 @@ public sealed class AgentDetection
       return new AgentTool(RealModeReadiness.ClaudeExecutor, "Claude CLI", false, "", "", null);
     }
 
-    return new AgentTool(RealModeReadiness.ClaudeExecutor, "Claude CLI", true, path, FirstLine(_run(path, ["--version"])), SignedIn(_run(path, ["auth", "status"])));
+    var version = Task.Run(() => _run(path, ["--version"]));
+    var signedIn = SignedIn(_run(path, ["auth", "status"]));
+    return new AgentTool(RealModeReadiness.ClaudeExecutor, "Claude CLI", true, path, FirstLine(version.GetAwaiter().GetResult()), signedIn);
   }
 
   private string? Locate(string command, string? configured) =>

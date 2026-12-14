@@ -20,6 +20,7 @@ public sealed class FirstRunSetupSteps : IDisposable
   private readonly TempDirectory _state = new();
   private SetupReport? _report;
   private (int Exit, string Output, string Error) _save;
+  private int _agentToolsStarted;
   private WebApplicationFactory<Program>? _app;
   private RepositoryLookupResult? _lookup;
   private string? _gitFinds;
@@ -118,9 +119,19 @@ public sealed class FirstRunSetupSteps : IDisposable
   [Given("the Claude CLI is installed but not signed in")]
   public void GivenTheClaudeCliIsNotSignedIn() => _machine.Detection = FakeAgents(claudeSignedIn: false);
 
-  private static AgentDetection FakeAgents(bool claudeSignedIn) => new(
+  private AgentDetection FakeAgents(bool claudeSignedIn) => new(
     command => "/tools/" + command,
-    (_, args) => args is ["auth", "status"] ? $$"""{ "loggedIn": {{claudeSignedIn.ToString().ToLowerInvariant()}} }""" : "1.2.3\nmore");
+    (_, args) =>
+    {
+      Interlocked.Increment(ref _agentToolsStarted);
+      return args is ["auth", "status"] ? $$"""{ "loggedIn": {{claudeSignedIn.ToString().ToLowerInvariant()}} }""" : "1.2.3\nmore";
+    });
+
+  [When("the setup is checked without the agents")]
+  public async Task WhenTheSetupIsCheckedWithoutTheAgents() => _report = await _machine.CheckAsync(SetupCommand.WithoutAgents);
+
+  [Then("no agent tool was started")]
+  public void ThenNoAgentToolWasStarted() => Assert.Equal(0, _agentToolsStarted);
 
   [When("the setup is checked")]
   public async Task WhenTheSetupIsChecked() => _report = await _machine.CheckAsync();

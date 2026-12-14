@@ -32,14 +32,19 @@ function problem(text) {
   $('problem').hidden = !text;
 }
 
-async function busy(button, work) {
+// Runs `work` with `button` disabled. The backend's commands can take seconds (each starts the
+// backend executable), so a `waiting` text tells the person what is going on meanwhile.
+async function busy(button, work, waiting) {
+  const label = button.textContent;
   button.disabled = true;
+  if (waiting) button.textContent = waiting;
   try {
     await work();
   } catch (e) {
     problem(String(e));
   } finally {
     button.disabled = false;
+    button.textContent = label;
     if (button === $('repo-next')) checkRepository();
   }
 }
@@ -52,6 +57,8 @@ const sourceControl = () => report.settings.sourceControl ?? 'Bitbucket';
 // Repository (step 1) ----------------------------------------------------------------------------
 
 async function loadState() {
+  $('git-status').hidden = false;
+  $('git-status').textContent = 'Looking for git and the agents on this machine…';
   const state = await invoke('setup_state');
   report = state.report;
   $('git-status').hidden = !!state.git;
@@ -322,7 +329,7 @@ function tokenEntry(secret) {
       input.value = '';
       report = await invoke('store_secret', { name: secret.name, value });
       renderStart();
-    });
+    }, 'Storing…');
   });
   return entry;
 }
@@ -367,7 +374,7 @@ function renderCheck() {
 for (const back of document.querySelectorAll('[data-back]')) back.addEventListener('click', () => show(back.dataset.back));
 for (const id of ['useJira', 'useTeamCity']) $(id).addEventListener('change', showSystemFields);
 
-$('git-again').addEventListener('click', (e) => busy(e.currentTarget, loadState));
+$('git-again').addEventListener('click', (e) => busy(e.currentTarget, loadState, 'Checking…'));
 $('repositoryUrl').addEventListener('input', checkRepository);
 $('repositoryUrl').addEventListener('blur', () => {
   repoTouched = true;
@@ -382,19 +389,22 @@ $('repo-next').addEventListener('click', (e) =>
   busy(e.currentTarget, async () => {
     if (!checkRepository()) return;
     // The mode stays as it is until "Start in real mode", so a wizard left half-way changes nothing.
-    report = await invoke('save_settings', { settings: { repositoryUrl: $('repositoryUrl').value.trim() } });
+    // The agents were looked for when the wizard opened; looking again here only made Continue slow.
+    const agents = report.agents;
+    report = await invoke('save_settings', { settings: { repositoryUrl: $('repositoryUrl').value.trim() }, agents: false });
+    report.agents = agents;
     show('step-agent');
-  }));
+  }, 'Saving…'));
 $('agents-again').addEventListener('click', (e) =>
   busy(e.currentTarget, async () => {
     report = (await invoke('setup_state')).report;
     renderAgents();
-  }));
+  }, 'Looking…'));
 $('agent-next').addEventListener('click', (e) =>
   busy(e.currentTarget, async () => {
     report = await invoke('save_settings', { settings: { ...agentSettings(), ...systemSettings() } });
     show('step-start');
-  }));
+  }, 'Checking…'));
 $('start-real').addEventListener('click', (e) => finish(e.currentTarget, 'Production'));
 $('start-demo').addEventListener('click', (e) => finish(e.currentTarget, 'Demo'));
 $('start-demo-first').addEventListener('click', (e) => finish(e.currentTarget, 'Demo'));
@@ -408,4 +418,4 @@ function finish(button, mode) {
 }
 
 show('step-repo');
-busy($('git-again'), loadState);
+busy($('git-again'), loadState, 'Checking…');

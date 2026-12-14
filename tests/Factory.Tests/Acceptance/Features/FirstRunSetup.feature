@@ -194,6 +194,16 @@ Feature: First-run setup
       | executor      | a Claude CLI login (run `claude auth login`)              |
       | tokens        |                                                           |
 
+  Scenario: Continuing from the repository does not look for the agents again
+    Given a desktop backend's data folder where nothing is set up
+    And the Copilot CLI and a signed-in Claude CLI are installed
+    When the wizard saves these settings:
+      | setting       | value                                         |
+      | repositoryUrl | https://github.com/kuenstl/software-factory   |
+    And the setup is checked without the agents
+    Then the check shows the repository address "https://github.com/kuenstl/software-factory"
+    And no agent tool was started
+
   Scenario: The wizard says a repository is found only when git finds it there
     Given git finds a repository at "https://github.com/kuenstl/software-factory.git"
     When the wizard looks up "https://github.com/kuenstl/software-factory"

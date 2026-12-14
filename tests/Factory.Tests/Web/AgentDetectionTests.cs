@@ -35,6 +35,21 @@ public sealed class AgentDetectionTests
   }
 
   [Fact]
+  public void Detect_WhenBothAreInstalled_ShouldAskTheToolsSideBySide()
+  {
+    // Each of the three questions waits until the other two have been asked too: one after the other,
+    // the first would wait in vain and answer nothing.
+    using var allAsked = new Barrier(3);
+    var detection = With(c => "/bin/" + c, (_, args) =>
+      !allAsked.SignalAndWait(TimeSpan.FromSeconds(30)) ? null
+        : args is ["auth", "status"] ? """{ "loggedIn": true }""" : "1.0");
+
+    var tools = detection.Detect();
+
+    Assert.Equal([("1.0", (bool?)null), ("1.0", true)], tools.Select(t => (t.Version, t.SignedIn)));
+  }
+
+  [Fact]
   public void Detect_WhenNothingIsInstalled_ShouldReportBothAsNotFound()
   {
     var tools = With(_ => null, (_, _) => null).Detect();

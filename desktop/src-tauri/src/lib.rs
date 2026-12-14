@@ -277,12 +277,17 @@ async fn setup_state(app: AppHandle, window: tauri::WebviewWindow) -> Result<Val
     Ok(json!({ "git": setup::git_version(), "report": report }))
 }
 
-/// Saves the wizard's settings (`setup save`) and answers the new check.
+/// Saves the wizard's settings (`setup save`) and answers the new check; with `agents` false it
+/// does not look for the agents' command-line tools again (REQ-017 AC5.2).
 #[tauri::command]
-async fn save_settings(app: AppHandle, window: tauri::WebviewWindow, settings: Value) -> Result<Value, String> {
+async fn save_settings(app: AppHandle, window: tauri::WebviewWindow, settings: Value, agents: Option<bool>) -> Result<Value, String> {
     let layout = wizard_layout(&app, &window)?;
     setup::save(&layout, &settings)?;
-    setup::check(&layout)
+    if agents.unwrap_or(true) {
+        setup::check(&layout)
+    } else {
+        setup::check_without_agents(&layout)
+    }
 }
 
 /// Whether git finds a repository at the address (`setup reach`, REQ-017 AC5.2, ADR-nqp9).
