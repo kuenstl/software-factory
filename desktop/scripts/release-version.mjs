@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-// The version a release tag gives the installers (REQ-017 AC11, ADR-w4gg).
+// The configuration a release tag gives the installers (REQ-017 AC11, AC13; ADR-w4gg, ADR-42kt).
 //
-//   node scripts/release-version.mjs v1.2.3 [file]
+//   TAURI_UPDATER_PUBKEY=<public key> GITHUB_REPOSITORY=owner/repo \
+//     node scripts/release-version.mjs v1.2.3 [file]
 //
-// Prints the version (`1.2.3`) and, with a file, writes `{"version":"1.2.3"}` to it, the
-// configuration `tauri build --config <file>` merges over tauri.conf.json, so the installers
-// carry the tag's version. A tag that is not `v` and three numbers fails.
+// Prints the version (`1.2.3`) and, with a file, writes the configuration `tauri build --config
+// <file>` merges over tauri.conf.json: the tag's version, and the updater's settings, so that the
+// release signs its installers (`createUpdaterArtifacts`) and the installed app asks the
+// repository's latest release for updates with that public key. A tag that is not `v` and three
+// numbers fails; so does a release without the public key or the repository, as its apps could
+// never update.
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,10 +23,50 @@ export function releaseVersion(tag) {
   return `${match[1]}.${match[2]}.${match[3]}`;
 }
 
+/** Where the installed app asks for updates: the manifest of the repository's latest release. */
+export function updateEndpoint(repository) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(String(repository ?? ''))) {
+    throw new Error(`"${repository}" is not a GitHub repository (owner/name); set GITHUB_REPOSITORY`);
+  }
+  return `https://github.com/${repository}/releases/latest/download/latest.json`;
+}
+
+/**
+ * The configuration of a release build: its version, signed installers, and the updater with its
+ * public key and endpoint. Windows installs an update with a progress window only ("passive").
+ */
+export function releaseConfig(tag, { pubkey, repository } = {}) {
+  const version = releaseVersion(tag);
+  const key = String(pubkey ?? '').trim();
+  if (!key) {
+    throw new Error(
+      'No updater public key: set the repository variable TAURI_UPDATER_PUBKEY and the secret ' +
+        'TAURI_SIGNING_PRIVATE_KEY (docs/desktop-and-server.md, "Updates")',
+    );
+  }
+  return {
+    version,
+    bundle: { createUpdaterArtifacts: true },
+    plugins: {
+      updater: {
+        pubkey: key,
+        endpoints: [updateEndpoint(repository)],
+        windows: { installMode: 'passive' },
+      },
+    },
+  };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const version = releaseVersion(process.argv[2]);
-    if (process.argv[3]) writeFileSync(process.argv[3], `${JSON.stringify({ version })}\n`);
+    if (process.argv[3]) {
+      const config = releaseConfig(process.argv[2], {
+        pubkey: process.env.TAURI_UPDATER_PUBKEY,
+        repository: process.env.GITHUB_REPOSITORY,
+      });
+      writeFileSync(process.argv[3], `${JSON.stringify(config, null, 2)}\n`);
+    }
     console.log(version);
   } catch (error) {
     console.error(error.message);

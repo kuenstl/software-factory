@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Update Software Factory</title>
+    <style>
+      /* A new version of the app (REQ-017 AC13, ADR-42kt). DESIGN.md: canvas, surface, hairline,
+         ink, slate, Künstl green, green wash; 8px controls, 12px panels. */
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body { margin: 0; background: #fbfcfb; color: #121a16; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+        user-select: none; -webkit-user-select: none; cursor: default; }
+      main { display: flex; flex-direction: column; height: 100%; padding: 1.25rem 1.25rem 1rem; }
+      h1 { margin: 0 0 0.25rem; font-size: 1.125rem; font-weight: 600; color: #1f4d3a; }
+      .lead { margin: 0 0 0.75rem; color: #5a6560; font-size: 14px; }
+      .notes { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0.75rem 0.875rem; background: #fff;
+        border: 1px solid #e1e6e3; border-radius: 12px; font-size: 13px; user-select: text; -webkit-user-select: text; }
+      .notes > :first-child { margin-top: 0; }
+      .notes > :last-child { margin-bottom: 0; }
+      .notes h2, .notes h3, .notes h4 { margin: 0.75rem 0 0.25rem; font-size: 13px; font-weight: 600; color: #121a16; }
+      .notes h2 { font-size: 14px; }
+      .notes p { margin: 0.5rem 0; }
+      .notes ul { margin: 0.25rem 0 0.5rem; padding-left: 1.125rem; }
+      .notes li { margin: 0.125rem 0; }
+      .notes code { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; background: #f1f4f2; padding: 0 0.25rem; border-radius: 4px; }
+      .notes a { color: #2f7a58; text-decoration: underline; text-underline-offset: 2px; }
+      .notes .none { color: #5a6560; }
+      .cost { margin: 0.75rem 0 0; font-size: 13px; color: #5a6560; }
+      .problem-text { margin: 0; font-size: 13px; color: #b42318; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+      .bar { height: 8px; margin: 0.5rem 0 0; background: #e6f0ea; border-radius: 4px; overflow: hidden; }
+      .bar span { display: block; height: 100%; width: 0; background: #2f7a58; transition: width 0.2s; }
+      .bar.unknown span { width: 30%; animation: slide 1.2s ease-in-out infinite; }
+      @keyframes slide { from { margin-left: -30%; } to { margin-left: 100%; } }
+      footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: auto; padding-top: 1rem; }
+      .status { font-size: 13px; color: #5a6560; }
+      .status.problem { color: #b42318; }
+      .actions { display: flex; gap: 0.5rem; margin-left: auto; }
+      button { font: inherit; cursor: pointer; white-space: nowrap; padding: 0.5rem 0.875rem; border-radius: 8px; font-size: 14px; font-weight: 500;
+        border: 1px solid #c8d0cc; background: #fff; color: #121a16; }
+      button:hover { background: #f6f8f7; }
+      button:focus-visible { outline: 2px solid #2f7a58; outline-offset: 2px; }
+      button.primary { background: #1f4d3a; border-color: #1f4d3a; color: #fff; }
+      button.primary:hover { background: #24573f; }
+      button:disabled { opacity: 0.5; cursor: wait; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="title">Looking for a new version…</h1>
+      <p class="lead" id="lead"></p>
+      <p class="problem-text" id="problem" hidden></p>
+      <div class="notes" id="notes" hidden></div>
+      <p class="cost" id="cost" hidden></p>
+      <div class="bar" id="bar" hidden><span></span></div>
+      <footer>
+        <span class="status" id="status" role="status"></span>
+        <div class="actions">
+          <button type="button" id="later">Later</button>
+          <button type="button" class="primary" id="install" hidden>Update and restart</button>
+          <button type="button" class="primary" id="again" hidden>Try again</button>
+        </div>
+      </footer>
+    </main>
+    <script src="release-notes.js"></script>
+    <script>
+      // The app answers `update_state` with { state: available | latest | problem, current,
+      // version, notes, problem, localBackend } and installs with `install_update`; while it
+      // downloads it calls window.updateProgress(percent | null | "installing") (update.rs).
+      const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
+      const $ = (id) => document.getElementById(id);
+      const show = (id, visible) => ($(id).hidden = !visible);
+
+      let last = null;
+
+      function render(s) {
+        last = s;
+        show('notes', false);
+        show('problem', false);
+        show('cost', false);
+        show('install', false);
+        show('again', false);
+        $('later').textContent = 'Later';
+        $('status').textContent = '';
+        $('status').className = 'status';
+        if (s.state === 'available') {
+          $('title').textContent = `Software Factory ${s.version} is out`;
+          $('lead').textContent = `You have ${s.current}. The update is checked against the factory's signature before it is installed.`;
+          // Markdown as elements, never as HTML (release-notes.js).
+          $('notes').replaceChildren(window.releaseNotesElements(s.notes || '', document));
+          if (!s.notes) {
+            const none = document.createElement('p');
+            none.className = 'none';
+            none.textContent = 'No release notes.';
+            $('notes').appendChild(none);
+          }
+          show('notes', true);
+          $('cost').textContent = s.localBackend
+            ? 'Updating stops the backend for a moment; a run that is going on stops with it. The factory opens again when it is done.'
+            : 'The app restarts when it is done. The team server is not touched.';
+          show('cost', true);
+          show('install', true);
+          $('install').focus();
+        } else if (s.state === 'latest') {
+          $('title').textContent = 'Software Factory is up to date';
+          $('lead').textContent = `You have ${s.current}, the newest version.`;
+          $('later').textContent = 'Close';
+        } else {
+          $('title').textContent = 'No answer about updates';
+          $('lead').textContent = `You have ${s.current}. The releases could not be asked; the app tries again later by itself.`;
+          $('problem').textContent = s.problem || '';
+          show('problem', Boolean(s.problem));
+          show('again', true);
+          $('later').textContent = 'Close';
+        }
+      }
+
+      async function look() {
+        $('title').textContent = 'Looking for a new version…';
+        $('lead').textContent = '';
+        show('again', false);
+        try {
+          render(await invoke('update_state'));
+        } catch (e) {
+          render({ state: 'problem', current: '', problem: String(e) });
+        }
+      }
+
+      window.updateProgress = (value) => {
+        const bar = $('bar');
+        show('bar', true);
+        bar.classList.toggle('unknown', typeof value !== 'number');
+        bar.firstElementChild.style.width = typeof value === 'number' ? `${value}%` : '';
+        $('status').textContent = value === 'installing' ? 'Installing…' : typeof value === 'number' ? `Downloading… ${value}%` : 'Downloading…';
+      };
+
+      $('install').addEventListener('click', async () => {
+        document.querySelectorAll('button').forEach((b) => (b.disabled = true));
+        $('status').className = 'status';
+        $('status').textContent = last && last.localBackend ? 'Stopping the backend…' : 'Downloading…';
+        try {
+          await invoke('install_update');
+        } catch (e) {
+          document.querySelectorAll('button').forEach((b) => (b.disabled = false));
+          show('bar', false);
+          $('status').className = 'status problem';
+          $('status').textContent = String(e);
+        }
+      });
+      $('again').addEventListener('click', look);
+      $('later').addEventListener('click', () => invoke('close_update'));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !$('later').disabled) invoke('close_update');
+      });
+      look();
+    </script>
+  </body>
+</html>
