@@ -24,11 +24,14 @@ As a reviewer or auditor of a factory pull request, I want to download one seale
 3. A file the run did not produce (no trajectory, no pull request, verification that did not run) is left out and listed in `manifest.json` as missing, with the reason; the bundle is still written.
 4. The evidence bundle never contains a token or secret: before it is stored, every file is checked with the secret leak check (QUAL-005, ADR-0018). A bundle that fails the check is not stored; the run shows why, and the failure is audited (`evidence.refused`).
 5. The evidence bundle never contains the text of a hidden acceptance scenario that the run page does not already show: only scenario names, counts and failure messages as REQ-013 shows them.
-6. The run page (REQ-006) shows the evidence bundle's SHA-256 and a "Download evidence" action. The download needs a signed-in user (QUAL-010, REQ-019), is served as `application/zip` with `Cache-Control: no-store`, and every download is audited (`evidence.download`, target `run <id>`).
-7. The factory checks a stored evidence bundle on request: the zip against its recorded SHA-256, and every file against `manifest.json`. The run page shows "Intact" or the files that do not match. The API gives the same result (REQ-019).
+6. The run page (REQ-006) has an "Evidence" section after "Checks" (after "How it stopped" when the run has no checks), in a panel like the page's other sections (DESIGN.md). It shows the evidence bundle's full SHA-256 in mono, selectable as one line, the time it was written, its size, and a "Download evidence" button (a default button, not the primary one). The download needs a signed-in user (QUAL-010, REQ-019), is served as `application/zip` named `run-<id>-evidence.zip` with `Cache-Control: no-store`, and every download is audited (`evidence.download`, target `run <id>`). Files listed as missing in the manifest (AC3) are named under the hash with their reason, as plain text.
+7. The factory checks a stored evidence bundle when the run page opens and when the person presses "Check again": the zip against its recorded SHA-256, and every file against `manifest.json`. The section shows the result beside the hash: "Intact" with the check's time, or, in Problem Red, "Changed after it was written" and the files that do not match. A check never changes the bundle; a failed check is audited (`evidence.mismatch`, target `run <id>`). The API gives the same result (REQ-019).
 8. The pull request description (REQ-005 AC6) ends with the evidence bundle's SHA-256, so a copy of the bundle can be checked against what was published, without access to the factory.
 9. The evidence bundle is stored under `<DataDirectory>/evidence/` with the same file permissions as trajectories (QUAL-010), and lives as long as the run's context bundle.
 10. In demo mode every finished run has an evidence bundle built from the fakes and the FakeExecutor's canned results, so the download and the check work without customer systems (QUAL-003).
+11. When a run has no evidence bundle, the "Evidence" section says why instead of the hash and the button: "Written when the run ends." while it runs; "This run ended before evidence bundles existed." for a run that ended before this requirement was implemented; and the refusal of AC4 ("Not stored: …", in Problem Red) when the secret leak check refused it.
+12. The review board (REQ-026) shows the first 12 characters of each run's evidence SHA-256 in mono next to the run it names ("run 7", "fix run 9"), linking to that run's "Evidence" section (`/implementation/<id>#evidence`). The review board does not run the check of AC7.
+13. The "Evidence" section is never wider than its panel: at 1366 × 900 the page does not scroll sideways; the hash and long file names wrap (as REQ-009 AC3). A Playwright test in `ui/e2e/` covers the section in demo mode: the hash, the download, "Intact" and a run without a bundle.
 
 ### Business rules
 
@@ -43,6 +46,8 @@ As a reviewer or auditor of a factory pull request, I want to download one seale
 - Starting an executor on a replayed bundle (REQ-011 out of scope).
 - Evidence bundles for refinements, triage or retrospective runs that change no code (REQ-028, REQ-029), until the code-changing runs have them.
 - Exporting the evidence of many runs at once.
+- Showing the evidence bundle on the Needs-you overview (REQ-016) or the metrics page (REQ-035); only a failed check of AC7 might later become a Needs-you item.
+- Browsing the bundle's files inside the UI; the run page already shows the patch, report, tests and trajectory.
 
 ### Open questions
 
