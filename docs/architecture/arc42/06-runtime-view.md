@@ -53,7 +53,7 @@ tools, drops the token, runs the tests and returns the patch as artifacts.
 2. `RefinementService.CheckScenariosAsync` begins a check in `ScenarioCheckRuns` (waiting; a second check of the same draft is refused), takes the one-check-at-a-time turn, refreshes the mirror and lets the step writer write the missing steps (step 1 of 2), then runs the hidden scenarios on the commit (step 2 of 2). Each step announces `refinements`; every API answer with a refinement carries the check in progress and the last failure (an endpoint filter in `RefinementEndpoints`).
 3. `POST /api/refinements/{id}/scenario-check/cancel`, sending the draft back, starting over and discarding cancel the check's token; nothing is stored. A failure is kept for the draft until the next check.
 4. In real mode `AutomaticScenarioChecks` follows the change feed: once `refinements` has been quiet for `Factory:Scenarios:AutoCheckQuietSeconds`, it starts a check, as `factory`, of every draft with hidden scenarios and no current check, once per version of its hidden scenarios, and cancels a running check of older ones.
-5. With `Factory:Scenarios:Hidden=false` (REQ-038 AC10, ADR-xj9m) none of this runs: drafts have no hidden scenarios, the check is refused, `AutomaticScenarioChecks` stays idle, and the night runner verifies with an empty suite and pushes no acceptance commit.
+5. With `Factory:Scenarios:Hidden=false`, the default (REQ-038 AC10, ADR-xj9m), none of this runs: drafts have no hidden scenarios, the check is refused, `AutomaticScenarioChecks` stays idle, and the night runner verifies with an empty suite and pushes no acceptance commit.
 
 ## Startup
 

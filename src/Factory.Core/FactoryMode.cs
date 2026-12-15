@@ -231,11 +231,11 @@ public sealed class ScenarioOptions
   public string FactoryProject { get; set; } = "tests/Acceptance";
 
   /// <summary>
-  /// Whether drafts keep examples back as hidden scenarios (REQ-038 AC10, ADR-xj9m); on by default. Off: every
+  /// Whether drafts keep examples back as hidden scenarios (REQ-038 AC10, ADR-xj9m); off by default. Off: every
   /// example is visible, no check against today's code and no step definitions are written, runs are graded by
   /// their tests alone, and a run's pull request gets no commit of feature files.
   /// </summary>
-  public bool Hidden { get; set; } = true;
+  public bool Hidden { get; set; }
 
   /// <summary>
   /// Whether the factory checks a draft against today's code on its own (REQ-002 AC35, ADR-mj3n).

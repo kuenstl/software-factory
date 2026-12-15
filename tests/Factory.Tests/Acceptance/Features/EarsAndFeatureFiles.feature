@@ -40,6 +40,14 @@ Feature: EARS rules and separate feature files
     And the scheduler ticks
     Then the run's bundle holds 2 feature files in features/ and no hidden scenario
 
+  # AC10, ADR-xj9m: hidden scenarios are off unless Factory:Scenarios:Hidden=true.
+  Scenario: Without the setting, hidden scenarios are off
+    Given the factory runs in demo mode without a hidden-scenario setting
+    When I start refining ACME-101
+    And I accept every proposal until the draft is ready
+    Then there is no hidden feature file
+    And hiding example 1 of rule 1 is refused because "Hidden scenarios are turned off on this factory (Factory:Scenarios:Hidden)."
+
   # AC10, ADR-xj9m: Factory:Scenarios:Hidden=false, for a workshop that wants no hidden scenarios and no generated step code.
   Scenario: With hidden scenarios turned off, every example is visible
     Given the factory runs in demo mode with hidden scenarios turned off
