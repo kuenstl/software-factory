@@ -106,7 +106,8 @@ public sealed partial class RefinementService(
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     return await db.Refinements.AsNoTracking()
-      .Where(r => r.NewFeature && r.State != RefinementState.Approved)
+      // A withdrawn approval left the feature an issue: it is refined as that ticket (ADR-r836).
+      .Where(r => r.NewFeature && r.State != RefinementState.Approved && r.WithdrawnAt == null)
       .OrderBy(r => r.Id)
       .ToListAsync(ct);
   }
@@ -440,7 +441,7 @@ public sealed partial class RefinementService(
       throw new RefinementRefusedException("Only a draft's open questions can be answered.");
     }
 
-    if (WroteToTracker(refinement))
+    if (ApprovalUnfinished(refinement))
     {
       throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
     }
@@ -489,7 +490,7 @@ public sealed partial class RefinementService(
       throw new RefinementRefusedException("Only a draft can be sent back.");
     }
 
-    if (WroteToTracker(refinement))
+    if (ApprovalUnfinished(refinement))
     {
       throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
     }
@@ -821,9 +822,15 @@ public sealed partial class RefinementService(
       throw new RefinementRefusedException("An approved refinement is read-only; it cannot be discarded.");
     }
 
-    if (WroteToTracker(refinement))
+    if (ApprovalUnfinished(refinement))
     {
       throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
+    }
+
+    // ADR-r836: the spec comment or the new feature's issue of a withdrawn approval is in the tracker.
+    if (refinement.WithdrawnAt is not null)
+    {
+      throw new RefinementRefusedException("An approval of this refinement already wrote to the tracker; it cannot be discarded. Send it back or start over instead.");
     }
 
     db.Refinements.Remove(refinement);
@@ -854,11 +861,25 @@ public sealed partial class RefinementService(
         throw new RefinementRefusedException("Only a new feature has a name to edit; a ticket's summary is changed in the issue tracker.");
       }
 
+      // ADR-r836: after a withdrawn approval the issue exists; its summary is changed in the tracker.
+      if (refinement.TicketKey.Length > 0 && FeatureName.Clean(name) != refinement.FeatureSummary)
+      {
+        throw new RefinementRefusedException($"{refinement.TicketKey} already exists; change its summary in the issue tracker.");
+      }
+
       refinement.FeatureSummary = FeatureName.Clean(name)
         ?? throw new RefinementRefusedException($"Give the feature a one-line name of at most {FeatureName.MaxLength} characters.");
     }
 
-    if (issueType is not null)
+    if (issueType is not null && refinement.NewFeature && refinement.TicketKey.Length > 0)
+    {
+      // ADR-r836: after a withdrawn approval the issue exists; its type is changed in the tracker.
+      if (issueType != refinement.FeatureIssueType)
+      {
+        throw new RefinementRefusedException($"{refinement.TicketKey} already exists; change its issue type in the issue tracker.");
+      }
+    }
+    else if (issueType is not null)
     {
       refinement.FeatureIssueType = FeatureIssueType(refinement, issueType);
     }
@@ -914,7 +935,7 @@ public sealed partial class RefinementService(
       throw new RefinementRefusedException("Only a draft can be edited.");
     }
 
-    if (refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0))
+    if (ApprovalUnfinished(refinement))
     {
       throw new RefinementRefusedException("An approval already wrote to Jira; approve again to finish it.");
     }
@@ -989,6 +1010,61 @@ public sealed partial class RefinementService(
     }
 
     return refinement;
+  }
+
+  /// <summary>
+  /// Withdraws a spec's approval, so it is a draft again (REQ-002 AC36, ADR-r836): it can be sent back to the chat,
+  /// started over, have an open question answered or be approved again. Refused while the ticket's plan is approved or a
+  /// run of the ticket waits or runs, and for a refinement approved with sub-tasks (before ADR-d6mj). Nothing is written
+  /// to the tracker: the spec comment and a new feature's issue stay, and approving again writes a new comment.
+  /// </summary>
+  public async Task<Refinement> UnapproveAsync(int id, string user, CancellationToken ct = default)
+  {
+    // Not while an approval of the same refinement writes.
+    await _approving.WaitAsync(ct);
+    try
+    {
+      await using var db = await contexts.CreateDbContextAsync(ct);
+      var refinement = await RequireAsync(db, id, ct);
+      if (refinement.State != RefinementState.Approved)
+      {
+        throw new RefinementRefusedException("The spec is not approved; there is no approval to withdraw.");
+      }
+
+      if (refinement.SubTasks.Any(t => t.JiraKey is not null))
+      {
+        throw new RefinementRefusedException("The spec was approved with its sub-tasks; refine the ticket again instead.");
+      }
+
+      if (await db.Plans.AnyAsync(p => p.RefinementId == id && p.State == PlanState.Approved, ct))
+      {
+        throw new RefinementRefusedException("The plan of the spec is approved; withdraw the plan's approval first.");
+      }
+
+      var run = await db.Runs.AsNoTracking()
+        .Where(r => r.TicketKey == refinement.TicketKey && (r.Status == RunStatus.Planned || r.Status == RunStatus.Running))
+        .Select(r => (int?)r.Id)
+        .FirstOrDefaultAsync(ct);
+      if (run is not null)
+      {
+        throw new RefinementRefusedException($"Run {run} of {refinement.TicketKey} has not ended; withdraw the approval once it has.");
+      }
+
+      refinement.State = RefinementState.Drafted;
+      refinement.ApprovedBy = null;
+      refinement.ApprovedAt = null;
+      // Approving again writes a new comment, which says that it replaces this one.
+      refinement.SpecCommentId = null;
+      refinement.WithdrawnBy = user;
+      refinement.WithdrawnAt = time.GetUtcNow();
+      await db.SaveChangesAsync(ct);
+      await audit.RecordAsync(user, "refinement.unapprove", Subject(refinement), $"refinement {refinement.Id}", ct);
+      return refinement;
+    }
+    finally
+    {
+      _approving.Release();
+    }
   }
 
   // REQ-jby9 AC4: one of the tracker's types, as the tracker spells it; empty for its default.
@@ -1190,9 +1266,14 @@ public sealed partial class RefinementService(
   private static async Task<Ticket> TicketOfAsync(FactoryDbContext db, Refinement refinement, CancellationToken ct) =>
     refinement.NewFeature && refinement.TicketKey.Length == 0 ? TicketOf(refinement) : await RequireTicketAsync(db, refinement.TicketKey, ct);
 
-  /// <summary>Whether an approval already wrote to the tracker: the spec comment, a sub-task or a new feature's issue.</summary>
-  private static bool WroteToTracker(Refinement refinement) =>
-    refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null) || (refinement.NewFeature && refinement.TicketKey.Length > 0);
+  /// <summary>
+  /// Whether an approval of the draft stopped half-way: it wrote the spec comment, a sub-task or a new feature's issue,
+  /// and the draft cannot be edited until approving again finishes it. A new feature's issue left by a withdrawn
+  /// approval (REQ-002 AC36, ADR-r836) does not count: approving again creates no second one.
+  /// </summary>
+  private static bool ApprovalUnfinished(Refinement refinement) =>
+    refinement.SpecCommentId is not null || refinement.SubTasks.Any(t => t.JiraKey is not null)
+    || (refinement.NewFeature && refinement.TicketKey.Length > 0 && refinement.WithdrawnAt is null);
 
   /// <summary>What the audit log names: the ticket key, or the new feature.</summary>
   private static string Subject(Refinement refinement) =>

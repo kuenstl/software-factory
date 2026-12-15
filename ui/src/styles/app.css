@@ -1328,6 +1328,10 @@ html:has(.approval-bar) { scroll-padding-bottom: 7rem; }
 .notice strong { color: var(--text); font-weight: 600; }
 /* The next step after an approval sits at the notice's end (REQ-002 AC28). */
 .notice .next-step { margin-left: auto; flex-shrink: 0; }
+/* Withdrawing a spec's approval: what it does, then the button (REQ-002 AC36). */
+.withdraw { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+.withdraw .hint { margin: 0; }
+.withdraw .button { flex-shrink: 0; }
 
 .problems {
   list-style: none;

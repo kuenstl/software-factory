@@ -174,6 +174,10 @@ internal static class RefinementEndpoints
     group.MapDelete("/{id:int}/context", async (int id, ContextKind kind, string reference, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.RemoveContextAsync(id, kind, reference, FactoryApi.UserOf(context), ct)));
 
+    // REQ-002 AC36 (ADR-r836): the spec is a draft again, e.g. to send it back to the chat; refused while its plan is approved.
+    group.MapPost("/{id:int}/unapprove", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
+      RefinementDto.From(await refinements.UnapproveAsync(id, FactoryApi.UserOf(context), ct)));
+
     group.MapPost("/{id:int}/approve", async (int id, HttpContext context, RefinementService refinements, CancellationToken ct) =>
       RefinementDto.From(await refinements.ApproveAsync(id, FactoryApi.UserOf(context), ct)));
   }

@@ -479,6 +479,41 @@ test('Rules_WhenTheDeveloperSaysWhatToChange_ShouldProposeAgainAndTakeAccept', a
   await expect(page.locator('#agreed-rules')).toContainText('The thermostat shall warn when the window is open');
 });
 
+// REQ-002 AC36 (ADR-r836): an approved spec becomes a draft again, to chat about it once more.
+test('WithdrawApproval_WhenTheSpecIsApproved_ShouldSayWhatItDoesAndAskTheApi', async ({ page }) => {
+  await draftThroughTheApi(page);
+  // Approving needs a check against today's code; the page is only shown the approved spec.
+  await changeTheView(page, (view) => {
+    view.refinement.state = 'Approved';
+    view.refinement.approvedBy = 'demo.developer';
+    view.refinement.approvedAt = new Date().toISOString();
+  });
+  let withdrawn = false;
+  await page.route('**/api/refinements/*/unapprove', async (route: Route) => {
+    withdrawn = true;
+    await route.fulfill({ json: {} });
+  });
+  await page.goto('/refinement/ACME-107');
+  await expect(page.locator('#withdraw-hint')).toContainText('To chat about the spec again, withdraw the approval');
+  await expect(page.locator('#withdraw-hint')).toContainText('The spec comment on ACME-107 stays in Jira');
+  await page.getByRole('button', { name: 'Withdraw approval' }).click();
+  await expect.poll(() => withdrawn).toBe(true);
+});
+
+test('WithdrawApproval_WhenTheApprovalWasWithdrawn_ShouldSaySoAndOfferSendBackButNotDiscard', async ({ page }) => {
+  await draftThroughTheApi(page);
+  await changeTheView(page, (view) => {
+    view.refinement.withdrawnBy = 'demo.developer';
+    view.refinement.withdrawnAt = new Date().toISOString();
+  });
+  await page.goto('/refinement/ACME-107');
+  await expect(page.locator('#withdrawn-notice')).toContainText('demo.developer withdrew the approval.');
+  await expect(page.locator('#withdrawn-notice')).toContainText('send the draft back');
+  await expect(page.locator('#send-back')).toBeVisible();
+  await expect(page.locator('#discard')).toHaveCount(0);
+  await expect(page.locator('#start-over')).toBeVisible();
+});
+
 /**
  * Changes ACME-107's stored view on its way to the page. A refetch the old page started (a change announced on
  * the live feed) is aborted by the reload that follows; its response is gone then and it is left alone, since

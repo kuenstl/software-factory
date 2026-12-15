@@ -32,7 +32,7 @@
   import type { ContextItem, PlanRunsResponse, Refinement, RefinementView, ReplyResponse } from '#lib/types.ts';
   import { base } from '#lib/paths.ts';
   import { page } from '$app/state';
-  import { approvalProgress, subTaskWord, trackerName } from '#lib/tracker.ts';
+  import { approvalProgress, subTaskWord, trackerName, withdrawnText, withdrawSpecText } from '#lib/tracker.ts';
   import { tick, untrack } from 'svelte';
 
   /** A file in the answer box, read by the browser, that goes with the answer (REQ-037 AC1, ADR-0074). */
@@ -581,6 +581,17 @@
     approving = false;
   }
 
+  /** Makes the approved spec a draft again, to send it back to the chat (REQ-002 AC36, ADR-r836). */
+  let withdrawing = $state(false);
+  async function unapprove() {
+    withdrawing = true;
+    await write(() => send('POST', `/refinements/${id()}/unapprove`));
+    withdrawing = false;
+  }
+
+  /** The issue exists once an approval created it, also after the approval was withdrawn (ADR-r836). */
+  const issueExists = $derived(approved || (newFeature && (refinement?.ticketKey ?? '') !== ''));
+
   const approval = $derived(approving && refinement !== null ? approvalProgress(refinement, tracker) : null);
 
   /** The round's choices as the numbered lines the API reads; questions left open are left out (REQ-002 AC17). */
@@ -755,7 +766,8 @@
 
   /** What approval writes, as the approval bar says it (REQ-002 AC30). */
   const approvalWrites = $derived(
-    `${newFeature ? `Creates the issue and the spec comment in ${tracker}` : `Writes the spec as a comment in ${tracker}`}; ${subTaskWord(tracker)}s follow when the plan is approved`
+    // A withdrawn approval left a new feature its issue (ADR-r836): approving again writes only the comment.
+    `${newFeature && !refinement?.ticketKey ? `Creates the issue and the spec comment in ${tracker}` : `Writes the spec as a comment in ${tracker}`}; ${subTaskWord(tracker)}s follow when the plan is approved`
   );
 
   /** The chat column is scrolled up from its end: a button offers to go back down (REQ-002 AC13, ADR-0077). */
@@ -1005,7 +1017,10 @@
         {#if !approved}
           <div class="chat-bar-actions">
             <button class="button quiet" type="button" id="start-over" disabled={busy} onclick={askRestart}>{restarting ? 'Starting over…' : 'Start over'}</button>
-            <button class="button quiet" type="button" id="discard" disabled={busy} onclick={askDiscard}>Discard</button>
+            <!-- A withdrawn approval wrote to the tracker: the refinement can be sent back or started over, not discarded (ADR-r836). -->
+            {#if !refinement.withdrawnAt}
+              <button class="button quiet" type="button" id="discard" disabled={busy} onclick={askDiscard}>Discard</button>
+            {/if}
           </div>
         {/if}
       </div>
@@ -1223,6 +1238,18 @@
           </ul>
         {/if}
 
+        {#if approved}
+          <!-- REQ-002 AC36 (ADR-r836): the spec becomes a draft again, to chat about it once more; refused while its plan is approved. -->
+          <div class="withdraw">
+            <p class="hint" id="withdraw-hint">{withdrawSpecText(refinement.ticketKey, tracker)}</p>
+            <button class="button quiet" id="unapprove" type="button" disabled={busy} onclick={unapprove} aria-describedby="withdraw-hint"
+              >{withdrawing ? 'Withdrawing…' : 'Withdraw approval'}</button
+            >
+          </div>
+        {:else if refinement.withdrawnBy}
+          <p class="notice" id="withdrawn-notice"><Icon name="info" /><span>{withdrawnText(refinement.withdrawnBy, refinement.ticketKey, tracker)}</span></p>
+        {/if}
+
         {#if problem && approved}
           <p class="field-problem" role="alert">{problem}</p>
         {/if}
@@ -1232,11 +1259,11 @@
         {#if refinement.newFeature}
           <div class="panel form">
             <label for="feature-name">Name</label>
-            <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={approved} aria-describedby="feature-name-hint" />
+            <input id="feature-name" bind:value={featureName} maxlength="255" autocomplete="off" disabled={issueExists} aria-describedby="feature-name-hint" />
             <p class="hint" id="feature-name-hint">The agent named it from the idea; it becomes the summary of the {tracker} issue.</p>
             {#if issueTypes.length > 1}
               <label for="feature-issue-type">Issue type</label>
-              <select id="feature-issue-type" bind:value={featureIssueType} disabled={approved} aria-describedby="feature-issue-type-hint">
+              <select id="feature-issue-type" bind:value={featureIssueType} disabled={issueExists} aria-describedby="feature-issue-type-hint">
                 {#each issueTypes as type (type)}
                   <option value={type}>{type}</option>
                 {/each}

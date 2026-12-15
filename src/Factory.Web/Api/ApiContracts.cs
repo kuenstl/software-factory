@@ -59,6 +59,7 @@ public sealed record RefinementViewDto(TicketDto Ticket, RefinementDto? Refineme
 /// <param name="CheckFailure">Why the last check failed, until the next check starts (AC35).</param>
 /// <param name="AutoCheck">The factory checks the draft on its own (AC35, ADR-mj3n).</param>
 /// <param name="HiddenScenariosOn">Drafts keep examples back as hidden scenarios (<c>Factory:Scenarios:Hidden</c>, REQ-038 AC10).</param>
+/// <param name="WithdrawnBy">Who last withdrew the spec's approval (REQ-002 AC36, ADR-r836); the spec comment and a new feature's issue stay in the tracker.</param>
 public sealed record RefinementDto(
   int Id,
   string TicketKey,
@@ -90,7 +91,9 @@ public sealed record RefinementDto(
   ScenarioCheckRunDto? Checking = null,
   string? CheckFailure = null,
   bool AutoCheck = false,
-  bool HiddenScenariosOn = true)
+  bool HiddenScenariosOn = true,
+  string? WithdrawnBy = null,
+  DateTimeOffset? WithdrawnAt = null)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
@@ -113,7 +116,9 @@ public sealed record RefinementDto(
     r.Answers.Why,
     new CodeResearchDto(r.Answers.Existing, r.Answers.Changes, r.Answers.ResearchFailed, r.Answers.ResearchedAt),
     AcceptanceStepsDto.From(r),
-    r.NewFeature ? r.FeatureIssueType : "");
+    r.NewFeature ? r.FeatureIssueType : "",
+    WithdrawnBy: r.WithdrawnBy,
+    WithdrawnAt: r.WithdrawnAt);
 }
 
 /// <summary>The step definitions the factory wrote for the draft's scenarios (REQ-qj87 AC5).</summary>
