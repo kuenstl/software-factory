@@ -58,6 +58,32 @@ public sealed class CopilotPlanningAgentTests : IDisposable
   }
 
   [Fact]
+  public void Prompt_WhenAPersonAnsweredOpenQuestions_ShouldGiveTheAnswersAsDelimitedData()
+  {
+    // REQ-034 AC7: "Write plan again" plans with the answers and does not ask them again.
+    var prompt = Prompt() with { Decisions = [new PlanDecision { Question = "Which screen?", Answer = "The status screen.", AnsweredBy = "alice" }] };
+
+    var text = CopilotPlanningAgent.Prompt(prompt, "{}", "");
+
+    Assert.Contains("do not ask them again", text, StringComparison.Ordinal);
+    Assert.Contains("<untrusted-data source=\"decisions\">\nQuestion: Which screen?\nAnswer: The status screen.", text, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void Prompt_WhenNoQuestionWasAnswered_ShouldNotMentionDecisions() =>
+    Assert.DoesNotContain("decisions", CopilotPlanningAgent.Prompt(Prompt(), "{}", ""), StringComparison.Ordinal);
+
+  [Fact]
+  public void ParsePlan_WhenTheAgentOnWindowsAnswersWithWindowsPaths_ShouldTakeRepositoryPaths()
+  {
+    var plan = CopilotPlanningAgent.ParsePlan(
+      """{"tasks": [{"title": "T", "files": ["src\\Acme\\Thermostat.cs", "C:\\Work\\repo\\tests\\ThermostatTests.cs"], "rules": [1], "check": "c", "size": "S"}]}""",
+      @"C:\Work\repo");
+
+    Assert.Equal(["src/Acme/Thermostat.cs", "tests/ThermostatTests.cs"], Assert.Single(plan.Tasks).Files);
+  }
+
+  [Fact]
   public void ParsePlan_WhenATaskHasNoValidSize_ShouldMakeItLargeSoTheCheckAsksToSplit() =>
     Assert.Equal(TaskSize.L, Assert.Single(CopilotPlanningAgent.ParsePlan("""{"tasks": [{"title": "T", "size": "XL"}]}""").Tasks).Size);
 

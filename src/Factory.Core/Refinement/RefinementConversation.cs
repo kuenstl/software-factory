@@ -470,6 +470,7 @@ public static partial class RefinementConversation
       path.Length > 0
       && !Path.IsPathRooted(path)
       && !path.Contains('\\')
+      && !(path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':')
       && !path.Split('/').Any(part => part is "" or "." or "..")
       && !path.Any(char.IsControl);
 

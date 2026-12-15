@@ -132,6 +132,48 @@ public sealed class PlanningServiceTests : IDisposable
   }
 
   [Fact]
+  public async Task AnswerAsync_WhenAnOpenQuestionIsAnswered_ShouldMakeItADecisionOfThePlan()
+  {
+    // REQ-034 AC7: the approved refinement takes no more answers; the plan does.
+    await _demo.ApproveSpecAsync("ACME-101");
+    var plan = await Service.WriteAsync("ACME-101", DemoHarness.User);
+    plan = await Service.UpdateAsync(plan.Id, new PlanEdit(plan.Tasks, plan.Risks, plan.Rollback, plan.OutOfScope, ["Which room?", "Is 06:00 night?"]), DemoHarness.User);
+
+    var answered = await Service.AnswerAsync(plan.Id, 1, " No. ", DemoHarness.User);
+
+    Assert.Equal(["Which room?"], answered.OpenQuestions);
+    var decision = Assert.Single(answered.Decisions);
+    Assert.Equal(("Is 06:00 night?", "No.", DemoHarness.User), (decision.Question, decision.Answer, decision.AnsweredBy));
+  }
+
+  [Fact]
+  public async Task AnswerAsync_WhenTheAnswerIsBlankOrTheQuestionUnknown_ShouldRefuseAndKeepTheQuestion()
+  {
+    await _demo.ApproveSpecAsync("ACME-101");
+    var plan = await Service.WriteAsync("ACME-101", DemoHarness.User);
+    plan = await Service.UpdateAsync(plan.Id, new PlanEdit(plan.Tasks, plan.Risks, plan.Rollback, plan.OutOfScope, ["Which room?"]), DemoHarness.User);
+
+    await Assert.ThrowsAsync<PlanRefusedException>(() => Service.AnswerAsync(plan.Id, 0, "  ", DemoHarness.User));
+    await Assert.ThrowsAsync<KeyNotFoundException>(() => Service.AnswerAsync(plan.Id, 1, "Kitchen", DemoHarness.User));
+
+    Assert.Equal(["Which room?"], (await Service.FindAsync("ACME-101"))!.Plan!.OpenQuestions);
+  }
+
+  [Fact]
+  public async Task WriteAsync_WhenWrittenAgainAfterAnAnswer_ShouldKeepTheDecisionAndNotAskItAgain()
+  {
+    await _demo.ApproveSpecAsync("ACME-101");
+    var plan = await Service.WriteAsync("ACME-101", DemoHarness.User);
+    plan = await Service.UpdateAsync(plan.Id, new PlanEdit(plan.Tasks, plan.Risks, plan.Rollback, plan.OutOfScope, ["Which room?"]), DemoHarness.User);
+    await Service.AnswerAsync(plan.Id, 0, "Kitchen", DemoHarness.User);
+
+    var rewritten = await Service.WriteAsync("ACME-101", DemoHarness.User, again: true);
+
+    Assert.Equal("Which room?", Assert.Single(rewritten.Decisions).Question);
+    Assert.All(_agent.Calls.TakeLast(2), c => Assert.Equal("Kitchen", Assert.Single(c.Prompt.Decisions ?? []).Answer));
+  }
+
+  [Fact]
   public async Task SplitAsync_WhenThePartsLoseARule_ShouldRefuseAndKeepTheTask()
   {
     await _demo.ApproveSpecAsync("ACME-101");

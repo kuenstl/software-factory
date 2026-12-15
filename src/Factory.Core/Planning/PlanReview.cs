@@ -79,14 +79,49 @@ public static class PlanReview
     text.Append("\n## Risk\n\n").Append(plan.Risks.Trim()).Append('\n');
     text.Append("\n## Rollback\n\n").Append(plan.Rollback.Trim()).Append('\n');
     text.Append("\n## Out of scope\n\n").Append(plan.OutOfScope.Trim()).Append('\n');
+    if (plan.Decisions.Count > 0)
+    {
+      // REQ-034 AC7: the answers to the plan's open questions bind the run like the spec does.
+      text.Append("\n## Decisions\n\n");
+      foreach (var decision in plan.Decisions)
+      {
+        text.Append("- ").Append(decision.Question.Trim()).Append("\n  Answer: ").Append(decision.Answer.Trim()).Append('\n');
+      }
+    }
+
     return text.ToString();
+  }
+
+  /// <summary>
+  /// A file as the repository names it: forward slashes, no leading <c>./</c>, and relative to
+  /// <paramref name="repository"/> when it is an absolute path inside it. An agent or a person on Windows
+  /// writes <c>src\Thermostat.cs</c> or <c>C:\repo\src\Thermostat.cs</c>; both are <c>src/Thermostat.cs</c>.
+  /// Anything else is left for check 2 to reject.
+  /// </summary>
+  /// <param name="repository">The local source repository, or <c>null</c> when it is not known.</param>
+  public static string RepositoryPath(string file, string? repository = null)
+  {
+    var path = file.Trim().Trim('`').Trim().Replace('\\', '/');
+    var root = repository?.Trim().Replace('\\', '/').TrimEnd('/');
+    // Windows paths are case-insensitive, and an agent may spell the drive letter either way.
+    if (root is { Length: > 0 } && path.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase))
+    {
+      path = path[(root.Length + 1)..];
+    }
+
+    while (path.StartsWith("./", StringComparison.Ordinal))
+    {
+      path = path[2..];
+    }
+
+    return path;
   }
 
   /// <summary>A task as a person or the agent wrote it, trimmed: no blank file, each file and rule once, rules in order.</summary>
   public static PlanTask Tidy(PlanTask task) => new()
   {
     Title = task.Title.Trim(),
-    Files = task.Files.Select(f => f.Trim()).Where(f => f.Length > 0).Distinct(StringComparer.Ordinal).ToList(),
+    Files = task.Files.Select(f => RepositoryPath(f)).Where(f => f.Length > 0).Distinct(StringComparer.Ordinal).ToList(),
     Rules = task.Rules.Distinct().Order().ToList(),
     Check = task.Check.Trim(),
     Size = task.Size,
@@ -156,9 +191,10 @@ public static class PlanReview
       yield return "Out of scope is not written down";
     }
 
+    // REQ-034 AC7: the refinement is approved and takes no more answers; a person answers on the plan.
     if (plan.OpenQuestions.Count > 0)
     {
-      yield return plan.OpenQuestions.Count == 1 ? "1 open question is left: answer it in the refinement" : $"{plan.OpenQuestions.Count} open questions are left: answer them in the refinement";
+      yield return plan.OpenQuestions.Count == 1 ? "1 open question is left: answer it on the plan" : $"{plan.OpenQuestions.Count} open questions are left: answer them on the plan";
     }
   }
 }

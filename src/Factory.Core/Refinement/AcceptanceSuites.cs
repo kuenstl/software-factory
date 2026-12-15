@@ -54,7 +54,7 @@ public static class AcceptanceSuites
       paths.AddRange(steps.Files.Select(f => f.Path));
       if (steps.ProjectGenerated && steps.Project is { Length: > 0 } project)
       {
-        paths.Add(project.Trim('/') + "/");
+        paths.Add(project.Replace('\\', '/').Trim('/') + "/");
       }
     }
 

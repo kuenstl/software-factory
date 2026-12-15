@@ -92,6 +92,14 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
           (a, b) => JsonSerializer.Serialize(a, TaskJson) == JsonSerializer.Serialize(b, TaskJson),
           issues => JsonSerializer.Serialize(issues, TaskJson).GetHashCode(),
           issues => JsonSerializer.Deserialize<List<PlanSubIssue>>(JsonSerializer.Serialize(issues, TaskJson), TaskJson)!));
+      // And for the answered open questions (REQ-034 AC7).
+      plan.Property(p => p.Decisions).HasConversion(
+        decisions => JsonSerializer.Serialize(decisions, TaskJson),
+        json => JsonSerializer.Deserialize<List<PlanDecision>>(json, TaskJson) ?? new List<PlanDecision>(),
+        new ValueComparer<List<PlanDecision>>(
+          (a, b) => JsonSerializer.Serialize(a, TaskJson) == JsonSerializer.Serialize(b, TaskJson),
+          decisions => JsonSerializer.Serialize(decisions, TaskJson).GetHashCode(),
+          decisions => JsonSerializer.Deserialize<List<PlanDecision>>(JsonSerializer.Serialize(decisions, TaskJson), TaskJson)!));
       plan.Ignore(p => p.WroteToTracker);
     });
 
