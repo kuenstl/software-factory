@@ -377,6 +377,26 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
     Assert.Equal("", _result!.Patch);
   }
 
+  private readonly RecordingAgentHost _hookHost = new();
+  private Microsoft.Copilot.PreToolUseHookInput? _hookInput;
+  private Microsoft.Copilot.PreToolUseHookOutput? _hookOutput;
+
+  [Given("a Copilot session that is about to run the tool {string}")]
+  public void GivenASessionAboutToRunATool(string tool) => _hookInput = new Microsoft.Copilot.PreToolUseHookInput { ToolName = tool };
+
+  [When("the session's pre-tool hook runs")]
+  public void WhenThePreToolHookRuns() => _hookOutput = CopilotSdkRuntime.PreToolUse(_hookInput!, _hookHost);
+
+  [Then("the hook makes no permission decision")]
+  public void ThenTheHookMakesNoDecision()
+  {
+    Assert.Null(_hookOutput?.PermissionDecision);
+    Assert.Empty(_hookHost.Requests);
+  }
+
+  [Then("the trajectory records the tool start {string}")]
+  public void ThenTheTrajectoryRecordsTheToolStart(string tool) => Assert.Equal(("tool-start", tool), Assert.Single(_hookHost.Records));
+
   [Then("the run ends {string}")]
   public void ThenTheRunEnds(string status) => Assert.Equal(status, _result!.Status.ToString());
 

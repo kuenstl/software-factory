@@ -34,6 +34,12 @@ Feature: Copilot SDK executor
     When the Copilot SDK executor runs the bundle
     Then the agent's prompt tells it to explore with its read and search tools, not with shell commands
 
+  Scenario: The Copilot session's tool hook leaves the decision to the tool policy
+    Given a Copilot session that is about to run the tool "view"
+    When the session's pre-tool hook runs
+    Then the hook makes no permission decision
+    And the trajectory records the tool start "view"
+
   Scenario: The agent cannot change protected paths or the bundle
     Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
     And an agent that tries to write AGENTS.md, .factory/bundle/prompt.md and ../outside.txt

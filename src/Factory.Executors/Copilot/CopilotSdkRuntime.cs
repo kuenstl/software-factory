@@ -42,12 +42,7 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
       {
         Handlers = new SessionHooks
         {
-          // Recorded for the trajectory; the decision itself is taken on the permission request.
-          OnPreToolUse = (input, _) =>
-          {
-            host.Record("tool-start", input.ToolName);
-            return Task.FromResult<PreToolUseHookOutput?>(new PreToolUseHookOutput { PermissionDecision = "ask" });
-          },
+          OnPreToolUse = (input, _) => Task.FromResult(PreToolUse(input, host)),
         },
       },
     }, ct);
@@ -85,6 +80,18 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
       await session.AbortAsync(CancellationToken.None);
       throw;
     }
+  }
+
+  /// <summary>
+  /// The pre-tool hook: records the tool start for the trajectory and makes no permission decision, so the
+  /// permission request alone decides through the tool policy. A hook that answers <c>"ask"</c> makes the
+  /// runtime send a <c>PermissionRequestHook</c> confirmation, which the policy denies as an unknown kind:
+  /// every tool call failed that way after the SDK 2.x upgrade (REQ-014 AC20).
+  /// </summary>
+  internal static PreToolUseHookOutput? PreToolUse(PreToolUseHookInput input, IAgentHost host)
+  {
+    host.Record("tool-start", input.ToolName);
+    return null;
   }
 
   private static PermissionDecision Decide(PermissionRequest permission, IAgentHost host)
