@@ -360,4 +360,20 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
   [InlineData(250_000_000d, "0.25")]
   public void AiCredits_WhenTheSdkReportsNanoAiu_ShouldDivideByOneBillion(double? nanoAiu, string credits) =>
     Assert.Equal(decimal.Parse(credits, System.Globalization.CultureInfo.InvariantCulture), CopilotSdkRuntime.AiCredits(nanoAiu));
+
+  [Fact]
+  public void PreToolUse_WhenAToolIsAboutToRun_ShouldRecordItAndLeaveTheDecisionToThePermissionRequest()
+  {
+    var host = new RecordingAgentHost();
+
+    var output = CopilotSdkRuntime.PreToolUse(new Microsoft.Copilot.PreToolUseHookInput { ToolName = "view" }, host);
+
+    // "ask" makes the runtime send a PermissionRequestHook, which the policy denies as an unknown kind (REQ-014 AC20).
+    Assert.Null(output);
+    Assert.Equal(("tool-start", "view"), Assert.Single(host.Records));
+  }
+
+  [Fact]
+  public void ToToolRequest_WhenTheRuntimeAsksToConfirmAHook_ShouldBeAnUnknownKind() =>
+    Assert.Equal(ToolKind.Other, CopilotSdkRuntime.ToToolRequest(new Microsoft.Copilot.PermissionRequestHook { ToolName = "view" }).Kind);
 }
