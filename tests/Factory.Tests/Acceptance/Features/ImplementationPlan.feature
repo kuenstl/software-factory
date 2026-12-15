@@ -33,8 +33,23 @@ Feature: Implementation plan and plan review
     When I write the plan of ACME-101
     And I remove task 2 and add the open question "Does 06:00 still count as night?"
     Then check 1 "Every acceptance scenario maps to a task" fails because "Rule 2 "The set target applies by day" has no task"
-    And check 5 "Risk, rollback and out of scope are written down, and no open question is left" fails because "1 open question is left: answer it in the refinement"
+    And check 5 "Risk, rollback and out of scope are written down, and no open question is left" fails because "1 open question is left: answer it on the plan"
     And approving the plan is refused because of check 1 and check 5
+
+  # REQ-034 AC7: the refinement is approved and takes no more answers, so the question is answered on the plan.
+  Scenario: An open question is answered on the plan and becomes a decision of its plan.md
+    Given the planning agent records its prompts
+    And ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I add the open question "Does 06:00 still count as night?"
+    Then check 5 "Risk, rollback and out of scope are written down, and no open question is left" fails because "1 open question is left: answer it on the plan"
+    When I answer open question 1 with "No, the day starts at 06:00."
+    Then all five checks of the plan pass
+    And the plan's plan.md holds the decision "Does 06:00 still count as night?" with "No, the day starts at 06:00."
+    And the audit log records "plan.answer" for ACME-101
+    When I write the plan of ACME-101 again
+    Then the planning agent was given the decision "Does 06:00 still count as night?"
+    And the plan keeps the decision "Does 06:00 still count as night?"
 
   Scenario: The approved plan is the run's plan.md
     Given ACME-101 is refined and planned

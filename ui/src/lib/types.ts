@@ -671,6 +671,8 @@ export interface Plan {
   rollback: string;
   outOfScope: string;
   openQuestions: string[];
+  /** The open questions a person answered on the plan (REQ-034 AC7). */
+  decisions: PlanDecision[];
   checks: PlanCheck[];
   createdBy: string;
   createdAt: string;
@@ -682,6 +684,13 @@ export interface Plan {
   run: RunSummary | null;
   /** What approval writes to the tracker, or wrote (REQ-034 AC16). */
   subIssues: PlanSubIssues;
+}
+
+/** An open question of a plan and a person's answer to it (REQ-034 AC7). */
+export interface PlanDecision {
+  question: string;
+  answer: string;
+  answeredBy: string;
 }
 
 /** One task; `rules` are 1-based rule numbers of the spec, `risk` comes from risk-zones.yaml. */

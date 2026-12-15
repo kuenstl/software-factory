@@ -689,6 +689,7 @@ public sealed record PlanDto(
   string Rollback,
   string OutOfScope,
   IReadOnlyList<string> OpenQuestions,
+  IReadOnlyList<PlanDecisionDto> Decisions,
   IReadOnlyList<PlanCheckDto> Checks,
   string CreatedBy,
   DateTimeOffset CreatedAt,
@@ -705,6 +706,7 @@ public sealed record PlanDto(
     plan.Id, plan.TicketKey, plan.State, plan.Research,
     plan.Tasks.Select(t => PlanTaskDto.From(t, zones)).ToList(),
     plan.Risks, plan.Rollback, plan.OutOfScope, plan.OpenQuestions,
+    plan.Decisions.Select(d => new PlanDecisionDto(d.Question, d.Answer, d.AnsweredBy)).ToList(),
     PlanReview.Checks(plan, rules).Select(c => new PlanCheckDto(c.Number, c.Label, c.Met, c.Problems)).ToList(),
     plan.CreatedBy, plan.CreatedAt, plan.ApprovedBy, plan.ApprovedAt,
     runType, run is null ? null : RunDto.From(run), PlanSubIssuesDto.Of(subIssues));
@@ -740,6 +742,12 @@ public sealed record PlanTaskDto(
 }
 
 public sealed record PlanCheckDto(int Number, string Label, bool Met, IReadOnlyList<string> Problems);
+
+/// <summary>An open question a person answered on the plan (REQ-034 AC7).</summary>
+public sealed record PlanDecisionDto(string Question, string Answer, string AnsweredBy);
+
+/// <summary>A person's answer to one open question of a draft plan (REQ-034 AC7).</summary>
+public sealed record PlanAnswerRequest(string Answer);
 
 /// <summary>The edited draft plan (REQ-034 AC5).</summary>
 public sealed record PlanEditRequest(IReadOnlyList<PlanTaskDraft> Tasks, string Risks, string Rollback, string OutOfScope, IReadOnlyList<string> OpenQuestions);

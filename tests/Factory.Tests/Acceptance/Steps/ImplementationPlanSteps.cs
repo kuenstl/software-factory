@@ -24,6 +24,7 @@ public sealed class ImplementationPlanSteps(DemoContext demo)
 
   private ImplementationPlan? _plan;
   private GatedPlanningAgent? _gated;
+  private RecordingPlanningAgent? _recording;
   private Task<ImplementationPlan>? _writing;
 
   private IServiceProvider Services => demo.RequireApp().Services;
@@ -38,6 +39,54 @@ public sealed class ImplementationPlanSteps(DemoContext demo)
     demo.App = new DemoApp { ExtraServices = s => s.AddSingleton<IPlanningAgent>(gated) };
     _gated = gated;
   }
+
+  [Given("the planning agent records its prompts")]
+  public void GivenThePlanningAgentRecordsItsPrompts()
+  {
+    var recording = new RecordingPlanningAgent();
+    demo.App?.Dispose();
+    demo.App = new DemoApp { ExtraServices = s => s.AddSingleton<IPlanningAgent>(recording) };
+    _recording = recording;
+  }
+
+  [When(@"^I write the plan of (ACME-\d+) again$")]
+  public async Task WhenIWriteThePlanAgain(string key) => _plan = await Planning.WriteAsync(key, User, again: true);
+
+  [When("I add the open question {string}")]
+  public async Task WhenIAddAnOpenQuestion(string question) =>
+    _plan = await Planning.UpdateAsync(Plan.Id, new PlanEdit(Plan.Tasks, Plan.Risks, Plan.Rollback, Plan.OutOfScope, [.. Plan.OpenQuestions, question]), User);
+
+  // Through the API, as the plan page answers (REQ-034 AC7).
+  [When("I answer open question {int} with {string}")]
+  public async Task WhenIAnswerAnOpenQuestion(int number, string answer)
+  {
+    using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plans/{Plan.Id}/questions/{number}/answer") { Content = JsonContent.Create(new PlanAnswerRequest(answer)) };
+    request.Headers.Add(FactoryApi.RequestHeader, "1");
+    using var response = await demo.RequireApp().CreateClient().SendAsync(request);
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    _plan = (await Planning.FindAsync(Plan.TicketKey))!.Plan;
+  }
+
+  [Then("the plan's plan.md holds the decision {string} with {string}")]
+  public async Task ThenThePlanMdHoldsTheDecision(string question, string answer)
+  {
+    var zones = (await Services.GetRequiredService<FactoryConfigSource>().LoadAsync()).RequireValid().RiskZones;
+    Assert.Contains($"## Decisions\n\n- {question}\n  Answer: {answer}\n", PlanReview.Markdown(Plan, await Planning.RulesOfAsync(Plan), zones), StringComparison.Ordinal);
+    Assert.Empty(Plan.OpenQuestions);
+    Assert.Equal(User, Assert.Single(Plan.Decisions).AnsweredBy);
+  }
+
+  [Then("the planning agent was given the decision {string}")]
+  public void ThenTheAgentWasGivenTheDecision(string question)
+  {
+    var recording = _recording ?? throw new InvalidOperationException("Start with \"Given the planning agent records its prompts\"");
+    var rewrite = recording.Prompts.ToList().TakeLast(2).ToList();
+    Assert.Equal(2, rewrite.Count);
+    Assert.All(rewrite, p => Assert.Contains(p.Decisions ?? [], d => d.Question == question));
+  }
+
+  [Then("the plan keeps the decision {string}")]
+  public void ThenThePlanKeepsTheDecision(string question) => Assert.Contains(Plan.Decisions, d => d.Question == question);
 
   [When(@"^I start writing the plan of (ACME-\d+)$")]
   public async Task WhenIStartWritingThePlan(string key)

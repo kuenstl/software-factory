@@ -52,8 +52,14 @@ public class ImplementationPlan
 
   public string OutOfScope { get; set; } = "";
 
-  /// <summary>Questions the plan cannot answer; they lead back to refinement (REQ-034 AC7).</summary>
+  /// <summary>Questions the plan cannot answer yet; a person answers them on the plan (REQ-034 AC7).</summary>
   public List<string> OpenQuestions { get; set; } = [];
+
+  /// <summary>
+  /// The open questions a person answered on the plan (REQ-034 AC7): the refinement is approved and
+  /// takes no more answers, so they are part of the plan the run works from.
+  /// </summary>
+  public List<PlanDecision> Decisions { get; set; } = [];
 
   /// <summary>
   /// The sub-issues approval writes under the ticket (REQ-034 AC16, ADR-d6mj), fixed before the first
@@ -72,6 +78,16 @@ public class ImplementationPlan
   public string? ApprovedBy { get; set; }
 
   public DateTimeOffset? ApprovedAt { get; set; }
+}
+
+/// <summary>An open question of a plan and a person's answer to it (REQ-034 AC7).</summary>
+public class PlanDecision
+{
+  public string Question { get; set; } = "";
+
+  public string Answer { get; set; } = "";
+
+  public string AnsweredBy { get; set; } = "";
 }
 
 /// <summary>A tracker sub-issue (Jira sub-task, GitHub sub-issue) a plan's approval writes (REQ-034 AC16).</summary>

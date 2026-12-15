@@ -38,7 +38,7 @@
   }
 
   /** The write the page waits on; only its own button says so (REQ-034 AC14). */
-  type Action = 'write' | 'save' | 'split' | 'approve' | 'start' | 'runType';
+  type Action = 'write' | 'save' | 'split' | 'answer' | 'approve' | 'start' | 'runType';
 
   let plan = $state<Plan | null>(null);
   let tasks = $state<TaskDraft[]>([]);
@@ -46,6 +46,10 @@
   let rollback = $state('');
   let outOfScope = $state('');
   let openQuestions = $state('');
+  // The answer typed under each open question; the refinement is approved, so it is answered here (REQ-034 AC7).
+  let answers = $state<string[]>([]);
+  // The open question whose Answer is running.
+  let answering = $state<number | null>(null);
   let problem = $state<string | null>(null);
   // Why the plan's run did not start after "Approve and start" or "Start run" (REQ-003 AC1).
   let startProblems = $state<string[]>([]);
@@ -125,6 +129,7 @@
     rollback = next?.rollback ?? '';
     outOfScope = next?.outOfScope ?? '';
     openQuestions = next?.openQuestions.join('\n') ?? '';
+    answers = (next?.openQuestions ?? []).map(() => '');
     const ruleCount = untrack(() => view.rules.length);
     unfolded = (next?.tasks ?? []).map((t) => (next?.tasks.length ?? 0) <= FOLD_TASKS_ABOVE || taskNeedsLook(t, ruleCount));
   }
@@ -219,6 +224,19 @@
     });
     splitting = null;
   }
+  /** Answers an open question; it becomes a decision of the plan (REQ-034 AC7). */
+  async function answerQuestion(index: number) {
+    answering = index;
+    await write('answer', async () => {
+      if (edited) {
+        await save();
+      }
+
+      await send('POST', `/plans/${id()}/questions/${index + 1}/answer`, { answer: answers[index] ?? '' });
+    });
+    answering = null;
+  }
+
   /** Approving starts the plan's run at once (ADR-0051); a refused start says why. */
   const approve = () =>
     write('approve', async () => {
@@ -599,15 +617,39 @@
               {:else}
                 <ul class="open-list">
                   {#each lines(openQuestions) as question, q (q)}
-                    <li class="missing">{question}</li>
+                    <li class="open-question">
+                      <span class="missing">{question}</span>
+                      {#if !approved}
+                        <div class="answer-row">
+                          <label class="sr-only" for="answer-{q}">Answer to: {question}</label>
+                          <textarea id="answer-{q}" rows="1" placeholder="Your answer" disabled={locked} bind:value={answers[q]}></textarea>
+                          <button class="button quiet" id="answer-button-{q}" disabled={locked || (answers[q] ?? '').trim() === ''} onclick={() => answerQuestion(q)}
+                            >{busy === 'answer' && answering === q ? 'Answering…' : 'Answer'}</button
+                          >
+                        </div>
+                      {/if}
+                    </li>
                   {/each}
                 </ul>
               {/if}
             </dd>
+            {#if plan.decisions.length > 0}
+              <dt>Decisions</dt>
+              <dd>
+                <ul class="open-list" id="decisions">
+                  {#each plan.decisions as decision, d (d)}
+                    <li>{decision.question} <span class="detail">Answered by {decision.answeredBy}:</span> {decision.answer}</li>
+                  {/each}
+                </ul>
+              </dd>
+            {/if}
           </dl>
         {/if}
         {#if !approved && lines(openQuestions).length > 0}
-          <p class="hint">Open questions go back to refinement: <a href="{base()}/refinement/{encodeURIComponent(ticket.key)}">answer them there</a>, then remove them here.</p>
+          <p class="hint">
+            The spec is approved, so answer each open question here: the answer becomes a decision of the plan the run works from. If an answer changes the
+            spec, <a href="{base()}/refinement/{encodeURIComponent(ticket.key)}">refine the ticket again</a>.
+          </p>
         {/if}
       </section>
 

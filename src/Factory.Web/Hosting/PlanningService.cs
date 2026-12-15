@@ -142,9 +142,11 @@ public sealed class PlanningService(
 
       var ticket = await RequireTicketAsync(db, ticketKey, ct);
       writing.Step(PlanWritingStep.Research);
-      var research = await agent.ResearchAsync(await PromptAsync(ticket, refinement, "research.md", ct), ct);
+      // REQ-034 AC7: a rewrite plans with the answers a person gave on the draft, and keeps them.
+      var decisions = plan?.Decisions ?? [];
+      var research = await agent.ResearchAsync(await PromptAsync(ticket, refinement, "research.md", ct, decisions), ct);
       writing.Step(PlanWritingStep.Plan);
-      var proposal = await agent.PlanAsync(await PromptAsync(ticket, refinement, "plan.md", ct), research, ct);
+      var proposal = await agent.PlanAsync(await PromptAsync(ticket, refinement, "plan.md", ct, decisions), research, ct);
       ct.ThrowIfCancellationRequested();
       if (plan is null)
       {
@@ -163,7 +165,9 @@ public sealed class PlanningService(
       plan.Risks = proposal.Risks.Trim();
       plan.Rollback = proposal.Rollback.Trim();
       plan.OutOfScope = proposal.OutOfScope.Trim();
-      plan.OpenQuestions = Questions(proposal.OpenQuestions);
+      plan.OpenQuestions = Questions(proposal.OpenQuestions)
+        .Where(q => !decisions.Any(d => string.Equals(d.Question.Trim(), q, StringComparison.OrdinalIgnoreCase)))
+        .ToList();
       plan.CreatedBy = user;
       plan.CreatedAt = time.GetUtcNow();
       // Saved and audited to the end: a cancel after the agent answered no longer stops it.
@@ -193,6 +197,33 @@ public sealed class PlanningService(
   }
 
   /// <summary>
+  /// Answers open question <paramref name="index"/> (0-based) of a draft (REQ-034 AC7). The refinement is approved and
+  /// takes no more answers, so the question and its answer become a decision of the plan, which its runs work from.
+  /// </summary>
+  public async Task<ImplementationPlan> AnswerAsync(int id, int index, string answer, string user, CancellationToken ct = default)
+  {
+    await using var db = await contexts.CreateDbContextAsync(ct);
+    var plan = await RequireEditableAsync(db, id, ct);
+    if (index < 0 || index >= plan.OpenQuestions.Count)
+    {
+      throw new KeyNotFoundException($"Plan {id} has no open question {index + 1}");
+    }
+
+    if (answer.Trim().Length == 0)
+    {
+      throw new PlanRefusedException("Write an answer to the question first.");
+    }
+
+    var question = plan.OpenQuestions[index];
+    // New lists, so EF Core sees both columns change.
+    plan.OpenQuestions = plan.OpenQuestions.Where((_, i) => i != index).ToList();
+    plan.Decisions = [.. plan.Decisions, new PlanDecision { Question = question, Answer = answer.Trim(), AnsweredBy = user }];
+    await db.SaveChangesAsync(ct);
+    await audit.RecordAsync(user, "plan.answer", plan.TicketKey, $"plan {plan.Id}, open question {index + 1}", ct);
+    return plan;
+  }
+
+  /// <summary>
   /// Asks the agent to split task <paramref name="index"/> (0-based) into smaller tasks (REQ-034 AC6).
   /// The parts replace it, in its place. Refused when they lose one of its rules.
   /// </summary>
@@ -208,7 +239,7 @@ public sealed class PlanningService(
     var refinement = await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == plan.RefinementId, ct);
     var ticket = await RequireTicketAsync(db, plan.TicketKey, ct);
     var task = plan.Tasks[index];
-    var parts = (await agent.SplitAsync(await PromptAsync(ticket, refinement, "split.md", ct), task, ct))
+    var parts = (await agent.SplitAsync(await PromptAsync(ticket, refinement, "split.md", ct, plan.Decisions), task, ct))
       .Select(p => PlanReview.Tidy(new PlanTask
       {
         Title = p.Title,
@@ -334,7 +365,7 @@ public sealed class PlanningService(
 
   private const string ApprovalWrote = "An approval already wrote to the tracker; approve again to finish it.";
 
-  private async Task<PlanningPrompt> PromptAsync(Ticket ticket, Refinement refinement, string step, CancellationToken ct)
+  private async Task<PlanningPrompt> PromptAsync(Ticket ticket, Refinement refinement, string step, CancellationToken ct, IReadOnlyList<PlanDecision> decisions)
   {
     var path = Path.Combine(config.Directory, "planning", step);
     var instructions = File.Exists(path) ? await File.ReadAllTextAsync(path, ct) : "";
@@ -344,7 +375,7 @@ public sealed class PlanningService(
     var acceptance = scenarios.Hidden ? AcceptanceSuites.GuardedPaths(refinement, scenarios, ticket.Key).ToList() : [];
     // REQ-034 AC17: the team's planning-tools.yaml, read again for every step like the prompts.
     var tools = (await config.LoadAsync(ct)).RequireValid().PlanningTools;
-    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Display).ToList(), instructions, features, acceptance, tools);
+    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Display).ToList(), instructions, features, acceptance, tools, decisions);
   }
 
   private static List<string> Questions(IEnumerable<string> questions) =>

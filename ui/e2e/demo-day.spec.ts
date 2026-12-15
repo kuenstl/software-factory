@@ -248,6 +248,18 @@ test('PlanReview_WhenAllFiveChecksAreMet_ShouldApproveThePlan', async () => {
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#tasks > li').first()).toContainText('Validate the setpoint range');
   await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
+  // The refinement is approved, so an open question is answered on the plan and becomes a decision (REQ-034 AC7, ADR-p7zj).
+  await page.locator('#edit-notes').click();
+  await page.locator('#open-questions').fill('Does 06:00 still count as night?');
+  await page.locator('.plan-notes').getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.locator('#plan-state')).toHaveText('4 of 5 checks met');
+  await expect(page.locator('.plan-notes')).toContainText('answer each open question here');
+  await expect(page.locator('#answer-button-0')).toBeDisabled();
+  await page.getByLabel('Answer to: Does 06:00 still count as night?').fill('No, the day starts at 06:00.');
+  await page.locator('#answer-button-0').click();
+  await expect(page.locator('#plan-state')).toHaveText('5 of 5 checks met');
+  await expect(page.locator('#decisions li')).toHaveText('Does 06:00 still count as night? Answered by demo.developer: No, the day starts at 06:00.');
   // The Jira issue type Story picks the run type (ADR-0051); approving starts the run at once.
   await expect(page.locator('#run-type')).toContainText('from Jira type Story');
   await page.getByRole('button', { name: 'Approve and start' }).click();

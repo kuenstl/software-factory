@@ -14,6 +14,8 @@ namespace Factory.Core.Planning;
 /// AC9, AC24): files, or folders ending in <c>/</c>. No task may change them; empty without hidden scenarios.</param>
 /// <param name="Tools">The tools the step's session may use, from <c>factory/planning-tools.yaml</c> (REQ-034 AC17, ADR-zw5m);
 /// <c>null</c> reads only (<see cref="PlanningToolsConfig.Default"/>).</param>
+/// <param name="Decisions">The open questions a person answered on the draft (REQ-034 AC7), for "Write plan again":
+/// the agent plans with the answers and does not ask again. Empty for a first write.</param>
 public sealed record PlanningPrompt(
   Ticket Ticket,
   string Spec,
@@ -21,7 +23,8 @@ public sealed record PlanningPrompt(
   string Instructions,
   string Features = "",
   IReadOnlyList<string>? AcceptanceFiles = null,
-  PlanningToolsConfig? Tools = null);
+  PlanningToolsConfig? Tools = null,
+  IReadOnlyList<PlanDecision>? Decisions = null);
 
 /// <summary>The plan the agent proposes; a person edits and approves it.</summary>
 public sealed record PlanProposal(

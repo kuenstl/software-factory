@@ -61,6 +61,10 @@ internal static class PlanEndpoints
       return await DtoAsync(await planning.UpdateAsync(id, edit, FactoryApi.UserOf(context), ct), planning, config, ct);
     });
 
+    // REQ-034 AC7: the refinement is approved, so an open question is answered on the plan. The number is 1-based.
+    group.MapPost("/{id:int}/questions/{number:int}/answer", async (int id, int number, PlanAnswerRequest request, HttpContext context, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
+      await DtoAsync(await planning.AnswerAsync(id, number - 1, request.Answer, FactoryApi.UserOf(context), ct), planning, config, ct));
+
     // The task number is 1-based, as the page shows it ("Task 2").
     group.MapPost("/{id:int}/tasks/{number:int}/split", async (int id, int number, HttpContext context, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
       await DtoAsync(await planning.SplitAsync(id, number - 1, FactoryApi.UserOf(context), ct), planning, config, ct));

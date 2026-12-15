@@ -81,14 +81,49 @@ public class PlanReviewTests
   }
 
   [Fact]
-  public void Checks_WhenOpenQuestionsAreLeft_ShouldFailCheckFiveAndSendThemToRefinement()
+  public void Checks_WhenOpenQuestionsAreLeft_ShouldFailCheckFiveAndAskForAnswersOnThePlan()
   {
     var plan = Plan(Task([1]), Task([2]));
     plan.OpenQuestions = ["Is 06:00 night?", "Which room?"];
 
-    Assert.Equal(["2 open questions are left: answer them in the refinement"], Check(plan, 5).Problems);
+    Assert.Equal(["2 open questions are left: answer them on the plan"], Check(plan, 5).Problems);
     Assert.False(PlanReview.Passes(plan, Rules));
   }
+
+  [Fact]
+  public void Checks_WhenEveryOpenQuestionIsAnswered_ShouldMeetCheckFive()
+  {
+    var plan = Plan(Task([1]), Task([2]));
+    plan.Decisions = [new PlanDecision { Question = "Is 06:00 night?", Answer = "No, day starts at 06:00.", AnsweredBy = "alice" }];
+
+    Assert.True(PlanReview.Passes(plan, Rules));
+  }
+
+  [Theory]
+  [InlineData(@"src\Acme\Thermostat.cs", null, "src/Acme/Thermostat.cs")]
+  [InlineData("./src/Acme/Thermostat.cs", null, "src/Acme/Thermostat.cs")]
+  [InlineData(@".\src\Thermostat.cs", null, "src/Thermostat.cs")]
+  [InlineData(" `src/Thermostat.cs` ", null, "src/Thermostat.cs")]
+  [InlineData(@"C:\Work\repo\src\Thermostat.cs", @"C:\Work\repo", "src/Thermostat.cs")]
+  [InlineData(@"c:/work/repo/src/Thermostat.cs", @"C:\Work\repo\", "src/Thermostat.cs")]
+  [InlineData("/home/dev/repo/src/Thermostat.cs", "/home/dev/repo", "src/Thermostat.cs")]
+  [InlineData(@"D:\other\Thermostat.cs", @"C:\Work\repo", "D:/other/Thermostat.cs")]
+  [InlineData("/home/dev/repository-two/x.cs", "/home/dev/repo", "/home/dev/repository-two/x.cs")]
+  public void RepositoryPath_WhenAWindowsOrAbsolutePathIsGiven_ShouldBeTheRepositoryRelativePath(string file, string? repository, string expected) =>
+    Assert.Equal(expected, PlanReview.RepositoryPath(file, repository));
+
+  [Fact]
+  public void Checks_WhenAWindowsPathIsTidied_ShouldMeetCheckTwo()
+  {
+    var plan = Plan(PlanReview.Tidy(Task([1], [@"src\Acme\Thermostat.cs"])), Task([2]));
+
+    Assert.Equal(["src/Acme/Thermostat.cs"], plan.Tasks[0].Files);
+    Assert.True(Check(plan, 2).Met);
+  }
+
+  [Fact]
+  public void Checks_WhenAPathOutsideTheRepositoryStaysAbsolute_ShouldFailCheckTwo() =>
+    Assert.Equal(["Task 1: \"D:/other/x.cs\" is not a relative repository path"], Check(Plan(Task([1], ["D:/other/x.cs"]), Task([2])), 2).Problems);
 
   [Theory]
   [InlineData(new[] { "src/Acme/HeatingSchedule.cs", "src/Acme/A.cs" }, RiskTier.High)]
@@ -127,6 +162,15 @@ public class PlanReviewTests
     Assert.Contains("## Risk\n\nOff by one at 06:00.\n", text);
     Assert.Contains("## Rollback\n\nRevert the pull request.\n", text);
     Assert.EndsWith("## Out of scope\n\nHoliday mode.\n", text);
+  }
+
+  [Fact]
+  public void Markdown_WhenOpenQuestionsWereAnswered_ShouldListTheDecisionsLast()
+  {
+    var plan = Plan(Task([1]), Task([2]));
+    plan.Decisions = [new PlanDecision { Question = "Is 06:00 night?", Answer = "No.", AnsweredBy = "alice" }];
+
+    Assert.EndsWith("## Decisions\n\n- Is 06:00 night?\n  Answer: No.\n", PlanReview.Markdown(plan, Rules, Zones));
   }
 
   [Fact]
