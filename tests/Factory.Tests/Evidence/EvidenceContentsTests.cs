@@ -143,6 +143,37 @@ public sealed class EvidenceContentsTests
   }
 
   [Fact]
+  public void Of_WhenTheRunHadCriticRounds_ShouldWriteThemAndTheEscalationsAsUntrustedText()
+  {
+    var result = Result();
+    result.CriticRounds =
+    [
+      new CriticRound { Round = 1, Kept = 1, SentToFix = 1, Outcome = "changed nothing", AgentNotes = "Left the test as it is.\n" },
+      new CriticRound { Round = 0, Kept = 2, SentToFix = 1, Outcome = "reviewed" },
+    ];
+    result.Escalations = [new Escalation { FilePath = "src/Thermostat.cs", Line = 12, Category = "spec deviation", Finding = "Ends at 07:00.", Why = "about the spec or intent, not the code" }];
+
+    var file = EvidenceContents.Of(Input(result: result)).Files.Single(f => f.Path == "verification/critic-rounds.json");
+
+    Assert.True(file.Untrusted);
+    var critics = JsonDocument.Parse(file.Content).RootElement;
+    Assert.Equal(["reviewed", "changed nothing"], critics.GetProperty("rounds").EnumerateArray().Select(r => r.GetProperty("outcome").GetString()));
+    Assert.Equal("Left the test as it is.", critics.GetProperty("rounds")[1].GetProperty("agentNotes")[0].GetString());
+    var escalation = critics.GetProperty("escalations")[0];
+    Assert.Equal(("src/Thermostat.cs", 12, "about the spec or intent, not the code"), (escalation.GetProperty("file").GetString(), escalation.GetProperty("line").GetInt32(), escalation.GetProperty("why").GetString()));
+    Assert.DoesNotContain("Ends at 07:00.", Text(EvidenceContents.Of(Input(result: result)), "verification/verification.json"));
+  }
+
+  [Fact]
+  public void Of_WhenTheRunHadNoCriticRounds_ShouldLeaveTheFileOutWithoutCallingItMissing()
+  {
+    var contents = EvidenceContents.Of(Input(result: Result(), bundle: [1], trajectory: [1]));
+
+    Assert.DoesNotContain(contents.Files, f => f.Path == "verification/critic-rounds.json");
+    Assert.Empty(contents.Missing);
+  }
+
+  [Fact]
   public void AuditOf_WhenTheLogHoldsOtherEntries_ShouldKeepTheRunsTicketBranchAndPullRequestOldestFirst()
   {
     var entries = new[]

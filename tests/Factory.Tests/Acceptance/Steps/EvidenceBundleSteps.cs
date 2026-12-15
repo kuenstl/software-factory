@@ -248,6 +248,34 @@ public sealed class EvidenceBundleSteps(DemoContext demo)
     Assert.Equal(new BoardEvidenceDto(run.Id, false, run.EvidenceSha256![..12]), Assert.Single(entry.Evidence!));
   }
 
+  [Then(@"^the evidence critic-rounds.json holds the rounds ""(.+)"" then ""(.+)""$")]
+  public async Task ThenCriticRoundsHoldTheRounds(string first, string second)
+  {
+    using var archive = await OpenAsync();
+    var rounds = JsonDocument.Parse(Text(archive, "verification/critic-rounds.json")).RootElement.GetProperty("rounds");
+    Assert.Equal([first, second], rounds.EnumerateArray().Select(r => r.GetProperty("outcome").GetString()));
+  }
+
+  [Then("the evidence critic-rounds.json holds every escalation of the run with why a person must decide it")]
+  public async Task ThenCriticRoundsHoldTheEscalations()
+  {
+    var run = await RunAsync();
+    Assert.NotEmpty(run.Result!.Escalations);
+    using var archive = await OpenAsync();
+    var escalations = JsonDocument.Parse(Text(archive, "verification/critic-rounds.json")).RootElement.GetProperty("escalations");
+    Assert.Equal(
+      run.Result.Escalations.Select(e => (e.FilePath, e.Line, e.Category, e.Why)),
+      escalations.EnumerateArray().Select(e => (e.GetProperty("file").GetString()!, e.GetProperty("line").GetInt32(), e.GetProperty("category").GetString()!, e.GetProperty("why").GetString()!)));
+  }
+
+  [Then(@"^the evidence manifest marks ([\w.-]+) as untrusted$")]
+  public async Task ThenTheManifestMarksUntrusted(string name)
+  {
+    using var archive = await OpenAsync();
+    var file = Manifest(archive).GetProperty("files").EnumerateArray().Single(f => f.GetProperty("path").GetString()!.EndsWith("/" + name, StringComparison.Ordinal));
+    Assert.True(file.GetProperty("untrusted").GetBoolean());
+  }
+
   private EvidenceStore Store => Services.GetRequiredService<EvidenceStore>();
 
   private async Task<Run> RunAsync()

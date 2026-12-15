@@ -80,6 +80,11 @@ public sealed record EvidenceContents(IReadOnlyList<EvidenceFile> Files, IReadOn
     {
       AddResult(files, missing, result);
       files.Add(new("verification/verification.json", Utf8(JsonSerializer.Serialize(Verification(result), Json))));
+      if (result.CriticRounds.Count > 0 || result.Escalations.Count > 0)
+      {
+        // The critics' findings and the agent's notes are untrusted text, so they are a file of their own (REQ-j3p3 AC1).
+        files.Add(new("verification/critic-rounds.json", Utf8(JsonSerializer.Serialize(Critics(result), Json)), Untrusted: true));
+      }
       if (result.TestOutput.Length > 0)
       {
         files.Add(new("verification/test-output.txt", Utf8(result.TestOutput), Untrusted: true));
@@ -207,6 +212,20 @@ public sealed record EvidenceContents(IReadOnlyList<EvidenceFile> Files, IReadOn
     unplannedFiles = result.UnplannedFiles,
     failureCategory = result.FailureCategory,
     durationSeconds = result.Duration.TotalSeconds,
+  };
+
+  /// <summary>The critic rounds before the pull request and what they left to a person (REQ-mj26 AC10).</summary>
+  private static object Critics(RunResult result) => new
+  {
+    rounds = result.CriticRounds.OrderBy(r => r.Round).Select(r => new
+    {
+      round = r.Round,
+      kept = r.Kept,
+      sentToFix = r.SentToFix,
+      outcome = r.Outcome,
+      agentNotes = r.AgentNotes.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+    }),
+    escalations = result.Escalations.Select(e => new { file = e.FilePath, line = e.Line, category = e.Category, finding = e.Finding, why = e.Why }),
   };
 
   private static object Outbound(RunResult? result, IReadOnlyList<AuditEntry> audit) => new

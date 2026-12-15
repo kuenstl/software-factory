@@ -9,7 +9,7 @@ Feature: Evidence bundle per run
     And ACME-101 and ACME-102 are refined and planned
     When I start ACME-101 with implement-ticket v2
     And the scheduler ticks
-    Then the run's evidence bundle holds context/run-1.zip, result/patch.diff, result/run-report.md, result/trajectory.jsonl, result/usage.json, verification/verification.json, verification/test-output.txt, audit.jsonl, outbound.json and manifest.json
+    Then the run's evidence bundle holds context/run-1.zip, result/patch.diff, result/run-report.md, result/trajectory.jsonl, result/usage.json, verification/verification.json, verification/test-output.txt, verification/critic-rounds.json, audit.jsonl, outbound.json and manifest.json
     And the evidence manifest lists the SHA-256 of every other file in it
     And the evidence audit.jsonl holds the run's start and end, the push, the pull request and the Jira comment
     And the evidence outbound.json names the run's branch and pull request
@@ -100,3 +100,13 @@ Feature: Evidence bundle per run
     When I start ACME-101 with implement-ticket v2
     And the scheduler ticks
     Then the review board names the run's evidence by the first 12 characters of its SHA-256
+
+  @REQ-j3p3
+  Scenario: The evidence bundle holds the critic rounds and what they left to a person
+    Given the factory runs in demo mode
+    And ACME-101 and ACME-102 are refined and planned
+    When I start ACME-101 with implement-ticket v1
+    And the scheduler ticks
+    Then the evidence critic-rounds.json holds the rounds "reviewed" then "changed nothing"
+    And the evidence critic-rounds.json holds every escalation of the run with why a person must decide it
+    And the evidence manifest marks critic-rounds.json as untrusted
