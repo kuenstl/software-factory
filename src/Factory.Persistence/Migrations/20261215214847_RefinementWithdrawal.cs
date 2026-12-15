@@ -27,13 +27,10 @@ namespace Factory.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "WithdrawnAt",
-                table: "Refinements");
-
-            migrationBuilder.DropColumn(
-                name: "WithdrawnBy",
-                table: "Refinements");
+            // SQLite's own DROP COLUMN (3.35+), as in NewFeatureIssueType: EF's DropColumn rebuilds the table from the
+            // earlier model and loses the defaults of columns added since (FeatureDescription).
+            migrationBuilder.Sql("ALTER TABLE \"Refinements\" DROP COLUMN \"WithdrawnAt\";");
+            migrationBuilder.Sql("ALTER TABLE \"Refinements\" DROP COLUMN \"WithdrawnBy\";");
         }
     }
 }
