@@ -46,6 +46,11 @@ export function subIssuesText(subIssues: PlanSubIssues, tracker: IssueTracker): 
     return `No ${subTaskWord(tracker)}s: ${(subIssues.reason ?? '').replace(/\.$/, '')}`;
   }
 
+  // An approval that was withdrawn wrote them all already; approving again writes none (REQ-034 AC18, ADR-ky3x).
+  if (subIssues.items.every((s) => s.key !== null)) {
+    return `${count} ${subTaskWord(tracker)}${count === 1 ? ' is' : 's are'} already in ${tracker}; approving again creates none`;
+  }
+
   const per = subIssues.from === 'rules' ? 'rule' : 'task';
   return `Creates ${count} ${subTaskWord(tracker)}${count === 1 ? '' : 's'} in ${tracker}, one per ${per}`;
 }

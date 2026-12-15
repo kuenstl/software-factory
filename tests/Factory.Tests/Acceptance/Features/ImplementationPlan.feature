@@ -82,6 +82,23 @@ Feature: Implementation plan and plan review
     When I write the plan of ACME-101
     Then the plan page of ACME-101 shows task 1 at Medium risk because of "Production code." in "src/Acme.Thermostat/Thermostat.cs"
 
+  # REQ-034 AC18 (ADR-ky3x): a question noticed after approval is answered on the plan once the approval is withdrawn.
+  Scenario: An approval is withdrawn to answer an open question noticed after approval
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve the plan, which starts its run
+    Then Jira has 2 sub-tasks under ACME-101
+    When I withdraw the approval of the plan
+    Then the plan is a draft again
+    And the plan's run was cancelled before it started
+    When I add the open question "Does 06:00 still count as night?"
+    And I answer open question 1 with "No, the day starts at 06:00."
+    And I approve the plan
+    Then the plan is approved by "demo.developer"
+    And Jira has 2 sub-tasks under ACME-101
+    And the plan's plan.md holds the decision "Does 06:00 still count as night?" with "No, the day starts at 06:00."
+    And the audit log records "plan.unapprove" and "plan.answer" for ACME-101
+
   # REQ-034 AC16 (ADR-d6mj): sub-issues are written when the plan is approved, from its tasks.
   Scenario: Approving a plan creates one sub-task per task
     Given ACME-101 is refined and approved

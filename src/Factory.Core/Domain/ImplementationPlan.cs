@@ -68,8 +68,15 @@ public class ImplementationPlan
   /// </summary>
   public List<PlanSubIssue> SubIssues { get; set; } = [];
 
-  /// <summary>Whether an approval already wrote a sub-issue: the plan can no longer be edited.</summary>
+  /// <summary>Whether an approval already wrote a sub-issue.</summary>
   public bool WroteToTracker => SubIssues.Any(s => s.Key is not null);
+
+  /// <summary>
+  /// Whether an approval stopped half-way: it wrote some sub-issues but not all. The plan cannot be edited until
+  /// approving again finishes the list (REQ-034 AC16). A plan whose approval wrote them all and was withdrawn
+  /// (AC18, ADR-ky3x) can be edited again.
+  /// </summary>
+  public bool ApprovalUnfinished => WroteToTracker && SubIssues.Any(s => s.Key is null);
 
   public string CreatedBy { get; set; } = "";
 

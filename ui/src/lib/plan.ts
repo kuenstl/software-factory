@@ -1,6 +1,6 @@
 // The plan page's text helpers (REQ-034 AC12, AC13): test checks as sentences, writing steps, risk.
 import { inlineText, parseInline } from './markdown.ts';
-import type { PlanWritingStep, RiskTier } from './types.ts';
+import type { PlanWritingStep, RiskTier, RunStatus } from './types.ts';
 
 /** A check that names a test: `TestClass: Method_WhenCondition_ShouldResult (inputs)`. */
 export interface TestCheck {
@@ -123,4 +123,25 @@ export function highestRisk(tasks: { risk?: RiskTier }[]): RiskTier | null {
 /** The file name of a repository path: `src/Acme/Thermostat.cs` → `Thermostat.cs`. */
 export function fileName(path: string): string {
   return path.split('/').at(-1) ?? path;
+}
+
+/**
+ * What withdrawing a plan's approval does, said before a person does it (REQ-034 AC18, ADR-ky3x): the plan becomes
+ * a draft again; a run waiting to start is cancelled; sub-issues already written stay. A running run refuses it.
+ */
+export function withdrawText(run: { id: number; status: RunStatus } | null, writtenSubIssues: number, subTaskWord: string, tracker: string): string {
+  if (run?.status === 'Running') {
+    return `Run ${run.id} is running; the approval can be withdrawn once it has ended.`;
+  }
+
+  const parts = ['To change the plan or answer a new open question, withdraw the approval: the plan becomes a draft again'];
+  if (run?.status === 'Planned') {
+    parts.push(`run ${run.id}, which has not started, is cancelled`);
+  }
+
+  if (writtenSubIssues > 0) {
+    parts.push(`the ${writtenSubIssues === 1 ? subTaskWord : `${writtenSubIssues} ${subTaskWord}s`} in ${tracker} stay${writtenSubIssues === 1 ? 's' : ''} as ${writtenSubIssues === 1 ? 'it is' : 'they are'}`);
+  }
+
+  return `${parts.join('; ')}.`;
 }

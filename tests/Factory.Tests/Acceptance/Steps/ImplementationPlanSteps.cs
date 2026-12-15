@@ -202,6 +202,36 @@ public sealed class ImplementationPlanSteps(DemoContext demo)
   [When("I approve the plan")]
   public async Task WhenIApproveThePlan() => _plan = await Planning.ApproveAsync(Plan.Id, User);
 
+  [When("I approve the plan, which starts its run")]
+  public async Task WhenIApproveAndStartThePlan()
+  {
+    var started = await Services.GetRequiredService<PlanApprovalService>().ApproveAndStartAsync(Plan.Id, User);
+    Assert.Empty(started.Start.Problems);
+    _plan = started.Plan;
+  }
+
+  // Through the API, as the plan page withdraws it (REQ-034 AC18).
+  [When("I withdraw the approval of the plan")]
+  public async Task WhenIWithdrawTheApproval()
+  {
+    using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plans/{Plan.Id}/unapprove");
+    request.Headers.Add(FactoryApi.RequestHeader, "1");
+    using var response = await demo.RequireApp().CreateClient().SendAsync(request);
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    _plan = (await Planning.FindAsync(Plan.TicketKey))!.Plan;
+  }
+
+  [Then("the plan is a draft again")]
+  public void ThenThePlanIsADraftAgain() => Assert.Equal((PlanState.Drafted, null), (Plan.State, Plan.ApprovedBy));
+
+  [Then("the plan's run was cancelled before it started")]
+  public async Task ThenThePlansRunWasCancelled()
+  {
+    var run = await Planning.LatestRunOfAsync(Plan.Id);
+    Assert.NotNull(run);
+    Assert.Equal((RunStatus.Cancelled, (DateTimeOffset?)null), (run.Status, run.StartedAt));
+  }
+
   [When(@"^I split task (\d+) of the plan$")]
   public async Task WhenISplitTask(int number) => _plan = await Planning.SplitAsync(Plan.Id, number - 1, User);
 

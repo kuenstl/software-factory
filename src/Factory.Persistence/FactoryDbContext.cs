@@ -101,6 +101,7 @@ public class FactoryDbContext(DbContextOptions<FactoryDbContext> options) : DbCo
           decisions => JsonSerializer.Serialize(decisions, TaskJson).GetHashCode(),
           decisions => JsonSerializer.Deserialize<List<PlanDecision>>(JsonSerializer.Serialize(decisions, TaskJson), TaskJson)!));
       plan.Ignore(p => p.WroteToTracker);
+      plan.Ignore(p => p.ApprovalUnfinished);
     });
 
     modelBuilder.Entity<Run>(run =>

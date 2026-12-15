@@ -12,7 +12,7 @@
   import PlanText from '#lib/components/PlanText.svelte';
   import TaskCheck from '#lib/components/TaskCheck.svelte';
   import { lines } from '#lib/format.ts';
-  import { FOLD_TASKS_ABOVE, WRITING_STEPS, checkSummary, elapsedText, fileName, highestRisk, stepText, taskNeedsLook, writingStepDone } from '#lib/plan.ts';
+  import { FOLD_TASKS_ABOVE, WRITING_STEPS, checkSummary, elapsedText, fileName, highestRisk, stepText, taskNeedsLook, withdrawText, writingStepDone } from '#lib/plan.ts';
   import { base } from '#lib/paths.ts';
   import { runStateClass } from '#lib/format.ts';
   import type { Plan, PlanStart, PlanWriting, RiskTier, TaskSize } from '#lib/types.ts';
@@ -38,7 +38,7 @@
   }
 
   /** The write the page waits on; only its own button says so (REQ-034 AC14). */
-  type Action = 'write' | 'save' | 'split' | 'answer' | 'approve' | 'start' | 'runType';
+  type Action = 'write' | 'save' | 'split' | 'answer' | 'approve' | 'start' | 'runType' | 'unapprove';
 
   let plan = $state<Plan | null>(null);
   let tasks = $state<TaskDraft[]>([]);
@@ -246,6 +246,12 @@
 
       startProblems = (await send<PlanStart>('POST', `/plans/${id()}/approve`)).problems;
     });
+  /** Makes the approved plan a draft again, e.g. to answer an open question noticed after approval (REQ-034 AC18, ADR-ky3x). */
+  const unapprove = () =>
+    write('unapprove', async () => {
+      startProblems = [];
+      await send('POST', `/plans/${id()}/unapprove`);
+    });
   const startRun = () => write('start', async () => (startProblems = (await send<PlanStart>('POST', `/plans/${id()}/start`)).problems));
   const chooseRunType = (runType: string) =>
     write('runType', async () => {
@@ -290,6 +296,8 @@
   // What approval writes to the tracker first (REQ-034 AC16, ADR-d6mj); of the saved plan, like the checks.
   const approvalWrites = $derived(plan ? subIssuesText(plan.subIssues, tracker) : '');
   const writtenSubIssues = $derived(plan?.subIssues.items.filter((s) => s.key !== null) ?? []);
+  // What "Withdraw approval" does, said before it is clicked (REQ-034 AC18).
+  const withdrawHint = $derived(plan ? withdrawText(plan.run, writtenSubIssues.length, subTaskWord(tracker), tracker) : '');
 
   // The run type in words: what it does, and the Jira issue type that picked it.
   const runType = $derived(view.runTypes.find((t) => t.name === plan?.runType));
@@ -732,9 +740,6 @@
           {:else}
             <p class="hint">The plan is approved, but its run has not started.</p>
           {/if}
-          {#if problem}
-            <p class="field-problem" role="alert">{problem}</p>
-          {/if}
           <div class="actions">
             <button class="button primary" id="start-run" disabled={locked} onclick={startRun}>{busy === 'start' ? 'Starting…' : 'Start run'}</button>
           </div>
@@ -751,6 +756,16 @@
           {:else}
             <p class="hint" id="sub-issues">{subIssuesText(plan.subIssues, tracker)}.</p>
           {/if}
+          <!-- An approval can be withdrawn while the run has not started, e.g. to answer a new open question (REQ-034 AC18, ADR-ky3x). -->
+          <p class="hint" id="withdraw-hint">{withdrawHint}</p>
+          {#if problem}
+            <p class="field-problem" role="alert">{problem}</p>
+          {/if}
+          <div class="actions">
+            <button class="button quiet" id="unapprove" disabled={locked || plan.run?.status === 'Running'} onclick={unapprove} aria-describedby="withdraw-hint"
+              >{busy === 'unapprove' ? 'Withdrawing…' : 'Withdraw approval'}</button
+            >
+          </div>
         {/if}
       </section>
 

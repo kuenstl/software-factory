@@ -2,6 +2,7 @@ using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Configuration;
 using Factory.Core.Domain;
+using Factory.Core.Execution;
 using Factory.Core.Outbound;
 using Factory.Core.Planning;
 using Factory.Core.Refinement;
@@ -135,7 +136,7 @@ public sealed class PlanningService(
         return plan;
       }
 
-      if (plan?.WroteToTracker == true)
+      if (plan?.ApprovalUnfinished == true)
       {
         throw new PlanRefusedException(ApprovalWrote);
       }
@@ -333,6 +334,54 @@ public sealed class PlanningService(
     }
   }
 
+  /// <summary>
+  /// Withdraws a plan's approval, so it is a draft again (REQ-034 AC18, ADR-ky3x): e.g. to add and answer an open question
+  /// noticed after approval. Refused while a run of the plan is running; a run of the plan that waits to start is cancelled
+  /// and its report marked read. Sub-issues already written stay in the tracker and on the plan, so approving again writes none.
+  /// </summary>
+  public async Task<ImplementationPlan> UnapproveAsync(int id, string user, CancellationToken ct = default)
+  {
+    await _writing.WaitAsync(ct);
+    try
+    {
+      await using var db = await contexts.CreateDbContextAsync(ct);
+      var plan = await db.Plans.FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw new KeyNotFoundException($"Plan {id} does not exist");
+      if (plan.State != PlanState.Approved)
+      {
+        throw new PlanRefusedException("The plan is not approved; there is no approval to withdraw.");
+      }
+
+      var runs = await db.Runs.Include(r => r.Result).Where(r => r.PlanId == id && (r.Status == RunStatus.Planned || r.Status == RunStatus.Running)).ToListAsync(ct);
+      if (runs.FirstOrDefault(r => r.Status == RunStatus.Running) is { } running)
+      {
+        throw new PlanRefusedException($"Run {running.Id} of the plan is running; withdraw the approval once it has ended.");
+      }
+
+      var now = time.GetUtcNow();
+      foreach (var run in runs)
+      {
+        run.Status = RunStatus.Cancelled;
+        run.FinishedAt = now;
+        run.Result = new RunResult { Status = ExecutionStatus.Failed, Summary = $"Not started: {user} withdrew the approval of the plan." };
+        // The person cancelled it themselves, so its report does not wait on the overview (REQ-016 AC7).
+        run.ReportReadAt = now;
+        run.ReportReadBy = user;
+      }
+
+      plan.State = PlanState.Drafted;
+      plan.ApprovedBy = null;
+      plan.ApprovedAt = null;
+      await db.SaveChangesAsync(ct);
+      var cancelled = runs.Count > 0 ? $", cancelled run {string.Join(", ", runs.Select(r => r.Id))}" : "";
+      await audit.RecordAsync(user, "plan.unapprove", plan.TicketKey, $"plan {plan.Id}{cancelled}", ct);
+      return plan;
+    }
+    finally
+    {
+      _writing.Release();
+    }
+  }
+
   /// <summary>What approving the plan writes to the tracker, or why nothing (REQ-034 AC16); for the plan page.</summary>
   public async Task<SubIssuePlan> SubIssuesOfAsync(ImplementationPlan plan, CancellationToken ct = default)
   {
@@ -400,7 +449,7 @@ public sealed class PlanningService(
   private static async Task<ImplementationPlan> RequireEditableAsync(FactoryDbContext db, int id, CancellationToken ct)
   {
     var plan = await RequireDraftAsync(db, id, ct);
-    return plan.WroteToTracker ? throw new PlanRefusedException(ApprovalWrote) : plan;
+    return plan.ApprovalUnfinished ? throw new PlanRefusedException(ApprovalWrote) : plan;
   }
 
   private static async Task<Ticket> RequireTicketAsync(FactoryDbContext db, string key, CancellationToken ct) =>
