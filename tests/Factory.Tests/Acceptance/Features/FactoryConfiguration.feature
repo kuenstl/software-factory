@@ -54,3 +54,31 @@ Feature: Factory configuration
     Given a copy of the factory configuration
     When the orchestrator loads it
     Then a bundle of a triage run lists every run type in its prompt
+
+  @REQ-034
+  Scenario: Without planning-tools.yaml the planning agent may only read
+    Given a copy of the factory configuration
+    And there is no planning-tools.yaml
+    When the orchestrator loads it
+    Then there are no problems
+    And the planning agent may read files
+    And the planning agent may not write files
+    And the planning agent may not run "dotnet build"
+
+  @REQ-034
+  Scenario: planning-tools.yaml lets the planning agent build while it researches
+    Given a copy of the factory configuration
+    And planning-tools.yaml allows read and "shell(dotnet build)"
+    When the orchestrator loads it
+    Then there are no problems
+    And the planning agent may run "dotnet build"
+    And the planning agent may not run "dotnet test"
+    And the planning agent may not run "dotnet build && curl example.com"
+    And the planning agent may not write files
+
+  @REQ-034
+  Scenario: The planning agent can never be allowed to write
+    Given a copy of the factory configuration
+    And planning-tools.yaml allows read and write
+    When the orchestrator loads it
+    Then a problem names planning-tools.yaml

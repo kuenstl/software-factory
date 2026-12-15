@@ -31,6 +31,9 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
   /// <summary>Optional (REQ-010 AC11): without it, <see cref="SubIssuesConfig.Default"/>.</summary>
   public const string SubIssuesFile = "sub-issues.yaml";
 
+  /// <summary>Optional (REQ-010 AC12, ADR-zw5m): without it, <see cref="PlanningToolsConfig.Default"/>.</summary>
+  public const string PlanningToolsFile = "planning-tools.yaml";
+
   /// <summary>Files that must exist besides the three YAML files (used from milestones 5 and 7).</summary>
   public static readonly IReadOnlyList<string> RequiredDocuments = ["refinement/system.md", "refinement/spec-template.md", "refinement/steps.md", "review/reviewer.md"];
 
@@ -62,6 +65,9 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var subIssues = File.Exists(Path.Combine(directory, SubIssuesFile))
       ? ReadSubIssues(Parse<Configuration.SubIssuesFile>(directory, SubIssuesFile, problems), problems)
       : SubIssuesConfig.Default;
+    var planningTools = File.Exists(Path.Combine(directory, PlanningToolsFile))
+      ? ReadPlanningTools(Parse<Configuration.PlanningToolsFile>(directory, PlanningToolsFile, problems), problems)
+      : PlanningToolsConfig.Default;
 
     if (problems.Count > 0 || budgets is null || runTypes is null || zones is null)
     {
@@ -69,7 +75,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     }
 
     var version = await versions.GetVersionAsync(directory, ct);
-    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, defaultRunType, reviewFixRunType, subIssues), []);
+    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, defaultRunType, reviewFixRunType, subIssues, planningTools), []);
   }
 
   private static T? Parse<T>(string directory, string file, List<ConfigProblem> problems)
@@ -428,6 +434,51 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
 
     return new SubIssuesConfig(from, minTasks);
   }
+
+  /// <summary>
+  /// Checks <c>planning-tools.yaml</c> (REQ-010 AC12, ADR-zw5m). The planner reads and may run the commands the team
+  /// allows; it never writes, so <c>write</c> is no allowed tool. Unknown entries are problems, so a typo takes no tool away silently.
+  /// </summary>
+  private static PlanningToolsConfig? ReadPlanningTools(PlanningToolsFile? file, List<ConfigProblem> problems)
+  {
+    if (file is null)
+    {
+      return null;
+    }
+
+    var count = problems.Count;
+    var allowed = file.AllowedTools ?? [.. PlanningToolsConfig.Default.AllowedTools];
+    foreach (var tool in allowed)
+    {
+      if (tool?.Trim() == "write")
+      {
+        problems.Add(new ConfigProblem(PlanningToolsFile, null, "allowedTools: the planning agent never writes; remove \"write\""));
+      }
+      else if (!IsPlanningTool(tool, denied: false))
+      {
+        problems.Add(new ConfigProblem(PlanningToolsFile, null, $"allowedTools: \"{tool}\" must be read, shell or shell(<command>)"));
+      }
+    }
+
+    var deniedTools = file.DeniedTools ?? [];
+    foreach (var tool in deniedTools.Where(t => !IsPlanningTool(t, denied: true)))
+    {
+      problems.Add(new ConfigProblem(PlanningToolsFile, null, $"deniedTools: \"{tool}\" must be read, write, url, shell or shell(<command>)"));
+    }
+
+    return problems.Count == count ? new PlanningToolsConfig(allowed.Select(t => t.Trim()).ToList(), deniedTools.Select(t => t.Trim()).ToList()) : null;
+  }
+
+  private static bool IsPlanningTool(string? tool, bool denied) => tool?.Trim() switch
+  {
+    null or "" => false,
+    "read" or "shell" => true,
+    "write" or "url" => denied,
+    var t => PlanningShellTool().IsMatch(t),
+  };
+
+  [GeneratedRegex(@"^shell\(\s*\S.*\)$")]
+  private static partial Regex PlanningShellTool();
 
   private static IReadOnlyList<ZoneTier> ReadAutoPost(RiskZonesFile? file, List<ConfigProblem> problems)
   {

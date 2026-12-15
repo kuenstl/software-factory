@@ -13,7 +13,7 @@ As a workshop participant, I want to change prompts, run types, risk zones and b
 
 ### Acceptance criteria
 
-1. The orchestrator loads and validates `factory/` (prompts, refinement, review, `risk-zones.yaml`, `run-types.yaml`, `budgets.yaml`, and the optional `sub-issues.yaml`) per run.
+1. The orchestrator loads and validates `factory/` (prompts, refinement, review, `risk-zones.yaml`, `run-types.yaml`, `budgets.yaml`, the optional `sub-issues.yaml` and the optional `planning-tools.yaml`) per run.
 2. It stores the git commit of `factory/` with every run.
 3. Prompt templates use placeholders (`{{ticket.key}}`, `{{spec}}`, `{{definitionOfDone}}`, `{{impactFiles}}`); each template states goal, constraints, definition of done and what to do when blocked (write an open question into the run report, do not guess).
 4. The folder is read again for every bundle (`Factory:ConfigDirectory`); an edit takes effect without a restart.
@@ -24,6 +24,7 @@ As a workshop participant, I want to change prompts, run types, risk zones and b
 9. A run type may name a `model`; the bundle's `run.json` carries it and the executor asks for it instead of its own configured model (REQ-014 AC15). Without it the executor's setting applies. A model that is empty or contains a space is a problem.
 10. A run type may list `issueTypes`: the Jira issue types whose plans start it (ADR-0051). `run-types.yaml` may name a `defaultRunType` for the other issue types. A ticket's run type is the run type not at autonomy `report` that lists its issue type (ignoring case), else `defaultRunType` when it is not at autonomy `report`, else the first run type not at autonomy `report`. An issue type listed by two run types, an empty issue type and an unknown `defaultRunType` are problems.
 11. `sub-issues.yaml` is optional (ADR-d6mj): `from` is `plan-tasks`, `rules` or `none` (default `plan-tasks`) and `minTasks` a positive number (default 2); they decide which sub-issues a plan's approval writes (REQ-034 AC16). Without the file the defaults apply; any other `from`, or a `minTasks` that is not positive, is a problem.
+12. `planning-tools.yaml` is optional (ADR-zw5m): `allowedTools` and `deniedTools` decide which tools the planning agent may use in research, plan and split (REQ-034 AC17). `allowedTools` lists `read`, `shell` or `shell(<command>)` (default `read`); `deniedTools` lists the same or `write` and `url` (default none). Without the file, or without `allowedTools`, the agent may only read. `write` in `allowedTools`, an empty entry and any other entry are problems.
 
 ### Business rules
 

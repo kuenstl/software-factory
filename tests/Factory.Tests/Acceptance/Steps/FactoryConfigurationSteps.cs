@@ -1,5 +1,6 @@
 using Factory.Core.Bundles;
 using Factory.Core.Configuration;
+using Factory.Executors.Copilot;
 using Factory.Tests.Support;
 using Factory.Web.Hosting;
 using Reqnroll;
@@ -136,6 +137,38 @@ public sealed class FactoryConfigurationSteps : IDisposable
     var config = (await new FactoryConfigLoader(new GitConfigVersionSource()).LoadAsync(_directory)).RequireValid();
     Assert.Equal(_committed + suffix, config.Version);
   }
+
+  [Given("there is no planning-tools.yaml")]
+  public void GivenNoPlanningTools() => File.Delete(_copy!.PathOf("planning-tools.yaml"));
+
+  [Given("planning-tools.yaml allows read and {string}")]
+  public void GivenThePlanningToolsAllow(string tool) => _copy!.Write("planning-tools.yaml", $"allowedTools: [read, \"{tool}\"]\n");
+
+  [Given("planning-tools.yaml allows read and write")]
+  public void GivenThePlanningToolsAllowWrite() => GivenThePlanningToolsAllow("write");
+
+  [Then("the planning agent may read files")]
+  public void ThenThePlannerMayRead() => Assert.True(PlanningDecision(new ToolRequest(ToolKind.Read, "read", Path: "src/A.cs")).Allowed);
+
+  [Then("the planning agent may not write files")]
+  public void ThenThePlannerMayNotWrite()
+  {
+    Assert.False(PlanningDecision(new ToolRequest(ToolKind.Write, "write", Path: "src/A.cs")).Allowed);
+    Assert.DoesNotContain(ToolKind.Write, PlanningPolicy().Kinds);
+  }
+
+  [Then("the planning agent may run {string}")]
+  public void ThenThePlannerMayRun(string command) => Assert.True(PlanningDecision(new ToolRequest(ToolKind.Shell, "shell", command)).Allowed);
+
+  [Then("the planning agent may not run {string}")]
+  public void ThenThePlannerMayNotRun(string command) => Assert.False(PlanningDecision(new ToolRequest(ToolKind.Shell, "shell", command)).Allowed);
+
+  [Then(@"^a problem names (\S+)$")]
+  public void ThenAProblemNames(string file) => Assert.Contains(_result!.Problems, p => p.File == file);
+
+  private ToolPolicy PlanningPolicy() => CopilotPlanningAgent.PolicyFor(_repo.Path, _result!.RequireValid().PlanningTools);
+
+  private ToolDecision PlanningDecision(ToolRequest request) => PlanningPolicy().Decide(request);
 
   public void Dispose()
   {

@@ -342,7 +342,9 @@ public sealed class PlanningService(
     // REQ-qj87 AC24: the paths the patch guard will protect, as NightRunner computes them; none with hidden scenarios off (ADR-xj9m).
     var scenarios = options.Value.Scenarios;
     var acceptance = scenarios.Hidden ? AcceptanceSuites.GuardedPaths(refinement, scenarios, ticket.Key).ToList() : [];
-    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Display).ToList(), instructions, features, acceptance);
+    // REQ-034 AC17: the team's planning-tools.yaml, read again for every step like the prompts.
+    var tools = (await config.LoadAsync(ct)).RequireValid().PlanningTools;
+    return new PlanningPrompt(ticket, refinement.Spec, refinement.Answers.Rules.Select(r => r.Display).ToList(), instructions, features, acceptance, tools);
   }
 
   private static List<string> Questions(IEnumerable<string> questions) =>
