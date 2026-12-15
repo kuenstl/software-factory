@@ -59,6 +59,7 @@ public sealed record RefinementViewDto(TicketDto Ticket, RefinementDto? Refineme
 /// <param name="CheckFailure">Why the last check failed, until the next check starts (AC35).</param>
 /// <param name="AutoCheck">The factory checks the draft on its own (AC35, ADR-mj3n).</param>
 /// <param name="HiddenScenariosOn">Drafts keep examples back as hidden scenarios (<c>Factory:Scenarios:Hidden</c>, REQ-038 AC10).</param>
+/// <param name="WithdrawnBy">Who last withdrew the spec's approval (REQ-002 AC36, ADR-r836); the spec comment and a new feature's issue stay in the tracker.</param>
 public sealed record RefinementDto(
   int Id,
   string TicketKey,
@@ -90,7 +91,9 @@ public sealed record RefinementDto(
   ScenarioCheckRunDto? Checking = null,
   string? CheckFailure = null,
   bool AutoCheck = false,
-  bool HiddenScenariosOn = true)
+  bool HiddenScenariosOn = true,
+  string? WithdrawnBy = null,
+  DateTimeOffset? WithdrawnAt = null)
 {
   public static RefinementDto From(Refinement r) => new(
     r.Id, r.TicketKey, r.State, r.Step, RefinementConversation.CurrentRule(r),
@@ -113,7 +116,9 @@ public sealed record RefinementDto(
     r.Answers.Why,
     new CodeResearchDto(r.Answers.Existing, r.Answers.Changes, r.Answers.ResearchFailed, r.Answers.ResearchedAt),
     AcceptanceStepsDto.From(r),
-    r.NewFeature ? r.FeatureIssueType : "");
+    r.NewFeature ? r.FeatureIssueType : "",
+    WithdrawnBy: r.WithdrawnBy,
+    WithdrawnAt: r.WithdrawnAt);
 }
 
 /// <summary>The step definitions the factory wrote for the draft's scenarios (REQ-qj87 AC5).</summary>
@@ -309,7 +314,8 @@ public sealed record MetricsDto(
   RatioDto Noise,
   IReadOnlyList<ExperimentDto> Experiments,
   IReadOnlyList<ScanFindingDto> Findings,
-  IReadOnlyList<SuggestionDto> Suggestions)
+  IReadOnlyList<SuggestionDto> Suggestions,
+  RatioDto CommentsActedOn)
 {
   public static MetricsDto From(MetricsData metrics) => new(
     metrics.EndedRuns,
@@ -324,7 +330,8 @@ public sealed record MetricsDto(
     RatioDto.From(metrics.Noise),
     metrics.Experiments.Select(e => new ExperimentDto(e.Group, e.TicketKey, e.Runs.Select(ReportRowDto.From).ToList(), e.Better?.Run.Id, e.Waiting)).ToList(),
     metrics.Findings.Select(f => new ScanFindingDto(f.TicketKey, f.RunId, f.RunType, f.Text)).ToList(),
-    metrics.Suggestions.Select(s => new SuggestionDto(s.TicketKey, s.RunId, s.Question, s.Target)).ToList());
+    metrics.Suggestions.Select(s => new SuggestionDto(s.TicketKey, s.RunId, s.Question, s.Target)).ToList(),
+    RatioDto.From(metrics.CommentsActedOn));
 }
 
 /// <summary>A rate as a count and its base (REQ-035 AC7); a base of 0 means there is nothing to rate.</summary>
@@ -450,6 +457,8 @@ public sealed record ReportRowDto(
 /// <param name="Progress">While the run runs: what it is doing now (REQ-006 AC11); <c>null</c> once it ended, while it is planned, or when this backend does not follow it.</param>
 /// <param name="Waits">While the run is planned: why it waits for a run that changes the same files (REQ-bzw6 AC6); <c>null</c> otherwise.</param>
 /// <param name="ReportUnread">The run failed, was rejected or cancelled, or is blocked, and nobody marked its report as read (REQ-016 AC7).</param>
+/// <param name="CriticRounds">The critic rounds before the pull request (REQ-mj26 AC10); empty when the run had none.</param>
+/// <param name="Escalations">What the critic rounds left to a person, and why (REQ-mj26 AC10).</param>
 public sealed record RunDetailDto(
   ReportRowDto Row,
   bool Ended,
@@ -468,6 +477,8 @@ public sealed record RunDetailDto(
   IReadOnlyList<string> Survivors,
   string? Waits = null,
   bool ReportUnread = false,
+  IReadOnlyList<CriticRoundDto>? CriticRounds = null,
+  IReadOnlyList<EscalationDto>? Escalations = null,
   EvidenceDto? Evidence = null)
 {
   public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory, RunProgressState? progress = null, string? waits = null)
@@ -491,6 +502,8 @@ public sealed record RunDetailDto(
       result is { MutantsCounted: not null, MutationSummary.Length: > 0 } ? result.MutationSummary.Split('\n') : [],
       row.Run.Status == RunStatus.Planned ? waits : null,
       Attention.ReportUnread(row.Run),
+      (result?.CriticRounds ?? []).Select(CriticRoundDto.From).ToList(),
+      (result?.Escalations ?? []).Select(EscalationDto.From).ToList(),
       EvidenceDto.From(row.Run));
   }
 }
@@ -611,9 +624,27 @@ public sealed record HunkDto(string FilePath, RiskTier Tier, string TierSource, 
 
 /// <param name="HunkIndex">Index into the review's hunks; outside them for a finding of an earlier review.</param>
 /// <param name="FixRunId">The latest review fix run that took the finding (REQ-nj7d AC8); <c>null</c> before any.</param>
-public sealed record FindingDto(int Id, int HunkIndex, string FilePath, int Line, FindingSeverity Severity, string Reason, string Category, FindingStatus Status, FindingConfidence Confidence, int? FixRunId = null)
+/// <param name="Escalation">Why a person must decide it, from the critic rounds before the pull request (REQ-mj26 AC10); <c>null</c> otherwise.</param>
+/// <param name="ActedOn">A later review found its lines changed (REQ-007 AC15); a finding a pushed review fix took shows that run instead.</param>
+public sealed record FindingDto(int Id, int HunkIndex, string FilePath, int Line, FindingSeverity Severity, string Reason, string Category, FindingStatus Status, FindingConfidence Confidence, int? FixRunId = null, string? Escalation = null, bool ActedOn = false)
 {
-  public static FindingDto From(ReviewFinding f) => new(f.Id, f.HunkIndex, f.FilePath, f.Line, f.Severity, f.Reason, f.Category, f.Status, f.Confidence, f.FixRunId);
+  public static FindingDto From(ReviewFinding f) => new(f.Id, f.HunkIndex, f.FilePath, f.Line, f.Severity, f.Reason, f.Category, f.Status, f.Confidence, f.FixRunId, f.Escalation, f.ActedOnAt is not null);
+}
+
+/// <summary>One critic round of a run before its pull request (REQ-mj26 AC8, AC10); round 0 is the critics' first review.</summary>
+/// <param name="Reviewed">Whether the critics reviewed the patch the round ended with; then <paramref name="Kept"/> and <paramref name="SentToFix"/> count.</param>
+/// <param name="AgentNotes">The round's agent's open questions: untrusted text, shown as text only.</param>
+public sealed record CriticRoundDto(int Round, string Outcome, bool Reviewed, int Kept, int SentToFix, IReadOnlyList<string> AgentNotes)
+{
+  public static CriticRoundDto From(CriticRound r) =>
+    new(r.Round, r.Outcome, Factory.Core.Review.CriticRules.WasReviewed(r), r.Kept, r.SentToFix, r.AgentNotes.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+}
+
+/// <summary>What the critic rounds left to a person (REQ-mj26 AC10); an empty <paramref name="FilePath"/> is about the run as a whole.</summary>
+/// <param name="Finding">The critics' reason: untrusted text, shown as text only.</param>
+public sealed record EscalationDto(string FilePath, int Line, string Category, string Finding, string Why)
+{
+  public static EscalationDto From(Escalation e) => new(e.FilePath, e.Line, e.Category, e.Finding, e.Why);
 }
 
 public sealed record DecisionRequest(bool Accept);

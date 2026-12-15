@@ -19,6 +19,11 @@
 # mutationTesting:   verification mutation-tests the source files the patch changed with Stryker.NET from the
 #                    repository's tool manifest (REQ-bgg8, ADR-9x4h). It never fails a run. Default false.
 # mutationThreshold: a percentage 1-100: a run whose mutation score is below it is flagged for the reviewer.
+# criticRounds:      0-3 (default 0). Before anything is pushed, the critics of the review station review the verified
+#                    patch, and the implementer fixes what they find in up to this many rounds with the prompt
+#                    review/fix-critics.md. What only a person can decide (a high-risk zone, the spec, a change to
+#                    tests or a public API, a finding still there after the rounds) reaches the pull request with
+#                    the reason (REQ-mj26, ADR-z93g). Not at autonomy report, not on the reviewFixRunType.
 # model:             the model id the executor asks for (REQ-010 AC9); without it the executor's own
 #                    setting applies. E.g. a cheaper model for report-only runs.
 # issueTypes:        the Jira issue types whose approved plan starts this run type (REQ-010 AC10, ADR-0051).
@@ -37,6 +42,7 @@ runTypes:
     prompt: implement-ticket
     defaultPromptVersion: v4
     testCommand: dotnet test
+    criticRounds: 2
     mutationTesting: true
     mutationThreshold: 60
     definitionOfDone:

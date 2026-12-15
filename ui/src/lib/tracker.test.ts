@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvalProgress, subIssuesText, subTaskWord, trackerName } from './tracker';
+import { approvalProgress, subIssuesText, subTaskWord, trackerName, withdrawnText, withdrawSpecText } from './tracker';
 
 describe('trackerName (REQ-039 AC10)', () => {
   it('trackerName_WhenTheTicketsAreGitHubIssues_ShouldNameGitHub', () => {
@@ -51,6 +51,20 @@ describe('subIssuesText (REQ-034 AC16)', () => {
     // REQ-034 AC18 (ADR-ky3x).
     expect(subIssuesText({ from: 'plan-tasks', items: [{ summary: 'A', key: 'ACME-110' }, { summary: 'B', key: 'ACME-111' }], reason: null }, 'Jira')).toBe(
       '2 sub-tasks are already in Jira; approving again creates none'
+    );
+  });
+});
+
+describe('withdrawing a spec (REQ-002 AC36)', () => {
+  it('withdrawSpecText_WhenTheSpecIsApproved_ShouldSayItBecomesADraftAndTheCommentStays', () => {
+    expect(withdrawSpecText('ACME-101', 'Jira')).toBe(
+      'To chat about the spec again, withdraw the approval: it becomes a draft again, which you can send back to the agent. The spec comment on ACME-101 stays in Jira; approving again writes a new one.'
+    );
+  });
+
+  it('withdrawnText_WhenTheApprovalWasWithdrawn_ShouldNameWhoAndPointToSendBack', () => {
+    expect(withdrawnText('demo.developer', 'ACME-101', 'GitHub')).toBe(
+      'demo.developer withdrew the approval. The earlier spec comment stays on ACME-101 in GitHub; approving again writes a new one that replaces it. To talk the rules over with the agent again, send the draft back.'
     );
   });
 });

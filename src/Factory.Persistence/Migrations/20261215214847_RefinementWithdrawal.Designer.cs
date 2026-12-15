@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Factory.Persistence.Migrations
 {
     [DbContext(typeof(FactoryDbContext))]
-    [Migration("20261215221228_EvidenceBundle")]
-    partial class EvidenceBundle
+    [Migration("20261215214847_RefinementWithdrawal")]
+    partial class RefinementWithdrawal
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -233,6 +233,12 @@ namespace Factory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("WithdrawnAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WithdrawnBy")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TicketKey");
@@ -323,22 +329,6 @@ namespace Factory.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("TEXT");
-
-                    b.PrimitiveCollection<string>("EvidenceMissing")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("EvidenceRefusal")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("EvidenceSha256")
-                        .HasColumnType("TEXT");
-
-                    b.Property<long?>("EvidenceSize")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTimeOffset?>("EvidenceWrittenAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Executor")

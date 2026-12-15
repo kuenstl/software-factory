@@ -246,3 +246,29 @@ Feature: Refinement chat
     And I check the draft against today's code
     And I approve the draft
     Then discarding the refinement is refused because "An approved refinement is read-only"
+
+  # AC36 (ADR-r836): an approved spec becomes a draft again, to chat about it once more.
+  Scenario: An approval is withdrawn to chat about the spec again
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    And I approve the draft
+    And I withdraw the approval of the spec
+    Then the spec is a draft again and Jira has no new comment on ACME-101
+    When I send the draft back because "A rule for holidays is missing"
+    Then the chat is back at the rules with the idea, the why and the decisions kept
+    When I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    And I approve the draft
+    Then Jira has a new comment on ACME-101 that replaces the spec approved earlier
+    And the audit log records withdrawing the approval of "ACME-101" by "demo.developer"
+
+  Scenario: An approval is not withdrawn while the plan is approved
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    And I approve the draft
+    And the plan of ACME-101 is written and approved
+    Then withdrawing the approval of the spec is refused because "withdraw the plan's approval first"

@@ -16,7 +16,7 @@ edits). The health page shows the validation result.
 | `skills/` | Skill files copied into a run's bundle |
 | `refinement/` | Refinement agent instructions and the spec template (milestone 5) |
 | `planning/` | Planning agent prompts of Station 2 (REQ-034): `research.md`, `plan.md`, `split.md` |
-| `review/` | Reviewer instructions and review skills (milestone 7) |
+| `review/` | Reviewer instructions and review skills (milestone 7), and `fix-critics.md`, the prompt of the critic rounds before the pull request (REQ-mj26) |
 
 Every prompt template needs the sections `## Goal`, `## Constraints`,
 `## Definition of done` and `## When blocked`. Placeholders:

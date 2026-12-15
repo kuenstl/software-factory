@@ -4,8 +4,8 @@
 - **Milestone:** 7
 - **Rationale:** Reviewers must spend their attention where the risk is.
 - **Gherkin:** `Acceptance/Features/ReviewBoard.feature`
-- **Tests:** `Review/ReviewRulesTests` (zone floor, diff paths, confidence), `Review/DiffHunksTests` (comment anchors), `Review/CodeContextTests`, `Review/ReviewersTests` (confidence), `Review/AutoPostTests`, `Review/ReviewServiceTests`, `Verification/GitPatchedFilesTests`, `Web/WebApiNightTests`, Vitest `ui/src/lib/review-confidence.test.ts`
-- **Implementation:** `Factory.Core/Review/*`, `Factory.Core/Domain/PullRequestReview.cs`, `Factory.Core/Domain/ReviewFinding.cs`, `factory/review/skills/*.md`, `Factory.Executors/Fake/DemoHunkReviewer.cs`, `Factory.Executors/Copilot/CopilotHunkReviewer.cs`, `Factory.Executors/Verification/GitPatchedFiles.cs`, `Factory.Web/Hosting/ReviewService.cs`, `ui/src/routes/review/*`
+- **Tests:** `Review/ReviewRulesTests` (zone floor, diff paths, confidence), `Review/DiffHunksTests` (comment anchors), `Review/CodeContextTests`, `Review/ReviewersTests` (confidence), `Review/AutoPostTests`, `Review/ReviewServiceTests`, `Review/FindingOutcomeTests`, `Verification/GitPatchedFilesTests`, `Web/WebApiNightTests`, Vitest `ui/src/lib/review-confidence.test.ts`
+- **Implementation:** `Factory.Core/Review/*` (`FindingOutcome.cs`), `Factory.Core/Domain/PullRequestReview.cs`, `Factory.Core/Domain/ReviewFinding.cs`, `factory/review/skills/*.md`, `Factory.Executors/Fake/DemoHunkReviewer.cs`, `Factory.Executors/Copilot/CopilotHunkReviewer.cs`, `Factory.Executors/Verification/GitPatchedFiles.cs`, `Factory.Web/Hosting/ReviewService.cs`, `ui/src/routes/review/*`
 
 ### User story
 
@@ -27,6 +27,7 @@ As a reviewer, I want factory pull requests split into hunks sorted by risk with
 12. "Post accepted findings" posts every accepted finding not yet posted as one line comment `<Severity>: <reason>` with the tier and category, through the audited outbound write path on behalf of the user, and marks it posted. The comment is anchored on the line as the pull request's current diff shows it: an added line, or an unchanged context line (Bitbucket `lineType` `ADDED` or `CONTEXT`). A finding on a line the diff does not show, which source control would refuse as an anchor, is posted as a general comment that starts with the file and the line. Next to it, the board can start a review fix of the accepted findings (REQ-nj7d).
 13. `autoPost` in `risk-zones.yaml` lists tiers whose kept findings are posted right after the review, by `factory`. It is empty by default.
 14. Each finding carries the reviewer's confidence (high, medium or low). The review board hides open low-confidence findings by default and says how many it hides; one switch shows them. The review skills include security (`factory/review/skills/security.md`) and performance (`performance.md`) next to C#.
+15. **What happened after posting.** A kept finding stores the lines around it as the reviewed version of its file has them: its line and up to 2 lines before and after. When the pull request is reviewed again, a posted finding whose lines no longer appear in its file, or whose file the pull request no longer changes, is marked acted on with the time of that review. A posted finding a review fix run took and pushed (REQ-nj7d) counts as acted on too (ADR-h9xg). The API names, per finding, whether it was acted on (REQ-019); the metrics count them (REQ-035 AC10).
 
 ### Business rules
 
@@ -35,6 +36,7 @@ As a reviewer, I want factory pull requests split into hunks sorted by risk with
 - Review diffs are read like the patch guard reads them: git's quoted paths and paths with spaces name the right file.
 - Change size (changed lines) and test changes ("changes tests", or "no test changed in this pull request" for production code) are shown as signals and order hunks within a tier.
 - Hunks are sorted by tier (high first), then by kept findings, then by changed lines, then by path.
+- A review that could not read the pull request's files (the patch did not apply) marks nothing as acted on.
 - Two findings agree when both passes report them on the same file within 2 lines of each other. The kept finding has the lower of the two severities, the lower of the two confidences, and the first pass's reason and category. A reviewer answer without a confidence counts as medium. A finding only one pass reports is dropped and counted.
 - The reviewer's classification categories are bug risk, missing tests and spec deviation. The reviewer's tier of a hunk is the higher of the two passes' tiers; its categories are those of the kept findings plus those both passes named.
 

@@ -27,7 +27,7 @@ namespace Factory.Web.Hosting;
 /// <see cref="OutboundWriter"/>. The <see cref="NightScheduler"/> calls
 /// <see cref="TickAsync(bool, CancellationToken)"/>; tests call it by hand.
 /// </summary>
-public sealed class NightRunner(
+public sealed partial class NightRunner(
   IDbContextFactory<FactoryDbContext> contexts,
   FactoryConfigSource config,
   BundleStore bundles,
@@ -291,7 +291,10 @@ public sealed class NightRunner(
       // The results are in the database; the checkouts hold built agent code and only fill the disk (REQ-004 AC7).
       foreach (var kind in new[] { "workspaces", "verify" })
       {
-        DeleteQuietly(Path.Combine(DataDirectory, kind, $"run-{runId}"));
+        foreach (var round in Enumerable.Range(0, CriticRules.MaxRounds + 1))
+        {
+          DeleteQuietly(Path.Combine(DataDirectory, kind, FolderName(runId, round == 0 ? null : round)));
+        }
       }
     }
   }
@@ -340,7 +343,7 @@ public sealed class NightRunner(
     var sourceBranch = fix?.Branch ?? options.Value.BaseBranch;
     var source = await mirror.RefreshAsync(sourceBranch, ct);
     var executor = executors.Single(e => e.Name == run.Executor);
-    var workspace = new WorkspaceInfo(Fresh("workspaces", run.Id), sourceBranch, source.Commit, source.Path);
+    var workspace = new WorkspaceInfo(Fresh("workspaces", FolderName(run.Id)), sourceBranch, source.Commit, source.Path);
     var execution = await ExecuteAsync(executor, stored.Bundle, workspace, tracker, ct);
     var result = ResultOf(execution, source.Commit);
     result.TrajectoryPath = trajectories.Write(run.Id, execution.Trajectory);
@@ -383,62 +386,24 @@ public sealed class NightRunner(
       result.Summary = FailureReasons.Append(result.Summary, HiddenOffNote(runType.VerifyFailToPass));
     }
 
-    var verification = await verifier.VerifyAsync(
-      new VerificationRequest(source.Path, source.Commit, execution.Patch, runType.TestCommand, suite, Fresh("verify", run.Id), failToPass, passToPass, runType.Mutation), ct);
-    result.Verified = verification.PatchApplied;
-    result.TestsPassed = verification.Tests.Passed;
-    result.TestsFailed = verification.Tests.Failed;
-    if (verification.PatchApplied)
+    var checks = new VerifyChecks(runType, suite, failToPass, passToPass, hidden.Count, graded is null ? [] : AcceptanceSuites.RestoredFolders(graded, options.Value.Scenarios));
+    var verification = await VerifyPatchAsync(source, execution.Patch, checks, FolderName(run.Id), ct);
+    if (!RecordVerification(result, verification, execution.Patch, checks))
     {
-      result.TestCommand = runType.TestCommand;
-      result.TestOutput = RunResult.TailOf(verification.Tests.Output);
-    }
-
-    result.ScenariosTotal = verification.Scenarios.Count;
-    result.ScenariosPassed = verification.ScenariosPassed;
-    result.ScenarioFailures = ScenarioFailures(verification.Scenarios, execution.Patch, graded is null ? [] : AcceptanceSuites.RestoredFolders(graded, options.Value.Scenarios));
-    if (runType.Mutation is { } mutation)
-    {
-      Record(result, verification.Mutation, mutation);
-    }
-
-    if (failToPass)
-    {
-      result.ScenariosReproducing = verification.Reproducing.Count;
-    }
-
-    if (passToPass)
-    {
-      result.ScenariosKept = (verification.BaseScenarios ?? []).Count(s => s.Passed);
-      result.BaseTestsPassed = verification.BaseTests?.Passed;
-    }
-
-    // A fail-to-pass or pass-to-pass reason is the more specific one; nothing ran is the last resort (REQ-qj87 AC11).
-    var problem = (failToPass ? FailToPassProblem(verification)
-      : passToPass ? PassToPassProblem(verification)
-      : null) ?? NothingRanProblem(hidden.Count, verification);
-    if (problem is { } found)
-    {
-      result.Summary += " " + found.Reason;
-      result.FailureCategory = found.Category;
-      // When the tests failed on the base commit, their output there is the one that explains the failure.
-      if (verification.BaseTests is { Failed: > 0 } baseTests && verification.NotPassingOnBase.Count == 0)
-      {
-        result.TestOutput = RunResult.TailOf(baseTests.Output);
-      }
-
       await FinishAsync(run.Id, RunStatus.Failed, result, ct);
       return;
     }
 
-    if (!verification.PatchApplied || verification.Tests.Failed > 0)
+    if (fix is null && runType.CriticRounds > 0)
     {
-      result.Summary = verification.PatchApplied
-        ? FailureReasons.Append(result.Summary, FailureReasons.Tests(verification.Tests with { Command = runType.TestCommand }, " on a clean checkout with the patch"))
-        : FailureReasons.Append(result.Summary, "The patch did not apply to a clean checkout.");
-
-      await FinishAsync(run.Id, RunStatus.Failed, result, ct);
-      return;
+      // REQ-mj26: the run meets its critics before anything is pushed; a round that fails leaves the verified patch.
+      var critic = new CriticRun(run, ticket, refinement, factory, runType, source, executor, checks, tracker,
+        new BundleRequest(run.Id, ticket, refinement?.Spec ?? "", impactFiles, run.RunType, run.PromptVersion, "", planText, refinement?.VisibleScenarios ?? [], null, graded is null ? null : [.. AcceptanceSuites.GuardedPaths(graded, options.Value.Scenarios, run.TicketKey)]),
+        hidden.Select(h => h.Content).ToList(),
+        graded is null ? null : AcceptanceSuites.GuardedPaths(graded, options.Value.Scenarios, run.TicketKey),
+        impactFiles,
+        execution.Trajectory);
+      await CriticRoundsAsync(critic, result, ct);
     }
 
     tracker.Phase(RunProgress.Phases.Publish);
@@ -626,6 +591,78 @@ public sealed class NightRunner(
       : ($"{broken.Count} hidden scenarios pass on the base commit and fail with the patch: the refactoring changed the behaviour ({string.Join("; ", broken.Select(s => s.Scenario))}).", FailureCategory.Prompt);
   }
 
+  /// <summary>What verification checks for a run: its run type's checks and the hidden scenarios (REQ-013).</summary>
+  /// <param name="RestoredFolders">The step folders verification puts back to the base commit (REQ-qj87 AC22).</param>
+  private sealed record VerifyChecks(RunTypeConfig RunType, AcceptanceSuite Suite, bool FailToPass, bool PassToPass, int HiddenFeatures, IReadOnlyCollection<string> RestoredFolders);
+
+  private Task<VerificationResult> VerifyPatchAsync(SourceSnapshot source, string patch, VerifyChecks checks, string folder, CancellationToken ct) =>
+    verifier.VerifyAsync(new VerificationRequest(source.Path, source.Commit, patch, checks.RunType.TestCommand, checks.Suite, Fresh("verify", folder), checks.FailToPass, checks.PassToPass, checks.RunType.Mutation), ct);
+
+  /// <summary>
+  /// Writes what verification found into <paramref name="result"/> (REQ-013, REQ-027, REQ-022, REQ-bgg8, REQ-qj87 AC11).
+  /// A later call for another patch of the run replaces what an earlier one wrote (REQ-mj26 AC5).
+  /// </summary>
+  /// <returns>Whether the patch passed; when it did not, the result's summary says why.</returns>
+  private static bool RecordVerification(RunResult result, VerificationResult verification, string patch, VerifyChecks checks)
+  {
+    var runType = checks.RunType;
+    result.Verified = verification.PatchApplied;
+    result.TestsPassed = verification.Tests.Passed;
+    result.TestsFailed = verification.Tests.Failed;
+    if (verification.PatchApplied)
+    {
+      result.TestCommand = runType.TestCommand;
+      result.TestOutput = RunResult.TailOf(verification.Tests.Output);
+    }
+
+    result.ScenariosTotal = verification.Scenarios.Count;
+    result.ScenariosPassed = verification.ScenariosPassed;
+    result.ScenarioFailures = ScenarioFailures(verification.Scenarios, patch, checks.RestoredFolders);
+    result.MutationFlag = null;
+    if (runType.Mutation is { } mutation)
+    {
+      Record(result, verification.Mutation, mutation);
+    }
+
+    if (checks.FailToPass)
+    {
+      result.ScenariosReproducing = verification.Reproducing.Count;
+    }
+
+    if (checks.PassToPass)
+    {
+      result.ScenariosKept = (verification.BaseScenarios ?? []).Count(s => s.Passed);
+      result.BaseTestsPassed = verification.BaseTests?.Passed;
+    }
+
+    // A fail-to-pass or pass-to-pass reason is the more specific one; nothing ran is the last resort (REQ-qj87 AC11).
+    var problem = (checks.FailToPass ? FailToPassProblem(verification)
+      : checks.PassToPass ? PassToPassProblem(verification)
+      : null) ?? NothingRanProblem(checks.HiddenFeatures, verification);
+    if (problem is { } found)
+    {
+      result.Summary += " " + found.Reason;
+      result.FailureCategory = found.Category;
+      // When the tests failed on the base commit, their output there is the one that explains the failure.
+      if (verification.BaseTests is { Failed: > 0 } baseTests && verification.NotPassingOnBase.Count == 0)
+      {
+        result.TestOutput = RunResult.TailOf(baseTests.Output);
+      }
+
+      return false;
+    }
+
+    if (!verification.PatchApplied || verification.Tests.Failed > 0)
+    {
+      result.Summary = verification.PatchApplied
+        ? FailureReasons.Append(result.Summary, FailureReasons.Tests(verification.Tests with { Command = runType.TestCommand }, " on a clean checkout with the patch"))
+        : FailureReasons.Append(result.Summary, "The patch did not apply to a clean checkout.");
+      return false;
+    }
+
+    return true;
+  }
+
   private static async Task<ExecutionResult> ExecuteAsync(IExecutor executor, ContextBundle bundle, WorkspaceInfo workspace, IExecutionProgress tracker, CancellationToken ct)
   {
     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -794,6 +831,12 @@ public sealed class NightRunner(
       }
     }
 
+    if (result.CriticRounds.Count > 0)
+    {
+      text.AppendLine().AppendLine("### Critic rounds");
+      text.Append(CriticRoundsMarkdown(result));
+    }
+
     text.AppendLine().AppendLine("### Steps");
     foreach (var step in result.StepsTaken)
     {
@@ -805,6 +848,34 @@ public sealed class NightRunner(
     foreach (var failure in result.ScenarioFailures)
     {
       text.AppendLine(CultureInfo.InvariantCulture, $"- Hidden scenario failed: {failure}");
+    }
+
+    return text.ToString();
+  }
+
+  /// <summary>
+  /// The critic rounds and what they left to a person (REQ-mj26 AC9), one bullet each. The findings are the critics'
+  /// text and the notes the agent's: untrusted, kept on one line.
+  /// </summary>
+  public static string CriticRoundsMarkdown(RunResult result)
+  {
+    var text = new StringBuilder();
+    foreach (var round in result.CriticRounds)
+    {
+      // A round that changed nothing or was discarded was not reviewed again: it has no findings of its own.
+      var findings = CriticRules.WasReviewed(round) ? $"; the critics kept {round.Kept} finding{(round.Kept == 1 ? "" : "s")}, {round.SentToFix} sent to fix" : "";
+      text.AppendLine(CultureInfo.InvariantCulture, $"- Round {round.Round}: {round.Outcome}{findings}");
+      foreach (var note in round.AgentNotes.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+      {
+        text.AppendLine(CultureInfo.InvariantCulture, $"  - The agent: {note}");
+      }
+    }
+
+    foreach (var escalation in result.Escalations)
+    {
+      text.AppendLine(escalation.FilePath.Length == 0
+        ? $"- Needs a person: {escalation.Why}"
+        : string.Create(CultureInfo.InvariantCulture, $"- Needs a person: `{escalation.FilePath}` line {escalation.Line} ({escalation.Category}): {escalation.Finding.ReplaceLineEndings(" ")} ({escalation.Why})"));
     }
 
     return text.ToString();
@@ -884,9 +955,12 @@ public sealed class NightRunner(
     }
   }
 
-  private string Fresh(string kind, int runId)
+  /// <summary>The folder of a run's workspace and verification, or of one of its critic rounds (REQ-mj26).</summary>
+  private static string FolderName(int runId, int? criticRound = null) => BundleStore.NameOf(runId, criticRound);
+
+  private string Fresh(string kind, string name)
   {
-    var path = Path.Combine(DataDirectory, kind, $"run-{runId}");
+    var path = Path.Combine(DataDirectory, kind, name);
     if (Directory.Exists(path))
     {
       Directory.Delete(path, recursive: true);

@@ -23,12 +23,15 @@ As a team, I want one page with the factory's lead time, autonomy, cost and gate
 8. Without ended runs the page says there is nothing to measure yet and links to the run planner.
 9. The metrics are available as JSON at `GET /api/metrics` (REQ-019) with durations already formatted, and the UI has the page at `/metrics` (REQ-020).
 
+10. **Posted comments acted on.** Gates and noise also shows, as the noise after posting, how many of the AI review's posted findings were acted on: a review fix took them or a later review found their lines changed (REQ-007 AC15, ADR-h9xg). The rest count as ignored so far.
+
 ### Business rules
 
 - Ended run: Succeeded, Failed, Rejected or Cancelled. Planned and running runs are not counted.
 - Rework rate: tickets with more than one ended implementing run, counting the runs of one experiment group as one, ÷ tickets with an ended implementing run. Implementing runs are those not of a report-level run type (REQ-024).
 - Patch guard gate: checked are runs that succeeded, were rejected, or failed after the executor succeeded; passed are those not rejected. Tests gate: verified runs; passed are those without a failed test. Hidden scenarios gate: runs with scenarios; passed are those that passed all. AI review gate: reviewed pull requests; passed are those without a finding of severity major or critical that was not dismissed.
 - Noise rate: dismissed findings ÷ decided findings (accepted, posted or dismissed). Open findings are not decided.
+- Posted comments acted on: posted findings acted on ÷ posted findings. A posted finding is acted on when a later review marked it so, or a review fix run that took it succeeded.
 - Suggested file: a question naming a file, build, test or command → AGENTS.md or a skill; a question about expected behaviour (should, expected, which, when) → the spec; otherwise the prompt.
 
 ### Out of scope

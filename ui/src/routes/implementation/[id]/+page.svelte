@@ -9,6 +9,7 @@
   import PatchView from '#lib/components/PatchView.svelte';
   import TestOutput from '#lib/components/TestOutput.svelte';
   import Trajectory from '#lib/components/Trajectory.svelte';
+  import { escalationLine, roundLine } from '#lib/critic-rounds.ts';
   import { mutationScore, outsidePlan, plural, runStateClass, scenarioScore, sentenceCase, testResult, thousands } from '#lib/format.ts';
   import { parseInline, parseMarkdown } from '#lib/markdown.ts';
   import { base } from '#lib/paths.ts';
@@ -226,6 +227,30 @@
   <!-- REQ-j3p3 AC6: after "Checks", or after "How it stopped" when the run has no checks. -->
   {#if detail.evidence}
     <EvidenceSection runId={run.id} evidence={detail.evidence} />
+  {/if}
+
+  {#if (detail.criticRounds ?? []).length > 0}
+    <!-- REQ-mj26 AC9: the critics before the pull request, and what they left to a person. -->
+    <section aria-labelledby="critics-heading">
+      <h2 id="critics-heading">Critic rounds</h2>
+      <ol class="panel run-list" id="critic-rounds">
+        {#each detail.criticRounds ?? [] as round, i (i)}
+          <li>
+            {roundLine(round)}
+            {#each round.agentNotes as note, n (n)}
+              <span class="detail critic-note">The agent: {note}</span>
+            {/each}
+          </li>
+        {/each}
+      </ol>
+      {#if (detail.escalations ?? []).length > 0}
+        <ul class="panel run-list" id="escalations">
+          {#each detail.escalations ?? [] as escalation, i (i)}
+            <li class="missing">{escalationLine(escalation)}</li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
   {/if}
 
   {#if detail.openQuestions.length > 0}

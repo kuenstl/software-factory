@@ -10,6 +10,9 @@ public static class AgentFiles
   public const string Prompt = "agent/prompt.md";
   public const string CopilotArguments = "agent/copilot-args";
   public const string BaseCommit = "agent/base-commit";
+
+  /// <summary>The run's change so far, which the script applies before the agent starts (REQ-mj26 AC4); empty for most runs.</summary>
+  public const string StartPatch = "agent/start.patch";
   public const string TestCommand = "agent/test-command";
   public const string TimeoutMinutes = "agent/timeout-minutes";
   public const string TestTimeoutMinutes = "agent/test-timeout-minutes";

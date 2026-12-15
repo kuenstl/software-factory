@@ -314,6 +314,18 @@ public sealed class BuildAgentExecutorTests : IDisposable
     Assert.All(zip.Entries, e => Assert.DoesNotContain(Token, Read(e.FullName)));
   }
 
+  [Theory]
+  [InlineData("")]
+  [InlineData("diff --git a/x b/x\n")]
+  public void Zip_WhenBuilt_ShouldHoldTheStartPatchTheAgentApplies(string startPatch)
+  {
+    // REQ-mj26 AC4: a critic round starts from the patch so far; every other run from an empty one.
+    using var zip = new ZipArchive(new MemoryStream(BuildAgentExecutor.Zip(Bundle(), Workspace with { StartPatch = startPatch }, model: null)));
+    using var reader = new StreamReader(zip.GetEntry(AgentFiles.StartPatch)!.Open());
+
+    Assert.Equal(startPatch, reader.ReadToEnd());
+  }
+
   [Fact]
   public void Arguments_WhenTheRunIsReportOnlyAndWriteIsDenied_ShouldAllowWritingOnlyTheRunReport()
   {
