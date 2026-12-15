@@ -79,6 +79,10 @@ internal static class PlanEndpoints
       return new PlanStartDto(await DtoAsync(started.Plan, planning, config, ct), started.Start.Problems);
     });
 
+    // REQ-034 AC18 (ADR-ky3x): the plan is a draft again, e.g. to add and answer an open question; refused while its run is running.
+    group.MapPost("/{id:int}/unapprove", async (int id, HttpContext context, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
+      await DtoAsync(await planning.UnapproveAsync(id, FactoryApi.UserOf(context), ct), planning, config, ct));
+
     // Starts the run of an approved plan again: after a refused start, or to run it once more.
     group.MapPost("/{id:int}/start", async (int id, HttpContext context, PlanApprovalService approval, PlanningService planning, FactoryConfigSource config, CancellationToken ct) =>
     {

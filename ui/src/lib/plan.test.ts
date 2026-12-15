@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSummary, elapsedText, fileName, highestRisk, nameParts, parseCheck, stepText, taskNeedsLook, testSentence, writingStepDone } from './plan.ts';
+import { checkSummary, elapsedText, fileName, highestRisk, nameParts, parseCheck, stepText, taskNeedsLook, testSentence, withdrawText, writingStepDone } from './plan.ts';
 
 describe('parseCheck', () => {
   it('parseCheck_WhenTheCheckNamesATestWithInputs_ShouldSplitClassNameSentenceAndInputs', () => {
@@ -122,5 +122,23 @@ describe('taskNeedsLook', () => {
     ['size L', { ...task, size: 'L' }]
   ])('taskNeedsLook_WhenTheTaskFailsACheck_ShouldBeTrue (%s)', (_, t) => {
     expect(taskNeedsLook(t, 2)).toBe(true);
+  });
+});
+
+describe('withdrawText (REQ-034 AC18)', () => {
+  it('withdrawText_WhenNoRunAndNoSubIssues_ShouldSayThePlanBecomesADraft', () => {
+    expect(withdrawText(null, 0, 'sub-task', 'Jira')).toBe(
+      'To change the plan or answer a new open question, withdraw the approval: the plan becomes a draft again.'
+    );
+  });
+
+  it('withdrawText_WhenTheRunWaitsAndSubIssuesWereWritten_ShouldSayTheRunIsCancelledAndTheyStay', () => {
+    expect(withdrawText({ id: 7, status: 'Planned' }, 2, 'sub-issue', 'GitHub')).toBe(
+      'To change the plan or answer a new open question, withdraw the approval: the plan becomes a draft again; run 7, which has not started, is cancelled; the 2 sub-issues in GitHub stay as they are.'
+    );
+  });
+
+  it('withdrawText_WhenTheRunIsRunning_ShouldSayToWaitForItsEnd', () => {
+    expect(withdrawText({ id: 7, status: 'Running' }, 1, 'sub-task', 'Jira')).toBe('Run 7 is running; the approval can be withdrawn once it has ended.');
   });
 });

@@ -46,4 +46,11 @@ describe('subIssuesText (REQ-034 AC16)', () => {
       'No sub-tasks: The plan has 1 task, fewer than 2: a small change needs none'
     );
   });
+
+  it('subIssuesText_WhenAWithdrawnApprovalWroteThemAll_ShouldSayApprovingAgainCreatesNone', () => {
+    // REQ-034 AC18 (ADR-ky3x).
+    expect(subIssuesText({ from: 'plan-tasks', items: [{ summary: 'A', key: 'ACME-110' }, { summary: 'B', key: 'ACME-111' }], reason: null }, 'Jira')).toBe(
+      '2 sub-tasks are already in Jira; approving again creates none'
+    );
+  });
 });

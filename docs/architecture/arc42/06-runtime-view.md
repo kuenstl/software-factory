@@ -46,6 +46,7 @@ tools, drops the token, runs the tests and returns the patch as artifacts.
 1. "Approve and start" sends `POST /api/plans/{id}/approve`. `PlanningService.ApproveAsync` checks the five checks, then fixes the plan's sub-issues (`PlanSubIssues.For`: one per task, one per rule or none, as `factory/sub-issues.yaml` says, and none below `minTasks` tasks) on the plan and saves them.
 2. `OutboundWriter.CreateJiraSubTaskAsync` writes each sub-issue without a key under the ticket; each key is saved as it is written, so approving again after a failure finishes the list without writing anything twice. Until then the plan cannot be edited.
 3. The plan is marked approved and audited with the keys; `PlanApprovalService` then starts its run.
+4. "Withdraw approval" sends `POST /api/plans/{id}/unapprove` (REQ-034 AC18, ADR-ky3x). `PlanningService.UnapproveAsync` refuses while a run of the plan is running, cancels a run of the plan that waits to start (its report marked read), and makes the plan a draft again, audited `plan.unapprove`. The written sub-issues and their keys stay on the plan, so approving again writes none.
 
 ## Checking a draft against today's code (REQ-002 AC22, AC35, ADR-0050, ADR-mj3n)
 
