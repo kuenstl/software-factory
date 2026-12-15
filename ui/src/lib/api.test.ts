@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adoptToken, ApiError, attempt, authorization, get, REQUEST_HEADER, send, TOKEN_KEY } from './api';
+import { adoptToken, ApiError, attempt, authorization, get, getFile, REQUEST_HEADER, send, TOKEN_KEY } from './api';
 
 type Call = { url: string; init: RequestInit };
 
@@ -36,6 +36,26 @@ describe('get', () => {
     const error = (await get('/overview', fakeFetch(new Response(null, { status: 401 }))).catch((e: unknown) => e)) as ApiError;
 
     expect(error.message).toBe('You are not signed in.');
+  });
+});
+
+describe('getFile', () => {
+  it('getFile_WhenTheApiAnswers_ShouldGiveTheBytesUnderApi', async () => {
+    const calls: Call[] = [];
+
+    const file = await getFile('/runs/7/evidence', fakeFetch(new Response(new Uint8Array([80, 75, 3, 4]), { status: 200 }), calls));
+
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([80, 75, 3, 4]));
+    expect(calls[0].url).toBe('/api/runs/7/evidence');
+  });
+
+  it('getFile_WhenTheApiRefuses_ShouldThrowTheProblemDetail', async () => {
+    const problem = json({ title: 'Not Found', detail: 'Run 7 has no evidence bundle', status: 404 }, 404);
+
+    const error = (await getFile('/runs/7/evidence', fakeFetch(problem)).catch((e: unknown) => e)) as ApiError;
+
+    expect(error.status).toBe(404);
+    expect(error.message).toBe('Run 7 has no evidence bundle');
   });
 });
 

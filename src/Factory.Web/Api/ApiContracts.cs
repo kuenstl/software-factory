@@ -467,7 +467,8 @@ public sealed record RunDetailDto(
   string? Mutation,
   IReadOnlyList<string> Survivors,
   string? Waits = null,
-  bool ReportUnread = false)
+  bool ReportUnread = false,
+  EvidenceDto? Evidence = null)
 {
   public static RunDetailDto From(ReportRow row, (IReadOnlyList<string> Lines, int Total) trajectory, RunProgressState? progress = null, string? waits = null)
   {
@@ -489,8 +490,45 @@ public sealed record RunDetailDto(
       result is null ? null : NightRunner.MutationLine(result),
       result is { MutantsCounted: not null, MutationSummary.Length: > 0 } ? result.MutationSummary.Split('\n') : [],
       row.Run.Status == RunStatus.Planned ? waits : null,
-      Attention.ReportUnread(row.Run));
+      Attention.ReportUnread(row.Run),
+      EvidenceDto.From(row.Run));
   }
+}
+
+/// <summary>A run's evidence bundle as its page shows it (REQ-j3p3 AC6, AC11).</summary>
+/// <param name="State">
+/// <c>Written</c>; <c>Pending</c> while the run has not ended; <c>Refused</c> when it was not stored (AC4); <c>Before</c> for a
+/// run that ended before evidence bundles existed.
+/// </param>
+/// <param name="Missing">The files the run did not produce, as "path: reason" (AC3).</param>
+public sealed record EvidenceDto(string State, string? Sha256, DateTimeOffset? WrittenAt, long? Size, IReadOnlyList<string> Missing, string? Refusal)
+{
+  public static EvidenceDto From(Run run) => run switch
+  {
+    { EvidenceSha256: { } sha } => new("Written", sha, run.EvidenceWrittenAt, run.EvidenceSize, run.EvidenceMissing, null),
+    { EvidenceRefusal: { } refusal } => new("Refused", null, null, null, [], refusal),
+    { Status: RunStatus.Planned or RunStatus.Running } => new("Pending", null, null, null, [], null),
+    _ => new("Before", null, null, null, [], null),
+  };
+}
+
+/// <summary>The result of checking a run's evidence bundle (REQ-j3p3 AC7).</summary>
+/// <param name="Mismatches">What no longer matches; empty when intact.</param>
+public sealed record EvidenceCheckDto(bool Intact, IReadOnlyList<string> Mismatches, DateTimeOffset CheckedAt);
+
+/// <summary>A run's evidence bundle as the review board names it (REQ-j3p3 AC12).</summary>
+/// <param name="ShortSha256">The first 12 characters of its SHA-256.</param>
+public sealed record BoardEvidenceDto(int RunId, bool FixRun, string ShortSha256)
+{
+  public const int ShortLength = 12;
+
+  /// <summary>The run that opened the pull request, then each review fix run that pushed, when they have a bundle.</summary>
+  public static IReadOnlyList<BoardEvidenceDto> Of(BoardEntry entry) =>
+    (entry.Run is { } opener ? [(opener, false)] : Array.Empty<(Run, bool)>())
+      .Concat(entry.FixRunsOrNone.Where(r => r.Status == RunStatus.Succeeded).Select(r => (r, true)))
+      .Where(p => p.Item1.EvidenceSha256 is { Length: >= ShortLength })
+      .Select(p => new BoardEvidenceDto(p.Item1.Id, p.Item2, p.Item1.EvidenceSha256![..ShortLength]))
+      .ToList();
 }
 
 /// <summary>What a running run is doing (REQ-006 AC11); the trajectory is text, like a finished run's.</summary>
@@ -514,7 +552,8 @@ public sealed record SuggestionDto(string TicketKey, int RunId, string Question,
 /// <param name="Night">The night of that run; <c>null</c> when the run is not known.</param>
 /// <param name="ChangeNotes">The agent's reasons per file (REQ-4gb8 AC6): of the run that opened it, then of each review fix run that pushed.</param>
 /// <param name="Fix">The review fix of the pull request (REQ-nj7d AC8); <c>null</c> when the configuration offers none.</param>
-public sealed record BoardEntryDto(int PullRequestId, string Title, string FromBranch, string ToBranch, ReviewDto? Review, IReadOnlyList<FindingDto> Findings, string? TicketKey = null, string? PromptVersion = null, DateOnly? Night = null, IReadOnlyList<ChangeNoteDto>? ChangeNotes = null, ReviewFixDto? Fix = null)
+/// <param name="Evidence">The evidence bundles of its runs (REQ-j3p3 AC12).</param>
+public sealed record BoardEntryDto(int PullRequestId, string Title, string FromBranch, string ToBranch, ReviewDto? Review, IReadOnlyList<FindingDto> Findings, string? TicketKey = null, string? PromptVersion = null, DateOnly? Night = null, IReadOnlyList<ChangeNoteDto>? ChangeNotes = null, ReviewFixDto? Fix = null, IReadOnlyList<BoardEvidenceDto>? Evidence = null)
 {
   public static BoardEntryDto From(BoardEntry entry) => new(
     entry.PullRequest.Id, entry.PullRequest.Title, entry.PullRequest.FromBranch, entry.PullRequest.ToBranch,
@@ -524,7 +563,8 @@ public sealed record BoardEntryDto(int PullRequestId, string Title, string FromB
     entry.Run?.PromptVersion,
     entry.Run?.Night,
     ChangeNoteDto.Of(entry),
-    entry.FixOffered ? ReviewFixDto.From(entry) : null);
+    entry.FixOffered ? ReviewFixDto.From(entry) : null,
+    BoardEvidenceDto.Of(entry));
 }
 
 /// <summary>A factory pull request checked against the base branch's head (REQ-s7r2 AC3, AC5).</summary>

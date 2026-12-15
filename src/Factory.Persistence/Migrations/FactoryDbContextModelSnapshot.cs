@@ -322,6 +322,22 @@ namespace Factory.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.PrimitiveCollection<string>("EvidenceMissing")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceRefusal")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceSha256")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("EvidenceSize")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("EvidenceWrittenAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Executor")
                         .IsRequired()
                         .HasColumnType("TEXT");

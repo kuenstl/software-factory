@@ -282,6 +282,15 @@ test('PromptLab_WhenAnotherVersionIsStarted_ShouldPairItWithTheApprovedRun', asy
   await expect(page.locator('#budget')).toContainText('2 of');
 });
 
+test('Evidence_WhenARunHasNotEnded_ShouldSayItIsWrittenWhenTheRunEnds', async () => {
+  // REQ-j3p3 AC11: the v1 run just started; the scheduler starts it within 30 seconds and it runs for a while.
+  const runs = (await (await page.request.get('/api/runs')).json()) as { rows: { run: { id: number } }[] };
+  const newest = Math.max(...runs.rows.map((r) => r.run.id));
+  await page.goto(`/implementation/${newest}`);
+  await expect(page.locator('#evidence-none')).toHaveText('Written when the run ends.');
+  await expect(page.locator('#evidence-download')).toHaveCount(0);
+});
+
 test('Implementation_WhenTheRunsHaveFinished_ShouldListThemNewestFirst', async () => {
   // The scheduler starts new runs within 30 seconds.
   await expect(async () => {
@@ -335,6 +344,37 @@ test('Implementation_WhenARunIsOpened_ShouldShowWhatItDidAndWhyItStopped', async
   await expect(page.locator('#trajectory-raw')).not.toBeVisible();
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Implementation' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Implementation' })).toBeVisible();
+});
+
+test('Evidence_WhenARunHasEnded_ShouldShowItsHashCheckItAndOfferTheDownload', async () => {
+  // REQ-j3p3 AC6, AC7, AC13: the v1 run's evidence bundle, at 1366 × 900 without sideways scrolling.
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/implementation');
+  const v1 = page.locator('#report tbody tr').filter({ hasText: 'v1' });
+  await v1.getByRole('link', { name: /^Run \d+$/ }).click();
+  await expect(page).toHaveURL(/\/implementation\/\d+$/);
+  const id = Number(/\/implementation\/(\d+)$/.exec(page.url())![1]);
+  await expect(page.getByRole('heading', { level: 2, name: 'Evidence' })).toBeVisible();
+  await expect(page.locator('#evidence-sha256')).toHaveText(/^[0-9a-f]{64}$/);
+  await expect(page.locator('#evidence-check')).toContainText('Intact');
+  await expect(page.locator('#evidence-meta')).toContainText('KB');
+  // The section follows "Checks": v1 failed a hidden scenario.
+  const order = await page.locator('main section h2').allTextContents();
+  expect(order.indexOf('Evidence')).toBe(order.indexOf('Checks') + 1);
+  const download = page.waitForEvent('download');
+  await page.locator('#evidence-download').click();
+  expect((await download).suggestedFilename()).toBe(`run-${id}-evidence.zip`);
+  await page.locator('#evidence-check-again').click();
+  await expect(page.locator('#evidence-check')).toContainText('Intact');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  // AC12: the review board names the run's evidence by the start of its hash and links to the section.
+  const sha = (await page.locator('#evidence-sha256').textContent())!;
+  await page.locator('#outcome').getByRole('link', { name: /^Pull request #\d+$/ }).click();
+  await expect(page).toHaveURL(/\/review\/\d+$/);
+  const link = page.locator('.evidence-link').filter({ hasText: `run ${id}` });
+  await expect(link).toContainText(sha.slice(0, 12));
+  await expect(link.getByRole('link', { name: `run ${id}` })).toHaveAttribute('href', `/implementation/${id}#evidence`);
+  await page.setViewportSize({ width: 1280, height: 720 });
 });
 
 test('Metrics_WhenTheRunsHaveFinished_ShouldRateThemAndCompareTheAbPair', async () => {

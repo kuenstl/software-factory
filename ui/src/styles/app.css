@@ -1681,6 +1681,15 @@ ol.run-list li::before { content: counter(step) ". "; color: var(--muted); font-
 .run-text .detail { margin: 0 0 0.5rem; color: var(--muted); font-size: var(--text-sm); }
 .run-text pre { margin: 0; padding: 0.75rem; max-height: min(32rem, 60vh); overflow: auto; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-hover); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; white-space: pre; }
 .run-again { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+/* A run's evidence bundle (REQ-j3p3 AC6, AC13): a SHA-256 is one unbroken word, so it wraps anywhere rather than widen the page. */
+.evidence { display: grid; gap: 0.5rem; padding: 0.875rem 1.125rem; min-width: 0; }
+.evidence p { margin: 0; }
+.evidence-hash { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; min-width: 0; }
+.evidence-hash .mono, .evidence-mismatches li, .evidence-missing li { overflow-wrap: anywhere; }
+.evidence-check, .evidence-none { display: inline-flex; align-items: center; gap: 0.375rem; }
+.evidence-mismatches, .evidence-missing { margin: 0; padding-left: 1.125rem; }
+.evidence-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.review-meta .evidence-link .mono { font-size: var(--text-sm); }
 #outcome th { width: 12rem; }
 /* A run's report for reading (REQ-006 AC12): the summary as Markdown, folding sections, the patch by file,
    test lines marked passed or failed, and the trajectory as a list with tool runs folded. */

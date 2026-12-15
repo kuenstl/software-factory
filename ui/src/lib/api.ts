@@ -56,6 +56,16 @@ export async function get<T>(path: string, fetcher: Fetch = fetch): Promise<T> {
   return read<T>(response);
 }
 
+/** Reads a file from the API, such as a run's evidence bundle (REQ-j3p3 AC6), with the desktop token when there is one. */
+export async function getFile(path: string, fetcher: Fetch = fetch): Promise<Blob> {
+  const response = await fetcher(`/api${path}`, { headers: authorization() });
+  if (!response.ok) {
+    throw new ApiError(response.status, await reason(response));
+  }
+
+  return response.blob();
+}
+
 /** Writes to the API: always with the request header, the body as JSON; `extra` adds headers such as the activity key (ADR-0082). */
 export async function send<T>(
   method: 'POST' | 'PUT' | 'DELETE',

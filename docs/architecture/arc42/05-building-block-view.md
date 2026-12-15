@@ -13,7 +13,7 @@
 - **Factory.Core** — entities (`Ticket`, `Refinement`, `Run`, `RunResult`,
   `ReviewFinding`, `AuditEntry`), ports (`Ports/`, `Execution/IExecutor`,
   `Audit/IAuditLog`, `Secrets/`, `Configuration/IConfigVersionSource`), the
-  factory configuration (`Configuration/`) and context bundles (`Bundles/`).
+  factory configuration (`Configuration/`), context bundles (`Bundles/`) and evidence bundles (`Evidence/`, REQ-j3p3, ADR-gs3c).
   No project references; YamlDotNet is its only package (ADR-0008).
 - **Factory.Persistence** — `FactoryDbContext` (SQLite), migrations, `EfAuditLog` (ADR-0004).
 - **Factory.Connectors** — real clients (`Jira/` or GitHub Issues in `GitHub/` as `Factory:IssueTracker` says, ADR-0055, with the GitHub token from the GitHub CLI's sign-in in `GhCliSecretProvider`, ADR-0056, `Bitbucket/` or `GitHub/` as `Factory:SourceControl` says, `TeamCity/` or GitHub Actions in `GitHub/` as `Factory:BuildServer` says, shared `Http/` and `Git/`, ADR-0034, ADR-0035), the text of PDF and Word context files in `Documents/` (ADR-0046) and the fakes in `Fakes/` (ADR-0007).

@@ -67,6 +67,24 @@ public class Run
   /// <summary>Where the context bundle of this run is stored (for replay).</summary>
   public string? BundlePath { get; set; }
 
+  /// <summary>
+  /// The SHA-256 of the run's evidence bundle, recorded when it was written (REQ-j3p3 AC2); <c>null</c> while the run
+  /// has none.
+  /// </summary>
+  public string? EvidenceSha256 { get; set; }
+
+  /// <summary>When the evidence bundle was written; <c>null</c> while the run has none.</summary>
+  public DateTimeOffset? EvidenceWrittenAt { get; set; }
+
+  /// <summary>The evidence bundle's size in bytes.</summary>
+  public long? EvidenceSize { get; set; }
+
+  /// <summary>The files the run did not produce, as "path: reason" (REQ-j3p3 AC3).</summary>
+  public List<string> EvidenceMissing { get; set; } = [];
+
+  /// <summary>Why the evidence bundle was not stored (REQ-j3p3 AC4); <c>null</c> otherwise.</summary>
+  public string? EvidenceRefusal { get; set; }
+
   public string PlannedBy { get; set; } = "";
 
   public DateTimeOffset CreatedAt { get; set; }

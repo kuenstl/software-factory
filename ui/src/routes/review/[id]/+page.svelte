@@ -7,6 +7,7 @@
   import DiffView from '#lib/components/DiffView.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { fileList, parseHunk, step, type FileEntry } from '#lib/diff.ts';
+  import { boardRunLabel } from '#lib/evidence.ts';
   import { plural, tierText } from '#lib/format.ts';
   import { base } from '#lib/paths.ts';
   import { pageHref } from '#lib/routes.ts';
@@ -358,6 +359,10 @@
       {#if entry.ticketKey}<span class="mono">{entry.ticketKey}</span><span>·</span>{/if}
       <span class="mono">{entry.fromBranch}</span> → <span class="mono">{entry.toBranch}</span>
       {#if entry.promptVersion}<span>· prompt <span class="mono">{entry.promptVersion}</span></span>{/if}
+      {#each entry.evidence ?? [] as evidence, i (evidence.runId)}
+        <!-- REQ-j3p3 AC12: the run's evidence bundle, by the start of its SHA-256; its page checks it. -->
+        <span class="evidence-link">{i === 0 ? '· evidence: ' : '· '}<a href={pageHref(`implementation/${evidence.runId}`, base()) + '#evidence'}>{boardRunLabel(evidence)}</a> <span class="mono">{evidence.shortSha256}</span></span>
+      {/each}
       {#if entry.review}
         <span>· {plural(entry.findings.length, 'finding')} kept</span>
         {#if entry.review.droppedFindings > 0}
