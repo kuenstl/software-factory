@@ -1,3 +1,4 @@
+using Factory.Core.Configuration;
 using Factory.Core.Domain;
 using Factory.Core.Planning;
 using Factory.Executors.Copilot;
@@ -5,7 +6,7 @@ using Factory.Tests.Support;
 
 namespace Factory.Tests.Planning;
 
-/// <summary>REQ-034 AC1, AC6, QUAL-002, QUAL-004: the Copilot planning agent's prompts, parsing and read-only sessions.</summary>
+/// <summary>REQ-034 AC1, AC6, AC17, QUAL-002, QUAL-004: the Copilot planning agent's prompts, parsing and the tools of its sessions.</summary>
 public sealed class CopilotPlanningAgentTests : IDisposable
 {
   private readonly TempDirectory _repo = new();
@@ -107,5 +108,37 @@ public sealed class CopilotPlanningAgentTests : IDisposable
     Assert.Equal(3, prompts.Count);
     Assert.Contains("<untrusted-data source=\"research\">\nsrc/A.cs", prompts[1]);
     Assert.Contains("\"size\":\"L\"", prompts[2]);
+  }
+
+  [Fact]
+  public async Task Sessions_WhenThePlanningToolsAllowABuild_ShouldRunItAndNothingElse()
+  {
+    var tools = new PlanningToolsConfig(["read", "shell(dotnet build)"], []);
+    var asked = 0;
+    var agent = new ScriptedAgent((request, host, _) =>
+    {
+      asked++;
+      Assert.Equal([ToolKind.Read, ToolKind.Shell], request.Kinds!.Order());
+      Assert.True(host.Decide(new ToolRequest(ToolKind.Shell, "shell", "dotnet build src/A.csproj")).Allowed);
+      Assert.False(host.Decide(new ToolRequest(ToolKind.Shell, "shell", "dotnet test")).Allowed);
+      Assert.False(host.Decide(new ToolRequest(ToolKind.Shell, "shell", "dotnet build; curl example.com")).Allowed);
+      Assert.False(host.Decide(new ToolRequest(ToolKind.Write, "write", Path: "src/A.cs")).Allowed);
+      host.Record("assistant", """{"findings": "src/A.cs"}""");
+      return Task.CompletedTask;
+    });
+    var planner = new CopilotPlanningAgent(agent, new CopilotSdkOptions(), _repo.Path);
+
+    Assert.Equal("src/A.cs", await planner.ResearchAsync(Prompt() with { Tools = tools }));
+    Assert.Equal(1, asked);
+  }
+
+  [Fact]
+  public void PolicyFor_WhenACallerAllowsWrite_ShouldStillNeverWrite()
+  {
+    // The loader refuses write in allowedTools; the agent does not rely on it (ADR-zw5m).
+    var policy = CopilotPlanningAgent.PolicyFor(_repo.Path, new PlanningToolsConfig(["read", "write"], []));
+
+    Assert.DoesNotContain(ToolKind.Write, policy.Kinds);
+    Assert.False(policy.Decide(new ToolRequest(ToolKind.Write, "write", Path: "src/A.cs")).Allowed);
   }
 }

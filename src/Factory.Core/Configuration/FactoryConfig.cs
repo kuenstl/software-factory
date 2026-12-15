@@ -23,8 +23,12 @@ public sealed record FactoryConfig(
   IReadOnlyList<ZoneTier>? AutoPost = null,
   string? DefaultRunType = null,
   string? ReviewFixRunType = null,
-  SubIssuesConfig? SubIssues = null)
+  SubIssuesConfig? SubIssues = null,
+  PlanningToolsConfig? PlanningToolRules = null)
 {
+  /// <summary>The planning agent's tools (REQ-034 AC17): <c>planning-tools.yaml</c>, or read-only without it.</summary>
+  public PlanningToolsConfig PlanningTools => PlanningToolRules ?? PlanningToolsConfig.Default;
+
   /// <summary>The sub-issues a plan's approval writes (REQ-034 AC16): <c>sub-issues.yaml</c>, or its defaults without the file.</summary>
   public SubIssuesConfig SubIssueRules => SubIssues ?? SubIssuesConfig.Default;
 
@@ -127,6 +131,15 @@ public sealed record SubIssuesConfig(SubIssueSource From, int MinTasks)
     SubIssueSource.Rules => "rules",
     _ => "none",
   };
+}
+
+/// <summary>The optional <c>planning-tools.yaml</c> (REQ-010 AC12, ADR-zw5m): the tools of the planning agent's sessions.</summary>
+/// <param name="AllowedTools"><c>allowedTools</c>: <c>read</c>, <c>shell</c> or <c>shell(&lt;command&gt;)</c>; never <c>write</c>.</param>
+/// <param name="DeniedTools"><c>deniedTools</c>: the same, or <c>write</c> and <c>url</c>.</param>
+public sealed record PlanningToolsConfig(IReadOnlyList<string> AllowedTools, IReadOnlyList<string> DeniedTools)
+{
+  /// <summary>Without <c>planning-tools.yaml</c>: the agent may only read (ADR-0040).</summary>
+  public static PlanningToolsConfig Default { get; } = new(["read"], []);
 }
 
 /// <summary><c>budgets.yaml</c>.</summary>

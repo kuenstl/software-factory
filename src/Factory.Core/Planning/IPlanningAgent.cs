@@ -1,3 +1,4 @@
+using Factory.Core.Configuration;
 using Factory.Core.Domain;
 
 namespace Factory.Core.Planning;
@@ -11,13 +12,16 @@ namespace Factory.Core.Planning;
 /// <param name="Features">The visible feature files, each after its <c>features/&lt;name&gt;:</c> line; empty for older refinements.</param>
 /// <param name="AcceptanceFiles">The paths the factory writes and the patch guard protects as grading the run (REQ-qj87
 /// AC9, AC24): files, or folders ending in <c>/</c>. No task may change them; empty without hidden scenarios.</param>
+/// <param name="Tools">The tools the step's session may use, from <c>factory/planning-tools.yaml</c> (REQ-034 AC17, ADR-zw5m);
+/// <c>null</c> reads only (<see cref="PlanningToolsConfig.Default"/>).</param>
 public sealed record PlanningPrompt(
   Ticket Ticket,
   string Spec,
   IReadOnlyList<string> Rules,
   string Instructions,
   string Features = "",
-  IReadOnlyList<string>? AcceptanceFiles = null);
+  IReadOnlyList<string>? AcceptanceFiles = null,
+  PlanningToolsConfig? Tools = null);
 
 /// <summary>The plan the agent proposes; a person edits and approves it.</summary>
 public sealed record PlanProposal(
@@ -30,8 +34,8 @@ public sealed record PlanProposal(
 /// <summary>
 /// Extension point: the planning agent of Station 2 (REQ-034, ADR-0040). Each call is one
 /// fresh session, so research, plan and split do not share a long context. Implementations:
-/// the demo agent with fixed plans, and the Copilot agent, which may read the repository
-/// (read-only) and has no network or write tools.
+/// the demo agent with fixed plans, and the Copilot agent, which may read the repository and run the
+/// commands <see cref="PlanningPrompt.Tools"/> allows, and has no network or write tools.
 /// </summary>
 public interface IPlanningAgent
 {

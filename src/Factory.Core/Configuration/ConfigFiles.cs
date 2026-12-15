@@ -56,6 +56,12 @@ internal sealed class SubIssuesFile
   public int? MinTasks { get; set; }
 }
 
+internal sealed class PlanningToolsFile
+{
+  public List<string>? AllowedTools { get; set; }
+  public List<string>? DeniedTools { get; set; }
+}
+
 internal sealed class BudgetsFile
 {
   public NightEntry? Night { get; set; }

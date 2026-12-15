@@ -444,6 +444,10 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   [InlineData("risk-zones.yaml", "autoPost: []", "autoPost: [urgent]", "autoPost: \"urgent\" must be high, medium or low")]
   [InlineData("sub-issues.yaml", "from: plan-tasks", "from: tasks", "from: \"tasks\" must be plan-tasks, rules or none")]
   [InlineData("sub-issues.yaml", "minTasks: 2", "minTasks: 0", "minTasks must be positive, not 0")]
+  [InlineData("planning-tools.yaml", "allowedTools: [read]", "allowedTools: [read, write]", "allowedTools: the planning agent never writes; remove \"write\"")]
+  [InlineData("planning-tools.yaml", "allowedTools: [read]", "allowedTools: [read, url]", "allowedTools: \"url\" must be read, shell or shell(<command>)")]
+  [InlineData("planning-tools.yaml", "allowedTools: [read]", "allowedTools: [read, \"shell()\"]", "allowedTools: \"shell()\" must be read, shell or shell(<command>)")]
+  [InlineData("planning-tools.yaml", "deniedTools: []", "deniedTools: [network]", "deniedTools: \"network\" must be read, write, url, shell or shell(<command>)")]
   public async Task LoadAsync_WhenAValueIsMissingOrWrong_ShouldReportIt(string file, string oldText, string newText, string message)
   {
     _copy.Replace(file, oldText, newText);
@@ -488,5 +492,36 @@ public sealed class FactoryConfigLoaderTests : IDisposable
     _copy.Write("sub-issues.yaml", $"from: {from}\nminTasks: 3\n");
 
     Assert.Equal(new SubIssuesConfig(source, 3), (await _copy.LoadAsync()).RequireValid().SubIssueRules);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenThereIsNoPlanningToolsFile_ShouldLetThePlannerOnlyRead()
+  {
+    // REQ-010 AC12 (ADR-zw5m): the file is optional.
+    File.Delete(_copy.PathOf("planning-tools.yaml"));
+
+    var tools = (await _copy.LoadAsync()).RequireValid().PlanningTools;
+
+    Assert.Equal(["read"], tools.AllowedTools);
+    Assert.Empty(tools.DeniedTools);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenPlanningToolsNameShellCommands_ShouldReadThem()
+  {
+    _copy.Write("planning-tools.yaml", "allowedTools: [read, \"shell(dotnet build)\"]\ndeniedTools: [url, write, \"shell(dotnet build --no-restore)\"]\n");
+
+    var tools = (await _copy.LoadAsync()).RequireValid().PlanningTools;
+
+    Assert.Equal(["read", "shell(dotnet build)"], tools.AllowedTools);
+    Assert.Equal(["url", "write", "shell(dotnet build --no-restore)"], tools.DeniedTools);
+  }
+
+  [Fact]
+  public async Task LoadAsync_WhenPlanningToolsOnlyDenyTools_ShouldStillLetThePlannerRead()
+  {
+    _copy.Write("planning-tools.yaml", "deniedTools: [shell]\n");
+
+    Assert.Equal(["read"], (await _copy.LoadAsync()).RequireValid().PlanningTools.AllowedTools);
   }
 }
