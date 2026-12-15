@@ -54,3 +54,16 @@ export function subIssuesText(subIssues: PlanSubIssues, tracker: IssueTracker): 
   const per = subIssues.from === 'rules' ? 'rule' : 'task';
   return `Creates ${count} ${subTaskWord(tracker)}${count === 1 ? '' : 's'} in ${tracker}, one per ${per}`;
 }
+
+/**
+ * What withdrawing a spec's approval does, said before a person does it (REQ-002 AC36, ADR-r836): the spec becomes a
+ * draft again that can go back to the chat; the spec comment stays in the tracker and approving again writes a new one.
+ */
+export function withdrawSpecText(ticketKey: string, tracker: IssueTracker): string {
+  return `To chat about the spec again, withdraw the approval: it becomes a draft again, which you can send back to the agent. The spec comment on ${ticketKey} stays in ${tracker}; approving again writes a new one.`;
+}
+
+/** What a draft whose approval was withdrawn says above the Definition of Ready (REQ-002 AC36, ADR-r836). */
+export function withdrawnText(withdrawnBy: string, ticketKey: string, tracker: IssueTracker): string {
+  return `${withdrawnBy} withdrew the approval. The earlier spec comment stays on ${ticketKey} in ${tracker}; approving again writes a new one that replaces it. To talk the rules over with the agent again, send the draft back.`;
+}

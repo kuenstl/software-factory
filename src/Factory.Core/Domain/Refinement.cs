@@ -79,6 +79,14 @@ public class Refinement
   public DateTimeOffset? ApprovedAt { get; set; }
 
   /// <summary>
+  /// Who last withdrew the approval (REQ-002 AC36, ADR-r836); <c>null</c> while it never was. The spec comment and a
+  /// new feature's issue stay in the tracker, so approving again writes a new comment and creates no second issue.
+  /// </summary>
+  public string? WithdrawnBy { get; set; }
+
+  public DateTimeOffset? WithdrawnAt { get; set; }
+
+  /// <summary>
   /// A new feature refined without a ticket (REQ-037 AC7): <see cref="TicketKey"/> stays empty until
   /// the approval creates the Jira issue.
   /// </summary>

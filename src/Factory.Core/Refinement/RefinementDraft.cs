@@ -354,15 +354,26 @@ public static class RefinementDraft
       .Select(c => c.Label == KeepsVisibleExample ? c with { Met = true } : c)
       .ToList();
 
+  /// <summary>What a spec comment says after an approval was withdrawn (REQ-002 AC36, ADR-r836).</summary>
+  public const string ReplacesEarlierSpec = "It replaces the spec approved earlier, whose approval was withdrawn.";
+
   /// <summary>
   /// The comment written to the ticket on approval: the spec and the visible feature files, never a hidden scenario.
   /// Feature files are Jira <c>{code}</c> blocks, or Markdown fences on GitHub (REQ-039). Sub-tasks follow when the
   /// plan is approved (REQ-034 AC16, ADR-d6mj), so the comment lists none.
+  /// After a withdrawn approval it says that it replaces the earlier spec comment (REQ-002 AC36).
   /// </summary>
   public static string JiraComment(Domain.Refinement refinement, string approvedBy, bool markdown = false)
   {
     var (open, close) = markdown ? ("```gherkin", "```") : ("{code}", "{code}");
-    var lines = new List<string> { $"Spec approved by {approvedBy} in the Software Factory.", "", refinement.Spec.TrimEnd(), "" };
+    var lines = new List<string> { $"Spec approved by {approvedBy} in the Software Factory." };
+    if (refinement.WithdrawnAt is not null)
+    {
+      // REQ-002 AC36 (ADR-r836): the earlier spec comment stays in the tracker; this one replaces it.
+      lines.Add(ReplacesEarlierSpec);
+    }
+
+    lines.AddRange(["", refinement.Spec.TrimEnd(), ""]);
     foreach (var feature in refinement.VisibleScenarios)
     {
       lines.AddRange([$"{BundleFeatures}/{feature.FileName}:", open, feature.Content.TrimEnd(), close, ""]);

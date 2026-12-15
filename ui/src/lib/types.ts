@@ -399,6 +399,9 @@ export interface Refinement {
   definitionOfReady: ReadyCheck[];
   approvedBy: string | null;
   approvedAt: string | null;
+  /** Who last withdrew the approval (REQ-002 AC36, ADR-r836); the spec comment stays in the tracker. */
+  withdrawnBy?: string | null;
+  withdrawnAt?: string | null;
   /** The grilling round waiting for an answer; empty when none is open (REQ-002 AC16). */
   round: Clarification[];
   /** Every grilling question asked: answered ones are decisions, the others open questions (REQ-002 AC20). */
