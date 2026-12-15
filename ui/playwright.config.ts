@@ -43,6 +43,8 @@ export default defineConfig({
       Factory__DemoRunStepDelay: '00:00:00',
       // No Stryker in the end-to-end tests: it would need the network and minutes per run (REQ-bgg8 AC9).
       Factory__Mutation__Tester: 'Off',
+      // Hidden scenarios are off by default (ADR-xj9m); the end-to-end tests exercise them.
+      Factory__Scenarios__Hidden: 'true',
       Factory__DataDirectory: process.env.FACTORY_E2E_DATA
     }
   }

@@ -47,6 +47,10 @@ public sealed class DemoModeSteps(DemoContext demo)
   [Given("the factory runs in demo mode with hidden scenarios turned off")]
   public void GivenDemoModeWithHiddenScenariosOff() => demo.App = new DemoApp { Settings = { ["Factory:Scenarios:Hidden"] = "false" } };
 
+  // REQ-038 AC10, ADR-xj9m: off unless the machine turns them on.
+  [Given("the factory runs in demo mode without a hidden-scenario setting")]
+  public void GivenDemoModeWithoutAHiddenScenarioSetting() => demo.App = new DemoApp { HiddenScenarios = null };
+
   [Given("the factory runs in demo mode with the real check against today's code")]
   public void GivenDemoModeWithTheRealCheck() => demo.App = new DemoApp { RealScenarioCheck = true };
 

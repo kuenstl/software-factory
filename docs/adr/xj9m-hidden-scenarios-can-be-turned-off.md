@@ -16,9 +16,11 @@ writes itself.
 
 ## Decision
 
-- **One machine setting, `Factory:Scenarios:Hidden`, `true` by default.** It sits next to
+- **One machine setting, `Factory:Scenarios:Hidden`, `false` by default.** It sits next to
   `AutoCheck` in the `Factory:Scenarios` section, so it can be flipped in `appsettings.json` or
-  with `Factory__Scenarios__Hidden=false` without a commit to `factory/`.
+  with `Factory__Scenarios__Hidden=true` without a commit to `factory/`. Off by default (decided
+  2026-12-15): the chain fails too often to be what a new factory starts with; a team turns it on
+  once its repository has Reqnroll set up (`docs/reqnroll-scenarios.md`).
 - **Off means off, at the source.** `RefinementDraft` puts every example in the visible feature
   file, so a draft has no hidden scenario; hiding one is refused. Everything that hangs on hidden
   scenarios (the check against today's code, the step writer, the automatic check, the ready
@@ -45,6 +47,8 @@ writes itself.
 
 ## Consequences
 
+- A factory without the setting, demo mode included, runs without hidden scenarios; the test suite
+  and the end-to-end tests turn them on explicitly, since most of them exercise them.
 - Runs are graded by the test command only, so a run can succeed without any check that it meets
   the examples; the review board and the visible scenarios the agent turns into tests carry that.
 - Run results show no hidden scenario counts while the setting is off.

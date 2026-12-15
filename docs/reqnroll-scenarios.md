@@ -1,7 +1,8 @@
 # Hidden scenarios with Reqnroll in your repository
 
-The factory checks every run against hidden scenarios: Gherkin examples from the refinement that
-the agent never sees (REQ-013). It runs them through **your repository's own Reqnroll step
+The factory can check every run against hidden scenarios: Gherkin examples from the refinement that
+the agent never sees (REQ-013). They are off by default; turn them on with `Factory:Scenarios:Hidden`
+(section 4). It runs them through **your repository's own Reqnroll step
 definitions**, as they are on the base branch (ADR-0085). This page shows how to add Reqnroll to an
 existing C# test project and what the factory expects. The demo repository
 (`samples/demo-repo`) is set up this way.
@@ -128,9 +129,9 @@ to `false` to keep the button only, or to `true` to have it in demo mode as well
 Writing steps yourself still works, and the draft lists what to do for a step the writer could not
 write: commit the step and a stub of the API it calls to the base branch, then check again.
 
-To turn hidden scenarios off altogether, for a workshop or while the step definitions keep failing,
-set `Factory:Scenarios:Hidden` to `false` (`Factory__Scenarios__Hidden=false` as an environment
-variable). Every example is then visible to the agent, nothing is checked against today's code, no
+Hidden scenarios are off unless `Factory:Scenarios:Hidden` is `true` (`Factory__Scenarios__Hidden=true`
+as an environment variable). Leave them off, or set it back to `false`, for a workshop or while the
+step definitions keep failing. Every example is then visible to the agent, nothing is checked against today's code, no
 step definitions are written, runs are graded by their test command alone, and the pull request
 carries only the agent's change (REQ-038 AC10, ADR-xj9m).
 
@@ -139,6 +140,7 @@ carries only the agent's change (REQ-038 AC10, ADR-xj9m).
 ```json
 "Factory": {
   "Scenarios": {
+    "Hidden": true,
     "Runner": "Reqnroll",
     "Project": "tests/YourProduct.Tests",
     "Steps": "tests/YourProduct.Tests/Steps",
@@ -147,7 +149,7 @@ carries only the agent's change (REQ-038 AC10, ADR-xj9m).
 }
 ```
 
-The paths are relative to the repository root; `FactoryProject` is used only while `Project` does not reference Reqnroll. `Runner` is `Reqnroll` by default.
+`Hidden` turns the hidden scenarios on; without it they are off (ADR-xj9m). The paths are relative to the repository root; `FactoryProject` is used only while `Project` does not reference Reqnroll. `Runner` is `Reqnroll` by default.
 `StepBindings` keeps the old runner, which only knows the demo thermostat.
 
 ## 5. Tell the agents

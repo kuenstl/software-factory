@@ -60,6 +60,13 @@ public sealed class DemoApp : WebApplicationFactory<Program>
   /// </summary>
   public IMutationTester MutationTester { get; init; } = new NoMutationTesting();
 
+  /// <summary>
+  /// <c>Factory:Scenarios:Hidden</c> (REQ-038 AC10, ADR-xj9m). Off by default in the factory, but on in tests by default,
+  /// as most of them exercise the hidden scenarios; <c>null</c> leaves the setting out, so the factory's default applies.
+  /// <see cref="Settings"/> wins over it.
+  /// </summary>
+  public bool? HiddenScenarios { get; init; } = true;
+
   /// <summary>Last changes to the services, e.g. a connector that fails on purpose.</summary>
   public Action<IServiceCollection>? ExtraServices { get; init; }
 
@@ -97,6 +104,10 @@ public sealed class DemoApp : WebApplicationFactory<Program>
     // UseSetting, not ConfigureAppConfiguration: Program.cs reads these before Build().
     builder.UseSetting("Factory:Mode", "Demo");
     builder.UseSetting("Factory:DataDirectory", _data.Path);
+    if (HiddenScenarios is { } hidden)
+    {
+      builder.UseSetting("Factory:Scenarios:Hidden", hidden ? "true" : "false");
+    }
     foreach (var (key, value) in Settings)
     {
       builder.UseSetting(key, value);

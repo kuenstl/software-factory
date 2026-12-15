@@ -91,7 +91,13 @@ public sealed class ScenarioCheckRunsTests
   [InlineData(true, FactoryMode.Demo, true)]
   [InlineData(false, FactoryMode.Production, false)]
   public void AutoCheckIn_WhenSetOrUnset_ShouldBeOnInRealModeByDefault(bool? setting, FactoryMode mode, bool expected) =>
-    Assert.Equal(expected, new ScenarioOptions { AutoCheck = setting }.AutoCheckIn(mode));
+    Assert.Equal(expected, new ScenarioOptions { Hidden = true, AutoCheck = setting }.AutoCheckIn(mode));
+
+  [Theory]
+  [InlineData(null, FactoryMode.Production)]
+  [InlineData(true, FactoryMode.Demo)]
+  public void AutoCheckIn_WhenHiddenScenariosAreLeftAtTheirDefault_ShouldBeOff(bool? setting, FactoryMode mode) =>
+    Assert.False(new ScenarioOptions { AutoCheck = setting }.AutoCheckIn(mode));
 
   private static async Task<IReadOnlyList<string>> FirstBatchAsync(ChangeFeed.Subscription changes)
   {

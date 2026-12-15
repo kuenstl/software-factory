@@ -37,6 +37,9 @@ public sealed class HiddenScenariosOffTests : IDisposable
   }
 
   [Fact]
+  public void Hidden_WhenNotSet_ShouldBeOff() => Assert.False(new Factory.Core.ScenarioOptions().Hidden);
+
+  [Fact]
   public async Task ReplyAsync_WhenHiddenScenariosAreOff_ShouldDraftWithoutHiddenScenarios()
   {
     var draft = await DraftAsync();
