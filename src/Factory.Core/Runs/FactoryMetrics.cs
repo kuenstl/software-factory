@@ -53,6 +53,7 @@ public sealed record Finding(string TicketKey, int RunId, string RunType, string
 /// <summary>The factory's metrics over all stored runs (REQ-035).</summary>
 /// <param name="EndedRuns">Runs that succeeded, failed, were rejected or stopped.</param>
 /// <param name="Noise">Dismissed findings of the AI review, of the decided ones.</param>
+/// <param name="CommentsActedOn">Posted findings of the AI review that were acted on, of the posted ones (REQ-035 AC10).</param>
 public sealed record MetricsData(
   int EndedRuns,
   LeadTimeMetrics LeadTime,
@@ -62,7 +63,8 @@ public sealed record MetricsData(
   Ratio Noise,
   IReadOnlyList<Experiment> Experiments,
   IReadOnlyList<Finding> Findings,
-  IReadOnlyList<Suggestion> Suggestions);
+  IReadOnlyList<Suggestion> Suggestions,
+  Ratio CommentsActedOn);
 
 /// <summary>
 /// Team metrics of the factory (REQ-035): every speed number with a quality partner, from what
@@ -101,7 +103,19 @@ public static partial class FactoryMetrics
         .ToList(),
       all.Where(r => r.Result is not null && !reportRunTypes.Contains(r.RunType))
         .SelectMany(r => r.Result!.OpenQuestions.Select(q => new Suggestion(r.TicketKey, r.Id, q, TargetOf(q))))
-        .ToList());
+        .ToList(),
+      CommentsActedOn(all, findingList));
+  }
+
+  /// <summary>
+  /// Posted findings acted on ÷ posted findings (REQ-035 AC10, ADR-h9xg): a later review found their lines changed, or a
+  /// review fix run that took them succeeded.
+  /// </summary>
+  public static Ratio CommentsActedOn(IEnumerable<Run> runs, IReadOnlyList<ReviewFinding> findings)
+  {
+    var pushedFixes = runs.Where(r => r.FixOfRunId is not null && r.Status == RunStatus.Succeeded).Select(r => r.Id).ToHashSet();
+    var posted = findings.Where(f => f.Status == FindingStatus.Posted).ToList();
+    return new Ratio(posted.Count(f => f.ActedOnAt is not null || f.FixRunId is { } fix && pushedFixes.Contains(fix)), posted.Count);
   }
 
   /// <summary>Whether a run has ended: succeeded, failed, rejected or stopped (REQ-035 business rules).</summary>

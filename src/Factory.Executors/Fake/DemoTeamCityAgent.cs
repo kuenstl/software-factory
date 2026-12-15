@@ -38,12 +38,18 @@ public sealed class DemoTeamCityAgent(BundleLinks links)
     using var zip = new ZipArchive(new MemoryStream(bundle.Zip), ZipArchiveMode.Read);
     string Entry(string name)
     {
-      using var reader = new StreamReader(zip.GetEntry(name)!.Open());
+      if (zip.GetEntry(name) is not { } entry)
+      {
+        return "";
+      }
+
+      using var reader = new StreamReader(entry.Open());
       return reader.ReadToEnd();
     }
 
     var manifest = JsonSerializer.Deserialize<RunManifest>(Entry("bundle/" + BundleFiles.Manifest), BundleFiles.Json)!;
-    var canned = await new FakeExecutor().ExecuteAsync(new ContextBundle("", "", "", "", [], manifest), new WorkspaceInfo("", "", ""), ct);
+    // A critic round starts from the run's change so far, as the script applies it (REQ-mj26 AC4).
+    var canned = await new FakeExecutor().ExecuteAsync(new ContextBundle("", "", "", "", [], manifest), new WorkspaceInfo("", "", "", "", Entry(AgentFiles.StartPatch)), ct);
 
     Put(AgentFiles.AgentExitCode, "0\n");
     Put(AgentFiles.Patch, canned.Patch);

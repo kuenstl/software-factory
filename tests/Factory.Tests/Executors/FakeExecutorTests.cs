@@ -45,6 +45,20 @@ public class FakeExecutorTests
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhenTheBundleIsACriticRound_ShouldReturnTheStartPatchUnchangedWithAQuestion()
+  {
+    // REQ-mj26 AC11: the canned demo agent has no fix for the critics' findings.
+    var bundle = TestBundles.For("ACME-101");
+    bundle = bundle with { Manifest = bundle.Manifest with { CriticRound = 1 } };
+    var start = FakeExecutor.LoadPatch("ACME-101", "v1")!;
+
+    var result = await _executor.ExecuteAsync(bundle, Workspace with { StartPatch = start }, CancellationToken.None);
+
+    Assert.Equal((ExecutionStatus.Succeeded, start), (result.Status, result.Patch));
+    Assert.Equal([FakeExecutor.LeftUnchangedQuestion], result.Report.OpenQuestions);
+  }
+
+  [Fact]
   public async Task ExecuteAsync_WhenRun_ShouldReportItsTrajectoryLineByLineAndTheTokensSoFar()
   {
     var progress = new RecordingProgress();

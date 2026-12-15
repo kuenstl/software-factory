@@ -243,6 +243,9 @@ namespace Factory.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTimeOffset?>("ActedOnAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -255,6 +258,9 @@ namespace Factory.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("DecidedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Escalation")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("FilePath")
@@ -292,6 +298,10 @@ namespace Factory.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Snippet")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -1133,6 +1143,70 @@ namespace Factory.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.OwnsMany("Factory.Core.Domain.CriticRound", "CriticRounds", b1 =>
+                        {
+                            b1.Property<int>("RunResultId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("AgentNotes")
+                                .IsRequired();
+
+                            b1.Property<int>("Kept");
+
+                            b1.Property<string>("Outcome")
+                                .IsRequired();
+
+                            b1.Property<int>("Round");
+
+                            b1.Property<int>("SentToFix");
+
+                            b1.HasKey("RunResultId", "__synthesizedOrdinal");
+
+                            b1.ToTable("RunResults");
+
+                            b1
+                                .ToJson("CriticRounds")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RunResultId");
+                        });
+
+                    b.OwnsMany("Factory.Core.Domain.Escalation", "Escalations", b1 =>
+                        {
+                            b1.Property<int>("RunResultId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Category")
+                                .IsRequired();
+
+                            b1.Property<string>("FilePath")
+                                .IsRequired();
+
+                            b1.Property<string>("Finding")
+                                .IsRequired();
+
+                            b1.Property<int>("Line");
+
+                            b1.Property<string>("Why")
+                                .IsRequired();
+
+                            b1.HasKey("RunResultId", "__synthesizedOrdinal");
+
+                            b1.ToTable("RunResults");
+
+                            b1
+                                .ToJson("Escalations")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RunResultId");
+                        });
+
                     b.OwnsMany("Factory.Core.Execution.ChangeNote", "ChangeNotes", b1 =>
                         {
                             b1.Property<int>("RunResultId");
@@ -1183,6 +1257,10 @@ namespace Factory.Persistence.Migrations
                         });
 
                     b.Navigation("ChangeNotes");
+
+                    b.Navigation("CriticRounds");
+
+                    b.Navigation("Escalations");
 
                     b.Navigation("TokenUsage");
                 });

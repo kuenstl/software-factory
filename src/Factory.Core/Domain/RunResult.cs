@@ -58,6 +58,12 @@ public class RunResult
 
   public List<TokenUsage> TokenUsage { get; set; } = [];
 
+  /// <summary>The critic rounds before the pull request (REQ-mj26 AC8), round 0 first; empty when the run type has none.</summary>
+  public List<CriticRound> CriticRounds { get; set; } = [];
+
+  /// <summary>What the critic rounds left to a person, and why (REQ-mj26 AC8).</summary>
+  public List<Escalation> Escalations { get; set; } = [];
+
   /// <summary>The model id the executor asked for; <c>null</c> when the agent's runtime chose its default (REQ-005 AC10).</summary>
   public string? Model { get; set; }
 

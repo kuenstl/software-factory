@@ -84,6 +84,26 @@ public sealed class BundleStoreTests : IAsyncLifetime
   }
 
   [Fact]
+  public void Create_WhenTheRunIsACriticRound_ShouldStoreItBesideTheRunsBundleWithTheFindingsAndThePatchAsUntrustedData()
+  {
+    // REQ-mj26 AC4: a fix round gets its own bundle with the fix-critics prompt, the findings and the patch so far.
+    var first = Build();
+    var request = DemoSpecs.Acme101Request(7, "v2") with { Critic = new CriticRoundInput(1, "diff --git a/x b/x\n", "- `x` line 1: Minor, missing tests: none\n") };
+
+    var round = _store.Create(request, _factory, DemoSpecs.Acme101HiddenScenarios);
+
+    Assert.Equal("run-7-critic-1", Path.GetFileName(round.Bundle.Directory));
+    Assert.NotEqual(first.Bundle.Directory, round.Bundle.Directory);
+    Assert.Contains("missing tests: none", File.ReadAllText(Path.Combine(round.Bundle.Directory, BundleFiles.Findings)), StringComparison.Ordinal);
+    Assert.Contains("diff --git a/x b/x", File.ReadAllText(Path.Combine(round.Bundle.Directory, BundleFiles.ChangeDiff)), StringComparison.Ordinal);
+    var prompt = File.ReadAllText(Path.Combine(round.Bundle.Directory, BundleFiles.Prompt));
+    Assert.Contains("critic round 1", prompt, StringComparison.OrdinalIgnoreCase);
+    Assert.DoesNotContain("{{", prompt, StringComparison.Ordinal);
+    Assert.Equal(1, round.Bundle.Manifest.CriticRound);
+    Assert.Throws<InvalidOperationException>(() => _store.Create(request, _factory, DemoSpecs.Acme101HiddenScenarios));
+  }
+
+  [Fact]
   public void Create_WhenRequestIsValid_ShouldWriteRunJsonForTheRun()
   {
     var stored = Build();

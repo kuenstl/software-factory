@@ -17,7 +17,8 @@ public sealed class InvalidBundleException(int runId, IReadOnlyList<string> prob
 /// <summary>
 /// Builds, validates, stores and replays bundles under one root folder
 /// (REQ-011): <c>run-&lt;id&gt;/</c>, <c>run-&lt;id&gt;.zip</c> and
-/// <c>run-&lt;id&gt;.zip.sha256</c>. A run's bundle is built once.
+/// <c>run-&lt;id&gt;.zip.sha256</c>, and the same with <c>-critic-&lt;round&gt;</c> for a critic round (REQ-mj26).
+/// A bundle is built once.
 /// </summary>
 public sealed class BundleStore(string root)
 {
@@ -29,14 +30,17 @@ public sealed class BundleStore(string root)
   /// <exception cref="InvalidBundleException">The bundle failed validation.</exception>
   public StoredBundle Create(BundleRequest request, FactoryConfig config, IEnumerable<string> hiddenScenarios)
   {
-    var folder = FolderOf(request.RunId);
-    var zip = ZipOf(request.RunId);
+    var name = NameOf(request.RunId, request.Critic?.Round);
+    var folder = Path.Combine(Root, name);
+    var zip = Path.Combine(Root, name + ".zip");
     if (Directory.Exists(folder) || File.Exists(zip))
     {
-      throw new InvalidOperationException($"Run {request.RunId} already has a bundle; bundles are never rebuilt");
+      throw new InvalidOperationException(request.Critic is { } critic
+        ? $"Run {request.RunId} already has a bundle for critic round {critic.Round}; bundles are never rebuilt"
+        : $"Run {request.RunId} already has a bundle; bundles are never rebuilt");
     }
 
-    var staging = Path.Combine(Root, ".staging", $"run-{request.RunId}");
+    var staging = Path.Combine(Root, ".staging", name);
     DeleteIfExists(staging);
     Directory.CreateDirectory(Path.GetDirectoryName(staging)!);
     try
@@ -87,6 +91,9 @@ public sealed class BundleStore(string root)
   }
 
   public string FolderOf(int runId) => Path.Combine(Root, $"run-{runId}");
+
+  /// <summary>A run's bundle <c>run-&lt;id&gt;</c>, or that of a critic round <c>run-&lt;id&gt;-critic-&lt;round&gt;</c> (REQ-mj26 business rules).</summary>
+  public static string NameOf(int runId, int? criticRound = null) => criticRound is { } round ? $"run-{runId}-critic-{round}" : $"run-{runId}";
 
   public string ZipOf(int runId) => Path.Combine(Root, $"run-{runId}.zip");
 

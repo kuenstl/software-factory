@@ -194,6 +194,28 @@ public class FactoryMetricsTests
   }
 
   [Fact]
+  public void CommentsActedOn_WhenPostedFindingsChangedOrWereTakenByAFixThatPushed_ShouldCountThemOfThePosted()
+  {
+    var fix = Run(2);
+    fix.FixOfRunId = 1;
+    var failedFix = Run(3, RunStatus.Failed);
+    failedFix.FixOfRunId = 1;
+    Run[] runs = [Run(1), fix, failedFix];
+    var findings = new[]
+    {
+      Finding(1, FindingSeverity.Minor, FindingStatus.Posted), Finding(1, FindingSeverity.Minor, FindingStatus.Posted),
+      Finding(1, FindingSeverity.Minor, FindingStatus.Posted), Finding(1, FindingSeverity.Minor, FindingStatus.Posted),
+      Finding(1, FindingSeverity.Minor, FindingStatus.Accepted),
+    };
+    findings[0].ActedOnAt = DateTimeOffset.UnixEpoch;
+    findings[1].FixRunId = 2;
+    findings[2].FixRunId = 3;
+    findings[4].ActedOnAt = DateTimeOffset.UnixEpoch;
+
+    Assert.Equal(new Ratio(2, 4), Build(runs, findings: findings).CommentsActedOn);
+  }
+
+  [Fact]
   public void Build_WhenTwoVersionsSucceeded_ShouldNameTheHigherScoreBetter() =>
     Assert.Equal("v2", Assert.Single(Build([Run(1, group: "ab", passed: 2, total: 3, tokens: 10), Run(2, version: "v2", group: "ab", passed: 3, total: 3)]).Experiments).Better!.Run.PromptVersion);
 

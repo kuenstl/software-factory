@@ -14,6 +14,7 @@ namespace Factory.Core.Configuration;
 /// no run type lists (REQ-010 AC10); <c>null</c> without one.</param>
 /// <param name="ReviewFixRunType"><c>reviewFixRunType</c> of <c>run-types.yaml</c>: the run type the review board's
 /// "Fix accepted findings" starts (REQ-nj7d AC1); <c>null</c> without one, and then the board offers no fix.</param>
+/// <param name="CriticFixPrompt">The template <c>review/fix-critics.md</c> of a critic round (REQ-mj26 AC1); <c>null</c> without the file.</param>
 public sealed record FactoryConfig(
   string Directory,
   string Version,
@@ -24,7 +25,8 @@ public sealed record FactoryConfig(
   string? DefaultRunType = null,
   string? ReviewFixRunType = null,
   SubIssuesConfig? SubIssues = null,
-  PlanningToolsConfig? PlanningToolRules = null)
+  PlanningToolsConfig? PlanningToolRules = null,
+  string? CriticFixPrompt = null)
 {
   /// <summary>The planning agent's tools (REQ-034 AC17): <c>planning-tools.yaml</c>, or read-only without it.</summary>
   public PlanningToolsConfig PlanningTools => PlanningToolRules ?? PlanningToolsConfig.Default;
@@ -70,6 +72,8 @@ public enum Autonomy
 /// <param name="IssueTypes"><c>issueTypes</c>: Jira issue types that pick this run type (REQ-010 AC10).</param>
 /// <param name="Mutation"><c>mutationTesting</c> and <c>mutationThreshold</c>: verification mutation-tests the changed
 /// source files (REQ-bgg8); <c>null</c> without <c>mutationTesting: true</c>.</param>
+/// <param name="CriticRounds"><c>criticRounds</c>: the most fix rounds the critics may ask for before the pull request
+/// (REQ-mj26 AC1), 0 to <see cref="Review.CriticRules.MaxRounds"/>; 0 runs no critic before the pull request.</param>
 public sealed record RunTypeConfig(
   string Name,
   string Description,
@@ -89,7 +93,8 @@ public sealed record RunTypeConfig(
   string? Model = null,
   IReadOnlyList<string>? IssueTypes = null,
   bool VerifyPassToPass = false,
-  Verification.MutationSettings? Mutation = null)
+  Verification.MutationSettings? Mutation = null,
+  int CriticRounds = 0)
 {
   /// <summary><c>issueTypes</c>: the Jira issue types whose approved plans start a run of this type (REQ-010 AC10).</summary>
   public IReadOnlyList<string> IssueTypeNames => IssueTypes ?? [];

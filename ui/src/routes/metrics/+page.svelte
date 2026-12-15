@@ -211,6 +211,13 @@
             <td class="num" data-label="Dismissed">{percent(m.noise)}</td>
             <td data-label="Counted">{m.noise.of === 0 ? 'No finding decided yet.' : `${ratioText(m.noise)} decided findings were dismissed. Keep it low, or people stop reading the reviewer.`}</td>
           </tr>
+          <!-- REQ-035 AC10, ADR-h9xg: the noise after posting, measured by what the comments changed. -->
+          <tr id="comments-acted-on">
+            <td class="metric">Posted comments acted on</td>
+            <td data-label="Station">Review</td>
+            <td class="num" data-label="Dismissed">{percent(m.commentsActedOn)}</td>
+            <td data-label="Counted">{m.commentsActedOn.of === 0 ? 'No finding posted yet.' : `${ratioText(m.commentsActedOn)} posted findings led to a change: a review fix or a later commit on their lines. The rest were ignored so far.`}</td>
+          </tr>
         </tbody>
       </table>
     </div>

@@ -18,6 +18,9 @@ public static class BundleFiles
 
   /// <summary>The diff of the pull request a review fix run changes (REQ-nj7d AC3).</summary>
   public const string PullRequestDiff = "pull-request.diff";
+
+  /// <summary>The run's change so far, which a critic round's workspace already holds (REQ-mj26 AC4).</summary>
+  public const string ChangeDiff = "change.diff";
   public const string ImpactFiles = "impact-files.txt";
   public const string Manifest = "run.json";
   public const string Skills = "skills";
