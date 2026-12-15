@@ -29,6 +29,7 @@ public sealed class RunProgress(ChangeFeed feed, TimeProvider time)
     public const string Source = "updating the source mirror";
     public const string Guard = "checking the patch";
     public const string Verify = "verifying on a clean checkout";
+    public const string Critics = "the critics review the patch";
     public const string Publish = "publishing";
   }
 

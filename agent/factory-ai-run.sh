@@ -61,6 +61,12 @@ git checkout --quiet --force --detach "$base" 2>> "$out/agent-stderr.txt" \
   || fail "The base commit $base is not in this checkout (the build's checkout may be shallow or of another repository)."
 git reset --quiet --hard "$base"
 git clean -ffdxq -e /.factory/ -e "/$out/"
+# A critic round starts from the run's change so far, applied and not committed (REQ-mj26 AC4): the patch
+# collected below is against the base commit and so holds it too. Older bundles have no such file.
+if [ -s .factory/agent/start.patch ]; then
+  git apply --whitespace=nowarn .factory/agent/start.patch 2>> "$out/agent-stderr.txt" \
+    || fail "The run's change so far does not apply to the base commit $base."
+fi
 # The bundle, the agent's files and the artifacts never become part of the patch.
 printf '/.factory/\n/%s/\n' "$out" > .git/info/exclude
 # The configuration git uses to collect the patch is this one, kept in this script's memory,

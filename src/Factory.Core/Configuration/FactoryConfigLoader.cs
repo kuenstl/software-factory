@@ -34,6 +34,9 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
   /// <summary>Optional (REQ-010 AC12, ADR-zw5m): without it, <see cref="PlanningToolsConfig.Default"/>.</summary>
   public const string PlanningToolsFile = "planning-tools.yaml";
 
+  /// <summary>The prompt of a critic round (REQ-mj26 AC1); needed only by run types with <c>criticRounds</c>.</summary>
+  public const string CriticFixPromptFile = "review/fix-critics.md";
+
   /// <summary>Files that must exist besides the three YAML files (used from milestones 5 and 7).</summary>
   public static readonly IReadOnlyList<string> RequiredDocuments = ["refinement/system.md", "refinement/spec-template.md", "refinement/steps.md", "review/reviewer.md"];
 
@@ -59,6 +62,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     var runTypes = ReadRunTypes(directory, runTypesFile, budgets?.DefaultRunBudget, problems);
     var defaultRunType = ReadIssueTypes(runTypesFile, runTypes, problems);
     var reviewFixRunType = ReadReviewFixRunType(runTypesFile, runTypes, defaultRunType, problems);
+    var criticFixPrompt = ReadCriticRounds(directory, runTypes, reviewFixRunType, problems);
     var zonesFile = Parse<Configuration.RiskZonesFile>(directory, RiskZonesFile, problems);
     var zones = ReadRiskZones(zonesFile, problems);
     var autoPost = ReadAutoPost(zonesFile, problems);
@@ -75,7 +79,7 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
     }
 
     var version = await versions.GetVersionAsync(directory, ct);
-    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, defaultRunType, reviewFixRunType, subIssues, planningTools), []);
+    return new ConfigLoadResult(new FactoryConfig(Path.GetFullPath(directory), version, runTypes, budgets, zones, autoPost, defaultRunType, reviewFixRunType, subIssues, planningTools, criticFixPrompt), []);
   }
 
   private static T? Parse<T>(string directory, string file, List<ConfigProblem> problems)
@@ -279,6 +283,15 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
         : "mutationThreshold needs mutationTesting: true");
     }
 
+    if (entry.CriticRounds is { } rounds && (rounds < 0 || rounds > Review.CriticRules.MaxRounds))
+    {
+      Problem($"criticRounds {rounds} must be from 0 to {Review.CriticRules.MaxRounds}");
+    }
+    else if (entry.CriticRounds > 0 && autonomy == Autonomy.Report)
+    {
+      Problem("criticRounds needs a verified run; autonomy report verifies nothing");
+    }
+
     var budget = defaults is null ? null : Budget(entry.Budget, defaults, $"run type {name}: budget", RunTypesFile, problems);
     if (problems.Count > count || budget is null)
     {
@@ -304,7 +317,38 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       entry.Model,
       entry.IssueTypes ?? [],
       entry.VerifyPassToPass ?? false,
-      entry.MutationTesting == true ? new MutationSettings(entry.MutationThreshold) : null);
+      entry.MutationTesting == true ? new MutationSettings(entry.MutationThreshold) : null,
+      entry.CriticRounds ?? 0);
+  }
+
+  /// <summary>
+  /// Reads <c>review/fix-critics.md</c> and checks the run types with <c>criticRounds</c> (REQ-mj26 AC1): they need the
+  /// file, and the review fix run type gets none, since a review fix already follows a review.
+  /// </summary>
+  /// <returns>The template, or <c>null</c> without the file.</returns>
+  private static string? ReadCriticRounds(string directory, IReadOnlyDictionary<string, RunTypeConfig>? runTypes, string? reviewFixRunType, List<ConfigProblem> problems)
+  {
+    var path = Path.Combine(directory, CriticFixPromptFile);
+    var template = File.Exists(path) ? File.ReadAllText(path) : null;
+    if (template is not null)
+    {
+      problems.AddRange(PromptTemplate.Check(template).Select(p => new ConfigProblem(CriticFixPromptFile, null, p)));
+    }
+
+    foreach (var runType in (runTypes?.Values ?? []).Where(t => t.CriticRounds > 0))
+    {
+      if (template is null)
+      {
+        problems.Add(new ConfigProblem(RunTypesFile, null, $"run type {runType.Name}: criticRounds needs {CriticFixPromptFile}"));
+      }
+
+      if (runType.Name == reviewFixRunType)
+      {
+        problems.Add(new ConfigProblem(RunTypesFile, null, $"run type {runType.Name}: criticRounds is not for the reviewFixRunType, which already follows a review"));
+      }
+    }
+
+    return template;
   }
 
   /// <summary>

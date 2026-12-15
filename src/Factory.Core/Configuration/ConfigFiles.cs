@@ -31,6 +31,7 @@ internal sealed class RunTypeEntry
   public int? MutationThreshold { get; set; }
   public string? Model { get; set; }
   public List<string>? IssueTypes { get; set; }
+  public int? CriticRounds { get; set; }
   public List<string>? Skills { get; set; }
   public BudgetEntry? Budget { get; set; }
 }

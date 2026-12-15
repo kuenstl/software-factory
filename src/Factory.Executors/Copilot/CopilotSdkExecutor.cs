@@ -114,6 +114,7 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
     Directory.CreateDirectory(parent);
     await ProcessRunner.GitAsync(parent, ct, "clone", "--quiet", "--no-hardlinks", "--", workspace.SourceRepository, workspace.Path);
     await ProcessRunner.GitAsync(workspace.Path, ct, "checkout", "--quiet", "--detach", workspace.BaseCommit);
+    await ApplyStartPatchAsync(workspace, ct);
 
     // The bundle and the run report live in .factory/, which git ignores locally, so they never reach the patch.
     await File.AppendAllTextAsync(Path.Combine(workspace.Path, ".git", "info", "exclude"), "\n/" + ToolPolicy.FactoryFolder + "/\n", ct);
@@ -121,6 +122,29 @@ public sealed class CopilotSdkExecutor(IAgentRuntime runtime, AgentOptions optio
 
     // Kept outside the workspace: collecting the patch restores it, whatever the agent's code did to .git/.
     File.Copy(Path.Combine(workspace.Path, ".git", "config"), ConfigCopy(workspace), overwrite: true);
+  }
+
+  /// <summary>
+  /// Applies the run's change so far to a critic round's workspace, not committed (REQ-mj26 AC4), before the bundle and
+  /// the agent arrive. The file is written beside the workspace, never inside it.
+  /// </summary>
+  private static async Task ApplyStartPatchAsync(WorkspaceInfo workspace, CancellationToken ct)
+  {
+    if (workspace.StartPatch.Length == 0)
+    {
+      return;
+    }
+
+    var file = Path.GetFullPath(workspace.Path).TrimEnd(Path.DirectorySeparatorChar) + ".start.patch";
+    await File.WriteAllTextAsync(file, workspace.StartPatch, ct);
+    try
+    {
+      await ProcessRunner.GitAsync(workspace.Path, ct, "apply", "--whitespace=nowarn", file);
+    }
+    finally
+    {
+      File.Delete(file);
+    }
   }
 
   /// <summary>

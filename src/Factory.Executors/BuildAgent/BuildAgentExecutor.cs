@@ -227,8 +227,8 @@ public sealed class BuildAgentExecutor(
 
   /// <summary>
   /// The zip the build downloads: the bundle under <c>bundle/</c>, and under <c>agent/</c> the prompt
-  /// (with the run protocol), the CLI arguments one per line, the base commit, the test command and
-  /// the timeout. No secret is in it.
+  /// (with the run protocol), the CLI arguments one per line, the base commit, the change so far of a critic round
+  /// (REQ-mj26 AC4), the test command and the timeout. No secret is in it.
   /// </summary>
   /// <summary>Linux limits one command-line argument to 128 KiB; the prompt is one (<c>copilot -p</c>).</summary>
   public const int MaxPromptBytes = 100 * 1024;
@@ -261,6 +261,7 @@ public sealed class BuildAgentExecutor(
       Text(AgentFiles.Prompt, prompt);
       Text(AgentFiles.CopilotArguments, string.Join('\n', CopilotCli.Arguments(bundle.Manifest, model)) + "\n");
       Text(AgentFiles.BaseCommit, workspace.BaseCommit + "\n");
+      Text(AgentFiles.StartPatch, workspace.StartPatch);
       Text(AgentFiles.TestCommand, bundle.Manifest.TestCommand + "\n");
       Text(AgentFiles.TimeoutMinutes, Minutes(bundle.Manifest.Budget.Timeout) + "\n");
       Text(AgentFiles.TestTimeoutMinutes, Minutes(testTimeout ?? TimeSpan.FromMinutes(15)) + "\n");

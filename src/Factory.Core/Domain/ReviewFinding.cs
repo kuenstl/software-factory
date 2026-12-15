@@ -79,5 +79,17 @@ public class ReviewFinding
   /// <summary>The latest review fix run that took the finding (REQ-nj7d); <c>null</c> before any.</summary>
   public int? FixRunId { get; set; }
 
+  /// <summary>Why a person must decide the finding, from the critic rounds before the pull request (REQ-mj26 AC9); <c>null</c> otherwise.</summary>
+  public string? Escalation { get; set; }
+
+  /// <summary>
+  /// The finding's line and up to 2 lines around it as the reviewed file had them (REQ-007 AC15, ADR-h9xg); empty when
+  /// the file could not be read.
+  /// </summary>
+  public string Snippet { get; set; } = "";
+
+  /// <summary>When a later review found the posted finding's lines changed (REQ-007 AC15); <c>null</c> until then.</summary>
+  public DateTimeOffset? ActedOnAt { get; set; }
+
   public DateTimeOffset CreatedAt { get; set; }
 }

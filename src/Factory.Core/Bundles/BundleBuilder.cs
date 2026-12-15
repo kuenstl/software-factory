@@ -12,6 +12,9 @@ namespace Factory.Core.Bundles;
 /// </summary>
 public static partial class BundleBuilder
 {
+  /// <summary>The prompt version a critic round's manifest names: its template is <c>review/fix-critics.md</c> (REQ-mj26 AC4).</summary>
+  public const string CriticPromptVersion = "fix-critics";
+
   /// <summary>Writes the bundle into the empty folder <paramref name="directory"/>.</summary>
   /// <exception cref="ArgumentException">The ticket key or an impact file path is not acceptable.</exception>
   public static ContextBundle Write(string directory, BundleRequest request, FactoryConfig config)
@@ -35,7 +38,14 @@ public static partial class BundleBuilder
 
     var runType = config.RunType(request.RunType);
     var version = request.PromptVersion ?? runType.DefaultPromptVersion;
-    if (!runType.PromptTemplates.TryGetValue(version, out var template))
+    string? template;
+    if (request.Critic is not null)
+    {
+      // A critic round has the run's run type (budget, tools, guard) and the team's fix prompt (REQ-mj26 AC4).
+      template = config.CriticFixPrompt ?? throw new ArgumentException($"A critic round needs {FactoryConfigLoader.CriticFixPromptFile}");
+      version = CriticPromptVersion;
+    }
+    else if (!runType.PromptTemplates.TryGetValue(version, out template))
     {
       throw new ArgumentException($"Run type {runType.Name} has no prompt version {version} (has {string.Join(", ", runType.PromptTemplates.Keys)})");
     }
@@ -53,7 +63,8 @@ public static partial class BundleBuilder
       config.Version,
       runType.Model,
       runType.Autonomy == Autonomy.Report,
-      request.Fix?.PullRequestId);
+      request.Fix?.PullRequestId,
+      request.Critic?.Round);
     var impactFiles = request.ImpactFiles.ToList();
     var task = TaskMarkdown(ticket);
     var prompt = PromptTemplate.Render(template, new Dictionary<string, string>
@@ -70,8 +81,10 @@ public static partial class BundleBuilder
       ["runHistory"] = request.RunHistory,
       ["runTypes"] = string.Join('\n', config.RunTypes.Values.Select(t => $"- `{t.Name}`: {t.Description}")),
       ["pullRequest"] = request.Fix is { } fix ? $"#{fix.PullRequestId}" : "",
-      ["findings"] = request.Fix?.Findings ?? "",
+      ["findings"] = request.Fix?.Findings ?? request.Critic?.Findings ?? "",
       ["pullRequestDiff"] = request.Fix?.Diff ?? "",
+      ["changeDiff"] = request.Critic?.Diff ?? "",
+      ["criticRound"] = request.Critic is { } round ? round.Round.ToString(System.Globalization.CultureInfo.InvariantCulture) : "",
       ["acceptanceFiles"] = request.AcceptanceFiles is { Count: > 0 } files ? string.Join('\n', files.Select(f => $"- `{f}`")) : "- (none)",
     });
     var spec = UntrustedData.Wrap("spec", request.Spec) + "\n";
@@ -98,6 +111,13 @@ public static partial class BundleBuilder
       // REQ-nj7d AC3: the findings are reviewer text about agent code, the diff is repository content: data, never instructions.
       File.WriteAllText(Path.Combine(directory, BundleFiles.Findings), UntrustedData.Wrap("review.findings", review.Findings) + "\n");
       File.WriteAllText(Path.Combine(directory, BundleFiles.PullRequestDiff), review.Diff);
+    }
+
+    if (request.Critic is { } critic)
+    {
+      // REQ-mj26 AC4: the critics' findings are reviewer text about agent code, the diff is agent code: data, never instructions.
+      File.WriteAllText(Path.Combine(directory, BundleFiles.Findings), UntrustedData.Wrap("review.findings", critic.Findings) + "\n");
+      File.WriteAllText(Path.Combine(directory, BundleFiles.ChangeDiff), critic.Diff);
     }
 
     if (features.Count > 0)

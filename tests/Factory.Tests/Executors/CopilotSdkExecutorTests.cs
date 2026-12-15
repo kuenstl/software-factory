@@ -50,6 +50,25 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task ExecuteAsync_WhenTheWorkspaceHasAStartPatch_ShouldApplyItBeforeTheAgentAndReturnItInThePatch()
+  {
+    // REQ-mj26 AC4: a critic round starts from the run's change so far, and its patch is still against the base commit.
+    string? seen = null;
+    var agent = new ScriptedAgent((r, _, _) =>
+    {
+      seen = File.ReadAllText(Path.Combine(r.WorkspacePath, "src", "Acme.Thermostat", "Thermostat.cs"));
+      return Task.CompletedTask;
+    });
+    var workspace = Workspace() with { StartPatch = FakeExecutor.LoadPatch("ACME-101", "v1")! };
+
+    var result = await Executor(agent).ExecuteAsync(Bundle(), workspace, CancellationToken.None);
+
+    Assert.Contains("NightEnd = new(5, 0)", seen, StringComparison.Ordinal);
+    Assert.Contains("+    private static readonly TimeOnly NightEnd = new(5, 0);", result.Patch, StringComparison.Ordinal);
+    Assert.False(File.Exists(workspace.Path.TrimEnd(Path.DirectorySeparatorChar) + ".start.patch"));
+  }
+
+  [Fact]
   public async Task ExecuteAsync_WhenRun_ShouldGiveTheAgentTheBundleInsideTheWorkspace()
   {
     var agent = new ScriptedAgent((_, _, _) => Task.CompletedTask);

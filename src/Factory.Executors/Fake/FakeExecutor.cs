@@ -13,7 +13,8 @@ namespace Factory.Executors.Fake;
 /// report, e.g. the tech-debt scan of ACME-106) succeeds with that report and no patch (REQ-025);
 /// a run type that denies <c>write</c> never gets a canned patch (REQ-028);
 /// a review fix run (REQ-nj7d) succeeds only with <c>Fake/Patches/&lt;ticket key&gt;.&lt;run type&gt;.diff</c>, which applies
-/// on top of the pull request; <c>Fake/Notes/&lt;ticket key&gt;[.&lt;run type&gt;].md</c> holds the agent's reasons per file (REQ-4gb8);
+/// on top of the pull request; a critic round (REQ-mj26 AC11) has no canned fix, returns the change so far it started from
+/// and says so in its report; <c>Fake/Notes/&lt;ticket key&gt;[.&lt;run type&gt;].md</c> holds the agent's reasons per file (REQ-4gb8);
 /// any other ticket ends <see cref="ExecutionStatus.Blocked"/>
 /// with an open question, as a real agent should when it cannot proceed.
 /// </summary>
@@ -51,6 +52,13 @@ public sealed class FakeExecutor(TimeSpan stepDelay = default, TimeProvider? tim
   {
     ct.ThrowIfCancellationRequested();
     var manifest = bundle.Manifest;
+    if (manifest.CriticRound is { } round)
+    {
+      var unchanged = Unchanged(manifest, round, workspace.StartPatch);
+      await ReplayAsync(unchanged, progress, ct);
+      return unchanged with { Model = manifest.Model };
+    }
+
     // A run type that may not write (triage, tech-debt scan, retrospective) gets no canned patch: the guard would reject it (REQ-028 AC5).
     var patch = manifest.DeniedTools.Contains("write") ? null
       : manifest.FixesPullRequest is not null ? Resource($"{manifest.TicketKey}.{manifest.RunType}")
@@ -130,6 +138,22 @@ public sealed class FakeExecutor(TimeSpan stepDelay = default, TimeProvider? tim
       CannedTokens(),
       Trajectory(manifest, steps),
       CannedDuration);
+  }
+
+  /// <summary>What a critic round of the demo returns (REQ-mj26 AC11): the change it started from, untouched.</summary>
+  public const string LeftUnchangedQuestion = "Left the critics' findings unchanged: the canned demo agent has no fix for them.";
+
+  private static ExecutionResult Unchanged(RunManifest manifest, int round, string startPatch)
+  {
+    var steps = new[] { "Read findings.md and change.diff", "Left the code as it was" };
+    return new ExecutionResult(
+      ExecutionStatus.Succeeded,
+      startPatch,
+      new TestResults(manifest.TestCommand, CountAddedTests(startPatch) + DemoRepositoryTests, 0, 0, "Passed! (canned)"),
+      new RunReport($"Critic round {round} of {manifest.TicketKey}: nothing changed (canned demo result).", [LeftUnchangedQuestion], steps),
+      CannedTokens(),
+      Trajectory(manifest, steps),
+      TimeSpan.FromMinutes(1));
   }
 
   private static ExecutionResult Reported(RunManifest manifest, string report)

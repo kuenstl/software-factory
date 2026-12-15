@@ -3,6 +3,7 @@
   the diff lines, its severity and its state each a dot and a word. The reason is reviewer output: text only.
 -->
 <script lang="ts">
+  import { findingNote } from '#lib/critic-rounds.ts';
   import { confidenceText } from '#lib/review-confidence.ts';
   import { findingState } from '#lib/review-fix.ts';
   import type { Finding } from '#lib/types.ts';
@@ -26,6 +27,8 @@
   const serious = $derived(finding.severity === 'Critical' || finding.severity === 'Major');
   const confidence = $derived(confidenceText(finding));
   const stateWord = $derived(findingState(finding));
+  /** Why a person must decide it (REQ-mj26 AC9), or that it was acted on after posting (REQ-007 AC15). */
+  const note = $derived(findingNote(finding));
   /** Posted and fixed findings are done: no decision changes them (REQ-007 AC12, REQ-nj7d AC6). */
   const done = $derived(finding.status === 'Posted' || finding.status === 'Fixed');
 </script>
@@ -39,6 +42,9 @@
       </span>
     </p>
     <p class="reason">{finding.reason}</p>
+    {#if note}
+      <p class="finding-note" class:escalated={!!finding.escalation}>{note}</p>
+    {/if}
   </div>
   <div class="decision">
     <span class="state" class:filled={finding.status === 'Accepted' || done}>{stateWord}</span>

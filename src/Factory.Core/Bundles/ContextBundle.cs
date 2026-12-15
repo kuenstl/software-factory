@@ -30,6 +30,7 @@ public sealed record ContextBundle(
 /// write it even where the run type denies <c>write</c>, and a run without a patch succeeds.
 /// </param>
 /// <param name="FixesPullRequest">The pull request a review fix run changes (REQ-nj7d); <c>null</c> for every other run.</param>
+/// <param name="CriticRound">The critic round before the pull request this bundle is for (REQ-mj26 AC4), from 1; <c>null</c> for a run's own bundle.</param>
 public sealed record RunManifest(
   int RunId,
   string TicketKey,
@@ -43,7 +44,8 @@ public sealed record RunManifest(
   string FactoryConfigVersion,
   string? Model = null,
   bool ReportOnly = false,
-  int? FixesPullRequest = null);
+  int? FixesPullRequest = null,
+  int? CriticRound = null);
 
 /// <summary>Limits for one run. <c>null</c> means "no limit of this kind".</summary>
 /// <param name="MaxTokens">Input and output tokens; the only spend limit of the Claude runtimes.</param>

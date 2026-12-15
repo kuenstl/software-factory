@@ -230,6 +230,10 @@ export interface RunDetail {
   survivors: string[];
   /** While the run is planned: why it waits for a run that changes the same files (REQ-bzw6 AC6); null otherwise. */
   waits?: string | null;
+  /** The critic rounds before the pull request, round 0 first (REQ-mj26 AC10); empty when the run had none. */
+  criticRounds?: CriticRound[];
+  /** What the critic rounds left to a person, and why (REQ-mj26 AC10). */
+  escalations?: Escalation[];
 }
 
 /** What a running run is doing (REQ-006 AC11, ADR-0084). */
@@ -307,6 +311,8 @@ export interface Metrics {
   };
   gates: { name: string; station: Station; passed: Ratio }[];
   noise: Ratio;
+  /** Posted findings acted on, of the posted ones (REQ-035 AC10). */
+  commentsActedOn: Ratio;
   experiments: Experiment[];
   /** Findings of report-level runs such as the tech-debt scan (REQ-025). */
   findings: ScanFinding[];
@@ -821,4 +827,30 @@ export interface Finding {
   confidence: FindingConfidence;
   /** The latest review fix run that took the finding (REQ-nj7d); null before any. */
   fixRunId?: number | null;
+  /** Why a person must decide it, from the critic rounds before the pull request (REQ-mj26 AC9); null otherwise. */
+  escalation?: string | null;
+  /** A later review found its lines changed (REQ-007 AC15). */
+  actedOn?: boolean;
+}
+
+/** One critic round of a run before its pull request (REQ-mj26 AC8); round 0 is the critics' first review. */
+export interface CriticRound {
+  round: number;
+  outcome: string;
+  /** Whether the critics reviewed the patch the round ended with; then kept and sentToFix count. */
+  reviewed: boolean;
+  kept: number;
+  sentToFix: number;
+  /** The round's agent's open questions: untrusted text, shown as text only. */
+  agentNotes: string[];
+}
+
+/** What the critic rounds left to a person (REQ-mj26 AC10); an empty filePath is about the run as a whole. */
+export interface Escalation {
+  filePath: string;
+  line: number;
+  category: string;
+  /** The critics' reason: untrusted text. */
+  finding: string;
+  why: string;
 }

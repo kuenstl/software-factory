@@ -51,6 +51,11 @@ public sealed record BoardEntry(PullRequest PullRequest, PullRequestReview? Revi
     : null;
 }
 
+/// <summary>The critics' review of one diff: hunks in board order with their kept findings, and the files it read.</summary>
+/// <param name="Dropped">Findings only one pass reported.</param>
+/// <param name="Files">The new version of the files the diff changes; empty when the diff did not apply.</param>
+public sealed record DiffReview(IReadOnlyList<(ReviewedHunk Hunk, IReadOnlyList<ProposedFinding> Kept)> Hunks, int Dropped, IReadOnlyDictionary<string, string> Files);
+
 /// <summary>
 /// The risk-based review (REQ-007): hunks with context, tiers, two reviewer
 /// passes, agreed findings, decisions and posting through the
@@ -137,7 +142,7 @@ public sealed class ReviewService(
 
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
     var baseCommit = run?.Result?.BaseCommit is { Length: > 0 } commit ? commit : source.Commit;
-    var checkout = FreshDirectory(pullRequestId, "main-check");
+    var checkout = FreshDirectory("main-check", $"pr-{pullRequestId}");
     try
     {
       return await mainCheck.CheckAsync(source.Path, baseCommit, source.Commit, diff, checkout, ct);
@@ -168,15 +173,40 @@ public sealed class ReviewService(
 
     var source = await mirror.RefreshAsync(options.Value.BaseBranch, ct);
     var baseCommit = run?.Result?.BaseCommit is { Length: > 0 } commit ? commit : source.Commit;
-    var checkout = FreshDirectory(pullRequestId);
+    var reviewed = await ReviewDiffAsync(factory, diff, source.Path, baseCommit, refinement, ticket, $"pr-{pullRequestId}", ct);
+
+    var review = await SaveAsync(pullRequest, run, reviewed, ct);
+    var keptCount = reviewed.Hunks.Sum(r => r.Kept.Count);
+    await audit.RecordAsync(actor, "review.run", $"{Repo} #{pullRequestId}", $"{reviewed.Hunks.Count} hunks, {keptCount} findings kept, {reviewed.Dropped} dropped", ct);
+
+    var autoTiers = factory.AutoPostTiers.Select(ReviewRules.ToRisk).ToHashSet();
+    if (autoTiers.Count > 0)
+    {
+      await PostAsync(pullRequestId, NightRunner.Actor, f => autoTiers.Contains(f.Tier) && f.Status is FindingStatus.Open or FindingStatus.Accepted, ct);
+    }
+
+    return review;
+  }
+
+  /// <summary>
+  /// The critics' review of one diff against <paramref name="baseCommit"/> (REQ-007 AC1–AC4, AC8–AC10): hunks with
+  /// their context and spec section, two reviewer passes, the agreed findings and each hunk's tier, highest risk
+  /// first. The review station runs it on a pull request; the critic rounds on a run's patch before there is one
+  /// (REQ-mj26 AC2). Writes nothing outside the data directory.
+  /// </summary>
+  /// <param name="sourceRepository">The local source mirror, which holds <paramref name="baseCommit"/>.</param>
+  /// <param name="checkout">The name of the scratch checkout under <c>review/</c>, removed when the files are read.</param>
+  public async Task<DiffReview> ReviewDiffAsync(FactoryConfig factory, string diff, string sourceRepository, string baseCommit, Refinement? refinement, Ticket? ticket, string checkout, CancellationToken ct = default)
+  {
+    var folder = FreshDirectory("review", checkout);
     IReadOnlyDictionary<string, string> files;
     try
     {
-      files = await patchedFiles.ReadAsync(source.Path, baseCommit, diff, checkout, ct);
+      files = await patchedFiles.ReadAsync(sourceRepository, baseCommit, diff, folder, ct);
     }
     finally
     {
-      NightRunner.DeleteQuietly(checkout); // the files are read; the checkout only fills the disk
+      NightRunner.DeleteQuietly(folder); // the files are read; the checkout only fills the disk
     }
 
     var instructions = await InstructionsAsync(factory, ct);
@@ -224,18 +254,7 @@ public sealed class ReviewService(
       .ThenByDescending(r => r.Hunk.ChangedLines)
       .ThenBy(r => r.Hunk.FilePath, StringComparer.Ordinal)
       .ToList();
-
-    var review = await SaveAsync(pullRequest, run, ordered, dropped, ct);
-    var keptCount = ordered.Sum(r => r.Kept.Count);
-    await audit.RecordAsync(actor, "review.run", $"{Repo} #{pullRequestId}", $"{ordered.Count} hunks, {keptCount} findings kept, {dropped} dropped", ct);
-
-    var autoTiers = factory.AutoPostTiers.Select(ReviewRules.ToRisk).ToHashSet();
-    if (autoTiers.Count > 0)
-    {
-      await PostAsync(pullRequestId, NightRunner.Actor, f => autoTiers.Contains(f.Tier) && f.Status is FindingStatus.Open or FindingStatus.Accepted, ct);
-    }
-
-    return review;
+    return new DiffReview(ordered, dropped, files);
   }
 
   /// <summary>Accepts or dismisses a finding that is not posted yet (REQ-007 AC5).</summary>
@@ -291,8 +310,10 @@ public sealed class ReviewService(
     return findings.Count;
   }
 
-  private async Task<PullRequestReview> SaveAsync(PullRequest pullRequest, Run? run, List<(ReviewedHunk Hunk, IReadOnlyList<ProposedFinding> Kept)> hunks, int dropped, CancellationToken ct)
+  private async Task<PullRequestReview> SaveAsync(PullRequest pullRequest, Run? run, DiffReview reviewed, CancellationToken ct)
   {
+    var hunks = reviewed.Hunks;
+    var now = time.GetUtcNow();
     await using var db = await contexts.CreateDbContextAsync(ct);
     var review = await db.PullRequestReviews.FirstOrDefaultAsync(r => r.ProjectKey == Repo.ProjectKey && r.RepositorySlug == Repo.Slug && r.PullRequestId == pullRequest.Id, ct);
     if (review is null)
@@ -306,8 +327,8 @@ public sealed class ReviewService(
     review.RunId = run?.Id;
     review.TicketKey = run?.TicketKey ?? "";
     review.Hunks = hunks.Select(h => h.Hunk).ToList();
-    review.DroppedFindings = dropped;
-    review.ReviewedAt = time.GetUtcNow();
+    review.DroppedFindings = reviewed.Dropped;
+    review.ReviewedAt = now;
 
     // A new review replaces the open findings; decided and posted ones stay (REQ-007 AC11).
     var existing = await db.ReviewFindings.Where(f => f.ProjectKey == Repo.ProjectKey && f.RepositorySlug == Repo.Slug && f.PullRequestId == pullRequest.Id).ToListAsync(ct);
@@ -320,6 +341,17 @@ public sealed class ReviewService(
       finding.HunkIndex = HunkOf(review.Hunks, finding.FilePath, finding.Line);
     }
 
+    // A posted finding whose lines the pull request no longer has was acted on (REQ-007 AC15, ADR-h9xg); a review
+    // that could not read the files says nothing about them.
+    if (reviewed.Files.Count > 0)
+    {
+      foreach (var finding in decided.Where(f => f.Status == FindingStatus.Posted && f.ActedOnAt is null && FindingOutcome.ActedOn(f.Snippet, reviewed.Files.GetValueOrDefault(f.FilePath))))
+      {
+        finding.ActedOnAt = now;
+      }
+    }
+
+    var escalations = run?.Result?.Escalations ?? [];
     foreach (var (hunk, index) in hunks.Select((h, i) => (h, i)))
     {
       foreach (var finding in hunk.Kept.Where(k => !decided.Any(d => d.FilePath == hunk.Hunk.FilePath && d.Line == k.Line && d.Reason == k.Reason)))
@@ -338,7 +370,10 @@ public sealed class ReviewService(
           Category = finding.Category,
           HunkIndex = index,
           Status = FindingStatus.Open,
-          CreatedAt = time.GetUtcNow(),
+          CreatedAt = now,
+          // What the critic rounds left to a person says why (REQ-mj26 AC9).
+          Escalation = escalations.FirstOrDefault(e => CriticRules.Matches(e, hunk.Hunk.FilePath, finding.Line, finding.Category))?.Why,
+          Snippet = reviewed.Files.TryGetValue(hunk.Hunk.FilePath, out var content) ? FindingOutcome.Snippet(content, finding.Line) : "",
         });
       }
     }
@@ -372,9 +407,9 @@ public sealed class ReviewService(
     return string.Join("\n\n", parts);
   }
 
-  private string FreshDirectory(int pullRequestId, string folder = "review")
+  private string FreshDirectory(string folder, string name)
   {
-    var path = Path.Combine(Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath), folder, $"pr-{pullRequestId}");
+    var path = Path.Combine(Path.GetFullPath(options.Value.DataDirectory, environment.ContentRootPath), folder, name);
     if (Directory.Exists(path))
     {
       Directory.Delete(path, recursive: true);
