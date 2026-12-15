@@ -118,7 +118,8 @@ public sealed class CriticRulesTests
   [Theory]
   [InlineData("src/A.cs", 15, "spec deviation", true)]
   [InlineData("src/A.cs", 13, "spec deviation", true)]
-  [InlineData("src/A.cs", 12, "spec deviation", false)]
+  [InlineData("src/A.cs", 12, "spec deviation", true)]
+  [InlineData("src/A.cs", 11, "spec deviation", false)]
   [InlineData("src/A.cs", 14, "bug risk", false)]
   [InlineData("src/B.cs", 14, "spec deviation", false)]
   public void Matches_WhenAFindingIsNearTheEscalation_ShouldMatchWithinTwoLinesOfTheSameFileAndCategory(string path, int line, string category, bool expected)
@@ -146,6 +147,7 @@ public sealed class CriticRulesTests
   [InlineData("round 1 changed tests: t.cs", true)]
   [InlineData(CriticRules.Unchanged, false)]
   [InlineData("discarded: the tests failed", false)]
+  [InlineData("not reviewed: the reviewer timed out", false)]
   public void WasReviewed_WhenGivenAnOutcome_ShouldBeFalseOnlyForRoundsTheCriticsDidNotSee(string outcome, bool expected) =>
     Assert.Equal(expected, CriticRules.WasReviewed(new CriticRound { Outcome = outcome }));
 }

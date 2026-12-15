@@ -45,8 +45,12 @@ public static class CriticRules
   /// <summary>The outcome of a round that failed; its reason follows.</summary>
   public const string Discarded = "discarded: ";
 
+  /// <summary>Outcome prefix of a review the critics could not finish; the verified patch goes on unchanged.</summary>
+  public const string NotReviewed = "not reviewed: ";
+
   /// <summary>Whether the critics reviewed the patch a round ended with: not after a round that changed nothing or was discarded.</summary>
-  public static bool WasReviewed(CriticRound round) => round.Outcome != Unchanged && !round.Outcome.StartsWith(Discarded, StringComparison.Ordinal);
+  public static bool WasReviewed(CriticRound round) =>
+    round.Outcome != Unchanged && !round.Outcome.StartsWith(Discarded, StringComparison.Ordinal) && !round.Outcome.StartsWith(NotReviewed, StringComparison.Ordinal);
 
   /// <summary>Why a finding in a high-tier zone goes to a person; the zone's reason follows.</summary>
   public const string HighRiskZone = "in a high-risk zone";
@@ -78,6 +82,9 @@ public static class CriticRules
 
   /// <summary>Why a finding goes to a person when the rounds are used up (REQ-mj26 AC6).</summary>
   public static string StillReported(int rounds) => $"still reported after {rounds} round{(rounds == 1 ? "" : "s")}";
+
+  /// <summary>Why the findings sent to the last round go to a person when the critics' review after it failed (REQ-mj26 AC5).</summary>
+  public static string ReviewFailed(int round) => $"the critics could not review after round {round}";
 
   /// <summary>Why the findings of a discarded round go to a person (REQ-mj26 AC5).</summary>
   public static string RoundFailed(int round, string why) => $"round {round} failed: {why}";

@@ -189,8 +189,10 @@ public sealed class DemoModeSteps(DemoContext demo)
     demo.Config.Replace("run-types.yaml", $"  {runType}:\n", $"  {runType}:\n    autonomy: {autonomy}\n");
     if (autonomy == "report")
     {
-      // A report verifies nothing, so it cannot ask for mutation testing (REQ-bgg8 AC7); no run type of the scenario needs it.
+      // A report verifies nothing, so it cannot ask for mutation testing (REQ-bgg8 AC7) or critic rounds (REQ-mj26 AC1);
+      // no run type of the scenario needs them.
       demo.Config.Replace("run-types.yaml", "    mutationTesting: true\n    mutationThreshold: 60\n", "");
+      demo.Config.Replace("run-types.yaml", "    criticRounds: 2\n", "");
     }
 
     demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory };

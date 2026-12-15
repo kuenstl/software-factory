@@ -51,13 +51,29 @@ public sealed partial class NightRunner
     var record = new CriticRound { Round = 0, Outcome = CriticRules.Reviewed };
     var round = 0;
     var last = false;
+    List<Escalation> escalated = [];
+    List<CriticFinding> toFix = [];
     while (true)
     {
       critic.Tracker.Phase(RunProgress.Phases.Critics);
-      var reviewed = await review.ReviewDiffAsync(critic.Factory, result.Patch, critic.Source.Path, critic.Source.Commit, critic.Refinement, critic.Ticket, FolderName(critic.Run.Id, round), ct);
+      DiffReview reviewed;
+      try
+      {
+        reviewed = await review.ReviewDiffAsync(critic.Factory, result.Patch, critic.Source.Path, critic.Source.Commit, critic.Refinement, critic.Ticket, FolderName(critic.Run.Id, round), ct);
+      }
+      catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+      {
+        // The critics are a help, not a gate: the verified patch goes on to the pull request and its review (REQ-mj26 AC5).
+        log.LogWarning(e, "The critics could not review round {Round} of run {RunId}", round, critic.Run.Id);
+        record.Outcome = CriticRules.NotReviewed + OneLine(e.Message);
+        result.CriticRounds.Add(record);
+        Conclude(result, escalated, toFix, CriticRules.ReviewFailed(round), ofRun);
+        break;
+      }
+
       var routed = reviewed.Hunks.SelectMany(h => h.Kept.Select(k => CriticRules.Route(new CriticFinding(h.Hunk.FilePath, k), critic.Factory.RiskZones))).ToList();
-      var toFix = routed.Where(r => r.Route == CriticRoute.Fix).Select(r => r.Finding).ToList();
-      var escalated = routed.Where(r => r.Route == CriticRoute.Escalate).Select(r => CriticRules.EscalationOf(r.Finding, r.Why!)).ToList();
+      toFix = routed.Where(r => r.Route == CriticRoute.Fix).Select(r => r.Finding).ToList();
+      escalated = routed.Where(r => r.Route == CriticRoute.Escalate).Select(r => CriticRules.EscalationOf(r.Finding, r.Why!)).ToList();
       record.Kept = routed.Count;
       result.CriticRounds.Add(record);
 
