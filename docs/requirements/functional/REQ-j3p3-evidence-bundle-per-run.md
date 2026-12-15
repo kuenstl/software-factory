@@ -1,0 +1,52 @@
+## REQ-j3p3: Evidence bundle per run
+
+- **Status:** Proposed
+- **Milestone:** 10
+- **Rationale:** What a run was given, what it produced, how the factory checked it and who acted on it are kept in separate places today: the context bundle on disk (REQ-011), the patch, run report, test output and gate results in the database (REQ-005, REQ-006, REQ-013), the trajectory in its own file (REQ-006), and the audit log (REQ-009). Only the context bundle is sealed with a SHA-256. When a reviewer, an auditor or a team after an incident asks "why did the factory open this pull request, and can we trust what it says?", someone has to collect these by hand from the database and the data directory, and nothing shows they were not changed afterwards. One sealed, downloadable file per run answers that question, and it makes PRODUCT.md principle 4 ("versions, commits and bundles are visible where decisions are made") hold for a run's output as well as its input.
+- **Gherkin:** —
+- **Tests:** —
+- **Implementation:** —
+
+### User story
+
+As a reviewer or auditor of a factory pull request, I want to download one sealed file per run that holds what the agent was given, what it produced, how the factory verified it and who approved and published it, so that I can check the run later without access to the factory's database, and see if anything in it was changed after the run.
+
+### Acceptance criteria
+
+1. When a run ends (succeeded, failed, rejected by the patch guard, timed out or stopped), the factory writes its evidence bundle: a zip `run-<id>-evidence.zip` holding
+   - `context/`: the run's context bundle zip unchanged (REQ-011), with its recorded SHA-256;
+   - `result/patch.diff`, `result/run-report.md` (summary, steps, open questions and the agent's change notes, REQ-4gb8), `result/trajectory.jsonl` (REQ-006) and `result/usage.json` (token usage and model, REQ-005 AC10);
+   - `verification/verification.json`: the base commit, the test command, tests passed and failed (the executor's and the factory's), the hidden scenario counts and the failed scenarios as the run page shows them, the mutation result (REQ-bgg8), the patch guard findings (REQ-012), the unplanned files (REQ-006 AC8) and the failure category; and `verification/test-output.txt` (the stored tail, REQ-006);
+   - `audit.jsonl`: every audit entry (REQ-009) whose target is the run, its ticket, its refinement or its plan, oldest first, with id, time, actor, action, target and details;
+   - `outbound.json`: the pushed branch, the pull request id and the Jira and Bitbucket comments the run's outbound writes sent, as the audit log records them;
+   - `manifest.json`: the run id, ticket key, run type, executor, prompt version, the commit of `factory/`, the factory's version, the time it was written, and the path, size and SHA-256 of every other file in the zip.
+2. Next to the zip the factory stores `run-<id>-evidence.zip.sha256` and records the zip's SHA-256 on the run and in the audit log (`evidence.write`, target `run <id>`). The bundle is written once; writing it again is refused, as for the context bundle (REQ-011 business rules).
+3. A file the run did not produce (no trajectory, no pull request, verification that did not run) is left out and listed in `manifest.json` as missing, with the reason; the bundle is still written.
+4. The evidence bundle never contains a token or secret: before it is stored, every file is checked with the secret leak check (QUAL-005, ADR-0018). A bundle that fails the check is not stored; the run shows why, and the failure is audited (`evidence.refused`).
+5. The evidence bundle never contains the text of a hidden acceptance scenario that the run page does not already show: only scenario names, counts and failure messages as REQ-013 shows them.
+6. The run page (REQ-006) shows the evidence bundle's SHA-256 and a "Download evidence" action. The download needs a signed-in user (QUAL-010, REQ-019), is served as `application/zip` with `Cache-Control: no-store`, and every download is audited (`evidence.download`, target `run <id>`).
+7. The factory checks a stored evidence bundle on request: the zip against its recorded SHA-256, and every file against `manifest.json`. The run page shows "Intact" or the files that do not match. The API gives the same result (REQ-019).
+8. The pull request description (REQ-005 AC6) ends with the evidence bundle's SHA-256, so a copy of the bundle can be checked against what was published, without access to the factory.
+9. The evidence bundle is stored under `<DataDirectory>/evidence/` with the same file permissions as trajectories (QUAL-010), and lives as long as the run's context bundle.
+10. In demo mode every finished run has an evidence bundle built from the fakes and the FakeExecutor's canned results, so the download and the check work without customer systems (QUAL-003).
+
+### Business rules
+
+- The evidence bundle is a copy for people; the factory never reads it to make a decision, and no executor ever receives it (QUAL-001, REQ-011 AC2).
+- Text from tickets, the agent's run report, change notes and the trajectory is untrusted (QUAL-004); the bundle keeps it as written and labels it so in `manifest.json`.
+- A run that is started again (`run.again`) is a new run with its own evidence bundle; the old one is kept.
+
+### Out of scope
+
+- Signing the bundle with a key (only a SHA-256 for now; see the open questions).
+- A hash chain over the audit log.
+- Starting an executor on a replayed bundle (REQ-011 out of scope).
+- Evidence bundles for refinements, triage or retrospective runs that change no code (REQ-028, REQ-029), until the code-changing runs have them.
+- Exporting the evidence of many runs at once.
+
+### Open questions
+
+- Is a SHA-256 shown in the pull request enough, or should the bundle be signed (for example with a key on the factory's machine or Sigstore) so a changed bundle plus a changed PR description is also detected? A signature needs key management and an ADR.
+- How long are evidence bundles kept, and may they be deleted with their run? Today nothing deletes context bundles or trajectories.
+- Should review findings and the person's decisions on the review board (REQ-007, REQ-026, REQ-nj7d), which come after the run ends, go into a second, later bundle or into an addendum file next to the sealed one?
+- `docs/IMPLEMENTATION.md` does not describe this behaviour; accepting this requirement needs an ADR (`node tools/docs/docs.mjs new adr "Evidence bundle per run"`) before any code.
