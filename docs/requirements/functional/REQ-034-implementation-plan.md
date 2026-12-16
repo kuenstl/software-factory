@@ -4,7 +4,7 @@
 - **Milestone:** Workshop 2026
 - **Rationale:** A plan error costs minutes to fix. The same error in code costs hours. Station 2 turns an approved spec into a checked plan of small tasks before an agent writes code.
 - **Gherkin:** `Acceptance/Features/ImplementationPlan.feature`, `Acceptance/Features/FactoryConfiguration.feature` (AC17), `Acceptance/Features/DemoNight.feature`, `Acceptance/Features/RunStart.feature`
-- **Tests:** `Planning/PlanReviewTests` (AC4.2, AC7), `Planning/PlanSubIssuesTests` (AC16, AC18), `Planning/DemoPlanningAgentTests`, `Planning/CopilotPlanningAgentTests` (AC17), `Web/PlanningServiceTests`, `Web/PlanApiTests`, `Web/PlanUnapproveTests` (AC5, AC18), `Web/PlanWritingsTests`, `Domain/AttentionTests`; Vitest `ui/src/lib/plan.test.ts`; Playwright `ui/e2e/demo-day.spec.ts`
+- **Tests:** `Planning/PlanReviewTests` (AC4.2, AC7), `Planning/PlanSubIssuesTests` (AC16, AC18), `Planning/DemoPlanningAgentTests`, `Planning/CopilotPlanningAgentTests` (AC17), `Web/PlanningServiceTests`, `Web/PlanApiTests`, `Web/PlanUnapproveTests` (AC5, AC18), `Web/PlanApprovalRaceTests` (AC18), `Web/PlanWritingsTests`, `Domain/AttentionTests`; Vitest `ui/src/lib/plan.test.ts`; Playwright `ui/e2e/demo-day.spec.ts`
 - **Implementation:** `Factory.Core/Domain/ImplementationPlan.cs`, `Factory.Core/Planning/*`, `Factory.Executors/Fake/DemoPlanningAgent.cs`, `Factory.Executors/Copilot/CopilotPlanningAgent.cs`, `Factory.Web/Hosting/PlanningService.cs`, `Factory.Web/Hosting/PlanWritings.cs`, `Factory.Web/Api/PlanEndpoints.cs`, `factory/planning/*`, `factory/sub-issues.yaml` (AC16), `factory/planning-tools.yaml` (AC17), `ui/src/routes/plan/*`, `ui/src/lib/plan.ts`, `ui/src/lib/components/PlanText.svelte`, `ui/src/lib/components/TaskCheck.svelte`
 
 ### User story
