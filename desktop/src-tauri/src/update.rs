@@ -7,7 +7,7 @@
 //! shows the window and installs.
 
 use serde_json::{json, Value};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The first look, a little after the start, so that the window and the backend come first.
 pub const FIRST_CHECK_AFTER: Duration = Duration::from_secs(20);
@@ -71,6 +71,36 @@ pub fn percent(downloaded: u64, total: Option<u64>) -> Option<u8> {
     match total {
         Some(total) if total > 0 => Some((downloaded.min(total) * 100 / total) as u8),
         _ => None,
+    }
+}
+
+/// How often the window hears of a download whose size is unknown.
+pub const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+
+/// Which of the download's many chunks the window hears of: one that brings a new whole percent,
+/// or, when the size is unknown, one at most every `PROGRESS_EVERY`. Each one it hears of runs a
+/// script in the window.
+#[derive(Debug, Default)]
+pub struct ProgressThrottle {
+    percent: Option<u8>,
+    told: Option<Instant>,
+}
+
+impl ProgressThrottle {
+    /// Whether the window is told of `progress` now.
+    pub fn tells(&mut self, progress: Option<u8>, now: Instant) -> bool {
+        match progress {
+            Some(_) if self.percent == progress => false,
+            Some(_) => {
+                self.percent = progress;
+                true
+            }
+            None if self.told.is_some_and(|told| now.saturating_duration_since(told) < PROGRESS_EVERY) => false,
+            None => {
+                self.told = Some(now);
+                true
+            }
+        }
     }
 }
 
@@ -169,5 +199,29 @@ mod tests {
             progress_script(Some(100), true),
             "window.updateProgress && window.updateProgress(\"installing\")"
         );
+    }
+
+    #[test]
+    fn progress_throttle_should_tell_each_new_percent_once() {
+        let mut throttle = ProgressThrottle::default();
+        let now = Instant::now();
+
+        let told: Vec<bool> = [Some(0), Some(0), Some(1), Some(1), Some(1), Some(2)]
+            .into_iter()
+            .map(|p| throttle.tells(p, now))
+            .collect();
+
+        assert_eq!(told, [true, false, true, false, false, true]);
+    }
+
+    #[test]
+    fn progress_throttle_without_a_size_should_tell_at_most_every_100_ms() {
+        let mut throttle = ProgressThrottle::default();
+        let start = Instant::now();
+
+        assert!(throttle.tells(None, start));
+        assert!(!throttle.tells(None, start + Duration::from_millis(50)));
+        assert!(throttle.tells(None, start + Duration::from_millis(100)));
+        assert!(!throttle.tells(None, start + Duration::from_millis(199)));
     }
 }
