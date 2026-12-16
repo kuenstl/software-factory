@@ -248,8 +248,9 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !endif
 
 ; 4. SOFTWARE FACTORY: no page asking to reinstall or uninstall. Installing over an earlier
-;    version replaces its files, as an update from the app does (hooks.nsh empties the backend's
-;    folder first). The include stays: `.onInit` calls its `FindWixInstall`.
+;    version replaces its files, as an update from the app does (hooks.nsh moves the backend's
+;    folder aside first); installing over a newer one asks first (`.onInit`). The include stays:
+;    `.onInit` calls its `FindWixInstall`.
 !include "pages\reinstall.nsh"
 
 ; 5. SOFTWARE FACTORY: no folder page; the app goes to %LOCALAPPDATA%, or where it was before.
@@ -398,6 +399,34 @@ Function .onInit
     ${EndIf}
   ${EndIf}
   !endif
+
+  ; SOFTWARE FACTORY: with no reinstall page, someone who runs an older setup by hand is asked
+  ; before it replaces a newer version (ADR-f6rb); "No", the default, installs nothing. Silent,
+  ; passive and update runs are left to the check above.
+  ${IfNot} ${Silent}
+  ${AndIf} $PassiveMode <> 1
+  ${AndIf} $UpdateMode <> 1
+    Call FindWixInstall
+    ${If} $WixSearchResult != ""
+      ReadRegStr $ExistingVersion HKLM "$WixSearchResult" "DisplayVersion"
+    ${Else}
+      ReadRegStr $ExistingVersion SHCTX "${UNINSTKEY}" "DisplayVersion"
+    ${EndIf}
+    ${If} $ExistingVersion != ""
+      nsis_tauri_utils::SemverCompare "${VERSION}" $ExistingVersion
+      Pop $VersionCompareResult
+      ${If} $VersionCompareResult = -1
+        !if "${ALLOWDOWNGRADES}" == "false"
+          MessageBox MB_ICONSTOP "${PRODUCTNAME} $ExistingVersion is installed, which is newer than ${VERSION}. This setup does not install an older version over it."
+          Abort
+        !else
+          MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "${PRODUCTNAME} $ExistingVersion is installed, which is newer than ${VERSION}.$\r$\n$\r$\nAn older version may not read the settings and data the newer one left. Install ${VERSION} over it anyway?" IDYES factory_downgrade_confirmed
+          Abort
+          factory_downgrade_confirmed:
+        !endif
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
 FunctionEnd
 
 ; Sections run in the order they are declared,
