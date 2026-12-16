@@ -44,6 +44,19 @@ function Wait-Until([scriptblock] $Condition, [string] $What) {
   throw "Timed out after $TimeoutSeconds s waiting for: $What"
 }
 
+# Runs an installer or uninstaller and waits for its own process only, at most $TimeoutSeconds.
+# Not `Start-Process -Wait`: PowerShell 7 then also waits for every process it started, such as
+# an app or a backend that keeps running, and the job hangs until its timeout without a log.
+function Invoke-Setup([string] $FilePath, [string[]] $Arguments, [string] $What) {
+  $process = Start-Process -FilePath $FilePath -ArgumentList $Arguments -PassThru
+  $null = $process.Handle # without it ExitCode stays empty once the process has ended
+  if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    throw "Timed out after $TimeoutSeconds s waiting for $What to finish."
+  }
+  $process.ExitCode
+}
+
 function Step([string] $Text) { Write-Host "::group::$Text" }
 function Done { Write-Host '::endgroup::' }
 
@@ -57,8 +70,8 @@ $text = [System.Text.Encoding]::UTF8.GetString($bytes)
 if ($text -notmatch 'requestedExecutionLevel\s+level="asInvoker"') {
   throw 'The installer manifest does not run it as the invoking user (requestedExecutionLevel asInvoker).'
 }
-$setup = Start-Process -FilePath $Installer -ArgumentList '/S' -Wait -PassThru
-if ($setup.ExitCode -ne 0) { throw "The installer exited with $($setup.ExitCode)." }
+$exitCode = Invoke-Setup $Installer @('/S') 'the installer'
+if ($exitCode -ne 0) { throw "The installer exited with $exitCode." }
 if (-not (Test-Path "HKCU:\$UninstallKey")) { throw "The installer registered nothing under HKCU:\$UninstallKey." }
 if (Test-Path "HKLM:\$UninstallKey") { throw "The installer registered itself for all users (HKLM:\$UninstallKey)." }
 $registration = Get-ItemProperty "HKCU:\$UninstallKey"
@@ -229,8 +242,8 @@ try {
   $backendId = (Get-Content (Join-Path $appState 'backend.json') -Raw | ConvertFrom-Json).processId
   Write-Host "The app and its backend ($backendId) run; installing again."
 
-  $setup = Start-Process -FilePath $Installer -ArgumentList '/S' -Wait -PassThru
-  if ($setup.ExitCode -ne 0) { throw "The installer, run over the running app, exited with $($setup.ExitCode)." }
+  $exitCode = Invoke-Setup $Installer @('/S') 'the installer run over the running app'
+  if ($exitCode -ne 0) { throw "The installer, run over the running app, exited with $exitCode." }
   Wait-Until { $desktop.HasExited } 'the installer to close the app'
   Wait-Until { -not (Get-Process -Id $backendId -ErrorAction SilentlyContinue) } 'the installer to close the backend'
   foreach ($path in @($app, $sidecar, (Join-Path $resources 'appsettings.json'), (Join-Path $resources 'wwwroot\ui\index.html'))) {
@@ -256,7 +269,7 @@ Done
 
 Step '6. The uninstaller removes it, and with /DELETEAPPDATA the factory's data'
 # NSIS's uninstaller copies itself to %TEMP% and returns at once, so wait for its work.
-Start-Process -FilePath (Join-Path $install 'uninstall.exe') -ArgumentList '/S', '/DELETEAPPDATA' -Wait
+$null = Invoke-Setup (Join-Path $install 'uninstall.exe') @('/S', '/DELETEAPPDATA') 'the uninstaller'
 Wait-Until { -not (Test-Path "HKCU:\$UninstallKey") } 'the uninstaller to remove the registration'
 Wait-Until { -not (Test-Path $app) -and -not (Test-Path $sidecar) } 'the uninstaller to remove the app'
 Wait-Until { -not (Test-Path $appState) } "the uninstaller to remove $appState"
