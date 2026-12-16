@@ -130,4 +130,70 @@ public class PlanSubIssuesTests
         ? result.SubIssues.Count == tasks && result.Reason is null
         : result.SubIssues.Count == 0 && result.Reason is not null;
     });
+
+  // REQ-034 AC18 (ADR-v4w9): approving a withdrawn plan again.
+  [Fact]
+  public void Again_WhenATaskWasRenamed_ShouldKeepTheMatchWriteTheNewOneAndListTheOldOne()
+  {
+    var written = new List<PlanSubIssue>
+    {
+      new() { Summary = "Read the clock", Description = "old", Key = "ACME-110" },
+      new() { Summary = "Lower the target", Description = "old", Key = "ACME-111" },
+    };
+    var current = PlanSubIssues.For(Plan(Task(" read the CLOCK ", [1]), Task("Show the night setback", [2])), Refinement(), FromTasks);
+
+    var again = PlanSubIssues.Again(written, current);
+
+    Assert.Equal(
+      [("Read the clock", "ACME-110", false), ("Show the night setback", null, false), ("Lower the target", "ACME-111", true)],
+      again.SubIssues.Select(s => (s.Summary, s.Key, s.NoLongerInPlan)).ToList());
+    Assert.Equal("old", again.SubIssues[0].Description);
+    Assert.Null(again.Reason);
+  }
+
+  [Fact]
+  public void Again_WhenTheTasksAreUnchanged_ShouldWriteNothingNew()
+  {
+    var current = PlanSubIssues.For(Plan(Task("A", [1]), Task("B", [2])), Refinement(), FromTasks);
+    var written = current.SubIssues.Select((s, i) => new PlanSubIssue { Summary = s.Summary, Description = s.Description, Key = $"ACME-{110 + i}" }).ToList();
+
+    var again = PlanSubIssues.Again(written, current);
+
+    Assert.Equal(["ACME-110", "ACME-111"], again.SubIssues.Select(s => s.Key));
+    Assert.DoesNotContain(again.SubIssues, s => s.NoLongerInPlan);
+  }
+
+  [Fact]
+  public void Again_WhenTwoTasksShareATitle_ShouldMatchEachWrittenOneOnce()
+  {
+    var written = new List<PlanSubIssue> { new() { Summary = "A", Key = "ACME-110" } };
+    var current = PlanSubIssues.For(Plan(Task("A", [1]), Task("A", [2])), Refinement(), FromTasks);
+
+    var again = PlanSubIssues.Again(written, current);
+
+    Assert.Equal(["ACME-110", null], again.SubIssues.Select(s => s.Key));
+  }
+
+  [Fact]
+  public void Again_WhenThePlanNowGetsNone_ShouldKeepTheReasonAndListEveryWrittenOne()
+  {
+    var written = new List<PlanSubIssue> { new() { Summary = "A", Key = "ACME-110" }, new() { Summary = "B" } };
+    var current = PlanSubIssues.For(Plan(Task("A", [1, 2])), Refinement(), FromTasks);
+
+    var again = PlanSubIssues.Again(written, current);
+
+    // B was never written, so it is simply gone.
+    Assert.Equal([("A", "ACME-110", true)], again.SubIssues.Select(s => (s.Summary, s.Key, s.NoLongerInPlan)).ToList());
+    Assert.Contains("fewer than 2", again.Reason);
+  }
+
+  [Property]
+  public Property Again_ForAnyTitles_ShouldKeepEveryWrittenKeyOnce(string[] writtenTitles, string[] taskTitles)
+  {
+    var written = (writtenTitles ?? []).Select((t, i) => new PlanSubIssue { Summary = t ?? "", Key = $"K-{i}" }).ToList();
+    var tasks = (taskTitles ?? []).Select(t => Task(t ?? "", [1, 2])).ToArray();
+    var again = PlanSubIssues.Again(written, PlanSubIssues.For(Plan(tasks), Refinement(), FromTasks));
+    var keys = again.SubIssues.Where(s => s.Key is not null).Select(s => s.Key).ToList();
+    return (keys.Count == written.Count && keys.Distinct().Count() == written.Count).ToProperty();
+  }
 }

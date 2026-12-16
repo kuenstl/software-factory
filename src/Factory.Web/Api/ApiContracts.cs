@@ -792,11 +792,12 @@ public sealed record PlanDto(
 public sealed record PlanSubIssuesDto(string From, IReadOnlyList<PlanSubIssueDto> Items, string? Reason)
 {
   public static PlanSubIssuesDto Of(SubIssuePlan plan) =>
-    new(SubIssuesConfig.Spelling(plan.From), plan.SubIssues.Select(s => new PlanSubIssueDto(s.Summary, s.Key)).ToList(), plan.Reason);
+    new(SubIssuesConfig.Spelling(plan.From), plan.SubIssues.Select(s => new PlanSubIssueDto(s.Summary, s.Key, s.NoLongerInPlan)).ToList(), plan.Reason);
 }
 
 /// <summary>One sub-issue of a plan: its title and, once written, its key in the tracker.</summary>
-public sealed record PlanSubIssueDto(string Summary, string? Key);
+/// <param name="NoLongerInPlan">Written by an earlier approval for a task the plan no longer has; left in the tracker (REQ-034 AC18, ADR-v4w9).</param>
+public sealed record PlanSubIssueDto(string Summary, string? Key, bool NoLongerInPlan = false);
 
 /// <summary>One task; <see cref="Risk"/> is computed from <c>risk-zones.yaml</c>, not stored.</summary>
 /// <param name="RiskFile">The file that sets the risk tier; <c>null</c> when no file is in a risk zone (REQ-034 AC13).</param>

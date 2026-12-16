@@ -37,7 +37,9 @@ public sealed record PlanView(Refinement Refinement, ImplementationPlan? Plan)
 /// Station 2 (REQ-034, ADR-0040): writes a plan from an approved refinement with two agent
 /// sessions (research, then plan), saves a person's edits, splits a task, and approves a plan
 /// once the five checks pass, writing its sub-issues to the tracker first (AC16, ADR-d6mj). The agent never gets the refinement itself, so no hidden scenario.
+/// Approving, writing and withdrawing check the state they depend on in the transaction that saves them (ADR-p72h).
 /// </summary>
+/// <param name="sourceRepository">The local source repository, so a person's absolute path inside it becomes a repository path (REQ-034 AC4.2).</param>
 public sealed class PlanningService(
   IDbContextFactory<FactoryDbContext> contexts,
   IPlanningAgent agent,
@@ -46,7 +48,8 @@ public sealed class PlanningService(
   PlanWritings writings,
   OutboundWriter outbound,
   TimeProvider time,
-  IOptions<FactoryOptions> options)
+  IOptions<FactoryOptions> options,
+  string? sourceRepository = null)
 {
   // One change at a time: a double click on "Write plan" or "Approve" waits, then finds it done.
   private readonly SemaphoreSlim _writing = new(1, 1);
@@ -162,7 +165,7 @@ public sealed class PlanningService(
       }
 
       plan.Research = research;
-      plan.Tasks = proposal.Tasks.Select(PlanReview.Tidy).ToList();
+      plan.Tasks = proposal.Tasks.Select(Tidy).ToList();
       plan.Risks = proposal.Risks.Trim();
       plan.Rollback = proposal.Rollback.Trim();
       plan.OutOfScope = proposal.OutOfScope.Trim();
@@ -172,7 +175,15 @@ public sealed class PlanningService(
       plan.CreatedBy = user;
       plan.CreatedAt = time.GetUtcNow();
       // Saved and audited to the end: a cancel after the agent answered no longer stops it.
+      // ADR-p72h: the spec may have been withdrawn while the agent worked; checked under the write lock.
+      await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
+      if (!await IsApprovedAsync(db, refinement.Id, CancellationToken.None))
+      {
+        throw new PlanRefusedException("The spec's approval was withdrawn while the plan was written; no plan was saved.");
+      }
+
       await db.SaveChangesAsync(CancellationToken.None);
+      await transaction.CommitAsync(CancellationToken.None);
       await audit.RecordAsync(user, again ? "plan.rewrite" : "plan.write", ticketKey, $"plan {plan.Id} of refinement {refinement.Id}, {plan.Tasks.Count} tasks", CancellationToken.None);
       return plan;
     }
@@ -187,7 +198,7 @@ public sealed class PlanningService(
   {
     await using var db = await contexts.CreateDbContextAsync(ct);
     var plan = await RequireEditableAsync(db, id, ct);
-    plan.Tasks = edit.Tasks.Select(PlanReview.Tidy).ToList();
+    plan.Tasks = edit.Tasks.Select(Tidy).ToList();
     plan.Risks = edit.Risks.Trim();
     plan.Rollback = edit.Rollback.Trim();
     plan.OutOfScope = edit.OutOfScope.Trim();
@@ -241,7 +252,7 @@ public sealed class PlanningService(
     var ticket = await RequireTicketAsync(db, plan.TicketKey, ct);
     var task = plan.Tasks[index];
     var parts = (await agent.SplitAsync(await PromptAsync(ticket, refinement, "split.md", ct, plan.Decisions), task, ct))
-      .Select(p => PlanReview.Tidy(new PlanTask
+      .Select(p => Tidy(new PlanTask
       {
         Title = p.Title,
         Files = p.Files,
@@ -313,6 +324,11 @@ public sealed class PlanningService(
       await using var db = await contexts.CreateDbContextAsync(ct);
       var plan = await RequireDraftAsync(db, id, ct);
       var refinement = await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == plan.RefinementId, ct);
+      if (refinement.State != RefinementState.Approved)
+      {
+        throw new PlanRefusedException(SpecNotApproved);
+      }
+
       var failing = PlanReview.Checks(plan, refinement.Answers.Rules.Select(r => r.Name).ToList()).Where(c => !c.Met).ToList();
       if (failing.Count > 0)
       {
@@ -320,12 +336,28 @@ public sealed class PlanningService(
       }
 
       await WriteSubIssuesAsync(db, plan, refinement, user, ct);
+      // ADR-p72h: a spec withdrawal checks for an approved plan under the same write lock, so one of the two refuses.
+      await using var transaction = await db.Database.BeginTransactionAsync(ct);
+      if (!await IsApprovedAsync(db, refinement.Id, ct))
+      {
+        throw new PlanRefusedException(SpecNotApproved);
+      }
+
       plan.State = PlanState.Approved;
       plan.ApprovedBy = user;
       plan.ApprovedAt = time.GetUtcNow();
       await db.SaveChangesAsync(ct);
-      var keys = plan.SubIssues.Select(s => s.Key).ToList();
-      await audit.RecordAsync(user, "plan.approve", plan.TicketKey, $"plan {plan.Id}, {plan.Tasks.Count} tasks" + (keys.Count > 0 ? $", sub-issues {string.Join(", ", keys)}" : ""), ct);
+      await transaction.CommitAsync(ct);
+      var keys = plan.SubIssues.Where(s => !s.NoLongerInPlan).Select(s => s.Key).ToList();
+      var old = plan.SubIssues.Where(s => s.NoLongerInPlan).Select(s => s.Key).ToList();
+      await audit.RecordAsync(
+        user,
+        "plan.approve",
+        plan.TicketKey,
+        $"plan {plan.Id}, {plan.Tasks.Count} tasks"
+          + (keys.Count > 0 ? $", sub-issues {string.Join(", ", keys)}" : "")
+          + (old.Count > 0 ? $"; no longer in the plan, left in the tracker: {string.Join(", ", old)}" : ""),
+        ct);
       return plan;
     }
     finally
@@ -337,7 +369,9 @@ public sealed class PlanningService(
   /// <summary>
   /// Withdraws a plan's approval, so it is a draft again (REQ-034 AC18, ADR-ky3x): e.g. to add and answer an open question
   /// noticed after approval. Refused while a run of the plan is running; a run of the plan that waits to start is cancelled
-  /// and its report marked read. Sub-issues already written stay in the tracker and on the plan, so approving again writes none.
+  /// and its report marked read. Sub-issues already written stay in the tracker and on the plan, so approving again writes
+  /// none twice (ADR-v4w9). The checks and the cancelling are one transaction, so the night runner's start of the waiting
+  /// run either comes first and refuses the withdrawal, or finds the run cancelled (ADR-p72h).
   /// </summary>
   public async Task<ImplementationPlan> UnapproveAsync(int id, string user, CancellationToken ct = default)
   {
@@ -345,6 +379,8 @@ public sealed class PlanningService(
     try
     {
       await using var db = await contexts.CreateDbContextAsync(ct);
+      // BEGIN IMMEDIATE: no other write commits between the checks below and this save (ADR-p72h).
+      await using var transaction = await db.Database.BeginTransactionAsync(ct);
       var plan = await db.Plans.FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw new KeyNotFoundException($"Plan {id} does not exist");
       if (plan.State != PlanState.Approved)
       {
@@ -372,6 +408,7 @@ public sealed class PlanningService(
       plan.ApprovedBy = null;
       plan.ApprovedAt = null;
       await db.SaveChangesAsync(ct);
+      await transaction.CommitAsync(ct);
       var cancelled = runs.Count > 0 ? $", cancelled run {string.Join(", ", runs.Select(r => r.Id))}" : "";
       await audit.RecordAsync(user, "plan.unapprove", plan.TicketKey, $"plan {plan.Id}{cancelled}", ct);
       return plan;
@@ -388,17 +425,27 @@ public sealed class PlanningService(
     await using var db = await contexts.CreateDbContextAsync(ct);
     var refinement = await db.Refinements.AsNoTracking().SingleAsync(r => r.Id == plan.RefinementId, ct);
     var rules = (await config.LoadAsync(ct)).RequireValid().SubIssueRules;
-    return plan.SubIssues.Count > 0 ? new SubIssuePlan(plan.SubIssues, rules.From, null) : PlanSubIssues.For(plan, refinement, rules);
+    if (plan.SubIssues.Count == 0)
+    {
+      return PlanSubIssues.For(plan, refinement, rules);
+    }
+
+    // A draft whose approval wrote them all and was withdrawn: what approving again writes (ADR-v4w9).
+    return plan.State == PlanState.Drafted && !plan.ApprovalUnfinished
+      ? PlanSubIssues.Again(plan.SubIssues, PlanSubIssues.For(plan, refinement, rules))
+      : new SubIssuePlan(plan.SubIssues, rules.From, null);
   }
 
   // REQ-034 AC16: the list is fixed on the plan before the first write; each key is saved as it is written,
-  // so an approval that failed half-way is finished by approving again without writing twice.
+  // so an approval that failed half-way is finished by approving again without writing twice. After a withdrawn
+  // approval (AC18, ADR-v4w9) the list is matched again to the current tasks: new tasks get new sub-issues.
   private async Task WriteSubIssuesAsync(FactoryDbContext db, ImplementationPlan plan, Refinement refinement, string user, CancellationToken ct)
   {
-    if (plan.SubIssues.Count == 0)
+    if (!plan.ApprovalUnfinished)
     {
       var rules = (await config.LoadAsync(ct)).RequireValid().SubIssueRules;
-      plan.SubIssues = PlanSubIssues.For(plan, refinement, rules).SubIssues.ToList();
+      var current = PlanSubIssues.For(plan, refinement, rules);
+      plan.SubIssues = (plan.SubIssues.Count == 0 ? current : PlanSubIssues.Again(plan.SubIssues, current)).SubIssues.ToList();
       await db.SaveChangesAsync(ct);
     }
 
@@ -407,12 +454,19 @@ public sealed class PlanningService(
       var issue = plan.SubIssues[index];
       var created = await outbound.CreateJiraSubTaskAsync(user, plan.TicketKey, issue.Summary, issue.Description, ct);
       // A new list, so EF Core sees the JSON column change.
-      plan.SubIssues = plan.SubIssues.Select((s, i) => i == index ? new PlanSubIssue { Summary = s.Summary, Description = s.Description, Key = created.Key } : s).ToList();
+      plan.SubIssues = plan.SubIssues.Select((s, i) => i == index ? new PlanSubIssue { Summary = s.Summary, Description = s.Description, Key = created.Key, NoLongerInPlan = s.NoLongerInPlan } : s).ToList();
       await db.SaveChangesAsync(CancellationToken.None);
     }
   }
 
   private const string ApprovalWrote = "An approval already wrote to the tracker; approve again to finish it.";
+
+  private const string SpecNotApproved = "The plan's spec is not approved; approve the spec again first.";
+
+  private PlanTask Tidy(PlanTask task) => PlanReview.Tidy(task, sourceRepository);
+
+  private static Task<bool> IsApprovedAsync(FactoryDbContext db, int refinementId, CancellationToken ct) =>
+    db.Refinements.AnyAsync(r => r.Id == refinementId && r.State == RefinementState.Approved, ct);
 
   private async Task<PlanningPrompt> PromptAsync(Ticket ticket, Refinement refinement, string step, CancellationToken ct, IReadOnlyList<PlanDecision> decisions)
   {

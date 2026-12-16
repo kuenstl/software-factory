@@ -34,25 +34,47 @@ export function approvalProgress(refinement: { ticketKey: string; newFeature: bo
 export interface PlanSubIssues {
   /** `plan-tasks`, `rules` or `none`, as `sub-issues.yaml` spells it. */
   from: string;
-  items: readonly { summary: string; key: string | null }[];
+  /** `noLongerInPlan`: written by an earlier approval for a task the plan no longer has (REQ-034 AC18, ADR-v4w9). */
+  items: readonly { summary: string; key: string | null; noLongerInPlan?: boolean }[];
   /** Why approval writes none; `null` when it writes some. */
   reason: string | null;
 }
 
 /** What approving a plan writes, as its approval bar says it (REQ-034 AC16): "Creates 2 sub-tasks in Jira, one per task". */
 export function subIssuesText(subIssues: PlanSubIssues, tracker: IssueTracker): string {
-  const count = subIssues.items.length;
-  if (count === 0) {
-    return `No ${subTaskWord(tracker)}s: ${(subIssues.reason ?? '').replace(/\.$/, '')}`;
+  const word = subTaskWord(tracker);
+  const current = subIssues.items.filter((s) => !s.noLongerInPlan);
+  const toWrite = current.filter((s) => s.key === null).length;
+  const written = current.length - toWrite;
+  let text: string;
+  if (current.length === 0) {
+    text = `No ${word}s: ${(subIssues.reason ?? '').replace(/\.$/, '')}`;
+  } else if (toWrite === 0) {
+    // An approval that was withdrawn wrote them all already; approving again writes none twice (REQ-034 AC18, ADR-ky3x).
+    text = `${written} ${word}${written === 1 ? ' is' : 's are'} already in ${tracker}; approving again creates none`;
+  } else if (written > 0) {
+    // The plan changed after a withdrawn approval: its new tasks get new ones (ADR-v4w9).
+    text = `Creates ${toWrite} ${word}${toWrite === 1 ? '' : 's'} in ${tracker} for the new ${toWrite === 1 ? 'task' : 'tasks'}; ${written} ${written === 1 ? 'is' : 'are'} already there`;
+  } else {
+    const per = subIssues.from === 'rules' ? 'rule' : 'task';
+    text = `Creates ${toWrite} ${word}${toWrite === 1 ? '' : 's'} in ${tracker}, one per ${per}`;
   }
 
-  // An approval that was withdrawn wrote them all already; approving again writes none (REQ-034 AC18, ADR-ky3x).
-  if (subIssues.items.every((s) => s.key !== null)) {
-    return `${count} ${subTaskWord(tracker)}${count === 1 ? ' is' : 's are'} already in ${tracker}; approving again creates none`;
+  return text + noLongerInPlanText(subIssues, tracker);
+}
+
+/**
+ * The sub-issues an earlier approval wrote for tasks the plan no longer has (REQ-034 AC18, ADR-v4w9), as a clause
+ * after what approval writes; empty when there are none. The factory leaves them in the tracker.
+ */
+export function noLongerInPlanText(subIssues: PlanSubIssues, tracker: IssueTracker): string {
+  const keys = subIssues.items.filter((s) => s.noLongerInPlan).map((s) => s.key ?? s.summary);
+  if (keys.length === 0) {
+    return '';
   }
 
-  const per = subIssues.from === 'rules' ? 'rule' : 'task';
-  return `Creates ${count} ${subTaskWord(tracker)}${count === 1 ? '' : 's'} in ${tracker}, one per ${per}`;
+  const one = keys.length === 1;
+  return `; ${keys.join(', ')} ${one ? 'matches' : 'match'} no task of the plan any more and ${one ? 'stays' : 'stay'} in ${tracker}: close ${one ? 'it' : 'them'} there if ${one ? 'it is' : 'they are'} not needed`;
 }
 
 /**

@@ -60,7 +60,6 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<ScenarioCheckRuns>();
     services.AddSingleton<AutomaticScenarioChecks>();
     services.AddHostedService(sp => sp.GetRequiredService<AutomaticScenarioChecks>());
-    services.AddSingleton<PlanningService>();
     services.AddSingleton<PlanWritings>();
     services.AddSingleton<RunProgress>();
     services.AddSingleton<RunWaits>(); // REQ-bzw6
@@ -70,6 +69,8 @@ public static partial class FactoryServiceCollectionExtensions
     var mirrorFolder = new SourceMirrorFolder(Path.Combine(dataDirectory, "mirror"));
     services.AddSingleton(mirrorFolder);
     var sourceRepository = options.Mode == FactoryMode.Demo ? Path.GetFullPath(options.SourceRepository, contentRoot) : mirrorFolder.Path;
+    // A person's absolute path inside the repository becomes a repository path, as the agent's does (REQ-034 AC4.2).
+    services.AddSingleton(sp => ActivatorUtilities.CreateInstance<PlanningService>(sp, sourceRepository));
     services.AddSingleton(new BundleStore(Path.Combine(workDirectory, "bundles")));
     services.AddSingleton<BundleLinks>();
     // Beside the bundles, so demo mode never shows a real run's trajectory (REQ-006, ADR-0064).

@@ -1025,6 +1025,9 @@ public sealed partial class RefinementService(
     try
     {
       await using var db = await contexts.CreateDbContextAsync(ct);
+      // BEGIN IMMEDIATE: a plan approval or a run start of another service cannot commit between the checks
+      // below and this save; the plan approval checks the spec under the same lock (ADR-p72h).
+      await using var transaction = await db.Database.BeginTransactionAsync(ct);
       var refinement = await RequireAsync(db, id, ct);
       if (refinement.State != RefinementState.Approved)
       {
@@ -1058,6 +1061,7 @@ public sealed partial class RefinementService(
       refinement.WithdrawnBy = user;
       refinement.WithdrawnAt = time.GetUtcNow();
       await db.SaveChangesAsync(ct);
+      await transaction.CommitAsync(ct);
       await audit.RecordAsync(user, "refinement.unapprove", Subject(refinement), $"refinement {refinement.Id}", ct);
       return refinement;
     }
