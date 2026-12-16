@@ -31,5 +31,13 @@ public static class FindingOutcome
   public static bool ActedOn(string snippet, string? content) =>
     snippet.Length > 0 && (content is null || !("\n" + string.Join('\n', Lines(content)) + "\n").Contains("\n" + snippet + "\n", StringComparison.Ordinal));
 
+  /// <summary>
+  /// Whether a posted finding on <paramref name="path"/> was acted on, from a later review: the files it read
+  /// (<paramref name="read"/>) and the files the pull request still changes (<paramref name="changed"/>). A file the pull
+  /// request still changes but the review did not read (read through a link, too large) says nothing, so it is not acted on.
+  /// </summary>
+  public static bool ActedOn(string snippet, string path, IReadOnlyDictionary<string, string> read, IReadOnlySet<string> changed) =>
+    read.TryGetValue(path, out var content) ? ActedOn(snippet, content) : !changed.Contains(path) && ActedOn(snippet, null);
+
   private static string[] Lines(string content) => content.Replace("\r", "").Split('\n');
 }

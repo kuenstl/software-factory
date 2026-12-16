@@ -42,4 +42,15 @@ public sealed class FindingOutcomeTests
   [Fact]
   public void ActedOn_WhenTheFindingHasNoSnippet_ShouldBeFalse() =>
     Assert.False(FindingOutcome.ActedOn("", null));
+  [Fact]
+  public void ActedOn_WhenThePullRequestStillChangesAFileTheReviewDidNotRead_ShouldSayNo() =>
+    Assert.False(FindingOutcome.ActedOn("two", "src/linked.cs", new Dictionary<string, string>(), new HashSet<string> { "src/linked.cs" }));
+
+  [Fact]
+  public void ActedOn_WhenThePullRequestNoLongerChangesTheFile_ShouldSayYes() =>
+    Assert.True(FindingOutcome.ActedOn("two", "src/gone.cs", new Dictionary<string, string>(), new HashSet<string>()));
+
+  [Fact]
+  public void ActedOn_WhenTheReviewReadTheFile_ShouldCompareItsLines() =>
+    Assert.False(FindingOutcome.ActedOn("two\nthree", "src/a.cs", new Dictionary<string, string> { ["src/a.cs"] = File }, new HashSet<string> { "src/a.cs" }));
 }
