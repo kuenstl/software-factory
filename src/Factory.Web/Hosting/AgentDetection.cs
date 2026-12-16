@@ -47,7 +47,11 @@ public sealed class AgentDetection
 
   /// <param name="copilotPath">A path the person chose, or <c>null</c> to search the PATH.</param>
   /// <param name="claudePath">A path the person chose, or <c>null</c> to search the PATH.</param>
-  /// <remarks>The tools are asked side by side: each may take seconds to answer (REQ-017 AC5.3).</remarks>
+  /// <remarks>
+  /// The two tools are asked side by side: each may take seconds to answer (REQ-017 AC5.3). The questions to
+  /// one tool are asked one after the other, because each start of the Claude CLI may write its
+  /// <c>~/.claude.json</c>, which on Windows fails while another start holds it (EBUSY).
+  /// </remarks>
   public IReadOnlyList<AgentTool> Detect(string? copilotPath = null, string? claudePath = null)
   {
     var copilot = Task.Run(() => Copilot(copilotPath));
@@ -71,9 +75,9 @@ public sealed class AgentDetection
       return new AgentTool(RealModeReadiness.ClaudeExecutor, "Claude CLI", false, "", "", null);
     }
 
-    var version = Task.Run(() => _run(path, ["--version"]));
+    var version = FirstLine(_run(path, ["--version"]));
     var signedIn = SignedIn(_run(path, ["auth", "status"]));
-    return new AgentTool(RealModeReadiness.ClaudeExecutor, "Claude CLI", true, path, FirstLine(version.GetAwaiter().GetResult()), signedIn);
+    return new AgentTool(RealModeReadiness.ClaudeExecutor, "Claude CLI", true, path, version, signedIn);
   }
 
   private string? Locate(string command, string? configured) =>
