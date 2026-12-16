@@ -76,6 +76,19 @@ Feature: Evidence bundle per run
     And the audit log records "evidence.write" for the run once
 
   @REQ-j3p3
+  Scenario: An evidence bundle whose write stopped before it was recorded is set aside and written again
+    Given the factory runs in demo mode
+    And ACME-101 and ACME-102 are refined and planned
+    When I start ACME-101 with implement-ticket v2
+    And the scheduler ticks
+    And the factory stopped after writing the run's evidence bundle but before recording it
+    And the factory writes the run's evidence bundle again
+    And I check the run's evidence bundle
+    Then the check says the evidence bundle is intact
+    And the earlier files of the run's evidence bundle are kept aside
+    And the audit log records "evidence.unrecorded" for the run by "factory"
+
+  @REQ-j3p3
   Scenario: An evidence bundle that would carry a guarded secret is not stored
     Given the factory runs in demo mode guarding a secret whose value is in the ACME-102 patch
     And ACME-101 and ACME-102 are refined and planned

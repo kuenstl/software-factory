@@ -69,6 +69,25 @@ public sealed class EvidenceBundleSteps(DemoContext demo)
     writer.Write("changed afterwards\n");
   }
 
+  [When("the factory stopped after writing the run's evidence bundle but before recording it")]
+  public async Task WhenTheWriteStoppedBeforeItWasRecorded()
+  {
+    await using var db = await Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    var run = await db.Runs.OrderByDescending(r => r.Id).FirstAsync();
+    run.EvidenceSha256 = null;
+    run.EvidenceWrittenAt = null;
+    run.EvidenceSize = null;
+    await db.SaveChangesAsync();
+  }
+
+  [Then("the earlier files of the run's evidence bundle are kept aside")]
+  public async Task ThenTheEarlierFilesAreKeptAside()
+  {
+    var id = (await RunAsync()).Id;
+    Assert.Single(Directory.GetFiles(Store.Root, $"run-{id}-evidence.zip.unrecorded-*"));
+    Assert.Single(Directory.GetFiles(Store.Root, $"run-{id}-evidence.zip.sha256.unrecorded-*"));
+  }
+
   [When("the factory writes the run's evidence bundle again")]
   public async Task WhenTheFactoryWritesAgain()
   {

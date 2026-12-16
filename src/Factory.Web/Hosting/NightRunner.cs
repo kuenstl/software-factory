@@ -267,12 +267,12 @@ public sealed partial class NightRunner(
     catch (OperationCanceledException) when (ct.IsCancellationRequested)
     {
       // The factory is shutting down: the run must not stay Running (REQ-004 business rule).
-      await FinishAsync(runId, RunStatus.Cancelled, new RunResult { Summary = Stopped, FailureCategory = FailureCategory.Infrastructure }, CancellationToken.None);
+      await FinishIfRunningAsync(runId, RunStatus.Cancelled, new RunResult { Summary = Stopped, FailureCategory = FailureCategory.Infrastructure });
     }
     catch (Exception e)
     {
       log.LogError(e, "Run {RunId} failed in the factory", runId);
-      await FinishAsync(runId, RunStatus.Failed, new RunResult { Summary = $"The factory failed: {e.Message}", FailureCategory = FailureCategory.Infrastructure }, CancellationToken.None);
+      await FinishIfRunningAsync(runId, RunStatus.Failed, new RunResult { Summary = $"The factory failed: {e.Message}", FailureCategory = FailureCategory.Infrastructure });
     }
     finally
     {
@@ -911,10 +911,31 @@ public sealed partial class NightRunner(
     run.FinishedAt = time.GetUtcNow();
     run.Result = result;
     await db.SaveChangesAsync(ct);
+    // Once the run's end is stored, a shutdown no longer stops its audit entry and its evidence bundle (REQ-j3p3 AC1):
+    // a cancellation here would reach RunSafelyAsync, and a half-written bundle could not be written again.
     var category = result.FailureCategory is { } c ? $", {FailureCategories.Name(c)}" : "";
-    await audit.RecordAsync(Actor, "run.finish", $"run {runId}", $"{status.ToString().ToLowerInvariant()}{category}", ct);
+    await audit.RecordAsync(Actor, "run.finish", $"run {runId}", $"{status.ToString().ToLowerInvariant()}{category}", CancellationToken.None);
     // After the run's end and its outbound writes are recorded, so the bundle holds them (REQ-j3p3 AC1, ADR-gs3c).
-    await evidence.WriteAsync(runId, ct);
+    await evidence.WriteAsync(runId, CancellationToken.None);
+  }
+
+  /// <summary>
+  /// Ends a run the factory could not finish (shutdown, a failure of its own), unless its end is already stored: a run
+  /// that succeeded or was rejected keeps its result and its pull request (REQ-004 business rule, REQ-j3p3 AC1).
+  /// </summary>
+  private async Task FinishIfRunningAsync(int runId, RunStatus status, RunResult result)
+  {
+    await using (var db = await contexts.CreateDbContextAsync(CancellationToken.None))
+    {
+      var current = await db.Runs.AsNoTracking().Where(r => r.Id == runId).Select(r => (RunStatus?)r.Status).SingleOrDefaultAsync(CancellationToken.None);
+      if (current is not (RunStatus.Running or RunStatus.Planned))
+      {
+        log.LogWarning("Run {RunId} had already ended as {Status}; its end is kept", runId, current);
+        return;
+      }
+    }
+
+    await FinishAsync(runId, status, result, CancellationToken.None);
   }
 
   private async Task UpdateAsync(int runId, Action<Run> change, CancellationToken ct)
