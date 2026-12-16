@@ -37,6 +37,9 @@ public enum AttentionKind
   /// <summary>A failed, rejected, cancelled or blocked run whose report nobody has read (REQ-016 AC7).</summary>
   ReadReport,
   DecideFindings,
+
+  /// <summary>A run type whose runs keep ending over budget or timed out (REQ-016 AC9).</summary>
+  CheckBudget,
 }
 
 /// <summary>One thing that waits for a person.</summary>
@@ -77,7 +80,7 @@ public static class Attention
   /// <param name="configProblems">Problems of the factory configuration; 0 when it is valid.</param>
   /// <param name="plans">The implementation plans (REQ-034); none when left out.</param>
   /// <param name="tokens">The orchestrator's tokens with their expiry dates (REQ-008 AC2); none when left out.</param>
-  /// <param name="today">The day the token expiry is judged on; needed with <paramref name="tokens"/>.</param>
+  /// <param name="today">The day the token expiry and the budget warnings are judged on; without it there are neither.</param>
   public static IReadOnlyList<AttentionItem> Collect(
     IEnumerable<Ticket> tickets,
     IEnumerable<Refinement> refinements,
@@ -105,6 +108,7 @@ public static class Attention
     }
 
     var runList = runs.ToList();
+    items.AddRange(BudgetWarnings(runList, today));
     var refinementList = refinements.ToList();
     var latest = refinementList
       .Where(r => r.TicketKey.Length > 0)
@@ -193,6 +197,35 @@ public static class Attention
     }
 
     return counts;
+  }
+
+  /// <summary>How many runs of a run type must end over budget or timed out within <see cref="BudgetWarningDays"/> to warn (REQ-016 AC9).</summary>
+  public const int BudgetWarningRuns = 3;
+
+  /// <summary>The days a run that ended over budget or timed out counts towards a warning, today included.</summary>
+  public const int BudgetWarningDays = 7;
+
+  /// <summary>
+  /// One item per run type of which <see cref="BudgetWarningRuns"/> or more runs ended over budget or timed out in
+  /// the last <see cref="BudgetWarningDays"/> days (REQ-016 AC9), by run type. It goes when those runs are older.
+  /// </summary>
+  private static IEnumerable<AttentionItem> BudgetWarnings(IReadOnlyList<Run> runs, DateOnly today)
+  {
+    if (today == default)
+    {
+      return [];
+    }
+
+    var from = today.AddDays(1 - BudgetWarningDays);
+    return runs
+      .Where(r => r.FinishedAt is { } ended && DateOnly.FromDateTime(ended.LocalDateTime) >= from)
+      .GroupBy(r => r.RunType, StringComparer.Ordinal)
+      .Select(g => (RunType: g.Key, Ended: g.Count(), Over: g.Count(r => r.Result?.Status is ExecutionStatus.BudgetExceeded or ExecutionStatus.TimedOut)))
+      .Where(g => g.Over >= BudgetWarningRuns)
+      .OrderBy(g => g.RunType, StringComparer.Ordinal)
+      .Select(g => new AttentionItem(
+        AttentionKind.CheckBudget, null, g.RunType,
+        $"{g.Over} of {g.Ended} runs in the last {BudgetWarningDays} days ended over budget or timed out", "Check the budget"));
   }
 
   /// <summary>E.g. "Jira · expires in 3 days (2027-03-01)" or "Jira · expired on 2027-03-01".</summary>

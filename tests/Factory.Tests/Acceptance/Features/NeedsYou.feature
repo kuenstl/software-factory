@@ -40,3 +40,16 @@ Feature: "Needs you" overview
     And I start ACME-101 with triage v1
     And I open the overview page
     Then nothing is listed in stage III
+
+  Scenario: A run type that keeps running out of budget is listed
+    Given the factory runs in demo mode
+    And 3 runs of implement-ticket ended over budget today
+    When I open the overview page
+    Then "Check the budget" is listed for implement-ticket under Factory
+    And its detail is "3 of 3 runs in the last 7 days ended over budget or timed out"
+
+  Scenario: Two runs over budget are not a pattern yet
+    Given the factory runs in demo mode
+    And 2 runs of implement-ticket ended over budget today
+    When I open the overview page
+    Then no budget warning is listed

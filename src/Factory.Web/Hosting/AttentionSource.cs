@@ -26,6 +26,7 @@ public sealed class AttentionSource(IDbContextFactory<FactoryDbContext> contexts
     AttentionKind.Refine or AttentionKind.ApproveSpec => item.RefinementId is { } id ? $"refinement/new/{id}" : $"refinement/{item.TicketKey}",
     AttentionKind.WritePlan or AttentionKind.ReviewPlan or AttentionKind.PlanRun => $"plan/{item.TicketKey}",
     AttentionKind.ChooseTicket => "refinement",
+    AttentionKind.CheckBudget => "implementation",
     AttentionKind.ReadReport => item.RunId is { } run ? $"implementation/{run}" : "implementation",
     AttentionKind.DecideFindings => "review",
     _ => "",

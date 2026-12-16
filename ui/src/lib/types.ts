@@ -14,7 +14,8 @@ export type AttentionKind =
   | 'ReviewPlan'
   | 'PlanRun'
   | 'ReadReport'
-  | 'DecideFindings';
+  | 'DecideFindings'
+  | 'CheckBudget';
 export type RefinementState = 'Grilling' | 'Drafted' | 'Approved';
 export type RunStatus = 'Planned' | 'Running' | 'Succeeded' | 'Failed' | 'Rejected' | 'Cancelled';
 
