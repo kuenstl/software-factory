@@ -52,5 +52,5 @@ As a reviewer or auditor of a factory pull request, I want to download one seale
 
 ### Open questions
 
-- How long are evidence bundles kept, and may they be deleted with their run? Today nothing deletes context bundles, trajectories or evidence bundles.
+- Resolved (REQ-h8t7, ADR-v68r): evidence bundles are kept for `Factory:Retention:Days` after the run ended, for ever by default, and go together with the run's context bundle and trajectory; the run and the recorded SHA-256 stay.
 - Should a signature be added next to the SHA-256 (ADR-gs3c alternatives)?

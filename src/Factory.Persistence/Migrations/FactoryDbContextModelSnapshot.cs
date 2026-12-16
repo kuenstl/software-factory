@@ -338,6 +338,9 @@ namespace Factory.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("DataRemovedAt")
+                        .HasColumnType("TEXT");
+
                     b.PrimitiveCollection<string>("EvidenceMissing")
                         .IsRequired()
                         .HasColumnType("TEXT");

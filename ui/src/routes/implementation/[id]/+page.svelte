@@ -10,6 +10,7 @@
   import TestOutput from '#lib/components/TestOutput.svelte';
   import Trajectory from '#lib/components/Trajectory.svelte';
   import { escalationLine, roundLine } from '#lib/critic-rounds.ts';
+  import { removedOn } from '#lib/evidence.ts';
   import { mutationScore, outsidePlan, plural, runStateClass, scenarioScore, sentenceCase, testResult, thousands } from '#lib/format.ts';
   import { parseInline, parseMarkdown } from '#lib/markdown.ts';
   import { base } from '#lib/paths.ts';
@@ -358,7 +359,7 @@
         <Trajectory id="trajectory" lines={detail.trajectory} />
       </div>
     {:else}
-      <p class="empty"><Icon name="info" /><span>No trajectory was recorded for this run.</span></p>
+      <p class="empty"><Icon name="info" /><span>{detail.evidence && removedOn(detail.evidence) ? `The trajectory was removed with the run's files on ${removedOn(detail.evidence)}.` : 'No trajectory was recorded for this run.'}</span></p>
     {/if}
   </section>
 {/if}

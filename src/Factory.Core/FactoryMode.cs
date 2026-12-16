@@ -144,6 +144,9 @@ public class FactoryOptions
   /// <summary>Mutation testing on this machine (REQ-bgg8, ADR-9x4h).</summary>
   public MutationOptions Mutation { get; set; } = new();
 
+  /// <summary>How long the files of ended runs are kept (REQ-h8t7).</summary>
+  public RetentionOptions Retention { get; set; } = new();
+
   /// <summary>
   /// What runs the AI builds of the build-agent executor (REQ-033): <see cref="BuildServerSystem.TeamCity"/>
   /// (default, <c>Factory:TeamCity</c>) or <see cref="BuildServerSystem.GitHubActions"/> (<c>Factory:GitHub</c>).
@@ -258,6 +261,16 @@ public enum MutationTesterKind
 
   /// <summary>No mutation testing on this machine: every run says "not run".</summary>
   Off,
+}
+
+/// <summary>The <c>Factory:Retention</c> section: when the files of ended runs are removed (REQ-h8t7, ADR-v68r).</summary>
+public sealed class RetentionOptions
+{
+  /// <summary>
+  /// The days a run's context bundle, trajectory and evidence bundle are kept after the run ended; 0 or less keeps
+  /// them for ever.
+  /// </summary>
+  public int Days { get; set; }
 }
 
 /// <summary>The <c>Factory:Mutation</c> section: how Stryker.NET runs in the verification checkout (REQ-bgg8 AC2).</summary>

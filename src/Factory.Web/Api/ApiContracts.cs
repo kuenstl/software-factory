@@ -514,10 +514,12 @@ public sealed record RunDetailDto(
 /// run that ended before evidence bundles existed.
 /// </param>
 /// <param name="Missing">The files the run did not produce, as "path: reason" (AC3).</param>
-public sealed record EvidenceDto(string State, string? Sha256, DateTimeOffset? WrittenAt, long? Size, IReadOnlyList<string> Missing, string? Refusal)
+public sealed record EvidenceDto(string State, string? Sha256, DateTimeOffset? WrittenAt, long? Size, IReadOnlyList<string> Missing, string? Refusal, DateTimeOffset? RemovedAt = null)
 {
   public static EvidenceDto From(Run run) => run switch
   {
+    // REQ-h8t7 AC4: the files are gone; the recorded hash stays, for a copy someone downloaded.
+    { DataRemovedAt: { } removed } => new("Removed", run.EvidenceSha256, run.EvidenceWrittenAt, null, [], null, removed),
     { EvidenceSha256: { } sha } => new("Written", sha, run.EvidenceWrittenAt, run.EvidenceSize, run.EvidenceMissing, null),
     { EvidenceRefusal: { } refusal } => new("Refused", null, null, null, [], refusal),
     { Status: RunStatus.Planned or RunStatus.Running } => new("Pending", null, null, null, [], null),
@@ -539,7 +541,7 @@ public sealed record BoardEvidenceDto(int RunId, bool FixRun, string ShortSha256
   public static IReadOnlyList<BoardEvidenceDto> Of(BoardEntry entry) =>
     (entry.Run is { } opener ? [(opener, false)] : Array.Empty<(Run, bool)>())
       .Concat(entry.FixRunsOrNone.Where(r => r.Status == RunStatus.Succeeded).Select(r => (r, true)))
-      .Where(p => p.Item1.EvidenceSha256 is { Length: >= ShortLength })
+      .Where(p => p.Item1.EvidenceSha256 is { Length: >= ShortLength } && p.Item1.DataRemovedAt is null)
       .Select(p => new BoardEvidenceDto(p.Item1.Id, p.Item2, p.Item1.EvidenceSha256![..ShortLength]))
       .ToList();
 }

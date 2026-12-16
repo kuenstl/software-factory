@@ -1029,9 +1029,34 @@ public sealed partial class NightRunner(
 }
 
 /// <summary>Ticks the <see cref="NightRunner"/> every 30 seconds (REQ-004 business rule).</summary>
-public sealed class NightScheduler(NightRunner runner, IOptions<FactoryOptions> options, TimeProvider time, ILogger<NightScheduler> log) : BackgroundService
+public sealed class NightScheduler(NightRunner runner, RunDataRetention retention, IOptions<FactoryOptions> options, TimeProvider time, ILogger<NightScheduler> log) : BackgroundService
 {
   public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+
+  /// <summary>How often the files of old runs are removed (REQ-h8t7 AC2); also once at start.</summary>
+  public static readonly TimeSpan RetentionInterval = TimeSpan.FromHours(1);
+
+  private DateTimeOffset? _swept;
+
+  // Old runs' files go at start and then every hour, also with the scheduler off (REQ-h8t7 AC2).
+  private async Task SweepWhenDueAsync(CancellationToken ct)
+  {
+    var now = time.GetUtcNow();
+    if (_swept is { } last && now - last < RetentionInterval)
+    {
+      return;
+    }
+
+    _swept = now;
+    try
+    {
+      await retention.SweepAsync(ct);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      log.LogError(e, "Removing the files of old runs failed");
+    }
+  }
 
   protected override async Task ExecuteAsync(CancellationToken stoppingToken)
   {
@@ -1044,6 +1069,7 @@ public sealed class NightScheduler(NightRunner runner, IOptions<FactoryOptions> 
       log.LogError(e, "Ending runs left over from the last start failed");
     }
 
+    await SweepWhenDueAsync(stoppingToken);
     if (!options.Value.SchedulerEnabled)
     {
       return;
@@ -1052,6 +1078,7 @@ public sealed class NightScheduler(NightRunner runner, IOptions<FactoryOptions> 
     using var timer = new PeriodicTimer(Interval, time);
     while (await timer.WaitForNextTickAsync(stoppingToken))
     {
+      await SweepWhenDueAsync(stoppingToken);
       try
       {
         // Not waiting for the runs: the next tick fills a slot as soon as one is free.

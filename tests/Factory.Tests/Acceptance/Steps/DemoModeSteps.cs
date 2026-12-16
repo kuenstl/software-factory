@@ -226,8 +226,15 @@ public sealed class DemoModeSteps(DemoContext demo)
       // Read already, so only the pattern is listed, not each report (REQ-016 AC7).
       db.Runs.Add(new Run
       {
-        TicketKey = "ACME-101", RunType = runType, PromptVersion = "v2", Executor = "fake", Status = RunStatus.Failed, Night = DateOnly.FromDateTime(now.DateTime),
-        FinishedAt = now, ReportReadAt = now, Result = new RunResult { Status = ExecutionStatus.BudgetExceeded, Summary = "Stopped over the token budget." },
+        TicketKey = "ACME-101",
+        RunType = runType,
+        PromptVersion = "v2",
+        Executor = "fake",
+        Status = RunStatus.Failed,
+        Night = DateOnly.FromDateTime(now.DateTime),
+        FinishedAt = now,
+        ReportReadAt = now,
+        Result = new RunResult { Status = ExecutionStatus.BudgetExceeded, Summary = "Stopped over the token budget." },
       });
     }
 

@@ -85,6 +85,13 @@ public class Run
   /// <summary>Why the evidence bundle was not stored (REQ-j3p3 AC4); <c>null</c> otherwise.</summary>
   public string? EvidenceRefusal { get; set; }
 
+  /// <summary>
+  /// When the factory removed the run's context bundle, trajectory and evidence bundle because the run was older
+  /// than <c>Factory:Retention:Days</c> (REQ-h8t7); <c>null</c> while they are kept. The recorded
+  /// <see cref="EvidenceSha256"/> stays.
+  /// </summary>
+  public DateTimeOffset? DataRemovedAt { get; set; }
+
   public string PlannedBy { get; set; } = "";
 
   public DateTimeOffset CreatedAt { get; set; }

@@ -90,6 +90,42 @@ public sealed class BundleStore(string root)
     return BundleFiles.Read(replay);
   }
 
+  /// <summary>
+  /// Removes everything stored for a run: its bundle, the bundles of its critic rounds and a replay, each with its
+  /// zip and checksum (REQ-h8t7). A run without a bundle removes nothing.
+  /// </summary>
+  /// <returns>The bytes removed.</returns>
+  public long Remove(int runId)
+  {
+    if (!Directory.Exists(Root))
+    {
+      return 0;
+    }
+
+    var name = NameOf(runId);
+    long bytes = 0;
+    // "run-7" and "run-7-critic-1", never "run-70".
+    foreach (var folder in Directory.EnumerateDirectories(Root, name + "*").Where(f => IsOf(name, Path.GetFileName(f))).Append(Path.Combine(Root, "replays", name)).ToList())
+    {
+      if (Directory.Exists(folder))
+      {
+        bytes += new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
+        DeleteIfExists(folder);
+      }
+    }
+
+    foreach (var file in Directory.EnumerateFiles(Root, name + "*.zip*").Where(f => IsOf(name, Path.GetFileName(f).Split(".zip")[0])).ToList())
+    {
+      bytes += new FileInfo(file).Length;
+      File.Delete(file);
+    }
+
+    return bytes;
+  }
+
+  private static bool IsOf(string name, string entry) =>
+    entry == name || (entry.StartsWith(name + "-critic-", StringComparison.Ordinal) && int.TryParse(entry[(name.Length + 8)..], out _));
+
   public string FolderOf(int runId) => Path.Combine(Root, $"run-{runId}");
 
   /// <summary>A run's bundle <c>run-&lt;id&gt;</c>, or that of a critic round <c>run-&lt;id&gt;-critic-&lt;round&gt;</c> (REQ-mj26 business rules).</summary>
