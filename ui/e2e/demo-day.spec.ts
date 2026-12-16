@@ -289,6 +289,11 @@ test('Evidence_WhenARunHasNotEnded_ShouldSayItIsWrittenWhenTheRunEnds', async ()
   await page.goto(`/implementation/${newest}`);
   await expect(page.locator('#evidence-none')).toHaveText('Written when the run ends.');
   await expect(page.locator('#evidence-download')).toHaveCount(0);
+  // REQ-006 AC13: a run that has not ended can be stopped, after one question; here it is kept.
+  await page.locator('#stop-run-button').click();
+  await expect(page.locator('#stop-heading')).toHaveText(`Stop run ${newest}?`);
+  await page.getByRole('button', { name: 'Keep it running' }).click();
+  await expect(page.locator('#stop-heading')).toBeHidden();
 });
 
 test('Implementation_WhenTheRunsHaveFinished_ShouldListThemNewestFirst', async () => {

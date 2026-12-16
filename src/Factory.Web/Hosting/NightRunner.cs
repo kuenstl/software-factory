@@ -284,13 +284,21 @@ public sealed partial class NightRunner(
     run.NotBefore is null || (localNow >= run.NotBefore && NightClock.IsInWindow(localNow, window, run.Night));
 
   // The progress is followed until the run's end is stored (REQ-006 AC11).
-  private async Task RunSafelyAsync(int runId, IExecutionProgress tracker, CancellationToken ct)
+  private async Task RunSafelyAsync(int runId, IExecutionProgress tracker, CancellationToken shutdown)
   {
+    // Registered before the first await, so a run saved as running can be stopped at once (REQ-006 AC13).
+    var source = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
+    var stop = new RunStop(source);
+    _stops[runId] = stop;
     try
     {
-      await RunAsync(runId, tracker, ct);
+      await RunAsync(runId, tracker, source.Token);
     }
-    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+    catch (OperationCanceledException) when (stop.By is { } user)
+    {
+      await EndStoppedAsync(runId, user);
+    }
+    catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
     {
       // The factory is shutting down: the run must not stay Running (REQ-004 business rule).
       await FinishIfRunningAsync(runId, RunStatus.Cancelled, new RunResult { Summary = Stopped, FailureCategory = FailureCategory.Infrastructure });
@@ -302,6 +310,8 @@ public sealed partial class NightRunner(
     }
     finally
     {
+      _stops.TryRemove(runId, out _);
+      source.Dispose();
       progress.End(runId);
     }
   }

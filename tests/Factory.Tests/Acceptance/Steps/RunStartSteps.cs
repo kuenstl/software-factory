@@ -151,6 +151,42 @@ public sealed class RunStartSteps(DemoContext demo)
       e => e.Action == action && e.Target == $"run {runs[^1].Id}" && e.Actor == User && e.Details.Contains($"run {runs[0].Id} again", StringComparison.Ordinal));
   }
 
+  [When("I stop the plan's run")]
+  public async Task WhenIStopThePlansRun() => await Services.GetRequiredService<NightRunner>().StopAsync((await RunsAsync())[0].Id, User);
+
+  [Then("the plan's run is stopped with the summary {string}")]
+  public async Task ThenThePlansRunIsStopped(string summary)
+  {
+    await using var db = await Contexts.CreateDbContextAsync();
+    var run = await db.Runs.Include(r => r.Result).OrderBy(r => r.Id).FirstAsync();
+    Assert.Equal((RunStatus.Cancelled, summary, null), (run.Status, run.Result!.Summary, run.Result.FailureCategory));
+  }
+
+  [Then("the stopped run's report counts as read")]
+  public async Task ThenTheStoppedRunsReportCountsAsRead()
+  {
+    var run = (await RunsAsync())[0];
+    Assert.Equal((User, false), (run.ReportReadBy, Attention.ReportUnread(run)));
+  }
+
+  [Then("the audit log records {string} for the stopped run")]
+  public async Task ThenTheAuditLogRecordsForTheStoppedRun(string action)
+  {
+    var id = (await RunsAsync())[0].Id;
+    Assert.Contains(await Services.GetRequiredService<IAuditLog>().ListAsync(100), e => e.Action == action && e.Target == $"run {id}" && e.Actor == User);
+  }
+
+  [Then("the night starts no run")]
+  public async Task ThenTheNightStartsNoRun() => Assert.Empty(await Services.GetRequiredService<NightRunner>().TickAsync());
+
+  [Then("stopping the plan's run is refused because {string}")]
+  public async Task ThenStoppingIsRefused(string reason)
+  {
+    var id = (await RunsAsync())[0].Id;
+    var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => Services.GetRequiredService<NightRunner>().StopAsync(id, User));
+    Assert.Contains(reason, refusal.Message, StringComparison.Ordinal);
+  }
+
   [Then("running it again is refused because {string}")]
   public void ThenRunningItAgainIsRefused(string problem) => ThenTheStartIsRefused(problem);
 

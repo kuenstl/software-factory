@@ -61,6 +61,26 @@
     again = false;
   }
 
+  // A planned or running run stops with one button, after one question (REQ-006 AC13).
+  let confirmStop = $state<HTMLDialogElement>();
+  let stopping = $state(false);
+  let stopProblem = $state('');
+
+  async function stopRun() {
+    stopping = true;
+    stopProblem = '';
+    const refused = await attempt(() => send('POST', `/runs/${run.id}/stop`));
+    if (refused !== null) {
+      stopProblem = refused;
+    } else {
+      confirmStop?.close();
+    }
+
+    // Also after a refusal: the run may have ended meanwhile, and the page should say so.
+    await invalidateAll();
+    stopping = false;
+  }
+
   const canRunAgain = $derived(run.status === 'Failed' || run.status === 'Cancelled');
 
   // A read report no longer waits on the overview (REQ-016 AC7); the navigation's counts follow.
@@ -101,6 +121,31 @@
   {/if}
 </header>
 
+{#snippet stopAction()}
+  <div class="actions" id="stop-run">
+    <button class="button destructive" type="button" id="stop-run-button" onclick={() => confirmStop?.showModal()}>Stop run</button>
+    <span class="hint">{run.status === 'Planned' ? 'The run will not start.' : 'The agent is cancelled where it is.'} It can be run again afterwards.</span>
+  </div>
+{/snippet}
+
+{#if !detail.ended}
+  <dialog class="confirm" bind:this={confirmStop} aria-labelledby="stop-heading" aria-describedby="stop-text">
+    <h2 id="stop-heading">Stop run {run.id}?</h2>
+    <p id="stop-text">
+      {run.status === 'Planned'
+        ? `The run of ${run.ticketKey} will not start.`
+        : `The run of ${run.ticketKey} is cancelled where it is. What it has done so far is lost; a branch it already pushed stays.`}
+    </p>
+    {#if stopProblem}
+      <p class="field-problem" id="stop-problem" role="alert">{stopProblem}</p>
+    {/if}
+    <div class="actions">
+      <button class="button destructive" type="button" id="confirm-stop" disabled={stopping} onclick={stopRun}>{stopping ? 'Stopping…' : 'Stop run'}</button>
+      <button class="button quiet" type="button" onclick={() => confirmStop?.close()}>Keep it running</button>
+    </div>
+  </dialog>
+{/if}
+
 {#if !detail.ended && progress}
   <section class="panel writing" id="progress" aria-labelledby="progress-heading" aria-busy="true">
     <div class="writing-head">
@@ -115,6 +160,7 @@
       <p class="hint" id="progress-tokens">{thousands(progress.tokens)}{row.tokenBudget !== null ? ` of ${thousands(row.tokenBudget)}` : ''} tokens so far</p>
     {/if}
     <p class="hint">This page follows the run; once it ends, it shows what the run did and why it stopped.</p>
+    {@render stopAction()}
   </section>
 
   <section aria-labelledby="live-trajectory-heading">
@@ -138,6 +184,7 @@
           : 'The run has not started: it is waiting for a free slot. This page follows it once it starts.'
         : "The run is running, but this factory has no progress of it: the backend restarted while it ran. This page shows what it did once it ends."}</span>
   </p>
+  {@render stopAction()}
 {:else}
   <section aria-labelledby="outcome-heading">
     <h2 id="outcome-heading">How it stopped</h2>

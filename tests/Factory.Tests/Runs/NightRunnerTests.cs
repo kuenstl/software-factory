@@ -242,6 +242,61 @@ public sealed class NightRunnerTests
   }
 
   /// <summary>The audit log, which cancels the factory's shutdown token right after the run's end is recorded.</summary>
+  [Fact]
+  public async Task StopAsync_WhenTheRunIsRunning_ShouldCancelItAndEndItStoppedByThePerson()
+  {
+    var started = new TaskCompletionSource();
+    using var demo = new DemoHarness(new DemoApp
+    {
+      ExtraServices = s => s.AddSingleton<IExecutor>(new ScriptedExecutor(async ct =>
+      {
+        started.SetResult();
+        await Task.Delay(Timeout.Infinite, ct);
+        throw new InvalidOperationException("not reached");
+      })),
+    });
+    await demo.ApproveAsync("ACME-101");
+    await demo.PlanNowAsync("ACME-101", ["v2"], ScriptedExecutor.ExecutorName);
+    var runner = demo.Service<NightRunner>();
+    var tick = runner.TickAsync();
+    await started.Task;
+    var contexts = demo.Service<IDbContextFactory<FactoryDbContext>>();
+    int id;
+    await using (var db = await contexts.CreateDbContextAsync())
+    {
+      id = (await db.Runs.SingleAsync(r => r.Status == RunStatus.Running)).Id;
+    }
+
+    await runner.StopAsync(id, "anna");
+    await tick;
+
+    await using var check = await contexts.CreateDbContextAsync();
+    var run = await check.Runs.Include(r => r.Result).SingleAsync();
+    Assert.Equal((RunStatus.Cancelled, NightRunner.StoppedBy("anna"), null, "anna"), (run.Status, run.Result!.Summary, run.Result.FailureCategory, run.ReportReadBy));
+    Assert.Contains(await demo.Service<IAuditLog>().ListAsync(100), e => e.Action == "run.stop" && e.Actor == "anna" && e.Target == $"run {id}");
+    Assert.Null(demo.Service<RunProgress>().Of(id));
+  }
+
+  [Fact]
+  public async Task StopAsync_WhenTheRunIsRunningInAnotherProcess_ShouldStoreItsEnd()
+  {
+    using var app = new DemoApp();
+    var contexts = app.Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>();
+    int id;
+    await using (var db = await contexts.CreateDbContextAsync())
+    {
+      var left = db.Runs.Add(new Run { TicketKey = "ACME-101", RunType = "implement-ticket", PromptVersion = "v2", Executor = "fake", Status = RunStatus.Running, Night = new DateOnly(2026, 11, 19) }).Entity;
+      await db.SaveChangesAsync();
+      id = left.Id;
+    }
+
+    await app.Services.GetRequiredService<NightRunner>().StopAsync(id, "anna");
+
+    await using var check = await contexts.CreateDbContextAsync();
+    var run = await check.Runs.Include(r => r.Result).SingleAsync();
+    Assert.Equal((RunStatus.Cancelled, NightRunner.StoppedBy("anna"), "anna"), (run.Status, run.Result!.Summary, run.ReportReadBy));
+  }
+
   private sealed class ShutdownAfterFinish(IAuditLog inner, CancellationTokenSource shutdown) : IAuditLog
   {
     public async Task RecordAsync(string actor, string action, string target, string details, CancellationToken ct = default)
