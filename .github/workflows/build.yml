@@ -347,12 +347,24 @@ jobs:
           mapfile -t files < <(find installers -type f ! -name '*.sig')
           printf '%s\n' "${files[@]}"
           [ "${#files[@]}" -gt 0 ] || { echo "No installers to release"; exit 1; }
+          # The release stays a draft, which installed apps do not see, until every asset is up,
+          # latest.json included (ADR-f6rb). A draft a failed run left behind is replaced; a
+          # published release is never touched.
+          if state="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [ "$state" != true ]; then
+              echo "The release $TAG is published already"; exit 1
+            fi
+            echo "Replacing the draft release $TAG a failed run left"
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+          fi
           gh release create "$TAG" "${files[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             "${where[@]}" \
+            --draft \
             --title "Software Factory ${TAG#v}" \
             --generate-notes
-          # The update window shows the release's own notes.
+          # The update window shows the release's own notes; a draft is read by its tag too.
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
           node desktop/scripts/update-manifest.mjs installers "$TAG" "$GITHUB_REPOSITORY" notes.md > latest.json
           gh release upload "$TAG" latest.json --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
