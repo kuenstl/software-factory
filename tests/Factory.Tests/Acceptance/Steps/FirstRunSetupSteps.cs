@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Factory.Tests.Support;
@@ -21,6 +23,9 @@ public sealed class FirstRunSetupSteps : IDisposable
   private SetupReport? _report;
   private (int Exit, string Output, string Error) _save;
   private int _agentToolsStarted;
+  private readonly ConcurrentDictionary<string, StrongBox<int>> _asking = new();
+  private readonly ConcurrentDictionary<string, ManualResetEventSlim> _secondQuestion = new();
+  private bool _askedTwiceAtOnce;
   private WebApplicationFactory<Program>? _app;
   private RepositoryLookupResult? _lookup;
   private string? _gitFinds;
@@ -119,13 +124,32 @@ public sealed class FirstRunSetupSteps : IDisposable
   [Given("the Claude CLI is installed but not signed in")]
   public void GivenTheClaudeCliIsNotSignedIn() => _machine.Detection = FakeAgents(claudeSignedIn: false);
 
+  // Each question waits a moment for a second one to the same tool: asked side by side, the second
+  // would come within that moment (REQ-017 AC5.3: the Claude CLI's starts may each write ~/.claude.json).
   private AgentDetection FakeAgents(bool claudeSignedIn) => new(
     command => "/tools/" + command,
-    (_, args) =>
+    (tool, args) =>
     {
       Interlocked.Increment(ref _agentToolsStarted);
+      var asking = _asking.GetOrAdd(tool, _ => new StrongBox<int>());
+      var second = _secondQuestion.GetOrAdd(tool, _ => new ManualResetEventSlim());
+      if (Interlocked.Increment(ref asking.Value) > 1)
+      {
+        _askedTwiceAtOnce = true;
+        second.Set();
+      }
+
+      second.Wait(TimeSpan.FromMilliseconds(200));
+      Interlocked.Decrement(ref asking.Value);
       return args is ["auth", "status"] ? $$"""{ "loggedIn": {{claudeSignedIn.ToString().ToLowerInvariant()}} }""" : "1.2.3\nmore";
     });
+
+  [Then("no agent tool was asked two questions at once")]
+  public void ThenNoAgentToolWasAskedTwoQuestionsAtOnce()
+  {
+    Assert.True(_agentToolsStarted > 0, "no agent tool was asked");
+    Assert.False(_askedTwiceAtOnce, "an agent tool was asked two questions at once");
+  }
 
   [When("the setup is checked without the agents")]
   public async Task WhenTheSetupIsCheckedWithoutTheAgents() => _report = await _machine.CheckAsync(SetupCommand.WithoutAgents);
@@ -299,5 +323,9 @@ public sealed class FirstRunSetupSteps : IDisposable
     _app?.Dispose();
     _machine.Dispose();
     _state.Dispose();
+    foreach (var question in _secondQuestion.Values)
+    {
+      question.Dispose();
+    }
   }
 }

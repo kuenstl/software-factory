@@ -50,4 +50,5 @@ installers, kept as artifacts (ADR-0038). A tag `vMAJOR.MINOR.PATCH` builds ever
 that version and publishes the installers as the tag's GitHub release (ADR-w4gg); so does a manual run on `main` with the version as its input,
 which creates the tag (ADR-jk8h). A release's installers are signed for the updater, and the
 release carries `latest.json`, from which installed desktop apps update themselves when the user
-agrees (ADR-42kt).
+agrees (ADR-42kt). The release stays a draft until `latest.json` is up too, and an update waits
+for the backend's process to end before it installs (ADR-f6rb).

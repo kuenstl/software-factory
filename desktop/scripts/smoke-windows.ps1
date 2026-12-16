@@ -1,7 +1,8 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-  Installs the Windows installer silently, runs what it installed and uninstalls it (REQ-017 AC1, AC3).
+  Installs the Windows installer silently, runs what it installed, installs it again over the
+  running app and uninstalls it (REQ-017 AC1, AC3).
 
 .DESCRIPTION
   The CI job `desktop` runs this on Windows after `npx tauri build`, so the installer is not only
@@ -15,7 +16,11 @@
      POST /api/backend/stop.
   4. The installed app starts, its first-run wizard finishes with "Demo" and its window then shows
      the UI (window-check.ps1, through UI Automation).
-  5. The uninstaller removes the folder and the registration.
+  5. The same installer, run again while the app and its backend run, closes both, replaces the
+     files (a file the backend no longer ships does not stay behind, nor does backend.old), and
+     the app starts again with its backend.
+  6. The uninstaller, with /DELETEAPPDATA, removes the folder, the registration and the factory's
+     own folder under %LOCALAPPDATA%.
 
 .EXAMPLE
   pwsh desktop/scripts/smoke-windows.ps1 -Installer 'desktop/src-tauri/target/release/bundle/nsis/Software Factory_0.1.0_x64-setup.exe'
@@ -192,12 +197,70 @@ try {
 }
 Done
 
-Step '5. The uninstaller removes it'
+# Whether the backend the app started answers: backend.json in the app's state folder and /healthz.
+function Test-AppBackend {
+  $file = Join-Path $appState 'backend.json'
+  if (-not (Test-Path $file)) { return $false }
+  try {
+    $running = Get-Content $file -Raw | ConvertFrom-Json
+    (Invoke-WebRequest "$($running.url.TrimEnd('/'))/healthz" -TimeoutSec 2).Content -eq 'ok'
+  } catch { $false }
+}
+
+# Ends the app and the backend it started, if they still run.
+function Stop-App($Desktop) {
+  $file = Join-Path $appState 'backend.json'
+  if (Test-Path $file) {
+    $running = Get-Content $file -Raw | ConvertFrom-Json
+    Stop-Process -Id $running.processId -Force -ErrorAction SilentlyContinue
+  }
+  if ($Desktop -and -not $Desktop.HasExited) { Stop-Process -Id $Desktop.Id -Force }
+}
+
+Step '5. The installer, run again while the app runs, replaces it and the app starts again'
+# The wizard is done, so the app opens the factory at once and starts its backend.
+Remove-Item (Join-Path $appState 'backend.json') -ErrorAction SilentlyContinue
+$stale = Join-Path $resources 'stale-from-an-earlier-version.txt'
+Set-Content -Path $stale -Value 'The installer must not leave this behind.'
+$desktop = Start-Process -FilePath $app -PassThru
+try {
+  Wait-Until { $desktop.HasExited -or (Test-AppBackend) } 'the app to start its backend'
+  if ($desktop.HasExited) { throw "The app exited with $($desktop.ExitCode) before its backend answered." }
+  $backendId = (Get-Content (Join-Path $appState 'backend.json') -Raw | ConvertFrom-Json).processId
+  Write-Host "The app and its backend ($backendId) run; installing again."
+
+  $setup = Start-Process -FilePath $Installer -ArgumentList '/S' -Wait -PassThru
+  if ($setup.ExitCode -ne 0) { throw "The installer, run over the running app, exited with $($setup.ExitCode)." }
+  Wait-Until { $desktop.HasExited } 'the installer to close the app'
+  Wait-Until { -not (Get-Process -Id $backendId -ErrorAction SilentlyContinue) } 'the installer to close the backend'
+  foreach ($path in @($app, $sidecar, (Join-Path $resources 'appsettings.json'), (Join-Path $resources 'wwwroot\ui\index.html'))) {
+    if (-not (Test-Path $path)) { throw "The install over the earlier one lacks $path." }
+  }
+  if (Test-Path $stale) { throw "A file of the earlier backend stayed behind: $stale" }
+  if (Test-Path (Join-Path $install 'backend.old')) { throw 'The earlier backend stayed behind in backend.old.' }
+
+  Remove-Item (Join-Path $appState 'backend.json') -ErrorAction SilentlyContinue
+  $desktop = Start-Process -FilePath $app -PassThru
+  Wait-Until { $desktop.HasExited -or (Test-AppBackend) } 'the app to start its backend after the install'
+  if ($desktop.HasExited) { throw "The app exited with $($desktop.ExitCode) after the install over it." }
+  Write-Host 'The app starts again, with its backend, after the install over it.'
+} catch {
+  Write-Host '--- app backend log ---'
+  Get-Content (Join-Path $appState 'backend.log') -ErrorAction SilentlyContinue | Select-Object -Last 100 | Write-Host
+  throw
+} finally {
+  Stop-App $desktop
+  Wait-Until { $desktop.HasExited } 'the app to end'
+}
+Done
+
+Step '6. The uninstaller removes it, and with /DELETEAPPDATA the factory's data'
 # NSIS's uninstaller copies itself to %TEMP% and returns at once, so wait for its work.
-Start-Process -FilePath (Join-Path $install 'uninstall.exe') -ArgumentList '/S' -Wait
+Start-Process -FilePath (Join-Path $install 'uninstall.exe') -ArgumentList '/S', '/DELETEAPPDATA' -Wait
 Wait-Until { -not (Test-Path "HKCU:\$UninstallKey") } 'the uninstaller to remove the registration'
 Wait-Until { -not (Test-Path $app) -and -not (Test-Path $sidecar) } 'the uninstaller to remove the app'
+Wait-Until { -not (Test-Path $appState) } "the uninstaller to remove $appState"
 Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 Done
 
-Write-Host 'The Windows installer installs, runs and uninstalls without admin rights.'
+Write-Host 'The Windows installer installs, runs, installs over itself and uninstalls without admin rights.'

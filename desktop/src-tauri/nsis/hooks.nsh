@@ -127,15 +127,58 @@ FunctionEnd
 ; The backend runs on, detached from the app (ADR-0038), and holds its files open. Before they are
 ; replaced or removed, the app and then the backend are closed: with a question when someone runs
 ; the installer, without one in an update from the app (passive), which stopped the backend
-; already. Only then are the backend's files of an earlier version removed, so that none it no
-; longer ships stays behind. Settings and data live elsewhere (%LOCALAPPDATA%\SoftwareFactory).
+; already. Only then is the backend's folder of an earlier version moved aside to backend.old, so
+; that no file it no longer ships stays behind, and removed once every new file is written
+; (ADR-f6rb). An install that fails half-way puts the earlier folder back, so the app is not left
+; without a backend; one that is cancelled before the move leaves it alone. Settings and data live
+; elsewhere (%LOCALAPPDATA%\SoftwareFactory).
+Var FactoryBackendMoved
+
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   !insertmacro CheckIfAppIsRunning "$INSTDIR\factory-backend.exe" "The ${PRODUCTNAME} backend"
-  RMDir /r "$INSTDIR\backend"
+  ; Left by an install that stopped before it was done.
+  RMDir /r "$INSTDIR\backend.old"
+  ${If} ${FileExists} "$INSTDIR\backend\*.*"
+    ClearErrors
+    Rename "$INSTDIR\backend" "$INSTDIR\backend.old"
+    ${If} ${Errors}
+      ; A file the move could not take along: empty the folder instead, as before.
+      RMDir /r "$INSTDIR\backend"
+    ${Else}
+      StrCpy $FactoryBackendMoved 1
+    ${EndIf}
+  ${EndIf}
 !macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  RMDir /r "$INSTDIR\backend.old"
+  StrCpy $FactoryBackendMoved 0
+!macroend
+
+; Called when an install stops after an error (a file it could not write, and the person chose
+; "Abort"): the earlier backend comes back instead of the half-written one.
+Function .onInstFailed
+  ${If} $FactoryBackendMoved = 1
+    RMDir /r "$INSTDIR\backend"
+    Rename "$INSTDIR\backend.old" "$INSTDIR\backend"
+  ${EndIf}
+FunctionEnd
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   !insertmacro CheckIfAppIsRunning "$INSTDIR\factory-backend.exe" "The ${PRODUCTNAME} backend"
+  RMDir /r "$INSTDIR\backend.old"
+!macroend
+
+; "Delete the application data" (the uninstaller's check box, or /DELETEAPPDATA) also removes the
+; factory's own folder, which Tauri's template does not know: the database, the stored tokens and
+; their key ring, backend.json with the token of the last start, settings.json and backend.log
+; (StateDirectory.cs, paths.rs). Never in an update, which keeps them.
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $DeleteAppDataCheckboxState = 1
+  ${AndIf} $UpdateMode <> 1
+    SetShellVarContext current
+    RMDir /r "$LOCALAPPDATA\SoftwareFactory"
+  ${EndIf}
 !macroend

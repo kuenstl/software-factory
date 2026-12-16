@@ -96,19 +96,119 @@ pub fn stop(info: &BackendInfo) -> bool {
     http::request(&info.url, "POST", "/api/backend/stop", &headers, HEALTH_TIMEOUT) == Some(202)
 }
 
-/// Stops the running backend, if any, and waits until it no longer answers, so the next start
-/// reads the new settings (the first-run wizard, REQ-017 AC5). False when it still answers.
+/// How long a backend that was killed may take to go.
+pub const KILL_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The backend executable's name, as the system lists its process.
+const PROCESS_NAME: &str = "factory-backend";
+
+/// Stops the running backend, if any, and waits until it no longer answers and its process has
+/// ended, so the next start reads the new settings (the first-run wizard, REQ-017 AC5) and an update
+/// can replace its files (AC13). A backend stops answering at once but may take a while longer to
+/// end (its hosted services finish, and it still holds its executable and `backend.lock`); one
+/// still there after `timeout` is killed. False when it is still there after that. Blocks: call it
+/// off the async runtime.
 pub fn stop_and_wait(state: &Path, timeout: Duration) -> bool {
     let Some(info) = running(state) else { return true };
     stop(&info);
+    let pid = info.process_id;
+    let gone = || running(state).is_none() && !process_runs(pid);
+    if wait_until(gone, timeout) {
+        return true;
+    }
+    kill(pid);
+    wait_until(gone, KILL_TIMEOUT)
+}
+
+fn wait_until(done: impl Fn() -> bool, timeout: Duration) -> bool {
     let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
-        if running(state).is_none() {
+    loop {
+        if done() {
             return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
         }
         std::thread::sleep(Duration::from_millis(250));
     }
-    false
+}
+
+/// Whether the backend's process `pid` still runs: a process of that number with the backend's
+/// name, so a number the system gave to another process since is not taken for it. False when the
+/// system cannot be asked.
+pub fn process_runs(pid: u32) -> bool {
+    process_listed(pid, PROCESS_NAME)
+}
+
+#[cfg(windows)]
+fn process_listed(pid: u32, name: &str) -> bool {
+    let mut command = Command::new("tasklist");
+    command.args([
+        "/FI",
+        &format!("PID eq {pid}"),
+        "/FI",
+        &format!("IMAGENAME eq {name}.exe"),
+        "/NH",
+        "/FO",
+        "CSV",
+    ]);
+    hide_console(&mut command);
+    command
+        .output()
+        .is_ok_and(|out| tasklist_lists(&String::from_utf8_lossy(&out.stdout), pid))
+}
+
+#[cfg(not(windows))]
+fn process_listed(pid: u32, name: &str) -> bool {
+    Command::new("ps")
+        .args(["-o", "stat=", "-o", "comm=", "-p", &pid.to_string()])
+        .stderr(Stdio::null())
+        .output()
+        .is_ok_and(|out| ps_lists(&String::from_utf8_lossy(&out.stdout), name))
+}
+
+/// Whether `tasklist /FO CSV /NH` names the process `pid` (`"factory-backend.exe","4242",…`); with no
+/// match it prints a note instead, in the system's language.
+pub fn tasklist_lists(output: &str, pid: u32) -> bool {
+    let quoted = format!("\"{pid}\"");
+    output.lines().any(|line| line.split(',').nth(1) == Some(quoted.as_str()))
+}
+
+/// Whether `ps -o stat= -o comm=` names a running process of that name: not a zombie (`Z`), which
+/// has ended and only waits to be reaped. `comm` is the name (Linux, at most 15 characters) or the
+/// path (macOS).
+pub fn ps_lists(output: &str, name: &str) -> bool {
+    output.lines().any(|line| {
+        let Some((stat, command)) = line.trim().split_once(char::is_whitespace) else {
+            return false;
+        };
+        !stat.starts_with('Z') && Path::new(command.trim()).file_name().is_some_and(|n| n == name)
+    })
+}
+
+/// Ends the process `pid` at once, as a last resort for a backend that does not stop.
+fn kill(pid: u32) {
+    #[cfg(windows)]
+    let mut command = {
+        let mut command = Command::new("taskkill");
+        command.args(["/PID", &pid.to_string(), "/T", "/F"]);
+        hide_console(&mut command);
+        command
+    };
+    #[cfg(not(windows))]
+    let mut command = {
+        let mut command = Command::new("kill");
+        command.args(["-KILL", &pid.to_string()]);
+        command
+    };
+    let _ = command.stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
+#[cfg(windows)]
+fn hide_console(command: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    command.creation_flags(CREATE_NO_WINDOW);
 }
 
 fn start_detached(layout: &Layout) -> Result<(), String> {
@@ -268,5 +368,48 @@ mod tests {
 
         assert_eq!(fs::read_to_string(to.join("refinement").join("steps.md")).unwrap(), "new");
         assert_eq!(fs::read_to_string(to.join("refinement").join("system.md")).unwrap(), "edited");
+    }
+
+    #[test]
+    fn tasklist_lists_when_the_process_is_listed_should_be_true() {
+        let output = "\"factory-backend.exe\",\"4242\",\"Console\",\"1\",\"120.000 K\"\r\n";
+        assert!(tasklist_lists(output, 4242));
+        assert!(!tasklist_lists(output, 424));
+        assert!(!tasklist_lists(
+            "INFO: No tasks are running which match the specified criteria.\r\n",
+            4242
+        ));
+    }
+
+    #[test]
+    fn ps_lists_should_match_the_name_and_skip_an_ended_process() {
+        assert!(ps_lists("Ssl  factory-backend\n", "factory-backend"));
+        assert!(ps_lists(
+            "S    /Applications/Software Factory.app/Contents/MacOS/factory-backend\n",
+            "factory-backend"
+        ));
+        assert!(!ps_lists("Z    factory-backend\n", "factory-backend"));
+        assert!(!ps_lists("S    bash\n", "factory-backend"));
+        assert!(!ps_lists("", "factory-backend"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn process_listed_should_follow_a_process_until_it_ends() {
+        let mut child = Command::new("sleep").arg("30").spawn().unwrap();
+        let pid = child.id();
+
+        assert!(process_listed(pid, "sleep"));
+        assert!(!process_listed(pid, "factory-backend"));
+        kill(pid);
+        child.wait().unwrap();
+        assert!(!process_listed(pid, "sleep"));
+    }
+
+    #[test]
+    fn stop_and_wait_when_no_backend_answers_should_be_true_at_once() {
+        let state = tempfile::tempdir().unwrap();
+
+        assert!(stop_and_wait(state.path(), Duration::from_secs(5)));
     }
 }

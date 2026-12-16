@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 use settings::DesktopSettings;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::menu::{IsMenuItem, Menu, MenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::webview::NewWindowResponse;
@@ -375,7 +375,7 @@ async fn finish_setup(app: AppHandle, window: tauri::WebviewWindow, mode: String
     if mode != "Demo" && mode != "Production" {
         return Err(format!("'{mode}' is not a mode."));
     }
-    if !backend::stop_and_wait(&layout.state, START_TIMEOUT) {
+    if !stop_backend(&layout).await {
         return Err(
             "The running backend did not stop, so nothing was changed. Choose \"Stop backend\" in the tray, then try again.".into(),
         );
@@ -575,11 +575,11 @@ async fn close_update(window: tauri::WebviewWindow) -> Result<(), String> {
     window.destroy().map_err(|e| e.to_string())
 }
 
-/// "Update and restart" (AC13): stops a local backend first, so its files can be replaced and the new
-/// version's backend starts; then downloads the update, checks its signature, installs it and
-/// restarts the app. On Windows the installer takes over and starts the app again itself. When the
-/// backend does not stop, nothing is downloaded; when the download or the install fails, the
-/// backend starts again.
+/// "Update and restart" (AC13): stops a local backend first and waits for its process to end, so its
+/// files can be replaced and the new version's backend starts; then downloads the update, checks its
+/// signature, installs it and restarts the app. On Windows the installer takes over and starts the
+/// app again itself. When the backend does not stop, nothing is downloaded; when the download or the
+/// install fails, the backend starts again, and the window says so when it does not.
 #[tauri::command]
 async fn install_update(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
     if window.label() != UPDATE_WINDOW {
@@ -593,18 +593,22 @@ async fn install_update(app: AppHandle, window: tauri::WebviewWindow) -> Result<
         _ => None,
     };
     if let Some(layout) = &local {
-        if !backend::stop_and_wait(&layout.state, START_TIMEOUT) {
+        if !stop_backend(layout).await {
             return Err("The backend did not stop, so nothing was installed. Choose \"Stop backend\" in the tray, then try again.".into());
         }
     }
     let progress = window.clone();
     let installing = window.clone();
     let mut downloaded: u64 = 0;
+    let mut throttle = update::ProgressThrottle::default();
     let installed = found
         .download_and_install(
             move |chunk, total| {
                 downloaded += chunk as u64;
-                let _ = progress.eval(update::progress_script(update::percent(downloaded, total), false));
+                let percent = update::percent(downloaded, total);
+                if throttle.tells(percent, Instant::now()) {
+                    let _ = progress.eval(update::progress_script(percent, false));
+                }
             },
             move || {
                 let _ = installing.eval(update::progress_script(None, true));
@@ -612,14 +616,28 @@ async fn install_update(app: AppHandle, window: tauri::WebviewWindow) -> Result<
         )
         .await;
     if let Err(e) = installed {
+        let problem = format!("The update could not be installed: {e}");
         if let Some(layout) = local {
-            std::thread::spawn(move || {
-                let _ = backend::ensure_running(&layout, START_TIMEOUT);
-            });
+            let started = tauri::async_runtime::spawn_blocking(move || backend::ensure_running(&layout, START_TIMEOUT))
+                .await
+                .map_err(|e| e.to_string())
+                .and_then(|started| started);
+            if let Err(start) = started {
+                return Err(format!("{problem} The backend did not start again: {start}"));
+            }
         }
-        return Err(format!("The update could not be installed: {e}"));
+        return Err(problem);
     }
     app.restart();
+}
+
+/// Stops a local backend and waits for its process to end (`backend::stop_and_wait`), off the async
+/// runtime, which the wait would otherwise block.
+async fn stop_backend(layout: &Layout) -> bool {
+    let state = layout.state.clone();
+    tauri::async_runtime::spawn_blocking(move || backend::stop_and_wait(&state, START_TIMEOUT))
+        .await
+        .unwrap_or(false)
 }
 
 /// "Quit" from the window or the tray (AC9): stops a local backend, then exits the app. With a team

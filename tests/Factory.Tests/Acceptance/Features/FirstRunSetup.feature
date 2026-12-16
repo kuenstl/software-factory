@@ -191,6 +191,13 @@ Feature: First-run setup
     And the check asks for the tokens "github-token"
     And real mode is ready
 
+  Scenario: The agent tools are asked side by side, each one question at a time
+    Given a desktop backend's data folder where nothing is set up
+    And the Copilot CLI and a signed-in Claude CLI are installed
+    When the setup is checked
+    Then the check lists the agents "copilot-sdk, claude" as installed
+    And no agent tool was asked two questions at once
+
   Scenario: A Claude CLI that is not signed in keeps real mode from starting
     Given a desktop backend's data folder where nothing is set up
     And the Claude CLI is installed but not signed in
