@@ -1,6 +1,6 @@
 # ADR-zw5m: The planning agent's tools come from planning-tools.yaml
 
-- **Status:** Accepted
+- **Status:** Accepted; a bare `shell` in `allowedTools` withdrawn by ADR-34y8
 - **Date:** 2026-12-15
 - **Requirements:** REQ-010, REQ-034, QUAL-001, QUAL-004
 

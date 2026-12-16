@@ -11,7 +11,7 @@ edits). The health page shows the validation result.
 | `budgets.yaml` | Night window, max runs per night, max parallel runs, whether runs that share planned files wait (`waitForSharedFiles`, REQ-bzw6), default budget per run: `maxAiCredits` (GitHub AI Credits, 1 AIC = USD 0.01, ADR-2ksp), optional `maxTokens` (the only spend limit of Claude runs), `timeoutMinutes`, `maxToolCalls` and `repeatsWithoutChange` (REQ-9p94) |
 | `risk-zones.yaml` | Path globs → review tier (`high`, `medium`, `low`) |
 | `sub-issues.yaml` | Optional. The sub-issues a plan's approval writes to the tracker (REQ-034 AC16, ADR-d6mj): `from: plan-tasks` (default), `rules` or `none`, and `minTasks` (default 2), the fewest tasks a plan needs to get them |
-| `planning-tools.yaml` | Optional. The tools of the planning agent (REQ-034 AC17, ADR-zw5m): `allowedTools` (`read`, `shell`, `shell(<command>)`; default `read`, never `write`) and `deniedTools`. E.g. `allowedTools: [read, "shell(dotnet build)"]` lets it build the code while it researches |
+| `planning-tools.yaml` | Optional. The tools of the planning agent (REQ-034 AC17, ADR-zw5m): `allowedTools` (`read`, `shell(<command>)`; default `read`, never `write` or a bare `shell`, ADR-34y8) and `deniedTools`. E.g. `allowedTools: [read, "shell(dotnet build)"]` lets it build the code while it researches |
 | `prompts/<run type>/vN.md` | Versioned run prompt templates |
 | `skills/` | Skill files copied into a run's bundle |
 | `refinement/` | Refinement agent instructions and the spec template (milestone 5) |

@@ -445,8 +445,10 @@ public sealed class FactoryConfigLoaderTests : IDisposable
   [InlineData("sub-issues.yaml", "from: plan-tasks", "from: tasks", "from: \"tasks\" must be plan-tasks, rules or none")]
   [InlineData("sub-issues.yaml", "minTasks: 2", "minTasks: 0", "minTasks must be positive, not 0")]
   [InlineData("planning-tools.yaml", "allowedTools: [read]", "allowedTools: [read, write]", "allowedTools: the planning agent never writes; remove \"write\"")]
-  [InlineData("planning-tools.yaml", "allowedTools: [read]", "allowedTools: [read, url]", "allowedTools: \"url\" must be read, shell or shell(<command>)")]
-  [InlineData("planning-tools.yaml", "allowedTools: [read]", "allowedTools: [read, \"shell()\"]", "allowedTools: \"shell()\" must be read, shell or shell(<command>)")]
+  [InlineData("planning-tools.yaml", "allowedTools: [read]", "allowedTools: [read, url]", "allowedTools: \"url\" must be read or shell(<command>)")]
+  [InlineData("planning-tools.yaml", "allowedTools: [read]", "allowedTools: [read, \"shell()\"]", "allowedTools: \"shell()\" must be read or shell(<command>)")]
+  [InlineData("planning-tools.yaml", "allowedTools: [read]", "allowedTools: [read, shell]", "allowedTools: the planning agent runs in the orchestrator's source mirror, so it may not run every command; name each one as shell(<command>), e.g. \"shell(dotnet build)\"")]
+  [InlineData("planning-tools.yaml", "allowedTools: [read]", "allowedTools: [read, \" shell \"]", "allowedTools: the planning agent runs in the orchestrator's source mirror, so it may not run every command; name each one as shell(<command>), e.g. \"shell(dotnet build)\"")]
   [InlineData("planning-tools.yaml", "deniedTools: []", "deniedTools: [network]", "deniedTools: \"network\" must be read, write, url, shell or shell(<command>)")]
   public async Task LoadAsync_WhenAValueIsMissingOrWrong_ShouldReportIt(string file, string oldText, string newText, string message)
   {

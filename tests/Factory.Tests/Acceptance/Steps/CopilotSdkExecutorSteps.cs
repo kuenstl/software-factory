@@ -384,8 +384,47 @@ public sealed class CopilotSdkExecutorSteps : IAsyncDisposable
   [Given("a Copilot session that is about to run the tool {string}")]
   public void GivenASessionAboutToRunATool(string tool) => _hookInput = new Microsoft.Copilot.PreToolUseHookInput { ToolName = tool };
 
+  private IReadOnlySet<ToolKind>? _sessionKinds;
+
+  [Given("a Copilot session that may only read and is about to run the tool {string}")]
+  public void GivenAReadOnlySessionAboutToRunATool(string tool)
+  {
+    _sessionKinds = new HashSet<ToolKind> { ToolKind.Read };
+    GivenASessionAboutToRunATool(tool);
+  }
+
+  [Given("a Copilot session that may only read")]
+  public void GivenAReadOnlySession() => _sessionKinds = new HashSet<ToolKind> { ToolKind.Read };
+
   [When("the session's pre-tool hook runs")]
-  public void WhenThePreToolHookRuns() => _hookOutput = CopilotSdkRuntime.PreToolUse(_hookInput!, _hookHost);
+  public void WhenThePreToolHookRuns() => _hookOutput = CopilotSdkRuntime.PreToolUse(_hookInput!, _hookHost, _sessionKinds);
+
+  [Then("the hook denies the tool")]
+  public void ThenTheHookDeniesTheTool()
+  {
+    Assert.Equal("deny", _hookOutput?.PermissionDecision);
+    Assert.Empty(_hookHost.Requests);
+  }
+
+  [Then("the trajectory records the denial of {string}")]
+  public void ThenTheTrajectoryRecordsTheDenial(string tool) =>
+    Assert.Contains(_hookHost.Records, r => r.Kind == "tool-denied" && r.Text.StartsWith(tool + ": ", StringComparison.Ordinal));
+
+  [Then(@"^the session is created without the tools ""(.+)"", ""(.+)"", ""(.+)"", ""(.+)"" and ""(.+)"" and without MCP tools$")]
+  public void ThenTheSessionIsCreatedWithout(string a, string b, string c, string d, string e)
+  {
+    var excluded = CopilotSdkRuntime.ExcludedTools(_sessionKinds);
+    foreach (var tool in new[] { a, b, c, d, e })
+    {
+      Assert.Contains(excluded, t => t == tool || t.EndsWith(":" + tool, StringComparison.Ordinal));
+    }
+
+    Assert.Contains(excluded, t => t.StartsWith("mcp", StringComparison.Ordinal));
+  }
+
+  [Then("the session keeps the tool {string}")]
+  public void ThenTheSessionKeepsTheTool(string tool) =>
+    Assert.DoesNotContain(CopilotSdkRuntime.ExcludedTools(_sessionKinds), t => t == tool || t.EndsWith(":" + tool, StringComparison.Ordinal));
 
   [Then("the hook makes no permission decision")]
   public void ThenTheHookMakesNoDecision()

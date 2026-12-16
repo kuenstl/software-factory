@@ -395,4 +395,71 @@ public sealed class CopilotSdkExecutorTests : IAsyncLifetime
   [Fact]
   public void ToToolRequest_WhenTheRuntimeAsksToConfirmAHook_ShouldBeAnUnknownKind() =>
     Assert.Equal(ToolKind.Other, CopilotSdkRuntime.ToToolRequest(new Microsoft.Copilot.PermissionRequestHook { ToolName = "view" }).Kind);
+
+  [Theory]
+  [InlineData("bash", ToolKind.Read)]
+  [InlineData("powershell", ToolKind.Read)]
+  [InlineData("create", ToolKind.Read)]
+  [InlineData("edit", ToolKind.Shell)]
+  [InlineData("apply_patch", ToolKind.Read)]
+  [InlineData("view", ToolKind.Shell)]
+  [InlineData("web_fetch", ToolKind.Read)]
+  public void PreToolUse_WhenABuiltInToolIsOfAKindTheSessionCannotUse_ShouldDenyAndRecordIt(string tool, ToolKind only)
+  {
+    var host = new RecordingAgentHost();
+
+    var output = CopilotSdkRuntime.PreToolUse(new Microsoft.Copilot.PreToolUseHookInput { ToolName = tool }, host, new HashSet<ToolKind> { only });
+
+    // REQ-014 AC21: stopped in the hook, whether or not the runtime would raise a permission request.
+    Assert.Equal("deny", output?.PermissionDecision);
+    Assert.Equal(["tool-start", "tool-denied"], host.Records.Select(r => r.Kind));
+    Assert.StartsWith(tool + ": ", host.Records[1].Text);
+    Assert.Empty(host.Requests);
+  }
+
+  [Theory]
+  [InlineData("view")]
+  [InlineData("grep")]
+  [InlineData("report_intent")]
+  [InlineData("some_future_tool")]
+  public void PreToolUse_WhenAToolIsOfAnOfferedKindOrUnknown_ShouldLeaveTheDecisionToThePermissionRequest(string tool)
+  {
+    var host = new RecordingAgentHost();
+
+    var output = CopilotSdkRuntime.PreToolUse(new Microsoft.Copilot.PreToolUseHookInput { ToolName = tool }, host, new HashSet<ToolKind> { ToolKind.Read });
+
+    Assert.Null(output);
+    Assert.Equal(("tool-start", tool), Assert.Single(host.Records));
+  }
+
+  [Fact]
+  public void PreToolUse_WhenTheKindsAreUnknown_ShouldStillDenyUrlTools()
+  {
+    var host = new RecordingAgentHost();
+
+    Assert.Null(CopilotSdkRuntime.PreToolUse(new Microsoft.Copilot.PreToolUseHookInput { ToolName = "bash" }, host));
+    Assert.Equal("deny", CopilotSdkRuntime.PreToolUse(new Microsoft.Copilot.PreToolUseHookInput { ToolName = "web_fetch" }, host)?.PermissionDecision);
+  }
+
+  [Fact]
+  public void ExcludedTools_WhenTheSessionMayOnlyRead_ShouldExcludeShellWriteUrlAndMcpTools()
+  {
+    var excluded = CopilotSdkRuntime.ExcludedTools(new HashSet<ToolKind> { ToolKind.Read });
+
+    Assert.Contains(excluded, t => t.Contains("bash", StringComparison.Ordinal));
+    Assert.Contains(excluded, t => t.Contains("powershell", StringComparison.Ordinal));
+    Assert.Contains(excluded, t => t.Contains("create", StringComparison.Ordinal));
+    Assert.Contains(excluded, t => t.Contains("web_fetch", StringComparison.Ordinal));
+    Assert.Contains(excluded, t => t.StartsWith("mcp", StringComparison.Ordinal));
+    Assert.DoesNotContain(excluded, t => t.Contains("view", StringComparison.Ordinal));
+  }
+
+  [Fact]
+  public void ExcludedTools_WhenTheSessionMayUseEveryKind_ShouldExcludeOnlyUrlAndMcpTools()
+  {
+    var excluded = CopilotSdkRuntime.ExcludedTools(new HashSet<ToolKind> { ToolKind.Read, ToolKind.Write, ToolKind.Shell });
+
+    Assert.Equal(3, excluded.Count);
+    Assert.DoesNotContain(excluded, t => t.Contains("bash", StringComparison.Ordinal));
+  }
 }
