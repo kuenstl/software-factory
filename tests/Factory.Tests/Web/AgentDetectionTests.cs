@@ -35,18 +35,46 @@ public sealed class AgentDetectionTests
   }
 
   [Fact]
-  public void Detect_WhenBothAreInstalled_ShouldAskTheToolsSideBySide()
+  public void Detect_WhenBothAreInstalled_ShouldAskTheTwoToolsSideBySide()
   {
-    // Each of the three questions waits until the other two have been asked too: one after the other,
-    // the first would wait in vain and answer nothing.
-    using var allAsked = new Barrier(3);
+    // The first question to each tool waits until the other tool has been asked too: one tool after
+    // the other, the first would wait in vain and answer nothing.
+    using var bothAsked = new Barrier(2);
     var detection = With(c => "/bin/" + c, (_, args) =>
-      !allAsked.SignalAndWait(TimeSpan.FromSeconds(30)) ? null
-        : args is ["auth", "status"] ? """{ "loggedIn": true }""" : "1.0");
+      args is ["auth", "status"] ? """{ "loggedIn": true }"""
+        : bothAsked.SignalAndWait(TimeSpan.FromSeconds(30)) ? "1.0" : null);
 
     var tools = detection.Detect();
 
     Assert.Equal([("1.0", (bool?)null), ("1.0", true)], tools.Select(t => (t.Version, t.SignedIn)));
+  }
+
+  [Fact]
+  public void Detect_WhenClaudeIsInstalled_ShouldAskItOneQuestionAtATime()
+  {
+    // Each start of the Claude CLI may write ~/.claude.json, which on Windows fails while another
+    // start holds it (EBUSY). Each question waits a moment for a second one to come: asked side by
+    // side, the second would come within that moment.
+    var asking = 0;
+    var overlapped = false;
+    using var secondAsked = new ManualResetEventSlim();
+    var detection = With(c => c == "claude" ? "/bin/claude" : null, (_, args) =>
+    {
+      if (Interlocked.Increment(ref asking) > 1)
+      {
+        overlapped = true;
+        secondAsked.Set();
+      }
+
+      secondAsked.Wait(TimeSpan.FromMilliseconds(300));
+      Interlocked.Decrement(ref asking);
+      return args is ["auth", "status"] ? """{ "loggedIn": true }""" : "1.0";
+    });
+
+    var claude = detection.Detect().Single(t => t.Executor == "claude");
+
+    Assert.False(overlapped, "the Claude CLI was asked two questions at once");
+    Assert.Equal(("1.0", (bool?)true), (claude.Version, claude.SignedIn));
   }
 
   [Fact]

@@ -295,7 +295,9 @@
   );
   // What approval writes to the tracker first (REQ-034 AC16, ADR-d6mj); of the saved plan, like the checks.
   const approvalWrites = $derived(plan ? subIssuesText(plan.subIssues, tracker) : '');
-  const writtenSubIssues = $derived(plan?.subIssues.items.filter((s) => s.key !== null) ?? []);
+  const writtenSubIssues = $derived(plan?.subIssues.items.filter((s) => s.key !== null && !s.noLongerInPlan) ?? []);
+  // Written by an earlier approval for tasks the plan no longer has; left in the tracker (REQ-034 AC18, ADR-v4w9).
+  const oldSubIssues = $derived(plan?.subIssues.items.filter((s) => s.noLongerInPlan) ?? []);
   // What "Withdraw approval" does, said before it is clicked (REQ-034 AC18).
   const withdrawHint = $derived(plan ? withdrawText(plan.run, writtenSubIssues.length, subTaskWord(tracker), tracker) : '');
 
@@ -755,6 +757,15 @@
             </ul>
           {:else}
             <p class="hint" id="sub-issues">{subIssuesText(plan.subIssues, tracker)}.</p>
+          {/if}
+          {#if oldSubIssues.length > 0}
+            <h3 class="sub-issues-heading" id="old-sub-issues-heading">No longer in the plan</h3>
+            <p class="hint">An earlier approval wrote these for tasks the plan no longer has. They stay in {tracker}; close them there if they are not needed.</p>
+            <ul class="sub-issues" id="old-sub-issues" aria-labelledby="old-sub-issues-heading">
+              {#each oldSubIssues as issue (issue.key)}
+                <li><span class="mono">{issue.key}</span> <span>{issue.summary}</span></li>
+              {/each}
+            </ul>
           {/if}
           <!-- An approval can be withdrawn while the run has not started, e.g. to answer a new open question (REQ-034 AC18, ADR-ky3x). -->
           <p class="hint" id="withdraw-hint">{withdrawHint}</p>

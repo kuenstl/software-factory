@@ -42,7 +42,33 @@ public sealed partial class ToolPolicy
 
   /// <summary>Commands that reach the network; always denied, here and on TeamCity agents.</summary>
   internal static readonly string[] NetworkCommands =
-    ["curl", "wget", "ssh", "scp", "sftp", "nc", "ncat", "netcat", "telnet", "ftp", "rsync", "invoke-webrequest", "invoke-restmethod", "iwr", "irm", "gh"];
+    ["curl", "wget", "ssh", "scp", "sftp", "nc", "ncat", "netcat", "telnet", "ftp", "tftp", "rsync", "socat", "aria2c", "invoke-webrequest", "invoke-restmethod", "iwr", "irm", "gh", "bitsadmin", "certutil", "start-bitstransfer"];
+
+  /// <summary>
+  /// Shells and launchers that run a further command, which the policy cannot see into; always denied (ADR-34y8).
+  /// A team runs a script by its path (<c>./build.sh</c>) instead.
+  /// </summary>
+  internal static readonly string[] Launchers =
+  [
+    "sh", "bash", "zsh", "dash", "ksh", "csh", "tcsh", "fish", "ash", "busybox", "cmd", "command", "powershell", "powershell_ise", "pwsh", "wsl", "wslhost",
+    "env", "xargs", "eval", "exec", "source", ".", "nohup", "timeout", "nice", "ionice", "time", "watch", "setsid", "stdbuf", "chroot", "unshare", "nsenter", "script", "expect",
+    "sudo", "su", "doas", "runas", "start", "start-process", "saps", "invoke-expression", "iex", "invoke-command", "icm", "invoke-item", "ii", "new-object", "add-type",
+    "mshta", "cscript", "wscript", "rundll32", "regsvr32", "forfiles", "schtasks", "at", "conhost", "explorer",
+  ];
+
+  /// <summary>
+  /// Programs that run code given to them; denied unless an allowed <c>shell(&lt;command&gt;)</c> names them, and never
+  /// with inline code (<c>-c</c>, <c>-e</c>, <c>--eval</c>, <c>-exec</c>, ADR-34y8).
+  /// </summary>
+  internal static readonly string[] Interpreters =
+    ["python", "pythonw", "py", "node", "nodejs", "deno", "bun", "perl", "ruby", "irb", "php", "lua", "luajit", "rscript", "tclsh", "wish", "osascript", "awk", "gawk", "mawk", "nawk", "sed", "find", "jshell", "groovy", "scala", "dotnet-script", "csi"];
+
+  /// <summary>git subcommands that reach a remote or change git's configuration, which git would act on later in the orchestrator's mirror.</summary>
+  private static readonly string[] DeniedGitCommands =
+    ["push", "fetch", "pull", "clone", "remote", "submodule", "ls-remote", "config", "maintenance", "credential", "credential-store", "credential-cache", "send-email", "request-pull", "daemon", "svn", "p4", "archimport", "cvsimport", "http-fetch", "http-push", "upload-pack", "receive-pack", "fsmonitor--daemon"];
+
+  /// <summary>git's global options that change its configuration, the program it runs or the repository it works in.</summary>
+  private static readonly string[] DeniedGitOptions = ["-c", "-C", "--git-dir", "--work-tree", "--exec-path", "--config-env", "--namespace", "--super-prefix", "--attr-source"];
 
   private readonly string _workspace;
   private readonly IReadOnlyList<string> _allowed;
@@ -176,32 +202,114 @@ public sealed partial class ToolPolicy
       return ToolDecision.Deny("agents have no network access");
     }
 
-    var words = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-    var program = System.IO.Path.GetFileNameWithoutExtension(words[0]).ToLowerInvariant();
-    if (NetworkCommands.Contains(program))
+    var hard = HardRule(command);
+    if (hard is not null)
     {
-      return ToolDecision.Deny($"'{program}' reaches the network");
+      return ToolDecision.Deny(hard);
     }
 
-    if (program == "git" && words.Skip(1).Any(w => w is "push" or "fetch" or "pull" or "clone" or "remote" or "submodule" or "ls-remote"))
-    {
-      return ToolDecision.Deny("git commands that reach a remote are not allowed; the orchestrator pushes");
-    }
-
-    var denied = _denied.FirstOrDefault(p => ShellPatternMatches(p, command));
+    var denied = _denied.FirstOrDefault(p => ShellPatternMatches(p, command, anyFolder: true));
     if (denied is not null)
     {
       return ToolDecision.Deny($"'{denied}' is denied for this run type");
     }
 
-    var allowed = _allowed.FirstOrDefault(p => ShellPatternMatches(p, command));
+    var allowed = _allowed.FirstOrDefault(p => ShellPatternMatches(p, command, anyFolder: false));
     return allowed is null
       ? ToolDecision.Deny($"'{command}' matches no allowed shell command")
       : ToolDecision.Allow($"'{allowed}' is allowed");
   }
 
+  /// <summary>The rules that hold whatever the run type allows, on the command's words without quotes or carets (ADR-34y8).</summary>
+  private string? HardRule(string command)
+  {
+    var words = Words(command).Select(Unquote).Where(w => w.Length > 0).ToArray();
+    if (words.Length == 0)
+    {
+      return "empty command";
+    }
+
+    if (!PlainProgram().IsMatch(words[0]))
+    {
+      return $"'{words[0]}' is not a plain program name or path";
+    }
+
+    var program = ProgramName(words[0], anyFolder: true);
+    var family = Family(program);
+    if (NetworkCommands.Contains(program) || NetworkCommands.Contains(family))
+    {
+      return $"'{program}' reaches the network";
+    }
+
+    if (Launchers.Contains(program) || Launchers.Contains(family))
+    {
+      return $"'{program}' runs a further command the policy cannot see; run a script by its path instead";
+    }
+
+    if (Interpreters.Contains(family))
+    {
+      if (words.Skip(1).Any(InlineCode))
+      {
+        return $"'{program}' with inline code is not allowed";
+      }
+
+      if (!_allowed.Any(p => NamesProgram(p, family)))
+      {
+        return $"'{program}' runs code and no allowed shell command names it";
+      }
+    }
+
+    // git-push, git-remote-https and the like are git's subcommands started directly from its libexec folder.
+    if (program.StartsWith("git-", StringComparison.Ordinal) && (DeniedGitCommands.Contains(program[4..]) || program.StartsWith("git-remote-", StringComparison.Ordinal)))
+    {
+      return "git commands that reach a remote or change git's configuration are not allowed; the orchestrator pushes";
+    }
+
+    return family == "git" ? GitRule(words) : null;
+  }
+
+  private static string? GitRule(string[] words)
+  {
+    var i = 1;
+    for (; i < words.Length && words[i].StartsWith('-'); i++)
+    {
+      var option = words[i].Split('=')[0];
+      if (DeniedGitOptions.Contains(option, StringComparer.Ordinal) || (option.StartsWith("-c", StringComparison.Ordinal) && !option.StartsWith("--", StringComparison.Ordinal)))
+      {
+        return $"git's global option '{option}' is not allowed";
+      }
+    }
+
+    var subcommand = i < words.Length ? words[i].ToLowerInvariant() : "";
+    if (DeniedGitCommands.Contains(subcommand))
+    {
+      return "git commands that reach a remote or change git's configuration are not allowed; the orchestrator pushes";
+    }
+
+    return words.Skip(i).Any(w => w.StartsWith("--remote", StringComparison.OrdinalIgnoreCase) || w.StartsWith("--upload-pack", StringComparison.OrdinalIgnoreCase) || w.StartsWith("--exec", StringComparison.OrdinalIgnoreCase))
+      ? "git options that reach a remote or run a program are not allowed"
+      : null;
+  }
+
+  // -c, -e, --eval, -exec, and short clusters such as -ne or -Bc: code in the arguments rather than in a file.
+  private static bool InlineCode(string word)
+  {
+    var w = word.ToLowerInvariant();
+    return w is "-c" or "-e" or "-p" or "-r" or "--eval" or "--print" or "--command" or "eval" or "-exec" or "-execdir" or "-ok" or "-okdir" or "-fprint"
+      || (ShortOptionCluster().IsMatch(w) && (w.Contains('c') || w.Contains('e')))
+      || w.StartsWith("--eval=", StringComparison.Ordinal) || w.StartsWith("--print=", StringComparison.Ordinal);
+  }
+
+  private static bool NamesProgram(string pattern, string family)
+  {
+    var match = ShellPattern().Match(pattern);
+    var words = match.Success ? Words(match.Groups[1].Value) : [];
+    return words.Length > 0 && Family(ProgramName(Unquote(words[0]), anyFolder: true)) == family;
+  }
+
   // "shell" allows every command; "shell(dotnet test)" allows commands that are, or start with, "dotnet test".
-  private static bool ShellPatternMatches(string pattern, string command)
+  // The program is compared without case and Windows extension; anyFolder also ignores its folder (for denied patterns).
+  private static bool ShellPatternMatches(string pattern, string command, bool anyFolder)
   {
     if (pattern == "shell")
     {
@@ -214,12 +322,53 @@ public sealed partial class ToolPolicy
       return false;
     }
 
-    var prefix = Normalize(match.Groups[1].Value);
-    var text = Normalize(command);
-    return text == prefix || text.StartsWith(prefix + " ", StringComparison.Ordinal);
+    var prefix = Normalize(match.Groups[1].Value, anyFolder);
+    var text = Normalize(command, anyFolder);
+    return prefix.Length > 0 && (text == prefix || text.StartsWith(prefix + " ", StringComparison.Ordinal));
   }
 
-  private static string Normalize(string command) => string.Join(' ', command.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+  private static string Normalize(string command, bool anyFolder)
+  {
+    var words = Words(command);
+    if (words.Length == 0)
+    {
+      return "";
+    }
+
+    words[0] = ProgramName(Unquote(words[0]), anyFolder);
+    return string.Join(' ', words);
+  }
+
+  private static string[] Words(string command) => command.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+  // Quotes and cmd's caret escape do not change the program a shell starts: "cu""rl", c^url and 'curl' are curl.
+  private static string Unquote(string word) => word.Replace("\"", "").Replace("'", "").Replace("^", "");
+
+  /// <summary>
+  /// The program as the policy compares it: lower case, without a Windows extension (<c>.exe</c>, <c>.cmd</c>, <c>.bat</c>,
+  /// <c>.com</c>) and, with <paramref name="anyFolder"/>, without its folder (both <c>/</c> and <c>\</c>, on every system).
+  /// </summary>
+  internal static string ProgramName(string word, bool anyFolder)
+  {
+    var name = anyFolder ? word[(word.LastIndexOfAny(['/', '\\']) + 1)..] : word;
+    name = name.ToLowerInvariant();
+    foreach (var extension in (string[])[".exe", ".cmd", ".bat", ".com"])
+    {
+      if (name.EndsWith(extension, StringComparison.Ordinal) && name.Length > extension.Length)
+      {
+        return name[..^extension.Length];
+      }
+    }
+
+    return name;
+  }
+
+  // python3.12, pwsh7 and perl5.36 are python, pwsh and perl.
+  private static string Family(string program)
+  {
+    var trimmed = program.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.');
+    return trimmed.Length > 0 ? trimmed : program;
+  }
 
   private static bool Matches(IEnumerable<string> patterns, string name) => patterns.Any(p => p == name);
 
@@ -229,13 +378,33 @@ public sealed partial class ToolPolicy
     return IsUnderWorkspace(full) && LinksStayInside(full);
   }
 
-  private bool IsUnderWorkspace(string full) =>
-    full == _workspace || full.StartsWith(_workspace + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal);
+  private bool IsUnderWorkspace(string full) => IsUnder(full, _workspace, OperatingSystem.IsWindows());
+
+  // The workspace itself: inside it, and it is inside the path.
+  private bool IsWorkspace(string full) => IsUnder(_workspace, full, OperatingSystem.IsWindows());
+
+  /// <summary>
+  /// Whether <paramref name="full"/> is <paramref name="root"/> or inside it. Windows paths are compared without case,
+  /// and there both separators count (<c>C:\Repo</c> is <c>c:/repo</c>); elsewhere paths are case-sensitive.
+  /// </summary>
+  internal static bool IsUnder(string full, string root, bool windows)
+  {
+    var comparison = windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    if (windows)
+    {
+      full = full.Replace('/', '\\');
+      root = root.Replace('/', '\\');
+    }
+
+    var separator = windows ? '\\' : '/';
+    root = root.TrimEnd(separator);
+    return string.Equals(full, root, comparison) || full.StartsWith(root + separator, comparison);
+  }
 
   // A symbolic link inside the workspace may point outside it: every existing part of the path is resolved.
   private bool LinksStayInside(string full)
   {
-    for (var current = full; current is not null && IsUnderWorkspace(current) && current != _workspace; current = System.IO.Path.GetDirectoryName(current))
+    for (var current = full; current is not null && IsUnderWorkspace(current) && !IsWorkspace(current); current = System.IO.Path.GetDirectoryName(current))
     {
       FileSystemInfo entry = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
       if (entry.Exists && entry.LinkTarget is not null)
@@ -264,4 +433,11 @@ public sealed partial class ToolPolicy
 
   [GeneratedRegex(@"^shell\((.+)\)$")]
   private static partial Regex ShellPattern();
+
+  // A name or a path: no variable ($SHELL, %COMSPEC%, !X!), assignment (A=b), group or script block.
+  [GeneratedRegex(@"^[A-Za-z0-9_.~/\\:+@-]+$")]
+  private static partial Regex PlainProgram();
+
+  [GeneratedRegex(@"^-[a-z]{2,}$")]
+  private static partial Regex ShortOptionCluster();
 }

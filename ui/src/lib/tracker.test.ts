@@ -53,6 +53,29 @@ describe('subIssuesText (REQ-034 AC16)', () => {
       '2 sub-tasks are already in Jira; approving again creates none'
     );
   });
+
+  it('subIssuesText_WhenTheWithdrawnPlanGotANewTask_ShouldCountTheNewOnesAndNameTheOldOnes', () => {
+    // REQ-034 AC18 (ADR-v4w9).
+    const items = [
+      { summary: 'A', key: 'ACME-110' },
+      { summary: 'C', key: null },
+      { summary: 'B', key: 'ACME-111', noLongerInPlan: true },
+    ];
+    expect(subIssuesText({ from: 'plan-tasks', items, reason: null }, 'Jira')).toBe(
+      'Creates 1 sub-task in Jira for the new task; 1 is already there; ACME-111 matches no task of the plan any more and stays in Jira: close it there if it is not needed'
+    );
+  });
+
+  it('subIssuesText_WhenNoTaskIsLeftForTheOldOnes_ShouldSayWhyAndNameThem', () => {
+    // REQ-034 AC18 (ADR-v4w9).
+    const items = [
+      { summary: 'A', key: 'ACME-110', noLongerInPlan: true },
+      { summary: 'B', key: 'ACME-111', noLongerInPlan: true },
+    ];
+    expect(subIssuesText({ from: 'plan-tasks', items, reason: 'The plan has 1 task, fewer than 2: a small change needs none.' }, 'GitHub')).toBe(
+      'No sub-issues: The plan has 1 task, fewer than 2: a small change needs none; ACME-110, ACME-111 match no task of the plan any more and stay in GitHub: close them there if they are not needed'
+    );
+  });
 });
 
 describe('withdrawing a spec (REQ-002 AC36)', () => {

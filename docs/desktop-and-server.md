@@ -109,7 +109,7 @@ cd src-tauri && cargo test
 The installers are in `desktop/src-tauri/target/release/bundle/`: `nsis/*-setup.exe` on
 Windows (per user, no admin rights), `deb/*.deb` and `appimage/*.AppImage` on Ubuntu. CI
 builds them on both systems (job `desktop`). On Windows it then installs the installer silently,
-runs the installed backend and app, and uninstalls it again (`scripts/smoke-windows.ps1`); on a
+runs the installed backend and app, installs it again over the running app, which then starts again, and uninstalls it with its data (`scripts/smoke-windows.ps1`); on a
 Windows PC without the app installed, the same check is
 `pwsh desktop/scripts/smoke-windows.ps1 -Installer <the setup.exe>`.
 
@@ -162,8 +162,10 @@ Either way the `Build` workflow runs in full, builds the installers as version `
 once every job passed, creates the release `v0.2.0` on the repository's Releases page with
 `Software.Factory_0.2.0_x64-setup.exe`, the `.deb` and the `.AppImage`, and notes generated
 from the merged pull requests. Tags take the form `vMAJOR.MINOR.PATCH` only; any other `v…` tag
-fails the build. To redo a failed release, delete the tag (and a half-made release) on GitHub,
-then run or push again. Do not make the tag on GitHub's "Draft a new release" page: that
+fails the build. The release stays a draft until every file, `latest.json` included, is up
+(ADR-f6rb). To redo a failed release, run the failed jobs again: the run replaces the draft it
+left. A release that is published already is never replaced; delete it and the tag on GitHub
+first. Do not make the tag on GitHub's "Draft a new release" page: that
 publishes a release without installers, and the run then fails because the release exists.
 The installers are not code-signed yet, so Windows SmartScreen asks before the first start.
 

@@ -272,3 +272,15 @@ Feature: Refinement chat
     And I approve the draft
     And the plan of ACME-101 is written and approved
     Then withdrawing the approval of the spec is refused because "withdraw the plan's approval first"
+
+  # AC36 (ADR-p72h): a withdrawn spec's plan is not approved, so its approval writes nothing to the tracker.
+  Scenario: The plan of a withdrawn spec is not approved
+    Given the factory runs in demo mode
+    When I start refining ACME-101
+    And I accept every proposal until the draft is ready
+    And I check the draft against today's code
+    And I approve the draft
+    And the plan of ACME-101 is written
+    And I withdraw the approval of the spec
+    Then approving the plan of ACME-101 is refused because "approve the spec again first"
+    And Jira has 0 sub-tasks under ACME-101

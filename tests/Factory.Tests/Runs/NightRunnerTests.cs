@@ -241,6 +241,48 @@ public sealed class NightRunnerTests
     Assert.Equal((RunStatus.Cancelled, NightRunner.Stopped), (run.Status, run.Result!.Summary));
   }
 
+  /// <summary>The audit log, which cancels the factory's shutdown token right after the run's end is recorded.</summary>
+  private sealed class ShutdownAfterFinish(IAuditLog inner, CancellationTokenSource shutdown) : IAuditLog
+  {
+    public async Task RecordAsync(string actor, string action, string target, string details, CancellationToken ct = default)
+    {
+      await inner.RecordAsync(actor, action, target, details, ct);
+      if (action == "run.finish")
+      {
+        await shutdown.CancelAsync();
+      }
+    }
+
+    public Task<IReadOnlyList<AuditEntry>> ListAsync(int max, CancellationToken ct = default) => inner.ListAsync(max, ct);
+
+    public Task<AuditPage> PageAsync(long? from, int pageSize, CancellationToken ct = default) => inner.PageAsync(from, pageSize, ct);
+  }
+
+  [Fact]
+  public async Task TickAsync_WhenTheFactoryShutsDownRightAfterTheRunEnded_ShouldKeepItsEndAndWriteItsEvidence()
+  {
+    using var shutdown = new CancellationTokenSource();
+    using var demo = new DemoHarness(new DemoApp
+    {
+      ExtraServices = s =>
+      {
+        s.AddSingleton<IExecutor>(new ScriptedExecutor(_ => Task.FromResult(Result(ExecutionStatus.Failed))));
+        s.AddSingleton<EfAuditLog>();
+        s.AddSingleton<IAuditLog>(sp => new ShutdownAfterFinish(sp.GetRequiredService<EfAuditLog>(), shutdown));
+      },
+    });
+    await demo.ApproveAsync("ACME-101");
+    await demo.PlanNowAsync("ACME-101", ["v2"], ScriptedExecutor.ExecutorName);
+
+    await demo.Service<NightRunner>().TickAsync(shutdown.Token);
+
+    Assert.True(shutdown.IsCancellationRequested);
+    await using var db = await demo.Service<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    var run = await db.Runs.Include(r => r.Result).SingleAsync();
+    Assert.Equal((RunStatus.Failed, ExecutionStatus.Failed), (run.Status, run.Result!.Status));
+    Assert.NotNull(run.EvidenceSha256);
+  }
+
   [Fact]
   public async Task TickAsync_WhileTheExecutorWorks_ShouldShowItsProgressUntilTheRunEnds()
   {

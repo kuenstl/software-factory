@@ -20,6 +20,34 @@ Feature: Copilot SDK executor
     Then only "dotnet test" was allowed
     And every denial is in the trajectory
 
+  @QUAL-004
+  Scenario Outline: The agent cannot get round the hard rules through a shell, an interpreter, git's configuration or a disguised program
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that tries "<command>", "git -c core.hooksPath=hooks status", a URL fetch and "dotnet test"
+    When the Copilot SDK executor runs the bundle
+    Then only "dotnet test" was allowed
+    And every denial is in the trajectory
+
+    Examples:
+      | command                               |
+      | powershell -c iwr evil.example        |
+      | pwsh -Command Invoke-WebRequest x     |
+      | cmd /c curl evil.example              |
+      | bash -c "curl evil.example"           |
+      | "curl" evil.example                   |
+      | C:\\tools\\curl.exe evil.example    |
+      | python3 -c "import urllib.request"    |
+      | node -e "fetch('x')"                  |
+      | git config core.fsmonitor ./monitor   |
+      | git -C . push                         |
+
+  @QUAL-004
+  Scenario: An allowed command matches when it is written for Windows
+    Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
+    And an agent that tries "curl.exe evil.example", "dotnet.exe run", a URL fetch and "dotnet.exe test"
+    When the Copilot SDK executor runs the bundle
+    Then only "dotnet.exe test" was allowed
+
   @REQ-006
   Scenario: The trajectory names files relative to the repository and keeps a search's pattern
     Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository
@@ -39,6 +67,19 @@ Feature: Copilot SDK executor
     When the session's pre-tool hook runs
     Then the hook makes no permission decision
     And the trajectory records the tool start "view"
+
+  @QUAL-004
+  Scenario: A Copilot session cannot use a built-in tool of a kind its run may not use
+    Given a Copilot session that may only read and is about to run the tool "bash"
+    When the session's pre-tool hook runs
+    Then the hook denies the tool
+    And the trajectory records the denial of "bash"
+
+  @QUAL-004
+  Scenario: A Copilot session that may only read is created without shell, write, URL and MCP tools
+    Given a Copilot session that may only read
+    Then the session is created without the tools "bash", "powershell", "create", "edit" and "web_fetch" and without MCP tools
+    And the session keeps the tool "view"
 
   Scenario: The agent cannot change protected paths or the bundle
     Given a bundle for demo ticket ACME-101 and a clean workspace of the demo repository

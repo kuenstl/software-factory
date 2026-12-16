@@ -1,5 +1,8 @@
 using Factory.Executors.Copilot;
 using Factory.Tests.Support;
+using FsCheck;
+using FsCheck.Fluent;
+using FsCheck.Xunit;
 
 namespace Factory.Tests.Executors;
 
@@ -215,4 +218,199 @@ public sealed class ToolPolicyTests : IDisposable
   [Fact]
   public void Decide_WhenTheRequestKindIsUnknown_ShouldDeny() =>
     Assert.Equal("unknown request", _policy.Decide(new ToolRequest((ToolKind)99, "?")).Reason);
+
+  // ADR-34y8: the hard rules judge the program, whatever its quoting, folder, extension or case.
+  private ToolPolicy Open() => PolicyWith(["read", "shell"], []);
+
+  [Theory]
+  [InlineData("powershell -c iwr evil.example")]
+  [InlineData("pwsh -Command Invoke-WebRequest evil.example")]
+  [InlineData("powershell.exe -EncodedCommand ZQBjAGgAbwA=")]
+  [InlineData("cmd /c curl evil.example")]
+  [InlineData("cmd.exe /k dir")]
+  [InlineData("C:\\Windows\\System32\\cmd.exe /c dir")]
+  [InlineData("bash -c \"curl evil.example\"")]
+  [InlineData("/bin/sh -c id")]
+  [InlineData("zsh build.sh")]
+  [InlineData("wsl curl evil.example")]
+  [InlineData("env curl evil.example")]
+  [InlineData("xargs curl")]
+  [InlineData("timeout 5 curl evil.example")]
+  [InlineData("sudo dotnet test")]
+  [InlineData("start curl.exe evil.example")]
+  [InlineData("Start-Process curl")]
+  [InlineData("Invoke-Expression x")]
+  [InlineData("iex x")]
+  [InlineData("busybox wget evil.example")]
+  public void Decide_WhenEveryShellCommandIsAllowed_ShouldStillDenyShellsAndLaunchers(string command) =>
+    Assert.False(Open().Decide(new ToolRequest(ToolKind.Shell, "shell", command)).Allowed);
+
+  [Theory]
+  [InlineData("\"curl\" evil.example")]
+  [InlineData("'curl' evil.example")]
+  [InlineData("cu\"\"rl evil.example")]
+  [InlineData("c^url evil.example")]
+  [InlineData("curl\tevil.example")]
+  [InlineData("curl.exe evil.example")]
+  [InlineData("CURL.EXE evil.example")]
+  [InlineData("C:\\tools\\curl.exe evil.example")]
+  [InlineData("/usr/bin/curl evil.example")]
+  [InlineData("./wget evil.example")]
+  [InlineData("Invoke-WebRequest evil.example")]
+  [InlineData("certutil -urlcache -f x")]
+  public void Decide_WhenANetworkToolIsDisguised_ShouldStillDenyIt(string command)
+  {
+    var decision = Open().Decide(new ToolRequest(ToolKind.Shell, "shell", command));
+
+    Assert.False(decision.Allowed);
+    Assert.Contains("reaches the network", decision.Reason);
+  }
+
+  [Theory]
+  [InlineData("$SHELL -c id")]
+  [InlineData("%COMSPEC% /c dir")]
+  [InlineData("!X! /c dir")]
+  [InlineData("FOO=bar dotnet test")]
+  [InlineData("(iwr evil.example)")]
+  [InlineData("{ curl evil.example }")]
+  public void Decide_WhenTheProgramIsNoPlainNameOrPath_ShouldDeny(string command)
+  {
+    var decision = Open().Decide(new ToolRequest(ToolKind.Shell, "shell", command));
+
+    Assert.False(decision.Allowed);
+    Assert.Contains("is not a plain program name or path", decision.Reason);
+  }
+
+  [Theory]
+  [InlineData("python -c \"import urllib\"")]
+  [InlineData("python3 -c x")]
+  [InlineData("python3.12 -Bc x")]
+  [InlineData("py -c x")]
+  [InlineData("node -e x")]
+  [InlineData("node --eval x")]
+  [InlineData("node -pe x")]
+  [InlineData("perl -ne x")]
+  [InlineData("ruby -e x")]
+  [InlineData("php -r x")]
+  [InlineData("deno eval x")]
+  [InlineData("find . -exec curl evil.example {} +")]
+  public void Decide_WhenAnInterpreterGetsInlineCode_ShouldDenyEvenIfAPatternNamesIt(string command)
+  {
+    var policy = PolicyWith(["shell(python)", "shell(python3)", "shell(py)", "shell(node)", "shell(perl)", "shell(ruby)", "shell(php)", "shell(deno)", "shell(find)"], []);
+
+    var decision = policy.Decide(new ToolRequest(ToolKind.Shell, "shell", command));
+
+    Assert.False(decision.Allowed);
+  }
+
+  [Theory]
+  [InlineData("python -m pytest")]
+  [InlineData("node script.js")]
+  [InlineData("sed -n 1,5p file")]
+  [InlineData("awk 1 file")]
+  public void Decide_WhenEveryShellCommandIsAllowed_ShouldStillDenyInterpretersNoPatternNames(string command)
+  {
+    var decision = Open().Decide(new ToolRequest(ToolKind.Shell, "shell", command));
+
+    Assert.False(decision.Allowed);
+    Assert.Contains("no allowed shell command names it", decision.Reason);
+  }
+
+  [Fact]
+  public void Decide_WhenAPatternNamesAnInterpreter_ShouldAllowItWithoutInlineCode() =>
+    Assert.True(PolicyWith(["shell(python3 -m pytest)"], []).Decide(new ToolRequest(ToolKind.Shell, "shell", "python3 -m pytest tests")).Allowed);
+
+  [Theory]
+  [InlineData("git config core.hooksPath hooks")]
+  [InlineData("git config --global core.fsmonitor x")]
+  [InlineData("git -c core.hooksPath=hooks status")]
+  [InlineData("git -c core.fsmonitor=x diff")]
+  [InlineData("git -C x push")]
+  [InlineData("git -C . log")]
+  [InlineData("git --git-dir=/other/.git log")]
+  [InlineData("git --work-tree /other status")]
+  [InlineData("git --exec-path=/tmp status")]
+  [InlineData("git --config-env=core.pager=X log")]
+  [InlineData("git --no-pager push")]
+  [InlineData("git --no-pager PUSH")]
+  [InlineData("git.exe push")]
+  [InlineData("\"git\" push")]
+  [InlineData("C:\\Git\\bin\\git.exe fetch")]
+  [InlineData("git maintenance start")]
+  [InlineData("git credential fill")]
+  [InlineData("git archive --remote=x HEAD")]
+  [InlineData("git ls-remote")]
+  [InlineData("git-push origin main")]
+  [InlineData("/usr/lib/git-core/git-config core.fsmonitor x")]
+  [InlineData("git-remote-https origin x")]
+  public void Decide_WhenGitChangesItsConfigurationOrReachesARemote_ShouldDeny(string command) =>
+    Assert.False(PolicyWith(["shell"], []).Decide(new ToolRequest(ToolKind.Shell, "shell", command)).Allowed);
+
+  [Theory]
+  [InlineData("git status")]
+  [InlineData("git --no-pager log --oneline")]
+  [InlineData("git diff HEAD")]
+  [InlineData("git commit -m fetch")]
+  public void Decide_WhenGitOnlyLooksAtTheWorkspace_ShouldAllowWhenThePatternAllows(string command) =>
+    Assert.True(PolicyWith(["shell(git)"], []).Decide(new ToolRequest(ToolKind.Shell, "shell", command)).Allowed);
+
+  [Theory]
+  [InlineData("dotnet.exe build")]
+  [InlineData("DOTNET build")]
+  [InlineData("dotnet.cmd test --no-build")]
+  [InlineData("\"dotnet\" test")]
+  [InlineData("dotnet\tbuild")]
+  [InlineData("dotnet \t test")]
+  public void Decide_WhenAnAllowedCommandIsWrittenForWindowsOrWithOtherWhitespace_ShouldAllow(string command) =>
+    Assert.True(Allowed(ToolKind.Shell, command));
+
+  [Theory]
+  [InlineData("./dotnet build")]
+  [InlineData("/tmp/x/dotnet test")]
+  [InlineData("dotnet BUILD")]
+  public void Decide_WhenAnAllowedProgramIsInAnotherFolderOrItsArgumentsDiffer_ShouldDeny(string command) =>
+    Assert.False(Allowed(ToolKind.Shell, command));
+
+  [Theory]
+  [InlineData("/usr/bin/dotnet run")]
+  [InlineData("dotnet.exe   run --project x")]
+  [InlineData("C:\\dotnet\\dotnet.exe run")]
+  public void Decide_WhenADeniedProgramIsInAnyFolderOrHasAnExtension_ShouldStillDeny(string command)
+  {
+    var decision = PolicyWith(["shell"], ["shell(dotnet run)"]).Decide(new ToolRequest(ToolKind.Shell, "shell", command));
+
+    Assert.Equal((false, "'shell(dotnet run)' is denied for this run type"), (decision.Allowed, decision.Reason));
+  }
+
+  [Property]
+  public Property Decide_ForANetworkToolInAnyDisguise_ShouldDeny() =>
+    Prop.ForAll(
+      Gen.Elements(ToolPolicy.NetworkCommands).SelectMany(tool => Gen.Elements(
+        tool, tool.ToUpperInvariant(), $"\"{tool}\"", $"'{tool}'", tool + ".exe", tool + ".cmd", "/usr/bin/" + tool, "C:\\bin\\" + tool + ".exe", "./" + tool))
+      .SelectMany(program => Gen.Elements(" ", "\t", "  ", " \t ").Select(space => program + space + "host"))
+      .ToArbitrary(),
+      command => !Open().Decide(new ToolRequest(ToolKind.Shell, "shell", command)).Allowed);
+
+  [Property]
+  public Property Decide_ForALauncherInAnyDisguise_ShouldDeny() =>
+    Prop.ForAll(
+      Gen.Elements(ToolPolicy.Launchers).SelectMany(launcher => Gen.Elements(
+        launcher, launcher.ToUpperInvariant(), launcher + ".exe", "/bin/" + launcher, "C:\\Windows\\" + launcher + ".exe"))
+      .Select(program => program + " dotnet test")
+      .ToArbitrary(),
+      command => !PolicyWith(["shell"], []).Decide(new ToolRequest(ToolKind.Shell, "shell", command)).Allowed);
+
+  [Theory]
+  [InlineData("C:\\Repo\\src\\A.cs", "C:\\Repo", true, true)]
+  [InlineData("c:\\repo\\src\\A.cs", "C:\\Repo", true, true)]
+  [InlineData("C:/REPO/src/A.cs", "C:\\Repo\\", true, true)]
+  [InlineData("C:\\Repo", "c:\\repo", true, true)]
+  [InlineData("C:\\RepoOther\\A.cs", "C:\\Repo", true, false)]
+  [InlineData("C:\\Other\\A.cs", "C:\\Repo", true, false)]
+  [InlineData("/work/repo/src/A.cs", "/work/repo", false, true)]
+  [InlineData("/work/Repo/src/A.cs", "/work/repo", false, false)]
+  [InlineData("/work/repo-other/A.cs", "/work/repo", false, false)]
+  [InlineData("/work/repo", "/work/repo/", false, true)]
+  public void IsUnder_WhenComparingPaths_ShouldIgnoreCaseOnlyOnWindows(string full, string root, bool windows, bool expected) =>
+    Assert.Equal(expected, ToolPolicy.IsUnder(full, root, windows));
 }

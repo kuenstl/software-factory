@@ -345,7 +345,8 @@ public sealed class ReviewService(
     // that could not read the files says nothing about them.
     if (reviewed.Files.Count > 0)
     {
-      foreach (var finding in decided.Where(f => f.Status == FindingStatus.Posted && f.ActedOnAt is null && FindingOutcome.ActedOn(f.Snippet, reviewed.Files.GetValueOrDefault(f.FilePath))))
+      var changed = review.Hunks.Select(h => h.FilePath).ToHashSet(StringComparer.Ordinal);
+      foreach (var finding in decided.Where(f => f.Status == FindingStatus.Posted && f.ActedOnAt is null && FindingOutcome.ActedOn(f.Snippet, f.FilePath, reviewed.Files, changed)))
       {
         finding.ActedOnAt = now;
       }

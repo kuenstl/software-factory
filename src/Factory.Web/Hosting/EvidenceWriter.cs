@@ -113,6 +113,12 @@ public sealed class EvidenceWriter(
       entries));
     await leaks.RequireNoneAsync("evidence bundle", contents.Files.SelectMany(TextsOf), ct);
 
+    // The run records no bundle, so files already there are from a write that stopped before it was recorded (REQ-j3p3 AC2).
+    if (store.SetAsideUnrecorded(runId, contents.Run.WrittenAt) is { } aside)
+    {
+      await audit.RecordAsync(Actor, "evidence.unrecorded", $"run {runId}", $"Moved aside: {Path.GetFileName(aside)}", ct);
+    }
+
     var stored = store.Create(contents);
     await using (var db = await contexts.CreateDbContextAsync(ct))
     {

@@ -55,3 +55,39 @@ test('hooks_WhenInstallingOrUninstalling_ShouldCloseTheAppAndTheBackendFirst', (
     assert.match(body, /CheckIfAppIsRunning "\$INSTDIR\\factory-backend\.exe"/, hook);
   }
 });
+
+function macro(hooks, name) {
+  return new RegExp(`!macro ${name}\\n([\\s\\S]*?)!macroend`).exec(hooks)?.[1] ?? '';
+}
+
+// The earlier backend's folder is moved aside, not emptied, before the new files are written, and
+// removed only once they all are; an install that fails puts it back (ADR-f6rb).
+test('hooks_WhenInstalling_ShouldKeepTheEarlierBackendUntilTheNewOneIsWritten', () => {
+  const hooks = readFileSync(join(tauri, nsis.installerHooks), 'utf8');
+  const pre = macro(hooks, 'NSIS_HOOK_PREINSTALL');
+  assert.match(pre, /RMDir \/r "\$INSTDIR\\backend\.old"\n[\s\S]*Rename "\$INSTDIR\\backend" "\$INSTDIR\\backend\.old"/);
+  assert.ok(pre.indexOf('CheckIfAppIsRunning') < pre.indexOf('Rename'), 'the backend is closed before its folder moves');
+  assert.match(macro(hooks, 'NSIS_HOOK_POSTINSTALL'), /RMDir \/r "\$INSTDIR\\backend\.old"/);
+  const failed = /Function \.onInstFailed\n([\s\S]*?)FunctionEnd/.exec(hooks)?.[1] ?? '';
+  assert.match(failed, /\$FactoryBackendMoved = 1[\s\S]*Rename "\$INSTDIR\\backend\.old" "\$INSTDIR\\backend"/);
+  assert.match(macro(hooks, 'NSIS_HOOK_PREUNINSTALL'), /RMDir \/r "\$INSTDIR\\backend\.old"/);
+});
+
+// "Delete the application data" removes the factory's own folder (StateDirectory.cs, paths.rs), not in an update.
+test('hooks_WhenUninstallingWithTheAppData_ShouldRemoveTheFactorysFolder', () => {
+  const hooks = readFileSync(join(tauri, nsis.installerHooks), 'utf8');
+  const state = readFileSync(join(tauri, '..', '..', 'src', 'Factory.Web', 'Hosting', 'Desktop', 'StateDirectory.cs'), 'utf8');
+  const folder = /SpecialFolder\.LocalApplicationData\), "([^"]+)"\)/.exec(state)?.[1];
+  assert.equal(folder, 'SoftwareFactory');
+  const post = macro(hooks, 'NSIS_HOOK_POSTUNINSTALL');
+  assert.match(post, /\$DeleteAppDataCheckboxState = 1\n\s*\$\{AndIf\} \$UpdateMode <> 1/);
+  assert.match(post, new RegExp(`RMDir /r "\\$LOCALAPPDATA\\\\${folder}"`));
+});
+
+// Without the reinstall page, an older setup run by hand asks before it replaces a newer version.
+test('template_WhenAnOlderSetupRunsByHand_ShouldAskBeforeReplacingANewerVersion', () => {
+  const template = readFileSync(join(tauri, nsis.template), 'utf8');
+  const init = /Function \.onInit\n([\s\S]*?)FunctionEnd/.exec(template)?.[1] ?? '';
+  assert.match(init, /\$\{IfNot\} \$\{Silent\}\n\s*\$\{AndIf\} \$PassiveMode <> 1\n\s*\$\{AndIf\} \$UpdateMode <> 1/);
+  assert.match(init, /MessageBox MB_YESNO\|MB_ICONEXCLAMATION\|MB_DEFBUTTON2 .* IDYES factory_downgrade_confirmed\n\s*Abort\n/);
+});

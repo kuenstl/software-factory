@@ -106,6 +106,12 @@ public class PlanSubIssue
 
   /// <summary>The tracker's key once written, e.g. <c>ACME-110</c> or <c>#12</c>.</summary>
   public string? Key { get; set; }
+
+  /// <summary>
+  /// Written by an earlier approval for a task the plan no longer has (REQ-034 AC18, ADR-v4w9). It stays in the
+  /// tracker as it is; the plan page lists it so a person can close it there.
+  /// </summary>
+  public bool NoLongerInPlan { get; set; }
 }
 
 /// <summary>One task of a plan: small enough for one context window and one commit.</summary>

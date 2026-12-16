@@ -5,7 +5,8 @@ using Factory.Core.Refinement;
 namespace Factory.Core.Planning;
 
 /// <summary>What a plan's approval writes to the tracker, or why it writes nothing (REQ-034 AC16).</summary>
-/// <param name="SubIssues">The sub-issues to write, in order; empty when <paramref name="Reason"/> says why.</param>
+/// <param name="SubIssues">The sub-issues to write, in order; empty when <paramref name="Reason"/> says why. After a withdrawn
+/// approval also the earlier ones no longer in the plan (ADR-v4w9).</param>
 /// <param name="From">What they come from.</param>
 /// <param name="Reason">Why there are none, as a sentence; <c>null</c> when there are some.</param>
 public sealed record SubIssuePlan(IReadOnlyList<PlanSubIssue> SubIssues, SubIssueSource From, string? Reason);
@@ -41,6 +42,34 @@ public static class PlanSubIssues
       ? refinement.SubTasks.Select(t => new PlanSubIssue { Summary = t.Summary, Description = t.Description }).ToList()
       : plan.Tasks.Select(t => FromTask(t, refinement.Answers.Rules)).ToList();
     return issues.Count == 0 ? None(rules, "The spec has no rules.") : new SubIssuePlan(issues, rules.From, null);
+  }
+
+  /// <summary>
+  /// What approving a plan again writes after its approval was withdrawn (REQ-034 AC18, ADR-v4w9): the sub-issues of
+  /// <paramref name="current"/>, each matched by its title (trimmed, case ignored, each earlier one once) to one of
+  /// <paramref name="written"/>, whose key it keeps; a sub-issue without a match is new and has no key. The earlier
+  /// ones written that match none follow, marked <see cref="PlanSubIssue.NoLongerInPlan"/>; no written one is dropped.
+  /// </summary>
+  public static SubIssuePlan Again(IReadOnlyList<PlanSubIssue> written, SubIssuePlan current)
+  {
+    var unmatched = written.ToList();
+    var issues = new List<PlanSubIssue>();
+    foreach (var issue in current.SubIssues)
+    {
+      var match = unmatched.FirstOrDefault(w => string.Equals(w.Summary.Trim(), issue.Summary.Trim(), StringComparison.OrdinalIgnoreCase));
+      if (match is not null)
+      {
+        unmatched.Remove(match);
+      }
+
+      issues.Add(match is null
+        ? new PlanSubIssue { Summary = issue.Summary, Description = issue.Description }
+        : new PlanSubIssue { Summary = match.Summary, Description = match.Description, Key = match.Key });
+    }
+
+    // One never written is simply no longer written.
+    issues.AddRange(unmatched.Where(w => w.Key is not null).Select(w => new PlanSubIssue { Summary = w.Summary, Description = w.Description, Key = w.Key, NoLongerInPlan = true }));
+    return new SubIssuePlan(issues, current.From, issues.Any(i => !i.NoLongerInPlan) ? null : current.Reason);
   }
 
   /// <summary>A task's sub-issue: its title, then the rules it covers, its files, its check and its size.</summary>

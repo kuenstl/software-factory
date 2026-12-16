@@ -29,7 +29,37 @@ public sealed class EvidenceStore(string root)
   /// <summary>The download name of a run's evidence bundle.</summary>
   public static string FileNameOf(int runId) => $"run-{runId}-evidence.zip";
 
-  /// <summary>Writes the zip with its manifest, then its checksum file; readable by the factory's account only (QUAL-010).</summary>
+  /// <summary>
+  /// Moves aside the files of a run's evidence bundle whose write was interrupted before the run recorded it
+  /// (REQ-j3p3 AC2): <c>run-&lt;id&gt;-evidence.zip.unrecorded-&lt;time&gt;</c> and its checksum file. Only for a run
+  /// without a recorded SHA-256; a recorded bundle is never moved or rewritten.
+  /// </summary>
+  /// <returns>The zip's new path, or <c>null</c> when there was nothing to move.</returns>
+  public string? SetAsideUnrecorded(int runId, DateTimeOffset at)
+  {
+    var zip = ZipOf(runId);
+    var suffix = ".unrecorded-" + at.UtcDateTime.ToString("yyyyMMddTHHmmssfffZ", System.Globalization.CultureInfo.InvariantCulture);
+    string? moved = null;
+    if (File.Exists(zip))
+    {
+      moved = zip + suffix;
+      File.Move(zip, moved);
+    }
+
+    if (File.Exists(zip + ".sha256"))
+    {
+      File.Move(zip + ".sha256", zip + ".sha256" + suffix);
+      moved ??= zip + ".sha256" + suffix;
+    }
+
+    return moved;
+  }
+
+  /// <summary>
+  /// Writes the zip with its manifest, then its checksum file; readable by the factory's account only (QUAL-010). On
+  /// Unix the files are created 0600; on Windows they inherit the ACL of the data directory, which server hosting
+  /// restricts (install.ps1) and the desktop app keeps under the user's own %LOCALAPPDATA%.
+  /// </summary>
   /// <exception cref="InvalidOperationException">The run already has an evidence bundle.</exception>
   public StoredEvidence Create(EvidenceContents contents)
   {

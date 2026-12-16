@@ -114,15 +114,9 @@ public sealed partial class NightRunner(
       var due = window.WaitForSharedFiles ? await OutOfTheWayAsync(db, dueNow, free, ct) : dueNow.Take(free).ToList();
       // Followed before the runs are saved as running, so a run's page never shows a running run without progress (REQ-006 AC11).
       var trackers = due.ToDictionary(r => r.Id, r => progress.Start(r.Id, RunProgress.Phases.Bundle));
-      foreach (var run in due)
-      {
-        run.Status = RunStatus.Running;
-        run.StartedAt = time.GetUtcNow();
-      }
-
       try
       {
-        await db.SaveChangesAsync(ct);
+        ids = await StartAsync(db, due, ct);
       }
       catch
       {
@@ -134,7 +128,11 @@ public sealed partial class NightRunner(
         throw;
       }
 
-      ids = due.Select(r => r.Id).ToList();
+      foreach (var id in trackers.Keys.Except(ids))
+      {
+        progress.End(id);
+      }
+
       started = ids.Select(id => RunSafelyAsync(id, trackers[id], ct)).ToList();
       lock (_gate)
       {
@@ -152,6 +150,34 @@ public sealed partial class NightRunner(
     }
 
     return ids;
+  }
+
+  /// <summary>
+  /// Saves the runs as running, each only if it still waits to start (ADR-p72h): between reading them and now a person
+  /// may have withdrawn the approval of a run's plan, which cancelled it (REQ-034 AC18). The status is read again and
+  /// saved in one transaction that holds the database's write lock, so no withdrawal commits in between.
+  /// </summary>
+  /// <returns>The ids of the runs that started, in the order given.</returns>
+  private async Task<List<int>> StartAsync(FactoryDbContext db, List<Run> due, CancellationToken ct)
+  {
+    if (due.Count == 0)
+    {
+      return [];
+    }
+
+    await using var transaction = await db.Database.BeginTransactionAsync(ct);
+    var ids = due.Select(r => r.Id).ToList();
+    var waiting = await db.Runs.AsNoTracking().Where(r => ids.Contains(r.Id) && r.Status == RunStatus.Planned).Select(r => r.Id).ToListAsync(ct);
+    var starting = due.Where(r => waiting.Contains(r.Id)).ToList();
+    foreach (var run in starting)
+    {
+      run.Status = RunStatus.Running;
+      run.StartedAt = time.GetUtcNow();
+    }
+
+    await db.SaveChangesAsync(ct);
+    await transaction.CommitAsync(ct);
+    return starting.Select(r => r.Id).ToList();
   }
 
   /// <summary>
@@ -267,12 +293,12 @@ public sealed partial class NightRunner(
     catch (OperationCanceledException) when (ct.IsCancellationRequested)
     {
       // The factory is shutting down: the run must not stay Running (REQ-004 business rule).
-      await FinishAsync(runId, RunStatus.Cancelled, new RunResult { Summary = Stopped, FailureCategory = FailureCategory.Infrastructure }, CancellationToken.None);
+      await FinishIfRunningAsync(runId, RunStatus.Cancelled, new RunResult { Summary = Stopped, FailureCategory = FailureCategory.Infrastructure });
     }
     catch (Exception e)
     {
       log.LogError(e, "Run {RunId} failed in the factory", runId);
-      await FinishAsync(runId, RunStatus.Failed, new RunResult { Summary = $"The factory failed: {e.Message}", FailureCategory = FailureCategory.Infrastructure }, CancellationToken.None);
+      await FinishIfRunningAsync(runId, RunStatus.Failed, new RunResult { Summary = $"The factory failed: {e.Message}", FailureCategory = FailureCategory.Infrastructure });
     }
     finally
     {
@@ -911,10 +937,31 @@ public sealed partial class NightRunner(
     run.FinishedAt = time.GetUtcNow();
     run.Result = result;
     await db.SaveChangesAsync(ct);
+    // Once the run's end is stored, a shutdown no longer stops its audit entry and its evidence bundle (REQ-j3p3 AC1):
+    // a cancellation here would reach RunSafelyAsync, and a half-written bundle could not be written again.
     var category = result.FailureCategory is { } c ? $", {FailureCategories.Name(c)}" : "";
-    await audit.RecordAsync(Actor, "run.finish", $"run {runId}", $"{status.ToString().ToLowerInvariant()}{category}", ct);
+    await audit.RecordAsync(Actor, "run.finish", $"run {runId}", $"{status.ToString().ToLowerInvariant()}{category}", CancellationToken.None);
     // After the run's end and its outbound writes are recorded, so the bundle holds them (REQ-j3p3 AC1, ADR-gs3c).
-    await evidence.WriteAsync(runId, ct);
+    await evidence.WriteAsync(runId, CancellationToken.None);
+  }
+
+  /// <summary>
+  /// Ends a run the factory could not finish (shutdown, a failure of its own), unless its end is already stored: a run
+  /// that succeeded or was rejected keeps its result and its pull request (REQ-004 business rule, REQ-j3p3 AC1).
+  /// </summary>
+  private async Task FinishIfRunningAsync(int runId, RunStatus status, RunResult result)
+  {
+    await using (var db = await contexts.CreateDbContextAsync(CancellationToken.None))
+    {
+      var current = await db.Runs.AsNoTracking().Where(r => r.Id == runId).Select(r => (RunStatus?)r.Status).SingleOrDefaultAsync(CancellationToken.None);
+      if (current is not (RunStatus.Running or RunStatus.Planned))
+      {
+        log.LogWarning("Run {RunId} had already ended as {Status}; its end is kept", runId, current);
+        return;
+      }
+    }
+
+    await FinishAsync(runId, status, result, CancellationToken.None);
   }
 
   private async Task UpdateAsync(int runId, Action<Run> change, CancellationToken ct)

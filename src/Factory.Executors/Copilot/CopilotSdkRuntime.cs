@@ -38,11 +38,13 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
       // The successor of SDK 1.x EnableSessionStore = false: no write to or read from the shared session store.
       State = new SessionStateOptions { EnableCrossSessionStore = false },
       Permissions = new SessionPermissionOptions { OnRequest = (permission, _) => Task.FromResult(Decide(permission, host)) },
+      // Tools of kinds the policy cannot allow are not offered at all (REQ-014 AC21, ADR-34y8).
+      Tools = new SessionToolOptions { ExcludedTools = ExcludedTools(request.Kinds) },
       Hooks = new SessionHookOptions
       {
         Handlers = new SessionHooks
         {
-          OnPreToolUse = (input, _) => Task.FromResult(PreToolUse(input, host)),
+          OnPreToolUse = (input, _) => Task.FromResult(PreToolUse(input, host, request.Kinds)),
         },
       },
     }, ct);
@@ -83,15 +85,72 @@ public sealed class CopilotSdkRuntime(CopilotSdkOptions options, ISecretProvider
   }
 
   /// <summary>
-  /// The pre-tool hook: records the tool start for the trajectory and makes no permission decision, so the
-  /// permission request alone decides through the tool policy. A hook that answers <c>"ask"</c> makes the
-  /// runtime send a <c>PermissionRequestHook</c> confirmation, which the policy denies as an unknown kind:
-  /// every tool call failed that way after the SDK 2.x upgrade (REQ-014 AC20).
+  /// The built-in tools the runtime offers, by the kind of request the policy decides them as. Built-in tools of a kind
+  /// a session's policy cannot allow are excluded from the session and denied by the pre-tool hook (REQ-014 AC21).
   /// </summary>
-  internal static PreToolUseHookOutput? PreToolUse(PreToolUseHookInput input, IAgentHost host)
+  /// <remarks>
+  /// UNVERIFIED: the names. The SDK's XML docs name <c>bash</c> (<c>ToolSet.AddBuiltIn</c>); the package holds the strings
+  /// <c>powershell</c>, <c>view</c>, <c>edit</c>, <c>create</c>, <c>apply_patch</c> and <c>web_fetch</c>; the rest follow
+  /// the Copilot CLI docs (docs/api-notes/copilot-sdk.md). A tool not listed here falls through to the permission request.
+  /// </remarks>
+  internal static readonly IReadOnlyDictionary<string, ToolKind> BuiltInTools = new Dictionary<string, ToolKind>(StringComparer.OrdinalIgnoreCase)
+  {
+    ["bash"] = ToolKind.Shell,
+    ["read_bash"] = ToolKind.Shell,
+    ["write_bash"] = ToolKind.Shell,
+    ["stop_bash"] = ToolKind.Shell,
+    ["powershell"] = ToolKind.Shell,
+    ["read_powershell"] = ToolKind.Shell,
+    ["write_powershell"] = ToolKind.Shell,
+    ["stop_powershell"] = ToolKind.Shell,
+    ["create"] = ToolKind.Write,
+    ["edit"] = ToolKind.Write,
+    ["apply_patch"] = ToolKind.Write,
+    ["str_replace_editor"] = ToolKind.Write,
+    ["view"] = ToolKind.Read,
+    ["grep"] = ToolKind.Read,
+    ["glob"] = ToolKind.Read,
+    ["web_fetch"] = ToolKind.Url,
+    ["web_search"] = ToolKind.Url,
+  };
+
+  /// <summary>
+  /// The pre-tool hook: records the tool start for the trajectory. A known built-in tool of a kind the policy cannot allow
+  /// at all (<paramref name="kinds"/>; URL tools always) is denied here, so it is stopped even if the runtime would run it
+  /// without a permission request (REQ-014 AC21). Any other tool gets no decision, so the permission request decides through
+  /// the tool policy: a hook that answers <c>"ask"</c> makes the runtime send a <c>PermissionRequestHook</c> confirmation,
+  /// which the policy denies as an unknown kind; every tool call failed that way after the SDK 2.x upgrade (REQ-014 AC20).
+  /// </summary>
+  /// <param name="kinds">The kinds the run's policy can allow (<see cref="ToolPolicy.Kinds"/>), or <c>null</c> for all.</param>
+  internal static PreToolUseHookOutput? PreToolUse(PreToolUseHookInput input, IAgentHost host, IReadOnlySet<ToolKind>? kinds = null)
   {
     host.Record("tool-start", input.ToolName);
-    return null;
+    if (!BuiltInTools.TryGetValue(input.ToolName ?? "", out var kind) || (kind is ToolKind.Read or ToolKind.Write or ToolKind.Shell && (kinds is null || kinds.Contains(kind))))
+    {
+      return null;
+    }
+
+    var reason = kind == ToolKind.Url ? "agents have no network access" : $"this session may not use {kind.ToString().ToLowerInvariant()} tools";
+    host.Record("tool-denied", $"{input.ToolName}: {reason}");
+    return new PreToolUseHookOutput { PermissionDecision = "deny", PermissionDecisionReason = reason };
+  }
+
+  /// <summary>
+  /// The tools a session is created without: every MCP tool, the URL tools and the built-in tools of kinds the policy
+  /// cannot allow (<c>SessionToolOptions.ExcludedTools</c> as a <c>ToolSet</c>, SDK 2.0.12; ADR-34y8).
+  /// </summary>
+  internal static ToolSet ExcludedTools(IReadOnlySet<ToolKind>? kinds)
+  {
+    var excluded = new ToolSet().AddMcp("*");
+    foreach (var (name, kind) in BuiltInTools.OrderBy(t => t.Key, StringComparer.Ordinal))
+    {
+      if (kind == ToolKind.Url || (kinds is not null && !kinds.Contains(kind)))
+      {
+        excluded.AddBuiltIn(name);
+      }
+    }
+
+    return excluded;
   }
 
   private static PermissionDecision Decide(PermissionRequest permission, IAgentHost host)

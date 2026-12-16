@@ -109,6 +109,27 @@ public sealed class EvidenceWriterTests : IDisposable
   }
 
   [Fact]
+  public async Task WriteAsync_WhenAnEarlierWriteStoppedBeforeTheRunRecordedIt_ShouldSetItAsideAndWriteAnIntactBundle()
+  {
+    var id = await AddRunAsync(RunStatus.Cancelled);
+    Directory.CreateDirectory(Store.Root);
+    await File.WriteAllTextAsync(Store.ZipOf(id), "half written");
+
+    await Writer.WriteAsync(id);
+
+    var run = await RunAsync(id);
+    Assert.Null(run.EvidenceRefusal);
+    Assert.True(Store.Check(id, run.EvidenceSha256!).Intact);
+    var aside = Assert.Single(Directory.GetFiles(Store.Root, $"run-{id}-evidence.zip.unrecorded-*"));
+    Assert.Equal("half written", await File.ReadAllTextAsync(aside));
+    Assert.Single(await AuditAsync("evidence.unrecorded"));
+  }
+
+  [Fact]
+  public async Task SetAsideUnrecorded_WhenNothingIsThere_ShouldMoveNothing() =>
+    Assert.Null(Store.SetAsideUnrecorded(4711, DateTimeOffset.UnixEpoch));
+
+  [Fact]
   public async Task CheckAsync_WhenTheRunDoesNotExist_ShouldSaySo() =>
     await Assert.ThrowsAsync<KeyNotFoundException>(() => Writer.CheckAsync(999, "demo.developer"));
 
