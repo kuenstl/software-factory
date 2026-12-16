@@ -67,12 +67,30 @@ function Show-Windows {
   }
 }
 
-$demo = WaitFor 'the first-run wizard' { Find 'Set up Software Factory' 'Try the demo instead' }
+$null = WaitFor 'the first-run wizard' { Find 'Set up Software Factory' 'Try the demo instead' }
 Write-Host 'The first-run wizard is open; choosing "Try the demo instead".'
-$demo.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 
-# The start page (desktop/dist/index.html) stays in the tree for a moment after the window's title
-# names the UI's page, so wait for the page itself.
-$null = WaitFor 'the factory window''s page to show "Needs you"' { Find 'Software Factory' 'Needs you' -Document }
+# The button can be in the page's accessibility tree before setup.js has given it its click
+# handler, and then an Invoke does nothing. So the button is invoked again every few seconds until
+# the wizard shows that it starts the factory ("Starting the factory in demo mode…") or the
+# factory's page is there. The start page (desktop/dist/index.html) stays in the tree for a moment
+# after the window's title names the UI's page, so wait for the page itself.
+$script:nextClick = Get-Date
+$null = WaitFor 'the factory window''s page to show "Needs you"' {
+  $page = Find 'Software Factory' 'Needs you' -Document
+  if ($page) { return $page }
+  if ((Get-Date) -ge $script:nextClick -and -not (Find 'Set up Software Factory' 'Starting the factory')) {
+    $demo = Find 'Set up Software Factory' 'Try the demo instead'
+    if ($demo -and $demo.Current.IsEnabled) {
+      try {
+        $demo.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+      } catch {
+        Write-Host "Choosing ""Try the demo instead"" failed: $_"
+      }
+    }
+    $script:nextClick = (Get-Date).AddSeconds(5)
+  }
+  $null
+}
 Show-Windows
 Write-Host 'The factory window shows the UI.'

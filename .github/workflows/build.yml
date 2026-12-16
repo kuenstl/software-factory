@@ -267,8 +267,10 @@ jobs:
 
       # The installer is tried, not only built (REQ-017 AC1, AC3): silent per-user install,
       # the installed backend answers and stops, the app starts, the uninstaller removes it.
+      # Its own timeout, so a hang fails the step with its log instead of cancelling the job.
       - name: Install smoke test
         if: runner.os == 'Windows'
+        timeout-minutes: 15
         shell: pwsh
         run: |
           $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
@@ -277,6 +279,7 @@ jobs:
       # What the smoke test saw of the app's window, also when it failed.
       - name: Upload smoke test screenshots
         if: always() && runner.os == 'Windows'
+        timeout-minutes: 10
         uses: actions/upload-artifact@v4
         with:
           name: smoke-screens-windows
@@ -285,6 +288,7 @@ jobs:
           retention-days: 14
 
       - name: Upload installers
+        timeout-minutes: 15
         uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ runner.os }}
