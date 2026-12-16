@@ -114,15 +114,9 @@ public sealed partial class NightRunner(
       var due = window.WaitForSharedFiles ? await OutOfTheWayAsync(db, dueNow, free, ct) : dueNow.Take(free).ToList();
       // Followed before the runs are saved as running, so a run's page never shows a running run without progress (REQ-006 AC11).
       var trackers = due.ToDictionary(r => r.Id, r => progress.Start(r.Id, RunProgress.Phases.Bundle));
-      foreach (var run in due)
-      {
-        run.Status = RunStatus.Running;
-        run.StartedAt = time.GetUtcNow();
-      }
-
       try
       {
-        await db.SaveChangesAsync(ct);
+        ids = await StartAsync(db, due, ct);
       }
       catch
       {
@@ -134,7 +128,11 @@ public sealed partial class NightRunner(
         throw;
       }
 
-      ids = due.Select(r => r.Id).ToList();
+      foreach (var id in trackers.Keys.Except(ids))
+      {
+        progress.End(id);
+      }
+
       started = ids.Select(id => RunSafelyAsync(id, trackers[id], ct)).ToList();
       lock (_gate)
       {
@@ -152,6 +150,34 @@ public sealed partial class NightRunner(
     }
 
     return ids;
+  }
+
+  /// <summary>
+  /// Saves the runs as running, each only if it still waits to start (ADR-p72h): between reading them and now a person
+  /// may have withdrawn the approval of a run's plan, which cancelled it (REQ-034 AC18). The status is read again and
+  /// saved in one transaction that holds the database's write lock, so no withdrawal commits in between.
+  /// </summary>
+  /// <returns>The ids of the runs that started, in the order given.</returns>
+  private async Task<List<int>> StartAsync(FactoryDbContext db, List<Run> due, CancellationToken ct)
+  {
+    if (due.Count == 0)
+    {
+      return [];
+    }
+
+    await using var transaction = await db.Database.BeginTransactionAsync(ct);
+    var ids = due.Select(r => r.Id).ToList();
+    var waiting = await db.Runs.AsNoTracking().Where(r => ids.Contains(r.Id) && r.Status == RunStatus.Planned).Select(r => r.Id).ToListAsync(ct);
+    var starting = due.Where(r => waiting.Contains(r.Id)).ToList();
+    foreach (var run in starting)
+    {
+      run.Status = RunStatus.Running;
+      run.StartedAt = time.GetUtcNow();
+    }
+
+    await db.SaveChangesAsync(ct);
+    await transaction.CommitAsync(ct);
+    return starting.Select(r => r.Id).ToList();
   }
 
   /// <summary>

@@ -26,6 +26,7 @@ public sealed class ImplementationPlanSteps(DemoContext demo)
   private GatedPlanningAgent? _gated;
   private RecordingPlanningAgent? _recording;
   private Task<ImplementationPlan>? _writing;
+  private IReadOnlyList<int>? _started;
 
   private IServiceProvider Services => demo.RequireApp().Services;
 
@@ -230,6 +231,94 @@ public sealed class ImplementationPlanSteps(DemoContext demo)
     var run = await Planning.LatestRunOfAsync(Plan.Id);
     Assert.NotNull(run);
     Assert.Equal((RunStatus.Cancelled, (DateTimeOffset?)null), (run.Status, run.StartedAt));
+  }
+
+  [When("I rename task {int} to {string}")]
+  public async Task WhenIRenameATask(int number, string title)
+  {
+    var tasks = Plan.Tasks.Select((t, i) => i == number - 1 ? new PlanTask { Title = title, Files = t.Files, Rules = t.Rules, Check = t.Check, Size = t.Size } : t).ToList();
+    _plan = await Planning.UpdateAsync(Plan.Id, new PlanEdit(tasks, Plan.Risks, Plan.Rollback, Plan.OutOfScope, Plan.OpenQuestions), User);
+  }
+
+  // REQ-034 AC18 (ADR-v4w9): read from the API, as the plan page shows them.
+  [Then("the plan lists {int} sub-task as no longer in the plan")]
+  public async Task ThenThePlanListsSubTasksNoLongerInThePlan(int count)
+  {
+    var items = (await PlanPageAsync(Plan.TicketKey)).Plan!.SubIssues.Items;
+    var old = items.Where(i => i.NoLongerInPlan).ToList();
+    Assert.Equal(count, old.Count);
+    Assert.All(old, i => Assert.NotNull(i.Key));
+    Assert.DoesNotContain(old, i => Plan.Tasks.Any(t => t.Title == i.Summary));
+  }
+
+  [Then("the audit log of the approval names the sub-task no longer in the plan")]
+  public async Task ThenTheAuditLogNamesTheOldSubTask()
+  {
+    var old = Assert.Single(Plan.SubIssues, s => s.NoLongerInPlan);
+    var entries = await Services.GetRequiredService<IAuditLog>().ListAsync(100);
+    Assert.Contains(entries, e => e.Action == "plan.approve" && e.Details.Contains($"no longer in the plan, left in the tracker: {old.Key}"));
+  }
+
+  // ADR-p72h: runs that share files wait, so the runner lists the open pull requests between reading a run and starting it.
+  [Given("the night runner checks the open pull requests before it starts a run")]
+  public void GivenTheNightRunnerChecksThePullRequests()
+  {
+    demo.Config = new FactoryConfigCopy();
+    demo.Config.Replace("budgets.yaml", "waitForSharedFiles: false", "waitForSharedFiles: true");
+    demo.App?.Dispose();
+    demo.App = new DemoApp { ConfigDirectory = demo.Config.Directory, ExtraServices = s => HookedSourceControl.Wrap(s, _ => { }) };
+  }
+
+  [When("the approval of the plan is withdrawn while the night runner checks the open pull requests")]
+  public async Task WhenTheApprovalIsWithdrawnWhileTheRunnerChecks()
+  {
+    var run = (await Planning.LatestRunOfAsync(Plan.Id))!;
+    if (run.NotBefore is { } notBefore)
+    {
+      demo.RequireApp().Time.Set(notBefore.AddMinutes(1));
+    }
+
+    var withdrawn = false;
+    var sourceControl = (HookedSourceControl)Services.GetRequiredService<ISourceControl>();
+    sourceControl.BeforeListPullRequests = async () =>
+    {
+      await Planning.UnapproveAsync(Plan.Id, User);
+      withdrawn = true;
+    };
+    _started = await Services.GetRequiredService<NightRunner>().TickAsync();
+    Assert.True(withdrawn);
+  }
+
+  [Then("the night runner started no run")]
+  public void ThenTheNightRunnerStartedNoRun() => Assert.Empty(_started ?? throw new InvalidOperationException("Tick the night runner first"));
+
+  [When(@"^I withdraw the approval of the spec of (ACME-\d+)$")]
+  public async Task WhenIWithdrawTheApprovalOfTheSpec(string key)
+  {
+    var refinements = Services.GetRequiredService<RefinementService>();
+    await refinements.UnapproveAsync((await refinements.FindAsync(key))!.Id, User);
+  }
+
+  [Then("approving the plan is refused because {string}")]
+  public async Task ThenApprovingThePlanIsRefusedBecause(string reason)
+  {
+    var refused = await Assert.ThrowsAsync<PlanRefusedException>(() => Planning.ApproveAsync(Plan.Id, User));
+    Assert.Contains(reason, refused.Message);
+  }
+
+  [When("the planning agent finishes both steps")]
+  public async Task WhenThePlanningAgentFinishesBothSteps()
+  {
+    Gated.Continue();
+    await Gated.StepStartedAsync();
+    Gated.Continue();
+  }
+
+  [Then(@"^(ACME-\d+) has no plan$")]
+  public async Task ThenTheTicketHasNoPlan(string key)
+  {
+    await using var db = await Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    Assert.False(await db.Plans.AnyAsync(p => p.TicketKey == key));
   }
 
   [When(@"^I split task (\d+) of the plan$")]

@@ -117,11 +117,15 @@ public static class PlanReview
     return path;
   }
 
-  /// <summary>A task as a person or the agent wrote it, trimmed: no blank file, each file and rule once, rules in order.</summary>
-  public static PlanTask Tidy(PlanTask task) => new()
+  /// <summary>
+  /// A task as a person or the agent wrote it, trimmed: no blank file, each file as <see cref="RepositoryPath"/> names it
+  /// and once, each rule once, rules in order.
+  /// </summary>
+  /// <param name="repository">The local source repository, so an absolute path inside it becomes relative; <c>null</c> when it is not known.</param>
+  public static PlanTask Tidy(PlanTask task, string? repository = null) => new()
   {
     Title = task.Title.Trim(),
-    Files = task.Files.Select(f => RepositoryPath(f)).Where(f => f.Length > 0).Distinct(StringComparer.Ordinal).ToList(),
+    Files = task.Files.Select(f => RepositoryPath(f, repository)).Where(f => f.Length > 0).Distinct(StringComparer.Ordinal).ToList(),
     Rules = task.Rules.Distinct().Order().ToList(),
     Check = task.Check.Trim(),
     Size = task.Size,

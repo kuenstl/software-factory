@@ -182,6 +182,15 @@ public class PlanReviewTests
   }
 
   [Fact]
+  public void Tidy_WhenAPersonWritesAnAbsoluteWindowsPathInsideTheRepository_ShouldMakeItRelative()
+  {
+    // REQ-034 AC4.2: a person's edit goes through Tidy with the repository, as the agent's paths do.
+    var tidy = PlanReview.Tidy(Task([1], [@"C:\repo\src\Foo.cs", @"c:\Repo\src\Foo.cs", @"D:\other\Bar.cs"]), @"C:\repo");
+
+    Assert.Equal(["src/Foo.cs", "D:/other/Bar.cs"], tidy.Files);
+  }
+
+  [Fact]
   public void Files_WhenTasksShareFiles_ShouldListEachOnceInTaskOrder()
   {
     var plan = new ImplementationPlan

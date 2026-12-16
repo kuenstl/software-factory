@@ -1,4 +1,5 @@
 using Factory.Connectors.Fakes;
+using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Ports;
@@ -7,6 +8,8 @@ using Factory.Persistence;
 using Factory.Tests.Support;
 using Factory.Web.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace Factory.Tests.Web;
 
@@ -121,6 +124,64 @@ public sealed class PlanUnapproveTests : IDisposable
     var again = await Service.WriteAsync("ACME-101", DemoHarness.User, again: true);
 
     Assert.Equal((plan.Id, PlanState.Drafted), (again.Id, again.State));
+  }
+
+  [Fact]
+  public async Task ApproveAsync_WhenTheWithdrawnPlanGotANewTask_ShouldWriteItsSubTaskAndListTheOldOne()
+  {
+    // REQ-034 AC18 (ADR-v4w9).
+    var plan = await ApprovedAndStartedAsync();
+    Assert.Equal(2, await SubTasksAsync());
+    var old = plan.SubIssues[1];
+    await Service.UnapproveAsync(plan.Id, DemoHarness.User);
+    var tasks = plan.Tasks.Select((t, i) => i == 1 ? new PlanTask { Title = "Show the night setback", Files = t.Files, Rules = t.Rules, Check = t.Check, Size = t.Size } : t).ToList();
+    var edited = await Service.UpdateAsync(plan.Id, new PlanEdit(tasks, plan.Risks, plan.Rollback, plan.OutOfScope, []), DemoHarness.User);
+
+    var preview = await Service.SubIssuesOfAsync(edited);
+    var approved = await Service.ApproveAsync(plan.Id, DemoHarness.User);
+
+    // The page says before approval what approving again writes.
+    Assert.Equal(
+      [(plan.SubIssues[0].Summary, plan.SubIssues[0].Key, false), ("Show the night setback", null, false), (old.Summary, old.Key, true)],
+      preview.SubIssues.Select(s => (s.Summary, s.Key, s.NoLongerInPlan)).ToList());
+    Assert.Equal(3, await SubTasksAsync());
+    Assert.Equal(
+      [(plan.SubIssues[0].Key, false), (approved.SubIssues[1].Key, false), (old.Key, true)],
+      approved.SubIssues.Select(s => (s.Key, s.NoLongerInPlan)).ToList());
+    Assert.Equal("Show the night setback", approved.SubIssues[1].Summary);
+    var audit = await _demo.Service<IAuditLog>().ListAsync(50);
+    Assert.Contains(audit, e => e.Action == "plan.approve" && e.Details.Contains($"no longer in the plan, left in the tracker: {old.Key}"));
+  }
+
+  [Fact]
+  public async Task ApproveAsync_WhenTheSpecWasWithdrawn_ShouldRefuseAndWriteNoSubTask()
+  {
+    // REQ-034 AC5 (ADR-p72h).
+    await _demo.ApproveSpecAsync("ACME-101");
+    var plan = await Service.WriteAsync("ACME-101", DemoHarness.User);
+    var refinements = _demo.Service<RefinementService>();
+    await refinements.UnapproveAsync((await refinements.FindAsync("ACME-101"))!.Id, DemoHarness.User);
+
+    var refused = await Assert.ThrowsAsync<PlanRefusedException>(() => Service.ApproveAsync(plan.Id, DemoHarness.User));
+
+    Assert.Contains("approve the spec again first", refused.Message);
+    Assert.Equal(0, await SubTasksAsync());
+  }
+
+  [Fact]
+  public async Task UpdateAsync_WhenAPersonWritesAnAbsolutePathInsideTheRepository_ShouldSaveTheRepositoryPath()
+  {
+    // REQ-034 AC4.2: the person's edit is tidied with the source repository, as the agent's paths are.
+    await _demo.ApproveSpecAsync("ACME-101");
+    var plan = await Service.WriteAsync("ACME-101", DemoHarness.User);
+    var options = _demo.Service<IOptions<FactoryOptions>>().Value;
+    var repository = Path.GetFullPath(options.SourceRepository, _demo.Service<IHostEnvironment>().ContentRootPath);
+    var windows = repository.Replace('/', '\\') + @"\src\Acme.Thermostat\Thermostat.cs";
+    var tasks = plan.Tasks.Select((t, i) => i == 0 ? new PlanTask { Title = t.Title, Files = [windows, Path.Combine(repository, "src", "Acme.Thermostat", "Night.cs")], Rules = t.Rules, Check = t.Check, Size = t.Size } : t).ToList();
+
+    var edited = await Service.UpdateAsync(plan.Id, new PlanEdit(tasks, plan.Risks, plan.Rollback, plan.OutOfScope, []), DemoHarness.User);
+
+    Assert.Equal(["src/Acme.Thermostat/Thermostat.cs", "src/Acme.Thermostat/Night.cs"], edited.Tasks[0].Files);
   }
 
   private async Task<int> SubTasksAsync() => (await _demo.Service<IIssueTracker>().ListIssuesAsync("ACME")).Count(i => i.ParentKey == "ACME-101");

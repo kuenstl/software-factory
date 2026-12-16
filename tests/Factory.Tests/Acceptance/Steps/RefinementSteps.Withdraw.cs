@@ -2,9 +2,11 @@ using System.Net;
 using Factory.Core.Audit;
 using Factory.Core.Domain;
 using Factory.Core.Refinement;
+using Factory.Persistence;
 using Factory.Tests.Support;
 using Factory.Web.Api;
 using Factory.Web.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
 
@@ -53,6 +55,20 @@ public sealed partial class RefinementSteps
 
   [When(@"^the plan of (ACME-\d+) is written and approved$")]
   public Task WhenThePlanIsWrittenAndApproved(string key) => PlanSteps.ApprovePlanAsync(demo.RequireApp().Services, key, User);
+
+  [When(@"^the plan of (ACME-\d+) is written$")]
+  public Task WhenThePlanIsWritten(string key) => demo.RequireApp().Services.GetRequiredService<PlanningService>().WriteAsync(key, User);
+
+  // REQ-002 AC36 (ADR-p72h): a withdrawn spec's plan is not approved.
+  [Then(@"^approving the plan of (ACME-\d+) is refused because ""(.+)""$")]
+  public async Task ThenApprovingThePlanIsRefused(string key, string reason)
+  {
+    var planning = demo.RequireApp().Services.GetRequiredService<PlanningService>();
+    await using var db = await demo.RequireApp().Services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    var plan = await db.Plans.AsNoTracking().SingleAsync(p => p.TicketKey == key);
+    var error = await Assert.ThrowsAsync<PlanRefusedException>(() => planning.ApproveAsync(plan.Id, User));
+    Assert.Contains(reason, error.Message);
+  }
 
   [Then("withdrawing the approval of the spec is refused because {string}")]
   public async Task ThenWithdrawingIsRefused(string reason)

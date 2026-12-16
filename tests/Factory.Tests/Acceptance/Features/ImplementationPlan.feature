@@ -99,6 +99,46 @@ Feature: Implementation plan and plan review
     And the plan's plan.md holds the decision "Does 06:00 still count as night?" with "No, the day starts at 06:00."
     And the audit log records "plan.unapprove" and "plan.answer" for ACME-101
 
+  # REQ-034 AC18 (ADR-v4w9): a plan written again after its approval was withdrawn writes sub-issues for its new tasks.
+  Scenario: Approving a withdrawn plan again writes sub-issues for its new tasks and lists the old ones
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve the plan, which starts its run
+    Then Jira has 2 sub-tasks under ACME-101
+    When I withdraw the approval of the plan
+    And I rename task 2 to "Show the night setback on the display"
+    And I approve the plan
+    Then Jira has 3 sub-tasks under ACME-101
+    And the plan lists 1 sub-task as no longer in the plan
+    And the audit log of the approval names the sub-task no longer in the plan
+
+  # REQ-034 AC18 (ADR-p72h): the withdrawal and the start of the waiting run decide in one write.
+  Scenario: A run whose plan's approval is withdrawn while the night runner starts it does not start
+    Given the night runner checks the open pull requests before it starts a run
+    And ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve the plan, which starts its run
+    And the approval of the plan is withdrawn while the night runner checks the open pull requests
+    Then the night runner started no run
+    And the plan's run was cancelled before it started
+
+  # REQ-034 AC5 (ADR-p72h): a withdrawn spec's plan is not approved, so it writes nothing to the tracker.
+  Scenario: The plan of a withdrawn spec is not approved
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I withdraw the approval of the spec of ACME-101
+    Then approving the plan is refused because "approve the spec again first"
+    And Jira has 0 sub-tasks under ACME-101
+
+  Scenario: A plan whose spec is withdrawn while it is written is not saved
+    Given the planning agent waits at each step
+    And ACME-101 is refined and approved
+    When I start writing the plan of ACME-101
+    And I withdraw the approval of the spec of ACME-101
+    And the planning agent finishes both steps
+    Then writing the plan is refused with "The spec's approval was withdrawn while the plan was written; no plan was saved."
+    And ACME-101 has no plan
+
   # REQ-034 AC16 (ADR-d6mj): sub-issues are written when the plan is approved, from its tasks.
   Scenario: Approving a plan creates one sub-task per task
     Given ACME-101 is refined and approved
