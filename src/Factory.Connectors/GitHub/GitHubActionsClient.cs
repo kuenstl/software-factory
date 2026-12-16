@@ -87,13 +87,14 @@ public sealed class GitHubActionsClient(HttpClient http, GitHubOptions options, 
     }
 
     var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    long kept = 0;
     for (var page = 1; ; page++)
     {
       var response = await RestCalls.SendAsync(http, Request(HttpMethod.Get, $"{RepoPath}/actions/runs/{buildId}/artifacts?per_page={options.PageSize}&page={page}"), SystemName, $"Build {buildId}", ct);
       var listed = await RestCalls.ReadAsync<GitHubArtifacts>(response, SystemName, ct);
       foreach (var artifact in listed.Artifacts.Where(a => !a.Expired))
       {
-        await ReadZipAsync(artifact, files, ct);
+        kept = await ReadZipAsync(artifact, files, kept, ct);
       }
 
       if (listed.Artifacts.Count < options.PageSize)
@@ -108,21 +109,33 @@ public sealed class GitHubActionsClient(HttpClient http, GitHubOptions options, 
 
   // The download answers with a redirect to a short-lived URL; HttpClient follows it and drops the
   // Authorization header on the way (docs/api-notes/github-actions.md), so the token never reaches the storage host.
-  private async Task ReadZipAsync(GitHubArtifact artifact, Dictionary<string, byte[]> files, CancellationToken ct)
+  /// <param name="kept">The bytes of the build's files read so far.</param>
+  /// <returns><paramref name="kept"/> plus the bytes of this artifact's files.</returns>
+  private async Task<long> ReadZipAsync(GitHubArtifact artifact, Dictionary<string, byte[]> files, long kept, CancellationToken ct)
   {
     var request = Request(HttpMethod.Get, $"{RepoPath}/actions/artifacts/{artifact.Id}/zip", accept: "*/*");
     var what = $"Artifact {artifact.Name}";
     // The build ran an agent and its code: the zip's size and what it unpacks to are its choice.
     using var response = await RestCalls.SendAsync(http, request, SystemName, what, ct, HttpCompletionOption.ResponseHeadersRead);
-    using var zip = new ZipArchive(new MemoryStream(await RestCalls.ReadBytesAsync(response, BuildArtifact.MaxSize, SystemName, what, ct)), ZipArchiveMode.Read);
+    using var zip = new ZipArchive(new MemoryStream(await RestCalls.ReadBytesAsync(response, BuildArtifact.MaxSize, http.Timeout, SystemName, what, ct)), ZipArchiveMode.Read);
     // UNVERIFIED: upload-artifact puts the files of a single uploaded folder at the zip's root.
     foreach (var entry in zip.Entries.Where(e => !e.FullName.EndsWith('/')))
     {
       var path = $"{artifact.Name}/{entry.FullName.Replace('\\', '/')}";
       using var content = entry.Open();
-      files[path] = await RestCalls.ReadBytesAsync(content, BuildArtifact.MaxSize, ct)
+      var bytes = await RestCalls.ReadBytesAsync(content, BuildArtifact.MaxSize, ct)
         ?? throw new ConnectorException(SystemName, response.StatusCode, $"Artifact {path} is larger than the {BuildArtifact.MaxSize / (1024 * 1024)} MiB the factory reads");
+      // All of a build's files are kept in memory: many small zips, or one that unpacks to many large files, add up.
+      kept += bytes.LongLength;
+      if (kept > BuildArtifact.MaxTotalSize)
+      {
+        throw new ConnectorException(SystemName, response.StatusCode, $"The artifacts of the build are larger than the {BuildArtifact.MaxTotalSize / (1024 * 1024)} MiB the factory reads");
+      }
+
+      files[path] = bytes;
     }
+
+    return kept;
   }
 
   private static Build ToBuild(GitHubWorkflowRun run)

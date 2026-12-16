@@ -36,7 +36,7 @@ internal static class RestCalls
   /// <summary>Sends the request; <c>null</c> on 404, the response on success, otherwise throws.</summary>
   /// <param name="completion">
   /// <see cref="HttpCompletionOption.ResponseHeadersRead"/> for a body of unknown size, which the caller then reads
-  /// with <see cref="ReadBytesAsync(HttpResponseMessage, long, string, string, CancellationToken)"/>; by default the body is buffered.
+  /// with <see cref="ReadBytesAsync(HttpResponseMessage, long, TimeSpan, string, string, CancellationToken)"/>; by default the body is buffered.
   /// </param>
   public static async Task<HttpResponseMessage?> SendOrNullAsync(
     HttpClient http, HttpRequestMessage request, string system, CancellationToken ct, HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
@@ -68,16 +68,29 @@ internal static class RestCalls
   /// bytes: a larger one is refused by its <c>Content-Length</c>, or once more than <paramref name="max"/> bytes arrived,
   /// so a body the other side chose cannot fill the factory's memory.
   /// </summary>
-  /// <exception cref="ConnectorException">The body is larger than <paramref name="max"/>.</exception>
-  public static async Task<byte[]> ReadBytesAsync(HttpResponseMessage response, long max, string system, string what, CancellationToken ct)
+  /// <param name="timeout">
+  /// How long the body may take: the client's own timeout ends when the headers arrive, so without this a body that
+  /// stops half way would be waited for until the caller gives up. <see cref="Timeout.InfiniteTimeSpan"/> for no limit.
+  /// </param>
+  /// <exception cref="ConnectorException">The body is larger than <paramref name="max"/>, or did not arrive within <paramref name="timeout"/>.</exception>
+  public static async Task<byte[]> ReadBytesAsync(HttpResponseMessage response, long max, TimeSpan timeout, string system, string what, CancellationToken ct)
   {
     if (response.Content.Headers.ContentLength > max)
     {
       throw TooLarge(response, max, system, what);
     }
 
-    await using var body = await response.Content.ReadAsStreamAsync(ct);
-    return await ReadBytesAsync(body, max, ct) ?? throw TooLarge(response, max, system, what);
+    using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    limit.CancelAfter(timeout);
+    try
+    {
+      await using var body = await response.Content.ReadAsStreamAsync(limit.Token);
+      return await ReadBytesAsync(body, max, limit.Token) ?? throw TooLarge(response, max, system, what);
+    }
+    catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+    {
+      throw new ConnectorException(system, response.StatusCode, $"{what} did not arrive within {timeout}");
+    }
   }
 
   /// <summary>Everything in <paramref name="stream"/>, or <c>null</c> when it holds more than <paramref name="max"/> bytes.</summary>

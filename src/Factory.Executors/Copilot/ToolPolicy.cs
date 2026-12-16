@@ -293,21 +293,32 @@ public sealed partial class ToolPolicy
     }
 
     var subcommand = i < words.Length ? words[i].ToLowerInvariant() : "";
-    if (DeniedGitCommands.Contains(subcommand))
+    // remote-ext, remote-fd and the like are git's remote helpers; remote-ext starts the program it is given.
+    if (DeniedGitCommands.Contains(subcommand) || subcommand.StartsWith("remote-", StringComparison.Ordinal))
     {
       return "git commands that reach a remote or change git's configuration are not allowed; the orchestrator pushes";
     }
 
-    return words.Skip(i).Any(w => ProgramOptions.Any(o => w.StartsWith(o, StringComparison.OrdinalIgnoreCase)) || ShortProgramOption(subcommand, w))
+    return words.Skip(i).Any(w => LongProgramOption(w) || ShortProgramOption(subcommand, w))
       ? "git options that reach a remote or run a program are not allowed"
       : null;
   }
 
-  // rebase -x <command> and grep -O<pager> are the short forms of --exec and --open-files-in-pager; -x and -O mean
-  // something harmless elsewhere (git clean -x, git diff -O<order file>).
+  // git takes a long option by any prefix that names only one (--ex is --exec for rebase), so a word that a
+  // program option starts with is denied like one that starts with it (--exec=cmd, --remote-url).
+  private static bool LongProgramOption(string word)
+  {
+    var name = word.Split('=')[0];
+    return name.Length > 2 && name.StartsWith("--", StringComparison.Ordinal)
+      && ProgramOptions.Any(o => name.StartsWith(o, StringComparison.OrdinalIgnoreCase) || o.StartsWith(name, StringComparison.OrdinalIgnoreCase));
+  }
+
+  // rebase -x <command> and grep -O<pager> are the short forms of --exec and --open-files-in-pager, also inside a
+  // cluster (-ix, -nO<pager>); -x and -O mean something harmless elsewhere (git clean -x, git diff -O<order file>).
   private static bool ShortProgramOption(string subcommand, string word) =>
-    (subcommand == "rebase" && word.StartsWith("-x", StringComparison.Ordinal))
-    || (subcommand == "grep" && word.StartsWith("-O", StringComparison.Ordinal));
+    word.Length > 1 && word[0] == '-' && word[1] != '-'
+    && ((subcommand == "rebase" && word.Contains('x', StringComparison.Ordinal))
+      || (subcommand == "grep" && word.Contains('O', StringComparison.Ordinal)));
 
   // -c, -e, --eval, -exec, and short clusters such as -ne or -Bc: code in the arguments rather than in a file.
   private static bool InlineCode(string word)

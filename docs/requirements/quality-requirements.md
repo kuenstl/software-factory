@@ -124,7 +124,7 @@ Windows authentication restricted to an AD group (ADR-0021).
 
 The data directory (bundles, workspaces, the database, trajectories, evidence bundles) holds ticket
 text and source. On Linux and macOS the factory sets it to mode 0700 at every start, so only its
-own account opens it; on Windows the installer's ACL (server) or `%LOCALAPPDATA%` (desktop) does that.
+own account opens it; a directory of another account (a mounted volume) is used as it is; on Windows the installer's ACL (server) or `%LOCALAPPDATA%` (desktop) does that.
 
 ## QUAL-011: Coverage gate
 

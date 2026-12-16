@@ -53,4 +53,7 @@ public sealed record BuildArtifact(string Path, long Size)
   /// so its artifacts are untrusted (QUAL-004): one that is larger is refused instead of read into memory.
   /// </summary>
   public const long MaxSize = 32 * 1024 * 1024;
+
+  /// <summary>The most a build server keeps of one build's artifacts when it has to read them all at once (GitHub Actions' zips), 128 MiB.</summary>
+  public const long MaxTotalSize = 4 * MaxSize;
 }

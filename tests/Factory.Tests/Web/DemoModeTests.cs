@@ -31,6 +31,7 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
   [Theory]
   [InlineData("localhost", HttpStatusCode.OK)]
   [InlineData("127.0.0.1:5114", HttpStatusCode.OK)]
+  [InlineData("[::1]:5114", HttpStatusCode.OK)]
   [InlineData("attacker.example", HttpStatusCode.BadRequest)]
   public async Task Api_WhenTheHostIsNotThisMachine_ShouldRefuse(string host, HttpStatusCode expected)
   {

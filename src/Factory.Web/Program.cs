@@ -57,7 +57,7 @@ var signedIn = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build
 switch (factory.Hosting)
 {
   case FactoryHosting.Laptop:
-    builder.Services.AddDemoSignIn();
+    builder.Services.AddDemoSignIn(builder.Configuration);
     break;
   case FactoryHosting.Desktop:
     builder.AddDesktopHosting(factory.StateDirectory);

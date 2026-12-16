@@ -154,6 +154,31 @@ public class GitHubActionsClientTests
     Assert.Equal(($"Bearer {RecordedHttp.Token}", "software-factory", "2026-03-10"), (request.Authorization, request.Headers["User-Agent"], request.Headers["X-GitHub-Api-Version"]));
   }
 
+  [Fact]
+  public async Task ListArtifactsAsync_WhenAFileUnpacksToMoreThanTheFactoryReads_ShouldRefuse()
+  {
+    // The build ran an agent and its code: a small zip can unpack to any size.
+    var large = new string('a', (int)BuildArtifact.MaxSize + 1);
+    _http.Expect(HttpMethod.Get, $"{Repo}/actions/runs/9001/artifacts?per_page=100&page=1", HttpStatusCode.OK, "github/artifacts.json")
+       .ExpectBytes(HttpMethod.Get, $"{Repo}/actions/artifacts/11/zip", HttpStatusCode.OK, Zip(("trajectory.jsonl", large)));
+
+    var error = await Assert.ThrowsAsync<ConnectorException>(() => _actions.ListArtifactsAsync(9001));
+
+    Assert.Contains("trajectory.jsonl is larger than the 32 MiB", error.Message);
+  }
+
+  [Fact]
+  public async Task ListArtifactsAsync_WhenTheFilesTogetherAreMoreThanTheFactoryKeeps_ShouldRefuse()
+  {
+    var file = new string('a', (int)BuildArtifact.MaxSize - 1);
+    _http.Expect(HttpMethod.Get, $"{Repo}/actions/runs/9001/artifacts?per_page=100&page=1", HttpStatusCode.OK, "github/artifacts.json")
+       .ExpectBytes(HttpMethod.Get, $"{Repo}/actions/artifacts/11/zip", HttpStatusCode.OK, Zip(("a", file), ("b", file), ("c", file), ("d", file), ("e", file)));
+
+    var error = await Assert.ThrowsAsync<ConnectorException>(() => _actions.ListArtifactsAsync(9001));
+
+    Assert.Contains("larger than the 128 MiB", error.Message);
+  }
+
   private void ExpectArtifacts() =>
     _http.Expect(HttpMethod.Get, $"{Repo}/actions/runs/9001/artifacts?per_page=100&page=1", HttpStatusCode.OK, "github/artifacts.json")
        .ExpectBytes(HttpMethod.Get, $"{Repo}/actions/artifacts/11/zip", HttpStatusCode.OK, Zip(("patch.diff", "diff --git a/x b/x\n"), ("reports/", ""), ("reports/run-report.json", "{}")));
