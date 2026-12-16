@@ -2,6 +2,7 @@
   import { goto, invalidateAll } from '$app/navigation';
   import { attempt, send } from '#lib/api.ts';
   import Breadcrumb from '#lib/components/Breadcrumb.svelte';
+  import EvidenceSection from '#lib/components/EvidenceSection.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import MarkdownBlocks from '#lib/components/markdown/MarkdownBlocks.svelte';
   import MarkdownInline from '#lib/components/markdown/MarkdownInline.svelte';
@@ -223,6 +224,11 @@
     </section>
   {/if}
 
+  <!-- REQ-j3p3 AC6: after "Checks", or after "How it stopped" when the run has no checks. -->
+  {#if detail.evidence}
+    <EvidenceSection runId={run.id} evidence={detail.evidence} />
+  {/if}
+
   {#if (detail.criticRounds ?? []).length > 0}
     <!-- REQ-mj26 AC9: the critics before the pull request, and what they left to a person. -->
     <section aria-labelledby="critics-heading">
@@ -308,4 +314,9 @@
       <p class="empty"><Icon name="info" /><span>No trajectory was recorded for this run.</span></p>
     {/if}
   </section>
+{/if}
+
+{#if !detail.ended && detail.evidence}
+  <!-- REQ-j3p3 AC11: the bundle is written when the run ends. -->
+  <EvidenceSection runId={run.id} evidence={detail.evidence} />
 {/if}

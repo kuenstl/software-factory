@@ -3,6 +3,7 @@ using Factory.Core;
 using Factory.Core.Audit;
 using Factory.Core.Bundles;
 using Factory.Core.Configuration;
+using Factory.Core.Evidence;
 using Factory.Core.Execution;
 using Factory.Core.Outbound;
 using Factory.Core.Planning;
@@ -73,6 +74,9 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<BundleLinks>();
     // Beside the bundles, so demo mode never shows a real run's trajectory (REQ-006, ADR-0064).
     services.AddSingleton(new TrajectoryStore(Path.Combine(workDirectory, "trajectories")));
+    // A sealed record of each run when it ends, beside its context bundle (REQ-j3p3, ADR-gs3c).
+    services.AddSingleton(new EvidenceStore(Path.Combine(workDirectory, "evidence")));
+    services.AddSingleton<EvidenceWriter>();
 
     AddNight(services, sourceRepository, mirrorFolder);
     AddAgentExecutors(services, configuration, sourceRepository);

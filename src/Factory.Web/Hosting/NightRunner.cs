@@ -45,6 +45,7 @@ public sealed partial class NightRunner(
   TimeProvider time,
   IHostEnvironment environment,
   ILogger<NightRunner> log,
+  EvidenceWriter evidence,
   WorkflowTransitions? workflow = null)
 {
   /// <summary>The actor of every write the scheduler makes.</summary>
@@ -912,6 +913,8 @@ public sealed partial class NightRunner(
     await db.SaveChangesAsync(ct);
     var category = result.FailureCategory is { } c ? $", {FailureCategories.Name(c)}" : "";
     await audit.RecordAsync(Actor, "run.finish", $"run {runId}", $"{status.ToString().ToLowerInvariant()}{category}", ct);
+    // After the run's end and its outbound writes are recorded, so the bundle holds them (REQ-j3p3 AC1, ADR-gs3c).
+    await evidence.WriteAsync(runId, ct);
   }
 
   private async Task UpdateAsync(int runId, Action<Run> change, CancellationToken ct)

@@ -56,6 +56,19 @@ Ticket + approved spec + plan's files ───────────┘   (bu
 `Factory:ConfigDirectory` names the folder (default `../../factory` from the
 content root). The health page shows its commit and validation result.
 
+When a run ends, its evidence bundle (REQ-j3p3, ADR-gs3c) seals what went in and
+what came out:
+
+```
+context bundle zip + run result + trajectory + run's audit entries
+    ──EvidenceContents──> files ──SecretLeakCheck──> EvidenceStore.Create
+        ──> evidence/run-<id>-evidence.zip (manifest.json: SHA-256 per file) + .zip.sha256
+        ──> Run.EvidenceSha256 + audit `evidence.write`
+```
+
+`EvidenceStore.Check` compares the zip with the hash on the run and in its
+`.sha256`, and every file with the manifest; it never changes the bundle.
+
 ## Untrusted data (QUAL-004)
 
 Ticket text, specs, PR comments and repository content enter prompts and

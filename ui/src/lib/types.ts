@@ -234,6 +234,38 @@ export interface RunDetail {
   criticRounds?: CriticRound[];
   /** What the critic rounds left to a person, and why (REQ-mj26 AC10). */
   escalations?: Escalation[];
+  /** The run's evidence bundle (REQ-j3p3 AC6, AC11). */
+  evidence?: Evidence | null;
+}
+
+/** A run's evidence bundle as its page shows it (REQ-j3p3 AC6, AC11). */
+export interface Evidence {
+  /** `Pending` while the run has not ended; `Refused` when it was not stored; `Before` for a run that ended before evidence bundles existed. */
+  state: 'Written' | 'Pending' | 'Refused' | 'Before';
+  sha256: string | null;
+  writtenAt: string | null;
+  /** The zip's size in bytes. */
+  size: number | null;
+  /** The files the run did not produce, as "path: reason" (AC3). */
+  missing: string[];
+  /** Why it was not stored (AC4); null otherwise. */
+  refusal: string | null;
+}
+
+/** The result of checking a stored evidence bundle (REQ-j3p3 AC7). */
+export interface EvidenceCheck {
+  intact: boolean;
+  /** What no longer matches: the zip, its checksum file or files inside it. */
+  mismatches: string[];
+  checkedAt: string;
+}
+
+/** A run's evidence bundle as the review board names it (REQ-j3p3 AC12). */
+export interface BoardEvidence {
+  runId: number;
+  fixRun: boolean;
+  /** The first 12 characters of its SHA-256. */
+  shortSha256: string;
 }
 
 /** What a running run is doing (REQ-006 AC11, ADR-0084). */
@@ -764,6 +796,8 @@ export interface BoardEntry {
   changeNotes?: ChangeNote[] | null;
   /** The review fix of the pull request (REQ-nj7d); null when the configuration offers none. */
   fix?: ReviewFix | null;
+  /** The evidence bundles of the run that opened it and of each review fix run that pushed (REQ-j3p3 AC12). */
+  evidence?: BoardEvidence[] | null;
 }
 
 /** A factory pull request checked against the base branch's head (REQ-s7r2 AC3). */
