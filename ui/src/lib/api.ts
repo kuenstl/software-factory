@@ -52,13 +52,13 @@ export function authorization(tokens: TokenStore | undefined = sessionTokens()):
 
 /** Reads JSON from the API. */
 export async function get<T>(path: string, fetcher: Fetch = fetch): Promise<T> {
-  const response = await fetcher(`/api${path}`, { headers: { Accept: 'application/json', ...authorization() } });
+  const response = await fetcher(`/api${path}`, { headers: { Accept: 'application/json', [REQUEST_HEADER]: '1', ...authorization() } });
   return read<T>(response);
 }
 
 /** Reads a file from the API, such as a run's evidence bundle (REQ-j3p3 AC6), with the desktop token when there is one. */
 export async function getFile(path: string, fetcher: Fetch = fetch): Promise<Blob> {
-  const response = await fetcher(`/api${path}`, { headers: authorization() });
+  const response = await fetcher(`/api${path}`, { headers: { [REQUEST_HEADER]: '1', ...authorization() } });
   if (!response.ok) {
     throw new ApiError(response.status, await reason(response));
   }

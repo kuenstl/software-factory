@@ -28,6 +28,34 @@ public sealed class DemoModeTests(DemoApp app) : IClassFixture<DemoApp>
     Assert.Equal(HttpStatusCode.OK, response.StatusCode);
   }
 
+  [Theory]
+  [InlineData("localhost", HttpStatusCode.OK)]
+  [InlineData("127.0.0.1:5114", HttpStatusCode.OK)]
+  [InlineData("attacker.example", HttpStatusCode.BadRequest)]
+  public async Task Api_WhenTheHostIsNotThisMachine_ShouldRefuse(string host, HttpStatusCode expected)
+  {
+    // DNS rebinding: a page of another site whose name points at 127.0.0.1 still sends its own name as Host.
+    var request = new HttpRequestMessage(HttpMethod.Get, "/api/overview");
+    request.Headers.Host = host;
+
+    var response = await app.CreateClient().SendAsync(request);
+
+    Assert.Equal(expected, response.StatusCode);
+  }
+
+  [Fact]
+  public void Startup_WhenOnLinuxOrMacOs_ShouldLetOnlyTheFactorysAccountOpenTheDataDirectory()
+  {
+    if (OperatingSystem.IsWindows())
+    {
+      return; // The installer's ACL or %LOCALAPPDATA% restricts it there (QUAL-010).
+    }
+
+    _ = app.Services;
+
+    Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(app.DataDirectory));
+  }
+
   [Fact]
   public async Task Api_WhenRequestedFromAnotherMachine_ShouldNotSignTheDemoUserIn()
   {

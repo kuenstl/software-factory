@@ -38,7 +38,8 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton(TimeProvider.System);
 
     var dataDirectory = Path.GetFullPath(options.DataDirectory, contentRoot);
-    Directory.CreateDirectory(dataDirectory);
+    // Bundles, workspaces and the database hold ticket text and source: on Linux and macOS only the factory's account opens the folder (QUAL-010).
+    Desktop.StateDirectory.Create(dataDirectory);
     var workDirectory = WorkDirectory(dataDirectory, options.Mode);
     Directory.CreateDirectory(workDirectory);
     // Real mode never opens a database the demo wrote before ADR-0064 (REQ-001 AC8, ADR-0072).
@@ -186,9 +187,16 @@ public static partial class FactoryServiceCollectionExtensions
   /// <summary>
   /// Laptop hosting in demo mode (REQ-001 AC3): every request from this machine is signed in as the
   /// fixed dev user. Desktop hosting signs in with its token instead (<c>DesktopHosting</c>).
+  /// Like the desktop backend it answers only the <c>Host</c> names <c>localhost</c> and <c>127.0.0.1</c>:
+  /// a page of another site whose name was rebound to this machine would otherwise be signed in too.
   /// </summary>
   public static IServiceCollection AddDemoSignIn(this IServiceCollection services)
   {
+    services.Configure<Microsoft.AspNetCore.HostFiltering.HostFilteringOptions>(o =>
+    {
+      o.AllowedHosts = Desktop.DesktopHosting.AllowedHosts;
+      o.AllowEmptyHosts = false;
+    });
     services.AddAuthentication(DemoAuthenticationHandler.SchemeName)
       .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DemoAuthenticationHandler>(DemoAuthenticationHandler.SchemeName, null);
     return services;

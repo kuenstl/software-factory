@@ -44,7 +44,7 @@ public sealed class EvidenceBundleSteps(DemoContext demo)
   [When("I download the run's evidence bundle")]
   public async Task WhenIDownload()
   {
-    using var client = demo.RequireApp().CreateClient();
+    using var client = Client();
     using var response = await client.GetAsync($"/api/runs/{(await RunAsync()).Id}/evidence");
     response.EnsureSuccessStatusCode();
     _download = await response.Content.ReadAsByteArrayAsync();
@@ -55,7 +55,7 @@ public sealed class EvidenceBundleSteps(DemoContext demo)
   [When("I check the run's evidence bundle")]
   public async Task WhenICheck()
   {
-    using var client = demo.RequireApp().CreateClient();
+    using var client = Client();
     _check = await client.GetFromJsonAsync<EvidenceCheckDto>($"/api/runs/{(await RunAsync()).Id}/evidence/check", WebApiSteps.Json);
   }
 
@@ -252,9 +252,41 @@ public sealed class EvidenceBundleSteps(DemoContext demo)
   [Then("the run's evidence bundle cannot be downloaded")]
   public async Task ThenItCannotBeDownloaded()
   {
-    using var client = demo.RequireApp().CreateClient();
+    using var client = Client();
     using var response = await client.GetAsync($"/api/runs/{(await RunAsync()).Id}/evidence");
     Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+  }
+
+  [When("a page of another site asks for the run's evidence bundle and its check")]
+  public async Task WhenAnotherSiteAsks()
+  {
+    // A link, an image or a form of another site cannot send the request header.
+    using var client = demo.RequireApp().CreateClient();
+    var id = (await RunAsync()).Id;
+    using var download = await client.GetAsync($"/api/runs/{id}/evidence");
+    using var check = await client.GetAsync($"/api/runs/{id}/evidence/check");
+    _withoutHeader = [download.StatusCode, check.StatusCode];
+  }
+
+  [Then("both requests are refused")]
+  public void ThenBothAreRefused() => Assert.Equal([HttpStatusCode.BadRequest, HttpStatusCode.BadRequest], _withoutHeader);
+
+  [Then(@"^the audit log records no ""(.+)"" for the run$")]
+  public async Task ThenTheAuditLogRecordsNone(string action)
+  {
+    var id = (await RunAsync()).Id;
+    var page = await Services.GetRequiredService<Factory.Core.Audit.IAuditLog>().PageAsync(null, 1000);
+    Assert.DoesNotContain(page.Entries, e => e.Action == action && e.Target == $"run {id}");
+  }
+
+  private HttpStatusCode[] _withoutHeader = [];
+
+  // As the UI asks: with the request header, which the audited download and the check need (REQ-j3p3 AC6).
+  private HttpClient Client()
+  {
+    var client = demo.RequireApp().CreateClient();
+    client.DefaultRequestHeaders.Add(Factory.Web.Api.FactoryApi.RequestHeader, "1");
+    return client;
   }
 
   [Then("the review board names the run's evidence by the first 12 characters of its SHA-256")]

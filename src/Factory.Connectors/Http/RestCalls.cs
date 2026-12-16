@@ -34,9 +34,14 @@ internal static class RestCalls
   }
 
   /// <summary>Sends the request; <c>null</c> on 404, the response on success, otherwise throws.</summary>
-  public static async Task<HttpResponseMessage?> SendOrNullAsync(HttpClient http, HttpRequestMessage request, string system, CancellationToken ct)
+  /// <param name="completion">
+  /// <see cref="HttpCompletionOption.ResponseHeadersRead"/> for a body of unknown size, which the caller then reads
+  /// with <see cref="ReadBytesAsync(HttpResponseMessage, long, string, string, CancellationToken)"/>; by default the body is buffered.
+  /// </param>
+  public static async Task<HttpResponseMessage?> SendOrNullAsync(
+    HttpClient http, HttpRequestMessage request, string system, CancellationToken ct, HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
   {
-    var response = await http.SendAsync(request, ct);
+    var response = await http.SendAsync(request, completion, ct);
     if (response.StatusCode == HttpStatusCode.NotFound)
     {
       response.Dispose();
@@ -54,8 +59,48 @@ internal static class RestCalls
   }
 
   /// <summary>Like <see cref="SendOrNullAsync"/>, but 404 throws <see cref="KeyNotFoundException"/> naming <paramref name="what"/>.</summary>
-  public static async Task<HttpResponseMessage> SendAsync(HttpClient http, HttpRequestMessage request, string system, string what, CancellationToken ct) =>
-    await SendOrNullAsync(http, request, system, ct) ?? throw new KeyNotFoundException($"{what} does not exist");
+  public static async Task<HttpResponseMessage> SendAsync(
+    HttpClient http, HttpRequestMessage request, string system, string what, CancellationToken ct, HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead) =>
+    await SendOrNullAsync(http, request, system, ct, completion) ?? throw new KeyNotFoundException($"{what} does not exist");
+
+  /// <summary>
+  /// The body of a response sent with <see cref="HttpCompletionOption.ResponseHeadersRead"/>, at most <paramref name="max"/>
+  /// bytes: a larger one is refused by its <c>Content-Length</c>, or once more than <paramref name="max"/> bytes arrived,
+  /// so a body the other side chose cannot fill the factory's memory.
+  /// </summary>
+  /// <exception cref="ConnectorException">The body is larger than <paramref name="max"/>.</exception>
+  public static async Task<byte[]> ReadBytesAsync(HttpResponseMessage response, long max, string system, string what, CancellationToken ct)
+  {
+    if (response.Content.Headers.ContentLength > max)
+    {
+      throw TooLarge(response, max, system, what);
+    }
+
+    await using var body = await response.Content.ReadAsStreamAsync(ct);
+    return await ReadBytesAsync(body, max, ct) ?? throw TooLarge(response, max, system, what);
+  }
+
+  /// <summary>Everything in <paramref name="stream"/>, or <c>null</c> when it holds more than <paramref name="max"/> bytes.</summary>
+  public static async Task<byte[]?> ReadBytesAsync(Stream stream, long max, CancellationToken ct)
+  {
+    using var copy = new MemoryStream();
+    var buffer = new byte[81920];
+    int read;
+    while ((read = await stream.ReadAsync(buffer, ct)) > 0)
+    {
+      if (copy.Length + read > max)
+      {
+        return null;
+      }
+
+      copy.Write(buffer, 0, read);
+    }
+
+    return copy.ToArray();
+  }
+
+  private static ConnectorException TooLarge(HttpResponseMessage response, long max, string system, string what) =>
+    new(system, response.StatusCode, $"{what} is larger than the {max / (1024 * 1024)} MiB the factory reads");
 
   public static async Task<T> ReadAsync<T>(HttpResponseMessage response, string system, CancellationToken ct)
   {

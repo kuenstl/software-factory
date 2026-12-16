@@ -122,6 +122,10 @@ hostings: on a desktop the backend listens on loopback only and needs a per-star
 token and a loopback `Host` header (ADR-0020); on a server it needs HTTPS and
 Windows authentication restricted to an AD group (ADR-0021).
 
+The data directory (bundles, workspaces, the database, trajectories, evidence bundles) holds ticket
+text and source. On Linux and macOS the factory sets it to mode 0700 at every start, so only its
+own account opens it; on Windows the installer's ACL (server) or `%LOCALAPPDATA%` (desktop) does that.
+
 ## QUAL-011: Coverage gate
 
 Source: ADR-0024 (aligning the factory with the team's other

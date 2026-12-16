@@ -134,6 +134,17 @@ public class TeamCityClientTests
   }
 
   [Fact]
+  public async Task DownloadArtifactAsync_WhenItIsLargerThanTheFactoryReads_ShouldRefuse()
+  {
+    // The build ran an agent and its code: it chooses how much it publishes.
+    _http.ExpectBytes(HttpMethod.Get, "/app/rest/builds/id:6/artifacts/content/factory-out/trajectory.jsonl", HttpStatusCode.OK, new byte[BuildArtifact.MaxSize + 1], "text/plain");
+
+    var error = await Assert.ThrowsAsync<ConnectorException>(() => _teamCity.DownloadArtifactAsync(6, "factory-out/trajectory.jsonl"));
+
+    Assert.Contains("larger than the 32 MiB", error.Message);
+  }
+
+  [Fact]
   public async Task DownloadArtifactAsync_WhenItDoesNotExist_ShouldThrowKeyNotFound()
   {
     _http.Expect(HttpMethod.Get, "/app/rest/builds/id:6/artifacts/content/missing.txt", HttpStatusCode.NotFound, contentType: "application/xml");

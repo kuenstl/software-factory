@@ -31,6 +31,7 @@ public interface IBuildServer
   Task<IReadOnlyList<BuildArtifact>> ListArtifactsAsync(long buildId, CancellationToken ct = default);
 
   /// <exception cref="KeyNotFoundException">The build or the artifact does not exist.</exception>
+  /// <exception cref="ConnectorException">The artifact is larger than <see cref="BuildArtifact.MaxSize"/>.</exception>
   Task<byte[]> DownloadArtifactAsync(long buildId, string path, CancellationToken ct = default);
 }
 
@@ -45,4 +46,11 @@ public enum BuildState
 /// <summary>A build; <see cref="Succeeded"/> is meaningful once <see cref="State"/> is <see cref="BuildState.Finished"/>.</summary>
 public sealed record Build(long Id, string BuildTypeId, string Branch, BuildState State, bool Succeeded, string StatusText);
 
-public sealed record BuildArtifact(string Path, long Size);
+public sealed record BuildArtifact(string Path, long Size)
+{
+  /// <summary>
+  /// The largest artifact a build server hands to the factory, 32 MiB. A build runs an agent and the code it wrote,
+  /// so its artifacts are untrusted (QUAL-004): one that is larger is refused instead of read into memory.
+  /// </summary>
+  public const long MaxSize = 32 * 1024 * 1024;
+}

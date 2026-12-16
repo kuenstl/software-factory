@@ -46,6 +46,16 @@ Feature: Evidence bundle per run
     And the audit log records "evidence.download" for the run by "demo.developer"
 
   @REQ-j3p3
+  Scenario: Another site cannot record a download in a person's name
+    Given the factory runs in demo mode
+    And ACME-101 and ACME-102 are refined and planned
+    When I start ACME-101 with implement-ticket v2
+    And the scheduler ticks
+    And a page of another site asks for the run's evidence bundle and its check
+    Then both requests are refused
+    And the audit log records no "evidence.download" for the run
+
+  @REQ-j3p3
   Scenario: An untouched evidence bundle is intact
     Given the factory runs in demo mode
     And ACME-101 and ACME-102 are refined and planned

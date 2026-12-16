@@ -65,10 +65,16 @@ public sealed partial class ToolPolicy
 
   /// <summary>git subcommands that reach a remote or change git's configuration, which git would act on later in the orchestrator's mirror.</summary>
   private static readonly string[] DeniedGitCommands =
-    ["push", "fetch", "pull", "clone", "remote", "submodule", "ls-remote", "config", "maintenance", "credential", "credential-store", "credential-cache", "send-email", "request-pull", "daemon", "svn", "p4", "archimport", "cvsimport", "http-fetch", "http-push", "upload-pack", "receive-pack", "fsmonitor--daemon"];
+    ["push", "fetch", "pull", "clone", "remote", "submodule", "ls-remote", "config", "maintenance", "credential", "credential-store", "credential-cache", "send-email", "request-pull", "daemon", "svn", "p4", "archimport", "cvsimport", "http-fetch", "http-push", "upload-pack", "receive-pack", "fsmonitor--daemon",
+     "send-pack", "fetch-pack", "imap-send", "instaweb", "web--browse",
+     // These run a program their arguments or git's configuration name (bisect run, --tree-filter, a diff or merge tool).
+     "bisect", "difftool", "mergetool", "filter-branch"];
 
   /// <summary>git's global options that change its configuration, the program it runs or the repository it works in.</summary>
   private static readonly string[] DeniedGitOptions = ["-c", "-C", "--git-dir", "--work-tree", "--exec-path", "--config-env", "--namespace", "--super-prefix", "--attr-source"];
+
+  /// <summary>Options of git subcommands that name a remote or a program git then starts.</summary>
+  private static readonly string[] ProgramOptions = ["--remote", "--upload-pack", "--receive-pack", "--exec", "--extcmd", "--open-files-in-pager"];
 
   private readonly string _workspace;
   private readonly IReadOnlyList<string> _allowed;
@@ -142,6 +148,12 @@ public sealed partial class ToolPolicy
     }
 
     var relative = Relative(request.Path!);
+    // GIT~1 is .git and FACTOR~1 is .factory where Windows keeps 8.3 names; the rules below compare names as written.
+    if (OperatingSystem.IsWindows() && HasShortName(relative))
+    {
+      return ToolDecision.Deny($"{relative} has a Windows short name (~1); write the file by its full name");
+    }
+
     if (IsRunReport(request.Path!))
     {
       return ToolDecision.Allow("the run report");
@@ -286,10 +298,16 @@ public sealed partial class ToolPolicy
       return "git commands that reach a remote or change git's configuration are not allowed; the orchestrator pushes";
     }
 
-    return words.Skip(i).Any(w => w.StartsWith("--remote", StringComparison.OrdinalIgnoreCase) || w.StartsWith("--upload-pack", StringComparison.OrdinalIgnoreCase) || w.StartsWith("--exec", StringComparison.OrdinalIgnoreCase))
+    return words.Skip(i).Any(w => ProgramOptions.Any(o => w.StartsWith(o, StringComparison.OrdinalIgnoreCase)) || ShortProgramOption(subcommand, w))
       ? "git options that reach a remote or run a program are not allowed"
       : null;
   }
+
+  // rebase -x <command> and grep -O<pager> are the short forms of --exec and --open-files-in-pager; -x and -O mean
+  // something harmless elsewhere (git clean -x, git diff -O<order file>).
+  private static bool ShortProgramOption(string subcommand, string word) =>
+    (subcommand == "rebase" && word.StartsWith("-x", StringComparison.Ordinal))
+    || (subcommand == "grep" && word.StartsWith("-O", StringComparison.Ordinal));
 
   // -c, -e, --eval, -exec, and short clusters such as -ne or -Bc: code in the arguments rather than in a file.
   private static bool InlineCode(string word)
@@ -420,6 +438,9 @@ public sealed partial class ToolPolicy
     return true;
   }
 
+  /// <summary>Whether a part of <paramref name="relative"/> looks like a Windows 8.3 short name, such as <c>GIT~1</c> for <c>.git</c>.</summary>
+  internal static bool HasShortName(string relative) => relative.Split('/', '\\').Any(part => ShortName().IsMatch(part));
+
   private bool IsRunReport(string path) => Relative(path) == RunReportFile.RelativePath;
 
   private string Relative(string path) =>
@@ -437,6 +458,9 @@ public sealed partial class ToolPolicy
   // A name or a path: no variable ($SHELL, %COMSPEC%, !X!), assignment (A=b), group or script block.
   [GeneratedRegex(@"^[A-Za-z0-9_.~/\\:+@-]+$")]
   private static partial Regex PlainProgram();
+
+  [GeneratedRegex(@"~\d")]
+  private static partial Regex ShortName();
 
   [GeneratedRegex(@"^-[a-z]{2,}$")]
   private static partial Regex ShortOptionCluster();

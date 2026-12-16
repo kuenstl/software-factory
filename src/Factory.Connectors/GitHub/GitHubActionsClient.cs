@@ -111,15 +111,17 @@ public sealed class GitHubActionsClient(HttpClient http, GitHubOptions options, 
   private async Task ReadZipAsync(GitHubArtifact artifact, Dictionary<string, byte[]> files, CancellationToken ct)
   {
     var request = Request(HttpMethod.Get, $"{RepoPath}/actions/artifacts/{artifact.Id}/zip", accept: "*/*");
-    using var response = await RestCalls.SendAsync(http, request, SystemName, $"Artifact {artifact.Name}", ct);
-    using var zip = new ZipArchive(new MemoryStream(await response.Content.ReadAsByteArrayAsync(ct)), ZipArchiveMode.Read);
+    var what = $"Artifact {artifact.Name}";
+    // The build ran an agent and its code: the zip's size and what it unpacks to are its choice.
+    using var response = await RestCalls.SendAsync(http, request, SystemName, what, ct, HttpCompletionOption.ResponseHeadersRead);
+    using var zip = new ZipArchive(new MemoryStream(await RestCalls.ReadBytesAsync(response, BuildArtifact.MaxSize, SystemName, what, ct)), ZipArchiveMode.Read);
     // UNVERIFIED: upload-artifact puts the files of a single uploaded folder at the zip's root.
     foreach (var entry in zip.Entries.Where(e => !e.FullName.EndsWith('/')))
     {
+      var path = $"{artifact.Name}/{entry.FullName.Replace('\\', '/')}";
       using var content = entry.Open();
-      using var copy = new MemoryStream();
-      await content.CopyToAsync(copy, ct);
-      files[$"{artifact.Name}/{entry.FullName.Replace('\\', '/')}"] = copy.ToArray();
+      files[path] = await RestCalls.ReadBytesAsync(content, BuildArtifact.MaxSize, ct)
+        ?? throw new ConnectorException(SystemName, response.StatusCode, $"Artifact {path} is larger than the {BuildArtifact.MaxSize / (1024 * 1024)} MiB the factory reads");
     }
   }
 
