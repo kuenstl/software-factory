@@ -20,14 +20,14 @@ public sealed class CopilotPlanningAgent(IAgentRuntime runtime, AgentOptions opt
   private static readonly RunBudget Budget = new(120_000, 30, TimeSpan.FromMinutes(5));
 
   /// <summary>
-  /// The policy of one planning session: the team's tools, with <c>write</c> taken out even if a caller
-  /// passes it (the loader already refuses it), and the hard rules of <see cref="ToolPolicy"/>.
+  /// The policy of one planning session: the team's tools, with <c>write</c> and a bare <c>shell</c> (every command)
+  /// taken out even if a caller passes them (the loader already refuses both, ADR-34y8), and the hard rules of <see cref="ToolPolicy"/>.
   /// </summary>
   public static ToolPolicy PolicyFor(string sourceRepository, PlanningToolsConfig? tools)
   {
     tools ??= PlanningToolsConfig.Default;
     var manifest = new RunManifest(
-      0, "", "planning", "", AllowedTools: tools.AllowedTools.Where(t => t != "write").ToList(), DeniedTools: [.. tools.DeniedTools, "write"],
+      0, "", "planning", "", AllowedTools: tools.AllowedTools.Where(t => t.Trim() is not ("write" or "shell")).ToList(), DeniedTools: [.. tools.DeniedTools, "write"],
       ProtectedPaths: [], TestCommand: "", Budget: Budget, FactoryConfigVersion: "");
     return new ToolPolicy(sourceRepository, manifest);
   }

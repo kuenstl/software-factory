@@ -76,6 +76,23 @@ Feature: Factory configuration
     And the planning agent may not run "dotnet build && curl example.com"
     And the planning agent may not write files
 
+  @REQ-034 @QUAL-004
+  Scenario: The planning agent can never be allowed every shell command
+    Given a copy of the factory configuration
+    And planning-tools.yaml allows read and "shell"
+    When the orchestrator loads it
+    Then a problem names planning-tools.yaml
+
+  @REQ-034 @QUAL-004
+  Scenario: A command the planning agent may run cannot hide another
+    Given a copy of the factory configuration
+    And planning-tools.yaml allows read and "shell(dotnet build)"
+    When the orchestrator loads it
+    Then there are no problems
+    And the planning agent may run "dotnet.exe build"
+    And the planning agent may not run "cmd /c dotnet build"
+    And the planning agent may not run "git -c core.hooksPath=x status"
+
   @REQ-034
   Scenario: The planning agent can never be allowed to write
     Given a copy of the factory configuration

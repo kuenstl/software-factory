@@ -60,6 +60,12 @@ milestone 3, ticket text, specs and impact files reach `prompt.md`,
 cannot close (ADR-0008). The block's `source` attribute is escaped too, because
 it can name a file path from a patch (ADR-0017).
 
+Repository content can talk an agent into running a command. The tool policy's hard rules
+judge a shell command by its program, whatever its quoting, folder, Windows extension or case,
+and deny shells and launchers that run a further command (`bash -c`, `cmd /c`, `powershell -c`),
+inline code of script interpreters and git commands that change git's configuration
+(ADR-34y8). The Copilot session gets no tool of a kind its run cannot use.
+
 ## QUAL-005: Secrets
 
 Milestone 2 added the `ISecretProvider` port, the development provider

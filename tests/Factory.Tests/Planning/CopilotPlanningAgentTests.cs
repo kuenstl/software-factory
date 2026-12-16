@@ -167,4 +167,14 @@ public sealed class CopilotPlanningAgentTests : IDisposable
     Assert.DoesNotContain(ToolKind.Write, policy.Kinds);
     Assert.False(policy.Decide(new ToolRequest(ToolKind.Write, "write", Path: "src/A.cs")).Allowed);
   }
+
+  [Fact]
+  public void PolicyFor_WhenACallerAllowsEveryShellCommand_ShouldRunNoCommand()
+  {
+    // The loader refuses a bare shell in allowedTools: the planner runs in the orchestrator's mirror (ADR-34y8).
+    var policy = CopilotPlanningAgent.PolicyFor(_repo.Path, new PlanningToolsConfig(["read", " shell "], []));
+
+    Assert.DoesNotContain(ToolKind.Shell, policy.Kinds);
+    Assert.False(policy.Decide(new ToolRequest(ToolKind.Shell, "shell", "dotnet build")).Allowed);
+  }
 }

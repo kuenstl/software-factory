@@ -1,10 +1,13 @@
 # Tools of the planning agent's research, plan and split sessions (REQ-034 AC17, ADR-zw5m).
 # Optional: without this file, or without allowedTools, the agent may only read.
-# allowedTools: read, shell (any command) or shell(<command>) (commands that are, or start with, <command>).
+# allowedTools: read or shell(<command>) (commands that are, or start with, <command>).
 #   Never write: the planner answers with a plan and changes nothing.
-# deniedTools: the same, or write and url; a denial wins over an allowance.
-# Whatever this file says, the agent has no network, no URLs, no chained or piped commands,
-# no git command that reaches a remote and nothing outside the source repository.
+#   Never a bare shell (every command): the planner runs in the orchestrator's own source mirror,
+#   on the machine that holds the tracker and source-control tokens (ADR-34y8).
+# deniedTools: the same, shell, write or url; a denial wins over an allowance.
+# Whatever this file says, the agent has no network, no URLs, no chained or piped commands, no shells
+# or launchers (bash, cmd, powershell, env, xargs ...), no inline code (python -c, node -e), no git
+# command that reaches a remote or changes git's configuration and nothing outside the source repository.
 # Example: let the planner build the code while it researches:
 #   allowedTools: [read, "shell(dotnet build)"]
 allowedTools: [read]

@@ -481,7 +481,8 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
 
   /// <summary>
   /// Checks <c>planning-tools.yaml</c> (REQ-010 AC12, ADR-zw5m). The planner reads and may run the commands the team
-  /// allows; it never writes, so <c>write</c> is no allowed tool. Unknown entries are problems, so a typo takes no tool away silently.
+  /// allows; it never writes, so <c>write</c> is no allowed tool, and it runs in the orchestrator's source mirror, so a
+  /// bare <c>shell</c> (every command) is none either (ADR-34y8). Unknown entries are problems, so a typo takes no tool away silently.
   /// </summary>
   private static PlanningToolsConfig? ReadPlanningTools(PlanningToolsFile? file, List<ConfigProblem> problems)
   {
@@ -498,9 +499,13 @@ public sealed partial class FactoryConfigLoader(IConfigVersionSource versions)
       {
         problems.Add(new ConfigProblem(PlanningToolsFile, null, "allowedTools: the planning agent never writes; remove \"write\""));
       }
+      else if (tool?.Trim() == "shell")
+      {
+        problems.Add(new ConfigProblem(PlanningToolsFile, null, "allowedTools: the planning agent runs in the orchestrator's source mirror, so it may not run every command; name each one as shell(<command>), e.g. \"shell(dotnet build)\""));
+      }
       else if (!IsPlanningTool(tool, denied: false))
       {
-        problems.Add(new ConfigProblem(PlanningToolsFile, null, $"allowedTools: \"{tool}\" must be read, shell or shell(<command>)"));
+        problems.Add(new ConfigProblem(PlanningToolsFile, null, $"allowedTools: \"{tool}\" must be read or shell(<command>)"));
       }
     }
 
