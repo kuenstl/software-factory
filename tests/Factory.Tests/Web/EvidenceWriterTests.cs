@@ -67,7 +67,8 @@ public sealed class EvidenceWriterTests : IDisposable
 
     var run = await RunAsync(id);
     Assert.Null(run.EvidenceSha256);
-    Assert.StartsWith("Not stored: ", run.EvidenceRefusal);
+    // The exception names folders of this machine: only the fixed sentence is kept.
+    Assert.Equal(EvidenceWriter.WriteFailed, run.EvidenceRefusal);
     var dto = EvidenceDto.From(run);
     Assert.Equal(("Refused", run.EvidenceRefusal), (dto.State, dto.Refusal));
     Assert.Equal($"run {id}", Assert.Single(await AuditAsync("evidence.refused")).Target);

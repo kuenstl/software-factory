@@ -38,7 +38,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton(TimeProvider.System);
 
     var dataDirectory = Path.GetFullPath(options.DataDirectory, contentRoot);
-    Directory.CreateDirectory(dataDirectory);
+    CreateDataDirectory(dataDirectory);
     var workDirectory = WorkDirectory(dataDirectory, options.Mode);
     Directory.CreateDirectory(workDirectory);
     // Real mode never opens a database the demo wrote before ADR-0064 (REQ-001 AC8, ADR-0072).
@@ -184,11 +184,49 @@ public static partial class FactoryServiceCollectionExtensions
   }
 
   /// <summary>
+  /// Bundles, workspaces and the database hold ticket text and source: on Linux and macOS only the factory's account
+  /// opens the data directory (mode 0700, QUAL-010). A directory that exists and belongs to another account (a mounted
+  /// volume) cannot be narrowed by the factory and is used as it is; whoever provides it decides who opens it.
+  /// </summary>
+  internal static void CreateDataDirectory(string path)
+  {
+    if (OperatingSystem.IsWindows())
+    {
+      Directory.CreateDirectory(path);
+      return;
+    }
+
+    const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+    Directory.CreateDirectory(path, OwnerOnly);
+    try
+    {
+      File.SetUnixFileMode(path, OwnerOnly);
+    }
+    catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+    {
+      // Not the factory's directory to change.
+    }
+  }
+
+  /// <summary>The <c>Host</c> names laptop hosting answers unless <c>AllowedHosts</c> names others.</summary>
+  public static readonly string[] LaptopHosts = [.. Desktop.DesktopHosting.AllowedHosts, "[::1]"];
+
+  /// <summary>
   /// Laptop hosting in demo mode (REQ-001 AC3): every request from this machine is signed in as the
   /// fixed dev user. Desktop hosting signs in with its token instead (<c>DesktopHosting</c>).
+  /// It answers only the <c>Host</c> names <c>localhost</c>, <c>127.0.0.1</c> and <c>[::1]</c>: a page of another
+  /// site whose name was rebound to this machine would otherwise be signed in too. A setup that reaches the demo
+  /// under another name (a forwarded port, a tunnel) names it in ASP.NET Core's <c>AllowedHosts</c> setting.
   /// </summary>
-  public static IServiceCollection AddDemoSignIn(this IServiceCollection services)
+  /// <param name="configuration">Read for <c>AllowedHosts</c>; <c>*</c>, the shipped value, and nothing mean the loopback names.</param>
+  public static IServiceCollection AddDemoSignIn(this IServiceCollection services, IConfiguration? configuration = null)
   {
+    var named = (configuration?["AllowedHosts"] ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    services.Configure<Microsoft.AspNetCore.HostFiltering.HostFilteringOptions>(o =>
+    {
+      o.AllowedHosts = named.Length == 0 || named.Contains("*") ? LaptopHosts : named;
+      o.AllowEmptyHosts = false;
+    });
     services.AddAuthentication(DemoAuthenticationHandler.SchemeName)
       .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DemoAuthenticationHandler>(DemoAuthenticationHandler.SchemeName, null);
     return services;

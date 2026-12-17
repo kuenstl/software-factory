@@ -79,8 +79,10 @@ public sealed class TeamCityClient(HttpClient http) : IBuildServer
   public async Task<byte[]> DownloadArtifactAsync(long buildId, string path, CancellationToken ct = default)
   {
     var request = RestCalls.Request(HttpMethod.Get, $"app/rest/builds/id:{buildId}/artifacts/content/{ArtifactPath(path)}", accept: "*/*");
-    using var response = await RestCalls.SendAsync(http, request, SystemName, $"Artifact {path} of build {buildId}", ct);
-    return await response.Content.ReadAsByteArrayAsync(ct);
+    var what = $"Artifact {path} of build {buildId}";
+    // The build ran an agent and its code: the size of what it published is its choice.
+    using var response = await RestCalls.SendAsync(http, request, SystemName, what, ct, HttpCompletionOption.ResponseHeadersRead);
+    return await RestCalls.ReadBytesAsync(response, BuildArtifact.MaxSize, http.Timeout, SystemName, what, ct);
   }
 
   // No recursive listing locator is documented, so folders (entries with "children") are walked.

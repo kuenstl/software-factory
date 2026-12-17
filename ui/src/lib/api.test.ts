@@ -49,6 +49,15 @@ describe('getFile', () => {
     expect(calls[0].url).toBe('/api/runs/7/evidence');
   });
 
+  it('getFile_WhenSent_ShouldCarryTheRequestHeaderTheAuditedDownloadNeeds', async () => {
+    const calls: Call[] = [];
+
+    await getFile('/runs/7/evidence', fakeFetch(new Response(new Uint8Array([80]), { status: 200 }), calls));
+    await get('/runs/7/evidence/check', fakeFetch(json({ intact: true }), calls));
+
+    expect(calls.map((c) => (c.init.headers as Record<string, string>)[REQUEST_HEADER])).toEqual(['1', '1']);
+  });
+
   it('getFile_WhenTheApiRefuses_ShouldThrowTheProblemDetail', async () => {
     const problem = json({ title: 'Not Found', detail: 'Run 7 has no evidence bundle', status: 404 }, 404);
 

@@ -46,6 +46,12 @@ public static class FactoryApi
   /// <summary>The signed-in user's name, recorded in the audit log.</summary>
   public static string UserOf(HttpContext context) => context.User.Identity?.Name ?? "unknown";
 
+  /// <summary>For a read that is audited (a run's evidence bundle): it needs the <see cref="RequestHeader"/> header like a write.</summary>
+  internal static async ValueTask<object?> RequireHeader(EndpointFilterInvocationContext context, EndpointFilterDelegate next) =>
+    context.HttpContext.Request.Headers.ContainsKey(RequestHeader)
+      ? await next(context)
+      : Results.Problem($"This request needs the {RequestHeader} header.", statusCode: StatusCodes.Status400BadRequest);
+
   private static async ValueTask<object?> RequireHeaderOnWrites(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
   {
     var request = context.HttpContext.Request;

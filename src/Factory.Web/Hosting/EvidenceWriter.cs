@@ -29,6 +29,9 @@ public sealed class EvidenceWriter(
   /// <summary>The actor of the factory's own evidence entries.</summary>
   public const string Actor = "factory";
 
+  /// <summary>The refusal of a bundle that could not be written; the cause is in the factory's log only.</summary>
+  public const string WriteFailed = "Not stored: the evidence bundle could not be written; the factory's log says why.";
+
   /// <summary>The version of the factory that writes the bundle, for <c>manifest.json</c>.</summary>
   public static readonly string FactoryVersion =
     typeof(EvidenceWriter).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
@@ -49,7 +52,8 @@ public sealed class EvidenceWriter(
     catch (Exception e) when (e is not OperationCanceledException)
     {
       log.LogError(e, "The evidence bundle of run {RunId} could not be written", runId);
-      await RefuseAsync(runId, $"Not stored: {e.Message}", ct);
+      // The exception's text names folders and accounts of this machine: it stays in the log.
+      await RefuseAsync(runId, WriteFailed, ct);
     }
   }
 
