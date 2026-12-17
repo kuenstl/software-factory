@@ -112,3 +112,32 @@ Feature: Runs start by themselves
     And I run the failed run again
     And I run the failed run again
     Then running it again is refused because "is still planned or running"
+
+  @REQ-006
+  Scenario: A person stops a planned run before it starts
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve and start the plan
+    And I stop the plan's run
+    Then the plan's run is stopped with the summary "Not started: demo.developer stopped the run."
+    And the stopped run's report counts as read
+    And the audit log records "run.stop" for the stopped run
+    And the night starts no run
+
+  @REQ-006
+  Scenario: A stopped run is run again
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve and start the plan
+    And I stop the plan's run
+    And I run the cancelled run again
+    Then 2 runs of ACME-101 exist
+    And the new run of ACME-101 is planned with implement-ticket v4 on the fake executor
+
+  @REQ-006
+  Scenario: A run that has ended cannot be stopped
+    Given ACME-101 is refined and approved
+    When I write the plan of ACME-101
+    And I approve and start the plan
+    And the plan's run ends Failed
+    Then stopping the plan's run is refused because "has already ended"

@@ -284,13 +284,21 @@ public sealed partial class NightRunner(
     run.NotBefore is null || (localNow >= run.NotBefore && NightClock.IsInWindow(localNow, window, run.Night));
 
   // The progress is followed until the run's end is stored (REQ-006 AC11).
-  private async Task RunSafelyAsync(int runId, IExecutionProgress tracker, CancellationToken ct)
+  private async Task RunSafelyAsync(int runId, IExecutionProgress tracker, CancellationToken shutdown)
   {
+    // Registered before the first await, so a run saved as running can be stopped at once (REQ-006 AC13).
+    var source = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
+    var stop = new RunStop(source);
+    _stops[runId] = stop;
     try
     {
-      await RunAsync(runId, tracker, ct);
+      await RunAsync(runId, tracker, source.Token);
     }
-    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+    catch (OperationCanceledException) when (stop.By is { } user)
+    {
+      await EndStoppedAsync(runId, user);
+    }
+    catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
     {
       // The factory is shutting down: the run must not stay Running (REQ-004 business rule).
       await FinishIfRunningAsync(runId, RunStatus.Cancelled, new RunResult { Summary = Stopped, FailureCategory = FailureCategory.Infrastructure });
@@ -302,6 +310,8 @@ public sealed partial class NightRunner(
     }
     finally
     {
+      _stops.TryRemove(runId, out _);
+      source.Dispose();
       progress.End(runId);
     }
   }
@@ -1019,9 +1029,34 @@ public sealed partial class NightRunner(
 }
 
 /// <summary>Ticks the <see cref="NightRunner"/> every 30 seconds (REQ-004 business rule).</summary>
-public sealed class NightScheduler(NightRunner runner, IOptions<FactoryOptions> options, TimeProvider time, ILogger<NightScheduler> log) : BackgroundService
+public sealed class NightScheduler(NightRunner runner, RunDataRetention retention, IOptions<FactoryOptions> options, TimeProvider time, ILogger<NightScheduler> log) : BackgroundService
 {
   public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+
+  /// <summary>How often the files of old runs are removed (REQ-h8t7 AC2); also once at start.</summary>
+  public static readonly TimeSpan RetentionInterval = TimeSpan.FromHours(1);
+
+  private DateTimeOffset? _swept;
+
+  // Old runs' files go at start and then every hour, also with the scheduler off (REQ-h8t7 AC2).
+  private async Task SweepWhenDueAsync(CancellationToken ct)
+  {
+    var now = time.GetUtcNow();
+    if (_swept is { } last && now - last < RetentionInterval)
+    {
+      return;
+    }
+
+    _swept = now;
+    try
+    {
+      await retention.SweepAsync(ct);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      log.LogError(e, "Removing the files of old runs failed");
+    }
+  }
 
   protected override async Task ExecuteAsync(CancellationToken stoppingToken)
   {
@@ -1034,6 +1069,7 @@ public sealed class NightScheduler(NightRunner runner, IOptions<FactoryOptions> 
       log.LogError(e, "Ending runs left over from the last start failed");
     }
 
+    await SweepWhenDueAsync(stoppingToken);
     if (!options.Value.SchedulerEnabled)
     {
       return;
@@ -1042,6 +1078,7 @@ public sealed class NightScheduler(NightRunner runner, IOptions<FactoryOptions> 
     using var timer = new PeriodicTimer(Interval, time);
     while (await timer.WaitForNextTickAsync(stoppingToken))
     {
+      await SweepWhenDueAsync(stoppingToken);
       try
       {
         // Not waiting for the runs: the next tick fills a slot as soon as one is free.

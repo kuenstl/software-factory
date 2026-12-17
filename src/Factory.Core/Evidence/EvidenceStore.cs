@@ -29,6 +29,25 @@ public sealed class EvidenceStore(string root)
   /// <summary>The download name of a run's evidence bundle.</summary>
   public static string FileNameOf(int runId) => $"run-{runId}-evidence.zip";
 
+  /// <summary>Removes a run's evidence bundle, its checksum file and any files set aside as unrecorded (REQ-h8t7).</summary>
+  /// <returns>The bytes removed; 0 when the run has no bundle.</returns>
+  public long Remove(int runId)
+  {
+    if (!Directory.Exists(Root))
+    {
+      return 0;
+    }
+
+    long bytes = 0;
+    foreach (var file in Directory.EnumerateFiles(Root, FileNameOf(runId) + "*").ToList())
+    {
+      bytes += new FileInfo(file).Length;
+      File.Delete(file);
+    }
+
+    return bytes;
+  }
+
   /// <summary>
   /// Moves aside the files of a run's evidence bundle whose write was interrupted before the run recorded it
   /// (REQ-j3p3 AC2): <c>run-&lt;id&gt;-evidence.zip.unrecorded-&lt;time&gt;</c> and its checksum file. Only for a run

@@ -23,13 +23,15 @@ As a developer, I want the overview to list what needs me, grouped by the four s
    - a run that ended Failed, Rejected or Cancelled, or whose result is Blocked, as long as AC7 keeps it → stage III, "Read the report" on the run's own page (REQ-006 AC9); its subject is the ticket key and its detail says how the run ended, e.g. "Run 7 failed";
    - a pull request with open review findings → stage IV, "Decide on N findings" (one item per pull request);
    - an invalid factory configuration → "Fix factory/" with the number of problems, listed first;
-   - a token that expires within 14 days or has expired → "Renew token" with the system and the date (REQ-008 AC2), after the configuration.
-3. Items are ordered: configuration first, then tokens (soonest first), then by stage I to IV, then by ticket key or run id. In stage I the folded tickets without a refinement come last, after the refinements a person has started.
+   - a token that expires within 14 days or has expired → "Renew token" with the system and the date (REQ-008 AC2), after the configuration;
+   - a run type that keeps running out of budget (AC9) → "Check the budget", after the tokens.
+3. Items are ordered: configuration first, then tokens (soonest first), then budget warnings by run type, then by stage I to IV, then by ticket key or run id. In stage I the folded tickets without a refinement come last, after the refinements a person has started.
 4. The navigation shows the number of items per stage next to the stage; the folded item of AC2 counts once.
 5. With no item, the overview says that nothing needs you and still lists the tickets.
 6. Every ticket stays listed on the overview with its key, summary, Jira status and refinement state (REQ-001 AC2).
 7. A run's report leaves the overview once it was read: the run's page offers "Mark as read" until someone has used it, which records who read it and when and writes `run.read` to the audit log; and a later run of the same ticket and run type replaces the earlier report, whatever that later run's state.
 8. The overview groups the items by stage, configuration and tokens first as "Factory": each group has a header with the stage's chip, name and number of items, and its rows carry no chip of their own. Keys never wrap: the key column is as wide as the longest key (7 to 20 characters), so every detail starts at the same place.
+9. A run type of which 3 or more runs ended over budget (tokens, AI credits or tool calls) or timed out within the last 7 days, today included, has one item under "Factory": "Check the budget", its subject the run type, its detail "3 of 5 runs in the last 7 days ended over budget or timed out" (those runs out of all runs of the run type that ended in those days). It opens the Implementation page, where each run says how it stopped (REQ-006 AC3). Each run's own report still waits as AC2 and AC7 say; this item is about the pattern, so marking reports as read does not clear it. It goes when fewer than 3 such runs are left in the 7 days: the team raises the budget in `factory/budgets.yaml` or plans smaller work, and the old runs age out.
 
 ### Business rules
 
@@ -38,7 +40,7 @@ As a developer, I want the overview to list what needs me, grouped by the four s
 
 ### Out of scope
 
-- Budget warnings (milestone 6) join the inbox when that feature exists.
+- Dismissing a budget warning by hand, and warnings for the night's run limit: the warning follows the runs of the last 7 days (AC9).
 - Assigning items to people; there are no roles.
 
 ### Open questions

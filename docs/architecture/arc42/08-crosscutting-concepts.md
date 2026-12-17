@@ -69,6 +69,12 @@ context bundle zip + run result + trajectory + run's audit entries
 `EvidenceStore.Check` compares the zip with the hash on the run and in its
 `.sha256`, and every file with the manifest; it never changes the bundle.
 
+The files of a run (context bundle, trajectory, evidence bundle) are kept for
+`Factory:Retention:Days` after the run ended, for ever by default (REQ-h8t7,
+ADR-v68r). `RunDataRetention` removes them at start and every hour, sets
+`Run.DataRemovedAt` and audits `run.data.remove` with the evidence hash; the
+run, its result and the audit log stay.
+
 ## Untrusted data (QUAL-004)
 
 Ticket text, specs, PR comments and repository content enter prompts and

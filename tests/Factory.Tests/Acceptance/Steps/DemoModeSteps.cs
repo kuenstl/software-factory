@@ -4,8 +4,10 @@ using Factory.Core.Bundles;
 using Factory.Core.Domain;
 using Factory.Core.Execution;
 using Factory.Executors.Fake;
+using Factory.Persistence;
 using Factory.Tests.Support;
 using Factory.Web.Api;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
 
@@ -212,6 +214,42 @@ public sealed class DemoModeSteps(DemoContext demo)
     _item = Assert.Single(Overview.Items, i => i.Subject == subject && i.StageNumeral == numeral);
     Assert.Equal(action, _item.Action);
   }
+
+  [Given(@"^(\d+) runs of ([\w-]+) ended over budget today$")]
+  public async Task GivenRunsEndedOverBudgetToday(int count, string runType)
+  {
+    var services = demo.RequireApp().Services;
+    var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+    await using var db = await services.GetRequiredService<IDbContextFactory<FactoryDbContext>>().CreateDbContextAsync();
+    for (var i = 0; i < count; i++)
+    {
+      // Read already, so only the pattern is listed, not each report (REQ-016 AC7).
+      db.Runs.Add(new Run
+      {
+        TicketKey = "ACME-101",
+        RunType = runType,
+        PromptVersion = "v2",
+        Executor = "fake",
+        Status = RunStatus.Failed,
+        Night = DateOnly.FromDateTime(now.DateTime),
+        FinishedAt = now,
+        ReportReadAt = now,
+        Result = new RunResult { Status = ExecutionStatus.BudgetExceeded, Summary = "Stopped over the token budget." },
+      });
+    }
+
+    await db.SaveChangesAsync();
+  }
+
+  [Then(@"^""([^""]+)"" is listed for ([\w-]+) under Factory$")]
+  public void ThenIsListedUnderFactory(string action, string subject)
+  {
+    _item = Assert.Single(Overview.Items, i => i.Subject == subject && i.Stage is null);
+    Assert.Equal((action, AttentionKind.CheckBudget, "implementation"), (_item.Action, _item.Kind, _item.Page));
+  }
+
+  [Then("no budget warning is listed")]
+  public void ThenNoBudgetWarningIsListed() => Assert.DoesNotContain(Overview.Items, i => i.Kind == AttentionKind.CheckBudget);
 
   [Then("its detail is {string}")]
   public void ThenItsDetailIs(string detail) =>

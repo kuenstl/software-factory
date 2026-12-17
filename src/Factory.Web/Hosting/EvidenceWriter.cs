@@ -61,7 +61,7 @@ public sealed class EvidenceWriter(
   public async Task<EvidenceCheck?> CheckAsync(int runId, string user, CancellationToken ct = default)
   {
     var run = await RunAsync(runId, ct);
-    if (run.EvidenceSha256 is not { } recorded)
+    if (run.EvidenceSha256 is not { } recorded || run.DataRemovedAt is not null)
     {
       return null;
     }
@@ -80,7 +80,7 @@ public sealed class EvidenceWriter(
   {
     var run = await RunAsync(runId, ct);
     var zip = store.ZipOf(runId);
-    if (run.EvidenceSha256 is null || !File.Exists(zip))
+    if (run.EvidenceSha256 is null || run.DataRemovedAt is not null || !File.Exists(zip))
     {
       return null;
     }

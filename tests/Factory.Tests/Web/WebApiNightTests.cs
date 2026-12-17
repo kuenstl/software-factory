@@ -112,6 +112,40 @@ public sealed class WebApiNightTests : IDisposable
   }
 
   [Fact]
+  public async Task Stop_WhenTheRunIsPlanned_ShouldEndItStoppedAndSayWho()
+  {
+    await _demo.ApproveAsync("ACME-101");
+    await _demo.PlanNowAsync("ACME-101", "v2");
+    var id = (await GetAsync<RunListDto>("/api/runs")).Rows.Single().Run.Id;
+
+    var response = await PostAsync($"/api/runs/{id}/stop");
+
+    Assert.Equal(System.Net.HttpStatusCode.NoContent, response.StatusCode);
+    var run = await GetAsync<RunDetailDto>($"/api/runs/{id}");
+    Assert.True(run.Ended);
+    Assert.StartsWith("Not started: ", run.Summary);
+  }
+
+  [Fact]
+  public async Task Stop_WhenTheRunHasEnded_ShouldBeAConflict()
+  {
+    await RunNightAsync();
+    var id = (await GetAsync<RunListDto>("/api/runs")).Rows[0].Run.Id;
+
+    var response = await PostAsync($"/api/runs/{id}/stop");
+
+    Assert.Equal(System.Net.HttpStatusCode.Conflict, response.StatusCode);
+  }
+
+  [Fact]
+  public async Task Stop_WhenThereIsNoSuchRun_ShouldBeNotFound()
+  {
+    var response = await PostAsync("/api/runs/999/stop");
+
+    Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+  }
+
+  [Fact]
   public async Task RunAgain_WhenThereIsNoSuchRun_ShouldBeNotFound()
   {
     var response = await PostAsync("/api/runs/999/again");

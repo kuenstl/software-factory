@@ -26,7 +26,16 @@ export function noBundleText(evidence: Evidence): string | null {
       return evidence.refusal ?? 'Not stored.';
     case 'Before':
       return 'This run ended before evidence bundles existed.';
+    case 'Removed':
+      return evidence.sha256
+        ? `Removed on ${removedOn(evidence)}: the run is older than the factory keeps run files. Its SHA-256 was ${evidence.sha256}.`
+        : `Removed on ${removedOn(evidence)}: the run is older than the factory keeps run files.`;
   }
+}
+
+/** The day the run's files were removed (REQ-h8t7 AC4), as `2026-12-16`; empty when they are kept. */
+export function removedOn(evidence: Evidence): string {
+  return evidence.state === 'Removed' ? (evidence.removedAt ?? '').slice(0, 10) : '';
 }
 
 /** The zip's size in bytes, KB or MB, one decimal past bytes. */

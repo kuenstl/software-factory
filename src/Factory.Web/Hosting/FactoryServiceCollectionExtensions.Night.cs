@@ -21,6 +21,7 @@ public static partial class FactoryServiceCollectionExtensions
     services.AddSingleton<RunPlanningService>();
     services.AddSingleton<PlanApprovalService>();
     services.AddSingleton<NightRunner>();
+    services.AddSingleton<RunDataRetention>();
     services.AddHostedService<NightScheduler>();
     services.AddSingleton<IScenarioRunner>(sp => ScenarioRunner(sp.GetRequiredService<IOptions<FactoryOptions>>().Value.Scenarios));
     services.AddSingleton<IMutationTester>(sp => MutationTester(sp.GetRequiredService<IOptions<FactoryOptions>>().Value.Mutation));

@@ -46,6 +46,13 @@ internal static class RunEndpoints
       return new PlanRunsResponse(outcome.Accepted, outcome.Problems, outcome.Runs.Select(RunDto.From).ToList());
     });
 
+    // A planned or running run, stopped by a person (REQ-006 AC13).
+    api.MapPost("/runs/{id:int}/stop", async (int id, HttpContext context, NightRunner runner, CancellationToken ct) =>
+    {
+      await runner.StopAsync(id, FactoryApi.UserOf(context), ct);
+      return Results.NoContent();
+    });
+
     // A failed, rejected, cancelled or blocked run's report, read: it leaves the overview (REQ-016 AC7).
     api.MapPost("/runs/{id:int}/read", async (int id, HttpContext context, RunPlanningService planning, CancellationToken ct) =>
     {

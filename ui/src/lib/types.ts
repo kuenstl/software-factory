@@ -14,7 +14,8 @@ export type AttentionKind =
   | 'ReviewPlan'
   | 'PlanRun'
   | 'ReadReport'
-  | 'DecideFindings';
+  | 'DecideFindings'
+  | 'CheckBudget';
 export type RefinementState = 'Grilling' | 'Drafted' | 'Approved';
 export type RunStatus = 'Planned' | 'Running' | 'Succeeded' | 'Failed' | 'Rejected' | 'Cancelled';
 
@@ -241,7 +242,8 @@ export interface RunDetail {
 /** A run's evidence bundle as its page shows it (REQ-j3p3 AC6, AC11). */
 export interface Evidence {
   /** `Pending` while the run has not ended; `Refused` when it was not stored; `Before` for a run that ended before evidence bundles existed. */
-  state: 'Written' | 'Pending' | 'Refused' | 'Before';
+  state: 'Written' | 'Pending' | 'Refused' | 'Before' | 'Removed';
+  /** With `Removed` the hash recorded before the files went, when the run had a bundle. */
   sha256: string | null;
   writtenAt: string | null;
   /** The zip's size in bytes. */
@@ -250,6 +252,8 @@ export interface Evidence {
   missing: string[];
   /** Why it was not stored (AC4); null otherwise. */
   refusal: string | null;
+  /** When the factory removed the run's files because the run was older than the retention time (REQ-h8t7 AC4). */
+  removedAt?: string | null;
 }
 
 /** The result of checking a stored evidence bundle (REQ-j3p3 AC7). */

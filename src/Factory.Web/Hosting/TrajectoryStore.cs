@@ -44,6 +44,21 @@ public sealed class TrajectoryStore(string root)
     return path;
   }
 
+  /// <summary>Removes the trajectory of a run (REQ-h8t7).</summary>
+  /// <returns>The bytes removed; 0 when the run has no trajectory.</returns>
+  public long Remove(int runId)
+  {
+    var file = new FileInfo(Path.Combine(Root, $"run-{runId}.jsonl"));
+    if (!file.Exists)
+    {
+      return 0;
+    }
+
+    var bytes = file.Length;
+    file.Delete();
+    return bytes;
+  }
+
   /// <summary>The last <paramref name="max"/> lines of a stored trajectory, each cut at <see cref="MaxLineLength"/>.</summary>
   /// <returns>The lines and how many the file holds; none when the path is <c>null</c>, outside the store or gone.</returns>
   public (IReadOnlyList<string> Lines, int Total) ReadTail(string? path, int max = ShownLines)

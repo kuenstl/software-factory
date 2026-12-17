@@ -253,4 +253,61 @@ public class AttentionTests
     Assert.Equal(("TeamCity · expired on 2026-12-11", "Jira · expires in 3 days (2026-12-15)", "Renew token", (Stage?)null),
       (items[1].Detail, items[2].Detail, items[2].Action, items[2].Stage));
   }
+
+  private static Run Ended(int id, string runType, ExecutionStatus how, DateTimeOffset at) =>
+    new() { Id = id, TicketKey = $"ACME-{100 + id}", RunType = runType, Status = RunStatus.Failed, FinishedAt = at, ReportReadAt = at, Result = new RunResult { Status = how } };
+
+  private static readonly DateOnly Today = new(2026, 12, 16);
+
+  private static DateTimeOffset At(int daysAgo) => new(Today.AddDays(-daysAgo).ToDateTime(new TimeOnly(12, 0)), TimeZoneInfo.Local.GetUtcOffset(Today.AddDays(-daysAgo).ToDateTime(new TimeOnly(12, 0))));
+
+  [Fact]
+  public void Collect_WhenThreeRunsOfARunTypeEndedOverBudgetOrTimedOutThisWeek_ShouldAskToCheckTheBudget()
+  {
+    Run[] runs =
+    [
+      Ended(1, "implement-ticket", ExecutionStatus.BudgetExceeded, At(6)),
+      Ended(2, "implement-ticket", ExecutionStatus.TimedOut, At(2)),
+      Ended(3, "implement-ticket", ExecutionStatus.BudgetExceeded, At(0)),
+      Ended(4, "implement-ticket", ExecutionStatus.Succeeded, At(0)),
+      Ended(5, "fix-bug", ExecutionStatus.BudgetExceeded, At(0)),
+    ];
+
+    var item = Assert.Single(Attention.Collect([], [], runs, [], 0, null, null, Today));
+
+    Assert.Equal(
+      (AttentionKind.CheckBudget, (Stage?)null, "implement-ticket", "3 of 4 runs in the last 7 days ended over budget or timed out", "Check the budget"),
+      (item.Kind, item.Stage, item.Subject, item.Detail, item.Action));
+  }
+
+  [Fact]
+  public void Collect_WhenOneOfTheThreeRunsIsOlderThanAWeek_ShouldNotWarn()
+  {
+    Run[] runs =
+    [
+      Ended(1, "implement-ticket", ExecutionStatus.BudgetExceeded, At(7)),
+      Ended(2, "implement-ticket", ExecutionStatus.TimedOut, At(2)),
+      Ended(3, "implement-ticket", ExecutionStatus.BudgetExceeded, At(0)),
+    ];
+
+    Assert.Empty(Attention.Collect([], [], runs, [], 0, null, null, Today));
+  }
+
+  [Fact]
+  public void Collect_WhenNoDayIsGiven_ShouldNotWarnAboutBudgets()
+  {
+    var runs = Enumerable.Range(1, 3).Select(i => Ended(i, "implement-ticket", ExecutionStatus.BudgetExceeded, At(0)));
+
+    Assert.Empty(Collect(runs: runs));
+  }
+
+  [Fact]
+  public void Collect_WhenABudgetWarningAndOtherItemsWait_ShouldListItWithTheFactoryItemsBeforeTheStages()
+  {
+    var runs = Enumerable.Range(1, 3).Select(i => Ended(i, "implement-ticket", ExecutionStatus.BudgetExceeded, At(0)));
+
+    var items = Attention.Collect([T("ACME-101")], [], runs, [], 1, null, null, Today);
+
+    Assert.Equal([AttentionKind.FixConfiguration, AttentionKind.CheckBudget, AttentionKind.Refine], items.Select(i => i.Kind));
+  }
 }
